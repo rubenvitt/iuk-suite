@@ -551,3 +551,34 @@ test.describe("lagerbuch — Detailrouten antworten auf Unbekanntes mit 404 (DRK
     }
   });
 });
+
+/**
+ * DER REITER „Sauerstoff" AM FAHRZEUGBLATT. Die Spalten mit `render` leben in
+ * einer Client-Insel; stünden sie in der Server Component, bräche die Seite erst
+ * hier (Falle 9) — jsdom sieht das nicht.
+ */
+test.describe("lagerbuch — Sauerstoff am Fahrzeugblatt", () => {
+  test.beforeEach(async ({ page }) => {
+    await devLogin(page, {
+      host: LAGERBUCH_HOST,
+      groups: LAGERBUCH_ADMIN_GRUPPE,
+      callbackPath: "/verwaltung",
+    });
+  });
+
+  test("zeigt die Flasche der Einheit mit Nenndruck und führt aus der Kennzahl hin", async ({ page }) => {
+    const antwort = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge/e2e-fahrzeug"));
+    expect(antwort!.status()).toBe(200);
+    await warteAufGestreamteInhalte(page);
+    await expect(page.getByRole("tab", { name: /^Sauerstoff/ })).toBeVisible();
+
+    const blatt = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge/e2e-fahrzeug?reiter=sauerstoff"));
+    expect(blatt!.status()).toBe(200);
+    await warteAufGestreamteInhalte(page);
+    const reiter = page.locator("[role='tabpanel']:not([hidden])");
+    await expect(reiter).toContainText("E2E O2 300");
+    await expect(reiter).toContainText("Nenndruck 300 bar");
+    await expect(page.locator("[data-kennzahl]", { hasText: "Sauerstoff: Wechsel fällig" }))
+      .toHaveCount(1);
+  });
+});

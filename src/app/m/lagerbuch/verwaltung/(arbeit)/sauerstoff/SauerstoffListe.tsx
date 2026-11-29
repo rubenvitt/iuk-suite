@@ -68,6 +68,38 @@ const STATUS_FILTER = zustandsFilter<SauerstoffAnzeigeZeile>([
   { wert: "inaktiv", text: "inaktiv", trifft: (zeile) => !zeile.aktiv },
 ]);
 
+/**
+ * Füllstand als Balken und Chip, darunter der Wechselhinweis. Geteilt mit dem
+ * Reiter „Sauerstoff" am Fahrzeugblatt — dieselbe Ampel an beiden Stellen.
+ */
+export function FuellstandZelle({ status }: { status: SauerstoffAnzeigeZeile["status"] }) {
+  if (status === null) return <Chip ton="grau">keine Messung</Chip>;
+  return (
+    // IDA-393: der Wechselhinweis steht UNTER Balken und Prozent, nicht daneben.
+    <Flex vertical gap={SPACE.xs} align="flex-start">
+      <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}>
+        <Progress
+          percent={status.prozent}
+          showInfo={false}
+          style={{ width: 80 }}
+        />
+        <Chip ton={ampelTon(status.ampel)}>
+          {status.prozent} %
+        </Chip>
+      </span>
+      {/* ⚠️ DER HINWEIS NENNT SEINEN GRENZWERT (DRK-308). Er ist je Flasche
+          einstellbar; ohne die Zahl daneben liesse ein roter Chip offen, ab
+          wann er gilt, und man muesste die Stammdaten aufschlagen, um ihn zu
+          verstehen. */}
+      {status.wechseln ? (
+        <Chip ton="rot" zeichen="warnung">
+          Wechsel fällig – ab {status.wechselAbBar} bar
+        </Chip>
+      ) : null}
+    </Flex>
+  );
+}
+
 const SPALTEN: NonNullable<TableProps<SauerstoffAnzeigeZeile>["columns"]> = [
   {
     title: "Flasche",
@@ -111,32 +143,7 @@ const SPALTEN: NonNullable<TableProps<SauerstoffAnzeigeZeile>["columns"]> = [
     sorter: nachZahl<SauerstoffAnzeigeZeile>((zeile) => zeile.status?.prozent),
     filters: FUELLSTAND_FILTER.filters,
     onFilter: FUELLSTAND_FILTER.onFilter,
-    render: (_: unknown, zeile) => zeile.status === null ? (
-      <Chip ton="grau">keine Messung</Chip>
-    ) : (
-      // IDA-393: der Wechselhinweis steht UNTER Balken und Prozent, nicht daneben.
-      <Flex vertical gap={SPACE.xs} align="flex-start">
-        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}>
-          <Progress
-            percent={zeile.status.prozent}
-            showInfo={false}
-            style={{ width: 80 }}
-          />
-          <Chip ton={ampelTon(zeile.status.ampel)}>
-            {zeile.status.prozent} %
-          </Chip>
-        </span>
-        {/* ⚠️ DER HINWEIS NENNT SEINEN GRENZWERT (DRK-308). Er ist je Flasche
-            einstellbar; ohne die Zahl daneben liesse ein roter Chip offen, ab
-            wann er gilt, und man muesste die Stammdaten aufschlagen, um ihn zu
-            verstehen. */}
-        {zeile.status.wechseln ? (
-          <Chip ton="rot" zeichen="warnung">
-            Wechsel fällig – ab {zeile.status.wechselAbBar} bar
-          </Chip>
-        ) : null}
-      </Flex>
-    ),
+    render: (_: unknown, zeile) => <FuellstandZelle status={zeile.status} />,
   },
   {
     title: "Herkunft",
@@ -223,6 +230,9 @@ export function SauerstoffListe({
           // für eine leere Datenbank.
           aktiv: hatFilter,
         }}
+        // Füllstand und Wechselhinweis unter dem Namen, über die volle Kartenbreite —
+        // in der Merkmalsspalte wurde „Wechsel fällig – ab 50 bar" bei 320px abgeschnitten.
+        karte={{ unterTitel: ["status"] }}
         columns={SPALTEN}
       />
     </>

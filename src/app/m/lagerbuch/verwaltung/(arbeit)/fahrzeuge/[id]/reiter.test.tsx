@@ -82,6 +82,7 @@ describe("Adressen der Reiter", () => {
 
   it("fällt bei unbekannten Werten auf den Start bzw. keinen Filter zurück", () => {
     expect(reiterAus("soll")).toBe("soll");
+    expect(reiterAus("sauerstoff")).toBe("sauerstoff");
     expect(reiterAus("gibt-es-nicht")).toBe("bestand");
     expect(reiterAus(null)).toBe("bestand");
     expect(statusAus("laeuft-ab")).toBe("laeuft-ab");
@@ -92,6 +93,7 @@ describe("Adressen der Reiter", () => {
 describe("FahrzeugReiter", () => {
   const REITER = [
     { schluessel: "bestand" as const, titel: "Bestand & Verfall", zusatz: "2 abgelaufen", inhalt: <p>Liste</p> },
+    { schluessel: "sauerstoff" as const, titel: "Sauerstoff", zusatz: "1 Wechsel fällig", inhalt: <p>Flaschen</p> },
     { schluessel: "soll" as const, titel: "Soll", zusatz: "210", inhalt: <p>Gruppen</p> },
     { schluessel: "plomben" as const, titel: "Plomben", inhalt: <p>Plomben</p> },
     { schluessel: "einstellungen" as const, titel: "Einstellungen", inhalt: <p>Art</p> },
@@ -105,6 +107,7 @@ describe("FahrzeugReiter", () => {
     await mount(<FahrzeugReiter reiter={REITER} />);
     expect(reiterTexte()).toEqual([
       "Bestand & Verfall · 2 abgelaufen",
+      "Sauerstoff · 1 Wechsel fällig",
       "Soll · 210",
       "Plomben",
       "Einstellungen",

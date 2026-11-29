@@ -19,6 +19,8 @@ import {
   fahrzeugTemplates,
   lagerorte,
   lagerortVerfall,
+  o2Flaschen,
+  o2Messungen,
   sollPositionen,
 } from "../../../../_db/schema";
 import { migrierteTestDb, type TestDb } from "../../../../_db/testdb";
@@ -40,6 +42,7 @@ import { WeitereAktionen } from "./WeitereAktionen";
 import { CheckDurchfuehrenKnopf } from "../CheckDurchfuehrenKnopf";
 import { ChecklisteKnopf } from "../ChecklisteKnopf";
 import { AufladenDialog } from "./AufladenDialog";
+import { SauerstoffAmFahrzeug } from "./SauerstoffAmFahrzeug";
 import FahrzeugBlatt, { dynamic, fahrzeugInhalt, verfallKennzahlen } from "./page";
 
 const mocks = vi.hoisted(() => ({
@@ -601,6 +604,8 @@ describe("Fahrzeugblatt als Server Component", () => {
     expect(eintraege.map(({ schluessel, titel, zusatz }) => ({ schluessel, titel, zusatz })))
       .toEqual([
         { schluessel: "bestand", titel: "Bestand & Verfall", zusatz: "2 abgelaufen" },
+        // Keine Flasche an der Einheit — der Reiter steht, ohne Zahl.
+        { schluessel: "sauerstoff", titel: "Sauerstoff", zusatz: undefined },
         { schluessel: "soll", titel: "Soll", zusatz: "3" },
         // Keine Plombe angelegt — dann auch keine Zahl.
         { schluessel: "plomben", titel: "Plomben", zusatz: undefined },
@@ -618,6 +623,7 @@ describe("Fahrzeugblatt als Server Component", () => {
       [TemplateVerknuepfung, "TemplateVerknuepfung"],
       [VerfallEditor, "VerfallEditor"],
       [PlombenEditor, "PlombenEditor"],
+      [SauerstoffAmFahrzeug, "SauerstoffAmFahrzeug"],
     ] as const) {
       const [insel] = elementeVomTyp(seite, typ);
       expect(istRekursivJsonSicher(insel.props), name).toBe(true);
@@ -679,6 +685,75 @@ describe("Fahrzeugblatt — Kopf und Kacheln (IDA-232)", () => {
     verfallSetzenImTest("a3", "2026-09");
     expect(kachelZiele(fahrzeugInhalt(t.db, "fz-1", JETZT))[3])
       .toBe("/verwaltung/fahrzeuge/fz-1?status=laeuft-ab");
+  });
+});
+
+describe("Fahrzeugblatt — Sauerstoff", () => {
+  const ANGELEGT = new Date("2026-08-01T08:00:00Z");
+
+  function flascheAnlegen(id: string, lagerortId: string, aktiv = true): void {
+    t.db.insert(o2Flaschen).values({
+      id, name: `O2 ${id}`, lagerortId, groesseLiter: 2,
+      nennfuelldruckBar: 200, aktiv, createdAt: ANGELEGT,
+    }).run();
+  }
+
+  function messen(flascheId: string, druckBar: number): void {
+    t.db.insert(o2Messungen).values({
+      id: `m-${flascheId}`, flascheId, ts: ANGELEGT, druckBar,
+      quelleTyp: "token", quelleId: "111-111", kommentar: null,
+    }).run();
+  }
+
+  function sauerstoffReiter() {
+    const [reiter] = elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), FahrzeugReiter);
+    return (reiter.props as React.ComponentProps<typeof FahrzeugReiter>).reiter
+      .find((eintrag) => eintrag.schluessel === "sauerstoff")!;
+  }
+
+  it("zeigt ohne Flasche keine Sauerstoff-Kachel", () => {
+    expect(kachelDaten(fahrzeugInhalt(t.db, "fz-1", JETZT)).map((k) => k.beschriftung))
+      .not.toContain("Sauerstoff: Wechsel fällig");
+  });
+
+  it("zählt fällige Wechsel nur an aktiven Flaschen dieser Einheit und verlinkt den Reiter", () => {
+    flascheAnlegen("voll", "fz-1");
+    flascheAnlegen("leer", "fz-1");
+    flascheAnlegen("aus", "fz-1", false);
+    t.db.insert(lagerorte).values({ id: "fz-2", name: "KTW 2", typ: "fahrzeug", aktiv: true }).run();
+    flascheAnlegen("fremd", "fz-2");
+    messen("voll", 190);
+    messen("leer", 40);
+    messen("aus", 10);
+    messen("fremd", 10);
+
+    const seite = fahrzeugInhalt(t.db, "fz-1", JETZT);
+    const kachel = elementeVomTyp(seite, Kachel)
+      .find((k) => k.props.beschriftung === "Sauerstoff: Wechsel fällig")!;
+    expect(kachel.props).toMatchObject({
+      zahl: 1, ton: "rot", href: "/verwaltung/fahrzeuge/fz-1?reiter=sauerstoff",
+    });
+
+    const reiter = sauerstoffReiter();
+    expect(reiter.zusatz).toBe("1 Wechsel fällig");
+    const [insel] = elementeVomTyp(reiter.inhalt, SauerstoffAmFahrzeug);
+    const zeilen = insel.props.zeilen as { id: string; letzteMessungText: string | null }[];
+    expect(zeilen.map((z) => z.id).sort()).toEqual(["aus", "leer", "voll"]);
+    expect(zeilen.every((z) => typeof z.letzteMessungText === "string")).toBe(true);
+    expect(insel.props.fahrzeugId).toBe("fz-1");
+  });
+
+  it("gibt Entwarnung nur, wenn jede aktive Flasche gemessen ist", () => {
+    flascheAnlegen("voll", "fz-1");
+    flascheAnlegen("neu", "fz-1");
+    messen("voll", 190);
+    const kachel = () => elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), Kachel)
+      .find((k) => k.props.beschriftung === "Sauerstoff: Wechsel fällig")!;
+    expect(kachel().props).toMatchObject({ zahl: 0, ton: undefined });
+    expect(sauerstoffReiter().zusatz).toBe("2");
+
+    messen("neu", 150);
+    expect(kachel().props).toMatchObject({ zahl: 0, ton: "ok" });
   });
 });
 

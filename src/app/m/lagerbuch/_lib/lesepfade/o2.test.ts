@@ -42,6 +42,21 @@ beforeEach(() => {
 afterEach(() => t.schliessen());
 
 describe("o2FlaschenUebersicht", () => {
+  it("liefert mit lagerortId nur die Flaschen dieser Einheit, aktive zuerst", () => {
+    t.db.insert(o2Flaschen).values({
+      id: "f-tasche", name: "O2 Tasche", lagerortId: "tasche-1", groesseLiter: 2,
+      nennfuelldruckBar: 200, aktiv: true, createdAt: NOW,
+    }).run();
+    expect(o2FlaschenUebersicht(t.db, { lagerortId: "tasche-1" }).map((z) => z.id))
+      .toEqual(["f-tasche"]);
+    const rtw = o2FlaschenUebersicht(t.db, { lagerortId: "rtw-1" });
+    expect(rtw.map((z) => z.id)).toEqual(["f-300", "f-200", "f-ohne", "f-aus"]);
+    // Dieselbe Zeile wie in der Gesamtliste.
+    expect(rtw.find((z) => z.id === "f-200"))
+      .toEqual(o2FlaschenUebersicht(t.db).find((z) => z.id === "f-200"));
+    expect(o2FlaschenUebersicht(t.db, { lagerortId: "alt" })).toEqual([]);
+  });
+
   it("nimmt als aktuellen Druck die JUENGSTE Messung", () => {
     // Kein denormalisiertes Feld — damit ist eine falsche Messung DURCH EINE NEUE
     // korrigierbar, ohne die alte anzufassen (§5.12).
