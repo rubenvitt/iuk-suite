@@ -1,0 +1,27 @@
+/*
+ * Das Band der Übungsinstanz (SUITE_DEMO=1). Eigene Farben, in Hell und Dunkel gleich —
+ * kein Rot (Falle 3) und keine `--ant-*`-Variable (Falle 2, `CLAUDE.md`).
+ *
+ * Es gibt das Band nur am Bildschirm: ohne die Abfrage unten bleibt es `display: none`, auf
+ * Papier also weg — sonst verschöbe es jeden Etikettenbogen um seine Höhe. Eine Druckregel
+ * steht hier bewusst nicht; die gehören im Modul allein nach `verwaltung/(druck)/druck.css`.
+ */
+.band { display: none; }
+
+@media screen {
+  /* Die Höhe ist fest, weil die Regel darunter mit ihr rechnet. */
+  .band {
+    display: block; position: sticky; top: 0; z-index: 1;
+    box-sizing: border-box; height: 28px; padding-inline: 12px;
+    background: #ffffff; color: #1d4ed8; border-bottom: 2px solid #1d4ed8;
+    font: 600 13px/26px system-ui, sans-serif;
+    text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /*
+   * Der Helfer-Rahmen füllt sonst 100dvh (`helfer.module.css`, `.rahmen`) und schöbe seine
+   * Reiterleiste um die Bandhöhe aus dem Bild. Gegriffen wird über sein `data-rolle`
+   * (`HelferRahmen.tsx`), weil eine fremde Modulklasse von hier nicht zu nennen ist.
+   */
+  .band ~ [data-rolle="lb-rahmen"] { height: calc(100dvh - 28px); }
+}
