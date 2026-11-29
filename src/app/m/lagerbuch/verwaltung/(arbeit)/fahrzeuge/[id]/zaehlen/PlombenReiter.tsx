@@ -130,6 +130,8 @@ function PlombeAnlegen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; gesp
           <Form.Item name="fachLabel" label="Fach, das sie abdeckt">
             <Select
               aria-label="Fach"
+              showSearch={{ optionFilterProp: "label" }}
+              popupMatchSelectWidth={false}
               allowClear
               placeholder="Kein Fach"
               options={faecher.map((f) => ({ value: f, label: `Fach ${f}` }))}
