@@ -15,6 +15,8 @@ Dateien, Variablen und Pfaden.
   Lagerbuch-Seite das Band „Dienstabend: Hier wird nur zur Übung gebucht.“
 - Ihre `lagerbuch.db` entsteht aus einer Sicherung der echten Datenbank. `pnpm demo:lagerbuch` sperrt
   darin alle echten Codes, klont das gewählte Fahrzeug je angegebenem Namen und legt eigene Übungscodes an.
+- Alle anderen Einheiten (die Originale, übrige Fahrzeuge, Taschen) werden aus der Übungsdatenbank
+  entfernt, samt Buchungen und Codes. Übrig bleiben die Kopien, das Handlager und die Entnahmebox.
 - Jede Kopie bekommt den Namen aus `--namen`. Trägt ein echtes Fahrzeug denselben Namen, übernimmt die Kopie
   sein Kennzeichen und das echte wird in der Übungsdatenbank stillgelegt. Handlager, Schränke und
   Entnahmebox gibt es einmal, für alle Teams gemeinsam.

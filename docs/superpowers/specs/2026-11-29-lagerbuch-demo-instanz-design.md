@@ -180,6 +180,13 @@ desselben Fahrzeugs. Ein echtes Fahrzeug mit dem Namen einer Kopie gibt ihr sein
 wird in der Übungsdatenbank stillgelegt. Das Skript läuft lokal auf einer Kopie der Sicherung;
 der im Entwurf genannte Abbruch ohne `SUITE_DEMO` entfällt damit.
 
+## Nachtrag 29.11.2026: nur die Kopien bleiben
+
+Stillgelegte Originale standen in der Verwaltung mit gleichem Namen und anderen Ablaufdaten neben
+ihren Kopien, und rund 30 fremde Einheiten waren als Entnahmeziel wählbar. Das Skript entfernt
+deshalb nach dem Klonen alle anderen Einheiten aus der Übungskopie (`_lib/demo/aufraeumen.ts`).
+Dafür fallen dort die Löschsperren für die Dauer einer Transaktion.
+
 ## Offen für den Bau
 
 1. **Gemeinsame Anmeldung.** Prüfen, ob die Demo-Instanz mit geteiltem `AUTH_SECRET` sauber

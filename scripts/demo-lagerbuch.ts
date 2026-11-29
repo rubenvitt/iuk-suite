@@ -14,6 +14,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import * as schema from "@/app/m/lagerbuch/_db/schema";
 import { MIGRATIONS_ORDNER } from "@/app/m/lagerbuch/_db/testdb";
 import { demoBogenHtml } from "@/app/m/lagerbuch/_lib/demo/bogen";
+import { entferneAndereEinheiten } from "@/app/m/lagerbuch/_lib/demo/aufraeumen";
 import { bereiteDemoVor, type DemoErgebnis } from "@/app/m/lagerbuch/_lib/demo/vorbereiten";
 import { falte } from "@/app/m/lagerbuch/_lib/suche";
 import { openModuleDatabase } from "@/core/db";
@@ -53,6 +54,7 @@ export async function setzeDemoAuf(o: {
     sqlite.function("lb_falte", { deterministic: true }, (v: string | null) => (v === null ? null : falte(v)));
     migrate(drizzle(sqlite), { migrationsFolder: MIGRATIONS_ORDNER });
     ergebnis = bereiteDemoVor(drizzle(sqlite, { schema }), { fahrzeug: o.fahrzeug, namen: o.namen });
+    entferneAndereEinheiten(sqlite, ergebnis.teams.map((t) => t.fahrzeugId));
     sqlite.pragma("wal_checkpoint(TRUNCATE)");
     sqlite.close();
   } catch (e) {
