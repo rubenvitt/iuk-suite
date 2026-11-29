@@ -59,7 +59,7 @@ import { TOKEN_ALPHABET, TOKEN_ZEICHEN, TOKEN_ZIEHUNGEN } from "../tokenForm";
  */
 const zeichen = customAlphabet(TOKEN_ALPHABET, TOKEN_ZEICHEN);
 
-function ziehFreienCode(db: DB): string | null {
+export function ziehFreienCode(db: DB): string | null {
   for (let versuch = 0; versuch < TOKEN_ZIEHUNGEN; versuch++) {
     // Der Bindestrich ist Teil des GESPEICHERTEN Werts (§4.7), nicht der
     // Anzeige — `normalisiereCode` setzt ihn beim Einlösen wieder ein.
