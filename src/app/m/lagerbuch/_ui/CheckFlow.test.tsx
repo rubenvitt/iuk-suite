@@ -184,6 +184,18 @@ const druckAblesen = async (wert: number) => {
 /** IDA-377: das „geholt"-Feld ist tippbar; die Menge steht im `input`, nicht mehr in `stepanzeige`. */
 const NF_FELD = "[data-rolle='nf-liste'] input[type='text']";
 const geholt = () => queryAll<HTMLInputElement>(NF_FELD).map((e) => e.value);
+/**
+ * IDA-426: „Alles geholt" gibt es nicht mehr — jede Zeile bekommt ihren eigenen Eintrag. Der Helfer
+ * traegt je Zeile die Luecke ein, hoechstens so viel, wie im Handlager liegt.
+ */
+const allesHolen = async () => {
+  for (const feld of queryAll(NF_FELD)) {
+    const zeile = feld.closest("[data-rolle='nf-zeile']");
+    const m = /Lücke (\d+) · im Handlager (\d+)/.exec(zeile?.textContent ?? "");
+    if (!m) throw new Error("Zeile ohne Lücke/Handlager");
+    await fillElement(feld as HTMLInputElement, String(Math.min(Number(m[1]), Number(m[2]))));
+  }
+};
 
 /**
  * Die Zahlenfelder der Zaehlliste — seit IDA-233 tippbar. `type='text'` und
@@ -715,12 +727,11 @@ describe("CheckFlow — der Zaehlschritt", () => {
     await click("[data-rolle='naechste-offene']");
     expect(document.activeElement).toBe(feld("Dritte"));
 
-    // Alles gezaehlt: der Knopf fuehrt zum Abschluss, ohne „Weiter" zu heissen.
+    // Alles gezaehlt: kein Knopf mehr im Stand (IDA-426) — die Weiter-Leiste
+    // steht am Listenende ohnehin direkt darunter.
     await fill(`${ZAHLFELD}[aria-label='Dritte']`, "0");
     expect(exists("[data-rolle='naechste-offene']")).toBe(false);
-    await click("[data-rolle='zum-ende']");
-    expect(document.activeElement).toBe(query(WEITER));
-    expect(query("[data-rolle='zum-ende']").textContent).not.toMatch(/weiter/i);
+    expect(query("[data-rolle='zaehl-stand']").querySelector("button")).toBeNull();
   });
 
   it("Enter im Zahlenfeld geht in die naechste Zeile, nach der letzten an den Abschluss", async () => {
@@ -1130,11 +1141,10 @@ describe("CheckFlow — die Art der Einheit (DRK-309)", () => {
 });
 
 describe("CheckFlow — Nachfuellen", () => {
-  it("startet bei 0 — der greedy Vorschlag gilt erst mit „Alles geholt“, gedeckelt am Handlager (IDA-377)", async () => {
+  it("startet bei 0 und hat keinen Sammelknopf (IDA-377, IDA-426)", async () => {
     // IDA-377: bis hier stand der Vorschlag als Vorbelegung da, und die
-    // Nachfuellung war bestaetigt, bevor jemand im Handlager war. Der Vorschlag
-    // verspricht weiterhin nie mehr, als der Handlager hergibt (lagerbuch/src/app/helfer/check/CheckFlow.tsx:222-238).
-    // Luecke 5, Handlager 2 → Vorschlag 2.
+    // Nachfuellung war bestaetigt, bevor jemand im Handlager war. IDA-426: auch
+    // „Alles geholt" ist weg — jede Zeile bekommt ihren eigenen Eintrag.
     await mount(
       <CheckFlow
     kontoZugang={false} {...VOLL}
@@ -1153,11 +1163,8 @@ describe("CheckFlow — Nachfuellen", () => {
     for (let i = 0; i < 5; i++) await minus(0); // Ist = 0
     await click(WEITER);
     expect(geholt()).toEqual(["0"]);
-    expect(query("[data-rolle='nf-alles']").textContent).toBe("Alles geholt");
-    await click("[data-rolle='nf-alles']");
-    expect(geholt()).toEqual(["2"]);
-    // Steht alles auf dem Vorschlag, gibt es nichts mehr zu uebernehmen.
     expect(exists("[data-rolle='nf-alles']")).toBe(false);
+    expect(document.body.textContent).not.toContain("Alles geholt");
   });
 
   it("das „geholt“-Feld ist TIPPBAR (IDA-377)", async () => {
@@ -1241,10 +1248,8 @@ describe("CheckFlow — Nachfuellen", () => {
   });
 
   it("warnt erst, wenn MEHR verlangt wird, als der Handlager hergibt", async () => {
-    // ⚠️ Befund 32: der greedy Vorschlag KANN die Warnung nicht ausloesen — er
-    // deckelt selbst an der Verfuegbarkeit. Erreichbar ist sie nur, wenn der
-    // Helfer von Hand hochstellt. Beide Seiten stehen hier, sonst traegt weder
-    // der Deckel noch die Warnung.
+    // Befund 32: die Warnung kommt erst, wenn ueber alle Zeilen eines Artikels
+    // mehr verlangt wird, als der Handlager hergibt. Beide Seiten stehen hier.
     await mount(
       <CheckFlow
     kontoZugang={false} {...VOLL}
@@ -1265,9 +1270,8 @@ describe("CheckFlow — Nachfuellen", () => {
       for (let i = 0; i < 5; i++) await clickElement(el);
     }
     await click(WEITER);
-    // IDA-377: der Vorschlag erst mit „Alles geholt".
-    await click("[data-rolle='nf-alles']");
-    // Greedy: nf[sp-1] = 2, nf[sp-2] = 0 — zusammen genau die verfuegbaren 2.
+    // sp-1 = 2, sp-2 = 0 — zusammen genau die verfuegbaren 2.
+    await fill("[data-rolle='nf-liste'] input[type='text']", "2");
     const anzeigen = geholt;
     expect(anzeigen()).toEqual(["2", "0"]);
     expect(exists("[data-rolle='nf-knappheit']")).toBe(false);
@@ -1381,7 +1385,7 @@ describe("CheckFlow — Ziel-Fach und Einraeumliste (IDA-226)", () => {
     await alleBestaetigen();
     await plus(2); // Mullbinde gezaehlt 1 = Soll, fehlt nicht
     await click(WEITER);
-    await click("[data-rolle='nf-alles']"); // IDA-377: geholt startet bei 0
+    await allesHolen(); // IDA-377: geholt startet bei 0
   }
 
   const faecherMitText = (rolle: string) =>
@@ -1454,7 +1458,7 @@ describe("CheckFlow — die Nutzlast (§12.1 Punkt 1)", () => {
     await fill("[data-rolle='zaehlliste'] input[type='month']", "2027-03");
     await fill("[data-rolle='zaehlliste'] input[type='month']", "2026-09");
     await click(WEITER);
-    await click("[data-rolle='nf-alles']"); // greedy: Luecke 2, Handlager 20 → 2
+    await allesHolen(); // Luecke 2, Handlager 20 → 2
     await click(WEITER);
     await click("[data-rolle='geraet-fehlt']");
     await click(WEITER);
@@ -2222,7 +2226,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
     );
     await alleBestaetigen();
     await click(WEITER);
-    if (holen === "alles") await click("[data-rolle='nf-alles']");
+    if (holen === "alles") await allesHolen();
     await click(ABSCHLIESSEN);
     return query("[data-rolle='offen-grund']").textContent ?? "";
   };
@@ -2560,7 +2564,7 @@ async function alleSechsSetzen(flaeche = VOLLES_FAHRZEUG): Promise<void> {
   await verfallAufklappen();
   await fill("[data-rolle='zaehlliste'] input[type='month']", "2027-03"); // 2 `verfallState`
   await click(WEITER);
-  await click("[data-rolle='nf-alles']"); // 3 `nachfuell` = 2 (greedy, IDA-377: per Tipp)
+  await allesHolen(); // 3 `nachfuell` = 2 (IDA-377: per Eintrag)
   await click(WEITER);
   await click("[data-rolle='geraet-fehlt']"); // 4 `geraeteState`
   await click(WEITER);
