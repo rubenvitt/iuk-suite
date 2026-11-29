@@ -222,10 +222,8 @@ export const AUDIT_TABLES = {
       ]
     },
     "fach_verfall": {
-      "mode": "audited",
-      "primaryKey": [
-        "id"
-      ]
+      "mode": "excluded",
+      "reason": "Gebündelt statt je Fach: der Schreibweg (`_lib/schreibpfade/fachVerfall.ts`) schreibt je Vorgang, Aktion und Einheit einen Eintrag `fach_verfaelle`; die Zeile trägt Quelle und Zeitpunkt selbst."
     },
     "geraete": {
       "mode": "audited",
