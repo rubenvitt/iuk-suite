@@ -28,6 +28,16 @@ export type PlombeVerwaltungZeile = {
 
 const FEHLER = "Plombe konnte nicht gespeichert werden.";
 
+/**
+ * Fachwahl als Combo-Feld: tippen filtert, die Liste ist so breit wie der
+ * längste Fachname (nie schmaler als das Feld) — sonst stand
+ * „Kindernotfallrucksac…" da. Genau ein Fach je Plombe.
+ */
+const FACHWAHL = {
+  showSearch: { optionFilterProp: "label" },
+  popupMatchSelectWidth: false,
+} as const;
+
 export function PlombenEditor({
   lagerortId,
   plomben,
@@ -79,6 +89,7 @@ export function PlombenEditor({
             <Flex key={p.id} gap={SPACE.sm} wrap align="center" data-rolle="plombe-zeile">
               <strong style={{ minWidth: 160 }}>{p.bezeichnung}</strong>
               <Select<string>
+                {...FACHWAHL}
                 allowClear
                 placeholder="Kein Fach"
                 aria-label={`Fach von ${p.bezeichnung}`}
@@ -116,6 +127,7 @@ export function PlombenEditor({
           style={{ minWidth: 220, width: "auto" }}
         />
         <Select<string>
+          {...FACHWAHL}
           allowClear
           placeholder="Fach, das sie abdeckt"
           aria-label="Fach der neuen Plombe"
