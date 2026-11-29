@@ -9,29 +9,29 @@ import { restJeChargeAnOrt } from "../lesepfade/bestand";
 import { handlagerSchraenke } from "../lesepfade/orte";
 import { ziehFreienCode } from "../schreibpfade/ortCodes";
 
-export type DemoTeam = { team: string; fahrzeugId: string; name: string; code: string };
+export type DemoTeam = { fahrzeugId: string; name: string; code: string };
 export type DemoOrt = { art: "handlager" | "schrank" | "entnahmebox"; ortId: string; name: string; code: string };
 export type DemoErgebnis = { original: { id: string; name: string }; teams: DemoTeam[]; orte: DemoOrt[] };
 
 export const DEMO_ANFANG_REFERENZ = "demo:anfang";
 
 const AUSSTELLER = "demo";
-const TEAMS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 /**
  * Macht aus einer KOPIE der echten Datenbank die Übungsdatenbank für einen Dienstabend:
- * alte Codes sperren, das Fahrzeug je Team klonen, Übungscodes anlegen, Original stilllegen.
+ * alte Codes sperren, das Fahrzeug je Name klonen, Übungscodes anlegen, Original stilllegen.
  * Alles in einer Transaktion — ein Abbruch schreibt nichts.
  *
  * `fahrzeug`: `lagerorte.id`, `kennung` oder exakter `name`. Wirft `Error` mit deutscher Meldung.
  */
 export function bereiteDemoVor(
   db: DB,
-  eingabe: { fahrzeug: string; kopien: number; jetzt?: Date },
+  eingabe: { fahrzeug: string; namen: string[]; jetzt?: Date },
 ): DemoErgebnis {
-  const { fahrzeug, kopien, jetzt = new Date() } = eingabe;
-  if (!Number.isInteger(kopien) || kopien < 1 || kopien > TEAMS.length) {
-    throw new Error("Die Zahl der Kopien muss 1 bis 26 sein (Team A bis Z).");
+  const { fahrzeug, jetzt = new Date() } = eingabe;
+  const namen = eingabe.namen.map((n) => n.trim());
+  if (namen.length === 0 || namen.some((n) => !n) || new Set(namen).size !== namen.length) {
+    throw new Error("Jede Kopie braucht einen eigenen Namen.");
   }
   return db.transaction((tx) => {
     if (tx.select({ id: buchungen.id }).from(buchungen).where(eq(buchungen.referenz, DEMO_ANFANG_REFERENZ)).get()) {
@@ -66,16 +66,18 @@ export function bereiteDemoVor(
     const quelle = { quelleTyp: "system", quelleId: AUSSTELLER } as const;
 
     const teams: DemoTeam[] = [];
-    for (const team of TEAMS.slice(0, kopien)) {
+    // Trägt ein echtes Fahrzeug schon den Namen einer Kopie, weicht es ihr: Die Kopie übernimmt sein
+    // Kennzeichen, es selbst wird unten stillgelegt.
+    const namensvetter = (n: string) => alle.find((o) => o.typ === "fahrzeug" && o.einheitenart !== "tasche" && o.name === n);
+    for (const name of namen) {
       const neu = new Map(alteIds.map((id) => [id, newId()]));
       const ort = (alt: string) => neu.get(alt)!;
-      const name = `${original.name} – Team ${team}`;
       for (const o of alteOrte) {
         const wurzel = o.id === original.id;
         tx.insert(lagerorte).values({
           ...o, id: ort(o.id), stammId: null,
           name: wurzel ? name : o.name,
-          kennung: wurzel && o.kennung ? `${o.kennung}-${team}` : o.kennung,
+          kennung: wurzel ? namensvetter(name)?.kennung ?? o.kennung : o.kennung,
           aktiv: wurzel ? true : o.aktiv,
           parentId: o.parentId && neu.has(o.parentId) ? ort(o.parentId) : o.parentId,
         }).run();
@@ -127,17 +129,17 @@ export function bereiteDemoVor(
 
       const teamCode = code();
       tx.insert(tokens).values({
-        id: newId(), code: teamCode, label: `Team ${team}`, zielTyp: "fahrzeug", zielId: ort(original.id),
+        id: newId(), code: teamCode, label: name, zielTyp: "fahrzeug", zielId: ort(original.id),
         aktiv: true, createdAt: jetzt, createdBy: AUSSTELLER,
       }).run();
-      teams.push({ team, fahrzeugId: ort(original.id), name, code: teamCode });
+      teams.push({ fahrzeugId: ort(original.id), name, code: teamCode });
     }
 
-    const namen = new Map(alle.map((o) => [o.id, o.name]));
+    const ortsnamen = new Map(alle.map((o) => [o.id, o.name]));
     const orte: DemoOrt[] = [
-      { art: "handlager" as const, ortId: HANDLAGER_ID, name: namen.get(HANDLAGER_ID)! },
+      { art: "handlager" as const, ortId: HANDLAGER_ID, name: ortsnamen.get(HANDLAGER_ID)! },
       ...handlagerSchraenke(tx, true).map((s) => ({ art: "schrank" as const, ortId: s.id, name: s.name })),
-      { art: "entnahmebox" as const, ortId: ENTNAHMEBOX_ID, name: namen.get(ENTNAHMEBOX_ID)! },
+      { art: "entnahmebox" as const, ortId: ENTNAHMEBOX_ID, name: ortsnamen.get(ENTNAHMEBOX_ID)! },
     ].map((o) => {
       const ortCode = code();
       tx.insert(tokens).values({
@@ -147,7 +149,8 @@ export function bereiteDemoVor(
       return { ...o, code: ortCode };
     });
 
-    tx.update(lagerorte).set({ aktiv: false }).where(eq(lagerorte.id, original.id)).run();
+    const weichen = [original.id, ...namen.flatMap((n) => namensvetter(n)?.id ?? [])];
+    tx.update(lagerorte).set({ aktiv: false }).where(inArray(lagerorte.id, weichen)).run();
     return { original: { id: original.id, name: original.name }, teams, orte };
   });
 }

@@ -12,7 +12,7 @@ let quelle: TestDb;
 let ziel: string;
 const FRUEHER = new Date("2026-11-01T10:00:00Z");
 const sha = (datei: string) => createHash("sha256").update(readFileSync(datei)).digest("hex");
-const aufruf = () => ({ quelle: quelle.sqlite.name, ziel, fahrzeug: "RTW1", kopien: 2, basis: "https://uebung.example" });
+const aufruf = () => ({ quelle: quelle.sqlite.name, ziel, fahrzeug: "RTW1", namen: ["RTW A", "RTW B"], basis: "https://uebung.example" });
 
 beforeEach(() => {
   quelle = migrierteTestDb("lagerbuch-demo-quelle-");
@@ -45,7 +45,7 @@ describe("setzeDemoAuf", () => {
     expect(e.teams).toHaveLength(2);
     const fertig = new Database(join(ziel, "lagerbuch.db"), { readonly: true });
     // Die Kopie trägt auch, was in der Quelle erst im WAL stand.
-    expect(fertig.prepare("select count(*) as n from lagerorte where name like 'RTW 1 – Team %'").get()).toEqual({ n: 2 });
+    expect(fertig.prepare("select count(*) as n from lagerorte where name in ('RTW A', 'RTW B')").get()).toEqual({ n: 2 });
     expect(fertig.prepare("select aktiv from tokens where id = 't-alt'").get()).toEqual({ aktiv: 0 });
     fertig.close();
     const html = readFileSync(join(ziel, "dienstabend-codes.html"), "utf8");

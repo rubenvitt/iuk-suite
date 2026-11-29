@@ -14,8 +14,9 @@ Dateien, Variablen und Pfaden.
   eigener Adresse `lagerbuch-demo.iuk-ue.de` und `SUITE_DEMO=1`. Mit dieser Variable steht über jeder
   Lagerbuch-Seite das Band „Dienstabend: Hier wird nur zur Übung gebucht.“
 - Ihre `lagerbuch.db` entsteht aus einer Sicherung der echten Datenbank. `pnpm demo:lagerbuch` sperrt
-  darin alle echten Codes, klont das gewählte Fahrzeug je Team und legt eigene Übungscodes an.
-- Jedes Team bekommt eine eigene Kopie des Fahrzeugs („RTW 1 – Team A“ …). Handlager, Schränke und
+  darin alle echten Codes, klont das gewählte Fahrzeug je angegebenem Namen und legt eigene Übungscodes an.
+- Jede Kopie bekommt den Namen aus `--namen`. Trägt ein echtes Fahrzeug denselben Namen, übernimmt die Kopie
+  sein Kennzeichen und das echte wird in der Übungsdatenbank stillgelegt. Handlager, Schränke und
   Entnahmebox gibt es einmal, für alle Teams gemeinsam.
 
 ## 2. Grenzen
@@ -57,12 +58,12 @@ Das Skript läuft lokal im Repo, nicht im Container: Das Suite-Image enthält ke
 
 ```bash
 pnpm demo:lagerbuch --quelle ~/sicherung/lagerbuch.db --ziel ~/dienstabend \
-  --fahrzeug "RTW 1" --kopien 3 --basis https://lagerbuch-demo.iuk-ue.de
+  --fahrzeug "RTW 1" --namen "RTW 1,RTW 2,RTW 3" --basis https://lagerbuch-demo.iuk-ue.de
 ```
 
 - `--fahrzeug` nimmt ID, Kennung oder den genauen Namen. Ist die Angabe mehrdeutig oder unbekannt,
   bricht der Lauf ab und nennt die Treffer.
-- `--kopien` ist die Zahl der Teams, 1 bis 26 (Team A bis Z).
+- `--namen` sind die Namen der Kopien, durch Komma getrennt; je Name eine Kopie mit eigenem Code.
 - `--quelle` wird nur gelesen und darf nicht im Zielordner liegen.
 - Im Zielordner liegen danach `lagerbuch.db` und `dienstabend-codes.html`. Eine dort schon vorhandene
   `lagerbuch.db` wird nicht überschrieben, sondern als `lagerbuch.<JJJJMMTT-hhmmss>.db` (Zeit in UTC)
@@ -104,7 +105,7 @@ Die Datei wird nur bei gestopptem Container getauscht. Danach `https://lagerbuch
 In der Verwaltung der Übungsinstanz, ohne neue Ansicht:
 
 - **Journal**, gefiltert auf den Abend und auf die Fahrzeugkopie des Teams. Jede Entnahme mit Ziel und
-  jeder Eintrag in die Box nennt die Kopie, der Check ohnehin. Als Quelle steht „Team A“ … oder, wenn
+  jeder Eintrag in die Box nennt die Kopie, der Check ohnehin. Als Quelle steht der Name der Kopie … oder, wenn
   über einen Ortscode gebucht wurde, „Dienstabend Handlager“, „Dienstabend <Schrank>“,
   „Dienstabend Entnahmebox“. Die Anfangsbestände der Kopien stehen als Korrektur vom „System“ mit dem
   Kommentar „Anfangsbestand für den Dienstabend“ im Journal.

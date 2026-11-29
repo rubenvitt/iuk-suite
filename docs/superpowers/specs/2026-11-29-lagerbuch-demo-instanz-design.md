@@ -172,6 +172,14 @@ und je Fahrzeugkopie. Kein neuer Code.
 - Die Sicherung ist ein `tar.gz` im Volume des Backup-Sidecars; das Runbook beschreibt Entpacken
   und Kopieren.
 
+## Nachtrag 29.11.2026: Namen statt „Team A–Z“
+
+Es gibt vier RTW, je Fahrzeug ein Team. Die Kopien heißen deshalb nicht „Team A“ …, sondern tragen
+frei gewählte Namen (`--namen`), für den Dienstabend die Namen der vier RTW. Alle vier sind Kopien
+desselben Fahrzeugs. Ein echtes Fahrzeug mit dem Namen einer Kopie gibt ihr sein Kennzeichen und
+wird in der Übungsdatenbank stillgelegt. Das Skript läuft lokal auf einer Kopie der Sicherung;
+der im Entwurf genannte Abbruch ohne `SUITE_DEMO` entfällt damit.
+
 ## Offen für den Bau
 
 1. **Gemeinsame Anmeldung.** Prüfen, ob die Demo-Instanz mit geteiltem `AUTH_SECRET` sauber

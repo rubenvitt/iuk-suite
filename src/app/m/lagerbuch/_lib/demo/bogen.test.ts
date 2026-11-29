@@ -5,8 +5,8 @@ import type { DemoErgebnis } from "./vorbereiten";
 const ERGEBNIS: DemoErgebnis = {
   original: { id: "rtw", name: "RTW 1" },
   teams: [
-    { team: "A", fahrzeugId: "k1", name: "RTW 1 – Team A", code: "AAAA-AAAA" },
-    { team: "B", fahrzeugId: "k2", name: "RTW 1 – Team B", code: "BBBB-BBBB" },
+    { fahrzeugId: "k1", name: "RTW 1 – Team A", code: "AAAA-AAAA" },
+    { fahrzeugId: "k2", name: "RTW 1 – Team B", code: "BBBB-BBBB" },
   ],
   orte: [
     { art: "handlager", ortId: "handlager", name: "Handlager", code: "CCCC-CCCC" },

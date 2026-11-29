@@ -24,7 +24,7 @@ const NEBENDATEIEN = ["", "-wal", "-shm"];
 
 /** Kopiert quelle → <ziel>/lagerbuch.db, migriert, bereitet vor, schreibt <ziel>/dienstabend-codes.html. */
 export async function setzeDemoAuf(o: {
-  quelle: string; ziel: string; fahrzeug: string; kopien: number; basis: string;
+  quelle: string; ziel: string; fahrzeug: string; namen: string[]; basis: string;
 }): Promise<DemoErgebnis> {
   const quelle = resolve(o.quelle);
   const ziel = resolve(o.ziel);
@@ -52,7 +52,7 @@ export async function setzeDemoAuf(o: {
   try {
     sqlite.function("lb_falte", { deterministic: true }, (v: string | null) => (v === null ? null : falte(v)));
     migrate(drizzle(sqlite), { migrationsFolder: MIGRATIONS_ORDNER });
-    ergebnis = bereiteDemoVor(drizzle(sqlite, { schema }), { fahrzeug: o.fahrzeug, kopien: o.kopien });
+    ergebnis = bereiteDemoVor(drizzle(sqlite, { schema }), { fahrzeug: o.fahrzeug, namen: o.namen });
     sqlite.pragma("wal_checkpoint(TRUNCATE)");
     sqlite.close();
   } catch (e) {
@@ -78,7 +78,7 @@ export async function setzeDemoAuf(o: {
 }
 
 const AUFRUF =
-  "Aufruf: pnpm demo:lagerbuch --quelle <datei> --ziel <ordner> --fahrzeug <id|kennung|name> --kopien <n> --basis <https://host>";
+  "Aufruf: pnpm demo:lagerbuch --quelle <datei> --ziel <ordner> --fahrzeug <id|kennung|name> --namen <a,b,c> --basis <https://host>";
 
 async function main(argv: string[]): Promise<number> {
   let w: Record<string, string | undefined>;
@@ -87,19 +87,19 @@ async function main(argv: string[]): Promise<number> {
       args: argv,
       options: {
         quelle: { type: "string" }, ziel: { type: "string" }, fahrzeug: { type: "string" },
-        kopien: { type: "string" }, basis: { type: "string" },
+        namen: { type: "string" }, basis: { type: "string" },
       },
     }).values;
   } catch {
     w = {};
   }
-  if (!w.quelle || !w.ziel || !w.fahrzeug || !w.kopien || !w.basis) {
+  if (!w.quelle || !w.ziel || !w.fahrzeug || !w.namen || !w.basis) {
     console.error(AUFRUF);
     return 1;
   }
   const basis = w.basis.replace(/\/+$/, "");
   const e = await setzeDemoAuf({
-    quelle: w.quelle, ziel: w.ziel, fahrzeug: w.fahrzeug, kopien: Number(w.kopien), basis,
+    quelle: w.quelle, ziel: w.ziel, fahrzeug: w.fahrzeug, namen: w.namen.split(","), basis,
   });
   console.log(`Vorbereitet aus „${e.original.name}“:`);
   for (const x of [...e.teams, ...e.orte]) console.log(`  ${x.name}: ${basis}/t/${x.code}`);
