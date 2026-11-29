@@ -606,6 +606,8 @@ später eine eigene (Instrumententafel). Die beiden bleiben getrennt.
 - **Haarlinie-Figuren** (`@lucasmarkes/hairline`) nur in Ruhezuständen: leere Listen, Anmeldung, 403/404,
   leeres Portal, Fertig-Momente. Nie in Tabellen, Formularen oder Flyins. **Etappe 3:** `Ruhezustand`
   aus `core/ruhe` (serversicher): Figur, eine kurze Zeile, höchstens **eine** Aktion — kein Erklärtext.
+  Er steht **immer mittig in seiner Fläche** (Betreiberentscheidung 2026-11-29: die Figuren sind verschieden
+  breit und sitzen mittig in ihrem Rahmen, links ausgerichtet sprangen sie gegen den Titel); die Seite bleibt links.
   Die Figur kommt als **Schlüssel** (`figur="lagerbuch"`, `"erledigt"`, `"fehlt"` …), nie als Komponente
   (Falle 6); die Zuordnung Modul/Lage → Figur steht allein in `core/ruhe/figuren.ts`, jede Figur ist ein
   eigener nachgeladener Chunk. Eine Liste bekommt ihn über `Kartentabelle` mit `leer.figur`: nur wenn die

@@ -260,8 +260,8 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   const schritt = (name: string) => page.locator("[data-rolle='schritt']").filter({ hasText: name });
   await weiter.click();
   await expect(page.getByText("Aus dem Handlager aufs Fahrzeug legen")).toBeVisible();
-  // IDA-377: „geholt" startet bei 0; der Vorschlag gilt erst mit diesem Tipp.
-  await page.locator("[data-rolle='nf-alles']").click();
+  // IDA-377: „geholt" startet bei 0. IDA-426: kein Sammelknopf — jede Zeile einzeln.
+  for (const plus of await page.getByRole("button", { name: /^geholt .* erhöhen$/ }).all()) await plus.click();
   await bild(page, bilder, "c5-nachfuellen", [schritt("Nachfüllen"), page.getByRole("button", { name: /^geholt .* erhöhen$/ }).first()], schritt("Nachfüllen"));
 
   await weiter.click();

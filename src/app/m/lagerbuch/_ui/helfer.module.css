@@ -372,7 +372,27 @@
    nicht dazu. Unter 768px braucht es sie ohnehin nicht: dort ist die Bahn
    560px und damit enger als jede Lesebreite. */
 .lesebahn { margin-inline: auto }
-.karte + .karte { margin-top: 10px }
+.karte + .karte { margin-top: 12px }
+/* IDA-426: was nach einer Fachliste kommt, bekommt denselben Abstand wie ein Fachkopf. */
+.fachraster + .karte { margin-top: 20px }
+/* Der Rueckweg im Check steht ueber der ersten Karte, nicht auf ihr. */
+.zurueckKnopf { margin-bottom: 14px }
+/*
+ * ABSCHNITTE IM NACHFUELLEN (IDA-426): „holen" und „in die Box" sind zwei Arbeitsgaenge. Sie
+ * stehen als Ueberschrift mit Nummer ueber ihren Faechern statt als Hinweiskarte — eine Stufe
+ * ueber `.fachKopf`, aber ohne Balken und nicht versal, damit beide nicht verwechselt werden.
+ */
+.abschnittKopf {
+  display: flex; align-items: center; gap: 10px; margin: 26px 0 4px;
+  font-family: var(--lb-display); font-weight: 700; font-size: 19px; line-height: 1.2;
+  letter-spacing: .02em; color: var(--lb-tinte);
+}
+.abschnittKopf:first-child, .zurueckKnopf + .abschnittKopf, .letzterCheck + .abschnittKopf { margin-top: 6px }
+.abschnittNr {
+  flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--lb-tinte); color: var(--lb-papier); font-size: 15px;
+}
+.abschnittZiel { font-weight: 600; color: var(--lb-stahl) }
 .kartePad { padding: 13px 14px }
 .karteTitel {
   font-family: var(--lb-display); font-weight: 600; font-size: 14px; letter-spacing: .09em;
@@ -625,9 +645,26 @@
  * kein Knopf ragt über die Karte, die Seite scrollt nicht seitwärts.
  */
 .chipKnopf {
-  background: none; border: 0; padding: 6px 0; min-height: 56px; min-width: 56px;
+  background: none; border: 0; padding: 0; min-height: 56px; min-width: 56px;
   display: inline-flex; align-items: center; justify-content: center;
 }
+/*
+ * IDA-426 — DIE PILLE FUELLT DEN KNOPF. Bis hier sass eine 21px hohe Pille mitten in der
+ * 56px-Flaeche; im Dunkeln war „grau" auf der Karte kaum zu sehen, die Knoepfe lasen sich wie
+ * Text, und die unsichtbare Hoehe stand als Luecke zwischen den Zeilen. Jetzt ist sichtbar, was
+ * man trifft: Rahmen, Kartenflaeche, Tinte; gewaehlt die Ampelflaeche mit Rand in Ampelfarbe.
+ */
+.chipKnopf > .chip {
+  flex: 1; align-self: stretch; justify-content: center; border-radius: 12px;
+  padding: 0 14px; font-size: 15px; border: 1.5px solid currentColor;
+}
+.chipKnopf > .chip.grau { background: var(--lb-karte); color: var(--lb-tinte); border-color: var(--lb-linie) }
+/* Die Auswahlreihe eines Geraets: Knoepfe wachsen in die Zeile, damit kein einzelner
+   Knopf allein am Rand steht. */
+.wahlReihe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px }
+.wahlReihe > .chipKnopf { flex: 1 1 auto }
+.wahlLabel { flex-basis: 100%; font-size: 13px; font-weight: 600; color: var(--lb-stahl) }
+.wahlReihe + .feld { margin-top: 12px }
 .chip.warnhinweis {
   white-space: normal; display: block; border-radius: 10px; padding: 8px 10px;
   font-size: 13px;
@@ -881,7 +918,7 @@
  * er mehr. Der Schatten ist der Schwebeschatten von `.abschluss`, leiser.
  */
 .zaehlStand {
-  position: sticky; bottom: 6px; z-index: 1; margin-top: 14px;
+  position: sticky; bottom: 6px; z-index: 2; margin-top: 14px;
   display: flex; align-items: center; gap: 11px; padding: 8px 8px 8px 14px;
   background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 14px;
   box-shadow: 0 6px 18px rgba(12, 18, 24, .18);
@@ -895,8 +932,13 @@
 .nfZeile:first-child { border-top: none }
 .nfGeholt { text-align: center; flex: none }
 .nfGeholt small { display: block; font-size: 12px; color: var(--lb-stahl); font-weight: 600; margin-top: 3px }
+/*
+ * ⚠️ `z-index: 2` — UEBER DEM FACHKOPF (IDA-426). `.fachKopf` klebt mit `z-index: 1`; die Leiste
+ * ohne eigenen Wert lag darunter, und der naechste Kopf schnitt sie beim Scrollen mitten durch.
+ * Dasselbe gilt fuer `.zaehlStand`.
+ */
 .abschluss {
-  position: sticky; bottom: 6px; margin-top: 14px; background: var(--lb-tinte); color: var(--lb-papier);
+  position: sticky; bottom: 6px; z-index: 2; margin-top: 14px; background: var(--lb-tinte); color: var(--lb-papier);
   border-radius: 14px; padding: 12px 13px; display: flex; align-items: center; gap: 11px;
   box-shadow: 0 10px 26px rgba(12, 18, 24, .32);
 }
