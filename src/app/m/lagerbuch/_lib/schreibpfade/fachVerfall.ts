@@ -11,14 +11,42 @@
  * Wer hier schreibt, zieht die Einheitszeile als Minimum der Fächer nach. Wer artikelweit schreibt
  * (`setzeVerfall`), verwirft das Fachdetail (`loescheFachVerfallFuerArtikel`) — beides an EINER
  * Stelle, damit die zwei Tabellen nicht auseinanderlaufen.
+ *
+ * DAS AUDIT IST GEBÜNDELT: EIN EINTRAG JE AUFRUF, AKTION UND EINHEIT (Objekttyp `fach_verfaelle`),
+ * nicht einer je Fach. Zeilentrigger schrieben „Angelegt · Verfall im Fach" für jedes Fach — die
+ * Übernahme in 0028 allein für jedes Fach jeder Einheit. Die Tabelle hat deshalb keine Trigger
+ * mehr (0029); jeder Schreibweg hier ruft `protokolliere`. Welches Fach welches Datum aus welchem
+ * Check bekam, steht weiter in der Zeile selbst (`quelleTyp`/`quelleId`). Fällt ein Fachdatum per
+ * `ON DELETE CASCADE` mit seiner Soll-Position, protokolliert das deren eigener Trigger.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DB } from "../../_db/client";
 import { fachVerfall, lagerortVerfall, newId, sollPositionen } from "../../_db/schema";
 import { MONAT_REGEX } from "../konstanten";
 import type { Quelle, Tx } from "./abbuchung";
 
 type Schreiber = DB | Tx;
+type Aktion = "create" | "update" | "delete";
+
+/**
+ * Ein Audit-Eintrag je Einheit — in DERSELBEN Transaktion wie die Änderung, über dieselben
+ * SQL-Funktionen wie die Trigger (Person, Zeit, geschützte Kennung), also auch zurückgerollt mit ihr.
+ */
+function protokolliere(db: Schreiber, aktion: Aktion, lagerortIds: Iterable<string>): void {
+  for (const lagerortId of new Set(lagerortIds)) {
+    db.run(sql`INSERT INTO audit_outbox (id, occurred_at, module, action, object_type, object_ref, actor, result, origin, correlation_id)
+      VALUES (suite_audit_id(), suite_audit_now(), 'lagerbuch', ${aktion}, 'fach_verfaelle', suite_audit_reference(${lagerortId}), suite_audit_actor(), 'success', 'database', suite_audit_correlation())`);
+  }
+}
+
+/** Die Einheiten, an denen diese Positionen ein Fachdatum tragen. */
+function einheitenMitFachdatum(db: Schreiber, sollPositionIds: string[]): string[] {
+  if (sollPositionIds.length === 0) return [];
+  return db.selectDistinct({ id: sollPositionen.fahrzeugId }).from(fachVerfall)
+    .innerJoin(sollPositionen, eq(sollPositionen.id, fachVerfall.sollPositionId))
+    .where(inArray(fachVerfall.sollPositionId, sollPositionIds))
+    .all().map((z) => z.id);
+}
 
 /** Die aktiven (nicht entfernten) Positionen eines Artikels an einer Einheit. */
 function aktivePositionen(db: Schreiber, lagerortId: string, artikelId: string): string[] {
@@ -41,7 +69,9 @@ export function loescheFachVerfallFuerArtikel(
   const ids = db.select({ id: sollPositionen.id }).from(sollPositionen)
     .where(and(eq(sollPositionen.fahrzeugId, lagerortId), eq(sollPositionen.artikelId, artikelId)))
     .all().map((p) => p.id);
-  if (ids.length > 0) db.delete(fachVerfall).where(inArray(fachVerfall.sollPositionId, ids)).run();
+  if (ids.length === 0) return;
+  const { changes } = db.delete(fachVerfall).where(inArray(fachVerfall.sollPositionId, ids)).run();
+  if (changes > 0) protokolliere(db, "delete", [lagerortId]);
 }
 
 /** Vor einem Hard-Delete eines Lagerorts bzw. Artikels (wie `loescheVerfallFuer`). */
@@ -51,12 +81,18 @@ export function loescheFachVerfallFuer(
   const ids = db.select({ id: sollPositionen.id }).from(sollPositionen)
     .where(feld === "lagerort" ? eq(sollPositionen.fahrzeugId, id) : eq(sollPositionen.artikelId, id))
     .all().map((p) => p.id);
-  if (ids.length > 0) db.delete(fachVerfall).where(inArray(fachVerfall.sollPositionId, ids)).run();
+  const einheiten = einheitenMitFachdatum(db, ids);
+  if (einheiten.length === 0) return;
+  db.delete(fachVerfall).where(inArray(fachVerfall.sollPositionId, ids)).run();
+  protokolliere(db, "delete", einheiten);
 }
 
 /** Entfernt die Angabe GENAU EINER Position — wenn sie zum Grabstein wird. */
 export function loescheFachVerfallDerPosition(db: Schreiber, sollPositionId: string): void {
+  const einheiten = einheitenMitFachdatum(db, [sollPositionId]);
+  if (einheiten.length === 0) return;
   db.delete(fachVerfall).where(eq(fachVerfall.sollPositionId, sollPositionId)).run();
+  protokolliere(db, "delete", einheiten);
 }
 
 /**
@@ -109,11 +145,22 @@ export function setzeFachVerfaelle(
     }
   }
 
+  const bestehend = new Set(
+    db.select({ id: fachVerfall.sollPositionId }).from(fachVerfall)
+      .where(inArray(fachVerfall.sollPositionId, werte.map((w) => w.sollPositionId)))
+      .all().map((z) => z.id),
+  );
+  const aktionen = new Set<Aktion>();
   for (const w of werte) {
     if (!w.verfall) {
-      loescheFachVerfallDerPosition(db, w.sollPositionId);
+      if (!bestehend.has(w.sollPositionId)) continue;
+      db.delete(fachVerfall).where(eq(fachVerfall.sollPositionId, w.sollPositionId)).run();
+      bestehend.delete(w.sollPositionId);
+      aktionen.add("delete");
       continue;
     }
+    aktionen.add(bestehend.has(w.sollPositionId) ? "update" : "create");
+    bestehend.add(w.sollPositionId);
     db.insert(fachVerfall)
       .values({
         id: newId(), sollPositionId: w.sollPositionId, verfall: w.verfall, erfasstAt: jetzt,
@@ -125,6 +172,7 @@ export function setzeFachVerfaelle(
       })
       .run();
   }
+  for (const aktion of aktionen) protokolliere(db, aktion, [lagerortId]);
 
   const gesendet = new Set(werte.map((w) => w.sollPositionId));
   for (const artikelId of artikelIds) {

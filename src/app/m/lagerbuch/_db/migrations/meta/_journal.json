@@ -204,6 +204,13 @@
       "when": 1794801600000,
       "tag": "0028_fach_verfall",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1794805200000,
+      "tag": "0029_fach_verfall_audit_gebuendelt",
+      "breakpoints": true
     }
   ]
 }

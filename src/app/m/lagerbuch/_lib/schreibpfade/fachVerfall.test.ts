@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { safeAuditReference } from "@/core/audit/context";
 import { migrierteTestDb, type TestDb } from "../../_db/testdb";
 import {
   artikel, fachVerfall, lagerorte, lagerortVerfall, sollPositionen,
@@ -181,5 +182,78 @@ describe("die Lesewege je Fach", () => {
       ["Schublade 1", null, "—"],
       ["Rucksack", "2027-06", expect.any(String)],
     ]);
+  });
+});
+
+describe("das Audit je Fach ist gebündelt — ein Eintrag je Vorgang, Aktion und Einheit", () => {
+  const protokoll = () => t.db.all<{ action: string; object_type: string; object_ref: string }>(
+    sql`select action, object_type, object_ref from audit_outbox
+        where object_type in ('fach_verfall', 'fach_verfaelle') order by rowid`,
+  );
+  const ref = (id: string) => safeAuditReference(id);
+
+  it("viele Fächer in einem Check → EIN Eintrag „angelegt“ an der Einheit, keiner je Fach", () => {
+    const vorher = protokoll().length;
+    setzeFachVerfaelle(t.db, {
+      lagerortId: "rtw", quelle: QUELLE, jetzt: NOW,
+      werte: [
+        { sollPositionId: "schublade", verfall: "2027-03" },
+        { sollPositionId: "rucksack", verfall: "2027-06" },
+        { sollPositionId: "binde-rtw", verfall: "2028-01" },
+      ],
+    });
+    expect(protokoll().slice(vorher)).toEqual([
+      { action: "create", object_type: "fach_verfaelle", object_ref: ref("rtw") },
+    ]);
+  });
+
+  it("gemischt: je Aktion ein Eintrag, und ohne Änderung keiner", () => {
+    setzeFachVerfaelle(t.db, {
+      lagerortId: "rtw", quelle: QUELLE, jetzt: NOW,
+      werte: [{ sollPositionId: "schublade", verfall: "2027-03" }, { sollPositionId: "rucksack", verfall: "2027-06" }],
+    });
+    const vorher = protokoll().length;
+    setzeFachVerfaelle(t.db, {
+      lagerortId: "rtw", quelle: QUELLE, jetzt: NOW,
+      werte: [
+        { sollPositionId: "schublade", verfall: "2027-04" },
+        { sollPositionId: "rucksack", verfall: null },
+        { sollPositionId: "binde-rtw", verfall: "2028-01" },
+      ],
+    });
+    expect(protokoll().slice(vorher).map((z) => z.action).sort()).toEqual(["create", "delete", "update"]);
+
+    const danach = protokoll().length;
+    // Ein leerer Wert auf einem Fach ohne Datum ändert nichts — und protokolliert nichts.
+    setzeFachVerfaelle(t.db, {
+      lagerortId: "rtw", quelle: QUELLE, jetzt: NOW, werte: [{ sollPositionId: "rucksack", verfall: null }],
+    });
+    expect(protokoll().length).toBe(danach);
+  });
+
+  it("ein artikelweites Datum verwirft die Fächer mit EINEM Eintrag „gelöscht“", () => {
+    setzeFachVerfaelle(t.db, {
+      lagerortId: "rtw", quelle: QUELLE, jetzt: NOW,
+      werte: [{ sollPositionId: "schublade", verfall: "2027-03" }, { sollPositionId: "rucksack", verfall: "2027-06" }],
+    });
+    const vorher = protokoll().length;
+    setzeVerfall(t.db, { lagerortId: "rtw", artikelId: "kompresse", verfall: "2027-01", quelle: QUELLE });
+    expect(protokoll().slice(vorher)).toEqual([
+      { action: "delete", object_type: "fach_verfaelle", object_ref: ref("rtw") },
+    ]);
+    // Noch einmal: nichts mehr zu verwerfen, kein Eintrag.
+    setzeVerfall(t.db, { lagerortId: "rtw", artikelId: "kompresse", verfall: "2027-02", quelle: QUELLE });
+    expect(protokoll().length).toBe(vorher + 1);
+  });
+
+  it("eine zurückgerollte Meldung hinterlässt keinen Eintrag", () => {
+    const vorher = protokoll().length;
+    expect(() => t.db.transaction((tx) => {
+      setzeFachVerfaelle(tx, {
+        lagerortId: "rtw", quelle: QUELLE, jetzt: NOW, werte: [{ sollPositionId: "schublade", verfall: "2027-03" }],
+      });
+      throw new Error("Abbruch");
+    })).toThrow("Abbruch");
+    expect(protokoll().length).toBe(vorher);
   });
 });

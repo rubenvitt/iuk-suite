@@ -496,9 +496,9 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
     entries: { idx: number; when: number; tag: string }[];
   };
 
-  it("fuehrt neunundzwanzig Eintraege in aufsteigender idx-Reihenfolge", () => {
+  it("fuehrt dreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
     expect(journal.entries.map((e) => e.idx))
-      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
+      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
   });
 
   it("`when` ist STRENG monoton", () => {
@@ -548,6 +548,7 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
         "0026_maengel_geraet",
         "0027_geraet_selbsttest",
         "0028_fach_verfall",
+        "0029_fach_verfall_audit_gebuendelt",
       ]);
   });
 
