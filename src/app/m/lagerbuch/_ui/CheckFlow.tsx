@@ -591,26 +591,10 @@ export function CheckFlow({
   const flaschenFalsch = flaschen.filter(druckFalsch).length;
 
   /*
-   * IDA-377 — DER VORSCHLAG ZUM NACHFUELLEN IST KEINE VORBELEGUNG MEHR. Bis hier stand „geholt" mit der
-   * ganzen Luecke da, und „36 Teile aufs Fahrzeug" war bestaetigt, bevor jemand im Handlager war.
-   * Jetzt startet jede Zeile bei 0; „Alles geholt" uebernimmt den Vorschlag mit einem bewussten Tipp.
-   *
-   * Greedy je Artikel: die Handlager-Verfuegbarkeit ueber die Positionen (Anzeige-Reihenfolge)
-   * verteilen, damit der Vorschlag nicht mehr verspricht, als der Handlager hergibt (1:1, `lagerbuch/src/app/helfer/check/CheckFlow.tsx:222-238`).
+   * IDA-377 — „GEHOLT" STARTET BEI 0 und ist keine Vorbelegung: „36 Teile aufs Fahrzeug" war sonst
+   * bestaetigt, bevor jemand im Handlager war. IDA-426: auch der Sammelknopf „Alles geholt" ist weg;
+   * jede Zeile bekommt ihren eigenen Tipp.
    */
-  const nfVorschlag = (): Record<string, number> => {
-    const rest = new Map<string, number>();
-    for (const p of soll) if (!rest.has(p.artikelId)) rest.set(p.artikelId, p.handlagerBestand);
-    const nf: Record<string, number> = {};
-    for (const p of soll) {
-      const luecke = Math.max(0, p.soll - istWert(p));
-      const uebrig = rest.get(p.artikelId) ?? 0;
-      const nimm = Math.min(luecke, uebrig);
-      nf[p.id] = nimm;
-      rest.set(p.artikelId, uebrig - nimm);
-    }
-    return nf;
-  };
 
   /*
    * IDA-377 — EIN OFFENER CHECK HAELT „ABMELDEN" AUF. Offen ist er, sobald etwas eingegeben ist und
@@ -1078,7 +1062,7 @@ export function CheckFlow({
   if (aktivePhase === "plomben") {
     const zurueck = idx > 0 && (
       <button
-        className={`${s.knopf} ${s.knopfGeist}`}
+        className={`${s.knopf} ${s.knopfGeist} ${s.zurueckKnopf}`}
         type="button"
         onClick={() => setPhase(schrittFolge[idx - 1])}
         data-rolle="zurueck-zaehlen"
@@ -1616,7 +1600,9 @@ export function CheckFlow({
               <div style={{ width: `${(gezaehltAnzahl / soll.length) * 100}%` }} />
             </div>
           </div>
-          {ersteOffene ? (
+          {/* IDA-426: ohne offene Zeile kein Knopf mehr — „Zum Abschluss" sprang nur zur
+              Weiter-Leiste, die am Listenende ohnehin direkt darunter steht. */}
+          {ersteOffene && (
             <button
               className={`${s.knopf} ${s.knopfTinte}`}
               type="button"
@@ -1624,17 +1610,6 @@ export function CheckFlow({
               data-rolle="naechste-offene"
             >
               Nächste offene
-            </button>
-          ) : (
-            /* ⚠️ NICHT „Weiter" im Namen: `getByRole("button", { name: "Weiter" })`
-               trifft Teilstrings und fasste dann zwei Knoepfe. */
-            <button
-              className={`${s.knopf} ${s.knopfGeist}`}
-              type="button"
-              onClick={() => springeZu(weiterKnopf.current)}
-              data-rolle="zum-ende"
-            >
-              Zum Abschluss
             </button>
           )}
         </div>
@@ -1723,7 +1698,7 @@ export function CheckFlow({
         {letzterCheckZeile}
         {idx > 0 && (
           <button
-            className={`${s.knopf} ${s.knopfGeist}`}
+            className={`${s.knopf} ${s.knopfGeist} ${s.zurueckKnopf}`}
             type="button"
             onClick={() => setPhase(schrittFolge[idx - 1])}
             data-rolle="zurueck-zaehlen"
@@ -1733,7 +1708,6 @@ export function CheckFlow({
         )}
         <div className={`${s.karte} ${s.kartePad}`}>
           <div className={s.zeileName}>Sind die Geräte da und in Ordnung?</div>
-          <div className={s.zeileMeta}>Bitte jedes Gerät einzeln ansehen.</div>
         </div>
         <div className={s.karte}>
           {geraete.map((g) => {
@@ -1742,7 +1716,7 @@ export function CheckFlow({
               <div className={s.zeile} key={g.id} style={{ alignItems: "flex-start" }} data-rolle="geraet">
                 <div className={s.zeileHaupt}>
                   <div className={s.zeileName}>{g.name}</div>
-                  <div className={s.zeileMeta}>
+                  <div className={s.wahlReihe}>
                     {/* ⚠️ `aria-pressed` UND der Haken sind die Zusage, dass die
                         Auswahl nicht allein auf der Farbe steht: der Chiptext ist
                         im gewaehlten wie im ungewaehlten Fall derselbe. */}
@@ -1788,8 +1762,8 @@ export function CheckFlow({
                   </div>
                   {/* IDA-411: nur bei Geräten mit Selbsttest-Frage, und nur, wenn das Gerät da ist. */}
                   {g.selbsttest === true && e.vorhanden !== false && (
-                    <div className={s.zeileMeta} data-rolle="geraet-selbsttest">
-                      <span>Selbsttest:</span>
+                    <div className={s.wahlReihe} data-rolle="geraet-selbsttest">
+                      <span className={s.wahlLabel}>Selbsttest</span>
                       {([true, false] as const).map((ok) => (
                         <button
                           key={String(ok)}
@@ -1878,7 +1852,7 @@ export function CheckFlow({
         {letzterCheckZeile}
         {idx > 0 && (
           <button
-            className={`${s.knopf} ${s.knopfGeist}`}
+            className={`${s.knopf} ${s.knopfGeist} ${s.zurueckKnopf}`}
             type="button"
             onClick={() => setPhase(schrittFolge[idx - 1])}
             data-rolle="zurueck-zaehlen"
@@ -2036,7 +2010,6 @@ export function CheckFlow({
     knappheit.set(p.artikelId, e);
   }
   const nfPositionen = soll.filter((p) => Math.max(0, p.soll - istWert(p)) > 0);
-  const vorschlag = nfVorschlag();
   const summe = soll.reduce((z, p) => z + nfWert(p), 0);
   // IDA-247: was ueber „OK bis" liegt, und was davon in die Kiste wandert.
   const zuVielPositionen = soll.filter((p) => zuViel(p) > 0);
@@ -2048,7 +2021,7 @@ export function CheckFlow({
       <Schritte folge={schrittFolge} aktiv={aktivePhase} />
       {letzterCheckZeile}
       <button
-        className={`${s.knopf} ${s.knopfGeist}`}
+        className={`${s.knopf} ${s.knopfGeist} ${s.zurueckKnopf}`}
         type="button"
         onClick={() => setPhase("zaehlen")}
         data-rolle="zurueck-zaehlen"
@@ -2066,23 +2039,15 @@ export function CheckFlow({
         </div>
       ) : (
         <>
-          <div className={`${s.karte} ${s.kartePad}`}>
-            <div className={s.zeileName}>
-              Aus dem Handlager {inDieEinheit(fahrzeug.einheitenart)} legen
-            </div>
-            {/* IDA-377: der Vorschlag gilt erst mit diesem Tipp; jede Zeile beginnt bei 0. */}
-            {soll.some((p) => nfWert(p) !== (vorschlag[p.id] ?? 0)) && (
-              <button
-                className={`${s.knopf} ${s.knopfGeist}`}
-                type="button"
-                onClick={() => setNachfuell(vorschlag)}
-                data-rolle="nf-alles"
-                style={{ marginTop: 10 }}
-              >
-                Alles geholt
-              </button>
-            )}
-          </div>
+          {/*
+            IDA-426: der Abschnitt ist eine Ueberschrift mit Nummer, keine Hinweiskarte — so
+            sieht man, was zuerst und was danach zu tun ist. Die Nummer nur, wenn es zwei
+            Abschnitte gibt.
+          */}
+          <h2 className={s.abschnittKopf} data-rolle="nf-abschnitt">
+            {zuVielPositionen.length > 0 && <span className={s.abschnittNr}>1</span>}
+            Aus dem Handlager {inDieEinheit(fahrzeug.einheitenart)} legen
+          </h2>
           {/*
             NACH ZIEL-FACH GEGLIEDERT (IDA-226), wie der Zaehlschritt. Das
             Handlager-Fach sagt nur, WOHER; wer die Teile danach einraeumt, muss
@@ -2097,7 +2062,7 @@ export function CheckFlow({
                   {nfPositionen.filter((p) => p.fachLabel === fach).map((p) => {
                     const luecke = Math.max(0, p.soll - istWert(p));
                     return (
-                      <div className={s.nfZeile} key={p.id}>
+                      <div className={s.nfZeile} key={p.id} data-rolle="nf-zeile">
                         <div className={s.zeileHaupt}>
                           <div className={s.zeileName}>{p.artikelName}</div>
                           <div className={s.zeileMeta}>
@@ -2139,22 +2104,20 @@ export function CheckFlow({
       */}
       {zuVielPositionen.length > 0 && (
         <>
-          <div className={`${s.karte} ${s.kartePad}`} data-rolle="box-hinweis">
-            <div className={s.zeileName}>Zu viel an Bord</div>
-            <p className={s.fussnote}>
-              {entnahmebox ? (
-                <>
-                  {grossAmAnfang(inDerEinheit(fahrzeug.einheitenart))} liegt mehr, als hingehört.
-                  Leg es in die <b>{entnahmebox.name}</b>.
-                </>
-              ) : (
-                <>
-                  {grossAmAnfang(inDerEinheit(fahrzeug.einheitenart))} liegt mehr, als hingehört. Die
-                  Entnahmebox nimmt gerade nichts auf – bitte der Verwaltung melden.
-                </>
-              )}
-            </p>
-          </div>
+          <h2 className={s.abschnittKopf} data-rolle="box-abschnitt">
+            {nfPositionen.length > 0 && <span className={s.abschnittNr}>2</span>}
+            <span>
+              Zu viel an Bord
+              {entnahmebox && <span className={s.abschnittZiel}> · in die {entnahmebox.name} legen</span>}
+            </span>
+          </h2>
+          {!entnahmebox && (
+            <div className={`${s.karte} ${s.kartePad}`} data-rolle="box-hinweis">
+              <div className={s.gateFehler} role="status">
+                Die Entnahmebox nimmt gerade nichts auf – bitte der Verwaltung melden.
+              </div>
+            </div>
+          )}
           <div className={s.fachraster} data-rolle="box-liste">
             {faecher.filter((f) => zuVielPositionen.some((p) => p.fachLabel === f)).map((fach) => (
               <div key={fach} data-rolle="box-fach">
