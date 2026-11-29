@@ -38,7 +38,9 @@ import { WeitereAktionen } from "./WeitereAktionen";
 import { blattAdresse } from "./reiter";
 import { verwaltungDetailPfad } from "../../../../_lib/verwaltungPfad";
 import { plombenFuerLagerort } from "../../../../_lib/lesepfade/plomben";
-import { fmtDatumZeit } from "../../../../_lib/zeit";
+import { fmtDatumZeit, fmtTs } from "../../../../_lib/zeit";
+import { lagerorteFuerFlaschen, o2FlaschenUebersicht } from "../../../../_lib/lesepfade/o2";
+import { SauerstoffAmFahrzeug } from "./SauerstoffAmFahrzeug";
 
 export const dynamic = "force-dynamic";
 
@@ -257,6 +259,14 @@ export function fahrzeugInhalt(db: DB, id: string, jetzt: Date): ReactNode {
       ? `${p.nummer} · gesetzt ${fmtDatumZeit(p.gesetztAt)}`
       : null,
   }));
+  // Sauerstoff an dieser Einheit — dieselbe Zeile und dieselbe Ampel wie die
+  // Gesamtliste. ⚠️ `status === null` heißt KEINE Messung, nicht 0 %: eine
+  // ungemessene Flasche zählt nicht als wechselbedürftig, verhindert aber die
+  // grüne Entwarnung (dieselbe Regel wie `vollstaendigErfasst`).
+  const flaschen = o2FlaschenUebersicht(db, { lagerortId: id });
+  const aktiveFlaschen = flaschen.filter((flasche) => flasche.aktiv);
+  const o2Wechsel = aktiveFlaschen.filter((flasche) => flasche.status?.wechseln).length;
+  const o2AlleGemessen = aktiveFlaschen.every((flasche) => flasche.status !== null);
 
   return (
     <>
@@ -394,6 +404,14 @@ export function fahrzeugInhalt(db: DB, id: string, jetzt: Date): ReactNode {
             ? blattAdresse(fahrzeug.id, "bestand", "laeuft-ab")
             : undefined}
         />
+        {aktiveFlaschen.length > 0 ? (
+          <Kachel
+            zahl={o2Wechsel}
+            beschriftung="Sauerstoff: Wechsel fällig"
+            ton={o2Wechsel > 0 ? "rot" : o2AlleGemessen ? "ok" : undefined}
+            href={blattAdresse(fahrzeug.id, "sauerstoff")}
+          />
+        ) : null}
       </Kennzahlen>
 
       {/*
@@ -417,6 +435,24 @@ export function fahrzeugInhalt(db: DB, id: string, jetzt: Date): ReactNode {
                 // DRK-366 — dieselbe Liste, die die Action prüft: die Seite
                 // bietet nichts an, was die Buchung danach verwirft.
                 ruecklaufZiele={zugangsZiele(db).map(({ id: zielId, name }) => ({ id: zielId, name }))}
+              />
+            ),
+          },
+          {
+            schluessel: "sauerstoff",
+            titel: "Sauerstoff",
+            zusatz: o2Wechsel > 0
+              ? `${o2Wechsel} Wechsel fällig`
+              : aktiveFlaschen.length > 0 ? String(aktiveFlaschen.length) : undefined,
+            inhalt: (
+              <SauerstoffAmFahrzeug
+                fahrzeugId={fahrzeug.id}
+                // Der Zeitpunkt wird HIER formatiert — die Insel bekommt Text, kein `Date`.
+                zeilen={flaschen.map(({ letzteMessung, ...flasche }) => ({
+                  ...flasche,
+                  letzteMessungText: letzteMessung === null ? null : fmtTs(letzteMessung),
+                }))}
+                lagerorte={lagerorteFuerFlaschen(db)}
               />
             ),
           },

@@ -15,7 +15,7 @@
  */
 import { verwaltungDetailPfad } from "../../../../_lib/verwaltungPfad";
 
-export const REITER = ["bestand", "soll", "plomben", "einstellungen"] as const;
+export const REITER = ["bestand", "sauerstoff", "soll", "plomben", "einstellungen"] as const;
 export type ReiterSchluessel = (typeof REITER)[number];
 
 /** Tagesgeschäft vor Einrichtung: das Blatt öffnet auf Bestand und Verfall. */

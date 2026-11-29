@@ -113,10 +113,21 @@ export function wechselGrenzeNachschlag(db: Leser): (flascheId: string) => numbe
   return (id) => m.get(id);
 }
 
-export function o2FlaschenUebersicht(db: Leser): O2FlascheZeile[] {
+/**
+ * Alle Flaschen — oder mit `lagerortId` nur die einer Einheit (Fahrzeugblatt,
+ * Reiter „Sauerstoff"). Dieselbe Zeile wie in der Gesamtliste, damit Blatt und
+ * Liste dieselbe Ampel und dieselbe „letzte Messung" zeigen.
+ */
+export function o2FlaschenUebersicht(
+  db: Leser,
+  { lagerortId }: { lagerortId?: string } = {},
+): O2FlascheZeile[] {
   const stamm = standorte(db);
   const letzte = letzteJeFlasche(db);
-  return db.select().from(o2Flaschen).all()
+  const flaschen = lagerortId === undefined
+    ? db.select().from(o2Flaschen).all()
+    : db.select().from(o2Flaschen).where(eq(o2Flaschen.lagerortId, lagerortId)).all();
+  return flaschen
     .map((f) => {
       const l = letzte.get(f.id) ?? null;
       const letzterDruck = l ? l.druckBar : null;
