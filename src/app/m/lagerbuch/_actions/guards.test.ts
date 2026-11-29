@@ -585,6 +585,7 @@ describe("_actions/ — jede exportierte Action ist bewacht", () => {
  * IDA-378 (Rückgängig am Telefon, Gegenbuchen im Journal): 75 = 72 + 3, 72 = 67 + 5.
  * Verwaltungscheck (`verwaltungscheck.ts`, admin): 76 = 73 + 3, 73 = 68 + 5, in 30 Dateien.
  * Verwaltungscheck, Umsetzen (`geraetUmsetzen`, `flascheUmsetzen`, admin): 78 = 75 + 3, 75 = 70 + 5, in 30 Dateien.
+ * IDA-429 (`plomben.ts`: `pruefePlombeLoeschbar`, `plombeLoeschen`, admin): 80 = 77 + 3, 77 = 72 + 5, in 30 Dateien.
  *
  * ⚠️ Teil 5 §6 nennt „14 Dateien mit 32 Actions" und Teil 4 E10 „4 Dateien mit
  * 5 Exporten" — BEIDE RECHNEN FALSCH, und eine Zahl, die auf einem der beiden
@@ -646,7 +647,7 @@ describe("Zaehlung (§2.1 a)", () => {
     // seither noch einen Zugangs-Code in die Welt bringt.
     "ortCodes.ts": 2,
     "loeschen.ts": 3,
-    "plomben.ts": 2,   // IDA-222, Plomben einer Einheit
+    "plomben.ts": 4,   // IDA-222, Plomben einer Einheit; IDA-429: Löschen
     "ruecklauf.ts": 1,   // DRK-366, Fahrzeug -> Schrank
     "sauerstoff.ts": 4,   // Verwaltungscheck: flascheUmsetzen
     "sitzung.ts": 2,
@@ -692,10 +693,10 @@ describe("Zaehlung (§2.1 a)", () => {
    * Die dritte Zusicherung nennt die Dubletten NAMENTLICH: „47 gegen 44" allein
    * waere auch dann gruen, wenn es drei ganz andere Dubletten gaebe.
    */
-  it("zaehlt 78 Deklarationen, obwohl es nur 75 verschiedene Namen gibt", () => {
+  it("zaehlt 80 Deklarationen, obwohl es nur 77 verschiedene Namen gibt", () => {
     const namen = exportierteActions().map((f) => f.name);
-    expect(namen, "78 Deklarationen").toHaveLength(78);
-    expect(new Set(namen).size, "75 verschiedene Namen").toBe(75);
+    expect(namen, "80 Deklarationen").toHaveLength(80);
+    expect(new Set(namen).size, "77 verschiedene Namen").toBe(77);
 
     const doppelt = [...new Set(namen)]
       .filter((n) => namen.filter((x) => x === n).length > 1)
@@ -707,7 +708,7 @@ describe("Zaehlung (§2.1 a)", () => {
     ]);
   });
 
-  it("bewacht 75 und listet genau 3 Ausnahmen", () => {
+  it("bewacht 77 und listet genau 3 Ausnahmen", () => {
     const funde = exportierteActions();
     const ausnahmen = funde.filter((f) => AUSNAHMEN.has(f.name));
     // Das ist NICHT dieselbe Aussage wie „die Ausnahmeliste hat GENAU DREI
@@ -716,7 +717,7 @@ describe("Zaehlung (§2.1 a)", () => {
     // Namen einer echten Action faerbt beide rot; ein Eintrag mit einem Namen,
     // den es nicht gibt, nur den oberen.
     expect(ausnahmen.map((f) => `${f.datei}#${f.name}`), "genau 3 Ausnahmen").toHaveLength(3);
-    expect(funde.length - ausnahmen.length, "75 bewacht").toBe(75);
+    expect(funde.length - ausnahmen.length, "77 bewacht").toBe(77);
   });
 
   it("nennt die drei Ausnahmen namentlich und in ihren Dateien", () => {
@@ -783,7 +784,7 @@ describe("Zaehlung (§2.1 a)", () => {
    * Zeichenkettenliteral mit dem Riegelnamen als Beleg (Stripper-Regel, positive
    * Zusicherung).
    */
-  it("verteilt die 75 Riegel auf 70 requireLagerbuchAdmin und 5 requireHelferSchreibend", () => {
+  it("verteilt die 77 Riegel auf 72 requireLagerbuchAdmin und 5 requireHelferSchreibend", () => {
     const bewacht = exportierteActions().filter((f) => !AUSNAHMEN.has(f.name));
     const bereinigt = (f: Fund) => ohneKommentareUndZeichenketten(f.erste);
 
@@ -815,6 +816,6 @@ describe("Zaehlung (§2.1 a)", () => {
       // macht den Rueckweg fuer jedes Kaertchen auf.
       "entnahmebox.ts#bucheInEntnahmebox",
     ]);
-    expect(admin, "alle uebrigen tragen requireLagerbuchAdmin").toHaveLength(70);
+    expect(admin, "alle uebrigen tragen requireLagerbuchAdmin").toHaveLength(72);
   });
 });
