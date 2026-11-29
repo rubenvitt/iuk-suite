@@ -89,4 +89,15 @@ describe("spaltenkarte.module.css", () => {
     const wert = CSS.slice(CSS.indexOf(".wert {"));
     expect(wert).toMatch(/min-width:\s*0/);
   });
+
+  /*
+   * IDA-430: ein umbrechender `Zellentext` in der Karte überlappte am iPhone die
+   * Zeilen darüber (Begründung an der Regel). Der Scan hält die Regel fest; zu
+   * SEHEN ist der Fehler nur in WebKit, das die CI nicht fährt.
+   */
+  it("setzt ungekürzten Freitext in der Karte als Block", () => {
+    const regel = CSS.match(/\.wert \[data-zellentext\]:not\(\[data-gekuerzt\]\)\s*\{([^}]*)\}/);
+    expect(regel, "Regel für Zellentext in .wert").not.toBeNull();
+    expect(regel![1]).toMatch(/display:\s*block;/);
+  });
 });

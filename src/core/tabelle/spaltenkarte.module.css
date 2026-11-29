@@ -140,6 +140,19 @@
   overflow-wrap: anywhere;
 }
 
+/* IDA-430 — FREITEXT IN DER KARTE IST EIN BLOCK, KEIN INLINE-BLOCK.
+   `Zellentext` ist sonst `inline-block`, und dessen Grundlinie ist seine
+   LETZTE Zeile. Mit `align-items: baseline` an `.fach` richtet WebKit (iPhone)
+   genau diese letzte Zeile an der Beschriftung aus und gibt der Rasterzeile nur
+   eine Zeile Höhe: ein dreizeiliger Kommentar ragte 20px über seine Zeile und
+   lag über „Herkunft“ und „Wer“ (Messungsverlauf Sauerstoff, gemessen in
+   Playwright-WebKit). Chromium zeigt das nicht. Als Block liefert der Text die
+   Grundlinie seiner ERSTEN Zeile, und die Zeile wächst mit. Gekürzter Text
+   (`data-gekuerzt`) ist schon ein Block (`-webkit-box`) und bleibt unberührt. */
+.wert [data-zellentext]:not([data-gekuerzt]) {
+  display: block;
+}
+
 /*
  * ⚠️ DIE HANDLUNGEN STEHEN ÜBER DIE VOLLE BREITE UND UNTEREINANDER, nicht
  * nebeneinander wie in der Tabellenzelle. `docs/design/README.md`:
