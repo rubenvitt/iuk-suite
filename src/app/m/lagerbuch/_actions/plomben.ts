@@ -5,8 +5,11 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, type DB } from "../_db/client";
-import { newId, plomben } from "../_db/schema";
+import { checks, newId, plomben } from "../_db/schema";
 import { type ActionErgebnis, zodFehler } from "../_lib/actionErgebnis";
+import { parseCheckErgebnis } from "../_lib/checkErgebnis";
+import type { Leser } from "../_lib/lesepfade/bestand";
+import type { Loeschbarkeit } from "../_lib/loeschen";
 import { findeFahrzeug } from "../_lib/schreibpfade/fahrzeug";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
@@ -111,6 +114,106 @@ export async function plombeAendern(
     } catch {
       return { ok: false, fehler: FEHLER };
     }
+    revalidatePath(verwaltungDetailPfadIntern("fahrzeuge", v.lagerortId));
+    return { ok: true };
+  });
+}
+
+/*
+ * IDA-429 — LOESCHEN, SOLANGE KEIN CHECK DIE PLOMBE KENNT.
+ *
+ * Der Nachweis einer Plombe ist der Check, der sie abgelesen oder gesetzt hat
+ * (`checks.ergebnis`, Liste `plomben`). Haengt keiner daran, ist sie reine
+ * Stammdatenzeile — ein Tippfehler beim Anlegen — und darf weg. Sonst bleibt
+ * nur Stilllegen: der Check nennt sie zwar mit ihrem Namen von damals, aber
+ * die Verlaufsansichten loesen `plombeId` weiterhin auf.
+ *
+ * ⚠️ EIGENE ACTIONS UND KEINE `ElementArt`: die generische Loesch-Action kennt
+ * je Art feste Revalidierungspfade, eine Plombe lebt aber auf dem Blatt IHRER
+ * Einheit. Derselbe Sonderweg wie bei den Vorlagen (`_lib/loeschen.ts`).
+ */
+
+const LoeschenSchema = z.object({
+  id: z.string().min(1),
+  lagerortId: z.string().min(1),
+});
+
+/** Wie viele Checks dieser Einheit die Plombe abgelesen oder gesetzt haben. */
+function checksMitPlombe(db: Leser, lagerortId: string, plombeId: string): number {
+  return db.select({ ergebnis: checks.ergebnis }).from(checks)
+    .where(eq(checks.fahrzeugId, lagerortId))
+    .all()
+    .filter(({ ergebnis }) => {
+      const e = parseCheckErgebnis(ergebnis);
+      return e.version === 2 && (e.plomben ?? []).some((p) => p.plombeId === plombeId);
+    }).length;
+}
+
+function pruefePlombe(db: Leser, v: z.output<typeof LoeschenSchema>): Loeschbarkeit {
+  const da = db.select({ id: plomben.id }).from(plomben)
+    .where(and(eq(plomben.id, v.id), eq(plomben.lagerortId, v.lagerortId))).get();
+  if (!da) {
+    return {
+      loeschbar: false,
+      grund: "Diese Plombe gibt es nicht mehr — die Liste ist vermutlich veraltet.",
+      kannDeaktivieren: false,
+    };
+  }
+  const n = checksMitPlombe(db, v.lagerortId, v.id);
+  if (n === 0) return { loeschbar: true };
+  return {
+    loeschbar: false,
+    grund: `Noch mit ${n} ${n === 1 ? "Check" : "Checks"} verknüpft — Löschen würde den Nachweis zerstören.`,
+    kannDeaktivieren: true,
+  };
+}
+
+export async function pruefePlombeLoeschbar(
+  eingabe: unknown,
+  db: DB = getDb(),
+): Promise<ActionErgebnis<Loeschbarkeit>> {
+  await requireLagerbuchAdmin();
+  let v: z.output<typeof LoeschenSchema>;
+  try {
+    v = LoeschenSchema.parse(eingabe);
+  } catch {
+    return { ok: false, fehler: "Ungültige Anfrage." };
+  }
+  const status = pruefePlombe(db, v);
+  // Zwei Zweige, weil `ActionErgebnis` ueber die Vereinigung verteilt (wie in `loeschen.ts`).
+  if (status.loeschbar) return { ok: true, wert: status };
+  return { ok: true, wert: status };
+}
+
+export async function plombeLoeschen(
+  eingabe: unknown,
+  db: DB = getDb(),
+): Promise<ActionErgebnis> {
+  const auditViewer = await requireLagerbuchAdmin();
+  return withAuditContext({ actor: auditActor(auditViewer) }, async (): Promise<ActionErgebnis> => {
+    let v: z.output<typeof LoeschenSchema>;
+    try {
+      v = LoeschenSchema.parse(eingabe);
+    } catch {
+      return { ok: false, fehler: "Ungültige Anfrage." };
+    }
+    let status: Loeschbarkeit;
+    try {
+      // Pruefen und Loeschen in EINER Transaktion: ein Check, der dazwischen
+      // abschliesst, darf die Plombe nicht unter sich verlieren.
+      status = db.transaction((tx) => {
+        const aktuell = pruefePlombe(tx, v);
+        if (aktuell.loeschbar) {
+          tx.delete(plomben)
+            .where(and(eq(plomben.id, v.id), eq(plomben.lagerortId, v.lagerortId)))
+            .run();
+        }
+        return aktuell;
+      });
+    } catch {
+      return { ok: false, fehler: "Plombe konnte nicht gelöscht werden." };
+    }
+    if (!status.loeschbar) return { ok: false, fehler: status.grund };
     revalidatePath(verwaltungDetailPfadIntern("fahrzeuge", v.lagerortId));
     return { ok: true };
   });

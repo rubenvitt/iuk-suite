@@ -861,6 +861,14 @@
     "kind": "context",
     "via": "plombeAendern"
   },
+  "src/app/m/lagerbuch/_actions/plomben.ts#pruefePlombeLoeschbar": {
+    "kind": "excluded",
+    "reason": "Read/search/revalidation only; the existing authorization guard still logs denial."
+  },
+  "src/app/m/lagerbuch/_actions/plomben.ts#plombeLoeschen": {
+    "kind": "context",
+    "via": "plombeLoeschen"
+  },
   "src/app/m/lagerbuch/_actions/fahrzeuge.ts#setEinheitenart": {
     "kind": "context",
     "via": "setEinheitenart"

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
-import { lagerorte, plomben } from "../_db/schema";
+import { checks, lagerorte, newId, plomben } from "../_db/schema";
 
 const { adminRiegel } = vi.hoisted(() => ({ adminRiegel: vi.fn<() => Promise<unknown>>() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -10,7 +10,7 @@ vi.mock("../_db/client", () => ({
   getDb: () => { throw new Error("getDb() im Test — jeder Aufruf uebergibt t.db"); },
 }));
 
-import { plombeAendern, plombeAnlegen } from "./plomben";
+import { plombeAendern, plombeAnlegen, plombeLoeschen, pruefePlombeLoeschbar } from "./plomben";
 import { loescheElement } from "./loeschen";
 
 let t: TestDb;
@@ -75,6 +75,88 @@ describe("plombeAendern", () => {
     const r = await plombeAendern({ id: "pl", lagerortId: "fz-2", aktiv: false }, t.db);
     expect(r.ok).toBe(false);
     expect(zeile("pl").aktiv).toBe(true);
+  });
+});
+
+describe("plombeAendern — umbenennen (IDA-429)", () => {
+  beforeEach(() => {
+    t.db.insert(plomben).values({
+      id: "pl", lagerortId: "fz-1", bezeichnung: "Ampularium", fachLabel: "Ampullarium",
+      nummer: "123", gesetztAt: new Date(), createdAt: new Date(),
+    }).run();
+  });
+
+  it("ein neuer Name laesst die Plombe zu", async () => {
+    expect((await plombeAendern({ id: "pl", lagerortId: "fz-1", bezeichnung: " Ampullarium " }, t.db)).ok).toBe(true);
+    expect(zeile("pl")).toMatchObject({ bezeichnung: "Ampullarium", fachLabel: "Ampullarium", nummer: "123" });
+  });
+
+  it("Name und unveraendertes Fach zusammen oeffnen sie auch nicht", async () => {
+    await plombeAendern({ id: "pl", lagerortId: "fz-1", bezeichnung: "Neu", fachLabel: "Ampullarium" }, t.db);
+    expect(zeile("pl")).toMatchObject({ bezeichnung: "Neu", nummer: "123" });
+  });
+
+  it("weist einen leeren Namen ab", async () => {
+    const r = await plombeAendern({ id: "pl", lagerortId: "fz-1", bezeichnung: "  " }, t.db);
+    expect(r.ok).toBe(false);
+    expect(zeile("pl").bezeichnung).toBe("Ampularium");
+  });
+});
+
+describe("plombeLoeschen (IDA-429)", () => {
+  const check = (ergebnis: unknown, fahrzeugId = "fz-1") => t.db.insert(checks).values({
+    id: newId(), fahrzeugId, quelleTyp: "oidc", quelleId: "u-admin",
+    startedAt: new Date(), completedAt: new Date(), ergebnis: JSON.stringify(ergebnis),
+  }).run();
+  const v2 = (plomben: unknown[], art = "voll") => ({
+    version: 2, art, positionen: [], artikel: [], geraete: [], flaschen: [], verfall: [], plomben,
+  });
+
+  beforeEach(() => {
+    t.db.insert(plomben).values({
+      id: "pl", lagerortId: "fz-1", bezeichnung: "Ampularium", fachLabel: null, createdAt: new Date(),
+    }).run();
+  });
+
+  it("loescht eine Plombe, die kein Check kennt", async () => {
+    // Ein Check ohne diese Plombe zaehlt nicht.
+    check(v2([{ plombeId: "andere", bezeichnung: "X", gesetzt: "1" }]));
+    expect(await pruefePlombeLoeschbar({ id: "pl", lagerortId: "fz-1" }, t.db))
+      .toEqual({ ok: true, wert: { loeschbar: true } });
+    expect(await plombeLoeschen({ id: "pl", lagerortId: "fz-1" }, t.db)).toEqual({ ok: true });
+    expect(t.db.select().from(plomben).all()).toEqual([]);
+  });
+
+  it("lehnt ab, sobald ein Check sie gesetzt oder abgelesen hat", async () => {
+    check(v2([{ plombeId: "pl", bezeichnung: "Ampularium", gesetzt: "1" }]));
+    check(v2([{ plombeId: "pl", erwartet: "1", gelesen: "1", intakt: true }], "kurz"));
+    const geprueft = await pruefePlombeLoeschbar({ id: "pl", lagerortId: "fz-1" }, t.db);
+    expect(geprueft).toEqual({
+      ok: true,
+      wert: {
+        loeschbar: false,
+        grund: "Noch mit 2 Checks verknüpft — Löschen würde den Nachweis zerstören.",
+        kannDeaktivieren: true,
+      },
+    });
+    const r = await plombeLoeschen({ id: "pl", lagerortId: "fz-1" }, t.db);
+    expect(r).toEqual({ ok: false, fehler: "Noch mit 2 Checks verknüpft — Löschen würde den Nachweis zerstören." });
+    expect(zeile("pl")).toBeTruthy();
+  });
+
+  it("loescht nichts ueber eine fremde Einheit", async () => {
+    t.db.insert(lagerorte).values({ id: "fz-2", name: "MTW", typ: "fahrzeug", aktiv: true }).run();
+    const r = await plombeLoeschen({ id: "pl", lagerortId: "fz-2" }, t.db);
+    expect(r.ok).toBe(false);
+    expect(zeile("pl")).toBeTruthy();
+  });
+
+  it("laeuft nur fuer die Verwaltung", async () => {
+    adminRiegel.mockRejectedValueOnce(new Error("kein Lagerbuch-Admin"));
+    await expect(plombeLoeschen({ id: "pl", lagerortId: "fz-1" }, t.db)).rejects.toThrow();
+    adminRiegel.mockRejectedValueOnce(new Error("kein Lagerbuch-Admin"));
+    await expect(pruefePlombeLoeschbar({ id: "pl", lagerortId: "fz-1" }, t.db)).rejects.toThrow();
+    expect(zeile("pl")).toBeTruthy();
   });
 });
 
