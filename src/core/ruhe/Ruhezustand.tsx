@@ -8,6 +8,7 @@ import s from "./ruhe.module.css";
  * EIN RUHEZUSTAND: Figur, eine kurze Zeile, höchstens EINE Aktion (IDA-347, Etappe 3).
  *
  * Kein Erklärtext — „Keine Mängel", nicht „Hier erscheinen später …". Die Zeile ist eine Auskunft.
+ * Steht immer mittig in seiner Fläche (Karte, Liste, Randseite); Grund im CSS-Modul.
  *
  * KEINE CLIENT-DIREKTIVE und kein antd-Compound: aus Server Components wie aus Client-Inseln nutzbar
  * (Falle 1, Falle 6). Die Figur kommt als Schlüssel (`figur="lagerbuch"`), nie als Komponente.
@@ -18,7 +19,6 @@ export function Ruhezustand({
   aktion,
   als = "p",
   groesse = "gross",
-  mittig = false,
   className,
   ...rest
 }: Omit<HTMLAttributes<HTMLDivElement>, "children" | "title"> & {
@@ -28,15 +28,13 @@ export function Ruhezustand({
   /** `h1` auf Seiten, deren einzige Auskunft der Zustand ist (404, 403). */
   als?: "h1" | "h2" | "p";
   groesse?: "gross" | "klein";
-  /** Nur für Randseiten ohne Shell (404, 403): dort gibt es keine Menükante. */
-  mittig?: boolean;
 }) {
   const Titel = als;
   return (
     <div
       {...rest}
       data-rolle="ruhezustand"
-      className={[s.ruhe, mittig && s.mittig, className].filter(Boolean).join(" ")}
+      className={[s.ruhe, className].filter(Boolean).join(" ")}
     >
       <FigurInsel figur={figurFuer(figur)} groesse={groesse} />
       <Titel className={groesse === "klein" ? `${s.titel} ${s.titelKlein}` : s.titel}>{titel}</Titel>

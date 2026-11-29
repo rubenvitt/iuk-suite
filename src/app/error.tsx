@@ -36,7 +36,6 @@ export default function Fehlergrenze({
       <Ruhezustand
         figur="stoerung"
         als="h1"
-        mittig
         titel="Da ist etwas schiefgegangen."
         aktion={
           <div className={styles.aktionen}>
