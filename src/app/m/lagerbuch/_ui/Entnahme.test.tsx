@@ -562,7 +562,7 @@ describe("Entnahme — der ERFOLG", () => {
     await mount(<Entnahme kontoZugang={false} ziel={VERBRAUCH} detail={DETAIL} />);
     for (let i = 0; i < 4; i++) await click(PLUS); // 1 → 5
     await click(BUCHEN);
-    expect(query(ERGEBNIS).textContent).toBe("3 von 5 gebucht; mehr lag nicht im Handlager.");
+    expect(query(ERGEBNIS).textContent).toBe("3 von 5 gebucht. Mehr lag nicht im Handlager.");
     // Der Hinweis ist der Punkt — die blosse Zahl „3" stand auch bisher da.
     expect(query(ERGEBNIS).textContent).not.toContain("Entnahme gebucht");
   });

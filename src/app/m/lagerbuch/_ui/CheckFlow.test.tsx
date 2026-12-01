@@ -191,9 +191,12 @@ const geholt = () => queryAll<HTMLInputElement>(NF_FELD).map((e) => e.value);
 const allesHolen = async () => {
   for (const feld of queryAll(NF_FELD)) {
     const zeile = feld.closest("[data-rolle='nf-zeile']");
-    const m = /Lücke (\d+) · im Handlager (\d+)/.exec(zeile?.textContent ?? "");
-    if (!m) throw new Error("Zeile ohne Lücke/Handlager");
-    await fillElement(feld as HTMLInputElement, String(Math.min(Number(m[1]), Number(m[2]))));
+    const text = zeile?.textContent ?? "";
+    const m = /(\d+) fehl/.exec(text);
+    if (!m) throw new Error("Zeile ohne Fehlmenge");
+    const knapp = /Im Handlager sind nur (\d+)/.exec(text);
+    const nehmen = text.includes("Im Handlager ist nichts da") ? 0 : knapp ? Number(knapp[1]) : Number(m[1]);
+    await fillElement(feld as HTMLInputElement, String(nehmen));
   }
 };
 
@@ -507,7 +510,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
     expect(exists("[data-rolle='zaehlliste']"), "der Riegel muss halten").toBe(true);
     expect(exists("[data-rolle='nf-liste']")).toBe(false);
     expect(document.activeElement).toBe(zahlfelder()[1]);
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("erste offene Zeile");
+    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("Noch 1 von 2 zu zählen");
   });
 
   it("der Riegel steht in `zurNachfuellung` SELBST, nicht nur am Knopf (DRK-304)", () => {
@@ -687,11 +690,11 @@ describe("CheckFlow — der Zaehlschritt", () => {
     expect(stand().querySelector(WEITER)).toBeNull();
     expect(stand().textContent).toContain("0 von 3 gezählt");
     const koepfe = () => queryAll("[data-rolle='fach-kopf']").map((k) => k.textContent);
-    expect(koepfe()).toEqual(["Fach 10/2", "Fach 20/1"]);
+    expect(koepfe()).toEqual(["Fach 10 von 2", "Fach 20 von 1"]);
 
     await plus(0);
     expect(stand().textContent).toContain("1 von 3 gezählt");
-    expect(koepfe()).toEqual(["Fach 11/2", "Fach 20/1"]);
+    expect(koepfe()).toEqual(["Fach 11 von 2", "Fach 20 von 1"]);
   });
 
   it("„Nächste offene\" springt in Anzeigereihenfolge und setzt den Fokus ins Feld (IDA-233)", async () => {
@@ -864,7 +867,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
     // … und sie kommt als 0 an, nicht als „unangetastet": der Nachfuellschritt
     // zeigt die volle Luecke (Soll 5).
     await click(WEITER);
-    expect(query("[data-rolle='nf-liste']").textContent).toContain("Lücke 5");
+    expect(query("[data-rolle='nf-liste']").textContent).toContain("5 fehlen");
   });
 
   it("der Verfallsknopf steht in JEDER Zeile, der Wert ist einer je FACH (IDA-305, IDA-412)", async () => {
@@ -1021,7 +1024,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
         letzterCheckText={null}
       />,
     );
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 laufen ab");
+    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 laufen bald ab");
   });
 
   it("der Zaehlschritt verraet das Soll nicht — die Luecke steht erst beim Nachfuellen (IDA-219)", async () => {
@@ -1058,7 +1061,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
     // Erst der naechste Schritt nennt, was fehlt.
     for (let i = 0; i < 4; i++) await minus(0); // 7 → 3
     await clickElement(query("[data-rolle='weiter']"));
-    expect(query("[data-rolle='nf-liste']").textContent).toContain("Lücke 2");
+    expect(query("[data-rolle='nf-liste']").textContent).toContain("2 fehlen");
   });
 });
 
@@ -1185,8 +1188,8 @@ describe("CheckFlow — Nachfuellen", () => {
     );
     await minus(0); // Ist = 0, Luecke 20
     await click(WEITER);
-    expect(query<HTMLInputElement>("input[aria-label='geholt Kompresse']").value).toBe("0");
-    await fill("input[aria-label='geholt Kompresse']", "12");
+    expect(query<HTMLInputElement>("input[aria-label='aufgefüllt Kompresse']").value).toBe("0");
+    await fill("input[aria-label='aufgefüllt Kompresse']", "12");
     expect(geholt()).toEqual(["12"]);
     await click(ABSCHLIESSEN);
     expect(abschluss.mock.calls[0][0].positionen).toEqual([
@@ -1333,7 +1336,7 @@ describe("CheckFlow — Nachfuellen", () => {
     for (let i = 0; i < 3; i++) await clickElement(plus);
 
     const w = query("[data-rolle='nf-knappheit'] [data-rolle='helfer-chip']");
-    expect(w.textContent).toContain("es wird nur gebucht, was verfügbar ist");
+    expect(w.textContent).toContain("Gebucht wird nur, was da ist.");
 
     expect(w.className).toMatch(/warnhinweis/);
 
@@ -1395,8 +1398,8 @@ describe("CheckFlow — Ziel-Fach und Einraeumliste (IDA-226)", () => {
     await bisNachfuellen();
     const faecher = faecherMitText("nf-fach");
     expect(faecher).toHaveLength(2);
-    expect(faecher[0]).toMatch(/^Fach 1.*Kompresse.*Lücke 3/);
-    expect(faecher[1]).toMatch(/^Fach 2.*Kompresse.*Lücke 2/);
+    expect(faecher[0]).toMatch(/^Fach 1.*Kompresse.*3 fehlen/);
+    expect(faecher[1]).toMatch(/^Fach 2.*Kompresse.*2 fehlen/);
     // Was auf Soll ist, steht auch im Fach nicht.
     expect(faecher[1]).not.toContain("Mullbinde");
   });
@@ -1407,7 +1410,7 @@ describe("CheckFlow — Ziel-Fach und Einraeumliste (IDA-226)", () => {
     await clickElement(queryAll("[data-rolle='nf-liste'] button[aria-label$='verringern']")[1]);
     await click(ABSCHLIESSEN);
     expect(faecherMitText("einraeum-fach")).toEqual(["Fach 1Kompresse3 Stk", "Fach 2Kompresse1 Stk"]);
-    expect(document.body.textContent).toContain("Wohin die geholten Teile gehören");
+    expect(document.body.textContent).toContain("Einräumen");
   });
 
   it("laesst ein Fach weg, in das nichts geholt wurde — und die Liste, wenn nichts geholt wurde", async () => {
@@ -1740,7 +1743,7 @@ describe("CheckFlow — der Geraeteschritt (Befund 35)", () => {
     expect(query("[data-rolle='abschlussleiste']").textContent).toContain("Noch 1 von 2 offen");
     await tippe(1, "fehlt");
     expect(query<HTMLButtonElement>(ABSCHLIESSEN).disabled).toBe(false);
-    expect(query("[data-rolle='abschlussleiste']").textContent).toContain("2 Gerät(e) geprüft");
+    expect(query("[data-rolle='abschlussleiste']").textContent).toContain("2 Geräte geprüft");
     await click(ABSCHLIESSEN);
     expect(abschluss.mock.calls[0][0].geraete).toStrictEqual([
       { geraetId: "g-1", vorhanden: true, zustand: "In Ordnung" },
@@ -2132,11 +2135,11 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
     await alleGeraeteOk(); // IDA-377
     await click(ABSCHLIESSEN);
     const t = query("[data-rolle='check-ergebnis']").textContent ?? "";
-    expect(t).toContain("3 aus Handlager geholt");
-    expect(t).toContain("2 fehlt weiterhin");
-    expect(t).toContain("1 Gerät(e) auffällig");
-    expect(t).toContain("1 Flasche(n) wechseln");
-    expect(t).toContain("2 laufen ab");
+    expect(t).toContain("3 aufgefüllt");
+    expect(t).toContain("2 fehlen noch");
+    expect(t).toContain("1 Gerät auffällig");
+    expect(t).toContain("1 Flasche wechseln");
+    expect(t).toContain("2 laufen bald ab");
     // Gegenprobe zum Satz unten: gebucht === bestaetigt sagt NICHTS.
     expect(t).not.toContain("konnten nur");
   });
@@ -2196,12 +2199,12 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
 
     const t = query("[data-rolle='check-ergebnis']").textContent ?? "";
     expect(t).toContain("Das Handlager hatte nicht genug.");
-    expect(t).toContain("bitte der Verwaltung melden");
+    expect(t).toContain("Sag der Verwaltung Bescheid.");
     expect(query("[data-rolle='offen-grund']").textContent).toBe(
-      "Das Handlager hatte nicht genug. 2 Teile fehlen weiterhin im Fahrzeug – bitte der Verwaltung melden.",
+      "Im Fahrzeug fehlen noch 2 Teile. Das Handlager hatte nicht genug. Sag der Verwaltung Bescheid.",
     );
     // Die Nachbarfussnote gehoert einem anderen Vorgang und darf hier nicht stehen.
-    expect(t).not.toContain("zwischenzeitlich leer");
+    expect(t).not.toContain("inzwischen leer");
   });
 
   /*
@@ -2233,7 +2236,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
 
   it("nichts geholt bei vollem Handlager heisst „nicht nachgefüllt“, nicht „Handlager“ (IDA-377)", async () => {
     const t = await offenGrund(POS({ soll: 5, handlagerBestand: 20 }), "nichts", 5);
-    expect(t).toBe("5 Teile fehlen weiterhin im Fahrzeug – sie wurden nicht nachgefüllt.");
+    expect(t).toBe("Im Fahrzeug fehlen noch 5 Teile. Es wurde nicht aufgefüllt.");
     expect(t).not.toContain("Handlager");
   });
 
@@ -2241,14 +2244,14 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
     // Luecke 5, Handlager 2, nichts geholt: 2 haetten gehen koennen, 3 nicht.
     const t = await offenGrund(POS({ soll: 5, handlagerBestand: 2 }), "nichts", 5);
     expect(t).toBe(
-      "5 Teile fehlen weiterhin im Fahrzeug: 2 nicht nachgefüllt, für 3 hatte das Handlager nicht genug.",
+      "Im Fahrzeug fehlen noch 5 Teile: 2 nicht aufgefüllt, 3 nicht im Handlager.",
     );
   });
 
   it("alles geholt, was das Handlager hatte: nur der Handlager-Grund (IDA-377)", async () => {
     const t = await offenGrund(POS({ soll: 5, handlagerBestand: 2 }), "alles", 3);
     expect(t).toBe(
-      "Das Handlager hatte nicht genug. 3 Teile fehlen weiterhin im Fahrzeug – bitte der Verwaltung melden.",
+      "Im Fahrzeug fehlen noch 3 Teile. Das Handlager hatte nicht genug. Sag der Verwaltung Bescheid.",
     );
   });
 
@@ -2297,7 +2300,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
   it("hat der Server nicht alles gemeldet, bleibt es beim Auftrag an die Helferin (IDA-377)", async () => {
     // Gegenprobe: ein Server, der nichts anlegt (vor IDA-377: 0), darf keine
     // Meldung behaupten, die es nicht gibt.
-    expect(await geraeteMelden(0)).toBe("Fehlende oder defekte Geräte bitte der Verwaltung melden.");
+    expect(await geraeteMelden(0)).toBe("Fehlende oder defekte Geräte: Sag der Verwaltung Bescheid.");
   });
 
   it("und schweigt, wenn nichts offen bleibt", async () => {
@@ -2342,7 +2345,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
 
     const t = query("[data-rolle='check-ergebnis']").textContent ?? "";
     expect(t).not.toContain("Das Handlager hatte nicht genug.");
-    expect(t).not.toContain("fehlt weiterhin");
+    expect(t).not.toContain("fehlen noch");
   });
 
   it("ohne Artikel nennt die Karte KEINE Handlager-Zahl", async () => {
@@ -2364,7 +2367,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
     await alleGeraeteOk(); // IDA-377
     await click(ABSCHLIESSEN);
     const t = query("[data-rolle='check-ergebnis']").textContent ?? "";
-    expect(t).not.toContain("aus Handlager geholt");
+    expect(t).not.toContain("aufgefüllt");
     expect(t).toContain("Alles in Ordnung");
   });
 
@@ -2402,7 +2405,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
     await alleGeraeteOk(); // IDA-377
     await click(ABSCHLIESSEN);
     expect(query("[data-rolle='check-ergebnis']").textContent).toContain(
-      "Von 5 bestätigten Teilen konnten nur 2 gebucht werden.",
+      "Nur 2 von 5 Teilen gebucht, das Handlager war inzwischen leer.",
     );
   });
 
@@ -2427,7 +2430,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
     await alleGeraeteOk(); // IDA-377
     await click(ABSCHLIESSEN);
     const t = query("[data-rolle='check-ergebnis']").textContent ?? "";
-    expect(t).toContain("2 Flasche(n) nicht bewertbar");
+    expect(t).toContain("2 Flaschen nicht bewertbar");
     // „nicht bewertbar" ist NICHT „alles in Ordnung".
     expect(t).not.toContain("Alles in Ordnung");
   });
@@ -3190,7 +3193,7 @@ describe("CheckFlow — das Verfallsfeld leeren (DRK-306, AK4)", () => {
       />,
     );
     await verfallAufklappen();
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 laufen ab");
+    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 laufen bald ab");
     await click(LEEREN);
     expect(query("[data-rolle='zaehl-summe']").textContent).not.toContain("laufen ab");
   });
@@ -3278,7 +3281,7 @@ describe("IDA-247 — zu viel an Bord", () => {
 
     const liste = query("[data-rolle='box-liste']");
     expect(liste.textContent).toContain("3 zu viel");
-    expect(liste.textContent).toContain("OK bis 4");
+    expect(liste.textContent).toContain("erlaubt bis 4");
     expect(query("[data-rolle='abschlussleiste']").textContent).toContain("3 in die Box");
     // Nur zwei der drei landen wirklich in der Kiste.
     await clickElement(query("[data-rolle='box-liste'] button[aria-label$='verringern']"));

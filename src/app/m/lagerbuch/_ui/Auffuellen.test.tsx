@@ -454,7 +454,7 @@ describe("Auffuellen — der Beleg (AK3)", () => {
   it("nennt VOR der Buchung Menge, Artikel und Ziel", async () => {
     await zeige([ZIELE[0]!]);
     expect(query('[data-rolle="auffuellen-zusammenfassung"]').textContent)
-      .toContain("1 Stk Mullbinde → Handlager (ohne Schrank)");
+      .toContain("1 Stk Mullbinde nach Handlager (ohne Schrank)");
   });
 
   it("nennt NACH der Buchung den Zielnamen aus der ANTWORT, nicht aus dem Zustand", async () => {
@@ -464,7 +464,7 @@ describe("Auffuellen — der Beleg (AK3)", () => {
     await fill('[data-rolle="verfallsmonat"]', "2028-01");
     await click('[data-rolle="auffuellen-buchen"]');
     expect(query('[data-rolle="auffuellen-ergebnis"]').textContent)
-      .toBe("Aufgefüllt: 3 × Mullbinde → GF-Schrank");
+      .toBe("Aufgefüllt: 3 × Mullbinde nach GF-Schrank");
   });
 
   /*
@@ -481,7 +481,7 @@ describe("Auffuellen — der Beleg (AK3)", () => {
       await click('[data-rolle="auffuellen-buchen"]');
       const meldung = query('[data-rolle="auffuellen-ergebnis"]');
       const knopf = query('[data-rolle="auffuellen-buchen"]');
-      expect(meldung.textContent).toBe("Aufgefüllt: 2 × Mullbinde → Schrank 1");
+      expect(meldung.textContent).toBe("Aufgefüllt: 2 × Mullbinde nach Schrank 1");
       expect(
         meldung.compareDocumentPosition(knopf) & Node.DOCUMENT_POSITION_FOLLOWING,
         "der Knopf folgt der Meldung",
@@ -535,7 +535,7 @@ describe("Auffuellen — der Beleg (AK3)", () => {
     expect(zweite.sendungId).toBe(erste.sendungId);
     expect(zweite.charge).toEqual({ art: "neu", chargenNr: "L-NEU", verfall: "2028-01" });
     expect(query('[data-rolle="auffuellen-ergebnis"]').textContent)
-      .toBe(`Aufgefüllt: 1 × ${DETAIL.name} → Handlager (ohne Schrank)`);
+      .toBe(`Aufgefüllt: 1 × ${DETAIL.name} nach Handlager (ohne Schrank)`);
   });
 
   it("IDA-358 — abgetippte Charge, Menge und Schrank stehen nach dem Neuladen wieder da", async () => {

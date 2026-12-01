@@ -181,8 +181,8 @@ export function BoxEinraeumen({
        */
       setRueck({
         art: "ok",
-        text: `Eingeräumt: ${r.wert.eingeraeumt} × ${a.n.artikelName} → ${r.wert.ziel}`
-          + (r.wert.abgelesen ? ` · Verfall ${fmtVerfall(r.wert.abgelesen)}` : ""),
+        text: `Eingeräumt: ${r.wert.eingeraeumt} × ${a.n.artikelName} nach ${r.wert.ziel}`
+          + (r.wert.abgelesen ? `, Verfall ${fmtVerfall(r.wert.abgelesen)}` : ""),
       });
       // Die Zeile schliesst nach dem Erfolg — wie in `BoxAbgabe`: sie offen
       // zu lassen hiesse, ein gefuelltes Mengenfeld ueber einer Liste stehen
@@ -554,12 +554,12 @@ export function BoxEinraeumen({
                       {wahl.chargeId === ""
                         ? "Noch keine Charge gewählt"
                         : wahl.art === "aussondern"
-                          ? `${wahl.menge} ${p.einheit} ${p.artikelName} → ausgesondert`
+                          ? `${wahl.menge} ${p.einheit} ${p.artikelName} aussondern`
                           : zielName === null
                             ? "Noch kein Schrank gewählt"
-                            : `${wahl.menge} ${p.einheit} ${p.artikelName} → ${zielName}`
+                            : `${wahl.menge} ${p.einheit} ${p.artikelName} nach ${zielName}`
                               + (mitDatum && gueltigerMonat(wahl.verfall)
-                                ? ` · Verfall ${fmtVerfall(wahl.verfall)}`
+                                ? `, Verfall ${fmtVerfall(wahl.verfall)}`
                                 : "")}
                     </span>
                   </div>

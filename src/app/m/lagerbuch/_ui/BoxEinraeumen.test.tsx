@@ -298,7 +298,7 @@ describe("BoxEinraeumen — die Buchung", () => {
     await click(KNOPF);
 
     expect(query("[data-rolle='einraeumen-ergebnis']").textContent)
-      .toBe("Eingeräumt: 3 × Kühlkompresse → Schrank 7");
+      .toBe("Eingeräumt: 3 × Kühlkompresse nach Schrank 7");
   });
 
   it("schliesst die Zeile nach dem Erfolg", async () => {
@@ -359,7 +359,7 @@ describe("BoxEinraeumen — die Buchung", () => {
     await mount(flaeche({ posten: [einzelPosten()], ziele: [ZIELE[0]!] }));
     expect((buchenSpion.mock.calls[1]![0] as { sendungId?: string }).sendungId).toBe(erste.sendungId);
     expect(query("[data-rolle='einraeumen-ergebnis']").textContent)
-      .toBe("Eingeräumt: 1 × Kühlkompresse → Handlager (ohne Schrank)");
+      .toBe("Eingeräumt: 1 × Kühlkompresse nach Handlager (ohne Schrank)");
   });
 
   it("IDA-358 — die offene Zeile steht nach dem Neuladen wieder da, ‚Neu beginnen' verwirft sie", async () => {
@@ -419,7 +419,7 @@ describe("BoxEinraeumen — das Datum auf der Packung (DRK-404)", () => {
       zielLagerortId: "handlager", verfall: "2026-11", sendungId: SENDUNG,
     });
     expect(query("[data-rolle='einraeumen-ergebnis']").textContent)
-      .toBe("Eingeräumt: 1 × Kühlkompresse → Handlager (ohne Schrank) · Verfall 11/26");
+      .toBe("Eingeräumt: 1 × Kühlkompresse nach Handlager (ohne Schrank), Verfall 11/26");
   });
 
   it("sperrt den Knopf, solange kein gueltiger Monat dasteht", async () => {

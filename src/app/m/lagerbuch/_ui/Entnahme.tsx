@@ -348,7 +348,7 @@ export function Entnahme({
       // Das Ziel gehört IN DEN SATZ: ohne es ist eine Buchung aufs Fahrzeug
       // von einem reinen Verbrauch nicht zu unterscheiden — und der Satz ist
       // der einzige Beleg, den die Person am Regal zu sehen bekommt.
-      const wohin = n.zielName ? ` → ${n.zielName}` : "";
+      const wohin = n.zielName ? ` für ${n.zielName}` : "";
       // IDA-378 — das Fenster kommt vom Server (Zeitpunkt der Journalzeile).
       const bis = r.wert.rueckgaengigBis ? Date.parse(r.wert.rueckgaengigBis) : NaN;
       const rueckgaengig = Number.isFinite(bis) ? { sendungId, bis } : undefined;
@@ -357,7 +357,7 @@ export function Entnahme({
           ? // §7.3, zweiter Zustand: heute ein GRUENER Chip mit der KLEINEREN
             // Zahl, ohne Hinweis — der Helfer legt fuenf Teile ins Fahrzeug
             // und das Journal kennt drei.
-            { art: "ok", text: `${gebucht} von ${n.angefragt} gebucht; mehr lag nicht im Handlager.${wohin}`, rueckgaengig }
+            { art: "ok", text: `${gebucht} von ${n.angefragt} gebucht${wohin}. Mehr lag nicht im Handlager.`, rueckgaengig }
           : { art: "ok", text: `Entnahme gebucht: ${gebucht} × ${detail.name}${wohin}`, rueckgaengig },
       );
       setMenge(1);
