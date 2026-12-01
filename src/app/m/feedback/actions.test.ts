@@ -119,6 +119,11 @@ function todayMidnightUtc(): Date {
   return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()));
 }
 
+// Relativ zu heute: ein festes Datum kollidiert an genau diesem Tag mit dem geplanten Abend `heute` aus `seedLage`.
+function inSiebenTagen(): string {
+  return new Date(todayMidnightUtc().getTime() + 7 * 86400_000).toISOString().slice(0, 10);
+}
+
 /**
  * Gruppe + Abend + aktive Umfrage; Frist ausschließlich über computeClosesAt.
  * `daysAgo`/`hours` erlauben einen Abend in der Vergangenheit mit abgelaufener
@@ -2410,7 +2415,7 @@ describe("Gruppen-Actions verlangen den Modulzugang vor der Objektzuordnung (DRK
       a.startFeedbackAction(LEER, form({ groupId: l.groupId, date: "2026-09-20", topic: "Start" })),
     beendeFeedbackAction: (a, l) => a.beendeFeedbackAction(form({ surveyId: l.activeSurveyId })),
     planEveningsAction: (a, l) =>
-      a.planEveningsAction(form({ groupId: l.groupId, date: "2026-12-01", topic: "Plan" })),
+      a.planEveningsAction(form({ groupId: l.groupId, date: inSiebenTagen(), topic: "Plan" })),
     freigebenAction: (a, l) => a.freigebenAction(form({ eveningId: l.plannedId })),
     absagenAction: (a, l) => a.absagenAction(form({ eveningId: l.plannedId })),
     wiederAnsetzenAction: (a, l) => a.wiederAnsetzenAction(form({ eveningId: l.cancelledId })),
