@@ -186,7 +186,7 @@ export function Auffuellen({
        */
       setRueck({
         art: "ok",
-        text: `Aufgefüllt: ${r.wert.gebucht} × ${detail.name} → ${r.wert.ziel}`,
+        text: `Aufgefüllt: ${r.wert.gebucht} × ${detail.name} nach ${r.wert.ziel}`,
       });
       /*
        * ⚠️ NACH EINER NEUEN CHARGE WIRD AUF SIE UMGESCHALTET — und das ist
@@ -561,7 +561,7 @@ export function Auffuellen({
             <span className={`${s.zielWert} ${zielName === null ? s.zielOffen : ""}`}>
               {zielName === null
                 ? "Noch kein Schrank gewählt"
-                : `${menge} ${detail.einheit} ${detail.name} → ${zielName}`}
+                : `${menge} ${detail.einheit} ${detail.name} nach ${zielName}`}
             </span>
           </div>
 

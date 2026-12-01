@@ -155,7 +155,7 @@ test.describe("Aus der Entnahmebox einräumen (DRK-381)", () => {
 
     // Menge, Artikel und Ziel stehen VOR der Buchung beieinander.
     await expect(zeile.locator('[data-rolle="einraeum-zusammenfassung"]')).toContainText(
-      `${menge} Stk. ${ARTIKEL_NAME} → ${SCHRANK_NAME}`,
+      `${menge} Stk. ${ARTIKEL_NAME} nach ${SCHRANK_NAME}`,
     );
 
     // ── 4) Buchen ─────────────────────────────────────────────────────────
@@ -165,7 +165,7 @@ test.describe("Aus der Entnahmebox einräumen (DRK-381)", () => {
     expect((await antwort).ok(), "Einräumen: Server Action").toBe(true);
 
     await expect(page.locator('[data-rolle="einraeumen-ergebnis"]')).toHaveText(
-      `Eingeräumt: ${menge} × ${ARTIKEL_NAME} → ${SCHRANK_NAME}`,
+      `Eingeräumt: ${menge} × ${ARTIKEL_NAME} nach ${SCHRANK_NAME}`,
     );
 
     /*

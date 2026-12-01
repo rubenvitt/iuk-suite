@@ -1062,7 +1062,7 @@ test.describe("DRK-399 — „Ändern“ und die Geraeteknoepfe gehoeren derselb
     await weiter.click(); // Zaehlen → Nachfuellen
     // Derselbe Knopf, ein neuer Schritt: erst die Ansage abwarten, sonst
     // trifft der zweite Klick den ersten Schritt ein zweites Mal.
-    await expect(page.getByText("Weiter zu Geräte")).toBeVisible();
+    await expect(page.getByText("Danach: Geräte")).toBeVisible();
     await weiter.click(); // Nachfuellen → Geraete
 
     const knoepfe = page.locator(

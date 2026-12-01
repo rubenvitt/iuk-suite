@@ -931,6 +931,13 @@
 .nfZeile { display: flex; align-items: center; gap: 11px; padding: 12px 14px; border-top: 1px solid var(--lb-linie) }
 .nfZeile:first-child { border-top: none }
 .nfGeholt { text-align: center; flex: none }
+/*
+ * DER AUFTRAG JE ZEILE (Ruben, 2026-12-01): „Lücke 3 · im Handlager 2" war nicht lesbar. Die Zahl,
+ * die fehlt, steht jetzt gross da; darunter, wie viel aus welchem Handlager-Fach zu nehmen ist.
+ */
+.nfAuftrag { margin-top: 4px; font-size: 15px; font-weight: 600; color: var(--lb-tinte) }
+.nfZahl { font-family: var(--lb-display); font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums }
+.nfWoher { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 5px; font-size: 14px; color: var(--lb-tinte) }
 .nfGeholt small { display: block; font-size: 12px; color: var(--lb-stahl); font-weight: 600; margin-top: 3px }
 /*
  * ⚠️ `z-index: 2` — UEBER DEM FACHKOPF (IDA-426). `.fachKopf` klebt mit `z-index: 1`; die Leiste
@@ -1474,3 +1481,14 @@
 .feldBeschriftung { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--lb-tinte) }
 .feldPflicht { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--lb-stahl) }
 .verfallZeile input:disabled { opacity: .45 }
+/* Der Ort im Handlager ist ein Wort zum Lesen, kein Code: Textschrift statt Mono. */
+.nfWoher .fach { font-family: inherit; font-size: 13px }
+/*
+ * Zeilen mit Stepper brechen am Telefon um: der Name bekommt die volle Breite, der Stepper steht
+ * rechts darunter. Vorher brach „Händedesinfektion" bei 320 px mitten im Wort.
+ */
+.nfBand { flex-wrap: wrap; row-gap: 10px }
+.nfBand > .zeileHaupt { flex: 1 1 210px }
+.nfBand > .nfGeholt { margin-left: auto }
+.nfBand > .nfGeholt { display: flex; flex-direction: row-reverse; align-items: center; gap: 10px }
+.nfBand > .nfGeholt small { margin-top: 0 }

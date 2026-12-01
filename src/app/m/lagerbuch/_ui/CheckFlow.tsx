@@ -117,6 +117,11 @@ export type CheckPlombe = {
 };
 
 type Phase = "plomben" | "zaehlen" | "nachfuellen" | "geraete" | "sauerstoff";
+/** „1 Gerät" · „2 Geräte" — statt „Gerät(e)". */
+function mehrzahl(n: number, eins: string, viele: string): string {
+  return `${n} ${n === 1 ? eins : viele}`;
+}
+
 const PHASE_LABEL: Record<Phase, string> = {
   plomben: "Plomben",
   zaehlen: "Zählen",
@@ -783,33 +788,33 @@ export function CheckFlow({
                 „0 aus Handlager geholt" waere eine Aussage ueber Arbeit, die
                 nie stattgefunden hat. */}
             {hatArtikel && (
-              <HelferChip ton="ok">{ergebnis.nachgefuellt} aus Handlager geholt</HelferChip>
+              <HelferChip ton="ok">{ergebnis.nachgefuellt} aufgefüllt</HelferChip>
             )}
             {ergebnis.inBox > 0 && (
               <HelferChip ton="ok">{ergebnis.inBox} in die Entnahmebox gelegt</HelferChip>
             )}
             {ergebnis.offen > 0 && (
-              <HelferChip ton="rot">{ergebnis.offen} fehlt weiterhin</HelferChip>
+              <HelferChip ton="rot">{ergebnis.offen} {ergebnis.offen === 1 ? "fehlt" : "fehlen"} noch</HelferChip>
             )}
             {ergebnis.geraeteAuffaellig > 0 && (
-              <HelferChip ton="rot">{ergebnis.geraeteAuffaellig} Gerät(e) auffällig</HelferChip>
+              <HelferChip ton="rot">{mehrzahl(ergebnis.geraeteAuffaellig, "Gerät", "Geräte")} auffällig</HelferChip>
             )}
             {ergebnis.flaschenAuffaellig > 0 && (
-              <HelferChip ton="rot">{ergebnis.flaschenAuffaellig} Flasche(n) wechseln</HelferChip>
+              <HelferChip ton="rot">{mehrzahl(ergebnis.flaschenAuffaellig, "Flasche", "Flaschen")} wechseln</HelferChip>
             )}
             {ergebnis.flaschenNichtBewertbar > 0 && (
               <HelferChip ton="grau">
-                {ergebnis.flaschenNichtBewertbar} Flasche(n) nicht bewertbar
+                {mehrzahl(ergebnis.flaschenNichtBewertbar, "Flasche", "Flaschen")} nicht bewertbar
               </HelferChip>
             )}
             {ergebnis.verfallAuffaellig > 0 && (
-              <HelferChip ton="gelb">{ergebnis.verfallAuffaellig} laufen ab</HelferChip>
+              <HelferChip ton="gelb">{ergebnis.verfallAuffaellig} laufen bald ab</HelferChip>
             )}
             {ergebnis.plombenOffen > 0 && (
-              <HelferChip ton="gelb">{ergebnis.plombenOffen} Plombe(n) offen</HelferChip>
+              <HelferChip ton="gelb">{mehrzahl(ergebnis.plombenOffen, "Plombe", "Plomben")} offen</HelferChip>
             )}
             {ergebnis.plombenGesetzt > 0 && (
-              <HelferChip ton="ok">{ergebnis.plombenGesetzt} Plombe(n) gesetzt</HelferChip>
+              <HelferChip ton="ok">{mehrzahl(ergebnis.plombenGesetzt, "Plombe", "Plomben")} gesetzt</HelferChip>
             )}
             {alles && <HelferChip ton="ok">Alles in Ordnung</HelferChip>}
           </div>
@@ -821,29 +826,29 @@ export function CheckFlow({
           */}
           {ergebnis.nachgefuellt < ergebnis.nachfuellBestaetigt && (
             <p className={s.fussnote}>
-              Von {ergebnis.nachfuellBestaetigt} bestätigten Teilen konnten nur{" "}
-              {ergebnis.nachgefuellt} gebucht werden. Das Handlager war zwischenzeitlich leer —
-              bitte der Verwaltung melden.
+              Nur {ergebnis.nachgefuellt} von {ergebnis.nachfuellBestaetigt} Teilen gebucht, das
+              Handlager war inzwischen leer. Sag der Verwaltung Bescheid.
+              
             </p>
           )}
           {ergebnis.offen > 0 && (
             <p className={s.fussnote} data-rolle="offen-grund">
               {ursache.handlagerLeer === 0 && ursache.nichtGeholt > 0
-                ? `${ergebnis.offen} Teile fehlen weiterhin ${inEinheit} – sie wurden nicht nachgefüllt.`
+                ? `${grossAmAnfang(inEinheit)} fehlen noch ${ergebnis.offen} Teile. Es wurde nicht aufgefüllt.`
                 : ursache.nichtGeholt === 0 && ursache.handlagerLeer > 0
-                  ? `Das Handlager hatte nicht genug. ${ergebnis.offen} Teile fehlen weiterhin ${inEinheit}`
-                    + " – bitte der Verwaltung melden."
+                  ? `${grossAmAnfang(inEinheit)} fehlen noch ${ergebnis.offen} Teile. Das Handlager hatte nicht`
+                    + " genug. Sag der Verwaltung Bescheid."
                   : ursache.nichtGeholt > 0
-                    ? `${ergebnis.offen} Teile fehlen weiterhin ${inEinheit}: ${ursache.nichtGeholt} nicht `
-                      + `nachgefüllt, für ${ursache.handlagerLeer} hatte das Handlager nicht genug.`
-                    : `${ergebnis.offen} Teile fehlen weiterhin ${inEinheit}.`}
+                    ? `${grossAmAnfang(inEinheit)} fehlen noch ${ergebnis.offen} Teile: ${ursache.nichtGeholt} nicht `
+                      + `aufgefüllt, ${ursache.handlagerLeer} nicht im Handlager.`
+                    : `${grossAmAnfang(inEinheit)} fehlen noch ${ergebnis.offen} Teile.`}
             </p>
           )}
           {ergebnis.geraeteAuffaellig > 0 && (
             <p className={s.fussnote} data-rolle="geraete-gemeldet">
               {/* IDA-377: der Check legt den Mangel selbst an. Ein Server von vor IDA-377 meldet 0. */}
               {(ergebnis.geraeteGemeldet ?? 0) < ergebnis.geraeteAuffaellig
-                ? "Fehlende oder defekte Geräte bitte der Verwaltung melden."
+                ? "Fehlende oder defekte Geräte: Sag der Verwaltung Bescheid."
                 : gemeldet.length === 0
                   ? "An die Verwaltung gemeldet."
                   : `An die Verwaltung gemeldet: ${gemeldet
@@ -853,13 +858,13 @@ export function CheckFlow({
           )}
           {ergebnis.flaschenAuffaellig > 0 && (
             <p className={s.fussnote}>
-              Flaschen mit erreichtem Wechselwert bitte tauschen oder der Verwaltung melden.
+              Tausch die Flaschen oder sag der Verwaltung Bescheid.
             </p>
           )}
           {ergebnis.flaschenNichtBewertbar > 0 && (
             <p className={s.fussnote}>
-              Für diese Flaschen ist kein Nennfülldruck hinterlegt – der Füllstand lässt sich nicht
-              bewerten. Der abgelesene Druck wurde trotzdem gespeichert.
+              Für diese Flaschen fehlt der Nennfülldruck. Der Druck ist trotzdem gespeichert.
+              
             </p>
           )}
           {ergebnis.plombenOffen > 0 && (
@@ -870,8 +875,8 @@ export function CheckFlow({
           )}
           {ergebnis.verfallAuffaellig > 0 && (
             <p className={s.fussnote}>
-              {ergebnis.verfallAuffaellig} Artikel {inDerEinheit(fahrzeug.einheitenart)} laufen
-              bald ab oder sind abgelaufen – bitte tauschen oder der Verwaltung melden.
+              Tausch, was bald abläuft oder abgelaufen ist, oder sag der Verwaltung Bescheid.
+              
             </p>
           )}
         </div>
@@ -885,7 +890,7 @@ export function CheckFlow({
         {einraeumen.length > 0 && (
           <>
             <div className={`${s.karte} ${s.kartePad}`}>
-              <div className={s.zeileName}>Wohin die geholten Teile gehören</div>
+              <div className={s.zeileName}>Einräumen</div>
             </div>
             <div className={s.fachraster} data-rolle="einraeum-liste">
               {einraeumen.map(({ fach, positionen }) => (
@@ -1075,7 +1080,7 @@ export function CheckFlow({
         <div className={s.abschlussInfo}>
           <b>{info}</b>
           <div>
-            {istLetzter ? "Bestätigen schließt den Check ab" : `Weiter zu ${PHASE_LABEL[naechste]}`}
+            {istLetzter ? "Bestätigen schließt den Check ab" : `Danach: ${PHASE_LABEL[naechste]}`}
           </div>
         </div>
         {istLetzter ? (
@@ -1295,8 +1300,8 @@ export function CheckFlow({
         {letzterCheckZeile}
         <div className={`${s.karte} ${s.kartePad}`}>
           <div className={s.zeileName}>
-            Wie viel liegt wirklich {inDerEinheit(fahrzeug.einheitenart)}, und wie lange
-            hält es?
+            Zähle, was wirklich {inDerEinheit(fahrzeug.einheitenart)} liegt.
+            
           </div>
           {art === "kurz" && (
             <p className={s.fussnote} data-rolle="stichprobe-hinweis">
@@ -1317,7 +1322,7 @@ export function CheckFlow({
               <div className={s.fachKopf} data-rolle="fach-kopf">
                 <span>{fach}</span>
                 <span className={s.fachStand}>
-                  {imFach.filter(gezaehlt).length}/{imFach.length}
+                  {imFach.filter(gezaehlt).length} von {imFach.length}
                 </span>
               </div>
               <div className={s.karte}>
@@ -1648,10 +1653,8 @@ export function CheckFlow({
                 : "Alles gezählt"}
             </b>
             <div>
-              {ablaufend > 0 && `${ablaufend} laufen ab · `}
-              {ungezaehlt > 0
-                ? "„Weiter“ zeigt dir die erste offene Zeile."
-                : "Was fehlt, zeigt der nächste Schritt"}
+              {ablaufend > 0 && `${ablaufend} laufen bald ab`}
+              {ablaufend === 0 && ungezaehlt === 0 && `Danach: ${PHASE_LABEL.nachfuellen}`}
             </div>
           </div>
           {/*
@@ -1802,10 +1805,10 @@ export function CheckFlow({
             <b>
               {geraeteOffen > 0
                 ? `Noch ${geraeteOffen} von ${geraete.length} offen`
-                : `${geraete.length} Gerät(e) geprüft`}
+                : `${mehrzahl(geraete.length, "Gerät", "Geräte")} geprüft`}
             </b>
             <div>
-              {istLetzter ? "Quittieren schließt den Check ab" : `Weiter zu ${PHASE_LABEL[naechste]}`}
+              {istLetzter ? "Quittieren schließt den Check ab" : `Danach: ${PHASE_LABEL[naechste]}`}
             </div>
           </div>
           {istLetzter ? (
@@ -1969,11 +1972,11 @@ export function CheckFlow({
                 : flaschenFalsch > 0
                   ? `${flaschenFalsch} Druck zu hoch`
                   : zuWechseln === 0
-                    ? `${flaschen.length} Flasche(n)`
+                    ? mehrzahl(flaschen.length, "Flasche", "Flaschen")
                     : `${zuWechseln} wechseln`}
             </b>
             <div>
-              {istLetzter ? "Bestätigen schließt den Check ab" : `Weiter zu ${PHASE_LABEL[naechste]}`}
+              {istLetzter ? "Bestätigen schließt den Check ab" : `Danach: ${PHASE_LABEL[naechste]}`}
             </div>
           </div>
           {istLetzter ? (
@@ -2011,6 +2014,7 @@ export function CheckFlow({
   }
   const nfPositionen = soll.filter((p) => Math.max(0, p.soll - istWert(p)) > 0);
   const summe = soll.reduce((z, p) => z + nfWert(p), 0);
+  const luckeSumme = nfPositionen.reduce((z, p) => z + Math.max(0, p.soll - istWert(p)), 0);
   // IDA-247: was ueber „OK bis" liegt, und was davon in die Kiste wandert.
   const zuVielPositionen = soll.filter((p) => zuViel(p) > 0);
   const boxSumme = soll.reduce((z, p) => z + boxWert(p), 0);
@@ -2031,7 +2035,7 @@ export function CheckFlow({
 
       {nfPositionen.length === 0 ? (
         <div className={`${s.karte} ${s.kartePad}`}>
-          Nichts nachzufüllen – alle Positionen sind auf Soll.
+          Nichts nachzufüllen, alles ist da.
           {/* Mit Ueberschuss bleibt darunter noch etwas zu tun. */}
           {zuVielPositionen.length === 0
             ? ` Du kannst ${istLetzter ? "den Check direkt abschließen" : "direkt weiter"}.`
@@ -2061,16 +2065,34 @@ export function CheckFlow({
                 <div className={s.karte}>
                   {nfPositionen.filter((p) => p.fachLabel === fach).map((p) => {
                     const luecke = Math.max(0, p.soll - istWert(p));
+                    // Was der Helfer holen KANN: nie mehr, als im Handlager liegt.
+                    const nehmen = Math.min(luecke, p.handlagerBestand);
                     return (
-                      <div className={s.nfZeile} key={p.id} data-rolle="nf-zeile">
+                      <div className={`${s.nfZeile} ${s.nfBand}`} key={p.id} data-rolle="nf-zeile">
                         <div className={s.zeileHaupt}>
                           <div className={s.zeileName}>{p.artikelName}</div>
-                          <div className={s.zeileMeta}>
-                            <span className={s.fach}>{p.handlagerFach}</span>
-                            <span>
-                              Lücke {luecke} · im Handlager {p.handlagerBestand}
-                            </span>
+                          <div className={s.nfAuftrag} data-rolle="nf-fehlt">
+                            <b className={s.nfZahl}>{luecke}</b> {luecke === 1 ? "fehlt" : "fehlen"}
                           </div>
+                          <div className={s.nfWoher} data-rolle="nf-woher">
+                            {nehmen === 0 ? (
+                              <HelferChip ton="rot">Im Handlager ist nichts da</HelferChip>
+                            ) : p.handlagerFach ? (
+                              <>
+                                <span>Holen aus</span>
+                                <span className={s.fach} data-rolle="nf-handlagerfach">
+                                  Handlager-Fach {p.handlagerFach}
+                                </span>
+                              </>
+                            ) : (
+                              <span>Aus dem Handlager holen</span>
+                            )}
+                          </div>
+                          {nehmen > 0 && nehmen < luecke && (
+                            <div className={s.nfWoher} data-rolle="nf-knapp">
+                              <HelferChip ton="gelb">Im Handlager sind nur {nehmen}</HelferChip>
+                            </div>
+                          )}
                         </div>
                         <div className={s.nfGeholt}>
                           {/* `max={luecke}`: der Helfer stellt ein, was er WIRKLICH
@@ -2080,10 +2102,10 @@ export function CheckFlow({
                             wert={nfWert(p)}
                             min={0}
                             max={luecke}
-                            beschriftung={`geholt ${p.artikelName}`}
+                            beschriftung={`aufgefüllt ${p.artikelName}`}
                             setWert={(v) => setNachfuell((z) => ({ ...z, [p.id]: v }))}
                           />
-                          <small>geholt</small>
+                          <small>aufgefüllt</small>
                         </div>
                       </div>
                     );
@@ -2106,10 +2128,7 @@ export function CheckFlow({
         <>
           <h2 className={s.abschnittKopf} data-rolle="box-abschnitt">
             {nfPositionen.length > 0 && <span className={s.abschnittNr}>2</span>}
-            <span>
-              Zu viel an Bord
-              {entnahmebox && <span className={s.abschnittZiel}> · in die {entnahmebox.name} legen</span>}
-            </span>
+            <span>Zu viel {inDerEinheit(fahrzeug.einheitenart)}</span>
           </h2>
           {!entnahmebox && (
             <div className={`${s.karte} ${s.kartePad}`} data-rolle="box-hinweis">
@@ -2126,13 +2145,23 @@ export function CheckFlow({
                   {zuVielPositionen.filter((p) => p.fachLabel === fach).map((p) => {
                     const mehr = zuViel(p);
                     return (
-                      <div className={s.nfZeile} key={p.id}>
+                      <div className={`${s.nfZeile} ${s.nfBand}`} key={p.id}>
                         <div className={s.zeileHaupt}>
                           <div className={s.zeileName}>{p.artikelName}</div>
+                          <div className={s.nfAuftrag} data-rolle="box-zuviel">
+                            <b className={s.nfZahl}>{mehr}</b> zu viel
+                          </div>
+                          {entnahmebox && (
+                            <div className={s.nfWoher}>
+                              <span>
+                                <b>{mehr}</b> in die {entnahmebox.name} legen
+                              </span>
+                            </div>
+                          )}
                           <div className={s.zeileMeta}>
                             <span>
-                              {mehr} zu viel · gezählt {istWert(p)} ·{" "}
-                              {p.sollMax === null ? "Soll" : "OK bis"} {obergrenze(p.soll, p.sollMax)}
+                              Gezählt {istWert(p)}, {p.sollMax === null ? "Soll" : "erlaubt bis"}{" "}
+                              {obergrenze(p.soll, p.sollMax)}
                             </span>
                           </div>
                         </div>
@@ -2146,7 +2175,7 @@ export function CheckFlow({
                               beschriftung={`in die Box ${p.artikelName}`}
                               setWert={(v) => setBox((z) => ({ ...z, [p.id]: v }))}
                             />
-                            <small>in Box</small>
+                            <small>in der Box</small>
                           </div>
                         )}
                       </div>
@@ -2173,7 +2202,7 @@ export function CheckFlow({
             className={`${s.chip} ${s.gelb} ${s.warnhinweis}`}
             data-rolle="helfer-chip"
           >
-            Handlager reicht nicht für alle Positionen – es wird nur gebucht, was verfügbar ist.
+            Mehr eingetragen, als im Handlager liegt. Gebucht wird nur, was da ist.
           </span>
         </div>
       )}
@@ -2183,15 +2212,10 @@ export function CheckFlow({
       <div className={s.abschluss} data-rolle="abschlussleiste">
         <div className={s.abschlussInfo}>
           <b>
-            {summe} Teile {inDieEinheit(fahrzeug.einheitenart)}
-            {boxSumme > 0 && entnahmebox ? ` · ${boxSumme} in die Box` : null}
+            {summe} von {luckeSumme} aufgefüllt
           </b>
-          <div>
-            {istLetzter
-              ? `Bestätigen bucht Handlager → ${fahrzeug.name}`
-                + (boxSumme > 0 && entnahmebox ? ` und ${fahrzeug.name} → ${entnahmebox.name}` : "")
-              : `Weiter zu ${PHASE_LABEL[naechste]}`}
-          </div>
+          {boxSumme > 0 && entnahmebox && <div>{boxSumme} in die Box gelegt</div>}
+          <div>{istLetzter ? "Bestätigen schließt den Check ab" : `Danach: ${PHASE_LABEL[naechste]}`}</div>
         </div>
         {istLetzter ? (
           <button
@@ -2206,7 +2230,7 @@ export function CheckFlow({
                 Der Knopf bestätigt, was die Karte darüber verlangt („Aus dem
                 Handlager aufs Fahrzeug legen") — er sagt das jetzt in denselben
                 Worten. Dass damit der Check endet, steht im Text daneben
-                („Bestätigen bucht Handlager → …"). */}
+                („Bestätigen schließt den Check ab"). */}
             {grossAmAnfang(inDieEinheit(fahrzeug.einheitenart))} gelegt
           </button>
         ) : (
