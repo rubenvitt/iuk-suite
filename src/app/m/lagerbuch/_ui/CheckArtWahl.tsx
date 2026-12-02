@@ -30,7 +30,7 @@ export function CheckArtWahl({
   kurz: {
     /** Positionen der heutigen Stichprobe. */
     positionen: number;
-    /** Stehende Plomben, die abgelesen werden. */
+    /** IDA-432: jede aktive Plombe wird im Kurzcheck abgelesen. */
     plomben: number;
     abgedeckt: number;
     gesamt: number;

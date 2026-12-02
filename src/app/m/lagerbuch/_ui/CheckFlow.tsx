@@ -104,10 +104,10 @@ export type CheckFlasche = {
 /**
  * IDA-222: eine Plombe, wie die Insel sie sieht.
  *
- * `erwartet` ist die NORMALISIERTE Nummer und nur im Kurzcheck gesetzt — und
- * dort nur, wenn die Plombe etwas bezeugt (`plombeDecktAb`). `null` heisst im
- * Kurzcheck „noch nie gesetzt" (der Schritt zeigt sie als Hinweis), im
- * Vollcheck immer: dort wird gesetzt, nicht verglichen.
+ * `erwartet` ist die NORMALISIERTE Nummer und nur im Kurzcheck gesetzt, wenn
+ * die Plombe eine Nummer hat. `null` heisst im Kurzcheck „keine Nummer
+ * bekannt" (IDA-432: dann wird eingetragen, was dran ist), im Vollcheck
+ * immer: dort wird gesetzt, nicht verglichen.
  */
 export type CheckPlombe = {
   id: string;
@@ -356,15 +356,28 @@ export function CheckFlow({
    * ganzes Fach in die Zaehlliste, und das muss feststehen, bevor gezaehlt
    * wird. Im Vollcheck steht er HINTEN: gesetzt wird, wenn alles drin ist.
    */
-  const ablesen = art === "kurz" ? plomben.filter((p) => p.erwartet !== null) : [];
-  const nieGesetzt = art === "kurz" ? plomben.filter((p) => p.erwartet === null) : [];
+  /*
+   * IDA-432: im Kurzcheck JEDE Plombe — Pflicht und erster Schritt. Eine Plombe
+   * ohne bekannte Nummer bekommt die, die jetzt dran ist; ihr Fach wird dann
+   * mitgezaehlt, denn eine gesetzte Plombe bezeugt beim naechsten Kurzcheck
+   * ihr Fach und darf nur bezeugen, was gezaehlt ist.
+   */
+  const ablesen = art === "kurz" ? plomben : [];
   const [plombenWert, setPlombenWert] = useState<Record<string, string>>({});
   const [plombeFehlt, setPlombeFehlt] = useState<Record<string, boolean>>({});
   const plombeEingabe = (id: string) => (plombenWert[id] ?? "").trim();
   const plombeErfasst = (p: CheckPlombe) => !!plombeFehlt[p.id] || plombeEingabe(p.id) !== "";
   const plombeOffen = (p: CheckPlombe) =>
-    !!plombeFehlt[p.id]
-    || (plombeEingabe(p.id) !== "" && plombenNummerNorm(plombeEingabe(p.id)) !== p.erwartet);
+    p.erwartet !== null && (
+      !!plombeFehlt[p.id]
+      || (plombeEingabe(p.id) !== "" && plombenNummerNorm(plombeEingabe(p.id)) !== p.erwartet));
+  /** IDA-432: eine Plombe ohne bekannte Nummer, für die jetzt eine eingetragen ist. */
+  const plombeNeu = (p: CheckPlombe) =>
+    p.erwartet === null && !plombeFehlt[p.id] && plombeEingabe(p.id) !== "";
+  const fachPositionen = (p: CheckPlombe): string[] =>
+    p.erwartet !== null
+      ? versiegelt[p.id] ?? []
+      : p.fachLabel === null ? [] : sollAlle.filter((x) => x.fachLabel === p.fachLabel).map((x) => x.id);
 
   /*
    * DIE ZAEHLLISTE. Im Vollcheck die ganze Bestueckung. Im Kurzcheck die
@@ -377,7 +390,7 @@ export function CheckFlow({
     if (art === "voll") return sollAlle;
     const ids = new Set(Object.keys(stichprobe ?? {}));
     for (const p of ablesen) {
-      if (plombeOffen(p)) for (const id of versiegelt[p.id] ?? []) ids.add(id);
+      if (plombeOffen(p) || plombeNeu(p)) for (const id of fachPositionen(p)) ids.add(id);
     }
     const artikelIds = new Set(sollAlle.filter((p) => ids.has(p.id)).map((p) => p.artikelId));
     return sollAlle.filter((p) => artikelIds.has(p.artikelId));
@@ -388,6 +401,8 @@ export function CheckFlow({
     if (g) return g;
     const pl = ablesen.find((x) => (versiegelt[x.id] ?? []).includes(p.id) && plombeOffen(x));
     if (pl) return `Plombe offen: ${pl.bezeichnung}`;
+    const neu = ablesen.find((x) => plombeNeu(x) && fachPositionen(x).includes(p.id));
+    if (neu) return `Neue Plombe: ${neu.bezeichnung}`;
     return "Gleicher Artikel wie eine gezogene Position";
   };
 
@@ -657,8 +672,8 @@ export function CheckFlow({
     entwurf.sende({
       ...nutzlast,
       art,
-      // Kurzcheck: jede stehende Plombe, abgelesen oder als fehlend
-      // gemeldet. Vollcheck: nur die neu gesetzten.
+      // Kurzcheck: jede Plombe, abgelesen, neu eingetragen oder als fehlend
+      // gemeldet (IDA-432). Vollcheck: nur die neu gesetzten.
       plomben: art === "kurz"
         ? ablesen.map((p) => ({ plombeId: p.id, nummer: plombeFehlt[p.id] ? null : plombeEingabe(p.id) }))
         : plomben
@@ -1116,14 +1131,19 @@ export function CheckFlow({
           {letzterCheckZeile}
           {zurueck}
           <div className={`${s.karte} ${s.kartePad}`}>
-            <div className={s.zeileName}>Steht die Plombe vom letzten Vollcheck noch?</div>
+            <div className={s.zeileName}>Lies jede Plombe ab</div>
           </div>
           <div className={s.karte} data-rolle="plomben-liste">
             {ablesen.map((p) => {
               const eingabe = plombeEingabe(p.id);
               const fehlt = !!plombeFehlt[p.id];
-              const passt = !fehlt && eingabe !== "" && !plombeOffen(p);
-              const anzahl = versiegelt[p.id]?.length ?? 0;
+              const bekannt = p.erwartet !== null;
+              const passt = bekannt && !fehlt && eingabe !== "" && !plombeOffen(p);
+              const neu = plombeNeu(p);
+              const anzahl = fachPositionen(p).length;
+              const fachSatz = p.fachLabel !== null && anzahl > 0
+                ? ` – die ${anzahl} ${anzahl === 1 ? "Position" : "Positionen"} aus „${p.fachLabel}“ zählst du gleich mit.`
+                : "";
               return (
                 <div className={s.zeile} key={p.id} style={{ alignItems: "flex-start" }} data-rolle="plombe">
                   <div className={`${s.pruefKreis} ${passt ? s.pruefKreisOk : plombeOffen(p) ? s.pruefKreisFehl : ""}`} />
@@ -1132,6 +1152,8 @@ export function CheckFlow({
                     <div className={s.zeileMeta}>
                       {passt && <HelferChip ton="ok">passt</HelferChip>}
                       {plombeOffen(p) && <HelferChip ton="gelb">offen</HelferChip>}
+                      {neu && <HelferChip ton="ok">neu</HelferChip>}
+                      {!bekannt && fehlt && <HelferChip ton="grau">keine Plombe</HelferChip>}
                       {!plombeErfasst(p) && <HelferChip ton="grau">nicht abgelesen</HelferChip>}
                     </div>
                   </div>
@@ -1154,24 +1176,21 @@ export function CheckFlow({
                       onClick={() => setPlombeFehlt((v) => ({ ...v, [p.id]: !fehlt }))}
                       data-rolle="plombe-fehlt"
                     >
-                      {fehlt ? "Doch da" : "Fehlt"}
+                      {fehlt ? "Doch da" : bekannt ? "Fehlt" : "Keine Plombe"}
                     </button>
                   </div>
                   {plombeOffen(p) && (
                     <div className={s.grundZeile} data-rolle="plombe-folge">
-                      {fehlt ? "Plombe fehlt" : "Andere Nummer als beim Vollcheck"} – die {anzahl}{" "}
-                      {anzahl === 1 ? "Position" : "Positionen"} aus „{p.fachLabel}“ zählst du gleich mit.
+                      {fehlt ? "Plombe fehlt" : "Andere Nummer als beim Vollcheck"}{fachSatz}
                     </div>
+                  )}
+                  {neu && fachSatz !== "" && (
+                    <div className={s.grundZeile} data-rolle="plombe-folge">Neue Plombe{fachSatz}</div>
                   )}
                 </div>
               );
             })}
           </div>
-          {nieGesetzt.length > 0 && (
-            <p className={s.fussnote} data-rolle="plomben-nie">
-              Noch ohne Plombe: {nieGesetzt.map((p) => p.bezeichnung).join(", ")}
-            </p>
-          )}
           {fehlerBereich}
           {weiterLeiste(
             offen > 0 ? `Noch ${offen} von ${ablesen.length} abzulesen` : "Alle Plomben abgelesen",
