@@ -235,6 +235,8 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   const plombe = page.locator("[data-rolle='plombe']").first();
   const nummer = plombe.locator("[data-rolle='plombe-nummer']");
   await nummer.fill("4711-001");
+  // IDA-432: jede Plombe braucht eine Eingabe; die Kindernotfalltasche hat noch keine.
+  await page.locator("[data-rolle='plombe']").nth(1).locator("[data-rolle='plombe-fehlt']").click();
   await bild(page, bilder, "c3-plomben", [[nummer, plombe.locator("[data-rolle='plombe-fehlt']")]], plombe);
 
   const weiter = page.locator("[data-rolle='weiter']");
