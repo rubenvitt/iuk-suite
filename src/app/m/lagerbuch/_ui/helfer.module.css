@@ -722,6 +722,14 @@
   font: 700 20px/1 var(--lb-display); font-variant-numeric: tabular-nums; padding: 0;
   color: var(--lb-tinte);
 }
+/* IDA-434: die Einheit steht klein unter der Zahl im Feld; die Zahl rueckt dafuer nach oben. */
+.stepFeld { position: relative; display: flex }
+.stepWert.stepWertEinheit { padding-bottom: 14px }
+.stepEinheit {
+  position: absolute; left: 2px; right: 2px; bottom: 6px; pointer-events: none; text-align: center;
+  font-size: 11px; font-weight: 600; line-height: 1; color: var(--lb-stahl);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .stepAnzeige {
   min-width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
   font: 700 20px/1 var(--lb-display); font-variant-numeric: tabular-nums; color: var(--lb-tinte);

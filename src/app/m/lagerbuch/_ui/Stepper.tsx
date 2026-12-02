@@ -34,6 +34,7 @@ export function Stepper({
   max = 999,
   noText = false,
   beschriftung = "Menge",
+  einheit,
   leer = false,
   beiEnter,
   beiKappung,
@@ -83,6 +84,8 @@ export function Stepper({
    * Bildschirmleserin keine Benennung.
    */
   beschriftung?: string;
+  /** IDA-434: die Zaehleinheit klein unter der Zahl, im Feld — kostet keine Breite. */
+  einheit?: string;
 }) {
   const klemmen = (n: number) => Math.min(max, Math.max(min, n));
 
@@ -171,26 +174,29 @@ export function Stepper({
           {wert}
         </div>
       ) : (
-        <input
-          className={s.stepWert}
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          aria-label={beschriftung}
-          placeholder={leer ? "–" : undefined}
-          enterKeyHint={beiEnter ? "next" : undefined}
-          ref={ref}
-          value={anzeige}
-          onChange={(e) => tippen(e.target.value)}
-          onFocus={(e) => e.currentTarget.select()}
-          onBlur={abschliessen}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && beiEnter) {
-              e.preventDefault();
-              beiEnter();
-            }
-          }}
-        />
+        <span className={s.stepFeld}>
+          <input
+            className={einheit ? `${s.stepWert} ${s.stepWertEinheit}` : s.stepWert}
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            aria-label={beschriftung}
+            placeholder={leer ? "–" : undefined}
+            enterKeyHint={beiEnter ? "next" : undefined}
+            ref={ref}
+            value={anzeige}
+            onChange={(e) => tippen(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={abschliessen}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && beiEnter) {
+                e.preventDefault();
+                beiEnter();
+              }
+            }}
+          />
+          {einheit && <span className={s.stepEinheit} data-rolle="zaehl-einheit">{einheit}</span>}
+        </span>
       )}
 
       <button

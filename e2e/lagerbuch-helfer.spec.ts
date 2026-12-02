@@ -1038,7 +1038,7 @@ test.describe("DRK-399 — „Ändern“ und die Geraeteknoepfe gehoeren derselb
       .toBeLessThanOrEqual(buchen!.y);
   });
 
-  test("die fuenf Geraeteknoepfe messen 56x56 und brechen nicht zusaetzlich um", async ({
+  test("die vier Geraeteknoepfe messen 56x56 und brechen nicht zusaetzlich um", async ({
     page,
   }) => {
     // „E2E Geräte RTW“ ist das Fahrzeug MIT Geraeteschritt (`seed-lagerbuch.ts`,
@@ -1066,9 +1066,9 @@ test.describe("DRK-399 — „Ändern“ und die Geraeteknoepfe gehoeren derselb
     await weiter.click(); // Nachfuellen → Geraete
 
     const knoepfe = page.locator(
-      "[data-rolle='geraet-vorhanden'], [data-rolle='geraet-fehlt'], [data-rolle='geraet-zustand']",
+      "[data-rolle='geraet-fehlt'], [data-rolle='geraet-zustand']",
     );
-    await expect(knoepfe).toHaveCount(5);
+    await expect(knoepfe).toHaveCount(4); // IDA-434: ohne „vorhanden"
     const kaesten = await knoepfe.evaluateAll((els) =>
       els.map((e) => {
         const r = e.getBoundingClientRect();
@@ -1088,7 +1088,7 @@ test.describe("DRK-399 — „Ändern“ und die Geraeteknoepfe gehoeren derselb
      * Aenderung, die eine dritte Zeile erzwingt; sie ist keine Stilvorgabe.
      */
     const zeilen = new Set(kaesten.map((k) => Math.round(k.y)));
-    expect(zeilen.size, "die fuenf Knoepfe stehen am Telefon auf hoechstens zwei Zeilen").toBeLessThanOrEqual(2);
+    expect(zeilen.size, "die vier Knoepfe stehen am Telefon auf hoechstens zwei Zeilen").toBeLessThanOrEqual(2);
     const karte = await knoepfe.first().evaluate((e) => e.parentElement!.getBoundingClientRect().right);
     for (const k of kaesten) {
       expect(k.rechts, `„${k.name}“ ragt ueber die Zeile hinaus`).toBeLessThanOrEqual(karte + 0.5);
