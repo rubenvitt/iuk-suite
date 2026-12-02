@@ -10,15 +10,15 @@
  * Ebenso das, was nur der Helfer-Check kennt (Nachfüll- und Box-Wunsch je
  * Position, Plomben ABLESEN im Kurzcheck).
  */
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import {
-  checks, geraete, lagerorte, newId, o2Flaschen, o2Messungen, plomben, sollPositionen,
+  bzGeraete, checks, geraete, lagerorte, maengel, newId, o2Flaschen, o2Messungen, plomben, sollPositionen,
 } from "../../_db/schema";
 import { CHECK_MESSUNG, ZUSTAND_DEFEKT, type Zustand } from "../konstanten";
 import { o2Status } from "../domain/o2";
 import { ortsartAus, punktFuerGeraet } from "../maengel/checkliste";
 import { legeMangelAn, offenerMangelZuGeraet, type NeuerMangel } from "../maengel/daten";
-import type { CheckFlascheRoh, CheckGeraetRoh, CheckPlombeRoh } from "../checkErgebnis";
+import type { CheckBzRoh, CheckFlascheRoh, CheckGeraetRoh, CheckPlombeRoh } from "../checkErgebnis";
 import type { Quelle, Tx } from "./abbuchung";
 
 /** Eine Soll-Position der Einheit, OHNE Grabsteine (`entfernt`) — die filtert der Aufrufer. */
@@ -146,6 +146,60 @@ export function bucheGeraeteAntworten(
     };
   });
   return { ergebnis, auffaellig, gemeldet };
+}
+
+/**
+ * IDA-433 — BZ-Geräte im Check: geprüft wird nur „da". Ein fehlendes Gerät zählt als auffällig und
+ * wird als Mangel an der Einheit gemeldet, mit seinem Namen in der Beschreibung. Steht derselbe Satz
+ * dort schon offen, kommt kein zweiter dazu — dieselbe Regel wie bei den Geräten (IDA-377).
+ *
+ * ⚠️ NUR AKTIVE GERÄTE DIESER EINHEIT. Ein fremdes oder stillgelegtes wirft und rollt den Check zurück.
+ */
+export function bucheBzAntworten(
+  tx: Tx,
+  a: {
+    fahrzeug: Pick<typeof lagerorte.$inferSelect, "id" | "typ" | "einheitenart">;
+    antworten: { bzGeraetId: string; vorhanden: boolean }[];
+    quelle: NeuerMangel["quelle"];
+    checkId: string;
+  },
+): { ergebnis: CheckBzRoh[]; fehlen: number; gemeldet: number } {
+  const hier = new Map(
+    tx.select({ id: bzGeraete.id, name: bzGeraete.name, aktiv: bzGeraete.aktiv }).from(bzGeraete)
+      .where(eq(bzGeraete.lagerortId, a.fahrzeug.id)).all()
+      .filter((g) => g.aktiv).map((g) => [g.id, g.name]),
+  );
+  const gesehen = new Set<string>();
+  let fehlen = 0;
+  let gemeldet = 0;
+  const ergebnis = a.antworten.map((e): CheckBzRoh => {
+    if (!hier.has(e.bzGeraetId)) throw new Error("BZ-Gerät gehört nicht zu diesem Fahrzeug");
+    if (gesehen.has(e.bzGeraetId)) throw new Error("BZ-Gerät wurde doppelt geprüft");
+    gesehen.add(e.bzGeraetId);
+    if (!e.vorhanden) {
+      fehlen++;
+      const beschreibung = `${hier.get(e.bzGeraetId)} fehlt`;
+      const offen = tx.select({ id: maengel.id }).from(maengel)
+        .where(and(eq(maengel.lagerortId, a.fahrzeug.id), eq(maengel.beschreibung, beschreibung),
+          isNull(maengel.erledigtAt)))
+        .get();
+      if (!offen) {
+        legeMangelAn(tx, {
+          lagerortId: a.fahrzeug.id,
+          punkte: [punktFuerGeraet(ortsartAus(a.fahrzeug), true)],
+          beschreibung,
+          melderName: null,
+          quelle: a.quelle,
+          fotos: 0,
+          jetzt: new Date(),
+          checkId: a.checkId,
+        });
+      }
+      gemeldet++;
+    }
+    return { bzGeraetId: e.bzGeraetId, vorhanden: e.vorhanden };
+  });
+  return { ergebnis, fehlen, gemeldet };
 }
 
 /**

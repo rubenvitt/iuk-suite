@@ -25,6 +25,7 @@ const BASIS: CheckDetail = {
   positionen: [],
   artikel: [],
   geraete: [],
+  bzGeraete: [],
   flaschen: [],
   verfall: [],
   altFormat: false,

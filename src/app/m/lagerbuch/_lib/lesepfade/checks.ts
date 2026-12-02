@@ -20,7 +20,7 @@
  * duerfen — und sie geht in die SICHERE Richtung: das Detail weiss mehr.
  */
 import { and, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
-import { artikel, checks, geraete, lagerorte, o2Flaschen, sollPositionen } from "../../_db/schema";
+import { artikel, bzGeraete, checks, geraete, lagerorte, o2Flaschen, sollPositionen } from "../../_db/schema";
 import type { DB } from "../../_db/client";
 import { quelleAufloeser } from "../../_db/quelle";
 import type { Einheitenart } from "../konstanten";
@@ -230,6 +230,8 @@ export type CheckGeraetDetail = {
   /** IDA-411: `null` = nicht gefragt (Gerät ohne Selbsttest-Frage oder Altcheck). */
   selbsttest: boolean | null;
 };
+/** IDA-433: ein BZ-Gerät im Check — geprüft wurde nur, ob es da ist. */
+export type CheckBzDetail = { bzGeraetId: string; name: string; vorhanden: boolean };
 export type CheckFlascheDetail = {
   flascheId: string; name: string;
   /** ⚠️ `null` = NICHT GEMESSEN. KEIN `?? 0` — das behauptete eine leere Flasche,
@@ -264,6 +266,8 @@ export type CheckDetail = {
   wer: string;
   positionen: CheckPositionDetail[]; artikel: CheckArtikelDetail[];
   geraete: CheckGeraetDetail[]; flaschen: CheckFlascheDetail[]; verfall: CheckVerfallDetail[];
+  /** IDA-433: leer in jedem Check ohne BZ-Geräte und in jedem älteren. */
+  bzGeraete: CheckBzDetail[];
   /** ⚠️ Bleibt ein Feld der Antwort, und die Detailseite SAGT es (§4.10, §11.5
    *  Zustand 26) — alles andere ist eine leere Tabelle, die wie ein Fehler
    *  aussieht. */
@@ -352,6 +356,8 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
   const sollRows = new Map(db.select().from(sollPositionen).all().map((s) => [s.id, s]));
   const gerStamm = new Map(db.select().from(geraete).all().map((g) => [g.id, g]));
   const flStamm = new Map(db.select().from(o2Flaschen).all().map((f) => [f.id, f]));
+  const bzStamm = new Map(db.select({ id: bzGeraete.id, name: bzGeraete.name }).from(bzGeraete).all()
+    .map((b) => [b.id, b.name]));
   const schwellen = verfallSchwellen();
 
   const e = parseCheckErgebnis(c.ergebnis);
@@ -409,6 +415,11 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
     };
   });
 
+  const bzD: CheckBzDetail[] = leer ? [] : (e.bzGeraete ?? []).map((b) => ({
+    bzGeraetId: b.bzGeraetId, name: bzStamm.get(b.bzGeraetId) ?? "(gelöschtes BZ-Gerät)",
+    vorhanden: b.vorhanden !== false,
+  }));
+
   // DIE VOLLE KETTE — und sie endet auf `null`, nicht auf 200 (§5.12).
   let flaschenAuffaellig = 0;
   let nichtBewertbar = 0;
@@ -462,6 +473,7 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
   positionen.sort((x, y) =>
     x.fachLabel.localeCompare(y.fachLabel) || x.artikelName.localeCompare(y.artikelName));
   geraeteD.sort((x, y) => x.name.localeCompare(y.name));
+  bzD.sort((x, y) => x.name.localeCompare(y.name));
   flaschenD.sort((x, y) => x.name.localeCompare(y.name));
   verfallD.sort((x, y) =>
     x.verfall.localeCompare(y.verfall) || x.artikelName.localeCompare(y.artikelName));
@@ -473,6 +485,7 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
     quelleId: c.quelleId, startedAt: c.startedAt, completedAt: c.completedAt,
     wer: quelleAufloeser(db)(c.quelleTyp, c.quelleId),
     positionen, artikel: artikelD, geraete: geraeteD, flaschen: flaschenD, verfall: verfallD,
+    bzGeraete: bzD,
     altFormat: summe.altFormat,
     ...(({ art, plomben }) => ({ art, plomben }))(checkArtUndPlomben(c.ergebnis)),
     kommentar: (e.version === 2 ? e.kommentar : undefined) ?? null,
@@ -494,6 +507,7 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
     hatZwischenstand: positionen.length > 0
       || artikelD.length > 0
       || geraeteD.length > 0
+      || bzD.length > 0
       || flaschenD.length > 0
       || verfallD.length > 0
       || summe.positionen > 0

@@ -256,6 +256,7 @@ describe("geraetSpeichern", () => {
       .toEqual({
         id,
         name: "Accu-Chek ohne Referenzen",
+        fachLabel: null,
         barcode: null,
         lagerortId: "ort-aktiv",
         streifenLot: null,

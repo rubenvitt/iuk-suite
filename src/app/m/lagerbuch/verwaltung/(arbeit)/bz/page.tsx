@@ -3,6 +3,7 @@ import { getDb, type DB } from "../../../_db/client";
 import {
   bzAkkuKennzahlGesamt,
   bzGeraeteUebersicht,
+  faecherJeEinheit,
   lagerortOptionen,
 } from "../../../_lib/lesepfade/bz";
 import { Kachel } from "../../../_ui/Kachel";
@@ -59,7 +60,7 @@ export function bzSeitenInhalt(db: DB, jetzt: Date): ReactNode {
         <Kachel zahl={akkuText} beschriftung="Ø Akku-Lebensdauer" />
       </Kennzahlen>
 
-      <BzListe zeilen={zeilen} lagerorte={lagerorte} />
+      <BzListe zeilen={zeilen} lagerorte={lagerorte} faecher={faecherJeEinheit(db)} />
     </>
   );
 }

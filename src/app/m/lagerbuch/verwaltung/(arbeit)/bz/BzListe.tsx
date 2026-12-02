@@ -236,9 +236,12 @@ function spalten(zeilen: BzAnzeigeZeile[]): NonNullable<TableProps<BzAnzeigeZeil
 export function BzListe({
   zeilen,
   lagerorte,
+  faecher = {},
 }: {
   zeilen: BzAnzeigeZeile[];
   lagerorte: LagerortOption[];
+  /** IDA-433: die Fächer je Einheit, als Vorschläge im Anlegen-Dialog. */
+  faecher?: Record<string, string[]>;
 }) {
   const [suche, setSuche] = useState("");
   // Das FELD bleibt unentprellt, entprellt wird die Ableitung.
@@ -274,7 +277,7 @@ export function BzListe({
         <Button href="/verwaltung/bz/scan" icon={<Ikone name="scannen" groesse={16} />}>
           Scannen
         </Button>
-        <NeuBzGeraet lagerorte={lagerorte} />
+        <NeuBzGeraet lagerorte={lagerorte} faecher={faecher} />
       </Flex>
 
       <Kartentabelle<BzAnzeigeZeile>

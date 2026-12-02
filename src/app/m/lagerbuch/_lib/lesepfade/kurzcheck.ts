@@ -17,6 +17,7 @@ import type { Leser } from "./bestand";
 import { verfallFuerLagerort } from "./verfall";
 import { plombeDecktAb } from "../plombe";
 import type { PlombeZeile } from "./plomben";
+import { bzSchluessel } from "../checkNutzlast";
 
 const TAG_MS = 86_400_000;
 
@@ -50,6 +51,11 @@ export function letzteZaehlungJePosition(db: Leser, fahrzeugId: string): Map<str
     for (const p of e.positionen) {
       if (p.sollPositionId && !stand.has(p.sollPositionId)) stand.set(p.sollPositionId, z.completedAt);
     }
+    // IDA-433: ein geprüftes BZ-Gerät zählt wie eine gezählte Position, unter seinem Schlüssel.
+    for (const b of e.bzGeraete ?? []) {
+      const k = bzSchluessel(b.bzGeraetId);
+      if (!stand.has(k)) stand.set(k, z.completedAt);
+    }
   }
   return stand;
 }
@@ -70,6 +76,9 @@ export type KurzcheckPosition = {
   immerZaehlen?: boolean;
 };
 
+/** IDA-433: ein BZ-Gerät der Einheit, wie die Stichprobe es sieht. */
+export type KurzcheckBz = { id: string; fachLabel: string | null };
+
 export type KurzcheckVorlage = {
   /** Die heute gezogenen Positionen mit ihrem Grund. */
   auswahl: { id: string; grund: StichprobenGrund; tage: number | null }[];
@@ -86,6 +95,8 @@ export function kurzcheckVorlage(
     fahrzeugId: string;
     soll: KurzcheckPosition[];
     plomben: PlombeZeile[];
+    /** IDA-433: die aktiven BZ-Geräte der Einheit. */
+    bz?: KurzcheckBz[];
     /** Ist Teil des Seeds: ein zweiter Kurzcheck am selben Tag zieht neu. */
     letzterCheckId: string | null;
     now?: Date;
@@ -96,21 +107,33 @@ export function kurzcheckVorlage(
   const entnommen = letzteEntnahmeJeArtikel(db, args.fahrzeugId);
   const verfall = verfallFuerLagerort(db, args.fahrzeugId, now);
 
+  /*
+   * IDA-433 — BZ-GERÄTE LAUFEN ALS EIGENE „ARTIKEL" MIT. Jedes Gerät ist eine Position mit eigenem
+   * Schlüssel, liegt in seinem Fach (Plombe bezeugt es), wird nach Tagen seit der letzten Prüfung
+   * gewichtet und von der Garantiefrist gezogen. Entnommen wird ein Gerät nicht, ein Verfall hat es
+   * nicht — beide Gewichte bleiben aus.
+   */
+  const bzPositionen: KurzcheckPosition[] = (args.bz ?? []).map((b) => ({
+    id: bzSchluessel(b.id), artikelId: bzSchluessel(b.id), fachLabel: b.fachLabel ?? "",
+  }));
+  const alle: KurzcheckPosition[] = [...args.soll, ...bzPositionen];
+  const istBz = new Set(bzPositionen.map((p) => p.id));
+
   const versiegelt: Record<string, string[]> = {};
   const versiegeltIds = new Set<string>();
   for (const pl of args.plomben) {
     if (!plombeDecktAb(pl)) continue;
-    const ids = args.soll.filter((p) => p.fachLabel === pl.fachLabel).map((p) => p.id);
+    const ids = alle.filter((p) => p.fachLabel === pl.fachLabel).map((p) => p.id);
     versiegelt[pl.id] = ids;
     for (const id of ids) versiegeltIds.add(id);
   }
 
-  const kandidaten = args.soll
+  const kandidaten = alle
     .filter((p) => !versiegeltIds.has(p.id))
     .map((p) => {
       const am = gezaehlt.get(p.id) ?? null;
-      const entnahme = entnommen.get(p.artikelId) ?? null;
-      const ampel = verfall.get(p.artikelId)?.ampel;
+      const entnahme = istBz.has(p.id) ? null : entnommen.get(p.artikelId) ?? null;
+      const ampel = istBz.has(p.id) ? undefined : verfall.get(p.artikelId)?.ampel;
       return {
         id: p.id,
         artikelId: p.artikelId,
@@ -130,23 +153,23 @@ export function kurzcheckVorlage(
     seed: `${args.fahrzeugId}|${heuteIso(now)}|${args.letzterCheckId ?? ""}`,
   });
   const gezogeneArtikel = new Set(
-    gezogen.map((t) => args.soll.find((p) => p.id === t.id)!.artikelId));
+    gezogen.map((t) => alle.find((p) => p.id === t.id)!.artikelId));
   const auswahl = [...gezogen];
   for (const p of args.soll) {
     if (gezogeneArtikel.has(p.artikelId) && !auswahl.some((t) => t.id === p.id)) {
-      const vom = gezogen.find((t) => args.soll.find((q) => q.id === t.id)!.artikelId === p.artikelId)!;
+      const vom = gezogen.find((t) => alle.find((q) => q.id === t.id)!.artikelId === p.artikelId)!;
       auswahl.push({ id: p.id, grund: vom.grund, tage: vom.tage });
     }
   }
 
   const grenze = now.getTime() - STICHPROBE_GARANTIE_TAGE * TAG_MS;
-  const abgedeckt = args.soll.filter((p) => {
+  const abgedeckt = alle.filter((p) => {
     if (versiegeltIds.has(p.id)) return true;
     const am = gezaehlt.get(p.id);
     return am !== undefined && am.getTime() >= grenze;
   }).length;
 
-  return { auswahl, versiegelt, abgedeckt, gesamt: args.soll.length };
+  return { auswahl, versiegelt, abgedeckt, gesamt: alle.length };
 }
 
 /** Die Id des letzten abgeschlossenen Checks — Teil des Stichproben-Seeds. */

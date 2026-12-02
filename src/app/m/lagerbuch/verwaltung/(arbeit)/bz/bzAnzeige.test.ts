@@ -22,6 +22,7 @@ function zeile(
       name: `Standort ${id}`, typ: "fahrzeug" as const,
       kennung: null, einheitenart: "fahrzeug" as const,
     },
+    fachLabel: null,
     aktiv: true,
     letzteKontrolle,
     letztesBestanden: letzteKontrolle === null ? null : true,

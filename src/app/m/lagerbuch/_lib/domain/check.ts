@@ -204,7 +204,9 @@ export function summiereCheckErgebnis(
     offen: e.artikel.reduce((s, a) => s + offenJeArtikel(a), 0),
     // IDA-411: ein nicht bestandener Selbsttest zählt wie „Defekt".
     geraeteAuffaellig: e.geraete
-      .filter((g) => !g.vorhanden || g.zustand === ZUSTAND_DEFEKT || g.selbsttest === false).length,
+      .filter((g) => !g.vorhanden || g.zustand === ZUSTAND_DEFEKT || g.selbsttest === false).length
+      // IDA-433: ein fehlendes BZ-Gerät zählt wie ein fehlendes Gerät.
+      + (e.bzGeraete ?? []).filter((b) => b.vorhanden === false).length,
     flaschenAuffaellig,
     nichtBewertbar,
     altFormat: false,

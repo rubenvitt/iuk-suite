@@ -1477,6 +1477,8 @@ describe("CheckFlow — die Nutzlast (§12.1 Punkt 1)", () => {
       // IDA-377: ein fehlendes Geraet traegt KEINEN Zustand mehr.
       geraete: [{ geraetId: "g-1", vorhanden: false }],
       flaschen: [{ flascheId: "o-1", druckBar: 199 }],
+      // IDA-433: ohne BZ-Geräte eine leere Liste
+      bzGeraete: [],
       verfaelle: [],
       // IDA-222: ein Vollcheck ohne Plomben sendet keine
       art: "voll",

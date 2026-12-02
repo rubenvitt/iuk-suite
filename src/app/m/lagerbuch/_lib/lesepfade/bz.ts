@@ -27,7 +27,7 @@
  * den H11 gerade verbietet.
  */
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { bzGeraete, bzKontrollen, lagerorte } from "../../_db/schema";
+import { bzGeraete, bzKontrollen, lagerorte, sollPositionen } from "../../_db/schema";
 import { istEntnahmebox, type Einheitenart, type StandortAngabe } from "../konstanten";
 import { quelleAufloeser } from "../../_db/quelle";
 import { akkuLebensdauer, bzBeachtung, bzFaelligkeit, fristKontrolle,
@@ -102,6 +102,21 @@ export type LagerortOption = {
 
 /** Aktive Lagerorte als Auswahl fuer Geraete-Formulare. */
 /**
+ * IDA-433 — die Fächer jeder Einheit, als Vorschläge für das Fach eines BZ-Geräts. Es sind die
+ * Labels ihrer Soll-Bestückung (ohne Grabsteine), sortiert; eine Einheit ohne Soll fehlt.
+ */
+export function faecherJeEinheit(db: Leser): Record<string, string[]> {
+  const aus: Record<string, Set<string>> = {};
+  for (const s of db.select({ fahrzeugId: sollPositionen.fahrzeugId, fach: sollPositionen.fachLabel,
+    entfernt: sollPositionen.entfernt }).from(sollPositionen).all()) {
+    if (s.entfernt) continue;
+    (aus[s.fahrzeugId] ??= new Set()).add(s.fach);
+  }
+  return Object.fromEntries(Object.entries(aus)
+    .map(([id, f]) => [id, [...f].sort((a, b) => a.localeCompare(b, "de"))]));
+}
+
+/**
  * ⚠️ DIE ENTNAHMEBOX STEHT NICHT DARIN (DRK-314). Sie ist ein aktiver Lagerort
  * `typ: "lager"` und faellt damit genau in diese Abfrage — sichtbar wurde das
  * erst beim Bauen: die Kiste stand zwischen dem Handlager und den Einheiten in
@@ -146,6 +161,8 @@ export type BzGeraetZeile = {
   id: string; name: string; barcode: string | null; lagerortName: string;
   /** DRK-309: Der Standort wird BENANNT, nicht nur genannt — `standortZeile`. */
   lagerortStandort: StandortAngabe;
+  /** IDA-433: das Fach auf der Einheit, `null` = keins. */
+  fachLabel: string | null;
   aktiv: boolean;
   /** Die juengste NICHT stornierte Kontrolle, gleich mit welchem Ergebnis. */
   letzteKontrolle: Date | null; letztesBestanden: boolean | null;
@@ -195,6 +212,7 @@ export function bzGeraeteUebersicht(db: Leser, now: Date = new Date()): BzGeraet
         id: g.id, name: g.name, barcode: g.barcode,
         lagerortName: (stamm.get(g.lagerortId) ?? STANDORT_UNBEKANNT).name,
         lagerortStandort: stamm.get(g.lagerortId) ?? STANDORT_UNBEKANNT,
+        fachLabel: g.fachLabel,
         aktiv: g.aktiv,
         letzteKontrolle: letzte ? letzte.ts : null,
         letztesBestanden: letzte ? letzte.bestanden : null,
@@ -339,4 +357,18 @@ export function bzAkkuKennzahlGesamt(db: Leser): BzAkkuKennzahl {
     tageDurchschnitt: anzahlIntervalle < 1 ? null : summe / anzahlIntervalle,
     anzahlWechsel, anzahlIntervalle,
   };
+}
+
+/**
+ * IDA-433 — die aktiven BZ-Geräte einer Einheit für den Fahrzeug-Check: nur, was der Check zeigt
+ * (Name und Fach), kein Kontrollstand — geprüft wird dort nur, ob das Gerät da ist.
+ */
+export type BzImCheck = { id: string; name: string; fachLabel: string | null };
+
+export function bzGeraeteFuerCheck(db: Leser, lagerortId: string): BzImCheck[] {
+  return db.select({ id: bzGeraete.id, name: bzGeraete.name, fachLabel: bzGeraete.fachLabel, aktiv: bzGeraete.aktiv })
+    .from(bzGeraete).where(eq(bzGeraete.lagerortId, lagerortId)).all()
+    .filter((g) => g.aktiv)
+    .map((g) => ({ id: g.id, name: g.name, fachLabel: g.fachLabel?.trim() || null }))
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
 }

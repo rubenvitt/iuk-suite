@@ -256,6 +256,8 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   for (const zeile of (await zeilen.all()).slice(2)) {
     await zeile.getByRole("button", { name: /erhöhen$/ }).click();
   }
+  // IDA-433: ein gezogenes BZ-Gerät steht in seinem Fach und braucht „vorhanden".
+  for (const da of await page.locator("[data-rolle='bz-vorhanden']").all()) await da.click();
   await expect(weiter).toBeEnabled();
   await bild(page, bilder, "c4-zaehlen", [zeilen.first()]);
 

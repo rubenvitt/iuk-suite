@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { Input, InputNumber, Select } from "antd";
+import { AutoComplete, Input, InputNumber, Select } from "antd";
 import { geraetSpeichern } from "../../../../_actions/bz";
 import { standortMeta } from "../../../../_lib/konstanten";
 import type { LagerortOption } from "../../../../_lib/lesepfade/bz";
@@ -14,6 +14,8 @@ export type BzEditorWerte = {
   name: string;
   barcode: string | null;
   lagerortId: string;
+  /** IDA-433: das Fach auf der Einheit, `null` = keins. */
+  fachLabel: string | null;
   streifenLot: string | null;
   level1Label: string | null;
   level1Min: number | null;
@@ -60,6 +62,7 @@ function payload(w: BzEditorWerte) {
     name: w.name.trim(),
     barcode: optionalerText(w.barcode),
     lagerortId: w.lagerortId,
+    fachLabel: optionalerText(w.fachLabel),
     streifenLot: optionalerText(w.streifenLot),
     level1Label: optionalerText(w.level1Label),
     level1Min: optionalZahl(w.level1Min),
@@ -110,10 +113,13 @@ function levelText(bezeichnung: string | null, min: number | null, max: number |
 export function ReferenzEditor({
   geraet,
   lagerorte,
+  faecher = {},
   zusatz,
 }: {
   geraet: BzEditorWerte;
   lagerorte: LagerortOption[];
+  /** IDA-433: die Fächer je Einheit, als Vorschläge. */
+  faecher?: Record<string, string[]>;
   /** Unter der Liste: Status und Löschen (IDA-239, vorher im Seitenkopf). */
   zusatz?: ReactNode;
 }) {
@@ -207,6 +213,7 @@ export function ReferenzEditor({
         { name: "Name", wert: geraet.name },
         { name: "Barcode", wert: geraet.barcode ?? "–" },
         { name: "Standort", wert: standortText },
+        { name: "Fach", wert: geraet.fachLabel ?? "–" },
         { name: "Streifen-Lot", wert: geraet.streifenLot ?? "–" },
         { name: "Level 1", wert: levelText(geraet.level1Label, geraet.level1Min, geraet.level1Max) },
         { name: "Level 2", wert: levelText(geraet.level2Label, geraet.level2Min, geraet.level2Max) },
@@ -224,6 +231,15 @@ export function ReferenzEditor({
               optionFilterProp="label"
               filterOption={lagerortFilter}
               onChange={(lagerortId) => aendern({ lagerortId })}
+              style={{ width: "100%" }}
+            />
+          </StammdatenEingabe>
+          <StammdatenEingabe label="Fach">
+            <AutoComplete
+              aria-label="Fach"
+              value={entwurf.fachLabel ?? ""}
+              options={(faecher[entwurf.lagerortId] ?? []).map((f) => ({ value: f }))}
+              onChange={(fachLabel: string) => aendern({ fachLabel })}
               style={{ width: "100%" }}
             />
           </StammdatenEingabe>

@@ -37,6 +37,8 @@ const GeraetSchema = z.object({
   name: z.string().trim().min(1, "Name darf nicht leer sein"),
   barcode: z.string().trim().optional(),
   lagerortId: z.string().min(1, "Standort wählen"),
+  /** IDA-433: das Fach auf der Einheit; leer = keins. */
+  fachLabel: z.string().trim().max(80).optional(),
   streifenLot: z.string().trim().optional(),
   level1Label: z.string().trim().optional(),
   level1Min: z.coerce.number().int().optional(),
@@ -284,6 +286,7 @@ export async function geraetSpeichern(
         name: v.name,
         barcode,
         lagerortId: v.lagerortId,
+        fachLabel: orNull(v.fachLabel),
         streifenLot: orNull(v.streifenLot),
         level1Label: orNull(v.level1Label),
         level1Min: orNull(v.level1Min),

@@ -10,6 +10,8 @@ import { checkAbschluss, type CheckAbschlussWert } from "../_actions/check";
 import { erneuereSitzung } from "../_actions/sitzung";
 import { CODEFELD_LAENGE, CODEFELD_MUSTER, CODEFELD_PLATZHALTER } from "../_lib/tokenForm";
 import {
+  BZ_OHNE_FACH,
+  bzSchluessel,
   checkNutzlast,
   zaehleAblaufende,
   geraetBeantwortet,
@@ -74,6 +76,8 @@ export type CheckPos = {
 };
 /** IDA-411: `selbsttest` = der Check fragt „Selbsttest bestanden?" (C3, AED). */
 export type CheckGeraet = { id: string; typ: "medizin" | "objekt"; name: string; selbsttest?: boolean };
+/** IDA-433: ein BZ-Gerät der Einheit; `fachLabel` `null` = kein Fach gepflegt. */
+export type CheckBz = { id: string; name: string; fachLabel: string | null };
 export type CheckFlasche = {
   id: string;
   name: string;
@@ -185,6 +189,7 @@ export function CheckFlow({
   versiegelt,
   plomben,
   geraete,
+  bz = [],
   flaschen,
   verfall,
   verfallFach = {},
@@ -219,6 +224,8 @@ export function CheckFlow({
   versiegelt: Record<string, string[]>;
   plomben: CheckPlombe[];
   geraete: CheckGeraet[];
+  /** IDA-433: die aktiven BZ-Geräte; sie stehen im Zählschritt in ihrem Fach. */
+  bz?: CheckBz[];
   flaschen: CheckFlasche[];
   /** Beim letzten Check gemeldeter Verfall je artikelId („YYYY-MM"), leer = keine Angabe. */
   verfall: Record<string, string>;
@@ -377,7 +384,10 @@ export function CheckFlow({
   const fachPositionen = (p: CheckPlombe): string[] =>
     p.erwartet !== null
       ? versiegelt[p.id] ?? []
-      : p.fachLabel === null ? [] : sollAlle.filter((x) => x.fachLabel === p.fachLabel).map((x) => x.id);
+      : p.fachLabel === null ? [] : [
+        ...sollAlle.filter((x) => x.fachLabel === p.fachLabel).map((x) => x.id),
+        ...bz.filter((b) => b.fachLabel === p.fachLabel).map((b) => bzSchluessel(b.id)),
+      ];
 
   /*
    * DIE ZAEHLLISTE. Im Vollcheck die ganze Bestueckung. Im Kurzcheck die
@@ -386,25 +396,36 @@ export function CheckFlow({
    * ab, eine Teilsumme buchte das ungezaehlte Fach auf null (der Server weist
    * eine solche Nutzlast ab).
    */
-  const soll = (() => {
-    if (art === "voll") return sollAlle;
+  const gezogenIds = (() => {
     const ids = new Set(Object.keys(stichprobe ?? {}));
     for (const p of ablesen) {
       if (plombeOffen(p) || plombeNeu(p)) for (const id of fachPositionen(p)) ids.add(id);
     }
-    const artikelIds = new Set(sollAlle.filter((p) => ids.has(p.id)).map((p) => p.artikelId));
+    return ids;
+  })();
+  const soll = (() => {
+    if (art === "voll") return sollAlle;
+    const artikelIds = new Set(sollAlle.filter((p) => gezogenIds.has(p.id)).map((p) => p.artikelId));
     return sollAlle.filter((p) => artikelIds.has(p.artikelId));
   })();
-  const grundFuer = (p: CheckPos): string | null => {
+  /*
+   * IDA-433 — DIE BZ-GERÄTE DIESES CHECKS. Im Vollcheck alle, im Kurzcheck die gezogenen und die im
+   * Fach einer offenen oder neuen Plombe. Sie stehen im Zählschritt in ihrem Fach; geprüft wird nur,
+   * ob das Gerät da ist.
+   */
+  const bzImCheck = art === "voll" ? bz : bz.filter((b) => gezogenIds.has(bzSchluessel(b.id)));
+  const bzFach = (b: CheckBz) => b.fachLabel ?? BZ_OHNE_FACH;
+  const grundZu = (id: string, gleicherArtikel: boolean): string | null => {
     if (art === "voll") return null;
-    const g = stichprobe?.[p.id];
+    const g = stichprobe?.[id];
     if (g) return g;
-    const pl = ablesen.find((x) => (versiegelt[x.id] ?? []).includes(p.id) && plombeOffen(x));
+    const pl = ablesen.find((x) => (versiegelt[x.id] ?? []).includes(id) && plombeOffen(x));
     if (pl) return `Plombe offen: ${pl.bezeichnung}`;
-    const neu = ablesen.find((x) => plombeNeu(x) && fachPositionen(x).includes(p.id));
+    const neu = ablesen.find((x) => plombeNeu(x) && fachPositionen(x).includes(id));
     if (neu) return `Neue Plombe: ${neu.bezeichnung}`;
-    return "Gleicher Artikel wie eine gezogene Position";
+    return gleicherArtikel ? "Gleicher Artikel wie eine gezogene Position" : null;
   };
+  const grundFuer = (p: CheckPos): string | null => grundZu(p.id, true);
 
   const [phase, setPhase] = useState<Phase>(ablesen.length > 0 ? "plomben" : "zaehlen");
   const [ist, setIst] = useState<Record<string, number>>({});
@@ -412,6 +433,8 @@ export function CheckFlow({
   // IDA-247: was je Position in die Entnahmebox wandert.
   const [box, setBox] = useState<Record<string, number>>({});
   const [geraeteState, setGeraeteState] = useState<Record<string, CheckGeraetAntwort>>({});
+  /** IDA-433: je BZ-Gerät `true` = da, `false` = fehlt; fehlt der Eintrag, ist es nicht geprüft. */
+  const [bzDa, setBzDa] = useState<Record<string, boolean>>({});
   const [druck, setDruck] = useState<Record<string, number>>({});
   const [verfallState, setVerfallState] = useState<Record<string, string>>({});
 
@@ -438,6 +461,8 @@ export function CheckFlow({
       phase: Phase; ist: typeof ist; nachfuell: typeof nachfuell; box: typeof box;
       geraete: typeof geraeteState; druck: typeof druck; verfall: typeof verfallState;
       plombenWert: typeof plombenWert; plombeFehlt: typeof plombeFehlt;
+      /** IDA-433: fehlt in jedem Entwurf von vorher. */
+      bz?: typeof bzDa;
     },
     Parameters<typeof checkAbschluss>[0] & object,
     Awaited<ReturnType<typeof checkAbschluss>>
@@ -445,12 +470,12 @@ export function CheckFlow({
     schluessel: `lagerbuch:check:${fahrzeug.id}:${art}`,
     stand: {
       phase, ist, nachfuell, box, geraete: geraeteState, druck, verfall: verfallState,
-      plombenWert, plombeFehlt,
+      plombenWert, plombeFehlt, bz: bzDa,
     },
     wiederherstellen: (w) => {
       setPhase(w.phase); setIst(w.ist); setNachfuell(w.nachfuell); setBox(w.box);
       setGeraeteState(w.geraete); setDruck(w.druck); setVerfallState(verfallJeFach(w.verfall));
-      setPlombenWert(w.plombenWert); setPlombeFehlt(w.plombeFehlt);
+      setPlombenWert(w.plombenWert); setPlombeFehlt(w.plombeFehlt); setBzDa(w.bz ?? {});
     },
     senden: (nutzlast, sendungId) => checkAbschluss({ ...nutzlast, sendungId }),
     antwort: (r) => {
@@ -482,11 +507,16 @@ export function CheckFlow({
   const [verfallAuf, setVerfallAuf] = useState<Record<string, boolean>>({});
   const verfallFokus = useRef<string | null>(null);
   /** Die Zahlenfelder der Zaehlliste je Position — Ziel von „Nächste offene" und Enter. */
-  const zaehlFelder = useRef(new Map<string, HTMLInputElement>());
+  const zaehlFelder = useRef(new Map<string, HTMLElement>());
   const weiterKnopf = useRef<HTMLButtonElement>(null);
   const kopf = useRef<HTMLDivElement>(null);
 
-  const faecher = [...new Set(soll.map((p) => p.fachLabel))];
+  // IDA-433: ein Fach nur mit BZ-Geräten kommt hinter die Fächer der Bestückung, „Ohne Fach" zuletzt.
+  const faecher = [...new Set([
+    ...soll.map((p) => p.fachLabel),
+    ...bzImCheck.map(bzFach).filter((f) => f !== BZ_OHNE_FACH),
+    ...bzImCheck.map(bzFach).filter((f) => f === BZ_OHNE_FACH),
+  ])];
 
   /*
    * DEFAULT = 0, NICHT MEHR SOLL — DRK-304.
@@ -565,9 +595,11 @@ export function CheckFlow({
   };
 
   const hatArtikel = soll.length > 0;
+  const bzOffen = bzImCheck.filter((b) => bzDa[b.id] === undefined).length;
   const schrittFolge: Phase[] = [
     ...(ablesen.length > 0 ? (["plomben"] as const) : []),
-    ...(hatArtikel ? (["zaehlen", "nachfuellen"] as const) : []),
+    ...(hatArtikel || bzImCheck.length > 0 ? (["zaehlen"] as const) : []),
+    ...(hatArtikel ? (["nachfuellen"] as const) : []),
     ...(geraete.length > 0 ? (["geraete"] as const) : []),
     ...(flaschen.length > 0 ? (["sauerstoff"] as const) : []),
     ...(art === "voll" && plomben.length > 0 ? (["plomben"] as const) : []),
@@ -620,7 +652,7 @@ export function CheckFlow({
    * IDA-377 — EIN OFFENER CHECK HAELT „ABMELDEN" AUF. Offen ist er, sobald etwas eingegeben ist und
    * solange er nicht abgeschlossen ist; der Knopf im Kopf fragt dann nach (`AbmeldenKnopf`).
    */
-  const etwasEingegeben = [ist, nachfuell, geraeteState, druck, verfallState, plombenWert, plombeFehlt]
+  const etwasEingegeben = [ist, nachfuell, geraeteState, druck, verfallState, plombenWert, plombeFehlt, bzDa]
     .some((z) => Object.keys(z).length > 0);
   useOffenerVorgang(etwasEingegeben && !ergebnis);
 
@@ -630,6 +662,7 @@ export function CheckFlow({
     box: Object.fromEntries(soll.map((p) => [p.id, boxWert(p)])),
     geraete: Object.fromEntries(geraete.map((g) => [g.id, geraetE(g.id)])),
     druck: Object.fromEntries(flaschen.map((f) => [f.id, druckWert(f)])),
+    bz: Object.fromEntries(bzImCheck.map((b) => [b.id, bzDa[b.id]])),
     /*
      * NUR die Artikel mit einer ÄNDERUNG — ein fehlender Eintrag lässt die Angabe unangetastet.
      * IDA-412: hat sich an EINEM Fach etwas geändert, gehen ALLE Fächer dieses Artikels mit dem
@@ -652,6 +685,7 @@ export function CheckFlow({
      * wiederhergestellter Entwurf kann auf einem spaeteren Schritt stehen als dem, der noch offen ist;
      * dann fuehrt der Tipp dorthin, statt Unbeantwortetes zu senden.
      */
+    if (bzOffen > 0) { setPhase("zaehlen"); return; }
     if (geraeteOffen > 0) { setPhase("geraete"); return; }
     if (flaschenOffen > 0 || flaschenFalsch > 0) { setPhase("sauerstoff"); return; }
     setFehler(null);
@@ -660,6 +694,7 @@ export function CheckFlow({
       positionen: soll.map((p) => ({ id: p.id, artikelId: p.artikelId, soll: p.soll })),
       geraete: geraete.map((g) => ({ id: g.id, selbsttest: g.selbsttest === true })),
       flaschen: flaschen.map((f) => ({ id: f.id, nennfuelldruckBar: f.nennfuelldruckBar })),
+      bz: bzImCheck,
       z: zaehlung(),
     });
     /*
@@ -792,7 +827,11 @@ export function CheckFlow({
       ursache.handlagerLeer += luecke - machbar;
     }
     const inEinheit = inDerEinheit(fahrzeug.einheitenart);
-    const gemeldet = geraete.filter((g) => geraetAuffaellig(geraeteState[g.id]));
+    const gemeldet = [
+      ...geraete.filter((g) => geraetAuffaellig(geraeteState[g.id]))
+        .map((g) => `${g.name} (${geraeteState[g.id]?.vorhanden === false ? "fehlt" : "defekt"})`),
+      ...bzImCheck.filter((b) => bzDa[b.id] === false).map((b) => `${b.name} (fehlt)`),
+    ];
     return (
       <>
         <div className={s.schirmKopf} ref={kopf} data-rolle="check-einheit">{kopfEinheit} · Fertig</div>
@@ -866,9 +905,7 @@ export function CheckFlow({
                 ? "Fehlende oder defekte Geräte: Sag der Verwaltung Bescheid."
                 : gemeldet.length === 0
                   ? "An die Verwaltung gemeldet."
-                  : `An die Verwaltung gemeldet: ${gemeldet
-                    .map((g) => `${g.name} (${geraeteState[g.id]?.vorhanden === false ? "fehlt" : "defekt"})`)
-                    .join(", ")}.`}
+                  : `An die Verwaltung gemeldet: ${gemeldet.join(", ")}.`}
             </p>
           )}
           {ergebnis.flaschenAuffaellig > 0 && (
@@ -1245,7 +1282,9 @@ export function CheckFlow({
 
   // ——— Schritt: Zaehlen ———
   if (aktivePhase === "zaehlen") {
-    const ungezaehlt = soll.filter((p) => !gezaehlt(p)).length;
+    // IDA-433: ein ungeprüftes BZ-Gerät hält den Schritt genauso auf wie eine ungezählte Position.
+    const ungezaehlt = soll.filter((p) => !gezaehlt(p)).length + bzOffen;
+    const zeilenGesamt = soll.length + bzImCheck.length;
     const ablaufend = zaehleAblaufende(
       Object.fromEntries(soll.map((p) => [p.id, verfallWert(p) || null])),
       warn,
@@ -1297,20 +1336,34 @@ export function CheckFlow({
       ziel.scrollIntoView?.({ block: "center" });
       ziel.focus({ preventScroll: true });
     };
-    const ersteOffene = zaehlFolge.find((p) => !gezaehlt(p));
+    // IDA-433: die Reihenfolge auf dem Schirm — je Fach erst das Material, dann die BZ-Geräte.
+    const reihe = faecher.flatMap((fach) => [
+      ...zaehlFolge.filter((p) => p.fachLabel === fach).map((p) => ({ key: p.id, offen: !gezaehlt(p) })),
+      ...bzImCheck.filter((b) => bzFach(b) === fach)
+        .map((b) => ({ key: bzSchluessel(b.id), offen: bzDa[b.id] === undefined })),
+    ]);
+    const ersteOffene = reihe.find((r) => r.offen);
     const zurOffenen = () => {
-      if (ersteOffene) springeZu(zaehlFelder.current.get(ersteOffene.id));
+      if (ersteOffene) springeZu(zaehlFelder.current.get(ersteOffene.key));
     };
     /** Enter im Feld: die naechste Zeile der Liste, nach der letzten der Abschlussknopf. */
     const nachZeile = (posId: string) => {
-      const folgende = zaehlFolge[zaehlFolge.findIndex((p) => p.id === posId) + 1];
-      springeZu(folgende ? zaehlFelder.current.get(folgende.id) : weiterKnopf.current);
+      const folgende = reihe[reihe.findIndex((r) => r.key === posId) + 1];
+      springeZu(folgende ? zaehlFelder.current.get(folgende.key) : weiterKnopf.current);
     };
-    const gezaehltAnzahl = soll.length - ungezaehlt;
+    const gezaehltAnzahl = zeilenGesamt - ungezaehlt;
     const nachFach = faecher.map((fach) => ({
       fach,
       imFach: zaehlFolge.filter((p) => p.fachLabel === fach),
+      bzImFach: bzImCheck.filter((b) => bzFach(b) === fach),
     }));
+    /** IDA-433: ohne Material folgt auf diesen Schritt kein Nachfüllen. */
+    const weiterOhneArtikel = () => {
+      if (ungezaehlt > 0 || laeuft) return;
+      setFehler(null);
+      if (istLetzter) abschliessen();
+      else setPhase(naechste);
+    };
 
     return (
       <>
@@ -1324,13 +1377,13 @@ export function CheckFlow({
           </div>
           {art === "kurz" && (
             <p className={s.fussnote} data-rolle="stichprobe-hinweis">
-              <b>Heute {soll.length} von {sollAlle.length} Positionen</b>
+              <b>Heute {zeilenGesamt} von {sollAlle.length + bz.length} Positionen</b>
             </p>
           )}
         </div>
 
         <div className={s.fachraster} data-rolle="zaehlliste">
-          {nachFach.map(({ fach, imFach }) => (
+          {nachFach.map(({ fach, imFach, bzImFach }) => (
             <div key={fach}>
               {/*
                 KLEBT BEIM SCROLLEN (IDA-233) — innerhalb seines Fachs, weil das
@@ -1341,7 +1394,8 @@ export function CheckFlow({
               <div className={s.fachKopf} data-rolle="fach-kopf">
                 <span>{fach}</span>
                 <span className={s.fachStand}>
-                  {imFach.filter(gezaehlt).length} von {imFach.length}
+                  {imFach.filter(gezaehlt).length + bzImFach.filter((b) => bzDa[b.id] !== undefined).length}
+                  {" "}von {imFach.length + bzImFach.length}
                 </span>
               </div>
               <div className={s.karte}>
@@ -1597,6 +1651,62 @@ export function CheckFlow({
                       </div>
                     );
                   })}
+                  {/*
+                    IDA-433 — BZ-GERÄTE IM FACH. Wie das Material daneben, nur ohne Zahl: „vorhanden"
+                    oder „fehlt". Dieselben Knöpfe wie im Geräteschritt (56er-Tippziel, Haken).
+                  */}
+                  {bzImFach.map((b) => {
+                    const da = bzDa[b.id];
+                    const grund = grundZu(bzSchluessel(b.id), false);
+                    return (
+                      <div
+                        className={`${s.zeile} ${s.zaehlZeile}`}
+                        key={bzSchluessel(b.id)}
+                        style={{ alignItems: "flex-start" }}
+                        data-rolle="bz-zeile"
+                      >
+                        <div className={`${s.pruefKreis} ${da === undefined ? "" : da ? s.pruefKreisOk : s.pruefKreisFehl}`} />
+                        <div className={s.zeileHaupt}>
+                          <div className={s.zeileName}>{b.name}</div>
+                          <div className={s.zeileMeta}>
+                            <span>BZ-Gerät</span>
+                            {da === undefined && <HelferChip ton="grau">nicht geprüft</HelferChip>}
+                          </div>
+                        </div>
+                        {grund && <div className={s.grundZeile} data-rolle="stichprobe-grund">{grund}</div>}
+                        <div className={`${s.wahlReihe} ${s.bzBand}`}>
+                          <button
+                            type="button"
+                            aria-pressed={da === true}
+                            aria-label={`${b.name} vorhanden`}
+                            data-rolle="bz-vorhanden"
+                            className={s.chipKnopf}
+                            ref={(el) => {
+                              if (el) zaehlFelder.current.set(bzSchluessel(b.id), el);
+                              else zaehlFelder.current.delete(bzSchluessel(b.id));
+                            }}
+                            onClick={() => setBzDa((v) => ({ ...v, [b.id]: true }))}
+                          >
+                            <HelferChip ton={da === true ? "ok" : "grau"}>
+                              {da === true && <Ikone name="haken" groesse={13} />}vorhanden
+                            </HelferChip>
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={da === false}
+                            aria-label={`${b.name} fehlt`}
+                            data-rolle="bz-fehlt"
+                            className={s.chipKnopf}
+                            onClick={() => setBzDa((v) => ({ ...v, [b.id]: false }))}
+                          >
+                            <HelferChip ton={da === false ? "rot" : "grau"}>
+                              {da === false && <Ikone name="haken" groesse={13} />}fehlt
+                            </HelferChip>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             </div>
           ))}
@@ -1618,10 +1728,10 @@ export function CheckFlow({
         <div className={s.zaehlStand} data-rolle="zaehl-stand">
           <div className={s.zaehlStandText}>
             <b>
-              {gezaehltAnzahl} von {soll.length} gezählt
+              {gezaehltAnzahl} von {zeilenGesamt} gezählt
             </b>
             <div className={s.zaehlStandSpur} aria-hidden="true">
-              <div style={{ width: `${(gezaehltAnzahl / soll.length) * 100}%` }} />
+              <div style={{ width: `${(gezaehltAnzahl / zeilenGesamt) * 100}%` }} />
             </div>
           </div>
           {/* IDA-426: ohne offene Zeile kein Knopf mehr — „Zum Abschluss" sprang nur zur
@@ -1668,12 +1778,14 @@ export function CheckFlow({
             */}
             <b>
               {ungezaehlt > 0
-                ? `Noch ${ungezaehlt} von ${soll.length} zu zählen`
+                ? `Noch ${ungezaehlt} von ${zeilenGesamt} zu zählen`
                 : "Alles gezählt"}
             </b>
             <div>
               {ablaufend > 0 && `${ablaufend} laufen bald ab`}
-              {ablaufend === 0 && ungezaehlt === 0 && `Danach: ${PHASE_LABEL.nachfuellen}`}
+              {ablaufend === 0 && ungezaehlt === 0 && (istLetzter
+                ? "Bestätigen schließt den Check ab"
+                : `Danach: ${PHASE_LABEL[naechste]}`)}
             </div>
           </div>
           {/*
@@ -1696,10 +1808,10 @@ export function CheckFlow({
             type="button"
             ref={weiterKnopf}
             aria-disabled={ungezaehlt > 0 ? true : undefined}
-            onClick={ungezaehlt > 0 ? zurOffenen : zurNachfuellung}
-            data-rolle="weiter"
+            onClick={ungezaehlt > 0 ? zurOffenen : hatArtikel ? zurNachfuellung : weiterOhneArtikel}
+            data-rolle={!hatArtikel && istLetzter ? "abschliessen" : "weiter"}
           >
-            Weiter
+            {!hatArtikel && istLetzter ? "Abschließen" : "Weiter"}
           </button>
         </div>
       </>

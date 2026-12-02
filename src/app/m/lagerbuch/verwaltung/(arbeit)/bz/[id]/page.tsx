@@ -8,6 +8,7 @@ import { standortZeile } from "../../../../_lib/konstanten";
 import { BZ_LOGBUCH_GRENZE } from "../../../../_lib/grenzen";
 import {
   bzGeraetDetail,
+  faecherJeEinheit,
   lagerortOptionen,
   type BzGeraetDetail,
   type BzKontrolleZeile,
@@ -92,6 +93,7 @@ function editorWerte(
     name: geraet.name,
     barcode: geraet.barcode,
     lagerortId: geraet.lagerortId,
+    fachLabel: geraet.fachLabel,
     streifenLot: geraet.streifenLot,
     level1Label: geraet.level1Label,
     level1Min: geraet.level1Min,
@@ -219,6 +221,7 @@ export function bzGeraetInhalt(db: DB, id: string, jetzt: Date): ReactNode {
         key={geraet.id}
         geraet={editor}
         lagerorte={lagerortOptionen(db)}
+        faecher={faecherJeEinheit(db)}
         zusatz={<BzAktivToggle id={geraet.id} name={geraet.name} aktiv={geraet.aktiv} />}
       />
     </>

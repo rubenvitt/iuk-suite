@@ -464,6 +464,9 @@ export const bzGeraete = sqliteTable(
      *  die Aufmerksamkeit begann, als sie gesetzt wurde, nicht als jemand den
      *  Satz umformuliert hat (`_actions/bz.ts#beachtungSetzen`). */
     beachtungSeit: integer("beachtung_seit", { mode: "timestamp" }),
+    /** IDA-433: das Fach auf der Einheit — Label wie `soll_positionen.fach_label`, kein
+     *  Fremdschlüssel (dieselbe Lesart wie `plomben.fach_label`). `null` = kein Fach angegeben. */
+    fachLabel: text("fach_label"),
   },
   (t) => [index("idx_bz_geraete_lagerort").on(t.lagerortId)],
 );

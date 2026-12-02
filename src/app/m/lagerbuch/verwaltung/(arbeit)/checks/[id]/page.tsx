@@ -131,6 +131,16 @@ export function checkDetailInhalt(
       bemerkungText: geraet.bemerkung ?? "—",
     };
   });
+  // IDA-433: BZ-Geräte stehen bei den Geräten. Geprüft wurde nur „vorhanden", einen Zustand gibt es nicht.
+  for (const bz of check.bzGeraete) {
+    geraeteZeilen.push({
+      id: `bz:${bz.bzGeraetId}`,
+      name: bz.name,
+      vorhandenChip: bz.vorhanden ? chip("vorhanden", "ok") : chip("fehlt", "rot", "warnung"),
+      zustandChip: chip("BZ-Gerät", bz.vorhanden ? "ok" : "grau"),
+      bemerkungText: "—",
+    });
+  }
   const flaschenZeilen: FlascheAnzeigeZeile[] = check.flaschen.map((flasche) => {
     const nichtGemessen = flasche.druckBar === null;
     const fuellstandChip = nichtGemessen

@@ -5,6 +5,7 @@ import { sitzungsEtikett } from "../../_lib/zugangHerkunft";
 import { fahrzeugListe, sollFuerFahrzeug } from "../../_lib/lesepfade/fahrzeuge";
 import { geraeteFuerLagerort } from "../../_lib/lesepfade/geraete";
 import { o2FlaschenFuerLagerort } from "../../_lib/lesepfade/o2";
+import { bzGeraeteFuerCheck } from "../../_lib/lesepfade/bz";
 import { fachVerfallFuerLagerort, verfallFuerLagerort } from "../../_lib/lesepfade/verfall";
 import { letzterCheckZeitpunkt } from "../../_lib/lesepfade/checks";
 import { kurzcheckVorlage, letzteCheckId } from "../../_lib/lesepfade/kurzcheck";
@@ -368,6 +369,8 @@ export default async function CheckSeite({
   // davon nur den Grund an der gezogenen Position.
   const immerZaehlen = new Set(sollZeilen.filter((p) => p.immerZaehlen).map((p) => p.id));
   const box = boxOrt(db);
+  // IDA-433: BZ-Geräte stehen wie Material in ihrem Fach; geprüft wird nur „da".
+  const bz = bzGeraeteFuerCheck(db, gewaehlt.id);
   const geraete = geraeteFuerLagerort(db, gewaehlt.id).map((g) => ({
     id: g.id, typ: g.typ, name: g.name, selbsttest: g.selbsttest,
   }));
@@ -419,10 +422,11 @@ export default async function CheckSeite({
    * dieselbe Stichprobe, man kann sich keine leichtere erladen.
    */
   const plombenListe = plombenFuerLagerort(db, gewaehlt.id);
-  const vorlage = soll.length > 0
+  const vorlage = soll.length + bz.length > 0
     ? kurzcheckVorlage(db, {
         fahrzeugId: gewaehlt.id,
         soll: soll.map((p) => ({ ...p, immerZaehlen: immerZaehlen.has(p.id) })),
+        bz,
         plomben: plombenListe,
         letzterCheckId: letzteCheckId(db, gewaehlt.id),
       })
@@ -520,6 +524,7 @@ export default async function CheckSeite({
         versiegelt={art === "kurz" && vorlage ? vorlage.versiegelt : {}}
         plomben={plombenFuerFlow}
         geraete={geraete}
+        bz={bz}
         flaschen={flaschen}
         verfall={verfall}
         verfallFach={verfallFach}

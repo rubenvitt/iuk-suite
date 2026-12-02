@@ -22,6 +22,16 @@
 import { verfallStatus, type VerfallSchwellen } from "./domain/verfall";
 import { MONAT_REGEX, type Zustand } from "./konstanten";
 
+/**
+ * IDA-433 — BZ-GERÄTE IM CHECK. Sie stehen wie Material in ihrem Fach und werden nur auf „da" geprüft.
+ * In der Stichprobe des Kurzchecks und in den Plombenlisten tragen sie diese Vorsilbe vor ihrer Id, damit
+ * sie neben den Soll-Positionen in denselben Listen laufen, ohne mit einer Positions-Id zu kollidieren.
+ */
+export const BZ_PRAEFIX = "bz:";
+export const bzSchluessel = (id: string): string => `${BZ_PRAEFIX}${id}`;
+/** Der Abschnitt im Zählschritt für ein BZ-Gerät ohne Fach. */
+export const BZ_OHNE_FACH = "Ohne Fach";
+
 export type CheckPositionEingabe = { id: string; artikelId: string; soll: number };
 /** IDA-411: `selbsttest` = das Gerät wird nach seinem Selbsttest gefragt. */
 export type CheckGeraetEingabe = { id: string; selbsttest?: boolean };
@@ -64,6 +74,8 @@ export type CheckZaehlung = {
   box?: Record<string, number | undefined>;
   geraete: Record<string, CheckGeraetAntwort | undefined>;
   druck: Record<string, number | undefined>;
+  /** IDA-433: je BZ-Gerät `true` = da, `false` = fehlt; fehlt der Eintrag, ist es nicht geprüft. */
+  bz?: Record<string, boolean | undefined>;
   /** ⚠️ NUR die GEAENDERTEN. Ein fehlender Eintrag laesst die Angabe
    *  unangetastet; `""`/`null` LOESCHT sie. IDA-412: nach sollPositionId (Fach). */
   verfaelle: Record<string, string | null | undefined>;
@@ -76,6 +88,8 @@ export type CheckNutzlast = {
     geraetId: string; vorhanden: boolean; zustand?: Zustand; bemerkung?: string; selbsttest?: boolean;
   }[];
   flaschen: { flascheId: string; druckBar: number }[];
+  /** IDA-433: nur die geprüften BZ-Geräte. */
+  bzGeraete: { bzGeraetId: string; vorhanden: boolean }[];
   /** IDA-412: je Fach. Der Server nimmt weiter auch `{ artikelId }` (Entwürfe von vorher). */
   verfaelle: { sollPositionId: string; verfall: string | null }[];
 };
@@ -98,6 +112,8 @@ export function checkNutzlast(args: {
   positionen: CheckPositionEingabe[];
   geraete: CheckGeraetEingabe[];
   flaschen: CheckFlascheEingabe[];
+  /** IDA-433: die BZ-Geräte DIESES Checks (im Kurzcheck nur die gezogenen). */
+  bz?: { id: string }[];
   z: CheckZaehlung;
 }): CheckNutzlast {
   const { fahrzeugId, positionen, geraete, flaschen, z } = args;
@@ -145,6 +161,11 @@ export function checkNutzlast(args: {
     flaschen: flaschen.flatMap((f) => {
       const d = z.druck[f.id];
       return d === undefined ? [] : [{ flascheId: f.id, druckBar: d }];
+    }),
+    // Wie bei den Geräten: was nicht beantwortet ist, wird nicht gesendet.
+    bzGeraete: (args.bz ?? []).flatMap((b) => {
+      const da = z.bz?.[b.id];
+      return da === undefined ? [] : [{ bzGeraetId: b.id, vorhanden: da }];
     }),
     verfaelle: Object.entries(z.verfaelle)
       // `undefined` = unangetastet und wird GAR NICHT gesendet.
