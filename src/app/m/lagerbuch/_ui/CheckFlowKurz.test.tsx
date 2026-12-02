@@ -28,7 +28,7 @@ const SOLL = [
   POS("sp-k2", "k2", "Medizinkoffer"),
 ];
 const KOFFER: CheckPlombe = { id: "pl-k", bezeichnung: "Medizinkoffer", fachLabel: "Medizinkoffer", erwartet: "12345" };
-const NIE: CheckPlombe = { id: "pl-n", bezeichnung: "Kindertasche", fachLabel: "Kindertasche", erwartet: null };
+const NIE: CheckPlombe = { id: "pl-n", bezeichnung: "Kindertasche", fachLabel: "Medizinkoffer", erwartet: null };
 
 const WERT = {
   checkId: "c1", nachgefuellt: 0, nachfuellBestaetigt: 0, offen: 0, geraeteAuffaellig: 0,
@@ -73,14 +73,17 @@ const alleNullZaehlen = async () => {
 };
 
 describe("Kurzcheck — Plomben zuerst", () => {
-  it("beginnt mit den Plomben und sperrt „Weiter“, bis jede abgelesen ist", async () => {
+  it("beginnt mit den Plomben und sperrt „Weiter“, bis jede erfasst ist", async () => {
     await kurz();
     expect(query("[data-rolle='check-art']").textContent).toBe("Kurzcheck");
-    expect(queryAll("[data-rolle='plombe']")).toHaveLength(1);
-    expect(query("[data-rolle='plomben-nie']").textContent).toContain("Kindertasche");
+    expect(queryAll("[data-rolle='schritt']")[0].textContent).toContain("Plomben");
+    expect(queryAll("[data-rolle='plombe']")).toHaveLength(2);
     expect((query("[data-rolle='weiter']") as HTMLButtonElement).disabled).toBe(true);
     await fill("[data-rolle='plombe-nummer']", "123 45");
     expect(query("[data-rolle='plombe']").textContent).toContain("passt");
+    expect((query("[data-rolle='weiter']") as HTMLButtonElement).disabled).toBe(true);
+    await clickElement(queryAll("[data-rolle='plombe-fehlt']")[1]);
+    expect(queryAll("[data-rolle='plombe']")[1].textContent).toContain("keine Plombe");
     expect((query("[data-rolle='weiter']") as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -90,7 +93,7 @@ describe("Kurzcheck — Plomben zuerst", () => {
   });
 
   it("passt die Plombe, zaehlt nur die Stichprobe", async () => {
-    await kurz();
+    await kurz([KOFFER]);
     await fill("[data-rolle='plombe-nummer']", "12345");
     await click("[data-rolle='weiter']");
     expect(gezaehlteIds()).toBe(1);
@@ -98,7 +101,7 @@ describe("Kurzcheck — Plomben zuerst", () => {
   });
 
   it("eine andere Nummer gibt das ganze Fach in die Zaehlliste — mit Grund", async () => {
-    await kurz();
+    await kurz([KOFFER]);
     await fill("[data-rolle='plombe-nummer']", "99999");
     expect(query("[data-rolle='plombe-folge']").textContent).toContain("2 Positionen");
     await click("[data-rolle='weiter']");
@@ -108,7 +111,7 @@ describe("Kurzcheck — Plomben zuerst", () => {
   });
 
   it("sendet Kurzcheck, gezaehlte Positionen und die gemeldete Plombe", async () => {
-    await kurz();
+    await kurz([KOFFER]);
     await click("[data-rolle='plombe-fehlt']");
     await click("[data-rolle='weiter']");
     await alleNullZaehlen();
@@ -122,10 +125,37 @@ describe("Kurzcheck — Plomben zuerst", () => {
       .toEqual(["sp-a", "sp-k1", "sp-k2"]);
   });
 
-  it("ohne stehende Plombe beginnt der Kurzcheck beim Zaehlen", async () => {
+  it("auch ohne bekannte Nummer beginnt der Kurzcheck mit den Plomben (IDA-432)", async () => {
     await kurz([NIE]);
-    expect(exists("[data-rolle='plomben-liste']")).toBe(false);
-    expect(exists("[data-rolle='zaehlliste']")).toBe(true);
+    expect(exists("[data-rolle='plomben-liste']")).toBe(true);
+    expect(exists("[data-rolle='zaehlliste']")).toBe(false);
+    expect((query("[data-rolle='weiter']") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("eine neu eingetragene Plombe gibt ihr Fach in die Zaehlliste und wird gesendet", async () => {
+    await kurz([NIE]);
+    await fill("[data-rolle='plombe-nummer']", "4711");
+    expect(query("[data-rolle='plombe']").textContent).toContain("neu");
+    expect(query("[data-rolle='plombe-folge']").textContent).toContain("2 Positionen");
+    await click("[data-rolle='weiter']");
+    expect(gezaehlteIds()).toBe(3);
+    expect(queryAll("[data-rolle='stichprobe-grund']").map((e) => e.textContent))
+      .toContain("Neue Plombe: Kindertasche");
+    await alleNullZaehlen();
+    await click("[data-rolle='weiter']");
+    await click("[data-rolle='abschliessen']");
+    expect(abschluss.mock.calls[0][0].plomben).toEqual([{ plombeId: "pl-n", nummer: "4711" }]);
+  });
+
+  it("„Keine Plombe“ sendet die Plombe ohne Nummer und zaehlt nur die Stichprobe", async () => {
+    await kurz([NIE]);
+    await click("[data-rolle='plombe-fehlt']");
+    await click("[data-rolle='weiter']");
+    expect(gezaehlteIds()).toBe(1);
+    await alleNullZaehlen();
+    await click("[data-rolle='weiter']");
+    await click("[data-rolle='abschliessen']");
+    expect(abschluss.mock.calls[0][0].plomben).toEqual([{ plombeId: "pl-n", nummer: null }]);
   });
 });
 

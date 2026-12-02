@@ -127,6 +127,38 @@ describe("Kurzcheck — Plomben ablesen", () => {
     }, t.db)).rejects.toThrow(/nicht abgelesen/);
   });
 
+  it("IDA-432: eine Plombe ohne Nummer wird gesetzt, wenn eine eingetragen ist", async () => {
+    t.db.update(plomben).set({ fachLabel: "Fach 2" }).where(eq(plomben.id, "pl-nie")).run();
+    const r = await checkAbschluss({
+      ...basis, art: "kurz", positionen: [pos("sp-decke", 2)],
+      plomben: [{ plombeId: "pl-koffer", nummer: "12345" }, { plombeId: "pl-nie", nummer: "4711" }],
+    }, t.db);
+    expect(r.ok && r.wert.plombenGesetzt).toBe(1);
+    expect(r.ok && r.wert.plombenOffen).toBe(0);
+    expect(plombe("pl-nie").nummer).toBe("4711");
+    const e = ergebnis();
+    expect(e.version === 2 && e.plomben?.[1]).toEqual({ plombeId: "pl-nie", bezeichnung: "Kindertasche", gesetzt: "4711" });
+  });
+
+  it("IDA-432: eine neue Plombe verlangt ihr gezaehltes Fach", async () => {
+    t.db.update(plomben).set({ fachLabel: "Fach 2" }).where(eq(plomben.id, "pl-nie")).run();
+    await expect(checkAbschluss({
+      ...basis, art: "kurz", positionen: [],
+      plomben: [{ plombeId: "pl-koffer", nummer: "12345" }, { plombeId: "pl-nie", nummer: "4711" }],
+    }, t.db)).rejects.toThrow(/neuen Plombe/);
+    expect(plombe("pl-nie").nummer).toBeNull();
+  });
+
+  it("IDA-432: „Keine Plombe“ laesst eine Plombe ohne Nummer, wie sie war", async () => {
+    const r = await checkAbschluss({
+      ...basis, art: "kurz", positionen: [pos("sp-decke", 2)],
+      plomben: [{ plombeId: "pl-koffer", nummer: "12345" }, { plombeId: "pl-nie", nummer: null }],
+    }, t.db);
+    expect(r.ok && r.wert.plombenOffen).toBe(0);
+    expect(r.ok && r.wert.plombenGesetzt).toBe(0);
+    expect(plombe("pl-nie").nummer).toBeNull();
+  });
+
   it("eine Plombe einer anderen Einheit wird abgewiesen", async () => {
     await expect(checkAbschluss({
       ...basis, art: "kurz", positionen: [],

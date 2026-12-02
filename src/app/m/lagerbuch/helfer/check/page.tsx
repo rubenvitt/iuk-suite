@@ -10,7 +10,7 @@ import { letzterCheckZeitpunkt } from "../../_lib/lesepfade/checks";
 import { kurzcheckVorlage, letzteCheckId } from "../../_lib/lesepfade/kurzcheck";
 import { plombenFuerLagerort } from "../../_lib/lesepfade/plomben";
 import { boxOrt } from "../../_lib/lesepfade/entnahmebox";
-import { plombeDecktAb, plombenNummerNorm } from "../../_lib/plombe";
+import { plombenNummerNorm } from "../../_lib/plombe";
 import { grundText } from "../../_lib/domain/stichprobe";
 import { fmtDatumZeit } from "../../_lib/zeit";
 import { verfallSchwellen } from "../../_lib/domain/verfall";
@@ -443,7 +443,7 @@ export default async function CheckSeite({
           gescannt={vomEtikettenweg ? gescannt : undefined}
           kurz={{
             positionen: vorlage.auswahl.length,
-            plomben: Object.keys(vorlage.versiegelt).length,
+            plomben: plombenListe.length,
             abgedeckt: vorlage.abgedeckt,
             gesamt: vorlage.gesamt,
           }}
@@ -461,15 +461,13 @@ export default async function CheckSeite({
    * Payload liest, kann sie finden — das ist hingenommen: eine Plombe ist
    * Nachweis gegen Versehen im Dienstalltag, keine Sicherung gegen Vorsatz.
    *
-   * Im Kurzcheck kommen nur Plomben, die etwas bezeugen (gesetzt, mit Fach),
-   * und die nie gesetzten — die zeigt der Schritt als Hinweis.
+   * IDA-432: im Kurzcheck kommt JEDE aktive Plombe — wer am Fahrzeug steht,
+   * liest jede ab. `erwartet` traegt, wer eine Nummer hat; ohne Nummer wird
+   * eingetragen, was jetzt dran ist.
    */
-  const plombenFuerFlow = (art === "kurz"
-    ? plombenListe.filter((p) => plombeDecktAb(p) || p.nummer === null)
-    : plombenListe
-  ).map((p) => ({
+  const plombenFuerFlow = plombenListe.map((p) => ({
     id: p.id, bezeichnung: p.bezeichnung, fachLabel: p.fachLabel,
-    erwartet: art === "kurz" && plombeDecktAb(p) ? plombenNummerNorm(p.nummer!) : null,
+    erwartet: art === "kurz" && p.nummer !== null ? plombenNummerNorm(p.nummer) : null,
   }));
 
   return (

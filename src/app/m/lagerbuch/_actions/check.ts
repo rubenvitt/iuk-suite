@@ -420,6 +420,25 @@ export async function checkAbschluss(
         for (const e of v.plomben) {
           const pl = plombenHier.get(e.plombeId);
           if (!pl) throw new Error("Plombe gehört nicht zu diesem Fahrzeug");
+          /*
+           * IDA-432: eine Plombe ohne Nummer wird im Kurzcheck mit abgefragt.
+           * Ohne Eingabe („Keine Plombe") bleibt alles, wie es war. Mit Eingabe
+           * wird sie gesetzt — und ihr Fach MUSS gezaehlt sein, denn ab jetzt
+           * bezeugt sie es im naechsten Kurzcheck.
+           */
+          if (pl.nummer === null) {
+            if (e.nummer === null || e.nummer === "") continue;
+            if (pl.fachLabel !== null) {
+              const fach = sollRows.filter((r) => r.fachLabel === pl.fachLabel);
+              if (fach.some((r) => !gezaehltIds.has(r.id))) {
+                throw new Error("Das Fach einer neuen Plombe wurde nicht gezählt");
+              }
+            }
+            tx.update(plomben).set({ nummer: e.nummer, gesetztAt: new Date() }).where(eq(plomben.id, pl.id)).run();
+            plombenGesetzt++;
+            plombenErgebnis.push({ plombeId: pl.id, bezeichnung: pl.bezeichnung, gesetzt: e.nummer });
+            continue;
+          }
           const intakt = pl.nummer !== null && e.nummer !== null
             && plombenNummerNorm(e.nummer) === plombenNummerNorm(pl.nummer);
           if (!intakt) {

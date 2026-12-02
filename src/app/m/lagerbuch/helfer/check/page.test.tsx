@@ -1367,7 +1367,7 @@ describe("/helfer/check — Kurzcheck oder Vollcheck (IDA-222)", () => {
     expect(exists("[data-rolle='art-wahl']")).toBe(true);
   });
 
-  it("der Kurzcheck bekommt die Stichprobe und die erwartete Nummer nur stehender Plomben", async () => {
+  it("der Kurzcheck bekommt die Stichprobe und jede Plombe, mit Nummer wo bekannt (IDA-432)", async () => {
     fahrzeuge.mockReturnValue([FZ("fz-1")]);
     sollFuer.mockReturnValue([POS("sp-1", "a1"), POS("sp-2", "a2")]);
     plombe("pl-steht", "12 345", "Fach 9");
@@ -1378,8 +1378,9 @@ describe("/helfer/check — Kurzcheck oder Vollcheck (IDA-222)", () => {
     expect(flow.getAttribute("data-art")).toBe("kurz");
     expect(Object.keys(JSON.parse(flow.getAttribute("data-stichprobe")!)).sort()).toEqual(["sp-1", "sp-2"]);
     const pl = JSON.parse(flow.getAttribute("data-plomben")!) as { id: string; erwartet: string | null }[];
-    // die Plombe ohne Fach bezeugt nichts und wird im Kurzcheck nicht abgelesen
-    expect(pl.map((p) => [p.id, p.erwartet])).toEqual([["pl-nie", null], ["pl-steht", "12345"]]);
+    // IDA-432: jede Plombe wird abgelesen, auch eine ohne Fach
+    expect(pl.map((p) => [p.id, p.erwartet]))
+      .toEqual([["pl-nie", null], ["pl-ohne-fach", "777"], ["pl-steht", "12345"]]);
   });
 
   it("der Vollcheck bekommt alle Plomben, aber keine Nummer und keine Stichprobe", async () => {
