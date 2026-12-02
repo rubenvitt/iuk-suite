@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import {
   lagerorte, artikel, chargen, buchungen, sollPositionen, geraete,
-  o2Flaschen, o2Messungen, checks, lagerortVerfall, maengel, fachVerfall,
+  o2Flaschen, o2Messungen, checks, lagerortVerfall, maengel, fachVerfall, bzGeraete, plomben,
 } from "../_db/schema";
 import {
   CHECK_ABGLEICH, ENTNAHMEBOX_ID, ENTNAHMEBOX_KOMMENTAR, HANDLAGER_ID,
@@ -633,6 +633,62 @@ describe("checkAbschluss — IDA-377: ein auffaelliges Geraet wird ein Mangel", 
       fahrzeugId: "tasche-1", ...leer, geraete: [{ geraetId: "g-t", vorhanden: true, zustand: "Defekt" }],
     }, t.db);
     expect(t.db.select().from(maengel).all()[0].punkte).toEqual(["Gerät in der Tasche defekt"]);
+  });
+});
+
+describe("checkAbschluss — IDA-433: BZ-Geräte, nur „vorhanden“", () => {
+  const bz = (id: string, lagerortId: string, fachLabel: string | null = null, aktiv = true) =>
+    t.db.insert(bzGeraete).values({
+      id, name: `BZ ${id}`, lagerortId, fachLabel, aktiv, createdAt: new Date(),
+    }).run();
+
+  it("schreibt die Antwort in den Nachweis; ein fehlendes Gerät ist auffällig und wird EIN Mangel", async () => {
+    bz("bz-1", "fz-1", "Fach 1");
+    bz("bz-2", "fz-1");
+    const nutzlast = {
+      fahrzeugId: "fz-1", ...leer,
+      bzGeraete: [{ bzGeraetId: "bz-1", vorhanden: true }, { bzGeraetId: "bz-2", vorhanden: false }],
+    };
+    const r = await checkAbschluss(nutzlast, t.db);
+    expect(r.ok && r.wert.geraeteAuffaellig).toBe(1);
+    expect(r.ok && r.wert.geraeteGemeldet).toBe(1);
+    const zeile = t.db.select().from(checks).all()[0];
+    expect(JSON.parse(zeile.ergebnis!).bzGeraete).toEqual([
+      { bzGeraetId: "bz-1", vorhanden: true }, { bzGeraetId: "bz-2", vorhanden: false },
+    ]);
+    const m = t.db.select().from(maengel).all();
+    expect(m.map((x) => [x.lagerortId, x.punkte, x.beschreibung, x.geraetId]))
+      .toEqual([["fz-1", ["Ausrüstung fehlt"], "BZ bz-2 fehlt", null]]);
+    // Derselbe Befund beim nächsten Check: kein zweiter Mangel.
+    await checkAbschluss(nutzlast, t.db);
+    expect(t.db.select().from(maengel).all()).toHaveLength(1);
+  });
+
+  it("wirft bei einem BZ-Gerät einer anderen Einheit oder einem stillgelegten", async () => {
+    bz("bz-fremd", "fz-2");
+    bz("bz-alt", "fz-1", null, false);
+    for (const id of ["bz-fremd", "bz-alt"]) {
+      await expect(checkAbschluss({
+        fahrzeugId: "fz-1", ...leer, bzGeraete: [{ bzGeraetId: id, vorhanden: true }],
+      }, t.db)).rejects.toThrow("BZ-Gerät gehört nicht zu diesem Fahrzeug");
+    }
+    expect(t.db.select().from(checks).all()).toHaveLength(0);
+  });
+
+  it("Kurzcheck: das BZ-Gerät im Fach einer offenen Plombe muss mitgeprüft sein", async () => {
+    bz("bz-1", "fz-1", "Fach 1");
+    t.db.insert(plomben).values({
+      id: "pl", lagerortId: "fz-1", bezeichnung: "Koffer", fachLabel: "Fach 1",
+      nummer: "111", gesetztAt: new Date(), createdAt: new Date(),
+    }).run();
+    const basis = {
+      fahrzeugId: "fz-1", ...leer, art: "kurz",
+      plomben: [{ plombeId: "pl", nummer: null }],
+      positionen: [{ sollPositionId: "sp-1", ist: 5, nachfuellMenge: 0 }],
+    };
+    await expect(checkAbschluss(basis, t.db)).rejects.toThrow("Das Fach einer offenen Plombe wurde nicht gezählt");
+    const r = await checkAbschluss({ ...basis, bzGeraete: [{ bzGeraetId: "bz-1", vorhanden: true }] }, t.db);
+    expect(r.ok).toBe(true);
   });
 });
 

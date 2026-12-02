@@ -445,7 +445,7 @@ describe("NeuBzGeraet", () => {
     expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
   });
 
-  it("bindet exakt alle zehn Action-Felder direkt an echte Controls", () => {
+  it("bindet exakt alle elf Action-Felder direkt an echte Controls", () => {
     const pfad = "src/app/m/lagerbuch/verwaltung/(arbeit)/bz/NeuBzGeraet.tsx";
     const quelle = readFileSync(pfad, "utf8");
     const source = ts.createSourceFile(pfad, quelle, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -478,6 +478,7 @@ describe("NeuBzGeraet", () => {
       "name",
       "barcode",
       "lagerortId",
+      "fachLabel",
       "streifenLot",
       "level1Label",
       "level1Min",

@@ -90,6 +90,12 @@ export type CheckGeraetRoh = {
  * dem Leser die Moeglichkeit, „Nennfuelldruck unbekannt" zu erkennen — und dann
  * ist der `?? 200`-Rueckfall wieder da, nur eine Ebene tiefer.
  */
+/** IDA-433: ein BZ-Gerät im Check — geprüft wird nur, ob es da ist. */
+export type CheckBzRoh = {
+  bzGeraetId: string;
+  vorhanden?: boolean;
+};
+
 export type CheckFlascheRoh = {
   flascheId: string;
   druckBar?: number;
@@ -145,6 +151,8 @@ export type CheckErgebnisV2 = {
   kommentar?: string;
   /** IDA-222: abgelesene bzw. gesetzte Plomben; fehlt bei Altchecks. */
   plomben?: CheckPlombeRoh[];
+  /** IDA-433: die geprüften BZ-Geräte; fehlt in jedem älteren Check. */
+  bzGeraete?: CheckBzRoh[];
   /**
    * §11.5, Zustand 27: der Rohwert war NICHT lesbar — kein JSON, oder JSON in
    * einer Form, die kein Ergebnis sein kann. Die Listen sind dann leer, aber
@@ -274,6 +282,7 @@ export function parseCheckErgebnis(roh: string | null): CheckErgebnis {
     ...(o.art === "kurz" || o.art === "voll" || o.art === "verwaltung" ? { art: o.art } : {}),
     ...(typeof o.kommentar === "string" && o.kommentar !== "" ? { kommentar: o.kommentar } : {}),
     ...(Array.isArray(o.plomben) ? { plomben: o.plomben as CheckPlombeRoh[] } : {}),
+    ...(Array.isArray(o.bzGeraete) ? { bzGeraete: o.bzGeraete as CheckBzRoh[] } : {}),
   };
 }
 

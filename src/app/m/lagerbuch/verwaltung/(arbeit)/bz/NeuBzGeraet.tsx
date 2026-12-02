@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Form, Input, InputNumber, Modal, Select } from "antd";
+import { Alert, AutoComplete, Button, Form, Input, InputNumber, Modal, Select } from "antd";
 import { geraetSpeichern } from "../../../_actions/bz";
 import { standortMeta } from "../../../_lib/konstanten";
 import type { LagerortOption as Lagerort } from "../../../_lib/lesepfade/bz";
@@ -14,6 +14,7 @@ type Werte = {
   name: string;
   barcode?: string;
   lagerortId: string;
+  fachLabel?: string;
   streifenLot?: string;
   level1Label: string;
   level1Min?: number;
@@ -27,6 +28,7 @@ const FORM_FELDER = new Set<keyof Werte>([
   "name",
   "barcode",
   "lagerortId",
+  "fachLabel",
   "streifenLot",
   "level1Label",
   "level1Min",
@@ -51,7 +53,9 @@ export function lagerortFilter(eingabe: string, option?: LagerortOption): boolea
     .includes(eingabe.trim().toLocaleLowerCase("de-DE"));
 }
 
-export function NeuBzGeraet({ lagerorte }: { lagerorte: Lagerort[] }) {
+export function NeuBzGeraet({
+  lagerorte, faecher = {},
+}: { lagerorte: Lagerort[]; faecher?: Record<string, string[]> }) {
   const [offen, setOffen] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, start] = useTransition();
@@ -60,6 +64,7 @@ export function NeuBzGeraet({ lagerorte }: { lagerorte: Lagerort[] }) {
   // der Dialog danach gleich wieder offen — sonst saehe ihn niemand.
   const entwurf = useFormEntwurf(form, "lagerbuch:neu-bz-geraet");
   const router = useRouter();
+  const lagerortId = Form.useWatch("lagerortId", form);
 
   function oeffnen(): void {
     setFehler(null);
@@ -153,6 +158,12 @@ export function NeuBzGeraet({ lagerorte }: { lagerorte: Lagerort[] }) {
                 label: `${lagerort.name} · ${standortMeta(lagerort)}`,
               }))}
               virtual={false}
+            />
+          </Form.Item>
+          <Form.Item name="fachLabel" label="Fach">
+            <AutoComplete
+              aria-label="Fach"
+              options={(faecher[lagerortId ?? ""] ?? []).map((f) => ({ value: f }))}
             />
           </Form.Item>
           <Form.Item name="streifenLot" label="Streifen-Lot">

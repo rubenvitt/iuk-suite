@@ -1055,11 +1055,13 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
   const bzListe = [
     {
       id: "bz-rtw1", barcode: "4015630000018", name: "Accu-Chek Guide (RTW 1)", lagerortId: RTW,
+      // IDA-433: das Fach auf dem Fahrzeug; das KTW-Gerät bleibt ohne, damit „Ohne Fach" lokal zu sehen ist.
+      fachLabel: "Fach 5 – Diagnostik" as string | null,
       streifenLot: "L-2026-0815", level1Label: "Kontrolle 1 (niedrig)", level1Min: 40, level1Max: 70,
       level2Label: "Kontrolle 2 (hoch)", level2Min: 250, level2Max: 350,
     },
     {
-      id: "bz-ktw1", barcode: "4015630000025", name: "Accu-Chek Guide (KTW 1)", lagerortId: KTW,
+      id: "bz-ktw1", barcode: "4015630000025", name: "Accu-Chek Guide (KTW 1)", lagerortId: KTW, fachLabel: null,
       streifenLot: null, level1Label: "Kontrolle 1 (niedrig)", level1Min: 40, level1Max: 70,
       level2Label: "Kontrolle 2 (hoch)", level2Min: 250, level2Max: 350,
     },

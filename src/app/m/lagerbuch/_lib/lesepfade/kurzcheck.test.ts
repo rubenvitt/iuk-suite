@@ -141,3 +141,54 @@ describe("plombenNummerNorm", () => {
     expect(plombenNummerNorm(" ab 12-34.5 ")).toBe(plombenNummerNorm("AB12345"));
   });
 });
+
+describe("kurzcheckVorlage mit BZ-Geräten (IDA-433)", () => {
+  const soll = [
+    { id: "p-a", artikelId: "a", fachLabel: "Fach 1" },
+    { id: "p-c", artikelId: "c", fachLabel: "Koffer" },
+  ];
+  const bz = [
+    { id: "g1", fachLabel: "Koffer" },
+    { id: "g2", fachLabel: null },
+  ];
+  const checkMitBz = (id: string, am: Date, bzIds: string[]) =>
+    t.db.insert(checks).values({
+      id, fahrzeugId: "fz", quelleTyp: "system", quelleId: "t", startedAt: am, completedAt: am,
+      ergebnis: JSON.stringify({
+        version: 2, artikel: [], geraete: [], flaschen: [], verfall: [], positionen: [],
+        bzGeraete: bzIds.map((bzGeraetId) => ({ bzGeraetId, vorhanden: true })),
+      }),
+    }).run();
+
+  it("zieht ein nie geprüftes BZ-Gerät aus der Garantie und zählt es mit", () => {
+    const v = kurzcheckVorlage(t.db, {
+      fahrzeugId: "fz", soll, bz, plomben: [], letzterCheckId: null, now: jetzt,
+    });
+    expect(v.gesamt).toBe(4);
+    expect(v.auswahl.filter((x) => x.id.startsWith("bz:")).map((x) => [x.id, x.grund]).sort())
+      .toEqual([["bz:g1", "nie"], ["bz:g2", "nie"]]);
+  });
+
+  it("merkt sich die letzte Prüfung je BZ-Gerät aus dem Check-Nachweis", () => {
+    checkMitBz("c1", vor(3), ["g1"]);
+    expect(letzteZaehlungJePosition(t.db, "fz").get("bz:g1")).toEqual(vor(3));
+    const v = kurzcheckVorlage(t.db, {
+      fahrzeugId: "fz", soll, bz, plomben: [], letzterCheckId: "c1", now: jetzt,
+    });
+    // g1 ist frisch geprüft und zählt als abgedeckt; g2 nie.
+    expect(v.abgedeckt).toBe(1);
+  });
+
+  it("eine stehende Plombe bezeugt das BZ-Gerät in ihrem Fach", () => {
+    t.db.insert(plomben).values({
+      id: "pl", lagerortId: "fz", bezeichnung: "Medizinkoffer", fachLabel: "Koffer",
+      nummer: "1", gesetztAt: vor(2), createdAt: jetzt,
+    }).run();
+    const v = kurzcheckVorlage(t.db, {
+      fahrzeugId: "fz", soll, bz, plomben: plombenFuerLagerort(t.db, "fz"), letzterCheckId: null, now: jetzt,
+    });
+    expect(v.versiegelt).toEqual({ pl: ["p-c", "bz:g1"] });
+    expect(v.auswahl.map((x) => x.id)).not.toContain("bz:g1");
+    expect(v.auswahl.map((x) => x.id)).toContain("bz:g2");
+  });
+});

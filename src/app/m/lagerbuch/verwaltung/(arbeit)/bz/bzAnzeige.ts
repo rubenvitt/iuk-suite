@@ -60,7 +60,8 @@ export function bzAnzeigeZeilen(zeilen: BzGeraetZeile[]): BzAnzeigeZeile[] {
     id: zeile.id,
     name: zeile.name,
     barcode: zeile.barcode,
-    standortText: standortZeile(zeile.lagerortStandort),
+    // IDA-433: das Fach gehört zum Ort — „RTW 1 · Fahrzeug · Fach 3".
+    standortText: [standortZeile(zeile.lagerortStandort), zeile.fachLabel].filter(Boolean).join(" · "),
     aktiv: zeile.aktiv,
     faelligkeitTon: ampelTon(zeile.faelligkeit.ampel),
     faelligkeitText: faelligText(zeile.faelligkeit),

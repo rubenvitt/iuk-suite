@@ -1492,3 +1492,8 @@
 .nfBand > .nfGeholt { margin-left: auto }
 .nfBand > .nfGeholt { display: flex; flex-direction: row-reverse; align-items: center; gap: 10px }
 .nfBand > .nfGeholt small { margin-top: 0 }
+
+/* IDA-433: die Knöpfe eines BZ-Geräts im Zählschritt stehen wie das Bedienband (`.zaehlBand`) in
+ * einer eigenen vollen Zeile unter dem Namen. Zusammengesetzt (0,2,0), damit nicht die Reihenfolge
+ * im Stylesheet gegen `.wahlReihe` entscheidet (Falle 5). */
+.wahlReihe.bzBand { flex: 1 0 100%; margin-top: 0 }

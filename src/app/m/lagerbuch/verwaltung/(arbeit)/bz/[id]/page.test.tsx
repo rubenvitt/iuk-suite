@@ -79,6 +79,7 @@ vi.mock("../../../../_ui/LoeschButton", () => ({
 const NOW = new Date("2026-08-07T12:00:00Z");
 const EDITOR_WERTE: BzEditorWerte = {
   id: "bz-1",
+  fachLabel: "Fach 1",
   name: "Accu-Chek A",
   barcode: "1234567890128",
   lagerortId: "rtw-1",
@@ -568,6 +569,7 @@ describe("ReferenzEditor", () => {
     const leer: BzEditorWerte = {
       ...EDITOR_WERTE,
       barcode: null,
+      fachLabel: null,
       streifenLot: null,
       level1Label: null,
       level1Min: null,
@@ -589,6 +591,7 @@ describe("ReferenzEditor", () => {
       name: "Accu-Chek Leer",
       barcode: undefined,
       lagerortId: "rtw-1",
+      fachLabel: undefined,
       streifenLot: undefined,
       level1Label: undefined,
       level1Min: undefined,

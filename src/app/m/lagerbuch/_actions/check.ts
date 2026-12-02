@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb, type DB } from "../_db/client";
 import {
-  checks, sollPositionen, o2Flaschen, lagerorte, plomben, newId,
+  bzGeraete, checks, sollPositionen, o2Flaschen, lagerorte, plomben, newId,
 } from "../_db/schema";
 import { bereichsAbweisung } from "../_lib/helferBereich";
 import { requireHelferSchreibend } from "../_lib/helferZugang";
@@ -26,7 +26,7 @@ import { setzeFachVerfaelle } from "../_lib/schreibpfade/fachVerfall";
 import { verfallFuerLagerort } from "../_lib/lesepfade/verfall";
 import { druckZuHoch } from "../_lib/domain/o2";
 import {
-  bucheFlaschenMessungen, bucheGeraeteAntworten, gruppiereZaehlung, schreibeCheckZeile,
+  bucheBzAntworten, bucheFlaschenMessungen, bucheGeraeteAntworten, gruppiereZaehlung, schreibeCheckZeile,
   setzePlombenNummern,
 } from "../_lib/schreibpfade/check";
 import { offenJeArtikel } from "../_lib/domain/check";
@@ -115,6 +115,11 @@ const CheckSchema = z.object({
   flaschen: z.array(z.object({
     flascheId: z.string().min(1),
     druckBar: z.coerce.number().int().min(0),
+  })).default([]),
+  /** IDA-433: die geprüften BZ-Geräte; fehlt bei jedem Client von vorher. */
+  bzGeraete: z.array(z.object({
+    bzGeraetId: z.string().min(1),
+    vorhanden: z.boolean(),
   })).default([]),
   // Im Fahrzeug abgelesener Verfall je Artikel („YYYY-MM", fruehestes Datum im
   // Fahrzeug). Durchgehend optional: null/"" loescht eine fruehere Angabe, ein
@@ -417,6 +422,12 @@ export async function checkAbschluss(
             .map((p) => [p.id, p]),
         );
         const gezaehltIds = new Set(v.positionen.map((p) => p.sollPositionId));
+        // IDA-433: ein BZ-Gerät im Fach einer offenen oder neuen Plombe muss mitgeprüft sein.
+        const geprueftBz = new Set(v.bzGeraete.map((b) => b.bzGeraetId));
+        const bzHier = tx.select({ id: bzGeraete.id, fachLabel: bzGeraete.fachLabel, aktiv: bzGeraete.aktiv })
+          .from(bzGeraete).where(eq(bzGeraete.lagerortId, v.fahrzeugId)).all().filter((b) => b.aktiv);
+        const bzUngeprueft = (fachLabel: string) =>
+          bzHier.some((b) => b.fachLabel === fachLabel && !geprueftBz.has(b.id));
         for (const e of v.plomben) {
           const pl = plombenHier.get(e.plombeId);
           if (!pl) throw new Error("Plombe gehört nicht zu diesem Fahrzeug");
@@ -430,7 +441,7 @@ export async function checkAbschluss(
             if (e.nummer === null || e.nummer === "") continue;
             if (pl.fachLabel !== null) {
               const fach = sollRows.filter((r) => r.fachLabel === pl.fachLabel);
-              if (fach.some((r) => !gezaehltIds.has(r.id))) {
+              if (fach.some((r) => !gezaehltIds.has(r.id)) || bzUngeprueft(pl.fachLabel)) {
                 throw new Error("Das Fach einer neuen Plombe wurde nicht gezählt");
               }
             }
@@ -445,7 +456,7 @@ export async function checkAbschluss(
             plombenOffen++;
             if (pl.fachLabel !== null) {
               const fach = sollRows.filter((r) => r.fachLabel === pl.fachLabel);
-              if (fach.some((r) => !gezaehltIds.has(r.id))) {
+              if (fach.some((r) => !gezaehltIds.has(r.id)) || bzUngeprueft(pl.fachLabel)) {
                 throw new Error("Das Fach einer offenen Plombe wurde nicht gezählt");
               }
             }
@@ -508,8 +519,12 @@ export async function checkAbschluss(
       const geraeteGebucht = bucheGeraeteAntworten(tx, {
         fahrzeug: fz, antworten: v.geraete, quelle, checkId,
       });
-      geraeteAuffaellig = geraeteGebucht.auffaellig;
-      geraeteGemeldet = geraeteGebucht.gemeldet;
+      // IDA-433: ein fehlendes BZ-Gerät zählt und meldet wie ein fehlendes Gerät.
+      const bzGebucht = bucheBzAntworten(tx, {
+        fahrzeug: fz, antworten: v.bzGeraete, quelle, checkId,
+      });
+      geraeteAuffaellig = geraeteGebucht.auffaellig + bzGebucht.fehlen;
+      geraeteGemeldet = geraeteGebucht.gemeldet + bzGebucht.gemeldet;
 
       const flaschenGebucht = bucheFlaschenMessungen(tx, {
         fahrzeugId: v.fahrzeugId, flaschen: v.flaschen, quelle, referenz,
@@ -586,6 +601,7 @@ export async function checkAbschluss(
           verfall: verfallErgebnis,
           art: v.art,
           plomben: plombenErgebnis,
+          ...(bzGebucht.ergebnis.length > 0 ? { bzGeraete: bzGebucht.ergebnis } : {}),
           // IDA-358: die Rückmeldung an das Gerät, für eine Wiederholung derselben Sendung.
           abschluss: {
             nachgefuellt, nachfuellBestaetigt, inBox, offen,
