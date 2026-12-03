@@ -1,0 +1,562 @@
+/*
+ * NEUIGKEITEN IM MODUL (Haarlinie) — Regeln in `ModulNeuigkeiten.tsx`.
+ *
+ * Nur eigene Variablen aus `globals.css` (`--iuk-*`), keine `--ant-*` (Falle 2) und keine `.ant-*`-
+ * Selektoren (Falle 20). Auf- und Zuklappen laufen über `grid-template-rows: 0fr → 1fr`: die echte
+ * Höhe des Inhalts, ohne sie zu messen. Die Kurve ist die Feder der Suite (`--iuk-feder`).
+ */
+
+.hinweis {
+  --mn-akzent: #1f5592;
+  max-inline-size: 760px;
+  min-inline-size: 0;
+  animation: erscheinen 360ms var(--iuk-feder) both;
+}
+
+:root[data-theme="dark"] .hinweis {
+  --mn-akzent: #8ab6ec;
+}
+
+@keyframes erscheinen {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Die ganze Zeile samt Abstand nach unten faltet sich beim Wegschicken zusammen. */
+.huelle {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 380ms var(--iuk-feder),
+    opacity 200ms ease-out;
+}
+
+.hinweis[data-phase="geht"] .huelle {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.rahmen {
+  min-block-size: 0;
+  overflow: hidden;
+  margin-block-end: 16px;
+  border: 1px solid var(--iuk-linie);
+  border-radius: 12px;
+  background: var(--iuk-karte);
+  color: var(--iuk-tinte);
+  transition:
+    box-shadow var(--iuk-feder-dauer) var(--iuk-feder),
+    transform 200ms var(--iuk-feder);
+}
+
+.hinweis[data-phase="geht"] .rahmen {
+  transform: scale(0.985);
+}
+
+.hinweis[data-offen] .rahmen {
+  box-shadow:
+    0 0 0 1px rgb(24 24 27 / 0.02),
+    0 8px 24px -12px rgb(24 24 27 / 0.18);
+}
+
+:root[data-theme="dark"] .hinweis[data-offen] .rahmen {
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.6);
+}
+
+.kopf {
+  display: flex;
+  align-items: stretch;
+  min-inline-size: 0;
+}
+
+.umschalter {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+  min-block-size: 56px;
+  padding: 8px 4px 8px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 160ms ease-out;
+}
+
+.umschalter:hover {
+  background: var(--iuk-flaeche-aktiv);
+}
+
+.umschalter:active .marke {
+  transform: scale(0.94);
+}
+
+.umschalter:focus-visible,
+.schliessen:focus-visible,
+.alle:focus-visible {
+  outline: 2px solid var(--iuk-tinte);
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+
+.marke {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--mn-akzent) 9%, transparent);
+  color: var(--mn-akzent);
+  transition: transform 200ms var(--iuk-feder);
+}
+
+/* Der Punkt sagt „ungelesen"; er pulsiert zweimal beim Erscheinen und steht dann still. */
+.punkt {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--mn-akzent);
+  box-shadow: 0 0 0 2px var(--iuk-karte);
+}
+
+.punkt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--mn-akzent);
+  animation: puls 1.4s ease-out 400ms 2 both;
+}
+
+@keyframes puls {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.8);
+  }
+}
+
+.hinweis[data-offen] .punkt {
+  transform: scale(0);
+  transition: transform 200ms ease-in;
+}
+
+.texte {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-inline-size: 0;
+}
+
+.zeile1 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vorschau {
+  color: var(--iuk-gedaempft);
+  font-size: 13px;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    opacity 200ms ease-out,
+    max-block-size 300ms var(--iuk-feder);
+  max-block-size: 18px;
+}
+
+/* Aufgeklappt steht der Titel ohnehin darunter — die Vorschau zieht sich zurück. */
+.hinweis[data-offen] .vorschau {
+  opacity: 0;
+  max-block-size: 0;
+}
+
+.anzahl {
+  flex: none;
+  min-inline-size: 22px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--mn-akzent) 28%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mn-akzent) 8%, transparent);
+  color: var(--mn-akzent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pfeil {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 24px;
+  color: var(--iuk-gedaempft);
+  transition: transform var(--iuk-feder-dauer) var(--iuk-feder);
+}
+
+.hinweis[data-offen] .pfeil {
+  transform: rotate(180deg);
+}
+
+.schliessen {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 48px;
+  border: 0;
+  border-inline-start: 1px solid var(--iuk-linie);
+  background: transparent;
+  color: var(--iuk-gedaempft);
+  cursor: pointer;
+  transition:
+    color 160ms ease-out,
+    background-color 160ms ease-out;
+}
+
+.schliessen:hover {
+  background: var(--iuk-flaeche-aktiv);
+  color: var(--iuk-tinte);
+}
+
+.schliessen:active :global(svg) {
+  transform: scale(0.88);
+}
+
+/* `visibility` springt beim Zuklappen erst NACH der Bewegung um, beim Aufklappen sofort: so ist
+   Zugeklapptes weder sichtbar noch per Tab erreichbar, und die Bewegung bleibt trotzdem zu sehen. */
+.koerper {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--iuk-feder-dauer) var(--iuk-feder),
+    visibility 0s linear var(--iuk-feder-dauer);
+}
+
+.hinweis[data-offen] .koerper {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--iuk-feder-dauer) var(--iuk-feder),
+    visibility 0s;
+}
+
+.koerperInnen {
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--iuk-linie);
+}
+
+.notiz {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-inline-size: 0;
+  padding: 14px 16px 14px 58px;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 220ms ease-out,
+    transform 320ms var(--iuk-feder);
+}
+
+.notiz + .notiz {
+  border-block-start: 1px solid var(--iuk-linie);
+}
+
+.hinweis[data-offen] .notiz {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(60ms + var(--i, 0) * 50ms);
+}
+
+@media (max-width: 480px) {
+  .notiz {
+    padding-inline-start: 16px;
+  }
+}
+
+.datum {
+  color: var(--iuk-gedaempft);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.titel {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.absatz,
+.punkte,
+.handlung {
+  max-inline-size: 72ch;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.punkte {
+  padding-inline-start: 20px;
+}
+
+.handlung {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--mn-akzent) 24%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--mn-akzent) 6%, transparent);
+}
+
+.handlung > :first-child {
+  flex: none;
+  color: var(--mn-akzent);
+  transform: translateY(2px);
+}
+
+.fuss {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 8px 8px;
+  border-block-start: 1px solid var(--iuk-linie);
+}
+
+.alle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 40px;
+  padding: 0 10px;
+  color: var(--iuk-tinte);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.alle:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.alle > :last-child {
+  transition: transform 200ms var(--iuk-feder);
+}
+
+.alle:hover > :last-child {
+  transform: translateX(2px);
+}
+
+/* ── Zwei Orte: Telefon über dem Inhalt, Desktop im Menü (`ModulNeuigkeiten.tsx`) ───────────── */
+
+@media (min-width: 768px) {
+  .streifen {
+    display: none;
+  }
+}
+
+.menue {
+  max-inline-size: none;
+}
+
+.menueInnen {
+  min-block-size: 0;
+  overflow: hidden;
+  padding-block-end: 8px;
+}
+
+.menueZeile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding: 6px 10px 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--mn-akzent) 18%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--mn-akzent) 5%, transparent);
+  color: var(--iuk-tinte);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out;
+}
+
+.menueZeile:hover,
+.menue[data-offen] .menueZeile {
+  border-color: color-mix(in srgb, var(--mn-akzent) 32%, transparent);
+  background: color-mix(in srgb, var(--mn-akzent) 10%, transparent);
+}
+
+.menueZeile:active .marke {
+  transform: scale(0.92);
+}
+
+.menueZeile:focus-visible {
+  outline: 2px solid var(--iuk-tinte);
+  outline-offset: 2px;
+}
+
+.menueText {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.markeKlein {
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 7px;
+}
+
+.markeKlein .punkt {
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  inline-size: 6px;
+  block-size: 6px;
+}
+
+/* Das Blatt neben dem Menü: hängt per Portal an `body`, Lage setzt die Komponente. */
+.blatt {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(440px, calc(100vw - 300px));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 24px);
+  overflow: hidden;
+  border: 1px solid var(--iuk-linie);
+  border-radius: 14px;
+  background: var(--iuk-karte);
+  color: var(--iuk-tinte);
+  /* Am `body` hängt antds Schrift nicht (sie sitzt am Scope, Falle 2) — dieselbe Variable wie `fontFamily` im Theme. */
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums lining-nums;
+  box-shadow:
+    0 0 0 1px rgb(24 24 27 / 0.02),
+    0 18px 48px -16px rgb(24 24 27 / 0.28);
+  transform-origin: left top;
+  animation: blattAuf 340ms var(--iuk-feder) both;
+  transition:
+    opacity 160ms ease-in,
+    transform 180ms ease-in;
+}
+
+:root[data-theme="dark"] .blatt {
+  box-shadow: 0 18px 48px -16px rgb(0 0 0 / 0.7);
+}
+
+.blatt:focus {
+  outline: none;
+}
+
+.blatt[data-zu] {
+  opacity: 0;
+  transform: translateX(-6px) scale(0.98);
+}
+
+@keyframes blattAuf {
+  from {
+    opacity: 0;
+    transform: translateX(-10px) scale(0.97);
+  }
+}
+
+.blattKopf {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 48px;
+  padding-inline-start: 16px;
+  border-block-end: 1px solid var(--iuk-linie);
+}
+
+.blattKopf .schliessen {
+  block-size: 48px;
+  border-inline-start: 0;
+}
+
+.blattTitel {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.blattInhalt {
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.blatt .liste {
+  border-block-start: 0;
+}
+
+.blatt .notiz {
+  padding-inline-start: 16px;
+}
+
+@media print {
+  .hinweis {
+    display: none;
+  }
+}
+
+/* Schmal (320px): etwas enger, damit „Neu in <Modul>" ganz stehen bleibt. */
+@media (max-width: 360px) {
+  .umschalter {
+    gap: 8px;
+    padding-inline-start: 10px;
+  }
+  .marke {
+    inline-size: 28px;
+    block-size: 28px;
+  }
+  .pfeil {
+    inline-size: 18px;
+  }
+  .schliessen {
+    inline-size: 44px;
+  }
+}

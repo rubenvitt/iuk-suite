@@ -3,6 +3,8 @@ import { Arbeitsdichte } from "@/core/theme/Arbeitsdichte";
 import { rueckmeldeweg } from "@/core/rueckmeldung/konfiguration";
 import { RueckmeldungKnopf } from "@/core/rueckmeldung/RueckmeldungKnopf";
 import { Seitenwechsel } from "@/core/shell/Seitenwechsel";
+import { ModulNeuigkeiten } from "@/core/shell/ModulNeuigkeiten";
+import { modulNeuigkeiten } from "@/app/m/portal/_lib/modulNeuigkeiten";
 import type { Sprungziel, SuiteNavItem } from "@/core/shell/types";
 
 /**
@@ -48,6 +50,12 @@ import type { Sprungziel, SuiteNavItem } from "@/core/shell/types";
  * DER SEITENWECHSEL BLENDET NUR HIER (Haarlinie, Etappe 3): `Seitenwechsel` liegt um den Inhalt der
  * Arbeitsflächen, nicht in `MenueRahmen` (den nehmen auch die Druckflächen) und nicht in
  * `MinimalShell`/`KioskShell` — Bedienflächen wechseln ohne Bewegung.
+ *
+ * DIE NEUIGKEITEN DES MODULS: am Desktop im Menü unter der App (`MenueRahmen` → `MenueNeuigkeiten`), am
+ * Telefon VOR `Seitenwechsel` über dem Inhalt (`ModulNeuigkeiten`) — beim Pfadwechsel blendet nur der
+ * Inhalt, die Zeile bleibt stehen. Nur angemeldet und nur, wenn es
+ * im Modul etwas Ungelesenes gibt; Kiosk und Druckflächen bekommen sie nicht (dieselbe Grenze wie der
+ * Rückmeldeknopf).
  */
 export async function FullShell({
   moduleKey,
@@ -61,10 +69,12 @@ export async function FullShell({
   children: React.ReactNode;
 }) {
   const rueckmeldung = rueckmeldeweg();
+  const neuigkeiten = await modulNeuigkeiten(moduleKey);
 
   return (
-    <MenueRahmen moduleKey={moduleKey} nav={nav} sprungziele={sprungziele}>
+    <MenueRahmen moduleKey={moduleKey} nav={nav} sprungziele={sprungziele} neuigkeiten={neuigkeiten}>
       <Arbeitsdichte>
+        {neuigkeiten && <ModulNeuigkeiten daten={neuigkeiten} />}
         <Seitenwechsel>{children}</Seitenwechsel>
         {rueckmeldung && <RueckmeldungKnopf weg={rueckmeldung} />}
       </Arbeitsdichte>

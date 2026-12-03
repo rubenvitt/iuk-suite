@@ -19,6 +19,7 @@ import eingabenBleibenErhalten from "./notizen/portal/2026-11-05-eingaben-bleibe
 import diensteBearbeiten from "./notizen/portal/2026-11-10-dienste-bearbeiten";
 import eineSuche from "./notizen/portal/2026-11-10-eine-suche";
 import neuigkeitenMarkiert from "./notizen/portal/2026-11-10-neuigkeiten-markiert";
+import neuigkeitenInDerApp from "./notizen/portal/2026-12-03-neuigkeiten-in-der-app";
 import wasStehtAnFiltern from "./notizen/portal/2026-11-10-was-steht-an-filtern";
 import heuteFaellig from "./notizen/portal/2026-11-10-heute-faellig";
 import zeilenaktionenImMenue from "./notizen/portal/2026-11-10-zeilenaktionen-im-menue";
@@ -406,6 +407,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   diensteBearbeiten,
   eineSuche,
   neuigkeitenMarkiert,
+  neuigkeitenInDerApp,
   wasStehtAnFiltern,
   heuteFaellig,
   zeilenaktionenImMenue,

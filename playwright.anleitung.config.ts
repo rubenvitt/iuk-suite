@@ -43,6 +43,8 @@ export default cloudTauglich(defineConfig({
       AUTH_SECRET: "test-secret",
       AUTH_COOKIE_DOMAIN: ".localtest.me",
       DATA_DIR: "./.data/anleitung",
+      // Ohne gemerkten Stand keine „Neu in …"-Zeile (`portal/_lib/modulNeuigkeiten.ts`).
+      SUITE_NEUIGKEITEN_ERSTBESUCH: "aus",
       PORT: String(PORT),
       NODE_ENV: "development", ...VORGEBAUT_ENV, // DRK-415: `e2e/helpers/server.ts`
       POCKET_ID_API_KEY: "",

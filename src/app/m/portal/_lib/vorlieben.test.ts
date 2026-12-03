@@ -10,7 +10,9 @@ import {
   ZULETZT_MERKEN,
   istSchluessel,
   merkeAufruf,
+  merkeModulNeuigkeitenGesehen,
   merkeNeuigkeitenGesehen,
+  modulNeuigkeitenGesehenVon,
   neuigkeitenGesehenVon,
   mitAngeheftet,
   nachBesuch,
@@ -99,5 +101,22 @@ describe("Vorlieben im Launcher (IDA-338)", () => {
     const vorher = db.select().from(schema.launcherVorlieben).get()!.aktualisiertAm;
     merkeNeuigkeitenGesehen("p1", { ...stand }, db);
     expect(db.select().from(schema.launcherVorlieben).get()!.aktualisiertAm).toEqual(vorher);
+  });
+
+  it("merkt den Lesestand je Modul, ohne andere Module oder die Portal-Seite anzufassen", () => {
+    const db = frisch();
+    expect(modulNeuigkeitenGesehenVon("p1", "lagerbuch", db)).toBeNull();
+    merkeAufruf("p1", "helfer", db);
+    merkeNeuigkeitenGesehen("p1", { bis: "2026-11-01", schluessel: [] }, db);
+
+    merkeModulNeuigkeitenGesehen("p1", "lagerbuch", { bis: "2026-11-10", schluessel: ["lagerbuch/a"] }, db);
+    merkeModulNeuigkeitenGesehen("p1", "wartung", { bis: "2026-11-09", schluessel: [] }, db);
+    merkeModulNeuigkeitenGesehen("p1", "lagerbuch", { bis: "2026-11-12", schluessel: ["lagerbuch/b"] }, db);
+
+    expect(modulNeuigkeitenGesehenVon("p1", "lagerbuch", db)).toEqual({ bis: "2026-11-12", schluessel: ["lagerbuch/b"] });
+    expect(modulNeuigkeitenGesehenVon("p1", "wartung", db)).toEqual({ bis: "2026-11-09", schluessel: [] });
+    expect(modulNeuigkeitenGesehenVon("p1", "helfer", db)).toBeNull();
+    expect(neuigkeitenGesehenVon("p1", db)).toEqual({ bis: "2026-11-01", schluessel: [] });
+    expect(vorliebenVon("p1", db)).toEqual({ angeheftet: [], zuletzt: ["helfer"] });
   });
 });

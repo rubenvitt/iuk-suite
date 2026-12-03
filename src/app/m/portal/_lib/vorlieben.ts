@@ -97,3 +97,35 @@ export function merkeNeuigkeitenGesehen(personId: string, stand: NeuigkeitenGese
     .onConflictDoUpdate({ target: launcherVorlieben.personId, set: { neuigkeitenGesehen: stand, aktualisiertAm: jetzt } })
     .run();
 }
+
+/** Bis wohin die Person die Neuigkeiten im Modul `modul` gelesen hat; `null`, wenn noch nie. */
+export function modulNeuigkeitenGesehenVon(
+  personId: string,
+  modul: string,
+  db: PortalDb = getDb(),
+): NeuigkeitenGesehen | null {
+  const zeile = db.select({ g: launcherVorlieben.neuigkeitenModulGesehen }).from(launcherVorlieben)
+    .where(eq(launcherVorlieben.personId, personId)).get();
+  return zeile?.g?.[modul] ?? null;
+}
+
+/**
+ * Merkt den Lesestand eines Moduls und lässt die der anderen Module stehen. Lesen und Schreiben sind
+ * zwei Schritte — zwei Module gleichzeitig geschlossen, und einer der beiden Stände könnte verloren
+ * gehen. Der Preis ist ein Hinweis, der einmal zu oft erscheint; eine Sperre wäre teurer.
+ */
+export function merkeModulNeuigkeitenGesehen(
+  personId: string,
+  modul: string,
+  stand: NeuigkeitenGesehen,
+  db: PortalDb = getDb(),
+): void {
+  const zeile = db.select({ g: launcherVorlieben.neuigkeitenModulGesehen }).from(launcherVorlieben)
+    .where(eq(launcherVorlieben.personId, personId)).get();
+  const alle = { ...(zeile?.g ?? {}), [modul]: stand };
+  const jetzt = new Date();
+  db.insert(launcherVorlieben)
+    .values({ personId, angeheftet: [], zuletzt: [], aktualisiertAm: jetzt, neuigkeitenModulGesehen: alle })
+    .onConflictDoUpdate({ target: launcherVorlieben.personId, set: { neuigkeitenModulGesehen: alle, aktualisiertAm: jetzt } })
+    .run();
+}

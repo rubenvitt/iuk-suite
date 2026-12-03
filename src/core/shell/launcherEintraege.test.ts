@@ -178,8 +178,8 @@ describe("launcherEintraege — Fehlergrenze zum Portal", () => {
 
 /*
  * Der Riegel an der Schichtgrenze. `docs/design/README.md`: Modul-Interna sind
- * kein API. Genau ZWEI Importe aus dem Portal sind verabredet — die
- * Launcher-Funktion und die Suche. Ohne diesen Scan wächst ein dritter nach, und
+ * kein API. Genau VIER Importe aus dem Portal sind verabredet — Launcher,
+ * Suche und die Neuigkeiten im Modul. Ohne diesen Scan wächst ein fünfter nach, und
  * `core` hätte danach das Portal-Schema im Blick.
  *
  * Der Scan fängt die naheliegende Verdrahtung, nicht jede denkbare: ein
@@ -196,8 +196,10 @@ describe("launcherEintraege — Fehlergrenze zum Portal", () => {
 describe("Grenze zwischen core/shell und dem Modul portal", () => {
   // Zweiter verabredeter Import (IDA-391): die suiteweite Suche als Server Action für „Springen zu“
   // (`Navigator`). Sie gibt fertige Treffer heraus, kein Schema.
-  const ERLAUBT = ["_lib/launcher", "sucheAktion"];
-  it("importiert aus dem Portal ausschließlich _lib/launcher und sucheAktion", () => {
+  // Dritter und vierter: die ungelesenen Neuigkeiten des Moduls für den Hinweis über dem Inhalt
+  // (`ModulNeuigkeiten`) und das Merken des Lesestands. Beide geben fertige Daten heraus, kein Register.
+  const ERLAUBT = ["_lib/launcher", "sucheAktion", "_lib/modulNeuigkeiten", "modulNeuigkeitenAktion"];
+  it("importiert aus dem Portal ausschließlich die verabredeten Eingänge", () => {
     const verzeichnis = "src/core/shell";
     const dateien = readdirSync(verzeichnis, { recursive: true, encoding: "utf8" }).filter((d) =>
       /\.tsx?$/.test(d),

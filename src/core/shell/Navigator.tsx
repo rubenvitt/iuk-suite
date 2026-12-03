@@ -19,6 +19,7 @@ import { Nutzermenue } from "@/core/shell/Nutzermenue";
 import { ortSeite } from "@/core/shell/ortTitel";
 import { aktiverEintrag } from "@/core/shell/SuiteNav";
 import { SEITENWECHSEL } from "@/core/shell/seitenwechselKlassen";
+import { MenueNeuigkeiten } from "@/core/shell/ModulNeuigkeiten";
 import type { LauncherEintrag, Sprungziel, SuiteNavItem } from "@/core/shell/types";
 import { useVerlassenWache } from "@/core/shell/verlassenWache";
 import { suchbegriff } from "@/core/suche";
@@ -27,6 +28,7 @@ import { ThemeToggle } from "@/core/theme/ThemeToggle";
 // jedes Modul filtert seine Treffer nach Rechten. Der zweite erlaubte Import aus dem Portal
 // (`launcherEintraege.test.ts`, „Grenze zwischen core/shell und dem Modul portal“).
 import { sucheAktion } from "@/app/m/portal/sucheAktion";
+import type { ModulNeuigkeitenDaten } from "@/app/m/portal/_lib/modulNeuigkeiten";
 import m from "./menue.module.css";
 
 /**
@@ -56,6 +58,8 @@ export interface MenueDaten {
   profilHref: string | null;
   rueckmeldeweg: Rueckmeldeweg | null;
   modulStand: string | null;
+  /** Ungelesene Neuigkeiten des Moduls — am Desktop unter der App (`MenueNeuigkeiten`). */
+  neuigkeiten?: ModulNeuigkeitenDaten | null;
 }
 
 type Ebene = "seiten" | "apps";
@@ -111,8 +115,11 @@ export function Navigator({
   testIdZusatz = "",
   aufNavigation,
   suchFeld,
+  mitNeuigkeiten = false,
 }: {
   daten: MenueDaten;
+  /** Nur die Seitenleiste am Desktop; am Telefon steht der Hinweis über dem Inhalt. */
+  mitNeuigkeiten?: boolean;
   testIdZusatz?: string;
   /** Das Blatt schließt sich nach der Wahl eines Ziels selbst — `next/link` lädt die Seite nicht neu. */
   aufNavigation?: () => void;
@@ -401,6 +408,7 @@ export function Navigator({
                 {appText}
               </a>
             )}
+            {mitNeuigkeiten && daten.neuigkeiten ? <MenueNeuigkeiten daten={daten.neuigkeiten} /> : null}
             {nav.length > 0 ? (
               <div data-testid={`modulleiste${testIdZusatz}`}>
                 {gruppiereNav(nav).map((g) => (
@@ -561,7 +569,7 @@ export function SuiteLeiste({ daten }: { daten: MenueDaten }) {
   return (
     <>
       <div className={`${m.leiste} ${m.nurDesktop}`}>
-        <Navigator daten={daten} suchFeld={leistenSuche} />
+        <Navigator daten={daten} suchFeld={leistenSuche} mitNeuigkeiten />
         <div className={m.fuss}>
           <Nutzermenue
             angemeldet={daten.angemeldet}

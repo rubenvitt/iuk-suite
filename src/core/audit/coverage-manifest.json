@@ -1061,6 +1061,10 @@
     "kind": "excluded",
     "reason": "Merkt den eigenen Neuigkeiten-Stand der Person aus der Sitzung (IDA-391); Bedienvorliebe, kein fachlicher Datensatz."
   },
+  "src/app/m/portal/modulNeuigkeitenAktion.ts#merkeModulNeuigkeitenGelesenAction": {
+    "kind": "excluded",
+    "reason": "Merkt den eigenen Lesestand der Neuigkeiten im Modul aus der Sitzung; Bedienvorliebe, kein fachlicher Datensatz."
+  },
   "src/app/m/portal/actions.ts#createServiceAction": {
     "kind": "context",
     "via": "createServiceAction"

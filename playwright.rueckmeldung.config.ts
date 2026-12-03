@@ -63,6 +63,8 @@ export default cloudTauglich(defineConfig({
         AUTH_DEV_LOGIN: "true",
         AUTH_COOKIE_DOMAIN: ".localtest.me",
         DATA_DIR: "./.data/rueckmeldung",
+        // Ohne gemerkten Stand keine „Neu in …"-Zeile (`portal/_lib/modulNeuigkeiten.ts`).
+        SUITE_NEUIGKEITEN_ERSTBESUCH: "aus",
         PORT: String(E2E_PORTS.rueckmeldung),
         NODE_ENV: "development",
         POCKET_ID_API_KEY: "",

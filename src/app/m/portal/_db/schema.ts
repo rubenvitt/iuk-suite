@@ -86,6 +86,13 @@ export const launcherVorlieben = sqliteTable("launcher_vorlieben", {
    * `null`: noch nie auf der Seite gewesen (siehe `neuigkeiten/auswahl.ts`, `vergleichsStand`).
    */
   neuigkeitenGesehen: text("neuigkeiten_gesehen", { mode: "json" }).$type<NeuigkeitenGesehen>(),
+  /**
+   * Bis wohin die Person die Neuigkeiten IM MODUL gelesen hat (Hinweis über dem Inhalt, `core/shell/
+   * ModulNeuigkeiten.tsx`): je Registry-Key ein Stand wie `neuigkeitenGesehen`, nur über die Notizen
+   * dieses Moduls. Getrennt von jenem, weil ein Modul nicht für alle anderen mitlesen darf: wer den
+   * Hinweis im Lagerbuch schließt, hat die Notiz zur Gerätewartung noch nicht gesehen.
+   */
+  neuigkeitenModulGesehen: text("neuigkeiten_modul_gesehen", { mode: "json" }).$type<Record<string, NeuigkeitenGesehen>>(),
 });
 
 /** `bis` als `YYYY-MM-DD`, `schluessel` als `<modul>/<slug>`. */
