@@ -75,7 +75,7 @@ describe("Vollcheck — BZ-Geräte im Fach", () => {
     expect(fachVon("BZ-Gerät lose")).toContain("Ohne Fach");
     const koepfe = queryAll("[data-rolle='fach-kopf']").map((k) => k.textContent ?? "");
     expect(koepfe[koepfe.length - 1]).toContain("Ohne Fach");
-    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("0 von 4 gezählt");
+    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("Noch 4 von 4 zu zählen");
   });
 
   it("sperrt „Weiter“, bis jedes BZ-Gerät beantwortet ist, und sendet die Antworten", async () => {
@@ -83,10 +83,10 @@ describe("Vollcheck — BZ-Geräte im Fach", () => {
     for (const el of queryAll("[data-rolle='zaehlliste'] button[aria-label$='verringern']")) {
       await clickElement(el);
     }
-    expect(query("[data-rolle='weiter']").getAttribute("aria-disabled")).toBe("true");
+    expect(queryAll("[data-rolle='weiter']")).toHaveLength(0);
     await click("[aria-label='BZ-Gerät Koffer vorhanden']");
     await click("[aria-label='BZ-Gerät lose fehlt']");
-    expect(query("[data-rolle='weiter']").getAttribute("aria-disabled")).toBeNull();
+    expect(queryAll("[data-rolle='weiter']")).toHaveLength(1);
     await click("[data-rolle='weiter']");
     await click("[data-rolle='abschliessen']");
     expect(abschluss).toHaveBeenCalledTimes(1);

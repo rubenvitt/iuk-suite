@@ -207,7 +207,8 @@ const allesHolen = async () => {
  */
 const ZAHLFELD = "[data-rolle='zaehlliste'] input[type='text']";
 const zahlfelder = () => queryAll<HTMLInputElement>(ZAHLFELD);
-const gesperrt = () => query(WEITER).getAttribute("aria-disabled") === "true";
+/** Seit 2026-12-03 gibt es im Zaehlschritt kein gesperrtes Weiter mehr: es steht erst da, wenn alles gezaehlt ist. */
+const gesperrt = () => document.querySelector(WEITER) === null;
 
 /**
  * Klappt JEDES Verfallsfeld der Zaehlliste auf. Seit IDA-233 liegt es hinter
@@ -493,12 +494,12 @@ describe("CheckFlow — der Zaehlschritt", () => {
     expect(gesperrt()).toBe(false);
   });
 
-  it("der gesperrte Weiter-Knopf FUEHRT zur ersten offenen Zeile, statt nichts zu tun (IDA-233)", async () => {
+  it("solange etwas offen ist, steht EINE Leiste da — „Weiterzählen\" statt eines grauen Weiter (2026-12-03)", async () => {
     /*
-     * Vorher nahm ein natives `disabled` den Tipp schweigend entgegen; wer am
-     * Ende einer langen Liste stand, erfuhr nicht, WELCHE Zeile fehlt. Jetzt
-     * springt derselbe Tipp dorthin — und bleibt dabei im Zaehlschritt: das
-     * ist die Haelfte, ohne die der Riegel aus DRK-304 still gefallen waere.
+     * Im Praxistest (Dienstabend 2026-12-02) standen am Listenende zwei Leisten
+     * uebereinander: „0 von 1 gezählt" mit „Nächste offene" und „Noch 1 von 1 zu
+     * zählen" mit grauem Weiter. Niemand verstand, was zu tun ist. Jetzt gibt es
+     * je Zustand genau eine Leiste mit genau einer Handlung.
      *
      * Die erste offene ist hier die ZWEITE Zeile, nicht die erste — sonst
      * bliebe der Test gruen, wenn der Knopf blind auf die erste Zeile zeigte.
@@ -517,11 +518,18 @@ describe("CheckFlow — der Zaehlschritt", () => {
       />,
     );
     await plus(0);
-    await click(WEITER);
-    expect(exists("[data-rolle='zaehlliste']"), "der Riegel muss halten").toBe(true);
-    expect(exists("[data-rolle='nf-liste']")).toBe(false);
+    expect(exists("[data-rolle='abschlussleiste']")).toBe(false);
+    expect(queryAll("[data-rolle='zaehl-summe']")).toHaveLength(1);
+    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("Noch 1 von 2 zu zählen");
+    expect(query("[data-rolle='naechste-offene']").textContent).toBe("Weiterzählen");
+    await click("[data-rolle='naechste-offene']");
     expect(document.activeElement).toBe(zahlfelder()[1]);
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("Noch 1 von 2 zu zählen");
+
+    // Alles gezaehlt: der Stand geht, die Weiter-Leiste kommt — nie beide.
+    await minus(1);
+    expect(exists("[data-rolle='zaehl-stand']")).toBe(false);
+    expect(queryAll("[data-rolle='zaehl-summe']")).toHaveLength(1);
+    expect(query("[data-rolle='abschlussleiste']").textContent).toContain("Alles gezählt");
   });
 
   it("der Riegel steht in `zurNachfuellung` SELBST, nicht nur am Knopf (DRK-304)", () => {
@@ -594,14 +602,8 @@ describe("CheckFlow — der Zaehlschritt", () => {
     expect(gesperrtRegel.get("cursor")).toBe("default");
     // Dieselbe Sprache wie beim etablierten Knopf — nicht zufaellig dieselbe Zahl.
     expect(gesperrtRegel).toEqual(regeln(".knopf[disabled]"));
-    /*
-     * SEIT IDA-233 traegt der Zaehlschritt `aria-disabled` statt `disabled`
-     * (sein Tipp fuehrt zur offenen Zeile). Dasselbe Aussehen, eigene Regel —
-     * ohne sie stuende der gesperrte Knopf wieder in vollem Rot da.
-     */
-    expect(regeln('.abschlussGo[aria-disabled="true"]').get("opacity")).toBe(
-      gesperrtRegel.get("opacity"),
-    );
+    // Seit 2026-12-03 steht im Zaehlschritt kein gesperrtes Weiter mehr; `disabled` traegt der
+    // Knopf nur noch waehrend der Buchung (`laeuft`).
 
     await mount(
       <CheckFlow
@@ -616,13 +618,12 @@ describe("CheckFlow — der Zaehlschritt", () => {
         letzterCheckText={null}
       />,
     );
-    const weiter = query<HTMLButtonElement>(WEITER);
     expect(gesperrt()).toBe(true);
-    expect(weiter.className).toMatch(/abschlussGo/);
 
-    // Und wieder frei, sobald gezaehlt ist — sonst bewiese der Test nur, dass
-    // der Knopf IMMER gesperrt ist.
+    // Gezaehlt: der Knopf ist da, traegt `.abschlussGo` und ist frei.
     await minus(0);
+    expect(query(WEITER).className).toMatch(/abschlussGo/);
+    expect(query<HTMLButtonElement>(WEITER).disabled).toBe(false);
     expect(query(WEITER).hasAttribute("aria-disabled")).toBe(false);
   });
 
@@ -654,14 +655,14 @@ describe("CheckFlow — der Zaehlschritt", () => {
         letzterCheckText={null}
       />,
     );
-    // Der Zaehlschritt: die Leiste steht am Listenende.
+    // Der Zaehlschritt: die Leiste steht am Listenende (sie erscheint, sobald alles gezaehlt ist).
+    await plus(0);
     expect(query(WEITER).closest("[data-rolle='abschlussleiste']")!.className).toMatch(
       /abschlussRuhend/,
     );
 
     // Die uebrigen Schritte behalten ihre schwebende Leiste — das Ticket
     // nennt nur den Zaehlschritt (Rueckfrage im Board gestellt).
-    await plus(0);
     await click(WEITER); // → Nachfuellen
     expect(query(WEITER).closest("[data-rolle='abschlussleiste']")!.className).not.toMatch(
       /abschlussRuhend/,
@@ -699,16 +700,16 @@ describe("CheckFlow — der Zaehlschritt", () => {
     );
     const stand = () => query("[data-rolle='zaehl-stand']");
     expect(stand().querySelector(WEITER)).toBeNull();
-    expect(stand().textContent).toContain("0 von 3 gezählt");
+    expect(stand().textContent).toContain("Noch 3 von 3 zu zählen");
     const koepfe = () => queryAll("[data-rolle='fach-kopf']").map((k) => k.textContent);
     expect(koepfe()).toEqual(["Fach 10 von 2", "Fach 20 von 1"]);
 
     await plus(0);
-    expect(stand().textContent).toContain("1 von 3 gezählt");
+    expect(stand().textContent).toContain("Noch 2 von 3 zu zählen");
     expect(koepfe()).toEqual(["Fach 11 von 2", "Fach 20 von 1"]);
   });
 
-  it("„Nächste offene\" springt in Anzeigereihenfolge und setzt den Fokus ins Feld (IDA-233)", async () => {
+  it("„Weiterzählen\" springt in Anzeigereihenfolge und setzt den Fokus ins Feld (IDA-233)", async () => {
     /*
      * `soll` steht hier ABSICHTLICH nicht in Anzeigereihenfolge: die Liste ist
      * Fach fuer Fach gruppiert (`zaehlFolge`), und „die erste offene" ist die,
@@ -741,14 +742,14 @@ describe("CheckFlow — der Zaehlschritt", () => {
     await click("[data-rolle='naechste-offene']");
     expect(document.activeElement).toBe(feld("Dritte"));
 
-    // Alles gezaehlt: kein Knopf mehr im Stand (IDA-426) — die Weiter-Leiste
-    // steht am Listenende ohnehin direkt darunter.
+    // Alles gezaehlt: der Stand geht ganz, an seiner Stelle steht die Weiter-Leiste.
     await fill(`${ZAHLFELD}[aria-label='Dritte']`, "0");
     expect(exists("[data-rolle='naechste-offene']")).toBe(false);
-    expect(query("[data-rolle='zaehl-stand']").querySelector("button")).toBeNull();
+    expect(exists("[data-rolle='zaehl-stand']")).toBe(false);
+    expect(exists(WEITER)).toBe(true);
   });
 
-  it("Enter im Zahlenfeld geht in die naechste Zeile, nach der letzten an den Abschluss", async () => {
+  it("Enter im Zahlenfeld geht in die naechste Zeile, nach der letzten zur ersten offenen, dann an den Abschluss", async () => {
     await mount(
       <CheckFlow
         kontoZugang={false} {...VOLL}
@@ -766,9 +767,14 @@ describe("CheckFlow — der Zaehlschritt", () => {
     await enter(zahlfelder()[0]);
     expect(document.activeElement).toBe(zahlfelder()[1]);
     await enter(zahlfelder()[1]);
-    expect(document.activeElement).toBe(query(WEITER));
-    // Enter ZAEHLT nicht: beide Zeilen sind weiter offen.
+    // Enter ZAEHLT nicht: beide Zeilen sind weiter offen, also zurueck zur ersten offenen.
     expect(query("[data-rolle='zaehl-summe']").textContent).toContain("2 von 2");
+    expect(document.activeElement).toBe(zahlfelder()[0]);
+    // Alles gezaehlt: Enter in der letzten Zeile geht an den Weiter-Knopf.
+    await plus(0);
+    await plus(1);
+    await enter(zahlfelder()[1]);
+    expect(document.activeElement).toBe(query(WEITER));
   });
 
   it("ein Schrittwechsel beginnt OBEN — der Scrollkasten springt zurueck (IDA-233)", async () => {

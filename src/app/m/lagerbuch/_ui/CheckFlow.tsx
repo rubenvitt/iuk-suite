@@ -1320,7 +1320,7 @@ export function CheckFlow({
     };
 
     /*
-     * „NAECHSTE OFFENE" — IDA-233. Bei 210 Positionen war die Frage „welche
+     * „WEITERZAEHLEN" (bis 2026-12 „Naechste offene") — IDA-233. Bei 210 Positionen war die Frage „welche
      * fehlt noch?" nur durch Scrollen ueber die ganze Liste zu beantworten, und
      * der gesperrte Knopf am Ende sagte bloss, DASS etwas fehlt.
      *
@@ -1347,10 +1347,15 @@ export function CheckFlow({
     const zurOffenen = () => {
       if (ersteOffene) springeZu(zaehlFelder.current.get(ersteOffene.key));
     };
-    /** Enter im Feld: die naechste Zeile der Liste, nach der letzten der Abschlussknopf. */
+    /**
+     * Enter im Feld: die naechste Zeile der Liste. Nach der letzten die erste noch offene — der
+     * Weiter-Knopf steht erst da, wenn nichts mehr offen ist.
+     */
     const nachZeile = (posId: string) => {
       const folgende = reihe[reihe.findIndex((r) => r.key === posId) + 1];
-      springeZu(folgende ? zaehlFelder.current.get(folgende.key) : weiterKnopf.current);
+      if (folgende) springeZu(zaehlFelder.current.get(folgende.key));
+      else if (ersteOffene && ersteOffene.key !== posId) zurOffenen();
+      else springeZu(weiterKnopf.current);
     };
     const gezaehltAnzahl = zeilenGesamt - ungezaehlt;
     const nachFach = faecher.map((fach) => ({
@@ -1714,107 +1719,94 @@ export function CheckFlow({
         </div>
 
         {/*
-          DER MITLAUFENDE STAND — IDA-233. Er klebt am UNTEREN Rand des
-          Scrollkastens, weil dort der Daumen ist (eine Hand am Telefon), und
-          landet am Listenende im Fluss direkt ueber der Weiter-Leiste.
+          EINE LEISTE, NICHT ZWEI (Ruben, 2026-12-03). Bis dahin standen am
+          Listenende der Stand „0 von 1 gezählt" mit „Nächste offene" UND darunter
+          „Noch 1 von 1 zu zählen" mit einem grauen Weiter — dieselbe Zahl
+          zweimal, andersherum gezählt, und ein Knopf, der wie eine Aktion aussah
+          und keine war. Im Praxistest verstand das niemand. Jetzt gilt: solange
+          etwas offen ist, steht NUR der Stand da, mit der einen Handlung, die
+          dran ist („Weiterzählen"); ist alles gezählt, steht NUR die Weiter-Leiste
+          da.
+
+          DER STAND (IDA-233) klebt am UNTEREN Rand des Scrollkastens, weil dort
+          der Daumen ist, und landet am Listenende im Fluss.
 
           ⚠️ ER TRAEGT KEIN „WEITER", und das ist die Grenze zu DRK-304: ein
           mitfahrendes Weiter waere erreichbar, BEVOR die Liste gelesen wurde.
-          Hier faehrt nur mit, was zur offenen Zeile FUEHRT. Hell statt tintig,
-          damit er nicht wie die Abschlussleiste der anderen Schritte aussieht.
+          Hell statt tintig, damit er nicht wie die Abschlussleiste aussieht.
 
           ⚠️ KEINE LIVE-REGION. Er aendert sich mit jeder Zaehlung; eine
           Ansage je Tipp waere bei 210 Positionen Laerm.
         */}
-        <div className={s.zaehlStand} data-rolle="zaehl-stand">
-          <div className={s.zaehlStandText}>
-            <b>
-              {gezaehltAnzahl} von {zeilenGesamt} gezählt
-            </b>
-            <div className={s.zaehlStandSpur} aria-hidden="true">
-              <div style={{ width: `${(gezaehltAnzahl / zeilenGesamt) * 100}%` }} />
+        {ersteOffene ? (
+          <div className={s.zaehlStand} data-rolle="zaehl-stand">
+            <div className={s.zaehlStandText} data-rolle="zaehl-summe">
+              <b>
+                Noch {ungezaehlt} von {zeilenGesamt} zu zählen
+              </b>
+              <div className={s.zaehlStandSpur} aria-hidden="true">
+                <div style={{ width: `${(gezaehltAnzahl / zeilenGesamt) * 100}%` }} />
+              </div>
+              {ablaufend > 0 && <div className={s.zaehlStandNotiz}>{ablaufend} laufen bald ab</div>}
             </div>
-          </div>
-          {/* IDA-426: ohne offene Zeile kein Knopf mehr — „Zum Abschluss" sprang nur zur
-              Weiter-Leiste, die am Listenende ohnehin direkt darunter steht. */}
-          {ersteOffene && (
             <button
               className={`${s.knopf} ${s.knopfTinte}`}
               type="button"
               onClick={zurOffenen}
               data-rolle="naechste-offene"
             >
-              Nächste offene
+              Weiterzählen
             </button>
-          )}
-        </div>
+          </div>
+        ) : null}
 
         {fehlerBereich}
 
         {/*
-          DIE LEISTE DES ZAEHLSCHRITTS SCHWEBT NICHT MEHR — DRK-304. Sie steht
-          am ENDE der Liste, und das ist der Punkt: ein „Weiter", das ueber der
-          Liste mitfaehrt, ist erreichbar, BEVOR die Liste gelesen wurde. Wer
-          gezaehlt hat, ist ohnehin unten angekommen.
+          DIE WEITER-LEISTE SCHWEBT NICHT — DRK-304. Sie steht am ENDE der Liste:
+          ein „Weiter", das ueber der Liste mitfaehrt, ist erreichbar, BEVOR die
+          Liste gelesen wurde.
 
-          ⚠️ DIE UEBRIGEN DREI SCHRITTE BEHALTEN IHRE SCHWEBENDE LEISTE. Das
-          Ticket nennt nur den Zaehlschritt, ihr Inhalt ist ein anderer, und ihr
-          Knopf heisst „Abschliessen" — die Konsistenzfrage ist im Board
-          gestellt und nicht einseitig entschieden.
+          ⚠️ SIE ERSCHEINT ERST, WENN ALLES GEZAEHLT IST. Das ist der Riegel der
+          User Story (Mengen werden BEWUSST erfasst) — eine Leerbuchung ist im
+          Journal nicht zuruecknehmbar (`check.ts`, `korrekturAufLagerort`). Die
+          erste Anweisung von `zurNachfuellung` bleibt trotzdem der Riegel, falls
+          ein zweiter Weg sie erreicht.
+
+          ⚠️ DIE UEBRIGEN DREI SCHRITTE BEHALTEN IHRE SCHWEBENDE LEISTE. Ihr
+          Inhalt ist ein anderer, und ihr Knopf heisst „Abschliessen".
 
           ⚠️ `.abschluss.abschlussRuhend` statt zweier gleichrangiger Klassen:
-          bei Gleichstand entschiede die Reihenfolge im Stylesheet, und die ist
-          keine Zusage (Falle 5).
+          bei Gleichstand entschiede die Reihenfolge im Stylesheet (Falle 5).
         */}
-        <div
-          className={`${s.abschluss} ${s.abschlussRuhend}`}
-          data-rolle="abschlussleiste"
-        >
-          <div className={s.abschlussInfo} data-rolle="zaehl-summe">
-            {/*
-              SOLANGE ETWAS OFFEN IST, IST DIE OFFENE ZAHL DIE NACHRICHT; „2 von
-              2" sagt, warum der Knopf daneben nicht geht. Eine Bilanz gegen
-              das Soll („unter Soll") steht hier NICHT MEHR (IDA-219): sie
-              verriete das Soll, und der Schritt danach sagt es ohnehin.
-            */}
-            <b>
-              {ungezaehlt > 0
-                ? `Noch ${ungezaehlt} von ${zeilenGesamt} zu zählen`
-                : "Alles gezählt"}
-            </b>
-            <div>
-              {ablaufend > 0 && `${ablaufend} laufen bald ab`}
-              {ablaufend === 0 && ungezaehlt === 0 && (istLetzter
-                ? "Bestätigen schließt den Check ab"
-                : `Danach: ${PHASE_LABEL[naechste]}`)}
-            </div>
-          </div>
-          {/*
-            ⚠️ GESPERRT, NICHT NUR GEWARNT. Ein Hinweis liesse den Ein-Klick-Weg
-            in die Leerbuchung offen — und die ist im Journal nicht
-            zuruecknehmbar (`check.ts`, `korrekturAufLagerort`). Der Riegel ist
-            zugleich die Zusage der User Story: Mengen werden BEWUSST erfasst.
-
-            ⚠️ `aria-disabled` STATT `disabled` — IDA-233. Ein natives
-            `disabled` schluckt den Tipp, und wer am Ende einer langen Liste
-            darauf tippt, erfaehrt nicht, WELCHE Zeile fehlt. Jetzt fuehrt der
-            gesperrte Knopf dorthin. Gesperrt bleibt er trotzdem: sein Klick
-            ruft dann `zurOffenen`, nie `zurNachfuellung` — und deren erste
-            Anweisung bleibt der Riegel, falls ein zweiter Weg sie erreicht.
-            `aria-disabled` sagt der Vorlesehilfe dasselbe wie das Aussehen
-            (`.abschlussGo[aria-disabled="true"]`).
-          */}
-          <button
-            className={s.abschlussGo}
-            type="button"
-            ref={weiterKnopf}
-            aria-disabled={ungezaehlt > 0 ? true : undefined}
-            onClick={ungezaehlt > 0 ? zurOffenen : hatArtikel ? zurNachfuellung : weiterOhneArtikel}
-            data-rolle={!hatArtikel && istLetzter ? "abschliessen" : "weiter"}
+        {!ersteOffene && (
+          <div
+            className={`${s.abschluss} ${s.abschlussRuhend}`}
+            data-rolle="abschlussleiste"
           >
-            {!hatArtikel && istLetzter ? "Abschließen" : "Weiter"}
-          </button>
-        </div>
+            {/* Eine Bilanz gegen das Soll („unter Soll") steht hier NICHT (IDA-219): sie
+                verriete das Soll, und der Schritt danach sagt es ohnehin. */}
+            <div className={s.abschlussInfo} data-rolle="zaehl-summe">
+              <b>Alles gezählt</b>
+              <div>
+                {ablaufend > 0
+                  ? `${ablaufend} laufen bald ab`
+                  : istLetzter
+                    ? "Bestätigen schließt den Check ab"
+                    : `Danach: ${PHASE_LABEL[naechste]}`}
+              </div>
+            </div>
+            <button
+              className={s.abschlussGo}
+              type="button"
+              ref={weiterKnopf}
+              onClick={hatArtikel ? zurNachfuellung : weiterOhneArtikel}
+              data-rolle={!hatArtikel && istLetzter ? "abschliessen" : "weiter"}
+            >
+              {!hatArtikel && istLetzter ? "Abschließen" : "Weiter"}
+            </button>
+          </div>
+        )}
       </>
     );
   }
