@@ -266,6 +266,8 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   await expect(page.getByText("Aus dem Handlager aufs Fahrzeug legen")).toBeVisible();
   // IDA-377: „geholt" startet bei 0. IDA-426: kein Sammelknopf — jede Zeile einzeln.
   for (const plus of await page.getByRole("button", { name: /^aufgefüllt .* erhöhen$/ }).all()) await plus.click();
+  // IDA-434: auch die Box beginnt bei 0.
+  for (const plus of await page.getByRole("button", { name: /^in die Box .* erhöhen$/ }).all()) await plus.click();
   await bild(page, bilder, "c5-nachfuellen", [schritt("Nachfüllen"), page.getByRole("button", { name: /^aufgefüllt .* erhöhen$/ }).first()], schritt("Nachfüllen"));
 
   await weiter.click();
@@ -274,9 +276,9 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   for (const knopf of await page.getByRole("button", { name: "In Ordnung", exact: true }).all()) {
     await knopf.click();
   }
-  const vorhanden = page.locator("[data-rolle='geraet-vorhanden']").first();
-  await expect(vorhanden).toHaveAttribute("aria-pressed", "true");
-  await bild(page, bilder, "c6-geraete", [[vorhanden, page.getByRole("button", { name: "In Ordnung" }).first()]], schritt("Geräte"));
+  const inOrdnung = page.locator("[data-rolle='geraet-zustand']").first();
+  await expect(inOrdnung).toHaveAttribute("aria-pressed", "true");
+  await bild(page, bilder, "c6-geraete", [inOrdnung], schritt("Geräte"));
 
   await weiter.click();
   await expect(page.getByText("Welchen Druck zeigt das Manometer?")).toBeVisible();

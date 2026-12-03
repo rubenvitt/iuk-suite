@@ -62,7 +62,23 @@ export type FachGruppe<T> = {
 export const OFFEN_BIS_POSITIONEN = 40;
 
 /**
- * Gruppiert nach Fach — Fächer alphabetisch, innerhalb nach `sort`, dann `id`.
+ * IDA-434: die eine Fachfolge für Verwaltung, Check und Checkliste — natürlich
+ * sortiert, also „Fach 2" vor „Fach 10".
+ */
+export function fachFolge(a: string, b: string): number {
+  return a.localeCompare(b, "de", { numeric: true });
+}
+
+/** Positionen in Fachfolge, im Fach nach `sort`, dann `id`. */
+export function positionsFolge(
+  a: Pick<PositionsKern, "id" | "fachLabel" | "sort">,
+  b: Pick<PositionsKern, "id" | "fachLabel" | "sort">,
+): number {
+  return fachFolge(a.fachLabel, b.fachLabel) || a.sort - b.sort || a.id.localeCompare(b.id, "de");
+}
+
+/**
+ * Gruppiert nach Fach — Fächer in `fachFolge`, innerhalb nach `sort`, dann `id`.
  * Arbeitet auf einer Kopie; die Eingabe bleibt unberührt.
  *
  * ⚠️ DIE FACHÜBERSCHRIFT STEHT ÜBER IHRER GRUPPE, NICHT IN EINER ZUSAMMEN-
@@ -75,10 +91,7 @@ export function nachFachGruppieren<T extends PositionsKern>(
   positionen: readonly T[],
   istEntfernt: (position: T) => boolean = () => false,
 ): FachGruppe<T>[] {
-  const sortiert = [...positionen].sort((a, b) =>
-    a.fachLabel.localeCompare(b.fachLabel, "de")
-    || a.sort - b.sort
-    || a.id.localeCompare(b.id, "de"));
+  const sortiert = [...positionen].sort(positionsFolge);
   const gruppen = new Map<string, FachGruppe<T>>();
   for (const position of sortiert) {
     const gruppe = gruppen.get(position.fachLabel)

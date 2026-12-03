@@ -437,6 +437,17 @@ describe("CheckFlow — der Zaehlschritt", () => {
     expect(zahlfelder()[0].value).toBe("0");
   });
 
+  it("die Einheit steht direkt am Zähler, nicht noch einmal in der Metazeile (IDA-434)", async () => {
+    await mount(
+      <CheckFlow kontoZugang={false} {...VOLL} fahrzeug={FZ} soll={[POS({ einheit: "Pkg." })]} geraete={[]}
+        flaschen={[]} verfall={{}} warn={WARN} andereEinheitErreichbar letzterCheckText={null} />,
+    );
+    const band = query("[data-rolle='zaehl-einheit']").parentElement!;
+    expect(query("[data-rolle='zaehl-einheit']").textContent).toBe("Pkg.");
+    expect(band.querySelector("input")).not.toBeNull();
+    expect(query("[data-rolle='zaehlzeile']").textContent!.match(/Pkg\./g)).toHaveLength(1);
+  });
+
   it("eine unberuehrte Position sperrt „Weiter\" — und zaehlt sich im Text mit", async () => {
     /*
      * DER RIEGEL, OHNE DEN DRK-304 EIN DATENVERLUSTPFAD WAERE. Mit 0 als
@@ -1618,26 +1629,28 @@ describe("CheckFlow — der Geraeteschritt (Befund 35)", () => {
     const haken = (rolle: string) => queryAll(`[data-rolle='${rolle}'] svg`).length;
     const zustaende = () =>
       queryAll("[data-rolle='geraet-zustand']").map((e) => e.getAttribute("aria-pressed"));
+    const kreis = () => query("[data-rolle='geraet'] [class*='pruefKreis']");
 
     // IDA-377: KEINE VORBELEGUNG — nichts gedrueckt, kein Haken. Offen ist ein
     // Geraet daran, dass keiner seiner Chips gedrueckt ist, und an der Leiste
     // („Noch n von m offen", Test unten).
-    expect(gedrueckt("geraet-vorhanden")).toBe("false");
+    // IDA-434: kein Knopf „vorhanden" mehr; der Kreis ist neutral, solange nichts beantwortet ist.
+    expect(queryAll("[data-rolle='geraet-vorhanden']")).toHaveLength(0);
     expect(gedrueckt("geraet-fehlt")).toBe("false");
     expect(zustaende()).toEqual(["false", "false", "false"]);
     expect(queryAll("[data-rolle='geraet'] svg").length).toBe(0);
+    expect(kreis().className).not.toMatch(/pruefKreis(Ok|Fehl)/);
 
     // Ein Zustand sagt zugleich „vorhanden" — ein Tipp statt zwei (IDA-377).
     await clickElement(queryAll("[data-rolle='geraet-zustand']")[0]);
-    expect(gedrueckt("geraet-vorhanden")).toBe("true");
     expect(gedrueckt("geraet-fehlt")).toBe("false");
+    expect(kreis().className).toMatch(/pruefKreisOk/);
 
     // ⚠️ DIE SEHENDE HAELFTE der Befund-35-Reparatur (Review-Befund 4). Ohne
     // den Haken unterscheidet sich der gewaehlte Chip vom ungewaehlten NUR
     // durch die Farbe — der Chiptext ist in beiden Faellen derselbe, und ein
     // `<svg>` traegt keinen Text, faellt also durch jede `textContent`-Zusicherung
     // hindurch. `aria-pressed` allein deckt nur die Bildschirmleserin ab.
-    expect(haken("geraet-vorhanden")).toBe(1);
     expect(haken("geraet-fehlt")).toBe(0);
 
     expect(zustaende()).toEqual(["true", "false", "false"]);
@@ -1645,25 +1658,23 @@ describe("CheckFlow — der Geraeteschritt (Befund 35)", () => {
     expect(haken("geraet-zustand")).toBe(1);
 
     await click("[data-rolle='geraet-fehlt']");
-    expect(gedrueckt("geraet-vorhanden")).toBe("false");
     expect(gedrueckt("geraet-fehlt")).toBe("true");
-    // Der Haken wandert mit dem Zustand mit — sonst zeigte er dauerhaft auf
-    // „vorhanden" und waere schlimmer als keiner.
-    expect(haken("geraet-vorhanden")).toBe(0);
+    // Der Haken wandert mit dem Zustand mit.
     expect(haken("geraet-fehlt")).toBe(1);
+    expect(kreis().className).toMatch(/pruefKreisFehl/);
     // Ein fehlendes Geraet hat keinen Zustand.
     expect(queryAll("[data-rolle='geraet-zustand']").length).toBe(0);
   });
 
   /**
-   * ⚠️ WARUM ES DIESEN TEST GIBT (Review-Befund 2). Die fuenf Auswahlknoepfe
+   * ⚠️ WARUM ES DIESEN TEST GIBT (Review-Befund 2). Die vier Auswahlknoepfe
    * tragen die CSS-Modulklasse `.chipKnopf`, welche das UA-Chrome entfernt und
    * das 56x56px-Tippziel setzt (DRK-399). Ohne diese Klasse bliebe um die
    * rund 21px hohe Chip-Pille das Browser-Chrome stehen. „Tap-Mass 56px" ist
    * eine Querschnittsregel dieses Plans, und
    * `core/theme/tokens.ts:33` begruendet sie woertlich („Bedienung mit
    * Handschuhen … eine Einsatzanforderung, keine Stilfrage", zitiert in
-   * `_ui/Stepper.tsx:10-11`). Diese fuenf Knoepfe SIND der Geraeteschritt, und
+   * `_ui/Stepper.tsx:10-11`). Diese vier Knoepfe SIND der Geraeteschritt, und
    * ein Fehlgriff schreibt „fehlt" oder „Defekt" ins Journal.
    *
    * ⚠️ GEPRUEFT WIRD `>= 56`, NICHT `>= 44` (DRK-399): bis dahin prueften
@@ -1675,7 +1686,7 @@ describe("CheckFlow — der Geraeteschritt (Befund 35)", () => {
    * ⚠️ jsdom berechnet kein CSS (`HelferChip.tsx:22-28`); deshalb prüft der
    * Test die gerenderte Klasse und ihre deklarierte Regel gemeinsam.
    */
-  it("die fuenf Auswahlknoepfe sind mit Handschuhen treffbar (Tippmass)", async () => {
+  it("die vier Auswahlknoepfe sind mit Handschuhen treffbar (Tippmass)", async () => {
     await mount(
       <CheckFlow kontoZugang={false} {...VOLL} fahrzeug={FZ} soll={[]} geraete={[GERAET]} flaschen={[]} verfall={{}} warn={WARN}
         andereEinheitErreichbar
@@ -1683,11 +1694,11 @@ describe("CheckFlow — der Geraeteschritt (Befund 35)", () => {
       />,
     );
     const knoepfe = queryAll(
-      "[data-rolle='geraet-vorhanden'], [data-rolle='geraet-fehlt'], [data-rolle='geraet-zustand']",
+      "[data-rolle='geraet-fehlt'], [data-rolle='geraet-zustand']",
     );
     // Ohne diese Zahl liefe die Schleife bei leerem Trefferarray durch, ohne
-    // eine einzige Zusicherung auszufuehren (Regel 2).
-    expect(knoepfe.length).toBe(5);
+    // eine einzige Zusicherung auszufuehren (Regel 2). Seit IDA-434 vier: „vorhanden" ist weg.
+    expect(knoepfe.length).toBe(4);
     const chipKnopf = regeln(".chipKnopf");
     for (const k of knoepfe) {
       expect(k.className).toMatch(/chipKnopf/);
@@ -3276,7 +3287,7 @@ describe("IDA-247 — zu viel an Bord", () => {
     />,
   );
 
-  it("schlägt den Überschuss über „OK bis“ vor und sendet, was wirklich in die Box kam", async () => {
+  it("nennt den Überschuss über „OK bis“, die Box beginnt bei 0 und sendet, was wirklich hineinkam", async () => {
     await flow([POS({ soll: 2, sollMax: 4 })], BOX);
     await zaehle(7);
     await click(WEITER);
@@ -3284,9 +3295,13 @@ describe("IDA-247 — zu viel an Bord", () => {
     const liste = query("[data-rolle='box-liste']");
     expect(liste.textContent).toContain("3 zu viel");
     expect(liste.textContent).toContain("erlaubt bis 4");
-    expect(query("[data-rolle='abschlussleiste']").textContent).toContain("3 in die Box");
+    // IDA-434: Ueberbestand darf bleiben — nichts ist vorbelegt.
+    expect(query("[data-rolle='abschlussleiste']").textContent).not.toContain("in die Box gelegt");
     // Nur zwei der drei landen wirklich in der Kiste.
-    await clickElement(query("[data-rolle='box-liste'] button[aria-label$='verringern']"));
+    const mehr = query("[data-rolle='box-liste'] button[aria-label$='erhöhen']");
+    await clickElement(mehr);
+    await clickElement(mehr);
+    expect(query("[data-rolle='abschlussleiste']").textContent).toContain("2 in die Box gelegt");
     await click(ABSCHLIESSEN);
 
     expect(abschluss.mock.calls[0]![0].positionen).toEqual([
@@ -3315,6 +3330,19 @@ describe("IDA-247 — zu viel an Bord", () => {
     expect(abschluss.mock.calls[0]![0].positionen).toEqual([
       { sollPositionId: "sp-1", ist: 5, nachfuellMenge: 0, boxMenge: 0 },
     ]);
+  });
+
+  it("behält beim Zurückkehren, was schon in der Box ist — gekappt am Überschuss", async () => {
+    await flow([POS({ soll: 2 })], BOX);
+    await zaehle(5);
+    await click(WEITER);
+    const mehr = () => query("[data-rolle='box-liste'] button[aria-label$='erhöhen']");
+    for (let i = 0; i < 3; i++) await clickElement(mehr());
+    await click(ZURUECK);
+    await clickElement(query("[data-rolle='zaehlliste'] button[aria-label$='verringern']"));
+    await click(WEITER);
+    expect(query("[data-rolle='box-liste']").textContent).toContain("2 zu viel");
+    expect(query("[data-rolle='abschlussleiste']").textContent).toContain("2 in die Box gelegt");
   });
 
   it("meldet auf dem Fertig-Schirm, was in die Box gelegt wurde", async () => {

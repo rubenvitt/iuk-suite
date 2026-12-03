@@ -1308,11 +1308,12 @@ export function CheckFlow({
       setNachfuell((alt) => Object.fromEntries(soll
         .filter((p) => (alt[p.id] ?? 0) > 0)
         .map((p) => [p.id, Math.min(alt[p.id] ?? 0, Math.max(0, p.soll - istWert(p)))])));
-      // IDA-247: vorgeschlagen ist der ganze Ueberschuss ueber „OK bis" — wer
-      // weniger in die Kiste legt, stellt es herunter. Ohne aufnehmende Box
-      // wird nichts vorgeschlagen; der Schritt nennt den Ueberschuss dann nur.
-      setBox(entnahmebox
-        ? Object.fromEntries(soll.map((p) => [p.id, zuViel(p)]))
+      // IDA-434: Ueberbestand darf bleiben — die Box beginnt bei 0 wie „aufgefuellt", Eingetragenes
+      // bleibt, gekappt am Ueberschuss. Ohne aufnehmende Box nennt der Schritt den Ueberschuss nur.
+      setBox((alt) => entnahmebox
+        ? Object.fromEntries(soll
+          .filter((p) => (alt[p.id] ?? 0) > 0)
+          .map((p) => [p.id, Math.min(alt[p.id] ?? 0, zuViel(p))]))
         : {});
       setFehler(null);
       setPhase("nachfuellen");
@@ -1440,8 +1441,8 @@ export function CheckFlow({
                             {/* ⚠️ KEIN SOLL, KEINE LUECKE, KEIN UEBERBESTAND
                                 IM ZAEHLSCHRITT (IDA-219). Gezaehlt wird blind;
                                 was fehlt, zeigt erst der Schritt „Nachfuellen".
-                                Die Einheit bleibt, sie sagt, WAS gezaehlt wird
-                                (Stueck oder Packung).
+                                Die Einheit steht seit IDA-434 am Stepper, sie
+                                sagt, WAS gezaehlt wird (Stueck oder Packung).
 
                                 ⚠️ „nicht gezaehlt" UND NICHT „noch nicht
                                 gezaehlt": `.chip` traegt `white-space: nowrap`,
@@ -1452,7 +1453,6 @@ export function CheckFlow({
                                 Textbreite). Seit IDA-233 steht der Stepper im
                                 Band darunter und der Text hat die volle Breite;
                                 der kurze Text bleibt trotzdem der richtige. */}
-                            <span>{p.einheit}</span>
                             {offen && <HelferChip ton="grau">nicht gezählt</HelferChip>}
                             {/* Der Chip steht in JEDER Zeile desselben Artikels —
                                 deshalb faellt die Hinweiszeile bei Wiederholzeilen
@@ -1531,6 +1531,7 @@ export function CheckFlow({
                             min={0}
                             max={9999}
                             beschriftung={p.artikelName}
+                            einheit={p.einheit || undefined}
                             setWert={(v) => setIst((z) => ({ ...z, [p.id]: v }))}
                             beiEnter={() => nachZeile(p.id)}
                             ref={(el) => {
@@ -1846,25 +1847,21 @@ export function CheckFlow({
         <div className={s.karte}>
           {geraete.map((g) => {
             const e = geraetE(g.id);
+            // IDA-434: dreiwertig wie beim Zaehlen — neutral, bis das Geraet beantwortet ist.
+            const kreis = geraetAuffaellig(e)
+              ? s.pruefKreisFehl
+              : geraetBeantwortet(e, g.selbsttest === true) ? s.pruefKreisOk : "";
             return (
               <div className={s.zeile} key={g.id} style={{ alignItems: "flex-start" }} data-rolle="geraet">
+                <div className={`${s.pruefKreis} ${kreis}`} />
                 <div className={s.zeileHaupt}>
                   <div className={s.zeileName}>{g.name}</div>
                   <div className={s.wahlReihe}>
                     {/* ⚠️ `aria-pressed` UND der Haken sind die Zusage, dass die
                         Auswahl nicht allein auf der Farbe steht: der Chiptext ist
-                        im gewaehlten wie im ungewaehlten Fall derselbe. */}
-                    <button
-                      type="button"
-                      aria-pressed={e.vorhanden === true}
-                      data-rolle="geraet-vorhanden"
-                      className={s.chipKnopf}
-                      onClick={() => setGeraet(g.id, { vorhanden: true })}
-                    >
-                      <HelferChip ton={e.vorhanden === true ? "ok" : "grau"}>
-                        {e.vorhanden === true && <Ikone name="haken" groesse={13} />}vorhanden
-                      </HelferChip>
-                    </button>
+                        im gewaehlten wie im ungewaehlten Fall derselbe.
+                        IDA-434: kein Knopf „vorhanden" mehr — allein beantwortete er
+                        nichts; ein Zustand sagt es mit. */}
                     <button
                       type="button"
                       aria-pressed={e.vorhanden === false}

@@ -22,8 +22,8 @@
  * Abschnitt, und sie lesen dieselben Tabellen wie `fahrzeugUebersicht`.
  */
 import { eq } from "drizzle-orm";
-import { artikel, checks, fahrzeugTemplates, lagerorte, sollPositionen,
-         templatePositionen } from "../../_db/schema";
+import { artikel, checks, fahrzeugTemplates, lagerorte, sollPositionen, templatePositionen } from "../../_db/schema";
+import { positionsFolge } from "../positionen";
 import type { Einheitenart } from "../konstanten";
 import { sollMaxNorm } from "../domain/sollBereich";
 import { bestandJeArtikelUndLagerort, type Leser } from "./bestand";
@@ -273,7 +273,7 @@ export function sollFuerFahrzeug(db: Leser, fahrzeugId: string): SollZeile[] {
         sollMax: sollMaxNorm(p.soll, p.sollMax),
       };
     })
-    .sort((x, y) => x.fachLabel.localeCompare(y.fachLabel) || x.sort - y.sort);
+    .sort(positionsFolge);
 }
 
 export type TemplateUebersichtZeile = {
@@ -340,7 +340,7 @@ export function templateDetail(db: Leser, id: string): TemplateDetail | null {
         sollMax: sollMaxNorm(p.soll, p.sollMax),
       };
     })
-    .sort((x, y) => x.fachLabel.localeCompare(y.fachLabel) || x.sort - y.sort);
+    .sort(positionsFolge);
   const fahrzeuge = db.select().from(lagerorte).where(eq(lagerorte.templateId, id)).all()
     .map((f) => ({
       id: f.id, name: f.name, kennung: f.kennung, aktiv: f.aktiv,
