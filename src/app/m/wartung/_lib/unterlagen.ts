@@ -7,15 +7,13 @@
  *
  * `DATA_DIR` wird bei jedem Aufruf gelesen, nicht beim Import (Tests setzen es um). Nur serverseitig.
  */
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { Readable } from "node:stream";
+import { UNTERLAGE_MAX_BYTES } from "./unterlagenGrenzen";
 
-/**
- * Grenze je Datei. Unter den 10 MB, die `src/proxy.ts` von einem Anfragekörper puffert (`proxyClientMaxBodySize`,
- * Next.js 16): darüber käme der Körper still abgeschnitten an. Größere Handbücher bräuchten Stücke wie im Modul
- * Dateien.
- */
-export const UNTERLAGE_MAX_BYTES = 9 * 1024 * 1024;
+export { UNTERLAGE_MAX_BYTES } from "./unterlagenGrenzen";
 /** Längste Kante eines gespeicherten Bilds — größer als beim Mangelfoto, damit Schrift auf einem Aushang lesbar bleibt. */
 const KANTE = 2400;
 const MAX_PIXEL = 60_000_000;
@@ -23,7 +21,7 @@ const ID_MUSTER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 
 export type UnterlagenTyp = "pdf" | "bild";
 
-function wurzel(): string {
+export function wurzel(): string {
   return resolve(process.env.DATA_DIR ?? "./.data", "wartung", "unterlagen");
 }
 
@@ -36,21 +34,56 @@ export function istPdf(bytes: Uint8Array): boolean {
   return bytes.byteLength > 5 && Buffer.from(bytes.subarray(0, 5)).toString("latin1") === "%PDF-";
 }
 
-/** Was abgelegt wird, oder `null`: weder PDF noch lesbares Bild (oder zu groß). */
-export async function pruefeUnterlage(bytes: Uint8Array): Promise<{ typ: UnterlagenTyp; inhalt: Buffer } | null> {
-  if (bytes.byteLength === 0 || bytes.byteLength > UNTERLAGE_MAX_BYTES) return null;
-  if (istPdf(bytes)) return { typ: "pdf", inhalt: Buffer.from(bytes) };
+async function bildNeu(quelle: string | Uint8Array): Promise<Buffer | null> {
   const { default: sharp } = await import("sharp");
   try {
-    const inhalt = await sharp(bytes, { limitInputPixels: MAX_PIXEL, failOn: "error" })
+    return await sharp(quelle, { limitInputPixels: MAX_PIXEL, failOn: "error" })
       .rotate()
       .resize(KANTE, KANTE, { fit: "inside", withoutEnlargement: true })
       .flatten({ background: "#ffffff" })
       .jpeg({ quality: 85 })
       .toBuffer();
-    return { typ: "bild", inhalt };
   } catch {
     return null;
+  }
+}
+
+/** Was abgelegt wird, oder `null`: weder PDF noch lesbares Bild (oder zu groß). */
+export async function pruefeUnterlage(bytes: Uint8Array): Promise<{ typ: UnterlagenTyp; inhalt: Buffer } | null> {
+  if (bytes.byteLength === 0 || bytes.byteLength > UNTERLAGE_MAX_BYTES) return null;
+  if (istPdf(bytes)) return { typ: "pdf", inhalt: Buffer.from(bytes) };
+  const inhalt = await bildNeu(bytes);
+  return inhalt ? { typ: "bild", inhalt } : null;
+}
+
+/**
+ * Prüft die Datei unter `quelle` (ein fertiger Eingang, `_lib/eingang.ts`) und legt sie als Unterlage `id` ab,
+ * ohne sie ganz in den Speicher zu lesen: ein PDF wird nur umbenannt, ein Bild liest `sharp` von der Platte.
+ * Die Quelle ist danach immer weg, auch wenn sie abgelehnt wurde. `null`: weder PDF noch Bild, leer oder zu groß.
+ */
+export async function legeUnterlageAusDateiAb(id: string, quelle: string): Promise<{ typ: UnterlagenTyp; bytes: number } | null> {
+  try {
+    const groesse = (await stat(quelle)).size;
+    if (groesse === 0 || groesse > UNTERLAGE_MAX_BYTES) return null;
+    const kopf = Buffer.alloc(5);
+    const datei = await open(quelle, "r");
+    try {
+      await datei.read(kopf, 0, 5, 0);
+    } finally {
+      await datei.close();
+    }
+    if (kopf.toString("latin1") === "%PDF-") {
+      const ziel = unterlagePfad(id, "pdf");
+      await mkdir(wurzel(), { recursive: true });
+      await rename(quelle, ziel);
+      return { typ: "pdf", bytes: groesse };
+    }
+    const inhalt = await bildNeu(quelle);
+    if (!inhalt) return null;
+    await legeUnterlageAb(id, "bild", inhalt);
+    return { typ: "bild", bytes: inhalt.byteLength };
+  } finally {
+    await rm(quelle, { force: true });
   }
 }
 
@@ -66,6 +99,18 @@ export async function legeUnterlageAb(id: string, typ: UnterlagenTyp, inhalt: Bu
 export async function leseUnterlage(id: string, typ: UnterlagenTyp): Promise<Buffer | null> {
   try {
     return await readFile(unterlagePfad(id, typ));
+  } catch (fehler) {
+    if ((fehler as NodeJS.ErrnoException)?.code === "ENOENT") return null;
+    throw fehler;
+  }
+}
+
+/** Zum Ausliefern: die Datei als Strom, ohne sie ganz in den Speicher zu lesen; `null`, wenn sie fehlt. */
+export async function unterlageStrom(id: string, typ: UnterlagenTyp): Promise<{ strom: ReadableStream<Uint8Array>; bytes: number } | null> {
+  const pfad = unterlagePfad(id, typ);
+  try {
+    const { size } = await stat(pfad);
+    return { strom: Readable.toWeb(createReadStream(pfad)) as ReadableStream<Uint8Array>, bytes: size };
   } catch (fehler) {
     if ((fehler as NodeJS.ErrnoException)?.code === "ENOENT") return null;
     throw fehler;

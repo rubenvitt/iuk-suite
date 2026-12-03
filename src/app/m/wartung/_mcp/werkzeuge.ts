@@ -23,7 +23,7 @@ import { inhaltStand } from "../_lib/schreiben";
 import { ladeVonAdresse } from "../_lib/abruf";
 import { ladeAmGeraet, type AmGeraet } from "../_lib/telefon";
 import { unterwegsStand } from "../_lib/unterwegs";
-import { UNTERLAGE_MAX_BYTES } from "../_lib/unterlagen";
+import { MB, UNTERLAGE_BASE64_MAX_BYTES, UNTERLAGE_MAX_BYTES } from "../_lib/unterlagenGrenzen";
 import type { EintragDTO, Ergebnis, GeraetZeile, GruppeDTO, MangelDTO } from "../_lib/typen";
 import {
   anlassVermerkenVorgang, artLoeschenVorgang, artSpeichernVorgang, erledigtEintragenVorgang, geraetAendernVorgang, geraetAktivVorgang,
@@ -391,12 +391,12 @@ export const wartungMcp: McpModul = {
 
     server.registerTool("wartung_unterlage_hochladen", {
       title: "Unterlage an ein Gerät hängen",
-      description: `Hängt eine Anleitung, ein Datenblatt oder ein anderes Dokument (PDF oder Bild, höchstens ${UNTERLAGE_MAX_BYTES / 1024 / 1024} MB) an ein Gerät deiner Gruppe. Entweder adresse (öffentliche http(s)-Adresse, etwa das Handbuch beim Hersteller; die Suite lädt es selbst) oder inhalt_base64 angeben. Löschen und Sortieren gehen in der App.`,
+      description: `Hängt eine Anleitung, ein Datenblatt oder ein anderes Dokument (PDF oder Bild) an ein Gerät deiner Gruppe. Entweder adresse (öffentliche http(s)-Adresse, etwa das Handbuch beim Hersteller; die Suite lädt es selbst, bis ${UNTERLAGE_MAX_BYTES / MB} MB) oder inhalt_base64 (bis ${UNTERLAGE_BASE64_MAX_BYTES / MB} MB) angeben. Löschen und Sortieren gehen in der App.`,
       inputSchema: {
         geraet_id: geraetId,
         titel: z.string().max(KURZ_MAX).describe("Name, unter dem die Unterlage am Gerät steht, z. B. „Bedienungsanleitung“"),
         adresse: z.string().url().max(2000).optional().describe("Öffentliche Adresse der Datei"),
-        inhalt_base64: z.string().max(Math.ceil(UNTERLAGE_MAX_BYTES / 3) * 4 + 4).optional().describe("Die Datei als Base64"),
+        inhalt_base64: z.string().max(Math.ceil(UNTERLAGE_BASE64_MAX_BYTES / 3) * 4 + 4).optional().describe("Die Datei als Base64"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     }, ({ geraet_id, titel, adresse, inhalt_base64 }) => mit("verwalter", async (z) => {
@@ -407,7 +407,8 @@ export const wartungMcp: McpModul = {
       if (!verwaltetGruppe(z.rechte, gruppe)) return antwortFehler("Dieses Gerät gehört zu einer Gruppe, die du nicht verwaltest.");
       let bytes: Uint8Array;
       if (adresse !== undefined) {
-        const r = await ladeVonAdresse(adresse, { maxBytes: UNTERLAGE_MAX_BYTES });
+        // 90 s: Cloudflare wartet höchstens 100 s auf die Antwort an den Assistenten.
+        const r = await ladeVonAdresse(adresse, { maxBytes: UNTERLAGE_MAX_BYTES, zeitMs: 90_000 });
         if (!r.ok) return antwortFehler(r.fehler);
         bytes = r.bytes;
       } else {

@@ -3472,7 +3472,7 @@ describe("scripts/backup.sh — die Maengelfotos von `lagerbuch` und `wartung` (
     expect(lies("src/app/m/wartung/_lib/unterlagen.ts")).toContain(
       'resolve(process.env.DATA_DIR ?? "./.data", "wartung", "unterlagen")',
     );
-    const kopie = befehl(`rsync -a --exclude='*.tmp' "$DATA_DIR/wartung/unterlagen/" "$work/wartung/unterlagen/"`);
+    const kopie = befehl(`rsync -a --exclude='*.tmp' --exclude='eingang/' "$DATA_DIR/wartung/unterlagen/" "$work/wartung/unterlagen/"`);
     expect(kernZeilen[kopie - 1]).toContain('mkdir -p "$work/wartung"');
     expect(kernZeilen[kopie - 2]).toContain('[ -d "$DATA_DIR/wartung/unterlagen" ]');
     expect(befehl(".backup '")).toBeLessThan(kopie);
@@ -3481,8 +3481,8 @@ describe("scripts/backup.sh — die Maengelfotos von `lagerbuch` und `wartung` (
     expect(lies("src/app/m/wartung/(verwaltung)/geraete/[id]/unterlagen/route.ts")).toContain("unterlageHochladenVorgang(");
     const vorgang = lies("src/app/m/wartung/_lib/vorgaenge.ts");
     const rumpf = vorgang.slice(vorgang.indexOf("export const unterlageHochladenVorgang"));
-    expect(rumpf.indexOf("await legeUnterlageAb(")).toBeGreaterThanOrEqual(0);
-    expect(rumpf.indexOf("await legeUnterlageAb(")).toBeLessThan(rumpf.indexOf("unterlageAnlegen(getDb()"));
+    expect(rumpf.indexOf("await legeUnterlageAusDateiAb(")).toBeGreaterThanOrEqual(0);
+    expect(rumpf.indexOf("await legeUnterlageAusDateiAb(")).toBeLessThan(rumpf.indexOf("unterlageAnlegen(getDb()"));
   });
 
   it("bricht ab, wenn `unterlage` Zeilen hat, aber keine Unterlage kopiert wurde", () => {

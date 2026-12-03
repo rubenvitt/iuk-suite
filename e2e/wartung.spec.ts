@@ -149,6 +149,7 @@ test("Verwalter zuordnen, Gerät anlegen, prüfen, Mangel ohne Anmeldung melden 
  * IDA-300: Hinweise und Unterlagen am QR-Code. Der Admin trägt Hinweise ein und lädt ein PDF und ein Bild in die
  * Akte; jemand ohne Anmeldung sieht beides am Steckbrief (320 und 390 px ohne Querscrollen) und öffnet das PDF.
  * Hochladen bleibt ohne Anmeldung zu, eine Unterlage eines anderen Geräts gibt es unter dieser Adresse nicht.
+ * IDA-438: das PDF ist größer als die 10 MB, die `src/proxy.ts` von einem Körper puffert — es geht in Stücken hoch.
  */
 test("Hinweise und Unterlagen am QR-Code", async ({ page, browser }) => {
   test.setTimeout(120_000);
@@ -168,7 +169,11 @@ test("Hinweise und Unterlagen am QR-Code", async ({ page, browser }) => {
   await warteAufGestreamteInhalte(page);
   await expect(page.getByText("Abgasschlauch nie ins Zelt legen.")).toBeVisible();
 
-  const pdf = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
+  const pdf = Buffer.concat([
+    Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n"),
+    Buffer.alloc(12 * 1024 * 1024, "% Seite mit Fotos\n"),
+    Buffer.from("trailer<</Root 1 0 R>>\n%%EOF\n"),
+  ]);
   // 1×1 PNG.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
   for (const [titel, datei] of [
@@ -207,7 +212,9 @@ test("Hinweise und Unterlagen am QR-Code", async ({ page, browser }) => {
     expect(datei.status()).toBe(200);
     expect(datei.headers()["content-type"]).toBe("application/pdf");
     expect(datei.headers()["x-content-type-options"]).toBe("nosniff");
-    expect((await datei.body()).subarray(0, 5).toString()).toBe("%PDF-");
+    const inhalt = await datei.body();
+    expect(inhalt.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(inhalt.byteLength).toBe(pdf.byteLength);
     const bild = await gast.request.get(url((await liste.getByRole("link", { name: /Schaltbild/ }).getAttribute("href"))!));
     expect(bild.headers()["content-type"]).toBe("image/jpeg");
     expect(bild.headers()["content-security-policy"]).toContain("sandbox");
@@ -215,8 +222,10 @@ test("Hinweise und Unterlagen am QR-Code", async ({ page, browser }) => {
     const uid = href!.split("/").pop()!;
     expect((await gast.request.get(url(`/g/00000000-0000-4000-8000-000000000000/unterlagen/${uid}`))).status()).toBe(404);
     // Hochladen ohne Anmeldung.
-    const hoch = await gast.request.post(url(`/geraete/${id}/unterlagen`), { multipart: { titel: "x", datei: { name: "a.pdf", mimeType: "application/pdf", buffer: pdf } } });
+    const hoch = await gast.request.post(url(`/geraete/${id}/unterlagen/eingang`), { data: { groesse: 10 } });
     expect(hoch.status()).toBe(403);
+    const stueck = await gast.request.put(url(`/geraete/${id}/unterlagen/eingang/00000000-0000-4000-8000-000000000000?ab=0`), { data: Buffer.from("%PDF-") });
+    expect(stueck.status()).toBe(403);
     if (breite === 390) await gast.screenshot({ path: "test-results/wartung-steckbrief-390.png", fullPage: true });
     await gastKontext.close();
   }
