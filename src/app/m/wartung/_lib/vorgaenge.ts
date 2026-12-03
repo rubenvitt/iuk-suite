@@ -30,7 +30,9 @@ import {
   gruppeSpeichern, inhaltSpeichern, mangelBeheben, mangelMelden, neueId, pruefartLoeschen, pruefartSpeichern, pruefartVerschieben,
   pruefplanSpeichern, pruefungAbschliessen, schonGesendet, stundenEintragen, unterlageAnlegen,
 } from "./schreiben";
-import { entferneUnterlage, entferneUnterlagen, legeUnterlageAb, pruefeUnterlage, UNTERLAGE_MAX_BYTES } from "./unterlagen";
+import { entferneUnterlage, entferneUnterlagen, legeUnterlageAusDateiAb } from "./unterlagen";
+import { eingangAusBytes, schliesseEingang } from "./eingang";
+import { MB, UNTERLAGE_MAX_BYTES } from "./unterlagenGrenzen";
 import { mitFahrzeugbezug } from "./fahrzeugbezug";
 import type { Ergebnis } from "./typen";
 import { anzeigename, nutzerAus, verwaltetGruppe, type Rechte, type Viewer } from "./zugang";
@@ -225,7 +227,16 @@ export const mangelBehebenVorgang = (z: Akteur, id: unknown) => ausfuehren(z, ({
  * Eine Unterlage (PDF oder Bild) an ein Gerät der eigenen Gruppe hängen — für die Route der App und das
  * MCP-Werkzeug. Die Datei liegt erst, dann der Eintrag; scheitert der Eintrag, verschwindet die Datei wieder.
  */
-export const unterlageHochladenVorgang = (z: Akteur, geraetId: unknown, titel: unknown, bytes: Uint8Array) =>
+export const UNTERLAGE_ZU_GROSS = `Die Datei ist zu groß (höchstens ${UNTERLAGE_MAX_BYTES / MB} MB).`;
+const KEIN_PDF_ODER_BILD = "Bitte ein PDF oder ein Bild wählen.";
+const UNVOLLSTAENDIG = "Die Datei kam nicht vollständig an. Bitte noch einmal senden.";
+
+/**
+ * Hängt eine Unterlage an. Die Datei kommt entweder ganz (`Uint8Array`, MCP-Werkzeug) oder als fertiger Eingang
+ * aus der App (`{ eingang }`, in Stücken hochgeladen, `_lib/eingang.ts`); abgelegt wird beides von der Platte.
+ * Bei einem falschen Titel bleibt der Eingang liegen: die App schickt ihn mit dem korrigierten Titel noch einmal.
+ */
+export const unterlageHochladenVorgang = (z: Akteur, geraetId: unknown, titel: unknown, quelle: Uint8Array | { eingang: string }) =>
   ausfuehren(z, async ({ viewer, rechte }): Promise<Ergebnis> => {
     pruefeId(geraetId);
     eigenesGeraet(rechte, geraetId);
@@ -234,18 +245,22 @@ export const unterlageHochladenVorgang = (z: Akteur, geraetId: unknown, titel: u
       const text = t.error.issues[0]?.message ?? "Bitte die Unterlage benennen.";
       return { ok: false, fehler: text, feldFehler: { titel: text } };
     }
-    if (bytes.byteLength > UNTERLAGE_MAX_BYTES) {
-      const text = `Die Datei ist zu groß (höchstens ${UNTERLAGE_MAX_BYTES / 1024 / 1024} MB).`;
-      return { ok: false, fehler: text, feldFehler: { datei: text } };
+    let pfad: string | null;
+    if (quelle instanceof Uint8Array) {
+      if (quelle.byteLength > UNTERLAGE_MAX_BYTES) return { ok: false, fehler: UNTERLAGE_ZU_GROSS, feldFehler: { datei: UNTERLAGE_ZU_GROSS } };
+      if (quelle.byteLength === 0) return { ok: false, fehler: KEIN_PDF_ODER_BILD, feldFehler: { datei: KEIN_PDF_ODER_BILD } };
+      pfad = await eingangAusBytes(quelle);
+    } else {
+      pfad = await schliesseEingang(quelle.eingang, { geraetId, sub: nutzerAus(viewer) ?? "" });
+      if (!pfad) return { ok: false, fehler: UNVOLLSTAENDIG, feldFehler: { datei: UNVOLLSTAENDIG } };
     }
-    const geprueft = await pruefeUnterlage(bytes);
-    if (!geprueft) return { ok: false, fehler: "Bitte ein PDF oder ein Bild wählen.", feldFehler: { datei: "Bitte ein PDF oder ein Bild wählen." } };
     const id = neueId();
-    await legeUnterlageAb(id, geprueft.typ, geprueft.inhalt);
+    const abgelegt = await legeUnterlageAusDateiAb(id, pfad);
+    if (!abgelegt) return { ok: false, fehler: KEIN_PDF_ODER_BILD, feldFehler: { datei: KEIN_PDF_ODER_BILD } };
     try {
-      unterlageAnlegen(getDb(), geraetId, { id, titel: t.data, typ: geprueft.typ, bytes: geprueft.inhalt.byteLength }, kontext(viewer));
+      unterlageAnlegen(getDb(), geraetId, { id, titel: t.data, typ: abgelegt.typ, bytes: abgelegt.bytes }, kontext(viewer));
     } catch (e) {
-      await entferneUnterlage(id, geprueft.typ);
+      await entferneUnterlage(id, abgelegt.typ);
       throw e;
     }
     return { ok: true, id };

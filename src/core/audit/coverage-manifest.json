@@ -1511,6 +1511,18 @@
   "src/app/m/wartung/_actions/verwaltung.ts#unterlageLoeschenAction": { "kind": "context", "via": "schreibe" },
   "src/app/m/wartung/_actions/verwaltung.ts#unterlageVerschiebenAction": { "kind": "context", "via": "schreibe" },
   "src/app/m/wartung/(verwaltung)/geraete/[id]/unterlagen/route.ts#POST": { "kind": "context", "via": "POST" },
+  "src/app/m/wartung/(verwaltung)/geraete/[id]/unterlagen/eingang/route.ts#POST": {
+    "kind": "excluded",
+    "reason": "Starts a chunked upload of a device manual: creates an empty part file for the signed-in manager, writes no database row; the attachment is audited when it is completed."
+  },
+  "src/app/m/wartung/(verwaltung)/geraete/[id]/unterlagen/eingang/[eingang]/route.ts#PUT": {
+    "kind": "excluded",
+    "reason": "Appends one chunk of a device manual to the manager's own part file; writes no database row, the attachment is audited when it is completed."
+  },
+  "src/app/m/wartung/(verwaltung)/geraete/[id]/unterlagen/eingang/[eingang]/route.ts#DELETE": {
+    "kind": "excluded",
+    "reason": "Discards the manager's own unfinished part file after a cancelled upload; nothing was attached, no database row changes."
+  },
   "src/app/m/wartung/(geraet)/g/[id]/unterlagen/[uid]/route.ts#GET": {
     "kind": "excluded",
     "reason": "Opening a device manual or quick guide behind the device's QR code; reads files the managers attached, writes nothing."

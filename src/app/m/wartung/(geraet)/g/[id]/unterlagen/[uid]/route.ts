@@ -10,7 +10,7 @@ import { getDb } from "../../../../../_db/client";
 import { ladeUnterlage } from "../../../../../_lib/daten";
 import { idSchema } from "../../../../../_lib/eingabe";
 import { hostAbweisung } from "../../../../../_lib/host";
-import { anzeigeKopf, leseUnterlage } from "../../../../../_lib/unterlagen";
+import { anzeigeKopf, unterlageStrom } from "../../../../../_lib/unterlagen";
 import { besucher, verwaltetGruppe } from "../../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
@@ -25,13 +25,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const u = ladeUnterlage(getDb(), uid);
   if (!u || u.geraetId !== id) return NICHTS();
   if (!u.aktiv && !verwaltetGruppe((await besucher()).rechte, u.gruppeId)) return NICHTS();
-  const bytes = await leseUnterlage(u.id, u.typ);
-  if (!bytes) return NICHTS();
-  return new Response(new Uint8Array(bytes), {
+  // Als Strom: ein Handbuch hat bis zu 200 MB (IDA-438) und soll nicht ganz im Speicher liegen.
+  const datei = await unterlageStrom(u.id, u.typ);
+  if (!datei) return NICHTS();
+  return new Response(datei.strom, {
     headers: {
       "content-type": u.typ === "pdf" ? "application/pdf" : "image/jpeg",
       "content-disposition": anzeigeKopf(u.titel, u.typ),
-      "content-length": String(bytes.byteLength),
+      "content-length": String(datei.bytes),
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
       "content-security-policy": u.typ === "pdf" ? "default-src 'none'; object-src 'self'; frame-ancestors 'self'" : "default-src 'none'; sandbox",

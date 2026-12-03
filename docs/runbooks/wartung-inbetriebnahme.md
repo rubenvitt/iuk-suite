@@ -55,6 +55,8 @@ Unterlagen am Gerät (IDA-300) unter `DATA_DIR/wartung/unterlagen/`; `scripts/ba
 
 ## 4. Was hier bewusst fehlt
 
-- **Unterlagen** über 9 MB: Hochgeladen wird in einem Stück, der Proxy puffert höchstens 10 MB (IDA-300).
+- **Unterlagen** über 200 MB. Bis dahin lädt die App in Stücken von 4 MiB hoch (IDA-438): so greifen weder der
+  10-MB-Puffer des Proxys noch die 100-MB-Grenze von Cloudflare noch Traefiks `readTimeout` (60 s). Halbe
+  Uploads liegen unter `DATA_DIR/wartung/unterlagen/eingang/`, verfallen nach 24 Stunden und fehlen im Backup.
 - **Materialkisten** mit Inhaltsliste folgen in IDA-335.
 - Ein Foto je Mangel; mehrere Fotos gibt es bewusst nicht.

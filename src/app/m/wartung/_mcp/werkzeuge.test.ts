@@ -327,7 +327,7 @@ describe("Unterlagen über den MCP-Server", () => {
     expect(r.isError).toBeFalsy();
     const zeilen = t.db.select().from(unterlage).all();
     expect(zeilen.map((u) => [u.geraetId, u.titel, u.typ, u.angelegtVon])).toEqual([[stromerzeuger, "Bedienungsanleitung", "pdf", "Verwalter Technik"]]);
-    expect((await readdir(join(dir, "wartung", "unterlagen"))).length).toBe(1);
+    expect((await readdir(join(dir, "wartung", "unterlagen"), { withFileTypes: true })).filter((e) => e.isFile()).length).toBe(1);
   });
 
   it("nur für die eigene Gruppe, nur PDF oder Bild, genau eine Quelle, keine Adresse im eigenen Netz", async () => {

@@ -183,10 +183,10 @@ if [ -d "$DATA_DIR/wartung/maengel" ]; then
   mkdir -p "$work/wartung"
   rsync -a --exclude='*.tmp' "$DATA_DIR/wartung/maengel/" "$work/wartung/maengel/"
 fi
-# Die Unterlagen am Geraet (IDA-300, `wartung/_lib/unterlagen.ts`): dasselbe Muster, Datei vor Zeile.
+# Die Unterlagen am Geraet (IDA-300, `wartung/_lib/unterlagen.ts`): dasselbe Muster, Datei vor Zeile; halbe Uploads (`eingang/`, IDA-438) nicht.
 if [ -d "$DATA_DIR/wartung/unterlagen" ]; then
   mkdir -p "$work/wartung"
-  rsync -a --exclude='*.tmp' "$DATA_DIR/wartung/unterlagen/" "$work/wartung/unterlagen/"
+  rsync -a --exclude='*.tmp' --exclude='eingang/' "$DATA_DIR/wartung/unterlagen/" "$work/wartung/unterlagen/"
 fi
 
 # Der stille Fall: vollstaendige Zeilen in der DB, aber kein einziger Blob kopiert
