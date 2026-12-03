@@ -9,7 +9,7 @@ import { MODULES, einstiegFuerHost, moduleForHost } from "@/core/registry";
  *
  * Der Titel einer Seite ist „<Seite> · <App>“: das Root-Layout setzt die Vorlage `%s · <App>`, jede Seite nur
  * ihren kurzen Namen (`export const metadata = { title: "Artikel" }`). Ohne eigenen Titel steht dort nur die
- * App. Die App folgt dem HOST, wie das Favicon: jedes Modul hat seinen eigenen, das Portal ist „IDA“, ein
+ * App. Die App folgt dem HOST, wie das Favicon: jedes Modul hat seinen eigenen, das Portal ist „Einsatzbereit“, ein
  * Einstiegshost (`EINSTIEGSHOSTS`) trägt seinen eigenen Namen.
  *
  * Seiten mit Daten im Pfad (Gerät, Plan, Token) tragen einen festen Namen, nie den Datensatz: ein
@@ -21,8 +21,8 @@ import { MODULES, einstiegFuerHost, moduleForHost } from "@/core/registry";
  * `bild.tsx`). `/favicon/` steht in der Durchlassliste von `core/routing.ts` und gilt auf jedem Host.
  */
 
-export const SUITE_NAME = "IDA";
-export const SUITE_BESCHREIBUNG = "Interne Dienste und Anwendungen";
+export const SUITE_NAME = "Einsatzbereit";
+export const SUITE_BESCHREIBUNG = "Werkzeuge der Bereitschaft";
 
 /** Titel des Einstiegshosts je Modul und Pfadraum (`EINSTIEGSHOSTS` in `core/registry.ts`). */
 const EINSTIEGSTITEL: Readonly<Record<string, { name: string; titel: string }>> = {

@@ -4,7 +4,7 @@ import { zeitFormat } from "@/core/zeit";
  * DER NAME EINES DRUCKSTÜCKS — als Dateiname und als Dokumenttitel.
  *
  * Der Browser nimmt beim „Als PDF speichern“ den `document.title` als Dateinamen; ohne eigenen Titel hieß jedes
- * Blatt der Suite „IDA“ (Wurzel-Layout). Eine erzeugte PDF trägt denselben Text im Feld Titel der Metadaten,
+ * Blatt der Suite „Einsatzbereit“ (Wurzel-Layout). Eine erzeugte PDF trägt denselben Text im Feld Titel der Metadaten,
  * den PDF-Betrachter als Fenstertitel und manche Telefone beim Teilen als Dateinamen zeigen.
  *
  * Teile werden mit „ – “ verbunden, leere fallen weg; Zeichen, die ein Dateisystem nicht nimmt, werden zu

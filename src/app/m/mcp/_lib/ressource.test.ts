@@ -15,7 +15,7 @@ describe("Der MCP-Server als OAuth-Ressource", () => {
       authorization_servers: ["https://mcp.localtest.me"],
       scopes_supported: ["openid", "profile", "email", "groups"],
       bearer_methods_supported: ["header"],
-      resource_name: "IUK-Suite",
+      resource_name: "Einsatzbereit",
     });
   });
 

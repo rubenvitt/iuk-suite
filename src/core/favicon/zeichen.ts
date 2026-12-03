@@ -73,7 +73,7 @@ function modulZeichen(titel: string, gegenstand: string): Form {
  * Quadrat um die Vorlage (323 × 820 px), waagerecht mittig.
  */
 const IDA: Form = {
-  titel: "IDA",
+  titel: "Einsatzbereit",
   viewBox: "294.5 217 820 820",
   inhalt:
     `<rect class="t" x="553" y="552" width="130" height="480" rx="40"/>` +

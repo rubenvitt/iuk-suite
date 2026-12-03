@@ -145,7 +145,7 @@
   animation: einblenden 0.5s ease-out 0.1s both;
 }
 
-/* „IDA" steht auf der Unterkante des Stamms, nicht mittig daneben. */
+/* „Einsatzbereit" steht auf der Unterkante des Stamms, nicht mittig daneben. */
 .marke {
   display: flex;
   align-items: flex-end;
@@ -153,16 +153,17 @@
   gap: 4px;
   margin-bottom: 40px;
   font-family: var(--font-display);
-  font-size: 44px;
+  font-size: clamp(26px, 8vw, 36px);
   font-weight: 700;
   line-height: 0.74;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   color: var(--an-tinte);
 }
 
 /* Das Zeichen ist hochkant (323 × 820); die Höhe bestimmt, die Breite folgt. */
 .markeZeichen {
   display: block;
+  flex: none;
   width: auto;
   height: 68px;
 }
@@ -173,7 +174,8 @@
  * im Dokument steht, ist nicht zugesagt (Falle 5).
  */
 .marke .figur {
-  inline-size: 128px;
+  flex: 0 1 128px;
+  min-inline-size: 0;
   margin-inline-start: auto;
   margin-block-end: -12px;
 }

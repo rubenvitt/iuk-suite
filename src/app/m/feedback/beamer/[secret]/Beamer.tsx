@@ -318,7 +318,7 @@ export function Beamer({ anfang, beitrittAdresse }: { anfang: BeamerSicht; beitr
 function Kopf({ links, rechts }: { links: string; rechts?: ReactNode }) {
   return (
     <header className={s.kopf}>
-      <span className={s.wortzeichen}>IDA</span>
+      <span className={s.wortzeichen}>Einsatzbereit</span>
       <span className={s.kopfLinks}>{links}</span>
       {rechts !== undefined && <span className={s.rechts}>{rechts}</span>}
     </header>

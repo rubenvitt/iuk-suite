@@ -113,7 +113,7 @@ export function LoginForm({
       >
         <div className={styles.bildFlaeche} aria-hidden />
         <div className={styles.bildInhalt}>
-          <p className={styles.bildTitel}>Interne Dienste und Anwendungen</p>
+          <p className={styles.bildTitel}>Werkzeuge der Bereitschaft</p>
         </div>
       </section>
 
@@ -121,7 +121,7 @@ export function LoginForm({
         <div className={styles.inhalt}>
           <div className={styles.marke}>
             <IdaLogo className={styles.markeZeichen} />
-            <span>IDA</span>
+            <span>Einsatzbereit</span>
             {/* Haarlinien-Figur der Anmeldung (IDA-347, Etappe 3): eine Antenne, die dem Zeiger folgt. */}
             <RuheFigur figur="anmeldung" className={styles.figur} />
           </div>

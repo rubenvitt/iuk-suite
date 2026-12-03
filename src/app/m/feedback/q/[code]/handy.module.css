@@ -56,7 +56,7 @@
 .wortzeichen {
   color: var(--qz-wortzeichen);
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.04em;
 }
 .kopfTitel {
   min-width: 0;
