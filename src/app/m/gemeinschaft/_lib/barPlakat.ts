@@ -6,7 +6,7 @@
  * weiterschicken und kommt beim Copyshop so an, wie sie gemeint ist.
  *
  * Die Optik folgt der öffentlichen Ansicht (`_ui/offen/gemeinschaft-offen.css`): Fahne in Suite-Rot, Kicker
- * „Gemeinschaft · Bar“ mit Wortzeichen „IDA“, Titel in Graphit-Tinte, warmer Grund. Rot bleibt Marke (Fahne,
+ * „Gemeinschaft · Bar“ mit Wortzeichen „Einsatzbereit“, Titel in Graphit-Tinte, warmer Grund. Rot bleibt Marke (Fahne,
  * Wortzeichen) und wird nie Fläche (Falle 3). Der Code selbst ist schwarz auf Weiß mit Ruhezone — warmer Grund
  * nur außen herum, sonst sinkt der Kontrast für billige Kameras.
  *
@@ -102,8 +102,8 @@ export async function barPlakatPdf(url: string, erstellt: Date = new Date()): Pr
   const doc = await PDFDocument.create();
   doc.setTitle("Bar mieten");
   doc.setSubject(plakatAdresse(url));
-  doc.setCreator("IDA · Gemeinschaft");
-  doc.setProducer("IDA");
+  doc.setCreator("Einsatzbereit · Gemeinschaft");
+  doc.setProducer("Einsatzbereit");
   doc.setCreationDate(erstellt);
   doc.setModificationDate(erstellt);
   const normal = await doc.embedFont(StandardFonts.Helvetica);
@@ -117,8 +117,8 @@ export async function barPlakatPdf(url: string, erstellt: Date = new Date()): Pr
   // Kicker links, Wortzeichen rechts.
   y -= 2.5 * MM + 9 * MM;
   schreibeGesperrt(seite, "GEMEINSCHAFT · BAR", RAND, y, fett, 11, FARBE.gedaempft, 1.6);
-  const ida = breiteGesperrt("IDA", fett, 12, 1.2);
-  schreibeGesperrt(seite, "IDA", RAND + SATZ - ida, y, fett, 12, FARBE.rot, 1.2);
+  const marke = breiteGesperrt("Einsatzbereit", fett, 12, 0.5);
+  schreibeGesperrt(seite, "Einsatzbereit", RAND + SATZ - marke, y, fett, 12, FARBE.rot, 0.5);
 
   // Titel und Zeile darunter.
   y -= 30 * MM;

@@ -37,7 +37,7 @@ export function geschuetzteRessource(kopf: Headers) {
     authorization_servers: [herkunft(kopf)],
     scopes_supported: [...MCP_SCOPES],
     bearer_methods_supported: ["header"],
-    resource_name: "IUK-Suite",
+    resource_name: "Einsatzbereit",
   };
 }
 

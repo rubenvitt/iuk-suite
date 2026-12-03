@@ -72,7 +72,7 @@ export default async function Aushang({
       <footer className="fb-aushang-fuss">
         <span>Der Code gilt für alle Dienstabende.</span>
         {/* Träger 2 von zwei für Suite-Rot: das Wortzeichen. */}
-        <span className="fb-aushang-wortzeichen">IDA</span>
+        <span className="fb-aushang-wortzeichen">Einsatzbereit</span>
       </footer>
       <DruckTitel titel={druckTitel(["Aushang Feedback", group.name])} />
       <Drucken />

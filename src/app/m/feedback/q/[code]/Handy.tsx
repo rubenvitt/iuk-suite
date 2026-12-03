@@ -455,7 +455,7 @@ function Rahmen({
     <div className={`${z.zeichen} ${s.seite}`}>
       <div className={s.handy}>
         <header className={s.kopf}>
-          <span className={s.wortzeichen}>IDA</span>
+          <span className={s.wortzeichen}>Einsatzbereit</span>
           <span className={s.kopfTitel}>{kopf}</span>
           {rechts}
         </header>

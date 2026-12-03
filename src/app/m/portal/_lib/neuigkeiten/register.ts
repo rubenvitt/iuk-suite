@@ -194,6 +194,7 @@ import codeAufDerHandlagerkarte from "@/app/m/portal/_lib/neuigkeiten/notizen/la
 import neuerNameSammelhaus from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-08-16-neuer-name-sammelhaus";
 import lesbaresRotImDunkelmodus from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-08-28-lesbares-rot-im-dunkelmodus";
 import neuerNameIda from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-09-04-neuer-name-ida";
+import neuerNameEinsatzbereit from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-12-03-neuer-name-einsatzbereit";
 import tabellenSortierenFiltern from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-09-14-tabellen-sortieren-filtern";
 import vonAllenGeraetenAbmelden from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-08-14-von-allen-geraeten-abmelden";
 import alteQrCodesGeltenWeiter from "@/app/m/portal/_lib/neuigkeiten/notizen/radio/2026-08-28-alte-qr-codes-gelten-weiter";
@@ -382,6 +383,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   vonAllenGeraetenAbmelden,
   lesbaresRotImDunkelmodus,
   neuerNameIda,
+  neuerNameEinsatzbereit,
   ereignisseNachvollziehen,
   zeichenVoruebergehendPausiert,
   versionsnummerImProfil,

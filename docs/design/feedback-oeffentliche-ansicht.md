@@ -20,19 +20,19 @@ kein Gerät, keine Uhrzeit." Das dreisätzige Siegel (vormals Fassung A) ist ent
 beiden Code-Änderungen aus Abschnitt 3.9 sind umgesetzt und bleiben **verbindlich**, auch für den Teil,
 den der kurze Satz nicht mehr behauptet.
 
-**Wortzeichen (umbenannt 16.08.2026 · erneut umbenannt 04.09.2026):** Das Wortzeichen lautet
-**„IDA"** (Auflösung „Interne Dienste und Anwendungen"). Vom 16.08. bis 03.09.2026 stand dort
-**„Sammelhaus"**, davor **„I&K"** — beide älteren Schreibweisen finden sich noch in den datierten
+**Wortzeichen (umbenannt 16.08.2026 · 04.09.2026 · 03.12.2026):** Das Wortzeichen lautet
+**„Einsatzbereit"** (Unterzeile „Werkzeuge der Bereitschaft"). Vom 04.09. bis 02.12.2026 stand dort
+**„IDA"**, vom 16.08. bis 03.09.2026 **„Sammelhaus"**, davor **„I&K"** — die älteren Schreibweisen finden sich noch in den datierten
 Berichten und Plänen unter `docs/superpowers/`, die als Protokoll ihres Tages unverändert bleiben.
 Alles in DIESEM Dokument meint das heutige Wortzeichen. **„I&K" ist damit nicht überall falsch:**
 umbenannt wurde die Plattform, nicht der Fachdienst, der sie betreibt — wo der Fachdienst gemeint
 ist, bleibt „I&K" stehen. Die Regel darüber ist von beiden Umbenennungen unberührt: es bleibt
 Träger 2 von genau zwei Stellen mit Suite-Rot, 13px in Gewicht 700, Text und niemals Fläche.
 
-**Sperrung des Wortzeichens: `letter-spacing .10em` (seit 04.09.2026, vorher .04em).** Die Zahl
-steht hier, weil sie sich mit dem Namen geändert hat und die Spec sie vorher nicht festhielt: „IDA"
-ist ein dreibuchstabiges Versalwort und liest sich bei .04em als zusammengedrängte Abkürzung, nicht
-als Marke — drei Versalien brauchen mehr Luft als ein neunbuchstabiges Wort in Gemischtschreibung.
+**Sperrung des Wortzeichens: `letter-spacing .04em` (seit 03.12.2026; für „IDA" .10em).** Die Zahl
+steht hier, weil sie sich mit dem Namen ändert: „IDA" war ein dreibuchstabiges Versalwort und las
+sich bei .04em als zusammengedrängte Abkürzung. „Einsatzbereit" ist wie „Sammelhaus" ein Wort in
+Gemischtschreibung und braucht die Luft nicht.
 Gilt für die Wortzeichen am Bildschirm (`zettel.module.css` und `files-public.css`); das Wortzeichen
 der Aushang-Druckansicht steht in `docs/design/feedback-admin.md`, §3.5.
 

@@ -20,7 +20,7 @@
    Zeile einfach leer. */
 .kp-token-blatt { width: 100%; max-width: 1600px; margin-inline: auto; padding: 16px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 12px; min-height: 0; box-sizing: border-box; }
 .kp-token-kicker { margin: 0; font-size: 11px; letter-spacing: .08em; color: var(--kp-token-leise); display: flex; justify-content: space-between; }
-.kp-token-wortzeichen { color: #c8000f; font-weight: 700; font-size: 13px; letter-spacing: .10em; }
+.kp-token-wortzeichen { color: #c8000f; font-weight: 700; font-size: 13px; letter-spacing: .04em; }
 /* Zwei Spalten: links ein eigener Block (Titel, Angaben, Stand, Vermerk), rechts der Briefkopf; die Aktionen darunter
    über die ganze Breite (Kritik: ohne eigenen Block legte die automatische Platzierung Zeilen in die schmale Spalte). */
 .kp-token-kopf { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; line-height: normal; }

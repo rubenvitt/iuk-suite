@@ -3,12 +3,12 @@ import { MODULES } from "@/core/registry";
 import { MARKEN, basisFuer, markeFuerHost, metadatenFuerHost, vorschauBildUrl } from "./index";
 
 describe("Seitentitel und Linkvorschau je Host", () => {
-  it("nennt auf einem Modul-Host das Modul, sonst IDA", () => {
+  it("nennt auf einem Modul-Host das Modul, sonst Einsatzbereit", () => {
     expect(markeFuerHost("lagerbuch.localtest.me:3000").titel).toBe("Lagerbuch");
     expect(markeFuerHost("wartung.localtest.me").titel).toBe("Gerätewartung");
-    expect(markeFuerHost("portal.localtest.me").titel).toBe("IDA");
-    expect(markeFuerHost("").titel).toBe("IDA");
-    expect(markeFuerHost("unbekannt.example").titel).toBe("IDA");
+    expect(markeFuerHost("portal.localtest.me").titel).toBe("Einsatzbereit");
+    expect(markeFuerHost("").titel).toBe("Einsatzbereit");
+    expect(markeFuerHost("unbekannt.example").titel).toBe("Einsatzbereit");
   });
 
   it("gibt dem Einstiegshost von „Ehrlich gesagt“ seinen eigenen Namen", () => {
@@ -25,7 +25,7 @@ describe("Seitentitel und Linkvorschau je Host", () => {
     const m = metadatenFuerHost("radio.localtest.me:3000");
     expect(m.title).toEqual({ default: "Funkgeräte", template: "%s · Funkgeräte" });
     expect(m.metadataBase?.toString()).toBe("http://radio.localtest.me:3000/");
-    expect(m.openGraph).toMatchObject({ siteName: "Funkgeräte · IDA", locale: "de_DE", type: "website" });
+    expect(m.openGraph).toMatchObject({ siteName: "Funkgeräte · Einsatzbereit", locale: "de_DE", type: "website" });
     expect(m.twitter).toMatchObject({ card: "summary_large_image" });
     const bild = (m.openGraph?.images as { url: string }[])[0];
     expect(bild.url).toMatch(/^\/favicon\/vorschau-radio\.png\?v=[a-z0-9]+$/);

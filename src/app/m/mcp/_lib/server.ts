@@ -16,7 +16,7 @@ export const MCP_ANWEISUNGEN =
 
 export function bauServer(person: McpPerson, module: readonly McpModul[] = MCP_MODULE): McpServer {
   const server = new McpServer(
-    { name: "iuk-suite", title: "IUK-Suite", version: "1.0.0" },
+    { name: "iuk-suite", title: "Einsatzbereit", version: "1.0.0" },
     { instructions: MCP_ANWEISUNGEN, capabilities: { tools: {} } },
   );
   for (const m of module) m.registriere(server, person);

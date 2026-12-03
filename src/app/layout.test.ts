@@ -85,8 +85,8 @@ describe("Root-Layout — Favicon nach Host", () => {
   it("trägt Titelvorlage und Beschreibung des Hosts", async () => {
     kopf.host = "";
     const m = await generateMetadata();
-    expect(m.title).toEqual({ default: "IDA", template: "%s · IDA" });
-    expect(m.description).toBe("Interne Dienste und Anwendungen");
+    expect(m.title).toEqual({ default: "Einsatzbereit", template: "%s · Einsatzbereit" });
+    expect(m.description).toBe("Werkzeuge der Bereitschaft");
     kopf.host = "lagerbuch.localtest.me:3000";
     expect((await generateMetadata()).title).toEqual({ default: "Lagerbuch", template: "%s · Lagerbuch" });
   });

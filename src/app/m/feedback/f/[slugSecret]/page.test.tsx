@@ -825,7 +825,7 @@ describe("Gemeinsame Huelle aller Zustaende", () => {
       expect(markup.match(new RegExp(`class="[^"]*${s.fahne}[^"]*"`, "g"))?.length).toBe(1);
       expect(markup.match(new RegExp(s.wortzeichen, "g"))?.length).toBe(1);
       expect(text(markup)).toContain("Rückmeldung zum Dienstabend");
-      expect(text(markup)).toContain("IDA");
+      expect(text(markup)).toContain("Einsatzbereit");
     }
   });
 

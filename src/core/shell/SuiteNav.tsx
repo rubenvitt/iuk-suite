@@ -464,7 +464,7 @@ export function SuiteNav({
           open={offen}
           onClose={() => setOffen(false)}
           placement="left"
-          title="IDA"
+          title="Einsatzbereit"
           forceRender
           /*
             ⚠️ DIESE ZEILE HAENGT AN `forceRender` DARUEBER, UND OHNE SIE KOSTET
