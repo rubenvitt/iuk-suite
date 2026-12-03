@@ -177,6 +177,7 @@ import lagerbuchUebersichtUndSpringen from "@/app/m/portal/_lib/neuigkeiten/noti
 import lagerbuchGeraeteEinzelnUndSelbsttest from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-11-23-geraete-einzeln-und-selbsttest";
 import lagerbuchNachfuellenJeZeile from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-11-29-nachfuellen-je-zeile";
 import lagerbuchPlombenUmbenennenLoeschen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-11-30-plomben-umbenennen-loeschen";
+import lagerbuchZaehlstandEineLeiste from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-03-zaehlstand-eine-leiste";
 import lagerbuchKurzcheckAllePlomben from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-02-kurzcheck-alle-plomben";
 import lagerbuchBzGeraeteImCheck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-02-bz-geraete-im-check";
 import lagerbuchVerfallJeFach from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-11-23-verfall-je-fach";
@@ -363,6 +364,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchSauerstoffAmFahrzeug,
   lagerbuchNachfuellenJeZeile,
   lagerbuchPlombenUmbenennenLoeschen,
+  lagerbuchZaehlstandEineLeiste,
   lagerbuchKurzcheckAllePlomben,
   lagerbuchBzGeraeteImCheck,
   lagerbuchZaehlen,

@@ -660,20 +660,21 @@ test.describe("§12.1 Punkt 1 — der gemeldete Verfall ueberlebt bis in die Dat
      * scheitert, sondern in sein Zeitbudget laeuft und sich als etwas anderes
      * meldet (Falle 10, zweite Testregel).
      *
-     * ⚠️ `toBeDisabled()` LIEST AUCH `aria-disabled`: der Zaehlschritt sperrt
-     * seit IDA-233 so (sein Tipp fuehrt zur offenen Zeile statt ins Leere).
+     * Seit 2026-12-03 steht „Weiter" erst da, wenn alles gezaehlt ist; bis dahin
+     * steht an seiner Stelle der Zaehlstand mit „Weiterzählen".
      */
-    const weiter = page.getByRole("button", { name: "Weiter" });
-    await expect(weiter, "unberuehrte Positionen muessen „Weiter\" sperren").toBeDisabled();
+    const weiter = page.getByRole("button", { name: "Weiter", exact: true });
+    await expect(page.getByRole("button", { name: "Weiterzählen" })).toBeVisible();
+    await expect(weiter, "unberuehrte Positionen muessen „Weiter\" sperren").toHaveCount(0);
     const menge = page.getByRole("textbox", { name: /^E2E Check Kompressen/ });
     await menge.click();
-    await expect(weiter, "ein Tipp ins Feld ist noch keine Zaehlung").toBeDisabled();
+    await expect(weiter, "ein Tipp ins Feld ist noch keine Zaehlung").toHaveCount(0);
     await page.keyboard.type("3");
     await expect(menge).toHaveValue("3");
     await expect(weiter).toBeEnabled();
 
     await weiter.click(); // Zaehlen → Nachfuellen
-    await page.getByRole("button", { name: "Weiter" }).click(); // Nachfuellen → Sauerstoff
+    await page.getByRole("button", { name: "Weiter", exact: true }).click(); // Nachfuellen → Sauerstoff
     /*
      * IDA-377: der Druck startet LEER, „Abschließen" ist bis zur Ablesung gesperrt — der
      * Nennfuelldruck war eine Vorbelegung, die eine nie abgelesene Flasche als voll buchte.
@@ -1054,7 +1055,7 @@ test.describe("DRK-399 — „Ändern“ und die Geraeteknoepfe gehoeren derselb
      * Schleife, weil ein Klick vor der Hydrierung verpufft; „−“ auf einer
      * gezaehlten 0 bleibt 0, die Wiederholung ist also folgenlos.
      */
-    const weiter = page.getByRole("button", { name: "Weiter" });
+    const weiter = page.getByRole("button", { name: "Weiter", exact: true });
     await expect(async () => {
       await page.getByRole("button", { name: /^E2E Geräte Pflaster.*verringern$/ }).click();
       await expect(weiter).toBeEnabled({ timeout: 1_000 });
@@ -1154,4 +1155,46 @@ test.describe("IDA-222 — Kurzcheck oder Vollcheck", () => {
     await expect(page.locator("[data-rolle='zaehlliste']")).toBeVisible();
     await expect(page.locator("[data-rolle='stichprobe-grund']").first()).toBeVisible();
   });
+});
+
+test.describe("Zaehlschritt — EINE Leiste statt zwei (2026-12-03)", () => {
+  /*
+   * Im Praxistest standen am Listenende „0 von 1 gezählt" mit „Nächste offene" und darunter
+   * „Noch 1 von 1 zu zählen" mit grauem „Weiter". Jetzt steht je Zustand genau eine Leiste da,
+   * und sie laeuft am Telefon nicht seitlich ueber. Jsdom sieht weder Breite noch Umbruch.
+   */
+  for (const breite of [320, 390]) {
+    test(`bei ${breite}px: offen nur der Stand, gezaehlt nur „Weiter", kein Ueberlauf`, async ({ page }, info) => {
+      await page.setViewportSize({ width: breite, height: 760 });
+      await page.goto(lagerbuchUrl(`/t/${E2E_TOKEN_HELFER}`));
+      await page.goto(lagerbuchUrl("/helfer/check"));
+      await page.getByRole("link", { name: new RegExp(`^${E2E_FAHRZEUG_ANDERES_NAME}`) }).click();
+      await page.waitForURL(/\/helfer\/check\?fz=/);
+      await vollcheckWaehlen(page);
+
+      const stand = page.locator("[data-rolle='zaehl-stand']");
+      const leiste = page.locator("[data-rolle='abschlussleiste']");
+      const ueberlauf = () => page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("[data-rolle='zaehl-stand'], [data-rolle='abschlussleiste'], html")]
+          .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.dataset.rolle ?? e.tagName));
+
+      await expect(stand).toContainText(/Noch \d+ von \d+ zu zählen/);
+      await expect(stand.getByRole("button", { name: "Weiterzählen" })).toBeVisible();
+      await expect(leiste).toHaveCount(0);
+      expect(await ueberlauf()).toEqual([]);
+      await stand.scrollIntoViewIfNeeded();
+      await info.attach(`offen-${breite}`, { body: await page.screenshot(), contentType: "image/png" });
+
+      const weiter = page.getByRole("button", { name: "Weiter", exact: true });
+      await expect(async () => {
+        await page.getByRole("button", { name: /^E2E Geräte Pflaster.*verringern$/ }).click();
+        await expect(weiter).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 30_000 });
+      await expect(stand).toHaveCount(0);
+      await expect(leiste).toContainText("Alles gezählt");
+      expect(await ueberlauf()).toEqual([]);
+      await leiste.scrollIntoViewIfNeeded();
+      await info.attach(`gezaehlt-${breite}`, { body: await page.screenshot(), contentType: "image/png" });
+    });
+  }
 });

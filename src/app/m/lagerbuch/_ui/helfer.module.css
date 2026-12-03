@@ -917,8 +917,9 @@
 .verfallKnopf[aria-expanded="true"] { border-style: solid; border-color: var(--lb-tinte); color: var(--lb-tinte) }
 /*
  * DER MITLAUFENDE ZAEHLSTAND — IDA-233. Er klebt unten im Scrollkasten
- * (`.inhalt`), wo der Daumen ist, und faellt am Listenende in den Fluss —
- * direkt ueber die ruhende Weiter-Leiste (`.abschluss.abschlussRuhend`).
+ * (`.inhalt`), wo der Daumen ist, und faellt am Listenende in den Fluss. Er
+ * steht nur, solange etwas offen ist; danach steht an seiner Stelle die ruhende
+ * Weiter-Leiste (`.abschluss.abschlussRuhend`) — nie beide (2026-12-03).
  *
  * HELL, NICHT TINTIG: die tintige Leiste heisst in den anderen Schritten
  * „Weiter/Abschliessen". Dieser Stand fuehrt nur zur naechsten offenen Zeile
@@ -935,6 +936,7 @@
 .zaehlStandText b { font-family: var(--lb-display); font-size: 16px; letter-spacing: .03em; font-variant-numeric: tabular-nums }
 .zaehlStandSpur { height: 5px; margin-top: 6px; border-radius: 99px; background: var(--lb-linie); overflow: hidden }
 .zaehlStandSpur > div { height: 100%; background: var(--lb-ampel-ok-text) }
+.zaehlStandNotiz { margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--lb-stahl) }
 .zaehlStand .knopf { flex: none; padding-inline: 14px }
 .nfZeile { display: flex; align-items: center; gap: 11px; padding: 12px 14px; border-top: 1px solid var(--lb-linie) }
 .nfZeile:first-child { border-top: none }
@@ -1002,13 +1004,6 @@
  * Stylesheet (Falle 5).
  */
 .abschlussGo[disabled] { opacity: .45; cursor: default }
-/*
- * DER GESPERRTE WEITER-KNOPF DES ZAEHLSCHRITTS — IDA-233. Er traegt
- * `aria-disabled` statt `disabled`, weil sein Tipp zur ersten offenen Zeile
- * fuehrt, statt verschluckt zu werden; das Aussehen bleibt das gesperrte. Kein
- * `cursor: default`: der Knopf TUT etwas.
- */
-.abschlussGo[aria-disabled="true"] { opacity: .45 }
 /*
  * DER UEBERNEHMEN-KNOPF DER ZIELWAHL KLEBT UNTEN, so wie `.abschluss` im Check.
  * Er stand unter der ganzen Fahrzeugliste: wer eine Einheit antippte, sah den
