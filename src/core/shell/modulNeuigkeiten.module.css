@@ -384,6 +384,159 @@
   transform: translateX(2px);
 }
 
+/* ── Zwei Orte: Telefon über dem Inhalt, Desktop im Menü (`ModulNeuigkeiten.tsx`) ───────────── */
+
+@media (min-width: 768px) {
+  .streifen {
+    display: none;
+  }
+}
+
+.menue {
+  max-inline-size: none;
+}
+
+.menueInnen {
+  min-block-size: 0;
+  overflow: hidden;
+  padding-block-end: 8px;
+}
+
+.menueZeile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding: 6px 10px 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--mn-akzent) 18%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--mn-akzent) 5%, transparent);
+  color: var(--iuk-tinte);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out;
+}
+
+.menueZeile:hover,
+.menue[data-offen] .menueZeile {
+  border-color: color-mix(in srgb, var(--mn-akzent) 32%, transparent);
+  background: color-mix(in srgb, var(--mn-akzent) 10%, transparent);
+}
+
+.menueZeile:active .marke {
+  transform: scale(0.92);
+}
+
+.menueZeile:focus-visible {
+  outline: 2px solid var(--iuk-tinte);
+  outline-offset: 2px;
+}
+
+.menueText {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.markeKlein {
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 7px;
+}
+
+.markeKlein .punkt {
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  inline-size: 6px;
+  block-size: 6px;
+}
+
+/* Das Blatt neben dem Menü: hängt per Portal an `body`, Lage setzt die Komponente. */
+.blatt {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(440px, calc(100vw - 300px));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 24px);
+  overflow: hidden;
+  border: 1px solid var(--iuk-linie);
+  border-radius: 14px;
+  background: var(--iuk-karte);
+  color: var(--iuk-tinte);
+  /* Am `body` hängt antds Schrift nicht (sie sitzt am Scope, Falle 2) — dieselbe Variable wie `fontFamily` im Theme. */
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums lining-nums;
+  box-shadow:
+    0 0 0 1px rgb(24 24 27 / 0.02),
+    0 18px 48px -16px rgb(24 24 27 / 0.28);
+  transform-origin: left top;
+  animation: blattAuf 340ms var(--iuk-feder) both;
+  transition:
+    opacity 160ms ease-in,
+    transform 180ms ease-in;
+}
+
+:root[data-theme="dark"] .blatt {
+  box-shadow: 0 18px 48px -16px rgb(0 0 0 / 0.7);
+}
+
+.blatt:focus {
+  outline: none;
+}
+
+.blatt[data-zu] {
+  opacity: 0;
+  transform: translateX(-6px) scale(0.98);
+}
+
+@keyframes blattAuf {
+  from {
+    opacity: 0;
+    transform: translateX(-10px) scale(0.97);
+  }
+}
+
+.blattKopf {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 48px;
+  padding-inline-start: 16px;
+  border-block-end: 1px solid var(--iuk-linie);
+}
+
+.blattKopf .schliessen {
+  block-size: 48px;
+  border-inline-start: 0;
+}
+
+.blattTitel {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.blattInhalt {
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.blatt .liste {
+  border-block-start: 0;
+}
+
+.blatt .notiz {
+  padding-inline-start: 16px;
+}
+
 @media print {
   .hinweis {
     display: none;

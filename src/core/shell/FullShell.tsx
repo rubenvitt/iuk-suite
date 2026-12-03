@@ -51,8 +51,9 @@ import type { Sprungziel, SuiteNavItem } from "@/core/shell/types";
  * Arbeitsflächen, nicht in `MenueRahmen` (den nehmen auch die Druckflächen) und nicht in
  * `MinimalShell`/`KioskShell` — Bedienflächen wechseln ohne Bewegung.
  *
- * DIE NEUIGKEITEN DES MODULS stehen VOR `Seitenwechsel` (`ModulNeuigkeiten`): beim Pfadwechsel innerhalb
- * des Moduls blendet nur der Inhalt, die Zeile darüber bleibt stehen. Nur angemeldet und nur, wenn es
+ * DIE NEUIGKEITEN DES MODULS: am Desktop im Menü unter der App (`MenueRahmen` → `MenueNeuigkeiten`), am
+ * Telefon VOR `Seitenwechsel` über dem Inhalt (`ModulNeuigkeiten`) — beim Pfadwechsel blendet nur der
+ * Inhalt, die Zeile bleibt stehen. Nur angemeldet und nur, wenn es
  * im Modul etwas Ungelesenes gibt; Kiosk und Druckflächen bekommen sie nicht (dieselbe Grenze wie der
  * Rückmeldeknopf).
  */
@@ -71,7 +72,7 @@ export async function FullShell({
   const neuigkeiten = await modulNeuigkeiten(moduleKey);
 
   return (
-    <MenueRahmen moduleKey={moduleKey} nav={nav} sprungziele={sprungziele}>
+    <MenueRahmen moduleKey={moduleKey} nav={nav} sprungziele={sprungziele} neuigkeiten={neuigkeiten}>
       <Arbeitsdichte>
         {neuigkeiten && <ModulNeuigkeiten daten={neuigkeiten} />}
         <Seitenwechsel>{children}</Seitenwechsel>

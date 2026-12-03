@@ -14,6 +14,7 @@ import type { Sprungziel, SuiteNavItem } from "@/core/shell/types";
 import { Arbeitsdichte } from "@/core/theme/Arbeitsdichte";
 import { SPACE } from "@/core/theme/tokens";
 import { modulVersion } from "@/core/version";
+import type { ModulNeuigkeitenDaten } from "@/app/m/portal/_lib/modulNeuigkeiten";
 import m from "./menue.module.css";
 
 /**
@@ -46,10 +47,13 @@ export async function MenueRahmen({
   nav = [],
   sprungziele,
   druck = false,
+  neuigkeiten = null,
   children,
 }: {
   moduleKey: string;
   nav?: SuiteNavItem[];
+  /** Ungelesene Neuigkeiten des Moduls (nur `FullShell` reicht sie, Druckflächen nicht). */
+  neuigkeiten?: ModulNeuigkeitenDaten | null;
   /** Inhalte für „Springen zu" (IDA-380); nur angemeldet weitergereicht, wie das Suchfeld selbst. */
   sprungziele?: Sprungziel[];
   druck?: boolean;
@@ -91,6 +95,7 @@ export async function MenueRahmen({
               // Nur angemeldet: das Formular ist ein internes Board (DRK-453, IDA-214).
               rueckmeldeweg: angemeldet ? rueckmeldeweg() : null,
               modulStand: version ? `${mod.title} ${version}` : null,
+              neuigkeiten,
             }}
           />
         </Arbeitsdichte>

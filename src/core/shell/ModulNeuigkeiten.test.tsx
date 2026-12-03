@@ -9,7 +9,7 @@ vi.mock("@/app/m/portal/modulNeuigkeitenAktion", () => ({
 }));
 
 import { exists, mount, query, queryAll, unmount, clickElement } from "@/app/m/qr/_lib/test-dom";
-import { ModulNeuigkeiten } from "@/core/shell/ModulNeuigkeiten";
+import { MenueNeuigkeiten, ModulNeuigkeiten } from "@/core/shell/ModulNeuigkeiten";
 import { merkeModulNeuigkeitenGelesenAction } from "@/app/m/portal/modulNeuigkeitenAktion";
 import type { ModulNeuigkeitenDaten } from "@/app/m/portal/_lib/modulNeuigkeiten";
 
@@ -95,5 +95,32 @@ describe("ModulNeuigkeiten", () => {
     pfad.mockReturnValue("/neuigkeiten");
     await mount(<ModulNeuigkeiten daten={{ ...DATEN, modul: "portal", ausblendenAuf: "/neuigkeiten" }} />);
     expect(exists(HINWEIS)).toBe(false);
+  });
+});
+
+describe("MenueNeuigkeiten (Desktop)", () => {
+  it("öffnet ein Blatt neben dem Menü, merkt beim Öffnen, Escape schickt die Zeile weg", async () => {
+    await mount(<MenueNeuigkeiten daten={DATEN} />);
+    expect(query('[data-testid="menue-neuigkeiten-knopf"]').textContent).toContain("Neuigkeiten");
+    expect(exists('[data-testid="menue-neuigkeiten-blatt"]')).toBe(false);
+
+    await clickElement(query('[data-testid="menue-neuigkeiten-knopf"]'));
+    const blatt = document.querySelector<HTMLElement>('[data-testid="menue-neuigkeiten-blatt"]')!;
+    expect(blatt.getAttribute("role")).toBe("dialog");
+    expect(blatt.querySelectorAll('[data-testid="modul-neuigkeit"]')).toHaveLength(2);
+    expect(merkeModulNeuigkeitenGelesenAction).toHaveBeenCalledWith("lagerbuch");
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(document.querySelector('[data-testid="menue-neuigkeiten-blatt"]')).toBeNull();
+    // Erst das Blatt, dann faltet sich die Zeile — zwei Zeitgeber nacheinander.
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(exists('[data-testid="menue-neuigkeiten"]')).toBe(false);
   });
 });
