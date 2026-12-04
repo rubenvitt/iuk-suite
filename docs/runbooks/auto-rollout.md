@@ -637,13 +637,17 @@ sudo find /data/iuk-suite/volumes/{files_data,aufgaben_data,kommplan_scan} \
 
 **Wechsel der gid** (neues clamd-Image, oder der Umstieg vom Sidecar am INFRA-25-Rollout):
 neue Dateien bekommen die Gruppe erst, wenn der Container mit dem neuen `SUITE_USER` läuft,
-vorhandene Blobs und Ablagen behalten die alte. Also: `SUITE_USER` in der `.env` setzen,
-**unmittelbar vor** der Freigabe des Rollouts umgruppieren, **danach noch einmal** (bei der
-Übergabe schreibt der alte Container bis zum Schluss mit der alten Gruppe):
+vorhandene Blobs und Ablagen behalten die alte. Also: `SUITE_USER` in der `.env` setzen, den
+Rollout freigeben und **erst wenn er grün ist** umgruppieren (bei der Übergabe schreibt der
+alte Container bis zum Schluss mit der alten Gruppe):
 
 ```bash
 sudo chgrp -R 101 /data/iuk-suite/volumes/{files_data,aufgaben_data,kommplan_scan}
 ```
+
+Nicht vorher: scheitert der Rollout, läuft der alte Stand mit dem alten clamd weiter und
+bräuchte die alte Gruppe. In dem Fall nur `SUITE_USER` in der `.env` zurücksetzen. Zwischen
+grünem Rollout und `chgrp` können Scans in vorhandenen Ablagen auf `error` laufen.
 
 Die Modi (0640/0750) bleiben, die uid 1001 auch. Ein Scan, der im Übergang auf `error`
 gelaufen ist, bleibt so stehen: bei `files` über die Wiederholung in der Verwaltung
