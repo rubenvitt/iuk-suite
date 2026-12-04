@@ -15,8 +15,9 @@ derselben Reihenfolge, nur jedes Mal gleich.
   wie man zurückgeht.
 - **Teil E–F — Störungen und das Abschalten.**
 
-> **Was der Rollout mit ausrollt, und was nicht:** Die vier Stack-Dateien
-> (`compose.yaml`, `clamd.files.conf`, `scripts/backup.sh`, `scripts/backup-sidecar.sh`)
+> **Was der Rollout mit ausrollt, und was nicht:** Die drei Stack-Dateien
+> (`compose.yaml`, `scripts/backup.sh`, `scripts/backup-sidecar.sh`; bis INFRA-25 auch
+> `clamd.files.conf`)
 > tauscht er seit DRK-509 **selbst** gegen den Repo-Stand aus — aber nur, solange sie auf
 > dem Server noch genau so liegen, wie ein früherer Rollout sie abgelegt hat. Eine **von
 > Hand geänderte** Datei überschreibt er nicht, er **bricht ab, bevor er etwas anfasst**.
@@ -70,11 +71,12 @@ Zwei weitere Punkte derselben Art, kürzer, aber nicht optional:
 
 ## A1. Stack-Verzeichnis mit dem Repo angleichen
 
-Der Rollout gleicht **vier Dateien** mit dem Repo ab: `compose.yaml`, `clamd.files.conf`
-und — seit dem Backup-Sidecar (DRK-185) — `scripts/backup.sh` und
-`scripts/backup-sidecar.sh`. Austauschen darf er sie nur, wenn er sie selbst dort abgelegt
+Der Rollout gleicht **drei Dateien** mit dem Repo ab: `compose.yaml` und — seit dem
+Backup-Sidecar (DRK-185) — `scripts/backup.sh` und `scripts/backup-sidecar.sh`
+(`clamd.files.conf` gehört seit INFRA-25 nicht mehr dazu, clamd ist der gemeinsame Stack
+des Servers, E10). Austauschen darf er sie nur, wenn er sie selbst dort abgelegt
 hat; das merkt er sich in **`.rollout-stack.sha256`** im Stack-Verzeichnis (E2). Diese
-Merkliste schreibt der erste Lauf, in dem alle vier **identisch** mit dem Repo sind — bis
+Merkliste schreibt der erste Lauf, in dem alle drei **identisch** mit dem Repo sind — bis
 dahin bricht jeder abweichende Lauf in Schritt 1 ab. Also einmal sauber angleichen.
 
 > ⚠️ **Die beiden Backup-Skripte liegen in einem Unterverzeichnis**
@@ -92,7 +94,6 @@ cp compose.yaml compose.yaml.bak-$(date +%F)        # Rückweg sichern
 # Erst diffen, DANN übernehmen — die Server-Datei kann Einträge führen, die die
 # Repo-Vorlage nie hatte (Historie: ADMIN_GROUP am 19.07.2026).
 diff compose.yaml <Repo>/compose.yaml
-diff clamd.files.conf <Repo>/clamd.files.conf
 ```
 
 Jede `environment:`-Zeile, die **nur in der Server-Datei** steht, gehört als Zeile in die
@@ -243,7 +244,7 @@ einschließlich Schritt 4 ist ein Abbruch folgenlos**, danach greift der Rollbac
 | 2 | `docker pull :latest`, Revision aus **Label und ENV** prüfen | überholt → **grün beendet**, sonst Abbruch → **E3/E4** |
 | 3 | Rückweg festhalten (gepinnter Digest, sonst laufender Container) | Warnung, kein Abbruch |
 | 4 | `SUITE_BACKUP_CMD`, falls gesetzt | Abbruch — kein Rollout ohne Sicherung |
-| 5 | Alte Stack-Dateien nach `.rollout-vorher/`, neue ablegen, Merkliste schreiben, Digest pinnen, übrige Dienste nachziehen (bei neuer `clamd.files.conf` clamav neu, auf clamav `healthy` warten), dann den **neuen suite-Container neben dem alten** starten (`--scale suite=2 --no-recreate`) | ab hier: Rollback von Image **und** Stack-Dateien |
+| 5 | Alte Stack-Dateien nach `.rollout-vorher/`, neue ablegen, Merkliste schreiben, Digest pinnen, übrige Dienste nachziehen, dann den **neuen suite-Container neben dem alten** starten (`--scale suite=2 --no-recreate`) | ab hier: Rollback von Image **und** Stack-Dateien |
 | 6 | Auf `healthy` **des neuen** warten (bis 300 s) | nur der neue geht → **E5** |
 | 7 | `revision` aus `/api/health/portal` **im neuen Container** vergleichen | nur der neue geht → **E6** |
 | 7b | 5 s warten (Traefik übernimmt den neuen), alten per SIGTERM stoppen (30 s Gnadenfrist), entfernen, Compose auf 1 | nur Warnung → **E9** |
@@ -400,12 +401,11 @@ von selbst.
 
 ### E2 — Stack-Dateien: Austausch und Abbruch in Schritt 1
 
-**Der Normalfall braucht keinen Handgriff (seit DRK-509).** Fasst ein PR eine der vier
+**Der Normalfall braucht keinen Handgriff (seit DRK-509).** Fasst ein PR eine der drei
 Dateien an — etwa weil ein neues Modul ein Volume braucht —, steht im Protokoll
 „geändert im Repo — wird ausgetauscht" samt Diff, und Schritt 5 legt die neue Fassung ab.
 Die alte liegt danach in `.rollout-vorher/`; scheitert der Rollout, kommt sie von dort
-zurück. Ändert sich `clamd.files.conf`, wird clamav vor der Suite neu erzeugt — clamd liest
-seine Konfiguration nur beim Start.
+zurück.
 
 **Woran der Rollout „von Hand" erkennt:** an der Merkliste `.rollout-stack.sha256` im
 Stack-Verzeichnis. Sie trägt die Prüfsumme jeder Datei, so wie der letzte Rollout sie
@@ -483,10 +483,9 @@ Variablen, die schon in der laufenden Datei leer waren, zählen nicht. Abhilfe: 
 > hätte damit entweder nie einen grünen Rollout oder, schlimmer, eine spätere Angleichung
 > an die Vorlage, die seine Korrektur still herausreißt. Solche Werte gehören als
 > **Variable mit Vorbelegung** in die `compose.yaml` und mit ihrem Wert in die `.env`;
-> die Vorlage bleibt dann für alle gleich. Heute sind das `SUITE_CLAMAV_IMAGE`,
-> `SUITE_CLAMAV_START_PERIOD`, `SUITE_IMAGE` und `SUITE_USER` (die gemeinsame gid von
-> Suite und clamd — auf `clamav/clamav-debian` gehört dort `1001:1000` hin, sonst
-> scheitert jeder Virenscan mit „Permission denied" und `av_status='error'`).
+> die Vorlage bleibt dann für alle gleich. Heute sind das `SUITE_IMAGE` und `SUITE_USER`
+> (die gemeinsame gid von Suite und clamd — auf iuk-server `1001:101`, sonst scheitert
+> jeder Virenscan mit „Permission denied" und `av_status='error'`, E10).
 > **Wer einen neuen solchen Wert braucht, macht ihn zur Variablen — er trägt ihn nicht
 > von Hand nach.** Der Satz „Zeile in die `.env` retten" weiter oben gilt nur für
 > `environment:`-Einträge; ein Service-Schlüssel wie `user:` lässt sich so nicht retten.
@@ -496,11 +495,8 @@ Variablen, die schon in der laufenden Datei leer waren, zählen nicht. Abhilfe: 
 > `compose.yaml` ausgerollt gibt **keine klare Fehlermeldung**. Fehlt etwa der Mount
 > `aufgaben_data`, schreibt das Modul seine Bildnachweise in das Container-Dateisystem,
 > clamd findet sie nie, und sichtbar wird das Tage später als dauerhaft
-> `scan_status: 'fehler'`. Und fehlt `clamd.files.conf` ganz, legt Docker an der Stelle
-> ein leeres **Verzeichnis** an — clamd startet ohne Konfiguration, wird nie `healthy`,
-> und **die ganze Suite startet nicht** (`depends_on: service_healthy`). Bei den beiden
-> Backup-Skripten ist der Fehlfall derselbe, aber enger begrenzt: Docker legt ebenfalls
-> ein leeres Verzeichnis an, der Dienst `backup` läuft in eine Neustartschleife — und
+> `scan_status: 'fehler'`. Fehlt eines der beiden Backup-Skripte, legt Docker an der
+> Stelle ein leeres **Verzeichnis** an, der Dienst `backup` läuft in eine Neustartschleife — und
 > weil er in **keine Richtung** ein `depends_on` hat, nimmt er die Suite dabei nicht mit.
 > Sichtbar ist das nur in `docker compose ps`, nicht an der Anwendung.
 
@@ -540,17 +536,19 @@ Variablennamen bleiben lesbar. Ein ausgeschriebener Hostname aus `SUITE_HOST_*` 
 deshalb nur am Server zu sehen. Nach Schritt 7 (E6) gibt es bewusst keinen Auszug: der
 Container war da schon öffentlich erreichbar, sein Log kann Nutzerdaten tragen.
 
-**Erster Blick ist `docker compose ps clamav`, nicht das Suite-Log.** Die Suite wartet
-per `depends_on: service_healthy` auf den Scanner; ein fehlgeschlagener freshclam-
-Erststart oder eine zu knappe `start_period` hält sie beliebig lange zurück.
+**Erster Blick ist `docker compose ps -a`.** Bis INFRA-25 wartete die Suite per
+`depends_on: service_healthy` auf den eigenen clamav-Sidecar; seitdem hängt ihr Start
+nicht mehr an clamd. Startet der Container gar nicht, fehlt meist das externe Netz
+`clamav` („network clamav declared as external, but could not be found"): dann läuft der
+gemeinsame clamav-Stack des Servers nicht (Komodo, Stack `clamav`).
 
 ```bash
-docker compose ps
-docker compose logs clamav | tail -20
+docker compose ps -a
+docker network inspect clamav >/dev/null && echo "Netz clamav da"
 docker compose logs suite | tail -40
 ```
 
-Zweiter Verdacht, wenn clamav gesund ist: eine **ungültige Host-Konfiguration**. Der
+Zweiter Verdacht: eine **ungültige Host-Konfiguration**. Der
 Container bleibt dann `running`, antwortet aber auf nichts — `restart: unless-stopped`
 greift nicht, weil der Prozess nicht endet. Nach außen sind das 502er:
 
@@ -592,7 +590,7 @@ Drei Ursachen in dieser Reihenfolge:
 ### E8 — „Rollback ebenfalls nicht gesund geworden" / „der alte Container ist nicht healthy"
 
 Die eine Meldung, die keinen Aufschub verträgt: weder der neue noch der alte Stand läuft.
-Das ist dann kein Image-Problem mehr — Reihenfolge wie in E5 (clamav zuerst). Die
+Das ist dann kein Image-Problem mehr — Reihenfolge wie in E5. Die
 Stack-Dateien hat der Rollback bereits aus `.rollout-vorher/` zurückgelegt; der älteste
 bekannte Zustand ist die `compose.yaml.bak-<datum>` aus A1 plus der zuletzt bekannte
 Digest.
@@ -615,6 +613,45 @@ docker stop --time 30 <alte-id> && docker rm <alte-id>
 
 Kein `docker compose up -d --scale suite=1` solange zwei laufen: welchen Compose dabei
 entfernt, entscheidet Compose, nicht der Betreiber.
+
+### E10 — Scans enden in `error`: clamd erreicht die Dateien nicht
+
+Seit INFRA-25 hat die Suite keinen eigenen clamav-Sidecar mehr. clamd ist der gemeinsame
+Stack `clamav` des Servers (Repo iuk-server, `stacks/clamav`, Komodo): er legt das interne
+Netz `clamav` an, dem `suite` beitritt, und mountet `files_data`, `aufgaben_data` und
+`kommplan_scan` lesend unter denselben Pfaden wie die Suite. Gescannt wird per `zSCAN` mit
+einem **Pfad**, clamd liest die Datei also selbst, als sein eigener Nutzer.
+
+Damit das geht, müssen Suite-Prozess und clamd eine Gruppe teilen: Blobs sind 0640,
+Ablagen 0750. `SUITE_USER` in der `.env` trägt deshalb clamds gid — im Image
+`clamav/clamav` (alpine) ist clamd `100:101`, also `SUITE_USER=1001:101`. Passt die Gruppe
+nicht, meldet `docker logs clamav` „File path check failure: Permission denied“, und die
+App setzt nach `FILES_AV_VERSUCHE` Versuchen `av_status='error'` (fail-closed).
+
+```bash
+grep '^SUITE_USER=' .env
+docker exec clamav id clamav                         # uid/gid von clamd
+sudo find /data/iuk-suite/volumes/{files_data,aufgaben_data,kommplan_scan} \
+  ! -group 101 | head                                # leer = alles umgruppiert
+```
+
+**Wechsel der gid** (neues clamd-Image, oder der Umstieg vom Sidecar am INFRA-25-Rollout):
+neue Dateien bekommen die Gruppe erst, wenn der Container mit dem neuen `SUITE_USER` läuft,
+vorhandene Blobs und Ablagen behalten die alte. Also: `SUITE_USER` in der `.env` setzen, den
+Rollout freigeben und **erst wenn er grün ist** umgruppieren (bei der Übergabe schreibt der
+alte Container bis zum Schluss mit der alten Gruppe):
+
+```bash
+sudo chgrp -R 101 /data/iuk-suite/volumes/{files_data,aufgaben_data,kommplan_scan}
+```
+
+Nicht vorher: scheitert der Rollout, läuft der alte Stand mit dem alten clamd weiter und
+bräuchte die alte Gruppe. In dem Fall nur `SUITE_USER` in der `.env` zurücksetzen. Zwischen
+grünem Rollout und `chgrp` können Scans in vorhandenen Ablagen auf `error` laufen.
+
+Die Modi (0640/0750) bleiben, die uid 1001 auch. Ein Scan, der im Übergang auf `error`
+gelaufen ist, bleibt so stehen: bei `files` über die Wiederholung in der Verwaltung
+nachholen (`avWiederholenAction`).
 
 ---
 

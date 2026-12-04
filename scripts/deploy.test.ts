@@ -371,7 +371,7 @@ describe("die Kette bis zur Antwort", () => {
   it("compose.yaml lässt das Image pinnen — mit `:-`, sonst scheitert `compose config`", () => {
     // Wörtlich samt Doppelpunkt: `${VAR-vorgabe}` griffe nur bei „gar nicht gesetzt",
     // nicht bei „leer gesetzt" — und leer ist genau das, was Compose aus einer
-    // fehlenden Variablen macht (dieselbe Falle wie beim clamav-Image).
+    // fehlenden Variablen macht (dieselbe Falle wie bei `SUITE_USER`).
     expect(composeText).toContain("${SUITE_IMAGE:-ghcr.io/rubenvitt/iuk-suite:latest}");
   });
 });
@@ -587,7 +587,7 @@ case "$1" in
     case "$1" in
       version) exit 0 ;;
       config)
-        if [ "$2" = "--services" ]; then printf 'suite\nclamav\nbackup\n'; exit 0; fi
+        if [ "$2" = "--services" ]; then printf 'suite\nbackup\nntfy\n'; exit 0; fi
         for v in $(sed -n 's/^# braucht: //p' "$datei"); do
           grep -q "^$v=" .env || echo "time=\"x\" level=warning msg=\"The \\\"$v\\\" variable is not set. Defaulting to a blank string.\"" >&2
         done
@@ -600,7 +600,6 @@ case "$1" in
       ps)
         case "$*" in
           *suite*) cat "$IDS" ;;
-          *clamav*) echo clamav-cid ;;
           *backup*) echo backup-cid ;;
           *) echo "suite-1 Up (healthy)" ;;
         esac ;;
@@ -634,7 +633,7 @@ exit 0
 describe("scripts/deploy.sh — Stack-Dateien ausrollen (DRK-509)", () => {
   const ERWARTET = "a".repeat(40);
   const BASIS = "ghcr.io/rubenvitt/iuk-suite";
-  const STACK = ["compose.yaml", "clamd.files.conf", "scripts/backup.sh", "scripts/backup-sidecar.sh"];
+  const STACK = ["compose.yaml", "scripts/backup.sh", "scripts/backup-sidecar.sh"];
   const sha = (t: string) => createHash("sha256").update(t).digest("hex");
 
   type Lage = {
@@ -708,24 +707,39 @@ describe("scripts/deploy.sh — Stack-Dateien ausrollen (DRK-509)", () => {
     try {
       expect(l.code, l.aus).toBe(0);
       expect(l.lies(".rollout-stack.sha256")).toContain(`${sha("compose.yaml v1\n")}  compose.yaml`);
-      expect(l.up).not.toContain("force-recreate clamav");
+    } finally {
+      l.aufraeumen();
+    }
+  });
+
+  it("eine Merkliste von vor INFRA-25 (mit `clamd.files.conf`) hält den Rollout nicht auf", () => {
+    // Bis INFRA-25 rollte der Rollout auch `clamd.files.conf` aus, die Merkliste des Servers
+    // führt sie also noch. Geprüft wird nur, was in STACK_DATEIEN steht; die alte Zeile
+    // fällt beim Neuschreiben weg, die Datei selbst bleibt liegen (Rückweg auf den alten Stand).
+    const l = fahre({
+      repo: { "compose.yaml": "compose v2\n" },
+      merkliste: { ...Object.fromEntries(STACK.map((d) => [d, `${d} v1\n`])), "clamd.files.conf": "clamd alt\n" },
+    });
+    try {
+      expect(l.code, l.aus).toBe(0);
+      expect(l.lies("compose.yaml")).toBe("compose v2\n");
+      expect(l.lies(".rollout-stack.sha256")).toContain(`${sha("compose v2\n")}  compose.yaml`);
+      expect(l.lies(".rollout-stack.sha256")).not.toContain("clamd.files.conf");
     } finally {
       l.aufraeumen();
     }
   });
 
   it("nur das Repo hat sich bewegt: die Datei wird ausgetauscht, der alte Stand beiseitegelegt", () => {
-    const l = fahre({ repo: { "compose.yaml": "compose v2\n", "clamd.files.conf": "clamd v2\n" } });
+    const l = fahre({ repo: { "compose.yaml": "compose v2\n", "scripts/backup.sh": "backup v2\n" } });
     try {
       expect(l.code, l.aus).toBe(0);
       expect(l.lies("compose.yaml")).toBe("compose v2\n");
-      expect(l.lies("clamd.files.conf")).toBe("clamd v2\n");
+      expect(l.lies("scripts/backup.sh")).toBe("backup v2\n");
       expect(l.lies(".rollout-vorher/compose.yaml")).toBe("compose.yaml v1\n");
       expect(l.lies(".rollout-stack.sha256")).toContain(`${sha("compose v2\n")}  compose.yaml`);
-      // clamd liest seine Konfiguration nur beim Start — und zwar VOR dem `up -d` der Suite.
-      expect(l.up).toMatch(/--force-recreate clamav[\s\S]*--scale suite=2 suite\s*$/m);
-      // Was in den Container kommt, muss clamd lesen können, nicht nur der Runner-Nutzer.
-      expect(statSync(path.join(l.stack, "clamd.files.conf")).mode & 0o777).toBe(0o644);
+      // Was in den Container kommt, muss der Sidecar lesen können, nicht nur der Runner-Nutzer.
+      expect(statSync(path.join(l.stack, "scripts/backup.sh")).mode & 0o777).toBe(0o644);
     } finally {
       l.aufraeumen();
     }
@@ -790,7 +804,7 @@ describe("scripts/deploy.sh — Stack-Dateien ausrollen (DRK-509)", () => {
 
   it("wird der neue Stand nicht gesund, kommen Image UND Stack-Dateien zurück", () => {
     const l = fahre({
-      repo: { "compose.yaml": "compose v2\n", "clamd.files.conf": "clamd v2\n", "scripts/backup.sh": "backup v2\n" },
+      repo: { "compose.yaml": "compose v2\n", "scripts/backup.sh": "backup v2\n" },
       gesund: false,
     });
     try {
@@ -798,13 +812,10 @@ describe("scripts/deploy.sh — Stack-Dateien ausrollen (DRK-509)", () => {
       expect(l.aus).toMatch(/ROLLBACK/);
       expect(l.aus).toMatch(/wieder healthy/);
       expect(l.lies("compose.yaml")).toBe("compose.yaml v1\n");
-      expect(l.lies("clamd.files.conf")).toBe("clamd.files.conf v1\n");
       expect(l.lies("scripts/backup.sh")).toBe("scripts/backup.sh v1\n");
       expect(l.lies(".rollout-stack.sha256")).toContain(`${sha("compose.yaml v1\n")}  compose.yaml`);
       expect(l.lies(".env")).toContain("@sha256:alt");
-      // Der zurückgelegte clamd-Stand und das alte Backup-Skript erreichen die Prozesse nur
-      // über einen neuen Container.
-      expect((l.up.match(/--force-recreate clamav/g) ?? []).length).toBe(2);
+      // Das alte Backup-Skript erreicht den Prozess nur über einen neuen Container.
       expect(l.up).toMatch(/--force-recreate backup/);
       // Übergabe: der alte lief durchgehend weiter, entfernt wurde nur der neue.
       expect(l.container).toEqual(["alt"]);
@@ -839,7 +850,7 @@ describe("scripts/deploy.sh — Stack-Dateien ausrollen (DRK-509)", () => {
 describe("scripts/deploy.sh — Übergabe: der neue startet neben dem alten", () => {
   const ERWARTET = "a".repeat(40);
   const BASIS = "ghcr.io/rubenvitt/iuk-suite";
-  const STACK = ["compose.yaml", "clamd.files.conf", "scripts/backup.sh", "scripts/backup-sidecar.sh"];
+  const STACK = ["compose.yaml", "scripts/backup.sh", "scripts/backup-sidecar.sh"];
 
   it("compose.yaml: `suite` hat weder container_name noch einen festen Host-Port", () => {
     // Beides machte `--scale suite=2` unmöglich: ein fester Name existiert nur einmal, ein
@@ -916,7 +927,7 @@ describe("scripts/deploy.sh — Übergabe: der neue startet neben dem alten", ()
       // Kein nacktes `up -d` auf den ganzen Stack: das stoppte den alten vor der Zeit.
       expect(l.log).not.toContain("compose up -d");
       // Die übrigen Dienste bekommen eine geänderte compose.yaml trotzdem — ohne die Suite.
-      expect(l.log).toContain("compose up -d --no-deps clamav backup");
+      expect(l.log).toContain("compose up -d --no-deps backup ntfy");
       expect(l.container).toEqual(["neu"]);
       expect(l.env).toContain("@sha256:neu");
       expect(l.aus).toMatch(/Übergabe abgeschlossen/);

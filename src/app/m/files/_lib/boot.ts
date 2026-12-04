@@ -83,7 +83,7 @@ import { starteAvArbeiter } from "./av";
  * liest die Liste einmal und ergaenzt die .env einmal.
  *
  * WAS DER BOOT NICHT PRUEFEN KANN (Runbook, Spec 2): die WIRKSAME clamd-Kappe
- * (`clamconf -n` — ob der Sidecar `clamd.files.conf` geladen hat), die
+ * (`clamconf -n` — ob clamd die clamd.conf seines Stacks geladen hat), die
  * Cloudflare-Grenze (Plan-Eigenschaft, nirgends im Repo) und den
  * konfigurierten Wert von `proxyClientMaxBodySize`.
  */
