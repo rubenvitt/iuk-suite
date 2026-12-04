@@ -46,9 +46,9 @@ STACK_DIR="${SUITE_STACK_DIR:?SUITE_STACK_DIR fehlt (Verzeichnis mit compose.yam
 ERWARTET="${SUITE_REVISION_ERWARTET:?SUITE_REVISION_ERWARTET fehlt (der Commit, der ausgerollt werden soll)}"
 BASIS="${SUITE_IMAGE_BASIS:-ghcr.io/rubenvitt/iuk-suite}"
 TAG="${SUITE_IMAGE_TAG:-latest}"
-# Frist bis `healthy`. Sie muss über der `start_period` der Suite (40s) UND der von
-# clamav (Vorgabe 120s) liegen — die Suite startet wegen `depends_on: service_healthy`
-# erst danach. 300s lassen Luft für einen langsamen clamd-Erststart.
+# Frist bis `healthy`. Sie muss über der `start_period` der Suite (40s) liegen. Bis
+# INFRA-25 wartete die Suite per `depends_on` zusätzlich auf den clamav-Sidecar (120s);
+# clamd ist seitdem der gemeinsame Stack des Servers, die 300s bleiben als Luft.
 FRIST="${SUITE_DEPLOY_FRIST:-300}"
 # Öffentliche Gegenprobe über Traefik. `:-` und nicht `-`, weil GitHub eine nicht
 # gesetzte Repository-Variable als LEEREN String durchreicht — mit `-` wäre die Prüfung
@@ -130,13 +130,15 @@ echo "Image:     $BASIS:$TAG"
 #   * Server = Merkliste, ≠ Repo      → nur das Repo hat sich bewegt: austauschen.
 #   * Server ≠ Merkliste (oder keine) → Handänderung, oder noch nie über den Rollout
 #                                       abgelegt: Abbruch wie früher, Runbook E2.
-# Die erste Merkliste schreibt der erste Lauf, in dem alle vier Dateien identisch sind.
+# Die erste Merkliste schreibt der erste Lauf, in dem alle Dateien identisch sind.
 #
-# ⚠️ SEIT DRK-185 SIND ES VIER, NICHT ZWEI. Der Backup-Sidecar reicht `backup.sh` und
-# `backup-sidecar.sh` per Bind-Mount in seinen Container — sie liegen damit auf dem
-# Server und sind dieselbe Art Datei wie `clamd.files.conf`.
+# ⚠️ SEIT INFRA-25 SIND ES DREI. Der Backup-Sidecar reicht `backup.sh` und
+# `backup-sidecar.sh` per Bind-Mount in seinen Container (DRK-185); `clamd.files.conf`
+# ist mit dem clamav-Sidecar gegangen, clamd ist der gemeinsame Stack des Servers
+# (Repo iuk-server, `stacks/clamav`). Ihre alte Zeile in der Merkliste stört nicht:
+# geprüft wird nur, was hier steht, und `schreibe_stand` lässt sie beim nächsten Lauf weg.
 melde "Schritt 1: Stack-Dateien gegen das Repo pruefen"
-STACK_DATEIEN=(compose.yaml clamd.files.conf scripts/backup.sh scripts/backup-sidecar.sh)
+STACK_DATEIEN=(compose.yaml scripts/backup.sh scripts/backup-sidecar.sh)
 STAND_DATEI="$STACK_DIR/.rollout-stack.sha256"
 VORHER_DIR="$STACK_DIR/.rollout-vorher"
 AUSTAUSCH=()
@@ -483,8 +485,8 @@ schwaerze() {
 # und öffentlich erreichbar; sein Log kann Namen und Adressen tragen, und die gehören
 # nicht in ein öffentliches Protokoll.
 #
-# `ps -a` zuerst, weil der häufigste Grund gar nicht im Suite-Log steht: ein clamav, der
-# nicht healthy wird, hält die Suite per depends_on zurück (Runbook E5).
+# `ps -a` zuerst, weil der häufigste Grund gar nicht im Suite-Log steht: ein Container,
+# der gar nicht erst startet (etwa weil das externe Netz `clamav` fehlt, Runbook E5).
 #
 # ⚠️ BEI DER ÜBERGABE NUR DAS LOG DES NEUEN CONTAINERS (zweites Argument). Dort laufen
 # alter und neuer nebeneinander, und `docker compose logs suite` mischte das Log des
@@ -650,8 +652,8 @@ backup_skripte_neuer_als() {
 }
 
 # Legt eine Datei atomar ab: in eine Kladde daneben schreiben, Rechte setzen, umbenennen.
-# Ein halb geschriebenes `clamd.files.conf` sähe clamd sonst beim nächsten Start.
-# `mktemp` legt mit 0600 an — clamd und der Sidecar lesen aber als eigener Nutzer, also
+# Ein halb geschriebenes `backup.sh` sähe der Sidecar sonst beim nächsten Start.
+# `mktemp` legt mit 0600 an — der Sidecar liest aber als eigener Nutzer, also
 # die Rechte der bisherigen Datei übernehmen, sonst 0644.
 lege_ab() {
   local quelle="$1" ziel="$2" tmp
@@ -691,17 +693,6 @@ ausgetauscht() {
     [ "$datei" = "$1" ] && return 0
   done
   return 1
-}
-
-# Ein Bind-Mount bringt den neuen Inhalt in den Container, aber nicht in den laufenden
-# Prozess: clamd liest seine Konfiguration nur beim Start, und `up -d` sieht an einer
-# geänderten Datei hinter einem unveränderten Pfad keinen Grund zum Austausch (dieselbe
-# Falle wie beim Sidecar, Schritt 8b). Also clamav ausdrücklich neu erzeugen. VOR dem
-# `up -d` der Suite, damit deren `depends_on: service_healthy` auf den neuen clamd wartet.
-clamav_nachziehen() {
-  ausgetauscht clamd.files.conf || return 0
-  echo "  clamd.files.conf ist neu — clamav wird neu erzeugt."
-  docker compose up -d --no-deps --force-recreate clamav
 }
 
 stack_zuruecklegen() {
@@ -747,27 +738,14 @@ neue_suite_container() {
 # Startet den neuen suite-Container NEBEN dem alten und setzt NEU_CID. Rückgabe ≠ 0, wenn
 # das nicht gelingt — der alte ist dann nicht angefasst.
 starte_neben_dem_alten() {
-  local andere anzahl_alt clamav_cid
+  local andere anzahl_alt
   andere="$(andere_dienste)"
   # Was `docker compose up -d` bisher NEBENBEI erledigte, kommt hier ausdrücklich: eine
-  # geänderte `compose.yaml` (neues Image für clamav, geänderter backup-Dienst, ein neuer
-  # Dienst) erreicht die übrigen Dienste sonst nie, denn der suite-Aufruf darunter läuft
+  # geänderte `compose.yaml` (geänderter backup-Dienst, ein neuer Dienst) erreicht die übrigen Dienste sonst nie, denn der suite-Aufruf darunter läuft
   # mit `--no-deps`. `--no-deps` auch hier: kein anderer Dienst darf die Suite anfassen.
   if [ -n "$andere" ]; then
     # shellcheck disable=SC2086 # Dienstnamen enthalten keine Leerzeichen
     docker compose up -d --no-deps $andere || return 1
-  fi
-  # ⚠️ `--no-deps` SCHALTET `depends_on: condition: service_healthy` AB — auch das Warten
-  # darauf. Ohne die Zeile hier startete die neue Suite gegen einen gerade neu erzeugten,
-  # noch nicht bereiten clamd, und jeder Upload in diesem Fenster liefe in ECONNREFUSED
-  # bis `av_status = 'error'` (fail-closed, Download dauerhaft gesperrt). Also wird die
-  # Bedingung von Hand nachgestellt; ein unveränderter clamav antwortet sofort `healthy`.
-  if printf '%s\n' "$andere" | grep -qx clamav; then
-    clamav_cid="$(docker compose ps -q clamav 2>/dev/null | head -1 || true)"
-    if [ -z "$clamav_cid" ] || ! warte_gesund "$clamav_cid"; then
-      warne "clamav ist nicht healthy geworden — die Suite hängt per depends_on an ihm (Runbook E5)."
-      return 1
-    fi
   fi
   anzahl_alt="$(printf '%s\n' $ALT_CIDS | grep -c . || true)"
   docker compose up -d --no-deps --no-recreate --scale "suite=$((anzahl_alt + 1))" suite || return 1
@@ -804,7 +782,6 @@ uebergabe_zuruecknehmen() {
     # shellcheck disable=SC2086
     docker compose up -d --no-deps $andere || warne "docker compose up -d der übrigen Dienste ist beim Rollback gescheitert."
   fi
-  clamav_nachziehen || warne "clamav liess sich nicht neu erzeugen."
   if ausgetauscht scripts/backup-sidecar.sh || ausgetauscht scripts/backup.sh; then
     docker compose up -d --no-deps --force-recreate backup \
       || warne "Der Dienst backup liess sich nicht neu erzeugen — von Hand nachholen."
@@ -816,7 +793,7 @@ uebergabe_zuruecknehmen() {
   fi
   # KEIN Log-Auszug: der alte Container hatte die ganze Zeit Verkehr (zeige_suite_log).
   abbruch "$grund — UND DER ALTE CONTAINER IST NICHT HEALTHY.
-  Erster Blick ist \"docker compose ps\" und \"docker compose ps clamav\", dann
+  Erster Blick ist \"docker compose ps\", dann
   \"docker compose logs suite\" am Server (Runbook E8)."
 }
 
@@ -836,7 +813,6 @@ zurueck_und_raus() {
   melde "ROLLBACK auf $RUECKWEG"
   stack_zuruecklegen
   setze_pin "$RUECKWEG"
-  clamav_nachziehen || warne "clamav liess sich nicht neu erzeugen."
   docker compose up -d || warne "docker compose up -d ist auch beim Rollback gescheitert."
   if ausgetauscht scripts/backup-sidecar.sh || ausgetauscht scripts/backup.sh; then
     docker compose up -d --no-deps --force-recreate backup \
@@ -850,13 +826,13 @@ zurueck_und_raus() {
   zeige_suite_log "Rollback $RUECKWEG"
   # ⚠️ KEINE UNESCAPTEN BACKTICKS IN DIESEN MELDUNGEN. In einer doppelt gequoteten
   # Zeichenkette ist ein Backtick-Paar für bash eine KOMMANDOSUBSTITUTION: aus dem
-  # Hinweis „erster Blick ist `docker compose ps clamav`" wurde beim Probelauf am
+  # Hinweis „erster Blick ist `docker compose ps clamav`" (bis INFRA-25) wurde beim Probelauf am
   # 16.08.2026 die Ausgabe genau dieses Befehls mitten im Fehlertext — die Meldung, auf
   # die man sich im schlimmsten Fall verlässt, war damit unlesbar. `scripts/deploy.test.ts`
   # riegelt das ab; in Kommentarzeilen (wie dieser hier) sind Backticks unschädlich.
   abbruch "$grund — UND DER ROLLBACK IST EBENFALLS NICHT GESUND GEWORDEN.
-  Das ist kein Image-Problem mehr: erster Blick ist \"docker compose ps clamav\"
-  (die Suite startet wegen depends_on nicht ohne ihn), dann \"docker compose logs suite\"."
+  Das ist kein Image-Problem mehr: erster Blick ist \"docker compose ps -a\"
+  (startet ein Container gar nicht?), dann \"docker compose logs suite\"."
 }
 
 melde "Schritt 5: Stack-Dateien ablegen, Image pinnen, neuen Container starten"
@@ -938,7 +914,6 @@ fi
 schreibe_stand
 setze_pin "$NEUES_IMAGE"
 docker compose config >/dev/null || zurueck_und_raus "docker compose config ist nach dem Austausch ungültig — .env prüfen."
-clamav_nachziehen || zurueck_und_raus "clamav liess sich mit der neuen clamd.files.conf nicht neu erzeugen."
 if [ "$UEBERGABE" -eq 1 ]; then
   starte_neben_dem_alten || zurueck_und_raus "Der neue suite-Container liess sich nicht neben dem alten starten."
 else

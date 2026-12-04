@@ -1,7 +1,7 @@
 services:
   suite:
     # ALS VARIABLE MIT VORBELEGUNG, und der Doppelpunkt in `:-` ist tragend — dieselbe
-    # Falle wie beim clamav-Image weiter unten: ohne ihn setzt Compose eine nicht
+    # Falle wie bei `SUITE_USER` weiter unten: ohne ihn setzt Compose eine nicht
     # gesetzte Variable auf den LEEREN String, und ein leerer `image:`-Wert lässt
     # `docker compose config` scheitern.
     #
@@ -16,8 +16,8 @@ services:
     image: ${SUITE_IMAGE:-ghcr.io/rubenvitt/iuk-suite:latest}
     restart: unless-stopped
     # Die GEMEINSAME GID von Suite-Prozess und clamd — als Variable, weil der richtige
-    # Wert am clamav-IMAGE haengt, und das ist weiter unten aus genau demselben Grund
-    # bereits eine Variable (`SUITE_CLAMAV_IMAGE`). Die beiden Zeilen gehoeren zusammen.
+    # Wert am Image des clamd hängt, und das steht seit INFRA-25 nicht mehr in dieser
+    # Datei: clamd ist der gemeinsame Stack des Servers (Repo iuk-server, `stacks/clamav`).
     #
     # `_lib/storage.ts` schreibt Blobs 0o640 und Ablagen 0o750 und setzt darauf, dass
     # Suite-Prozess und clamd eine gemeinsame gid haben — die Datei nennt das ausdruecklich
@@ -27,17 +27,17 @@ services:
     #   angenommen: Suite 1001:1001,          clamd 100:101   (clamav/clamav, alpine)
     #   gemessen  : Suite 1001:65533(nogroup), clamd 1000:1000 (clamav/clamav-debian)
     # Im Suite-Image ist `nodejs` gid 1001 und `nogroup` gid 65533 — mit clamds gid 1000
-    # deckt sich keine davon. Auf so einem Host gehoert `SUITE_USER=1001:1000` in die
-    # `.env`: die uid bleibt 1001(nextjs), fuer vorhandene Daten greifen also weiter die
-    # Owner-Rechte; neu geschriebene Blobs bekommen Gruppe 1000 und werden damit fuer
-    # clamd ueber das Gruppenbit lesbar.
+    # deckt sich keine davon. Die `.env` trägt deshalb clamds gid: auf iuk-server läuft
+    # `clamav/clamav` (alpine, amd64), clamd 100:101, also `SUITE_USER=1001:101`. Die uid
+    # bleibt 1001(nextjs), für vorhandene Daten greifen weiter die Owner-Rechte; ihre Gruppe
+    # zieht beim Wechsel des clamd ein `chgrp -R` nach (Runbook auto-rollout, E10).
     #
     # WAS OHNE DEN PASSENDEN WERT PASSIERT, und es sieht nicht nach einem Fehler aus:
     # clamd betritt die 0750-Verzeichnisse nicht, das clamav-Log meldet "File path check
     # failure: Permission denied", die App wiederholt FILES_AV_VERSUCHE-mal und setzt
     # av_status='error' — fail-closed, der Download bleibt also DAUERHAFT gesperrt.
     # `group_add` am clamav-Service loest es NICHT: clamd wechselt per `User clamav` aus
-    # clamd.files.conf und verliert dabei die Zusatzgruppen.
+    # seiner clamd.conf und verliert dabei die Zusatzgruppen.
     #
     # WARUM UEBERHAUPT EINE VARIABLE UND NICHT DER WERT: seit dem automatischen Rollout
     # rollt `scripts/deploy.sh` (Schritt 1) diese Datei aus und bricht ab, wenn die des
@@ -119,24 +119,24 @@ services:
       # loest `DATA_DIR/aufgaben` auf — mit `DATA_DIR=/data` (oben) ist das exakt `/data/aufgaben`, der rechte Teil dieser Zeile.
       - aufgaben_data:/data/aufgaben
       - kommplan_scan:/data/kommplan-scan
-    # `av` MUSS hier stehen: ohne dieses Netz erreicht die Suite clamd nicht,
+    # `clamav` MUSS hier stehen: ohne dieses Netz erreicht die Suite clamd nicht,
     # jeder Scan läuft in ECONNREFUSED und nach FILES_AV_VERSUCHE in
     # `av_status = 'error'`. Das ist fail-closed und richtig, sieht aber wie ein
     # kaputtes Modul aus — und kein Gate außer `files/_lib/compose.test.ts`
     # berührt diese Zeile, weil E2E kein Compose benutzt.
-    networks: [proxy, av, ntfy]
-    # Betreiberentscheidung MIT Kehrseite, und die gehört benannt: wird clamav
-    # nicht healthy (fehlgeschlagener freshclam-Erststart, zu knappe
-    # `start_period`, RAM-Mangel), startet die Suite GAR NICHT — mit allen vier
-    # Modulen. Runbook-Zeile dazu: kommt die Suite nach `up -d` nicht hoch, ist
-    # `docker compose ps clamav` der erste Blick, nicht das Suite-Log.
+    networks: [proxy, clamav, ntfy]
+    # KEIN `depends_on` mehr auf clamav (bis INFRA-25 war es `service_healthy`):
+    # clamd gehört nicht mehr zu diesem Projekt, sondern zum gemeinsamen Stack
+    # `clamav` des Servers, und Compose kennt keine Abhängigkeit über Projekte.
+    # Die Kehrseite ist die alte, jetzt andersherum: fehlt clamd, startet die
+    # Suite trotzdem, Uploads werden angenommen, und ihr Scan endet nach
+    # FILES_AV_VERSUCHE in `error` (fail-closed, Download gesperrt, wiederholbar).
+    # Fehlt das Netz `clamav` ganz (Stack nie gestartet), bricht `up -d` mit
+    # „network clamav declared as external, but could not be found" ab.
     #
-    # Was die Kopplung kauft, ist nicht „keine Ablehnungen" (Uploads würden auch
-    # ohne clamd angenommen und blieben auf `scanning`), sondern „kein
-    # Wartezustand direkt nach dem Start".
-    depends_on:
-      clamav:
-        condition: service_healthy
+    # Erster Blick, wenn Scans hängen: `docker ps --filter name=clamav` und
+    # `docker logs clamav` auf dem Server (Komodo-Stack `clamav`), nicht das
+    # Suite-Log.
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health/portal"]
       interval: 30s
@@ -201,70 +201,6 @@ services:
       # und macht den Rueckweg praktisch unmoeglich.
       - traefik.http.middlewares.radio-admin-alt-redirect.redirectregex.permanent=false
 
-  # Virenscanner des Moduls `files`. Gescannt wird per `zSCAN` mit einem PFAD,
-  # nicht per INSTREAM — deshalb braucht clamd die Blobs als Mount und nicht nur
-  # einen Socket.
-  clamav:
-    # ALS VARIABLE MIT VORBELEGUNG, und der Doppelpunkt in `:-` ist tragend:
-    # ohne ihn setzt Compose eine nicht gesetzte Variable auf den LEEREN String,
-    # und ein leerer `image:`-Wert lässt `docker compose config` scheitern.
-    #
-    # Warum sie überhaupt eine Variable ist: der Tag `clamav/clamav:1.4` hat nur
-    # ein `linux/amd64`-Manifest. Auf arm64 bricht `docker compose up` mit „no
-    # matching manifest" ab — am Zielhost, nicht in der CI. Dort gehört eine
-    # `-debian`-Variante in die `.env`.
-    image: ${SUITE_CLAMAV_IMAGE:-clamav/clamav:1.4}
-    restart: unless-stopped
-    # NUR das interne Netz, und `internal: true` ist der Kern der Abschottung:
-    # clamd ist UNAUTHENTIFIZIERT und lauscht im Container auf 0.0.0.0:3310. Am
-    # externen `proxy`-Netz spräche jeder fremde Container dort ohne Zugangsdaten
-    # `zPING`, `zINSTREAM` und `zSCAN` — und `zSCAN` nimmt einen Pfad IM
-    # clamav-Container. Dass `drop`s `dropnet` ohne `internal: true` auskommt,
-    # ist nicht übertragbar: dort trägt allein das fehlende `ports:`, weil das
-    # Netz nicht von außen bestückt wird.
-    networks: [av]
-    volumes:
-      # Die nachgeladenen Signaturen überleben ein `up -d --force-recreate`.
-      # Ohne dieses Volume ist die Arbeit des Erststarts jedes Mal weg und der
-      # Start hängt an einer Netzverbindung.
-      - clamav_db:/var/lib/clamav
-      # DASSELBE benannte Volume wie unter `suite`, nur lesend. Ein anderer Name
-      # hier zeigte clamd ein LEERES Verzeichnis, und er antwortete auf jeden
-      # `zSCAN` mit „Can't access file ERROR" — für jede Datei.
-      #
-      # `suite_data` ist bewusst NICHT gemountet: die vier Modul-Datenbanken gehen den Scanner nichts an.
-      - files_data:/data/files:ro
-      # DASSELBE benannte Volume wie unter `suite`, nur lesend (Aufgabe 19) — ohne diese Zeile sieht
-      # clamd das Ablageverzeichnis von `aufgaben` gar nicht, und jeder Scan endet mit „Can't access
-      # file ERROR" → dauerhaft `scan_status: 'fehler'`, nie eine Auslieferung, nie eine
-      # bildpflichtige Aufgabe abgeschlossen. Lokal (Fake-clamd, kein Compose) faellt das nicht auf.
-      - aufgaben_data:/data/aufgaben:ro
-      - kommplan_scan:/data/kommplan-scan:ro
-      # Ohne diesen Mount ist `clamd.files.conf` ein Repo-Schmuckstück und eine
-      # Übergröße bleibt ein stilles `OK` (siehe Kopf der Datei).
-      #
-      # ⚠️ DEPLOY: `clamd.files.conf` ist damit die ZWEITE Datei, die neben dieser
-      # `compose.yaml` auf dem Server liegen muss — bisher war es genau eine. Das
-      # bestehende Runbook (`docs/runbooks/suite-update-webfinger.md`) beschreibt
-      # nur den Umgang mit `compose.yaml` und weiß nichts von ihr. Fehlt sie, ist
-      # das KEIN Konfigurationsfehler mit klarer Meldung: Docker legt an dieser
-      # Stelle ein leeres VERZEICHNIS an, clamd startet ohne seine Konfiguration,
-      # der Healthcheck schlägt fehl — und weil `suite` per `service_healthy` auf
-      # ihn wartet, startet die ganze Suite nicht. Das Cutover-Runbook von Spec 2
-      # muss sie ausdrücklich mitkopieren.
-      - ./clamd.files.conf:/etc/clamav/clamd.conf:ro
-    healthcheck:
-      # `clamdcheck.sh` liegt im Image und spricht den `LocalSocket` aus
-      # `clamd.files.conf` an — wer dort die Zeile entfernt, nimmt hier den
-      # Healthcheck mit und damit den Start der ganzen Suite.
-      test: ["CMD", "clamdcheck.sh"]
-      interval: 60s
-      # Am ZIELHOST zu messen, nicht zu übernehmen: die 17 s der Analyse-Messung
-      # und die 120 s aus `drop` sind beides keine Ladezeit dieses Hosts (die
-      # 120 s waren dort ein gesetzter Puffer). Wegen `depends_on` begrenzt genau
-      # dieser Wert, wie lange die Suite auf clamav wartet.
-      start_period: ${SUITE_CLAMAV_START_PERIOD:-120s}
-
   # ── Backup: Zeitgeber, externes Ziel und Rueckmeldung (DRK-185) ──────────────────────
   # Dieser Dienst ERSETZT den Host-Cron, der `scripts/backup.sh` bisher gerufen hat. Das
   # Skript selbst ist unveraendert geblieben; was sich aendert, ist WER es ruft und was
@@ -279,9 +215,9 @@ services:
   #      und der Ping aus `BACKUP_PING_URL`.
   #
   # ⚠️ KEIN `depends_on`, IN KEINE RICHTUNG — und das ist eine Entscheidung, keine
-  # Auslassung. Die Suite darf niemals daran haengen, dass das Backup laeuft (clamav
-  # zeigt, was diese Kopplung kostet: wird der Sidecar nicht healthy, startet die Suite
-  # gar nicht). Umgekehrt braucht das Backup die Suite auch nicht — es arbeitet auf dem
+  # Auslassung. Die Suite darf niemals daran haengen, dass das Backup laeuft (der clamav-
+  # Sidecar zeigte bis INFRA-25, was diese Kopplung kostet: wurde er nicht healthy,
+  # startete die Suite gar nicht). Umgekehrt braucht das Backup die Suite auch nicht — es arbeitet auf dem
   # VOLUME, nicht auf der Anwendung, und ein Backup bei gestoppter Suite ist der
   # sauberste Stand, den es gibt.
   backup:
@@ -341,11 +277,11 @@ services:
       # Zeile war die, die man vergisst.
       #
       # ⚠️ NEIN, DIESER MOUNT KANN DAS VOLUME NICHT MIT FALSCHEM EIGENTUEMER ANLEGEN —
-      # die Frage ist berechtigt und der Stack beantwortet sie schon: `clamav` mountet
-      # `files_data` seit jeher ebenfalls `:ro`, und `suite` haengt per
-      # `depends_on: condition: service_healthy` daran. Auf JEDEM frischen Stack fasst
-      # also ein fremdes Image das Volume nur lesend an, BEVOR die Suite es je sieht —
-      # und die Suite schreibt ihre Blobs. Waere ein `:ro`-Mount die Stelle, an der ein
+      # die Frage ist berechtigt und der Stack hat sie beantwortet: `clamav` mountete
+      # `files_data` bis INFRA-25 ebenfalls `:ro`, und `suite` hing per
+      # `depends_on: condition: service_healthy` daran. Auf JEDEM frischen Stack fasste
+      # also ein fremdes Image das Volume nur lesend an, BEVOR die Suite es je sah —
+      # und die Suite schrieb ihre Blobs. Waere ein `:ro`-Mount die Stelle, an der ein
       # leeres Volume seinen Eigentümer bekommt, gaebe es `files` nicht. Dieser Dienst
       # ist der dritte solche Mount, nicht der erste.
       # ⚠️ Der Umkehrschluss gilt nicht: `suite` ist und bleibt der EINZIGE Dienst, der
@@ -361,15 +297,15 @@ services:
       # ab, sobald `aufgaben.db` Bildnachweise fuehrt.
       - aufgaben_data:/data/aufgaben:ro
       - backup_data:/backups
-      # ZWEITE UND DRITTE DATEI, DIE NEBEN DIESER `compose.yaml` AUF DEM SERVER LIEGEN
-      # MUSS — bisher war es allein `clamd.files.conf`. Fehlt eine, legt Docker an ihrer
+      # ZWEI DATEIEN, DIE NEBEN DIESER `compose.yaml` AUF DEM SERVER LIEGEN MÜSSEN
+      # (bis INFRA-25 kam `clamd.files.conf` dazu). Fehlt eine, legt Docker an ihrer
       # Stelle ein leeres VERZEICHNIS an; `/bin/sh` scheitert dann mit „Is a directory"
       # und der Container laeuft in die Neustartschleife. Laut, aber nur, wenn man
       # hinsieht — deshalb rollt `scripts/deploy.sh` (Schritt 1) beide Dateien mit aus
       # und bricht ab, wenn eine fehlt oder von Hand geaendert wurde (DRK-509).
       - ./scripts/backup.sh:/opt/backup/backup.sh:ro
       - ./scripts/backup-sidecar.sh:/opt/backup/backup-sidecar.sh:ro
-    # Eigenes Netz, NICHT `proxy` und NICHT `av`. Nach aussen braucht der Dienst eine
+    # Eigenes Netz, NICHT `proxy` und NICHT `clamav`. Nach aussen braucht der Dienst eine
     # Route (apk beim Start, rclone zum Ziel, curl fuer den Ping) — nach innen hat er
     # bei keinem anderen Container etwas zu suchen. `internal: true` waere hier also
     # genau falsch, und `proxy` waere zu viel.
@@ -477,6 +413,12 @@ services:
       - traefik.http.routers.iuk-ntfy.entrypoints=web
       - traefik.http.services.iuk-ntfy.loadbalancer.server.port=80
 
+# Feste Namen (`name:`) statt des Projektpräfixes, und für `files_data`, `aufgaben_data` und
+# `kommplan_scan` ist das tragend: der gemeinsame clamav-Stack des Servers (Repo iuk-server,
+# `stacks/clamav`) mountet genau diese drei als `external` lesend unter denselben Pfaden
+# (`/data/files`, `/data/aufgaben`, `/data/kommplan-scan`), weil clamd per `zSCAN` einen PFAD
+# bekommt. Ein anderer Name oder Pfad zeigte clamd ein leeres Verzeichnis, und jeder Scan endete
+# mit „Can't access file ERROR" — fail-closed, Download dauerhaft gesperrt.
 volumes:
   suite_data:
     name: suite_data
@@ -486,7 +428,7 @@ volumes:
     name: aufgaben_data
   # Wegwerfdateien des Logo-Scans der Kommunikationspläne (kommplan Phase 4): `suite` schreibt den Upload nach
   # /data/kommplan-scan, solange clamd ihn per `zSCAN` liest, und löscht ihn danach; das Logo selbst steht in
-  # kommplan.db. `clamav` mountet dasselbe Volume lesend — ein anderer Name dort zeigte clamd ein leeres
+  # kommplan.db. clamd mountet dasselbe Volume lesend (Kopf dieses Blocks) — ein anderer Name dort zeigte clamd ein leeres
   # Verzeichnis, und JEDER Logo-Upload scheiterte fail-closed mit „Die Virenprüfung ist gerade nicht möglich".
   # Die Begründung steht HIER und nicht an den Mount-Zeilen: Zeilen weiter oben verschöben die Zeilenanker
   # anderer Dateien in diese Datei (Review Phase 4). Seit IDA-343 nutzt `gemeinschaft` den Unterordner `gemeinschaft`
@@ -495,28 +437,20 @@ volumes:
     name: kommplan_scan
   backup_data:
     name: backup_data
-  clamav_db:
-    name: clamav_db
   ntfy_data:
     name: ntfy_data
 
 networks:
   proxy:
     external: true
-  # `internal: true` (Spec-Vorgabe) heißt in Docker BEIDE Richtungen: kein
-  # Zugang von außen — das ist der Zweck, clamd ist unauthentifiziert — und
-  # keine Route NACH außen.
-  #
-  # DIE KEHRSEITE, ausdrücklich benannt statt verschwiegen: `freshclam` erreicht
-  # damit keinen Spiegel. clamd startet trotzdem, weil die Signaturen im Image
-  # liegen (~110 MiB), aber sie ALTERN — sie sind so frisch wie das Image. Der
-  # Sidecar ist also nur so gut wie der Takt, in dem `SUITE_CLAMAV_IMAGE`
-  # gezogen wird. Wer das ändern will, braucht ein zweites Netz am
-  # clamav-Service (nicht `proxy`, sondern ein eigenes ohne `internal`) — das ist
-  # eine Betreiberentscheidung mit Abwägung, kein Nachtrag hier.
-  av:
-    internal: true
-  # OHNE `internal: true`, anders als `av` direkt darueber — der Backup-Dienst MUSS
+  # clamd (unauthentifiziert, lauscht auf 3310) ist seit INFRA-25 kein Sidecar mehr, sondern
+  # der gemeinsame Stack `clamav` des Servers (Repo iuk-server, `stacks/clamav`). Er legt dieses
+  # Netz an, `internal: true`, also kein Zugang von außen; freshclam hat dort ein zweites Netz
+  # nach außen, die Signaturen altern also nicht mehr mit dem Image. Wer hier beitritt, erreicht
+  # `clamav:3310`; der Hostname ist der Containername dort (FILES_AV_HOST bleibt `clamav`).
+  clamav:
+    external: true
+  # OHNE `internal: true`, anders als `clamav` direkt darueber — der Backup-Dienst MUSS
   # nach aussen: `apk` beim Start, `rclone` zum Ziel, `curl` fuer den Ping. Ein eigenes
   # Netz statt `proxy`, damit er dabei keinen anderen Container dieses Stacks sieht.
   backupnet:

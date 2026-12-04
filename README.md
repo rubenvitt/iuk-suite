@@ -113,7 +113,7 @@ denselben Dev-Server; `next.config.ts` erlaubt die Origins ausdrücklich.
 
 **Uploads brauchen den Scanner.** `files` und `aufgaben` schicken jede hochgeladene Datei an
 ClamAV und sperren sie, solange kein Befund vorliegt (fail-closed). Beide erwarten den Scanner
-ohne weitere Konfiguration unter dem Hostnamen `clamav`, dem Sidecar aus `compose.yaml`; der
+ohne weitere Konfiguration unter dem Hostnamen `clamav`, dem gemeinsamen clamd des Servers; der
 Fake aus `pnpm dev:av` lauscht dagegen auf `127.0.0.1`. Wer lokal hochladen will, ergänzt in
 `.env.local`:
 
@@ -159,9 +159,11 @@ und kosten je einen halben Tag, wenn man sie nicht kennt. Vor Oberflächenarbeit
   Multi-Arch-Image, vergibt aus der Commit-Historie eine Versionsnummer (`scripts/version.mjs`,
   Conventional-Commit-Präfixe entscheiden über Major/Minor/Patch), erstellt Tag und Release und
   rollt nach Freigabe über einen selbst gehosteten Runner aus (`scripts/deploy.sh`).
-* **Stack:** `compose.yaml` mit den Diensten `suite`, `clamav` und `backup` hinter Traefik. Der
-  Rollout tauscht `compose.yaml`, `clamd.files.conf` und die beiden Backup-Skripte gegen den
-  Repo-Stand aus, bricht aber ab, wenn eine davon auf dem Server von Hand geändert wurde.
+* **Stack:** `compose.yaml` mit den Diensten `suite`, `backup` und `ntfy` hinter Traefik. clamd
+  ist kein Dienst dieses Stacks, sondern der gemeinsame Stack `clamav` des Servers (Repo
+  iuk-server, `stacks/clamav`); `suite` tritt seinem Netz `clamav` bei. Der Rollout tauscht
+  `compose.yaml` und die beiden Backup-Skripte gegen den Repo-Stand aus, bricht aber ab, wenn
+  eine davon auf dem Server von Hand geändert wurde.
 * **Datenbanken** liegen im Volume `/data`; Migrationen laufen beim Start des Containers nach
   vorn (`src/core/bootstrap.ts`). Ein Image-Rollback rollt Migrationen nicht zurück.
 * **Backup:** der Dienst `backup` im Compose-Stack ruft `scripts/backup.sh` täglich, lagert das

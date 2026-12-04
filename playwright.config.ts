@@ -242,7 +242,7 @@ export default cloudTauglich(defineConfig({
         // Gleichheit ist erlaubt (Pruefung 3: `MAX_DATEI ≤ AV_MAX`).
         FILES_AV_MAX_BYTES: "12582912",
         FILES_MAX_ABLAUF_TAGE: "7",
-        // Der Fake-clamd oben, nicht der Compose-Sidecar `clamav`.
+        // Der Fake-clamd oben, nicht der clamd des Servers (`clamav`).
         FILES_AV_HOST: "127.0.0.1",
         FILES_AV_PORT: String(E2E_PORTS.clamd),
         /*

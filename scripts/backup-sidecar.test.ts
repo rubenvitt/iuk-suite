@@ -261,22 +261,18 @@ describe("compose.yaml — der Dienst `backup` existiert und haengt am richtigen
     // Das ist der Riegel gegen eine naheliegende „Reparatur": ein Befund hat vermutet,
     // dieser `:ro`-Mount koenne auf einem frischen Stack `files_data` mit root als
     // Eigentuemer anlegen, weil der Vorlauf es hier nicht mehr richten kann. Der Stack
-    // beantwortet das schon selbst — `clamav` mountet dasselbe Volume seit jeher `:ro`
-    // und `suite` haengt per `depends_on: service_healthy` daran, fasst es auf jedem
+    // hat das selbst beantwortet — `clamav` mountete dasselbe Volume bis INFRA-25 `:ro`,
+    // und `suite` hing per `depends_on: service_healthy` daran, fasste es auf jedem
     // frischen Stack also SPAETER an als ein fremdes Image mit einem Nur-Lese-Mount;
-    // die Blobs werden trotzdem geschrieben. Waere ein `:ro`-Mount die Stelle, an der
+    // die Blobs wurden trotzdem geschrieben. Waere ein `:ro`-Mount die Stelle, an der
     // ein leeres Volume seinen Eigentuemer bekommt, gaebe es das Modul `files` nicht.
     // Wer den Mount hier trotzdem schreibend macht, nimmt dem Backup die einzige
     // Zusicherung, die es den Blobs gegenueber gibt.
-    const schreibend = Object.entries({ suite, clamav: rumpf(services, "clamav", 2), backup })
+    const schreibend = Object.entries({ suite, backup })
       .map(([name, dienst]) => [name, liste(dienst, "volumes", 4)] as const)
       .filter(([, mounts]) => mounts.some((m) => /^files_data:/.test(m) && !m.endsWith(":ro")))
       .map(([name]) => name);
     expect(schreibend, "nur `suite` schreibt in `files_data`").toEqual(["suite"]);
-    // Die Voraussetzung der Messung oben — faellt sie weg, faellt auch die Begruendung.
-    expect(liste(rumpf(services, "clamav", 2), "volumes", 4)).toContain(
-      "files_data:/data/files:ro",
-    );
   });
 
   it("die Sicherungen liegen in einem EIGENEN benannten Volume, nicht in `suite_data`", () => {
@@ -321,8 +317,8 @@ describe("compose.yaml — der Dienst `backup` existiert und haengt am richtigen
     const ablage = lies("src/app/m/aufgaben/_lib/ablage.ts");
     expect(ablage).toContain('resolve(process.env.DATA_DIR ?? "./.data", "aufgaben")');
     // Dieselbe Zusicherung wie bei `files_data`: `suite` ist der EINZIGE Dienst, der das
-    // Volume schreibend mountet (clamav liest ebenfalls nur).
-    const schreibend = Object.entries({ suite, clamav: rumpf(services, "clamav", 2), backup })
+    // Volume schreibend mountet (der gemeinsame clamd des Servers liest es nur).
+    const schreibend = Object.entries({ suite, backup })
       .map(([name, dienst]) => [name, liste(dienst, "volumes", 4)] as const)
       .filter(([, mounts]) => mounts.some((m) => /^aufgaben_data:/.test(m) && !m.endsWith(":ro")))
       .map(([name]) => name);
@@ -332,8 +328,8 @@ describe("compose.yaml — der Dienst `backup` existiert und haengt am richtigen
 
 describe("compose.yaml — der Dienst `backup` ist vom Rest des Stacks entkoppelt", () => {
   it("KEIN `depends_on`, in keine Richtung", () => {
-    // ⚠️ Die Kopplung, die clamav vorfuehrt, waere hier ein Eigentor: wird der Sidecar
-    // nicht healthy, startete die Suite gar nicht — ein kaputtes Backup naehme also die
+    // ⚠️ Die Kopplung, die der clamav-Sidecar bis INFRA-25 vorfuehrte, waere hier ein
+    // Eigentor: wurde er nicht healthy, startete die Suite gar nicht — ein kaputtes Backup naehme also die
     // ganze Anwendung mit. Umgekehrt braucht das Backup die Suite nicht: es arbeitet auf
     // dem Volume, und ein Lauf bei gestoppter Suite ist der sauberste Stand, den es gibt.
     expect(backupSchluessel.some((z) => z.startsWith("depends_on:"))).toBe(false);
@@ -343,13 +339,13 @@ describe("compose.yaml — der Dienst `backup` ist vom Rest des Stacks entkoppel
 
   it("eigenes Netz, und es ist NICHT `internal` — der Dienst muss nach aussen", () => {
     // apk beim Start, rclone zum Ziel, curl fuer den Ping. `internal: true` (wie bei
-    // `av`) waere hier genau falsch und der Fehlfall still: der Container startet, und
+    // `clamav`) waere hier genau falsch und der Fehlfall still: der Container startet, und
     // erst der erste Lauf scheitert. `proxy` waere die andere Richtung zu viel — dort
     // saehe er jeden anderen Container des Stacks.
     const netze = liste(backup, "networks", 4);
     expect(netze).toEqual(["backupnet"]);
     expect(netze).not.toContain("proxy");
-    expect(netze).not.toContain("av");
+    expect(netze).not.toContain("clamav");
 
     const deklariert = rumpf(composeZeilen, "networks", 0);
     expect(kopfzeile(deklariert, "backupnet", 2), "`backupnet` ist deklariert").toBeTruthy();
@@ -374,7 +370,7 @@ describe("compose.yaml — der Dienst `backup` ist vom Rest des Stacks entkoppel
   it("Image und `start_period` sind Variablen MIT Vorbelegung (`:-`)", () => {
     // Ohne den Doppelpunkt setzt Compose eine nicht gesetzte Variable auf den LEEREN
     // String, und ein leerer `image:`-Wert laesst `docker compose config` scheitern —
-    // dieselbe Falle, die bei `suite` und `clamav` bereits ausgeschrieben steht.
+    // dieselbe Falle, die bei `suite` bereits ausgeschrieben steht.
     const bild = kopfzeile(backup, "image", 4) ?? "";
     expect(bild).toMatch(/\$\{SUITE_BACKUP_IMAGE:-[^}]+\}/);
     const frist = kopfzeile(rumpf(backup, "healthcheck", 4), "start_period", 6) ?? "";
@@ -3219,15 +3215,15 @@ describe("scripts/backup-sidecar.sh — Reste abgebrochener Laeufe (DRK-476)", (
 describe("die Kette Repo → Server → Rollout haelt zusammen", () => {
   it("scripts/deploy.sh vergleicht BEIDE neuen Dateien mit dem Repo", () => {
     // Sie liegen ab jetzt per Bind-Mount auf dem Server, sind also dieselbe Art Datei
-    // wie `clamd.files.conf`. Ohne den Vergleich driftet die Server-Fassung von der
-    // getesteten weg, und kein Tor sieht es — am wenigsten dieses Repo.
+    // wie `compose.yaml` (bis INFRA-25 auch `clamd.files.conf`). Ohne den Vergleich
+    // driftet die Server-Fassung von der getesteten weg, und kein Tor sieht es.
     // Seit DRK-509 steht die Liste in `STACK_DATEIEN`, weil Schritt 1 sie vergleicht und
     // Schritt 5 sie ablegt — zwei Stellen, eine Liste.
     const zeile = deploySh.split("\n").find((z) => z.trim().startsWith("STACK_DATEIEN=("));
     expect(zeile, "`scripts/deploy.sh` fuehrt eine Dateiliste in Schritt 1").toBeTruthy();
     expect(deploySh).toContain('for datei in "${STACK_DATEIEN[@]}"; do');
     expect(zeile).toContain("compose.yaml");
-    expect(zeile).toContain("clamd.files.conf");
+    expect(zeile).not.toContain("clamd.files.conf");
     expect(zeile).toContain("scripts/backup.sh");
     expect(zeile).toContain("scripts/backup-sidecar.sh");
   });
