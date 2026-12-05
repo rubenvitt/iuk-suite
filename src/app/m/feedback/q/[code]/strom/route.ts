@@ -4,7 +4,8 @@
 //
 // `?pruefen=1` abonniert nichts: 204, solange die Runde offen ist, sonst 404. So fragt das Handy
 // nach einem geschlossenen Strom, ob es die Runde noch gibt, ohne einen Platz im Verteiler zu
-// belegen (`Handy.tsx`).
+// belegen (`Handy.tsx`). Ihr `cache-control` setzt der Proxy wie für jeden Strom (`registry.ts`,
+// `VERTRAULICHE_STROEME`) und überschreibt einen eigenen Kopf hier ohnehin.
 import { clientIpAus } from "@/core/ratelimit";
 import { getDb } from "@/app/m/feedback/_db/client";
 import {
@@ -40,7 +41,7 @@ export async function GET(
       : fehler(429, "zu_viele");
   }
   if (new URL(req.url).searchParams.has("pruefen"))
-    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+    return new Response(null, { status: 204 });
   const token = cookieWert(req, quizCookie(runde.id));
   const teilnahmeId = token ? teilnahmePerToken(db, runde.id, token) : null;
 

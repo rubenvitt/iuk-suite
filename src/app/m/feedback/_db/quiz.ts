@@ -501,7 +501,11 @@ export function rundenDerAbende(db: DB, eveningIds: readonly number[]): Map<numb
     .where(inArray(quizRunden.eveningId, [...new Set(eveningIds)]))
     .orderBy(asc(quizRunden.createdAt), asc(quizRunden.id))
     .all();
-  for (const r of runden) jeAbend.set(r.eveningId, [...(jeAbend.get(r.eveningId) ?? []), r]);
+  for (const r of runden) {
+    const liste = jeAbend.get(r.eveningId);
+    if (liste) liste.push(r);
+    else jeAbend.set(r.eveningId, [r]);
+  }
   return jeAbend;
 }
 
