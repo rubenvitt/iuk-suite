@@ -377,6 +377,11 @@ services:
     environment:
       NTFY_BASE_URL: ${SUITE_NTFY_BASE_URL:-https://ntfy.invalid}
       NTFY_BEHIND_PROXY: "true"
+      # Besucher für das Rate-Limit ist die Adresse aus `CF-Connecting-IP` (IDA-439). Der Standard
+      # `X-Forwarded-For` endet hinter Traefik immer auf dem Docker-Gateway, alle teilten sich ein
+      # Limit. Cloudflare setzt den Header bei jeder Anfrage neu. Ohne Header (die Suite über
+      # `http://ntfy`, der Healthcheck) nimmt ntfy die Absenderadresse des Containers.
+      NTFY_PROXY_FORWARDED_HEADER: CF-Connecting-IP
       NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
       NTFY_CACHE_DURATION: 168h
       NTFY_AUTH_FILE: /var/lib/ntfy/user.db
