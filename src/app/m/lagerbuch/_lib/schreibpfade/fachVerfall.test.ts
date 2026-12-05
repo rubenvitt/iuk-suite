@@ -167,8 +167,9 @@ describe("die Lesewege je Fach", () => {
     const zeile = lagerortVerfallListe(t.db, { lagerortId: "rtw" }, NOW)
       .find((z) => z.artikelId === "kompresse")!;
     expect(zeile.verfall).toBe("2027-03");
+    // IDA-435: in der Fachfolge des Checks, nicht nach `sort` — „Rucksack" vor „Schublade 1".
     expect(zeile.faecher.map((f) => [f.fachLabel, f.verfall])).toEqual([
-      ["Schublade 1", "2027-03"], ["Rucksack", "2027-06"],
+      ["Rucksack", "2027-06"], ["Schublade 1", "2027-03"],
     ]);
   });
 
@@ -179,9 +180,19 @@ describe("die Lesewege je Fach", () => {
     const m = fachVerfallJeArtikel(t.db, "rtw", NOW);
     expect([...m.keys()]).toEqual([fachSchluessel("rtw", "kompresse")]);
     expect(m.get(fachSchluessel("rtw", "kompresse"))!.map((f) => [f.fachLabel, f.verfall, f.text])).toEqual([
-      ["Schublade 1", null, "—"],
       ["Rucksack", "2027-06", expect.any(String)],
+      ["Schublade 1", null, "—"],
     ]);
+  });
+
+  it("fachVerfallJeArtikel: Fächer natürlich sortiert wie im Check — „Fach 2“ vor „Fach 10“ (IDA-435)", () => {
+    t.db.insert(sollPositionen).values([
+      // `sort` bewusst gegen die Fachfolge: es entscheidet erst innerhalb eines Fachs.
+      { id: "fach-10", fahrzeugId: "ktw", fachLabel: "Fach 10", sort: 0, artikelId: "binde", soll: 1 },
+      { id: "fach-2", fahrzeugId: "ktw", fachLabel: "Fach 2", sort: 9, artikelId: "binde", soll: 1 },
+    ]).run();
+    const m = fachVerfallJeArtikel(t.db, "ktw", NOW);
+    expect(m.get(fachSchluessel("ktw", "binde"))!.map((f) => f.fachLabel)).toEqual(["Fach 2", "Fach 10"]);
   });
 });
 

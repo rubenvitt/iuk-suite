@@ -462,6 +462,39 @@ describe("checkDetail — die `offen`-Zeilen addieren sich zur ausgewiesenen Sum
   });
 });
 
+describe("checkDetail — Positionen in der Fachfolge des Checks (IDA-435)", () => {
+  it("„Fach 2“ vor „Fach 10“, im Fach nach `sort`, die geloeschte Position unter „–“ wie bisher vorn", () => {
+    t.db.insert(artikel).values(
+      { id: "a2", name: "Zellstoff", einheit: "Stk.", fach: "A2",
+        mindestbestand: 0, aktiv: true, createdAt: NOW }).run();
+    t.db.insert(sollPositionen).values([
+      { id: "sp-10", fahrzeugId: "rtw-1", fachLabel: "Fach 10", sort: 0, artikelId: "a1", soll: 1,
+        templatePositionId: null, ueberschrieben: false, entfernt: false },
+      // `sort` und Artikelname bewusst gegen die erwartete Folge im Fach.
+      { id: "sp-2b", fahrzeugId: "rtw-1", fachLabel: "Fach 2", sort: 2, artikelId: "a1", soll: 1,
+        templatePositionId: null, ueberschrieben: false, entfernt: false },
+      { id: "sp-2a", fahrzeugId: "rtw-1", fachLabel: "Fach 2", sort: 1, artikelId: "a2", soll: 1,
+        templatePositionId: null, ueberschrieben: false, entfernt: false },
+    ]).run();
+    t.db.insert(checks).values({
+      id: "chk-folge", fahrzeugId: "rtw-1", quelleTyp: "token", quelleId: "1",
+      startedAt: NOW, completedAt: NOW,
+      ergebnis: JSON.stringify({
+        ...V2,
+        positionen: [
+          { sollPositionId: "sp-10", artikelId: "a1", soll: 1, ist: 1 },
+          { sollPositionId: "sp-weg", artikelId: "a1", soll: 1, ist: 1 },
+          { sollPositionId: "sp-2b", artikelId: "a1", soll: 1, ist: 1 },
+          { sollPositionId: "sp1", artikelId: "a1", soll: 4, ist: 3 },
+          { sollPositionId: "sp-2a", artikelId: "a2", soll: 1, ist: 1 },
+        ],
+      }),
+    }).run();
+    const d = checkDetail(t.db, "chk-folge", NOW)!;
+    expect(d.positionen.map((p) => p.id)).toEqual(["sp-weg", "sp1", "sp-2a", "sp-2b", "sp-10"]);
+  });
+});
+
 describe("checkDetail — tolerant gegen geloeschte Bezugsobjekte", () => {
   it("ueberbrueckt Artikel, Geraet und Soll-Position", () => {
     // `ergebnis` ist freies JSON OHNE Fremdschluessel (§4.10, 1:1-Pflicht 3).

@@ -32,6 +32,7 @@ import { chargeText } from "../format";
 import { eindeutigeLabels, zaehlOrtLabel } from "../inventurOrt";
 import { restJeChargeJeOrtImBereich, restJeChargeUndOrtAlle, type Leser } from "./bestand";
 import { handlagerOrte, ortStamm } from "./orte";
+import { positionsFolge } from "../positionen";
 
 /**
  * DRK-339 — EIN LIEGEPLATZ DER CHARGE IM HANDLAGER, fertig beschriftet.
@@ -307,7 +308,7 @@ export function fachVerfallJeArtikel(
   for (const [k, liste] of gruppen) {
     if (liste.length < 2) continue;
     ergebnis.set(k, liste
-      .sort((a, b) => a.sort - b.sort || a.fachLabel.localeCompare(b.fachLabel))
+      .sort(positionsFolge)
       .map((p) => {
         const v = daten.get(p.id) ?? null;
         if (!v) return { sollPositionId: p.id, fachLabel: p.fachLabel, verfall: null, text: "—", ampel: null };
