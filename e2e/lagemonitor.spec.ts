@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { devLogin, E2E_PORT, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
 
 /**
@@ -16,6 +16,15 @@ const url = (p: string) => `http://${HOST}:${E2E_PORT}${p}`;
  */
 function wahlKnopf(bereich: Locator, beschriftung: string): Locator {
   return bereich.locator("label.ant-radio-button-wrapper").filter({ hasText: beschriftung });
+}
+
+/**
+ * `HH:MM` in der Suite-Zone der Seite, `abstandMs` ab jetzt. Feste Uhrzeiten hängen an der Uhr des Laufs: ein
+ * Countdown „23:59“ lag kurz nach Mitternacht fast einen Tag voraus, hinter dem Ende der Laufzeit (IDA-421).
+ */
+async function uhrzeitIn(page: Page, abstandMs: number): Promise<string> {
+  const zone = (await page.locator("html").getAttribute("data-zeitzone")) || "Europe/Berlin";
+  return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(Date.now() + abstandMs);
 }
 test("Vorschau folgt dem Formular, Zugang holt das Gespeicherte ab", async ({ page }) => {
   const ort = `Teststadt ${Date.now() % 100_000}`;
@@ -102,7 +111,8 @@ test("Meldung steht in der Vorschau und im Drahtformat, Beenden nimmt sie weg", 
   const vorschau = page.getByTestId("monitor-vorschau");
   const neu = page.getByRole("form", { name: "Neue Meldung" });
   await neu.getByLabel("Text").fill(text);
-  await neu.getByLabel("Herunterzählen bis (freiwillig)").fill("23:59");
+  // In zwei Stunden: der Countdown plus 15 Minuten liegt so immer vor dem Ende der Laufzeit (ein Tag).
+  await neu.getByLabel("Herunterzählen bis (freiwillig)").fill(await uhrzeitIn(page, 2 * 3_600_000));
   await klickeWennRuhig(wahlKnopf(neu, "Besprechung"));
   // Der Entwurf steht schon in der Vorschau, gestrichelt.
   await expect(page.getByTestId("vorschau-meldung").filter({ hasText: text })).toHaveAttribute("data-entwurf", "true");
@@ -135,7 +145,7 @@ test("Meldung steht in der Vorschau und im Drahtformat, Beenden nimmt sie weg", 
 
   // Eine geplante Meldung steht in der Liste, geht aber erst kurz vor ihrem Beginn an den Monitor.
   const geplant = `Geplant e2e ${Date.now() % 100_000}`;
-  const inZweiStunden = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" }).format(Date.now() + 2 * 3_600_000);
+  const inZweiStunden = await uhrzeitIn(page, 2 * 3_600_000);
   await neu.getByLabel("Text").fill(geplant);
   await neu.getByLabel("Anzeigen ab (freiwillig)").fill(inZweiStunden);
   await expect(neu.getByTestId("meldung-plan")).toContainText(`Erscheint`);
