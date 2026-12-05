@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Drawer } from "antd";
-import { zeitspanne } from "@/app/m/schichtplan/_lib/zeit";
+import { zeitspanne } from "@/core/zeit";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { flyinBreite } from "@/core/theme/flyin";

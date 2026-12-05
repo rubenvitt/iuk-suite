@@ -3,7 +3,8 @@
  * die Vorschau unter „Ausgabe“ und die Druckansicht zeigen dasselbe.
  */
 import type { PlanHelfer, PlanungDTO } from "../_lib/typen";
-import { langDatum, stunden, zeitspanne } from "../_lib/zeit";
+import { zeitspanne } from "@/core/zeit";
+import { langDatum, stunden } from "../_lib/zeit";
 import b from "./blatt.module.css";
 import { eintraege } from "./export";
 import { anforderungText, einheitTitel } from "./teile";

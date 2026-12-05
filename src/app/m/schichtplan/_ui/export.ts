@@ -9,7 +9,8 @@ import { KONFLIKT_TITEL, type Auswertung, type Konflikt } from "../_lib/pruefung
 import { einsatzLink } from "../_lib/einsatz";
 import type { EinheitDTO, PlanHelfer, PlanungDTO, SchichtDTO } from "../_lib/typen";
 import { schluessel, STUNDE } from "../_lib/typen";
-import { isoMitVersatz, zeitspanne } from "../_lib/zeit";
+import { zeitspanne } from "@/core/zeit";
+import { isoMitVersatz } from "../_lib/zeit";
 import { einheitTitel, name } from "./teile";
 
 export interface Eintrag { s: SchichtDTO; e: EinheitDTO; personen: PlanHelfer[] }

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { App, Button, Input, Radio, Select } from "antd";
-import { Zeitfelder, type Zeitraum } from "@/app/m/schichtplan/_ui/Zeitfelder";
+import { Zeitfelder, type Zeitraum } from "@/core/formular/Zeitfelder";
 import { veranstaltungLoeschenAction, veranstaltungSpeichernAction } from "../_actions/veranstaltung";
 import type { FeldFehler } from "../_lib/actionErgebnis";
 import { ARTEN, ART_TITEL, STATUS, STATUS_TITEL, type VeranstaltungArt, type VeranstaltungDTO, type VeranstaltungStatus } from "../_lib/typen";

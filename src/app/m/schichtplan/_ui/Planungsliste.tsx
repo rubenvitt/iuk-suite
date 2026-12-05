@@ -7,7 +7,7 @@ import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { flyinBreite } from "@/core/theme/flyin";
 import type { FahrzeugWahl, PlanungKurz, VeranstaltungWahl } from "../_lib/typen";
-import { zeitspanne } from "../_lib/zeit";
+import { zeitspanne } from "@/core/zeit";
 import { PlanungFormular } from "./formulare";
 import s from "./schichtplan.module.css";
 import { Chip } from "./teile";

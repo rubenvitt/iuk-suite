@@ -5,7 +5,8 @@
  */
 import { erfuellt, strenge } from "./qualis";
 import { type Anforderung, type EinheitDTO, type PlanHelfer, type PlanungDTO, type SchichtDTO, MAX_ANFORDERUNGEN, MINUTE, postenSchluessel, schluessel } from "./typen";
-import { stunden, zeitspanne } from "./zeit";
+import { zeitspanne } from "@/core/zeit";
+import { stunden } from "./zeit";
 
 export type KonfliktArt = "doppelt" | "ueberschneidung" | "quali" | "dienst" | "einheit" | "bestand";
 export interface Konflikt { art: KonfliktArt; schichtIds: string[]; helfer?: string; text: string }

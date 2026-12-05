@@ -7,7 +7,7 @@ import { planung } from "../_db/schema";
 import { ladePlanung, speichereEinheit, speicherePlanung, speichereTempHelfer, teileZu } from "./daten";
 import { einheitEingabe, planungEingabe, tempHelferEingabe } from "./eingabe";
 import { alsFahrerlaubnis } from "./qualis";
-import { ausWanduhr, wanduhr } from "./zeit";
+import { ausWanduhr, wanduhr } from "@/core/zeit";
 
 /** Der nächste Samstag in der Suite-Zone (mindestens drei Tage hin), als Wanduhr-Tag. */
 function naechsterSamstag(jetzt: number) {

@@ -7,7 +7,8 @@ import type { Auswertung } from "../_lib/pruefung";
 import { erfuellt } from "../_lib/qualis";
 import { freieLuecke, spurenZahl, verteileSpuren } from "../_lib/spuren";
 import { type EinheitDTO, type PlanHelfer, type PlanungDTO, type Quali, type SchichtDTO, MIN_SCHICHT_MIN, RASTER_MIN, MINUTE, STUNDE, schluessel } from "../_lib/typen";
-import { kurzTag, rasten, stunden, stundeInZone, uhrzeit, zeitspanne } from "../_lib/zeit";
+import { zeitspanne } from "@/core/zeit";
+import { kurzTag, rasten, stunden, stundeInZone, uhrzeit } from "../_lib/zeit";
 import s from "./schichtplan.module.css";
 import { anforderungKurz, anforderungText, Chip, EinheitZeichen, einheitTitel, name, QualiChips, schichtAmpel } from "./teile";
 
