@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
+import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte, warteAufSpaltenaufteilung } from "./fixtures";
 import {
   E2E_FAHRZEUG_ID,
   E2E_FAHRZEUG_NAME,
@@ -150,7 +150,8 @@ test.describe("Verwaltungscheck — eine Einheit in der Verwaltung zählen", () 
     // ── 6) Ergebnis → „Zum Check" ─────────────────────────────────────────
     const ergebnis = page.locator('[data-rolle="ergebnis"]');
     await expect(ergebnis.getByText("Check gespeichert")).toBeVisible();
-    await expect(ergebnis.locator('[data-rolle="kennzahlen"]')).toContainText("1 aufgefüllt");
+    // Dieselben Wörter wie die Check-Liste (IDA-414): aus dem Handlager heißt „nachgefüllt".
+    await expect(ergebnis.locator('[data-rolle="kennzahlen"]')).toContainText("1 aus Handlager nachgefüllt");
     await expect(ergebnis.getByRole("link", { name: "Zurück zur Einheit" })).toBeVisible();
 
     await klickeWennRuhig(ergebnis.getByRole("link", { name: "Zum Check" }));
@@ -168,6 +169,29 @@ test.describe("Verwaltungscheck — eine Einheit in der Verwaltung zählen", () 
     await expect(listenZeile).toContainText("Verwaltung");
     // Spec 6.12.4: Auffüllen AUS DEM HANDLAGER zählt in `nachfuellGebucht` — der Chip dafür bleibt.
     await expect(listenZeile).toContainText("1 aus Handlager nachgefüllt");
+  });
+
+  test("bei 768px mit Seitenleiste liegt die Bedienzelle ganz im Bild", async ({ page }) => {
+    /*
+     * IDA-414: Fach und Artikel haben eigene Spalten; den Platz gibt die
+     * Bedienzelle, die nach ihrer eigenen Breite umbricht. Ragte sie über den
+     * Rand, läge die Bedienung — der Zweck der Seite — außerhalb des Bildes.
+     */
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await zaehlseite(page);
+    await warteAufSpaltenaufteilung(page);
+
+    const tabelle = page.locator(BREIT);
+    await expect(tabelle).toBeVisible();
+    const masse = await page.evaluate((breit) => {
+      const t = document.querySelector(breit)!.getBoundingClientRect();
+      const zellen = [...document.querySelectorAll(`${breit} [data-rolle="bedienung"]`)]
+        .map((z) => z.getBoundingClientRect().right);
+      return { rechts: Math.round(t.right), zellen: zellen.map(Math.round), seite: document.documentElement.scrollWidth };
+    }, BREIT);
+    expect(masse.seite, "die Seite scrollt nicht quer").toBeLessThanOrEqual(768);
+    expect(masse.zellen.length).toBeGreaterThan(0);
+    for (const rechts of masse.zellen) expect(rechts, "Bedienzelle im Bild").toBeLessThanOrEqual(masse.rechts);
   });
 
   test("bei 390px zählt man in Karten, und der Fach-Filter steht da", async ({ page }) => {

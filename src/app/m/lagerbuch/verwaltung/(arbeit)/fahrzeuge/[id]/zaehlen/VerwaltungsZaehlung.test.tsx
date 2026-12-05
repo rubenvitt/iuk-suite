@@ -51,7 +51,7 @@ const DATEN: VerwaltungscheckDaten = {
 };
 
 const WERT = {
-  checkId: "chk-1", korrigiert: 0, ausgesondert: 0, zurueckgelegt: 0, aufgefuellt: 0, offen: 0,
+  checkId: "chk-1", korrigiert: 0, ausgesondert: 0, zurueckgelegt: 0, aufgefuellt: 0, nachgefuellt: 0, offen: 0,
   geraeteAuffaellig: 0, flaschenAuffaellig: 0, plombenGesetzt: 0, geraeteGemeldet: 0,
 };
 
@@ -99,6 +99,25 @@ describe("VerwaltungsZaehlung", () => {
     expect(reiter()).toEqual(["Bestand 0/3", "Ausgleichen 0", "Plomben", "Geräte 0/1", "Sauerstoff 0/0"]);
   });
 
+  it("hält den Entwurf je Einheit: neu geladen kommt die Zählung zurück, an einer anderen Einheit nicht", async () => {
+    await mount(<VerwaltungsZaehlung daten={DATEN} />);
+    await clickElement(inKarten('button[aria-label="Mullbinde, Fach 1 stimmt"]'));
+    expect(Object.keys(localStorage).filter((k) => k.includes("lagerbuch:verwaltungscheck:"))).toEqual([
+      expect.stringContaining("lagerbuch:verwaltungscheck:fz-1"),
+    ]);
+    await unmount();
+
+    // Dieselben Positionskennungen an einer anderen Einheit — der Entwurf von fz-1 gehört nicht hierher.
+    await mount(<VerwaltungsZaehlung daten={{ ...DATEN, fahrzeug: { ...DATEN.fahrzeug, id: "fz-2" } }} />);
+    await act(async () => { await new Promise((fertig) => setTimeout(fertig, 0)); });
+    expect(reiter()[0]).toBe("Bestand 0/3");
+    await unmount();
+
+    await mount(<VerwaltungsZaehlung daten={DATEN} />);
+    await act(async () => { await new Promise((fertig) => setTimeout(fertig, 0)); });
+    expect(reiter()[0]).toBe("Bestand 1/3");
+  });
+
   it("„Stimmt“ setzt Ist = Soll und zählt die Position", async () => {
     await mount(<VerwaltungsZaehlung daten={DATEN} />);
     const feld = inKarten<HTMLInputElement>('input[aria-label="Ist Mullbinde, Fach 1"]');
@@ -107,6 +126,10 @@ describe("VerwaltungsZaehlung", () => {
     // Falle 20: `.stepper > :global(.ant-input-number)` in `zaehlen.module.css` greift nur, solange
     // antd das Feld unter dieser Klasse als direktes Kind des Steppers rendert.
     expect(feld.closest(".ant-input-number")?.parentElement?.dataset.rolle).toBe("stepper");
+    // Dasselbe in der Tabelle (IDA-414): dort entscheidet die Regel, ob die Bedienzelle bei 768px passt.
+    const tabellenFeld = query('[data-rolle="breitansicht"]')
+      .querySelector<HTMLInputElement>('input[aria-label="Ist Mullbinde, Fach 1"]');
+    expect(tabellenFeld?.closest(".ant-input-number")?.parentElement?.dataset.rolle).toBe("stepper");
 
     await clickElement(inKarten('button[aria-label="Mullbinde, Fach 1 stimmt"]'));
 
@@ -114,6 +137,30 @@ describe("VerwaltungsZaehlung", () => {
     expect(inKarten('button[aria-label="Mullbinde, Fach 1 stimmt"]').getAttribute("aria-pressed")).toBe("true");
     expect(reiter()[0]).toBe("Bestand 1/3");
     expect(query('[data-rolle="fortschritt"]').textContent).toContain("1 von 3 Positionen gezählt");
+  });
+
+  it("sortiert die Tabelle nach Fach und nach Artikelname getrennt", async () => {
+    // Fach-Reihenfolge und Namen laufen gegeneinander: Fach 1 Zange, Fach 2 Binde, Fach 3 Mull.
+    const daten: VerwaltungscheckDaten = {
+      ...DATEN,
+      positionen: [["2", "Binde"], ["3", "Mull"], ["1", "Zange"]].map(([fach, name], i) => ({
+        id: `s${i}`, fachLabel: fach!, artikelId: `s${i}`, artikelName: name!, einheit: "Stk", soll: 1, sollMax: null,
+      })),
+      buchstand: {},
+    };
+    await mount(<VerwaltungsZaehlung daten={daten} />);
+    const breit = query('[data-rolle="breitansicht"]');
+    const kopf = (titel: string) => Array.from(breit.querySelectorAll<HTMLElement>("th"))
+      .find((th) => th.textContent?.trim() === titel)!;
+    const namen = () => Array.from(breit.querySelectorAll("[data-row-key]"))
+      .map((zeile) => zeile.querySelector("td:nth-child(2) span")?.textContent);
+
+    expect(Array.from(breit.querySelectorAll("th")).map((th) => th.textContent?.trim()))
+      .toEqual(["Fach", "Artikel", "Zählen · Verfall danach"]);
+    await clickElement(kopf("Fach").querySelector<HTMLElement>(".ant-table-column-sorters")!);
+    expect(namen()).toEqual(["Zange", "Binde", "Mull"]);
+    await clickElement(kopf("Artikel").querySelector<HTMLElement>(".ant-table-column-sorters")!);
+    expect(namen()).toEqual(["Binde", "Mull", "Zange"]);
   });
 
   it("sperrt das Verfallsfeld, solange die Position nicht gezählt ist", async () => {
@@ -152,13 +199,15 @@ describe("VerwaltungsZaehlung", () => {
     for (const name of namen) await clickElement(inKarten(`button[aria-label="${name}, Fach 1 stimmt"]`));
 
     const zeilen = () => queryAll('[data-rolle="sperrgruende"] li').map((li) => li.textContent ?? "");
-    expect(zeilen()).toEqual([
-      "5 Artikel: auch in weiteren Fächern zählen (Kompresse, Pflaster, …)",
-      "alle zeigen",
-    ]);
+    const umschalter = () => query('[data-rolle="sperrgruende-alle"]');
+    expect(zeilen()).toEqual(["5 Artikel: auch in weiteren Fächern zählen (Kompresse, Pflaster, …)"]);
+    expect(umschalter().textContent).toBe("alle zeigen");
+    // IDA-414: die Liste scrollt in sich — der Umschalter steht außerhalb, nie unter ihrer Scrollkante.
+    expect(umschalter().closest('[data-rolle="sperrgruende"]')).toBeNull();
 
-    await clickElement(query('[data-rolle="sperrgruende-alle"]'));
-    expect(zeilen()).toEqual([...namen.map((n) => `${n}: auch in Fach 2 zählen`), "weniger zeigen"]);
+    await clickElement(umschalter());
+    expect(zeilen()).toEqual(namen.map((n) => `${n}: auch in Fach 2 zählen`));
+    expect(umschalter().textContent).toBe("weniger zeigen");
   });
 
   it("sendet beim Abschließen die Nutzlast aus `baueNutzlast` mit der Sendungs-ID des Entwurfs", async () => {
@@ -199,7 +248,7 @@ describe("VerwaltungsZaehlung", () => {
   });
 
   it("zeigt nach dem Erfolg das Ergebnis mit Link auf den Check und leert den Entwurf", async () => {
-    abschluss.mockResolvedValue({ ok: true, wert: { ...WERT, korrigiert: 1, aufgefuellt: 3 } });
+    abschluss.mockResolvedValue({ ok: true, wert: { ...WERT, korrigiert: 1, aufgefuellt: 3, nachgefuellt: 2 } });
     await mount(<VerwaltungsZaehlung daten={DATEN} />);
     await clickElement(inKarten('button[aria-label="Mullbinde, Fach 1 stimmt"]'));
     expect(localStorage.length).toBeGreaterThan(0);
@@ -209,7 +258,9 @@ describe("VerwaltungsZaehlung", () => {
 
     const ergebnis = query('[data-rolle="ergebnis"]');
     expect(ergebnis.textContent).toContain("Check gespeichert");
-    expect(ergebnis.textContent).toContain("3 aufgefüllt");
+    // Dieselben Wörter wie die Chips der Check-Liste.
+    expect(Array.from(ergebnis.querySelectorAll('[data-rolle="kennzahlen"] li')).map((li) => li.textContent))
+      .toEqual(["Bestand um 1 korrigiert", "3 aufgefüllt", "2 aus Handlager nachgefüllt"]);
     const links = Array.from(ergebnis.querySelectorAll("a")).map((a) => [a.textContent, a.getAttribute("href")]);
     expect(links).toContainEqual(["Zum Check", "/verwaltung/checks/chk-1"]);
     expect(links).toContainEqual(["Zurück zur Einheit", "/verwaltung/fahrzeuge/fz-1"]);

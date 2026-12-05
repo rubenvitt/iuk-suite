@@ -190,7 +190,8 @@ export function inEntnahmeboxTx(
  * mit `aussondern:`-Referenz (so zaehlt die Statistik sie als Aussonderung).
  *
  * ⚠️ KEIN `setzeVerfall` — die Verfallsmeldung pflegt der Aufrufer
- * (`aussondernVomLagerort` per Dialog; der Verwaltungscheck gar nicht).
+ * (`aussondernVomLagerort` per Dialog, ohne gewählte Charge über diese
+ * Funktion; der Verwaltungscheck gar nicht).
  */
 export function aussondernAnEinheitTx(
   tx: Tx,

@@ -58,12 +58,37 @@
 
 /*
  * Das Feld wächst in die Breite (Karte), beginnt aber bei 64px statt antds 90px:
- * in der Tabelle (`BestandReiter`, Spalte „Ist · Verfall danach") bestimmte
+ * in der Tabelle (`BestandReiter`, Spalte „Zählen · Verfall danach") bestimmte
  * sonst die Mindestbreite des Felds die Spalte, und sie ragte bei 768px über den Rand.
  */
 .stepper > :global(.ant-input-number) {
   flex: 1 1 auto;
   width: 64px;
+  min-width: 0;
+}
+
+/*
+ * DIE BEDIENZELLE DER TABELLE (IDA-414) — Stepper, „Stimmt", Verfall. Sie
+ * bricht nach ihrer EIGENEN Breite um, nicht nach dem Viewport: bei 768px mit
+ * Seitenleiste untereinander, auf breiten Schirmen in einer Zeile. Die
+ * Grundbreiten sind die Mindestmaße (Stepper 44 + 8 + 64 + 8 + 44), die
+ * Höchstbreiten halten das Zählfeld lesbar, statt es über 350px zu ziehen.
+ */
+.bedienung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.stepperZelle {
+  flex: 1 1 168px;
+  max-width: 240px;
+}
+
+.verfallZelle {
+  flex: 1 1 168px;
+  max-width: 280px;
   min-width: 0;
 }
 
@@ -180,9 +205,10 @@
   overflow-y: auto;
 }
 
-/* Der Umschalter „alle zeigen" steht als letzter Eintrag, ohne Aufzählungszeichen. */
+/* Der Umschalter „alle zeigen" steht unter der Liste, links bündig mit ihrem Text. */
 .sperrUmschalter {
-  list-style: none;
+  align-self: flex-start;
+  padding-inline: 20px 0;
 }
 
 .kennzahlen {

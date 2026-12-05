@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import {
-  artikel, buchungen, chargen, checks, fachVerfall, geraete, lagerorte, o2Flaschen, plomben, sollPositionen,
+  artikel, buchungen, chargen, checks, fachVerfall, geraete, lagerorte, lagerortVerfall, o2Flaschen, plomben,
+  sollPositionen,
 } from "../_db/schema";
 import { ENTNAHMEBOX_ID, HANDLAGER_ID } from "../_lib/konstanten";
 import { AUFLADEN_PRAEFIX, AUSSONDERN_PRAEFIX, RUECKLAUF_PRAEFIX } from "../_lib/vorgang";
@@ -180,6 +181,25 @@ describe("verwaltungscheckAbschluss — Zählung", () => {
     expect(bestand("fz-1")).toBe(6);
     expect(neueZeilen()).toHaveLength(1);
     expect(t.db.select().from(checks).all()).toHaveLength(1);
+  });
+
+  it("weist dieselbe Sendung für eine andere Einheit ab und bucht dort nichts", async () => {
+    buchen("fz-1", 4);
+    t.db.insert(lagerorte).values({ id: "fz-2", name: "RTW 2", typ: "fahrzeug", aktiv: true, einheitenart: "fahrzeug" }).run();
+    t.db.insert(sollPositionen).values({
+      id: "sp-21", fahrzeugId: "fz-2", fachLabel: "1", sort: 1, artikelId: "art-1", soll: 1, entfernt: false,
+    }).run();
+
+    expect((await verwaltungscheckAbschluss(nutzlast({}, [3, 3]), t.db)).ok).toBe(true);
+    const zeilenVorher = neueZeilen().length;
+    const fremd = await verwaltungscheckAbschluss({
+      ...nutzlast(), fahrzeugId: "fz-2", positionen: [{ sollPositionId: "sp-21", ist: 5 }],
+    }, t.db);
+
+    expect(fremd).toEqual({ ok: false, fehler: "Dieser Check passt nicht zu dieser Einheit." });
+    expect(neueZeilen()).toHaveLength(zeilenVorher);
+    expect(bestand("fz-2")).toBe(0);
+    expect(checkZeile()!.fahrzeugId).toBe("fz-1");
   });
 
   it("deckt danach im Kurzcheck genau die gezählten Positionen ab", async () => {
@@ -410,6 +430,31 @@ describe("verwaltungscheckAbschluss — Ausgleich", () => {
     expect(bestand("fz-1")).toBe(5);
   });
 
+  it("gibt der Entnahmebox den Verfall von vor der Zählung — der eingegebene beschreibt, was im Fach bleibt", async () => {
+    /*
+     * IDA-414: anders als im Helfer-Check (dort wandert die gerade gemeldete
+     * Angabe mit, `_actions/check.ts`) ist das Feld der Zählseite der Verfall
+     * NACH dem Ausgleich. Wer das Alte zurücklegt und den Rest mit neuem
+     * Datum einträgt, gäbe der Box sonst das Datum des Rests.
+     */
+    buchen("fz-1", 7);
+    t.db.insert(lagerortVerfall).values({
+      id: "lv-1", lagerortId: "fz-1", artikelId: "art-1", verfall: "2027-03", erfasstAt: JETZT,
+      quelleTyp: "system", quelleId: "seed",
+    }).run();
+
+    const erg = await verwaltungscheckAbschluss(nutzlast({
+      ausgleich: [{ artikelId: "art-1", zuruecklegen: { menge: 2, zielLagerortId: ENTNAHMEBOX_ID } }],
+      verfaelle: [{ sollPositionId: "sp-1", verfall: "2031-01" }, { sollPositionId: "sp-2", verfall: "2031-01" }],
+    }, [4, 3]), t.db);
+
+    expect(erg.ok).toBe(true);
+    const verfall = (ort: string) => t.db.select().from(lagerortVerfall).all()
+      .find((z) => z.lagerortId === ort && z.artikelId === "art-1")?.verfall;
+    expect(verfall(ENTNAHMEBOX_ID)).toBe("2027-03");
+    expect(verfall("fz-1")).toBe("2031-01");
+  });
+
   it("weist Auffüllen über den Handlager-Bestand ab und bucht dann gar nichts, auch die Korrektur nicht", async () => {
     // Buchstand 3, gezählt 1: die Korrektur (−2) ist schon gebucht, wenn die Absage kommt.
     buchen("fz-1", 3);
@@ -435,7 +480,9 @@ describe("verwaltungscheckAbschluss — Ausgleich", () => {
     if (!erg.ok) return;
     expect(bestand("fz-1")).toBe(5);
     expect(bestand("sch-1")).toBe(7);
-    expect(erg.wert.aufgefuellt).toBe(3);
+    // Dieselben Wörter wie die Check-Liste: Handlager heißt „nachgefüllt", nicht „aufgefüllt".
+    expect(erg.wert.nachgefuellt).toBe(3);
+    expect(erg.wert.aufgefuellt).toBe(0);
     expect(erg.wert.offen).toBe(0);
     const a = ergebnis().artikel[0]!;
     expect(a.nachfuellGebucht).toBe(3);
@@ -495,6 +542,7 @@ describe("verwaltungscheckAbschluss — Ausgleich", () => {
     expect(bestand("fz-1")).toBe(5);
     expect(bestand("sch-1")).toBe(3);
     expect(erg.wert.aufgefuellt).toBe(2);
+    expect(erg.wert.nachgefuellt).toBe(0);
     expect(ergebnis().artikel[0]).toEqual(expect.objectContaining({ aufgefuellt: 2, nachfuellGebucht: 0 }));
     expect(neueZeilen().filter((b) => b.typ === "umlagerung").every((b) => b.referenz === `${AUFLADEN_PRAEFIX}fz-1`))
       .toBe(true);

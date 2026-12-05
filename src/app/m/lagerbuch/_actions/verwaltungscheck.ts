@@ -131,8 +131,15 @@ export type VerwaltungscheckWert = {
   korrigiert: number;
   ausgesondert: number;
   zurueckgelegt: number;
-  /** Aufgefüllt aus JEDER Herkunft, das Handlager eingeschlossen. */
+  /**
+   * Aufgefüllt von einem bestimmten Ort oder neu geliefert — OHNE das Handlager.
+   * Die Wörter folgen der Check-Liste (Chip „aufgefüllt" gegen „aus Handlager
+   * nachgefüllt"): das Ergebnis nach dem Abschluss und die Liste nennen
+   * dieselbe Bewegung gleich (IDA-414).
+   */
   aufgefuellt: number;
+  /** Aus dem Handlager aufgefüllt (Spec 6.12.4, `nachfuellGebucht`). */
+  nachgefuellt: number;
   /** Nach dem Ausgleich noch fehlend, je Artikel geklemmt (`offenJeArtikel`). */
   offen: number;
   geraeteAuffaellig: number;
@@ -343,6 +350,13 @@ export async function verwaltungscheckAbschluss(
            * 5. VERFALL JE FACH — ZULETZT, damit die Eingabe gilt und nicht von
            * `verfallFolgtDemMaterial` (Box, Aufladen) überschrieben wird. Nur
            * gezählte Fächer (Spec 6.12.2); ein fremdes wirft (Riegelfall).
+           *
+           * ⚠️ DIE ENTNAHMEBOX BEKOMMT DAMIT DEN VERFALL VON VOR DER ZÄHLUNG —
+           * gewollt (IDA-414), anders als im Helfer-Check, wo die gerade
+           * gemeldete Angabe mitwandert. Dort beschreibt sie die gezählte
+           * Menge samt Überschuss, hier den Rest NACH dem Ausgleich: wer das
+           * Alte zurücklegt und frische Ware einträgt, gäbe der Box sonst das
+           * Datum der frischen.
            */
           for (const e of v.verfaelle) {
             if (!byId.has(e.sollPositionId)) throw new Error("Fach gehört nicht zu dieser Einheit");
@@ -365,6 +379,7 @@ export async function verwaltungscheckAbschluss(
           let ausgesondert = 0;
           let zurueckgelegt = 0;
           let aufgefuellt = 0;
+          let nachgefuellt = 0;
           const artikelErgebnis: CheckArtikelRoh[] = [...zaehlung.values()].map((g) => {
             const { istMenge, korrektur } = stand.get(g.artikelId)!;
             const b = bewegt.get(g.artikelId)
@@ -389,7 +404,8 @@ export async function verwaltungscheckAbschluss(
             offen += offenJeArtikel(zeile);
             ausgesondert += b.ausgesondert;
             zurueckgelegt += b.zurueckgelegt;
-            aufgefuellt += b.aufgefuellt + b.nachfuellGebucht;
+            aufgefuellt += b.aufgefuellt;
+            nachgefuellt += b.nachfuellGebucht;
             return zeile;
           });
 
@@ -398,7 +414,7 @@ export async function verwaltungscheckAbschluss(
           }));
 
           const abschluss: Omit<VerwaltungscheckWert, "checkId"> = {
-            korrigiert, ausgesondert, zurueckgelegt, aufgefuellt, offen,
+            korrigiert, ausgesondert, zurueckgelegt, aufgefuellt, nachgefuellt, offen,
             geraeteAuffaellig: geraeteGebucht.auffaellig,
             flaschenAuffaellig: flaschenGebucht.auffaellig,
             plombenGesetzt: plombenErgebnis.length,
@@ -477,7 +493,9 @@ function frueherAbschluss(checkId: string, ergebnis: string | null): Verwaltungs
       korrigiert: zahl("korrigiert"),
       ausgesondert: zahl("ausgesondert"),
       zurueckgelegt: zahl("zurueckgelegt"),
+      // Vor IDA-414 stand das Handlager mit in `aufgefuellt`; eine Wiederholung von damals zeigt es dort.
       aufgefuellt: zahl("aufgefuellt"),
+      nachgefuellt: zahl("nachgefuellt"),
       offen: zahl("offen"),
       geraeteAuffaellig: zahl("geraeteAuffaellig"),
       flaschenAuffaellig: zahl("flaschenAuffaellig"),
