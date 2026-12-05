@@ -482,8 +482,8 @@ export async function seedLokalFeedback(
       .join(", ");
     zeilen.push(
       `feedback: Gruppe ${NORD_NAME} (id ${gruppe.id}) angelegt — ${NORD_ABENDE.length} Abende über ${NORD_ABENDE[0].vorTagen} Tage, ${antworten} Antworten, jüngster Abend OFFEN.`,
-      `feedback: offener Bogen — http://feedback.localtest.me:3000/f/${buildToken(NORD_SLUG, NORD_SECRET)}`,
-      `feedback: Cockpit — http://feedback.localtest.me:3000/groups/${gruppe.id} · Trend — /groups/${gruppe.id}/trend`,
+      `feedback: offener Bogen — ${lokaleHerkunft()}/f/${buildToken(NORD_SLUG, NORD_SECRET)}`,
+      `feedback: Cockpit — ${lokaleHerkunft()}/groups/${gruppe.id} · Trend — /groups/${gruppe.id}/trend`,
       `feedback: ${geplant} vorausgeplante Abende (in ${geplanteTage} Tagen) unter „Kommende Abende" und ein abgesagter Abend im Verlauf — ${AUSBILDUNG_NAME} hat bewusst keine.`,
     );
   }
@@ -502,7 +502,7 @@ export async function seedLokalFeedback(
     insertUserGroup(db, NORD_DEV_USER_ID, gruppe.id);
     zeilen.push(
       `feedback: Gruppe ${AUSBILDUNG_NAME} (id ${gruppe.id}) angelegt — ${AUSBILDUNG_ABENDE.length} abgeschlossene Abende, ${antworten} Antworten, KEINE offene Umfrage.`,
-      `feedback: Cockpit — http://feedback.localtest.me:3000/groups/${gruppe.id}`,
+      `feedback: Cockpit — ${lokaleHerkunft()}/groups/${gruppe.id}`,
     );
   }
 
@@ -526,6 +526,14 @@ export async function seedLokalFeedback(
   return zeilen;
 }
 
+/**
+ * Herkunft der ausgegebenen Adressen: der Port, auf dem `next dev` lokal läuft — `PORT` wie dort, sonst
+ * dessen Vorgabe 3000. Je Aufruf gelesen, nicht beim Import.
+ */
+export function lokaleHerkunft(): string {
+  return `http://feedback.localtest.me:${process.env.PORT || "3000"}`;
+}
+
 /** Der Demo-Abholcode — fest, damit man lokal „Antwort abholen" ohne Suche ausprobieren kann. */
 export const EHRLICH_DEMO_CODE = "LINDE-3307-OTTER";
 
@@ -535,7 +543,7 @@ export const EHRLICH_DEMO_CODE = "LINDE-3307-OTTER";
  */
 function seedEhrlichGesagt(db: BetterSQLite3Database<typeof schema>, jetzt: Date): string[] {
   const secret = kastenSecret(db, jetzt);
-  const adresse = `http://feedback.localtest.me:3000/k/${secret}`;
+  const adresse = `${lokaleHerkunft()}/k/${secret}`;
   if (listeMitteilungen(db).length > 0) return [`feedback: „Ehrlich gesagt" hatte schon Mitteilungen — übersprungen. Einwurf: ${adresse}`];
   const tag = (vorTagen: number) => tagVon(jetzt.getTime() - vorTagen * 86_400_000);
   const ohne = { name: null, kontakt: null };
@@ -565,23 +573,26 @@ function seedEhrlichGesagt(db: BetterSQLite3Database<typeof schema>, jetzt: Date
 export const BEISPIELQUIZ_SECRET = "lokal-quiz-uav";
 export const BEISPIELQUIZ_TITEL = "UAV-Notfallverfahren";
 
-/** Fünf Fragen, alle drei Fragetypen, einige mit Zeitlimit. Inhaltlich allgemein, keine Vorschriften. */
+/**
+ * Fünf Fragen, alle drei Fragetypen, einige mit Zeitlimit. Inhaltlich allgemein, keine Vorschriften. RTH und ATTI
+ * sind Herstellerbegriffe, keine Norm: die Fragen sagen „bei vielen Systemen, z. B. DJI“.
+ */
 export const BEISPIELQUIZ_FRAGEN: QuizFrage[] = [
   {
-    text: "Die Funkverbindung zur Drohne bricht ab. Was ist die übliche Failsafe-Einstellung?",
+    text: "Die Funkverbindung zur Drohne bricht ab. Was ist bei vielen Systemen (z. B. DJI) die übliche Failsafe-Einstellung?",
     typ: "einfach",
     optionen: ["Sofort an Ort und Stelle landen", "Automatisch zum Startpunkt zurückfliegen (RTH)", "In der Luft schweben, bis der Akku leer ist", "Auf größte Höhe steigen"],
     richtig: [1],
     zeit_s: 20,
-    erklaerung: "Die Rückkehr zum Startpunkt ist Standard. Sie funktioniert nur mit gültigem Heimatpunkt und passender Rückkehrhöhe.",
+    erklaerung: "Die Rückkehr zum Startpunkt ist bei vielen Herstellern voreingestellt; wie sie heißt und was sie tut, steht im Handbuch des eigenen Systems. Sie funktioniert nur mit gültigem Heimatpunkt und passender Rückkehrhöhe.",
   },
   {
-    text: "Fällt das GPS aus, wechselt die Drohne in den ATTI-Modus. Sie hält dann ihre Position nicht mehr selbst und treibt mit dem Wind.",
+    text: "Fällt das GPS aus, wechselt die Drohne bei vielen Systemen (z. B. DJI) in den ATTI-Modus. Sie hält dann ihre Position nicht mehr selbst und treibt mit dem Wind.",
     typ: "wahrfalsch",
     optionen: ["Wahr", "Falsch"],
     richtig: [0],
     zeit_s: 15,
-    erklaerung: "Im ATTI-Modus hält die Drohne nur die Höhe. Ruhig gegensteuern und auf Sicht zurückholen.",
+    erklaerung: "Im ATTI-Modus hält die Drohne nur die Höhe; andere Hersteller nennen ihn anders. Ruhig gegensteuern und auf Sicht zurückholen.",
   },
   {
     text: "Der Akku meldet kritischen Ladestand, die Drohne ist weit weg vom Startpunkt. Was ist richtig?",
@@ -598,7 +609,7 @@ export const BEISPIELQUIZ_FRAGEN: QuizFrage[] = [
     erklaerung: "Wer die Ansage hört, kann ausweichen. Danach die Einsatzleitung informieren.",
   },
   {
-    text: "Worauf stellst du vor dem Start die Rückkehrhöhe (RTH-Höhe) ein?",
+    text: "Worauf stellst du vor dem Start die Rückkehrhöhe ein (bei vielen Systemen, z. B. DJI, „RTH-Höhe“)?",
     typ: "einfach",
     optionen: ["Über das höchste Hindernis im Einsatzgebiet", "Immer auf 20 Meter", "So niedrig wie möglich, um Akku zu sparen"],
     richtig: [0],
@@ -611,7 +622,7 @@ export const BEISPIELQUIZ_FRAGEN: QuizFrage[] = [
  * wer das Quiz lokal geändert oder gelöscht hat, bekommt es nur im zweiten Fall neu.
  */
 function seedBeispielquiz(db: BetterSQLite3Database<typeof schema>, jetzt: Date): string[] {
-  const beamer = `http://feedback.localtest.me:3000/beamer/${BEISPIELQUIZ_SECRET}`;
+  const beamer = `${lokaleHerkunft()}/beamer/${BEISPIELQUIZ_SECRET}`;
   if (quizPerSecret(db, BEISPIELQUIZ_SECRET)) {
     return [`feedback: Beispielquiz „${BEISPIELQUIZ_TITEL}“ war schon da — übersprungen. Beamer: ${beamer}`];
   }

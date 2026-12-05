@@ -1,11 +1,11 @@
 import { registerAuditFunctions } from "@/core/audit/context";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import Database from "better-sqlite3";
 import * as schema from "@/app/m/feedback/_db/schema";
 import { seedFeedback } from "./seed";
-import { BEISPIELQUIZ_SECRET, seedLokalFeedback } from "./seedLokal";
+import { BEISPIELQUIZ_FRAGEN, BEISPIELQUIZ_SECRET, lokaleHerkunft, seedLokalFeedback } from "./seedLokal";
 import { listeQuizze, quizPerSecret } from "@/app/m/feedback/_db/quiz";
 import { pruefeFragen, type QuizFrage } from "@/app/m/feedback/_lib/quiz/fragen";
 import {
@@ -311,5 +311,34 @@ describe("seedLokalFeedback", () => {
 
     await seedLokalFeedback(db);
     expect(listeQuizze(db, quiz.groupId)).toHaveLength(1);
+  });
+
+  it("nennt RTH und ATTI als Herstellerbegriffe, nicht als allgemeine Regel", () => {
+    const herstellerbegriff = (f: QuizFrage) => /\b(RTH|ATTI)\b/.test([f.text, ...f.optionen].join(" "));
+    const betroffen = BEISPIELQUIZ_FRAGEN.filter(herstellerbegriff);
+    expect(betroffen).toHaveLength(3);
+    for (const frage of betroffen) {
+      expect(frage.text, frage.text).toContain("bei vielen Systemen");
+      expect(frage.text, frage.text).toContain("z. B. DJI");
+    }
+  });
+
+  it("gibt die Beamer-Adresse auf dem Port von `next dev` aus (PORT, sonst 3000)", async () => {
+    vi.stubEnv("PORT", "3123");
+    try {
+      const zeilen = await seedLokalFeedback(db);
+      const beamer = zeilen.filter((z) => z.includes(`/beamer/${BEISPIELQUIZ_SECRET}`));
+      expect(beamer).toHaveLength(1);
+      expect(beamer[0]).toContain(`http://feedback.localtest.me:3123/beamer/${BEISPIELQUIZ_SECRET}`);
+      expect(zeilen.filter((z) => z.includes(":3000"))).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    vi.stubEnv("PORT", "");
+    try {
+      expect(lokaleHerkunft()).toBe("http://feedback.localtest.me:3000");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

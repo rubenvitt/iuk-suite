@@ -442,7 +442,7 @@ function Lobby({ sicht, beitrittAdresse }: { sicht: BeamerSicht; beitrittAdresse
               </span>
             ))}
           </div>
-          <div className={s.dabei}>
+          <div className={s.dabei} data-dabei={sicht.teilnehmende}>
             <span className={s.puls} aria-hidden />
             <span className={s.dabeiZahl}>{sicht.teilnehmende}</span>
             <span>dabei</span>

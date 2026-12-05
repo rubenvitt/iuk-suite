@@ -83,12 +83,22 @@ Je Modul höchstens **eine** Bedeutung. Wo etwas anderes passiert, steht das Ver
 
 ## Dienstabend
 
-Das Modul heißt **Dienstabend** (bis November 2026 „Feedback"). Darin stehen zwei Dinge, die nicht
-dasselbe Wort bekommen:
+Das Modul heißt **Dienstabend** (bis November 2026 „Feedback"). Derselbe Name steht weiter für den
+einzelnen Abend einer Gruppe, auch im Protokoll (Objekt „Dienstabend"). Beides bleibt, aber ein Satz
+meint immer nur eins davon:
+
+| Gemeint | Wort | Beispiel |
+|---|---|---|
+| Der einzelne Termin einer Gruppe | **Dienstabend**, im Zusammenhang kurz **Abend** | „Dienstabend planen", „Kommende Abende", „An diesem Tag hat die Gruppe schon einen Dienstabend." |
+| Das Modul als Ganzes | **Dienstabend** nur dort, wo ein Modulname steht (App-Umschalter, Portal-Kachel, Kopfzeile); im Fließtext **die App Dienstabend** | „Du findest sie unter Alle Apps beim Namen Dienstabend." |
+
+Wo ein Satz sonst beides lesen ließe, steht beim Modul „die App", beim Termin das Datum oder „der
+Abend". Nicht: „im Dienstabend" für das Modul, „Dienstabend-App".
+
+Im Modul stehen außerdem zwei Dinge, die nicht dasselbe Wort bekommen:
 
 | Wo | Wort |
 |---|---|
-| Das Modul (App-Umschalter, Portal-Kachel, Kopfzeile) | **Dienstabend** |
 | Der Rückmeldebogen nach dem Abend | **Feedback** (Aktionen **Umfrage starten**, **Feedback beenden**) |
 | Die Fragerunde während des Abends | **Quiz** (Mehrzahl **Quizze**; die öffentliche Seite heißt **Live-Quiz**) |
 | Quiz-Art mit Spitznamen und Rangliste | **Wettbewerb** |

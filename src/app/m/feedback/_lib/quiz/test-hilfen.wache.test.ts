@@ -17,17 +17,47 @@ function dateien(dir: string): string[] {
   });
 }
 
+/** Der Modulname: `…/test-hilfen`, auch mit Endung. */
+const ZIEL = String.raw`["'](?:[^"']*/)?test-hilfen(?:\.[cm]?[jt]sx?)?["']`;
+/**
+ * Jede Art, das Modul in den Bündel zu ziehen: `import … from`, `export … from`, `import "…"` (nur
+ * Wirkung), `import("…")` und `require("…")`. `export … from` trägt dasselbe `from` wie der Import.
+ */
+const BEZUG = new RegExp(String.raw`(?:\bfrom\s+|\bimport\s+|\bimport\s*\(\s*|\brequire\s*\(\s*)` + ZIEL);
+const beziehtSich = (quelltext: string) => BEZUG.test(quelltext);
+
 describe("test-hilfen.ts", () => {
   it("wird von keinem Produktionsmodul importiert", () => {
     const fremde = dateien(SRC)
       .filter((p) => !/\.test\.tsx?$/.test(p) && !p.endsWith("test-hilfen.ts"))
-      .filter((p) => /from\s+["'][^"']*\/test-hilfen["']/.test(readFileSync(p, "utf8")))
+      .filter((p) => beziehtSich(readFileSync(p, "utf8")))
       .map((p) => relative(SRC, p));
     expect(fremde).toEqual([]);
   });
 
   it("der Wächter greift: ein Test-Import wird erkannt", () => {
     const test = readFileSync(join(__dirname, "stand.test.ts"), "utf8") + readFileSync(join(__dirname, "autoEnde.test.ts"), "utf8");
-    expect(/from\s+["'][^"']*\/test-hilfen["']/.test(test)).toBe(true);
+    expect(beziehtSich(test)).toBe(true);
+  });
+
+  it.each([
+    `import { leereStand } from "./test-hilfen";`,
+    `import type { X } from "@/app/m/feedback/_lib/quiz/test-hilfen";`,
+    `export { leereStand } from "./test-hilfen";`,
+    `export * from '../quiz/test-hilfen.ts';`,
+    `import "./test-hilfen";`,
+    `const h = await import("./test-hilfen");`,
+    `const h = await import(\n  "./test-hilfen"\n);`,
+    `const h = require("./test-hilfen.js");`,
+  ])("erkennt %s", (zeile) => {
+    expect(beziehtSich(zeile)).toBe(true);
+  });
+
+  it.each([
+    `import { x } from "./test-hilfen-extra";`,
+    `import { x } from "./meine-test-hilfen";`,
+    `// test-hilfen.ts ist nur für Tests`,
+  ])("lässt %s stehen", (zeile) => {
+    expect(beziehtSich(zeile)).toBe(false);
   });
 });
