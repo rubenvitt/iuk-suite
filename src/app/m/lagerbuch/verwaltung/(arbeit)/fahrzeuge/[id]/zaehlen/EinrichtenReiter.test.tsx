@@ -12,6 +12,7 @@
 
 import { act, useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { vergissFluechtig } from "@/core/entwurf/ablage";
 import { clickElement, mount, query, queryPortal, unmount } from "@/app/m/qr/_lib/test-dom";
 import type { VerwaltungscheckDaten } from "../../../../../_lib/lesepfade/verwaltungscheck";
 import { baueNutzlast, leererZustand, type ZaehlZustand } from "../../../../../_lib/verwaltungscheck";
@@ -141,6 +142,9 @@ async function waehle(ariaLabel: string, text: string): Promise<void> {
 }
 
 beforeEach(() => {
+  // Dialoge mit Entwurf (`NeuFlasche`) öffneten sonst im nächsten Test von selbst wieder.
+  localStorage.clear();
+  vergissFluechtig();
   for (const m of Object.values(mocks)) m.mockReset();
   mocks.plombeAnlegen.mockResolvedValue({ ok: true, wert: { id: "pl-neu" } });
   mocks.geraetUmsetzen.mockResolvedValue({ ok: true, wert: { id: "g9" } });
@@ -247,6 +251,17 @@ describe("SauerstoffReiter", () => {
     const zeile = query('[data-flasche="f1"]').textContent ?? "";
     expect(zeile).toContain("20 %");
     expect(zeile).toContain("wechseln");
+  });
+
+  it("„Neue Sauerstoffflasche“ steht schon auf dieser Einheit und merkt sich den Entwurf je Einheit", async () => {
+    await mount(<Huelle Reiter={SauerstoffReiter} />);
+    await klicke(knopf("Neue Sauerstoffflasche"));
+    // Vorgabe ist die gezählte Einheit, nicht ein leeres Feld (wie auf dem Fahrzeugblatt).
+    expect(dialog().textContent).toContain("RTW 1 ·");
+    expect(dialog().textContent).not.toContain("Schrank 1");
+
+    await tippe(dialog().querySelector<HTMLInputElement>('input[aria-label="Name der Sauerstoffflasche"]')!, "O2 Nr. 12");
+    expect(Object.keys(localStorage).some((k) => k.includes("lagerbuch:neu-flasche:fz-1"))).toBe(true);
   });
 
   it("„Flasche verknüpfen“ setzt die gewählte Flasche auf diese Einheit und frischt auf", async () => {

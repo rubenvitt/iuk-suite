@@ -118,7 +118,8 @@ describe("aussondernVomLagerort", () => {
       t.db,
     );
 
-    expect(erg.ok).toBe(false);
+    // Die Absage des gemeinsamen Schreibwegs geht woertlich durch, nicht als „fehlgeschlagen".
+    expect(erg).toEqual({ ok: false, fehler: "Hier liegen nur 3 Stück." });
     // Keine Teilaussonderung im Stillen: der Bestand bleibt unberuehrt.
     expect(t.db.select().from(buchungen).all()).toHaveLength(vorher);
     expect(restJeCharge().get("ch-alt")).toBe(3);

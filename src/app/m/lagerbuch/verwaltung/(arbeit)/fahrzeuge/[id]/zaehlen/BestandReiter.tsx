@@ -13,7 +13,7 @@
  *
  * ⚠️ JEDE SPALTE TRÄGT EINE ZAHL (Falle 14): ab `VIRTUELL_AB_ZEILEN` scrollt
  * die Tabelle virtuell, und ohne numerische Breiten fiele sie auf ein Pixel
- * zusammen. „Ist" ist die breiteste: drei 44px-Bedienelemente (Falle 4).
+ * zusammen. Die Bedienung ist die breiteste: drei 44px-Bedienelemente (Falle 4).
  */
 
 import { useCallback, useMemo, useState } from "react";
@@ -45,15 +45,21 @@ import k from "./zaehlen.module.css";
  * ⚠️ DREI SPALTEN, NICHT SECHS — gemessen bei 768px mit offener Seitenleiste:
  * dort bleiben der Tabelle 472px (834px: 538px). Sechs Spalten (Fach, Artikel,
  * Soll, Stimmt, Ist, Verfall) summierten sich auf 932px, und Ist und Verfall —
- * die Bedienung — lagen rechts außerhalb des Bildes. Deshalb stehen Fach und
- * Soll beim Artikel, der Verfall unter dem Stepper; zusammen 464px.
+ * die Bedienung — lagen rechts außerhalb des Bildes.
+ *
+ * IDA-414: Fach und Artikel stehen in EIGENEN Spalten, damit jede ihren
+ * Sortierer hat (vorher sortierte „Fach · Artikel" nur nach dem Fach). Den Platz
+ * gibt die Bedienung: „Stimmt", Stepper und Verfall teilen sich eine Zelle, die
+ * nach ihrer EIGENEN Breite umbricht (`.bedienung`, `flex-wrap`) — bei 768px
+ * untereinander, auf breiten Schirmen in einer Zeile. Kein zweiter Breakpoint
+ * (docs/design/README.md, „Mobil — ein Breakpoint"), keine JS-Umschaltung.
  */
 const BREITE = {
-  // „Fach · Artikel" mit Kicker, Sortierer und Fach-Filter im Kopf.
-  artikel: 156,
-  // „Stimmt" mit Haken bei schmalem Polster, 44px hoch (Falle 4).
-  stimmt: 112,
-  // Drei Bedienelemente (44 + Feld + 44) über die Zellenbreite, darunter das Monatsfeld.
+  // „Fach" mit Kicker, Sortierer und Filter im Kopf.
+  fach: 80,
+  // Name, darunter Soll und Buchstand.
+  artikel: 184,
+  // Mindestens der Stepper: 44 + 8 + 64 + 8 + 44 plus 2 × 12 Polster (Falle 4).
   ist: 196,
 } as const;
 
@@ -129,18 +135,26 @@ export function BestandReiter({ daten, zustand, aendere, gesperrt, rand }: Reite
   const spalten = useMemo<TableProps<BestandZeile>["columns"]>(() => [
     {
       // Der Fach-Filter bleibt im Spaltenkopf (Spec 6.3) — der Schlüssel heißt „fach" wie der des `Schmalfilter`.
-      title: "Fach · Artikel",
+      title: "Fach",
       key: "fach",
-      dataIndex: "artikelName",
-      width: BREITE.artikel,
+      dataIndex: "fach",
+      width: BREITE.fach,
       sorter: nachText<BestandZeile>((z) => `${z.fach} ${z.artikelName}`),
       filters: fachFilter,
       filteredValue: spaltenFilter.fach ?? null,
       onFilter: trifftWert<BestandZeile>((z) => z.fach),
+      // In der Spalte „Fach" genügt die Bezeichnung; Filter und Sperrgründe sagen „Fach 1".
+      render: (_wert: string, zeile) => <span className={s.fach}>{zeile.fachLabel ?? "ohne"}</span>,
+    },
+    {
+      title: "Artikel",
+      key: "artikel",
+      dataIndex: "artikelName",
+      width: BREITE.artikel,
+      sorter: nachText<BestandZeile>((z) => z.artikelName),
       render: (wert: string, zeile) => (
         <Flex vertical gap={SPACE.xs} align="flex-start">
-          <span className={s.fach}>{zeile.fach}</span>
-          <span style={{ fontWeight: 600 }}>{wert}</span>
+          <span style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{wert}</span>
           <span className={s.footnote} data-rolle="soll">
             Soll {sollText(zeile.soll, zeile.sollMax)} {zeile.einheit}
           </span>
@@ -148,35 +162,35 @@ export function BestandReiter({ daten, zustand, aendere, gesperrt, rand }: Reite
         </Flex>
       ),
     },
-    // ⚠️ KEIN SORTIERER AUF „Stimmt" UND „Ist": beide lesen den Zählstand und
-    // sortierten sich beim Zählen unter dem Finger um.
-    {
-      title: "Stimmt",
-      key: "stimmt",
-      dataIndex: "id",
-      width: BREITE.stimmt,
-      render: (_wert: string, zeile) => (
-        <StimmtZelle zeile={zeile} ist={ist[zeile.id]} aendere={aendere} gesperrt={gesperrt} />
-      ),
-    },
+    // ⚠️ KEIN SORTIERER AUF DER BEDIENUNG: sie liest den Zählstand, und die
+    // Zeilen sortierten sich beim Zählen unter dem Finger um.
     {
       // Spec 6.3: gemeint ist der Verfall NACH dem Ausgleich — der Kopf sagt es.
-      title: "Ist · Verfall danach",
+      title: "Zählen · Verfall danach",
       key: "ist",
       dataIndex: "id",
       width: BREITE.ist,
       render: (_wert: string, zeile) => (
-        <Flex vertical gap={SPACE.sm}>
-          <IstZelle zeile={zeile} ist={ist[zeile.id]} aendere={aendere} gesperrt={gesperrt} className={k.stepper} />
-          <VerfallZelle
+        <div className={k.bedienung} data-rolle="bedienung">
+          <IstZelle
             zeile={zeile}
-            wert={verfallNachher(zeile, verfall)}
-            gezaehlt={ist[zeile.id] !== undefined}
+            ist={ist[zeile.id]}
             aendere={aendere}
             gesperrt={gesperrt}
-            schwellen={daten.schwellen}
+            className={`${k.stepper} ${k.stepperZelle}`}
           />
-        </Flex>
+          <StimmtZelle zeile={zeile} ist={ist[zeile.id]} aendere={aendere} gesperrt={gesperrt} />
+          <div className={k.verfallZelle}>
+            <VerfallZelle
+              zeile={zeile}
+              wert={verfallNachher(zeile, verfall)}
+              gezaehlt={ist[zeile.id] !== undefined}
+              aendere={aendere}
+              gesperrt={gesperrt}
+              schwellen={daten.schwellen}
+            />
+          </div>
+        </div>
       ),
     },
   ], [fachFilter, spaltenFilter, ist, verfall, aendere, gesperrt, daten.schwellen]);
