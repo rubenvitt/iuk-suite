@@ -10,7 +10,7 @@ const VA = "veranstaltungen.localtest.me";
 const SP = "schichtplan.localtest.me";
 const url = (host: string, p: string) => `http://${host}:${E2E_PORT}${p}`;
 
-/** Beginn und Ende je als Datum und Uhrzeit (`schichtplan/_ui/Zeitfelder.tsx`). */
+/** Beginn und Ende je als Datum und Uhrzeit (`core/formular/Zeitfelder.tsx`). */
 async function zeitraum(feld: Locator, von: string, bis: string): Promise<void> {
   for (const [wer, wert] of [["Beginn", von], ["Ende", bis]] as const) {
     const [tag, uhr] = wert.split(" ");

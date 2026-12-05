@@ -10,9 +10,10 @@ import { einheitSpeichernAction, planungSpeichernAction, tempHelferSpeichernActi
 import type { ActionErgebnis, FeldFehler } from "../_lib/actionErgebnis";
 import { einsatzText } from "../_lib/einsatz";
 import type { Anforderung, EinheitArt, EinheitDTO, FahrzeugWahl, PlanungArt, PlanungDTO, Quali, TempHelferDTO, VeranstaltungWahl } from "../_lib/typen";
-import { MAX_ANFORDERUNGEN, MINUTE, postenSchluessel } from "../_lib/typen";
-import { stunden, zeitspanne } from "../_lib/zeit";
-import { type Zeitraum, Zeitfelder } from "./Zeitfelder";
+import { MAX_ANFORDERUNGEN, MINUTE, postenSchluessel, RASTER_MIN } from "../_lib/typen";
+import { type Zeitraum, Zeitfelder } from "@/core/formular/Zeitfelder";
+import { zeitspanne } from "@/core/zeit";
+import { stunden } from "../_lib/zeit";
 import s from "./schichtplan.module.css";
 
 /** Schichtlängen zur Wahl; im Sanitätsdienst auch kurze (Rubens Vorgabe aus dem POC). */
@@ -155,7 +156,7 @@ export function PlanungFormular({ planung, fahrzeuge, veranstaltungen = [], onGe
       <div className={s.feld} role="group" aria-label="Zeitraum">
         <span className={s.feldTitel}>Zeitraum</span>
         {/* Nur die eigene „fehlt“-Meldung verschwindet beim Ausfüllen; eine Serverablehnung (z. B. zu lang) bleibt bis zum nächsten Speichern. */}
-        <Zeitfelder wert={zeitraum} pflicht fehlerId={fehler.bis ?? fehler.von ? "planung-zeitraum-fehler" : undefined}
+        <Zeitfelder wert={zeitraum} raster={RASTER_MIN} pflicht fehlerId={fehler.bis ?? fehler.von ? "planung-zeitraum-fehler" : undefined}
           onChange={(z) => { setZeitraum(z); if (z.von !== null && z.bis !== null) setFehler((f) => (f.bis === ZEIT_FEHLT ? ohne(f, "bis") : f)); }} />
         {fehler.bis ?? fehler.von ? <span id="planung-zeitraum-fehler" className={s.feldFehler} role="alert">{fehler.bis ?? fehler.von}</span> : <span className={s.neben}>{planung ? "Bestehende Schichten müssen im neuen Zeitraum liegen." : "Höchstens 14 Tage."}</span>}
       </div>

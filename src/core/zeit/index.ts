@@ -149,3 +149,56 @@ export function tagesGrenzenInZone(isoTag: string): { von: number; bis: number }
   const [jahr, monat, tag] = isoTag.split("-").map(Number);
   return { von: mitternacht(jahr, monat, tag), bis: mitternacht(jahr, monat, tag + 1) - 1 };
 }
+
+/** Kalenderdatum und Uhrzeit, wie die Uhr an der Wand der Suite-Zone sie zeigt (Monat ab 1). */
+export interface Wanduhr { jahr: number; monat: number; tag: number; stunde: number; minute: number }
+
+const WANDUHR_TEILE = zeitFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/**
+ * Millisekunden → Wanduhr in der Suite-Zone. Ein Datumsfeld im Browser liefert eine Wanduhrzeit
+ * („Sa 14.11. 08:00“), die erst über `ausWanduhr` zu Millisekunden der Suite-Zone wird — nicht in
+ * der Zone des Browsers. Herkunft: Schichtplanung; seit IDA-418 auch für `veranstaltungen`.
+ */
+export function wanduhr(ms: number): Wanduhr {
+  const p = Object.fromEntries(WANDUHR_TEILE.formatToParts(ms).map((t) => [t.type, t.value]));
+  return { jahr: +p.year, monat: +p.month, tag: +p.day, stunde: +p.hour % 24, minute: +p.minute };
+}
+
+/**
+ * Wanduhr in der Suite-Zone → Millisekunden, auch an einer Zeitumstellung: 08:00 bleibt 08:00. Die im
+ * Frühjahr übersprungene Stunde (02:30) wird zur Zeit eine Stunde später, die im Herbst doppelte
+ * Stunde nimmt ihr erstes Vorkommen (Sommerzeit).
+ */
+export function ausWanduhr(w: Wanduhr): number {
+  const iso = `${w.jahr}-${String(w.monat).padStart(2, "0")}-${String(w.tag).padStart(2, "0")}`;
+  const ziel = Date.UTC(w.jahr, w.monat - 1, w.tag, w.stunde, w.minute);
+  const naeherung = tagesGrenzenInZone(iso).von + w.stunde * 3_600_000 + w.minute * 60_000;
+  let ms = naeherung;
+  for (let i = 0; i < 2; i++) {
+    const ist = wanduhr(ms);
+    const abstand = ziel - Date.UTC(ist.jahr, ist.monat - 1, ist.tag, ist.stunde, ist.minute);
+    if (abstand === 0) return ms;
+    ms += abstand;
+  }
+  return wanduhr(ms).stunde === w.stunde && wanduhr(ms).minute === w.minute ? ms : naeherung;
+}
+
+const SPANNE_UHR = zeitFormat("de-DE", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const SPANNE_TAG = zeitFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
+
+/**
+ * Ein Zeitraum, wie man ihn liest: „08:00–16:00“, mit Tag „Sa., 14.11., 08:00–16:00“; über
+ * Mitternacht mit beiden Tagen („Sa., 14.11. 16:00 – So., 15.11. 06:00“). Mitternacht als Ende
+ * heißt 24:00 — das Ende gehört zum Tag davor.
+ */
+export function zeitspanne(von: number, bis: number, mitTag = false): string {
+  const uhr = (ms: number) => SPANNE_UHR.format(ms);
+  const tag = (ms: number) => SPANNE_TAG.format(ms);
+  const a = wanduhr(von);
+  const b = wanduhr(bis - 1);
+  const gleicherTag = a.jahr === b.jahr && a.monat === b.monat && a.tag === b.tag;
+  const ende = uhr(bis) === "00:00" ? "24:00" : uhr(bis);
+  if (gleicherTag) return `${mitTag ? `${tag(von)}, ` : ""}${uhr(von)}–${ende}`;
+  return `${tag(von)} ${uhr(von)} – ${tag(bis)} ${uhr(bis)}`;
+}

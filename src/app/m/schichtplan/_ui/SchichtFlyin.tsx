@@ -4,9 +4,9 @@ import { Button, Popconfirm, Select } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { KONFLIKT_TITEL, offeneAnforderungen, type Auswertung } from "../_lib/pruefung";
 import { erfuellt } from "../_lib/qualis";
-import { type EinheitDTO, type PlanHelfer, type PlanungDTO, type SchichtDTO, MIN_SCHICHT_MIN, MINUTE, STUNDE, schluessel } from "../_lib/typen";
-import { zeitspanne } from "../_lib/zeit";
-import { Zeitfelder } from "./Zeitfelder";
+import { type EinheitDTO, type PlanHelfer, type PlanungDTO, type SchichtDTO, MIN_SCHICHT_MIN, MINUTE, RASTER_MIN, STUNDE, schluessel } from "../_lib/typen";
+import { Zeitfelder } from "@/core/formular/Zeitfelder";
+import { zeitspanne } from "@/core/zeit";
 import s from "./schichtplan.module.css";
 import { Chip, name, oderListe, QualiChips } from "./teile";
 
@@ -123,7 +123,7 @@ export function SchichtInhalt({ p, a, helfer, sch, e, aktionen, onGeloescht }: {
 
       <div className={s.abschnitt}>
         <span className={s.kicker}>Zeit</span>
-        <Zeitfelder ohneLeeren wert={{ von: sch.von, bis: sch.bis }} onChange={(w) => { if (w.von !== null && w.bis !== null) setze(w.von, w.bis); }} />
+        <Zeitfelder ohneLeeren raster={RASTER_MIN} wert={{ von: sch.von, bis: sch.bis }} onChange={(w) => { if (w.von !== null && w.bis !== null) setze(w.von, w.bis); }} />
         <div className={s.zeile}>
           <Button disabled={sch.von - STUNDE < p.von} onClick={() => setze(sch.von - STUNDE, sch.bis - STUNDE)}>1 h früher</Button>
           <Button disabled={sch.bis + STUNDE > p.bis} onClick={() => setze(sch.von + STUNDE, sch.bis + STUNDE)}>1 h später</Button>

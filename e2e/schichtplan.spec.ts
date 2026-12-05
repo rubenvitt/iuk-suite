@@ -23,7 +23,7 @@ async function mitte(l: Locator): Promise<{ x: number; y: number; links: number;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2, links: b.x, breite: b.width };
 }
 
-/** Beginn und Ende je als Datum und Uhrzeit (`Zeitfelder.tsx`): „14.11.2030 08:00“. */
+/** Beginn und Ende je als Datum und Uhrzeit (`core/formular/Zeitfelder.tsx`): „14.11.2030 08:00“. */
 async function zeitraum(feld: Locator, von: string, bis: string): Promise<void> {
   for (const [wer, wert] of [["Beginn", von], ["Ende", bis]] as const) {
     const [tag, uhr] = wert.split(" ");

@@ -1,4 +1,4 @@
-import { ausWanduhr, wanduhr } from "@/app/m/schichtplan/_lib/zeit";
+import { ausWanduhr, wanduhr } from "@/core/zeit";
 import type { VeranstaltungenDb } from "../_db/client";
 import { veranstaltung } from "../_db/schema";
 import { speichereVeranstaltung } from "./daten";

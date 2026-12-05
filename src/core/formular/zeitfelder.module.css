@@ -1,0 +1,3 @@
+/* Beginn und Ende je als Datum und Uhrzeit (`Zeitfelder.tsx`): Titel, Datum (3 Teile), Uhrzeit (2 Teile). */
+.zeitfelder { display: grid; grid-template-columns: auto minmax(0, 3fr) minmax(0, 2fr); gap: 8px; align-items: center; }
+.titel { font-size: 14px; color: var(--iuk-gedaempft); min-width: 48px; }
