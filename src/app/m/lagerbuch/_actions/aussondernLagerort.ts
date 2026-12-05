@@ -11,7 +11,8 @@ import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { MONAT_REGEX, anDieserEinheit } from "../_lib/konstanten";
 import { AUSSONDERN_PRAEFIX } from "../_lib/vorgang";
 import { restJeChargeFuerArtikelAnOrt } from "../_lib/lesepfade/bestand";
-import { fefoAbbuchungAnOrt } from "../_lib/schreibpfade/abbuchung";
+import { BuchungAbgewiesen } from "../_lib/buchungAbgewiesen";
+import { aussondernAnEinheitTx } from "../_lib/schreibpfade/einheitBewegung";
 import { setzeVerfall } from "../_lib/schreibpfade/lagerortVerfall";
 import type { VerfallWert } from "../_lib/verfallStand";
 import { revalidiereBestand } from "../_lib/revalidierung";
@@ -192,17 +193,10 @@ export async function aussondernVomLagerort(
               })
               .run();
           } else {
-            if (gesamt < v.menge) {
-              return `Hier liegen nur ${gesamt} Stück.`;
-            }
-            fefoAbbuchungAnOrt(tx, {
-              artikelId: v.artikelId,
-              menge: v.menge,
-              ort: v.lagerortId,
-              quelle,
-              kommentar: v.kommentar,
-              referenz: `${AUSSONDERN_PRAEFIX}${v.lagerortId}`,
-              typ: "korrektur",
+            // Derselbe FEFO-Abgang wie im Verwaltungscheck: Deckung, Präfix und Typ an einer Stelle.
+            // Eine fehlende Deckung wirft dort `BuchungAbgewiesen`, vor jeder Buchung.
+            aussondernAnEinheitTx(tx, {
+              lagerortId: v.lagerortId, artikelId: v.artikelId, menge: v.menge, quelle, kommentar: v.kommentar,
             });
           }
 
@@ -258,8 +252,9 @@ export async function aussondernVomLagerort(
           }
           return null;
         });
-      } catch {
-        return { ok: false, fehler: "Aussondern fehlgeschlagen." };
+      } catch (e) {
+        // Eine Absage („Hier liegen nur 3 Stück.") geht wörtlich an den Dialog, alles andere nicht.
+        return { ok: false, fehler: e instanceof BuchungAbgewiesen ? e.message : "Aussondern fehlgeschlagen." };
       }
 
       if (fachFehler !== null) return { ok: false, fehler: fachFehler };

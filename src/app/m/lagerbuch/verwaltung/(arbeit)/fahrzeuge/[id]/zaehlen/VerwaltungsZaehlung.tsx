@@ -205,14 +205,24 @@ function Abschlussleiste({
       {gruende.length > 0 ? (
         <ul className={k.sperrgruende} data-rolle="sperrgruende" aria-label="Noch nicht abschließbar">
           {(alleGruende ? gruende.map((g) => g.text) : kurz.zeilen).map((text) => <li key={text}>{text}</li>)}
-          {kurz.gekuerzt ? (
-            <li className={k.sperrUmschalter}>
-              <Button type="link" data-rolle="sperrgruende-alle" onClick={() => setAlleGruende((a) => !a)}>
-                {alleGruende ? "weniger zeigen" : kurz.weitere > 0 ? `und ${kurz.weitere} weitere — alle zeigen` : "alle zeigen"}
-              </Button>
-            </li>
-          ) : null}
         </ul>
+      ) : null}
+      {/*
+        ⚠️ DER UMSCHALTER STEHT UNTER DER LISTE, NICHT IN IHR (IDA-414): die
+        Liste scrollt in sich (`.sperrgruende`, `max-height`), und auf 390px
+        brechen drei Gründe so um, dass ein letzter Eintrag unter ihrer
+        Scrollkante läge — „alle zeigen" wäre erst nach Scrollen zu finden.
+      */}
+      {gruende.length > 0 && kurz.gekuerzt ? (
+        <Button
+          type="link"
+          className={k.sperrUmschalter}
+          data-rolle="sperrgruende-alle"
+          aria-expanded={alleGruende}
+          onClick={() => setAlleGruende((a) => !a)}
+        >
+          {alleGruende ? "weniger zeigen" : kurz.weitere > 0 ? `und ${kurz.weitere} weitere — alle zeigen` : "alle zeigen"}
+        </Button>
       ) : null}
       <div className={k.abschlussZeile}>
         <span className={k.fortschritt} data-rolle="fortschritt">{fortschrittText(stand)}</span>
@@ -253,13 +263,18 @@ function Abschlussleiste({
   );
 }
 
-/** Die Kennzahlen des gebuchten Checks — nur, was nicht null ist. */
+/**
+ * Die Kennzahlen des gebuchten Checks — nur, was nicht null ist. Die Wörter
+ * stehen so in der Check-Liste (`checks/page.tsx`, Chips der Zeile): wer nach
+ * dem Abschluss dorthin wechselt, findet dieselbe Bewegung unter demselben Wort.
+ */
 function kennzahlen(w: VerwaltungscheckWert): string[] {
   return [
     w.korrigiert > 0 ? `Bestand um ${w.korrigiert} korrigiert` : null,
     w.ausgesondert > 0 ? `${w.ausgesondert} ausgesondert` : null,
     w.zurueckgelegt > 0 ? `${w.zurueckgelegt} zurückgelegt` : null,
     w.aufgefuellt > 0 ? `${w.aufgefuellt} aufgefüllt` : null,
+    w.nachgefuellt > 0 ? `${w.nachgefuellt} aus Handlager nachgefüllt` : null,
     w.offen > 0 ? `${w.offen} ${w.offen === 1 ? "fehlt" : "fehlen"} noch` : null,
     w.plombenGesetzt > 0 ? mehrzahl(w.plombenGesetzt, "Plombe gesetzt", "Plomben gesetzt") : null,
     w.geraeteAuffaellig > 0 ? mehrzahl(w.geraeteAuffaellig, "Gerät auffällig", "Geräte auffällig") : null,

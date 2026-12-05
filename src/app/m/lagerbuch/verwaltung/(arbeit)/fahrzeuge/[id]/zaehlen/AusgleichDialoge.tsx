@@ -218,10 +218,38 @@ export function AuffuellenDialog({ zeile, daten, vorher, onUebernehmen, onSchlie
 type ZuruecklegenAbsicht = NonNullable<Ausgleich["zuruecklegen"]>;
 type ZuruecklegenWerte = { menge?: number; zielLagerortId?: string; chargeId?: string };
 
-/** Was im Dialog steht, wenn es für einen Schrank keine Charge gibt. */
-const KEINE_CHARGE_HINWEIS =
-  "Für einen Schrank gibt es hier keine Charge — in die Entnahmebox legen oder beim Auffüllen "
-  + "die Herkunft mit ‚Schon eingeräumt und mitgezählt‘ angeben.";
+/**
+ * Was im Dialog steht, wenn es für einen Schrank keine Charge gibt. Die
+ * Entnahmebox empfiehlt er nur, solange sie Material annimmt — eine stillgelegte
+ * steht auch nicht unter „Wohin".
+ */
+function keineChargeHinweis(boxAktiv: boolean): string {
+  const auffuellen = "beim Auffüllen die Herkunft mit ‚Schon eingeräumt und mitgezählt‘ angeben.";
+  return boxAktiv
+    ? `Für einen Schrank gibt es hier keine Charge — in die Entnahmebox legen oder ${auffuellen}`
+    : `Für einen Schrank gibt es hier keine Charge — ${auffuellen}`;
+}
+
+/**
+ * Die Chargen als Optionen. Eine schon erfasste Charge, die nach erneutem
+ * Zählen nicht mehr angeboten wird, bleibt als Option mit ihrem Namen stehen:
+ * sonst zeigte das Auswahlfeld die rohe Kennung. Was dort nach der Zählung
+ * liegt, ist 0 — die Leiste sperrt („höchstens 0 von dieser Charge").
+ */
+function chargenOptionen(
+  daten: VerwaltungscheckDaten, zeile: AusgleichZeile, chargen: ChargeAnEinheit[], gewaehlt: string | undefined,
+) {
+  const optionen = chargen.map((c) => ({
+    value: c.chargeId, label: `${c.label} · nach der Zählung: ${c.menge} ${zeile.einheit}`, keywords: c.label,
+  }));
+  if (!gewaehlt || chargen.some((c) => c.chargeId === gewaehlt)) return optionen;
+  const bekannt = (daten.chargenAnEinheit[zeile.artikelId] ?? []).find((c) => c.chargeId === gewaehlt)?.label
+    ?? (daten.korrekturPlusCharge[zeile.artikelId]?.chargeId === gewaehlt
+      ? daten.korrekturPlusCharge[zeile.artikelId]!.label
+      : null);
+  const label = bekannt ?? "Charge nicht mehr an der Einheit";
+  return [...optionen, { value: gewaehlt, label: `${label} · nach der Zählung: 0 ${zeile.einheit}`, keywords: label }];
+}
 
 /**
  * ZURÜCKLEGEN — Menge vorbelegt mit dem Überschuss; Ziel ein Handlager-Schrank
@@ -296,14 +324,12 @@ export function ZuruecklegenDialog({ zeile, daten, chargen, vorher, onUebernehme
             allowClear
             showSearch
             filterOption={suchFilter}
-            options={chargen.map((c) => ({
-              value: c.chargeId, label: `${c.label} · nach der Zählung: ${c.menge} ${zeile.einheit}`, keywords: c.label,
-            }))}
+            options={chargenOptionen(daten, zeile, chargen, vorher?.chargeId)}
           />
         </Form.Item>
       </Form>
       {chargen.length === 0 && !inDieBox
-        ? <Alert type="info" showIcon={false} title={KEINE_CHARGE_HINWEIS} data-rolle="keine-charge" />
+        ? <Alert type="info" showIcon={false} title={keineChargeHinweis(daten.entnahmeboxAktiv)} data-rolle="keine-charge" />
         : null}
     </Dialog>
   );

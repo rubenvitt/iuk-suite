@@ -87,10 +87,10 @@ function merke(z: ZaehlZustand): void {
   stand = z;
 }
 
-function Huelle({ start }: { start: ZaehlZustand }) {
+function Huelle({ start, daten = DATEN }: { start: ZaehlZustand; daten?: VerwaltungscheckDaten }) {
   const [zustand, setZustand] = useState(start);
   useEffect(() => { merke(zustand); }, [zustand]);
-  return <AusgleichReiter daten={DATEN} zustand={zustand} aendere={setZustand} gesperrt={false} />;
+  return <AusgleichReiter daten={daten} zustand={zustand} aendere={setZustand} gesperrt={false} />;
 }
 
 async function warte(): Promise<void> {
@@ -307,6 +307,76 @@ describe("AusgleichReiter", () => {
         + "die Herkunft mit ‚Schon eingeräumt und mitgezählt‘ angeben.");
     await waehle("Wohin", "Entnahmebox");
     expect(dialog().querySelector('[data-rolle="keine-charge"]')).toBeNull();
+  });
+
+  it("Zurücklegen ohne Charge empfiehlt eine stillgelegte Entnahmebox nicht", async () => {
+    await mount(<Huelle start={GEZAEHLT} daten={{ ...DATEN, entnahmeboxAktiv: false }} />);
+    await oeffne("a1", "zuruecklegen");
+    expect(dialog().querySelector('[data-rolle="keine-charge"]')?.textContent)
+      .toBe("Für einen Schrank gibt es hier keine Charge — beim Auffüllen "
+        + "die Herkunft mit ‚Schon eingeräumt und mitgezählt‘ angeben.");
+  });
+
+  it("Zurücklegen zeigt eine erfasste Charge, die nach erneutem Zählen fehlt, mit Namen statt Kennung", async () => {
+    // Erst mit c5 erfasst, dann neu gezählt: Kompresse 1 statt 5 leert c5 (zuerst ablaufend).
+    const start: ZaehlZustand = {
+      ...leererZustand(),
+      ist: { p1: 1, p2: 1 },
+      ausgleich: { a2: { zuruecklegen: { menge: 1, zielLagerortId: "sch-1", chargeId: "c5" } } },
+    };
+    await mount(<Huelle start={start} />);
+    await oeffne("a2", "zuruecklegen");
+    expect(dialog().textContent).toContain("L-5 · 05/28 · nach der Zählung: 0 Stk");
+    const optionen = Array.from((await oeffneAuswahl("Charge"))
+      .querySelectorAll<HTMLElement>(".ant-select-item-option")).map((o) => o.textContent);
+    expect(optionen).toEqual(["L-6 · 06/29 · nach der Zählung: 2 Stk", "L-5 · 05/28 · nach der Zählung: 0 Stk"]);
+  });
+
+  it("Auffüllen bei einem Plus ohne Fehlmenge: das Plus als Menge, schon mitgezählt", async () => {
+    // Kompresse: gezählt 3 = „OK bis", im Lagerbuch 1 — es fehlt nichts, aber woher kommen 2?
+    await mount(<Huelle
+      start={{ ...leererZustand(), ist: { p1: 1, p2: 3 } }}
+      daten={{ ...DATEN, buchstand: { ...DATEN.buchstand, a2: 1 } }}
+    />);
+    expect(zeile("a2").textContent).toContain("Mehr als im Lagerbuch — woher?");
+    await oeffne("a2", "auffuellen");
+    expect(queryPortal<HTMLInputElement>("input[aria-label='Menge']").value).toBe("2");
+    expect(queryPortal("button[aria-label='Schon eingeräumt und mitgezählt']").getAttribute("aria-checked")).toBe("true");
+    await uebernehmen();
+    expect(stand.ausgleich.a2).toEqual({ auffuellen: { menge: 2, herkunft: { art: "handlager" }, mitgezaehlt: true } });
+  });
+
+  it.each<[string, NonNullable<NonNullable<ZaehlZustand["ausgleich"][string]>["auffuellen"]>]>([
+    ["Handlager", { menge: 2, herkunft: { art: "handlager" }, mitgezaehlt: true }],
+    ["Ort", { menge: 3, herkunft: { art: "ort", vonLagerortId: "sch-1", chargeId: "c1" } }],
+    ["neu, vorhandene Charge", { menge: 1, herkunft: { art: "neu", charge: { art: "vorhanden", chargeId: "c2" } } }],
+    ["neu, neue Charge", { menge: 4, herkunft: { art: "neu", charge: { art: "neu", chargenNr: "L-42", verfall: "2030-03" } } }],
+  ])("Auffüllen öffnet wieder auf der erfassten Absicht (%s) und übernimmt sie unverändert", async (_name, absicht) => {
+    await mount(<Huelle start={{ ...GEZAEHLT, ausgleich: { a1: { auffuellen: absicht } } }} />);
+    await oeffne("a1", "auffuellen");
+    expect(queryPortal<HTMLInputElement>("input[aria-label='Menge']").value).toBe(String(absicht.menge));
+    await uebernehmen();
+    expect(stand.ausgleich.a1).toEqual({ auffuellen: absicht });
+  });
+
+  it("Zurücklegen und Aussondern öffnen wieder auf der erfassten Absicht", async () => {
+    const start: ZaehlZustand = {
+      ...GEZAEHLT,
+      ausgleich: {
+        a2: {
+          zuruecklegen: { menge: 2, zielLagerortId: "sch-1", chargeId: "c6" },
+          aussondern: { menge: 1, grund: "Verpackung offen" },
+        },
+      },
+    };
+    await mount(<Huelle start={start} />);
+    await oeffne("a2", "zuruecklegen");
+    expect(queryPortal<HTMLInputElement>("input[aria-label='Menge']").value).toBe("2");
+    await uebernehmen();
+    await oeffne("a2", "aussondern");
+    expect(queryPortal<HTMLInputElement>("input[aria-label='Grund']").value).toBe("Verpackung offen");
+    await uebernehmen();
+    expect(stand.ausgleich.a2).toEqual(start.ausgleich.a2);
   });
 
   it.each([[""], ["0"], ["-2"], ["2.5"]])("Aussondern übernimmt die Menge „%s“ nicht", async (menge) => {
