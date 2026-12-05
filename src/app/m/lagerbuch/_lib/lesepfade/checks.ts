@@ -31,6 +31,7 @@ import { wechselGrenzeNachschlag } from "./o2";
 import { verfallStatus, verfallSchwellen, type Ampel } from "../domain/verfall";
 import { chargeText } from "../format";
 import { CHECK_GRENZE } from "../grenzen";
+import { fachFolge } from "../positionen";
 import type { Leser } from "./bestand";
 
 /**
@@ -470,8 +471,13 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
     };
   });
 
+  // IDA-435: dieselbe Fachfolge wie im Check selbst (`positionsFolge`) — „Fach 2" vor „Fach 10",
+  // im Fach nach `sort` der Soll-Position. Eine geloeschte steht unter „–" (ohne `sort`).
+  const sortJeId = new Map(positionen.map((p) => [p.id, sollRows.get(p.id)?.sort ?? Infinity]));
   positionen.sort((x, y) =>
-    x.fachLabel.localeCompare(y.fachLabel) || x.artikelName.localeCompare(y.artikelName));
+    fachFolge(x.fachLabel, y.fachLabel)
+    || sortJeId.get(x.id)! - sortJeId.get(y.id)! // Infinity − Infinity = NaN, faellt durch
+    || x.artikelName.localeCompare(y.artikelName, "de"));
   geraeteD.sort((x, y) => x.name.localeCompare(y.name));
   bzD.sort((x, y) => x.name.localeCompare(y.name));
   flaschenD.sort((x, y) => x.name.localeCompare(y.name));
