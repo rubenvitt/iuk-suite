@@ -1,0 +1,92 @@
+/*
+ * DIE WARTUNGSLEISTE (Haarlinie). Eigene Variablen, keine `--ant-*` (Falle 2) und keine `.ant-*`-
+ * Selektoren (Falle 20). Bernstein wie der Ton `warnung` am Statuschip: Rot ist Fehler (Falle 3).
+ */
+
+.leiste {
+  --wh-ton: #8a5200;
+  position: fixed;
+  z-index: 900; /* über Seiteninhalt und Kopfzeilen, unter antds Schubladen und Dialogen (1000) */
+  inset-inline: 12px;
+  inset-block-end: 12px;
+  margin-inline: auto;
+  max-inline-size: 560px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 6px 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--wh-ton) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--wh-ton) 7%, var(--iuk-karte, #ffffff));
+  color: var(--iuk-tinte, #18181b);
+  box-shadow: 0 16px 40px -16px rgba(24, 24, 27, 0.28);
+  font-family: var(--font-body, system-ui, sans-serif);
+  line-height: normal; /* Falle 8 */
+  animation: wh-ein 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+:root[data-theme="dark"] .leiste {
+  --wh-ton: #d9a032;
+  box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.6);
+}
+
+.zeichen {
+  display: inline-flex;
+  flex: none;
+  padding-block-start: 2px;
+  color: var(--wh-ton);
+}
+
+.text {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  padding-block: 2px;
+  font-size: 15px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.schliessen {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 40px;
+  block-size: 40px;
+  margin-block: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 160ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.schliessen:hover {
+  background: var(--iuk-flaeche-aktiv, rgb(24 24 27 / 0.05));
+}
+
+.schliessen:active {
+  transform: scale(0.92);
+}
+
+.schliessen:focus-visible {
+  outline: 2px solid var(--wh-ton);
+  outline-offset: 2px;
+}
+
+@keyframes wh-ein {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+@media print {
+  .leiste {
+    display: none;
+  }
+}

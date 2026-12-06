@@ -66,4 +66,8 @@ export async function register(): Promise<void> {
   const { leseZeitzone } = await import("@/app/m/portal/_lib/einstellungen");
   const { setzeAktiveZeitzone } = await import("@/core/zeit");
   setzeAktiveZeitzone(leseZeitzone());
+  // Der Wartungshinweis (`core/wartungshinweis`) aus derselben Tabelle, aus demselben Grund.
+  const { leseWartungshinweis } = await import("@/app/m/portal/_lib/einstellungen");
+  const { setzeAktivenWartungshinweis } = await import("@/core/wartungshinweis");
+  setzeAktivenWartungshinweis(leseWartungshinweis());
 }

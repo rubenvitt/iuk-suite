@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireModuleAdmin } from "@/core/auth/guards";
 import { deleteService, DienstEingabeFehler, dienstFelderAusFormular, legeDienstAn, updateService } from "@/app/m/portal/_lib/services";
 import { OHNE_GRUPPE_FEHLER, sichtbarkeitAusFormular } from "@/app/m/portal/_lib/gruppen";
-import { setzeAnsprechpartner, setzeZeitzone } from "@/app/m/portal/_lib/einstellungen";
+import { setzeAnsprechpartner, setzeWartungshinweis, setzeZeitzone } from "@/app/m/portal/_lib/einstellungen";
 import { auth } from "@/core/auth";
 import { launcherEintraege } from "@/core/shell/launcherEintraege";
 import { istSchluessel, merkeAufruf, setzeAngeheftet } from "@/app/m/portal/_lib/vorlieben";
@@ -98,6 +98,18 @@ export async function setzeZeitzoneAction(formData: FormData) {
   const auditViewer = await assertAdmin();
   return withAuditContext({ actor: auditActor(auditViewer) }, async () => {
     await setzeZeitzone(String(formData.get("zeitzone") ?? "").trim());
+    revalidatePath("/", "layout");
+  });
+}
+
+/**
+ * Der Wartungshinweis in allen Modulen (`core/wartungshinweis`). Wie die Zone im Root-Layout, daher
+ * `revalidatePath("/", "layout")`.
+ */
+export async function setzeWartungshinweisAction(formData: FormData) {
+  const auditViewer = await assertAdmin();
+  return withAuditContext({ actor: auditActor(auditViewer) }, async () => {
+    await setzeWartungshinweis({ an: formData.get("an") === "1", text: String(formData.get("text") ?? "") });
     revalidatePath("/", "layout");
   });
 }

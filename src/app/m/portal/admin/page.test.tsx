@@ -40,6 +40,7 @@ vi.mock("@/app/m/portal/_lib/einstellungen", () => ({
   leseAnsprechpartner: vi.fn(),
   setzeAnsprechpartner: vi.fn(),
   leseZeitzone: vi.fn(() => "Europe/Berlin"),
+  leseWartungshinweis: vi.fn(() => ({ an: false, text: "Wartung" })),
   setzeZeitzone: vi.fn(),
 }));
 
