@@ -39,6 +39,7 @@ export type Detailflaeche =
   | "bz"
   | "checks"
   | "vorlagen"
+  | "fachplaene"
   | "sauerstoff"
   | "inventur/verlauf";
 

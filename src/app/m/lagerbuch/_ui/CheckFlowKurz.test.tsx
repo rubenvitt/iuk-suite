@@ -72,19 +72,27 @@ const alleNullZaehlen = async () => {
   }
 };
 
-describe("Kurzcheck — Plomben zuerst", () => {
-  it("beginnt mit den Plomben und sperrt „Weiter“, bis jede erfasst ist", async () => {
+/** Die Zeilen eines Fachs im Zählschritt, nach ihrem Kopf gefunden. */
+const fachZeilen = (fach: string) => {
+  const kopf = queryAll("[data-rolle='fach-kopf']").find((k) => k.textContent?.startsWith(fach));
+  return kopf ? [...kopf.parentElement!.querySelectorAll("[data-rolle='plombe'], [data-rolle='zaehlzeile'], [data-rolle='bz-zeile']")] : [];
+};
+
+describe("Kurzcheck — die Plombe ist die erste Zeile ihres Fachs (IDA-441)", () => {
+  it("hat keinen eigenen Plombenschritt und hält „Weiter“ zurück, bis jede erfasst ist", async () => {
     await kurz();
     expect(query("[data-rolle='check-art']").textContent).toBe("Kurzcheck");
-    expect(queryAll("[data-rolle='schritt']")[0].textContent).toContain("Plomben");
-    expect(queryAll("[data-rolle='plombe']")).toHaveLength(2);
-    expect((query("[data-rolle='weiter']") as HTMLButtonElement).disabled).toBe(true);
+    expect(queryAll("[data-rolle='schritt']").map((e) => e.textContent).join()).not.toContain("Plomben");
+    expect(queryAll("[data-rolle='zaehlliste'] [data-rolle='plombe']")).toHaveLength(2);
+    await alleNullZaehlen();
+    expect(exists("[data-rolle='weiter']")).toBe(false);
     await fill("[data-rolle='plombe-nummer']", "123 45");
     expect(query("[data-rolle='plombe']").textContent).toContain("passt");
-    expect((query("[data-rolle='weiter']") as HTMLButtonElement).disabled).toBe(true);
+    expect(query("[data-rolle='plombe']").textContent).toContain("Fach bleibt zu");
+    expect(exists("[data-rolle='weiter']")).toBe(false);
     await clickElement(queryAll("[data-rolle='plombe-fehlt']")[1]);
     expect(queryAll("[data-rolle='plombe']")[1].textContent).toContain("keine Plombe");
-    expect((query("[data-rolle='weiter']") as HTMLButtonElement).disabled).toBe(false);
+    expect(exists("[data-rolle='weiter']")).toBe(true);
   });
 
   it("zeigt die erwartete Nummer nie", async () => {
@@ -95,17 +103,18 @@ describe("Kurzcheck — Plomben zuerst", () => {
   it("passt die Plombe, zaehlt nur die Stichprobe", async () => {
     await kurz([KOFFER]);
     await fill("[data-rolle='plombe-nummer']", "12345");
-    await click("[data-rolle='weiter']");
     expect(gezaehlteIds()).toBe(1);
     expect(query("[data-rolle='stichprobe-grund']").textContent).toBe("Seit 30 Tagen nicht gezählt");
   });
 
-  it("eine andere Nummer gibt das ganze Fach in die Zaehlliste — mit Grund", async () => {
+  it("eine andere Nummer klappt das ganze Fach unter der Plombe auf — mit Grund", async () => {
     await kurz([KOFFER]);
     await fill("[data-rolle='plombe-nummer']", "99999");
     expect(query("[data-rolle='plombe-folge']").textContent).toContain("2 Positionen");
-    await click("[data-rolle='weiter']");
     expect(gezaehlteIds()).toBe(3);
+    const zeilen = fachZeilen("Medizinkoffer");
+    expect(zeilen[0].getAttribute("data-rolle")).toBe("plombe");
+    expect(zeilen).toHaveLength(3);
     expect(queryAll("[data-rolle='stichprobe-grund']").map((e) => e.textContent))
       .toContain("Plombe offen: Medizinkoffer");
   });
@@ -113,7 +122,6 @@ describe("Kurzcheck — Plomben zuerst", () => {
   it("sendet Kurzcheck, gezaehlte Positionen und die gemeldete Plombe", async () => {
     await kurz([KOFFER]);
     await click("[data-rolle='plombe-fehlt']");
-    await click("[data-rolle='weiter']");
     await alleNullZaehlen();
     await click("[data-rolle='weiter']");
     await click("[data-rolle='abschliessen']");
@@ -125,11 +133,12 @@ describe("Kurzcheck — Plomben zuerst", () => {
       .toEqual(["sp-a", "sp-k1", "sp-k2"]);
   });
 
-  it("auch ohne bekannte Nummer beginnt der Kurzcheck mit den Plomben (IDA-432)", async () => {
+  it("auch ohne bekannte Nummer steht die Plombe im Zählschritt und will abgelesen sein (IDA-432)", async () => {
     await kurz([NIE]);
-    expect(exists("[data-rolle='plomben-liste']")).toBe(true);
-    expect(exists("[data-rolle='zaehlliste']")).toBe(false);
-    expect((query("[data-rolle='weiter']") as HTMLButtonElement).disabled).toBe(true);
+    expect(exists("[data-rolle='zaehlliste'] [data-rolle='plombe']")).toBe(true);
+    await alleNullZaehlen();
+    expect(exists("[data-rolle='weiter']")).toBe(false);
+    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("Noch 1 von 2");
   });
 
   it("eine neu eingetragene Plombe gibt ihr Fach in die Zaehlliste und wird gesendet", async () => {
@@ -137,7 +146,6 @@ describe("Kurzcheck — Plomben zuerst", () => {
     await fill("[data-rolle='plombe-nummer']", "4711");
     expect(query("[data-rolle='plombe']").textContent).toContain("neu");
     expect(query("[data-rolle='plombe-folge']").textContent).toContain("2 Positionen");
-    await click("[data-rolle='weiter']");
     expect(gezaehlteIds()).toBe(3);
     expect(queryAll("[data-rolle='stichprobe-grund']").map((e) => e.textContent))
       .toContain("Neue Plombe: Kindertasche");
@@ -150,12 +158,39 @@ describe("Kurzcheck — Plomben zuerst", () => {
   it("„Keine Plombe“ sendet die Plombe ohne Nummer und zaehlt nur die Stichprobe", async () => {
     await kurz([NIE]);
     await click("[data-rolle='plombe-fehlt']");
-    await click("[data-rolle='weiter']");
     expect(gezaehlteIds()).toBe(1);
     await alleNullZaehlen();
     await click("[data-rolle='weiter']");
     await click("[data-rolle='abschliessen']");
     expect(abschluss.mock.calls[0][0].plomben).toEqual([{ plombeId: "pl-n", nummer: null }]);
+  });
+
+  it("ordnet die Fächer nach dem Laufweg vom Server und nennt die Lage", async () => {
+    await mount(
+      <CheckFlow
+        kontoZugang={false}
+        entnahmebox={null}
+        art="voll"
+        fahrzeug={FZ}
+        soll={SOLL}
+        stichprobe={null}
+        versiegelt={{}}
+        plomben={[]}
+        geraete={[]}
+        flaschen={[]}
+        verfall={{}}
+        faecherFolge={[
+          { fach: "Medizinkoffer", lage: "links, 1. Fach" },
+          { fach: "Fach 1", lage: null },
+        ]}
+        warn={WARN}
+        andereEinheitErreichbar
+        letzterCheckText={null}
+      />,
+    );
+    const koepfe = queryAll("[data-rolle='fach-kopf']").map((k) => k.textContent ?? "");
+    expect(koepfe[0]).toContain("Medizinkoffer · links, 1. Fach");
+    expect(koepfe[1]).toMatch(/^Fach 1/);
   });
 });
 

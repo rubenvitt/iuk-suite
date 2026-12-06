@@ -15,6 +15,7 @@ import { WAEHLER_IM_BILD } from "@/core/theme/waehlerImBild";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { fingerabdruck } from "@/core/entwurf/ablage";
 import { EntwurfZeile } from "../../../../_ui/EntwurfZeile";
+import { FachFeld } from "../../../../_ui/FachFeld";
 
 export type GeraetInitial = {
   id: string;
@@ -27,6 +28,8 @@ export type GeraetInitial = {
   beschreibung: string | null;
   ablaufdatum: string | null;
   selbsttest: boolean;
+  /** IDA-441: das Fach auf der Einheit, `null` bei Altdaten. */
+  fachLabel: string | null;
 };
 
 type Werte = {
@@ -39,6 +42,7 @@ type Werte = {
   beschreibung?: string;
   ablaufdatum?: Dayjs | null;
   selbsttest?: boolean;
+  fachLabel?: string;
 };
 
 type LagerortSelectOption = {
@@ -55,6 +59,7 @@ const FORM_FELDER = [
   "mtkFaellig",
   "beschreibung",
   "ablaufdatum",
+  "fachLabel",
 ] as const;
 
 /** Tagesgenau: `_ui/monat.ts` liefert absichtlich nur YYYY-MM. */
@@ -117,6 +122,8 @@ export function GeraetForm({
   }, [form, zustand]);
 
   const typ = Form.useWatch("typ", form) ?? initial.typ;
+  const lagerortId = Form.useWatch("lagerortId", form) ?? initial.lagerortId;
+  const aufEinheit = lagerorte.find((o) => o.id === lagerortId)?.typ === "fahrzeug";
   /*
    * ⚠️ DIE ART STEHT IM LABEL, NICHT NUR IM NAMEN (DRK-309, Reviewrunde 5).
    * `lagerorte.name` trägt keinen Eindeutigkeitsschlüssel — ein Fahrzeug und
@@ -148,6 +155,8 @@ export function GeraetForm({
         : undefined,
       ablaufdatum: werte.typ === "objekt" ? tag(werte.ablaufdatum) : undefined,
       selbsttest: werte.selbsttest === true,
+      // IDA-441: auf einer Einheit immer gesendet (Pflicht), sonst nicht — der Server setzt `null`.
+      fachLabel: aufEinheit ? werte.fachLabel?.trim() ?? "" : undefined,
     });
   }
 
@@ -166,6 +175,7 @@ export function GeraetForm({
         beschreibung: initial.beschreibung ?? "",
         ablaufdatum: initial.ablaufdatum ? dayjs(initial.ablaufdatum) : null,
         selbsttest: initial.selbsttest,
+        fachLabel: initial.fachLabel ?? "",
       }}
       onFinish={speichern}
       onValuesChange={entwurf.onValuesChange}
@@ -198,6 +208,7 @@ export function GeraetForm({
             filterOption={lagerortFilter}
           />
         </Form.Item>
+        <FachFeld lagerorte={lagerorte} lagerortId={lagerortId} />
 
         {typ === "medizin" ? (
           <Form.Item name="mtkFaellig" label="Nächste MTK (optional)">

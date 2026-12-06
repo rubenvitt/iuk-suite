@@ -221,6 +221,18 @@ export const AUDIT_TABLES = {
         "id"
       ]
     },
+    "fachplaene": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "faecher": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
     "fach_verfall": {
       "mode": "excluded",
       "reason": "Gebündelt statt je Fach: der Schreibweg (`_lib/schreibpfade/fachVerfall.ts`) schreibt je Vorgang, Aktion und Einheit einen Eintrag `fach_verfaelle`; die Zeile trägt Quelle und Zeitpunkt selbst."

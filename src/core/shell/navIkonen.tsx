@@ -81,6 +81,8 @@ export const NAV_IKONEN: Record<NavIkonName, Icons8Name> = {
   neuigkeiten: "megaphone",
   serverwartung: "server",
   rechte: "key",
+  // IDA-441 — Begründung an der Union in `types.ts`.
+  fachplaene: "columns",
 };
 
 /**

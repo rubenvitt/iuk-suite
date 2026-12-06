@@ -687,11 +687,11 @@ describe("BZ-Übersichtsseite als Server Component", () => {
        */
       expect(props.lagerorte).toEqual([
         { id: "rtw-nord", name: "RTW Nord", typ: "fahrzeug",
-          kennung: "UE-RK 137", einheitenart: "fahrzeug" },
+          kennung: "UE-RK 137", einheitenart: "fahrzeug", faecher: [] },
         { id: "tasche-1", name: "Sanitätstasche 1", typ: "fahrzeug",
-          kennung: null, einheitenart: "tasche" },
+          kennung: null, einheitenart: "tasche", faecher: [] },
         { id: "handlager", name: "Handlager", typ: "lager",
-          kennung: null, einheitenart: null },
+          kennung: null, einheitenart: null, faecher: [] },
       ]);
       expect(enthaeltDate(props)).toBe(false);
     } finally {

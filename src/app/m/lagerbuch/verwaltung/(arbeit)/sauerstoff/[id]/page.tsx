@@ -5,7 +5,7 @@ import { SPACE } from "@/core/theme/tokens";
 import { getDb, type DB } from "../../../../_db/client";
 import { ampelTon } from "../../../../_lib/format";
 import { standortZeile } from "../../../../_lib/konstanten";
-import { o2FlascheDetail, type O2MessungZeile } from "../../../../_lib/lesepfade/o2";
+import { lagerorteFuerFlaschen, o2FlascheDetail, type O2MessungZeile } from "../../../../_lib/lesepfade/o2";
 import { SCHRIFT } from "../../../../_lib/schrift";
 import { fmtTs } from "../../../../_lib/zeit";
 import { Kachel } from "../../../../_ui/Kachel";
@@ -43,6 +43,8 @@ export function o2FlascheInhalt(db: DB, id: string): ReactNode {
   const { flasche, status, verlauf } = detail;
   const juengste = verlauf[0] ?? null;
   const zeilen = verlaufAnzeigeZeilen(verlauf);
+  // IDA-441: der Standort mit seinen Fächern — ein Fach gibt es nur auf einer Einheit.
+  const ort = lagerorteFuerFlaschen(db).find((o) => o.id === flasche.lagerortId);
 
   return (
     <>
@@ -115,6 +117,8 @@ export function o2FlascheInhalt(db: DB, id: string): ReactNode {
         groesseLiter={flasche.groesseLiter}
         nennfuelldruckBar={flasche.nennfuelldruckBar}
         wechselAbProzent={flasche.wechselAbProzent}
+        fachLabel={flasche.fachLabel}
+        faecher={ort?.typ === "fahrzeug" ? ort.faecher ?? [] : null}
         zusatz={(
           <FlascheAktivToggle
             id={flasche.id}

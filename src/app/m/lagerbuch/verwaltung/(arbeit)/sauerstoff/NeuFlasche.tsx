@@ -14,6 +14,7 @@ import {
 } from "../../../_lib/domain/o2";
 import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
+import { FachFeld } from "../../../_ui/FachFeld";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 
 type Werte = {
@@ -22,10 +23,11 @@ type Werte = {
   groesseLiter?: number;
   nennfuelldruckBar: number;
   wechselAbProzent: number;
+  fachLabel?: string;
 };
 
 const FORM_FELDER = new Set<keyof Werte>([
-  "name", "lagerortId", "groesseLiter", "nennfuelldruckBar", "wechselAbProzent",
+  "name", "lagerortId", "groesseLiter", "nennfuelldruckBar", "wechselAbProzent", "fachLabel",
 ]);
 
 function istFormFeld(name: string): name is keyof Werte {
@@ -78,6 +80,7 @@ export function NeuFlasche({
    */
   const nenn = Form.useWatch("nennfuelldruckBar", form);
   const prozent = Form.useWatch("wechselAbProzent", form);
+  const lagerortId = Form.useWatch("lagerortId", form);
 
   const oeffnen = () => {
     setFehler(null);
@@ -95,7 +98,7 @@ export function NeuFlasche({
     setFehler(null);
     start(async () => {
       try {
-        const ergebnis = await flascheSpeichern(werte);
+        const ergebnis = await flascheSpeichern({ ...werte, fachLabel: werte.fachLabel?.trim() || undefined });
         if (!ergebnis.ok) {
           if (ergebnis.feldFehler) {
             form.setFields(Object.entries(ergebnis.feldFehler)
@@ -172,6 +175,7 @@ export function NeuFlasche({
               virtual={false}
             />
           </Form.Item>
+          <FachFeld lagerorte={lagerorte} lagerortId={lagerortId} wo="die Flasche" />
           <Form.Item name="groesseLiter" label="Größe in Litern (optional)">
             <InputNumber
               aria-label="Größe in Litern"

@@ -437,6 +437,7 @@ describe("NeuFlasche", () => {
     await oeffneDialog();
     await fillPortal("[aria-label='Name der Sauerstoffflasche']", "O2 neu");
     await selectOption("Standort", "RTW 1");
+    await fillPortal("input[aria-label='Fach']", "O2 links");
     await fillPortal("[aria-label='Größe in Litern']", "10");
     await fillPortal("[aria-label='Nennfülldruck in bar']", "300");
     await submitPortalForm();
@@ -449,7 +450,7 @@ describe("NeuFlasche", () => {
     // jemand speichert.
     expect(mocks.flascheSpeichern).toHaveBeenCalledWith({
       name: "O2 neu", lagerortId: "rtw-1", groesseLiter: 10, nennfuelldruckBar: 300,
-      wechselAbProzent: 25,
+      wechselAbProzent: 25, fachLabel: "O2 links",
     });
     await warteAuf(
       () => document.body.querySelector("[role='dialog']") === null,
@@ -476,6 +477,7 @@ describe("NeuFlasche", () => {
     await oeffneDialog();
     await fillPortal("[aria-label='Name der Sauerstoffflasche']", "O2 doppelt");
     await selectOption("Standort", "RTW 1");
+    await fillPortal("input[aria-label='Fach']", "O2 links");
     await fillPortal("[aria-label='Nennfülldruck in bar']", "200");
     await submitPortalForm();
 
@@ -494,6 +496,7 @@ describe("NeuFlasche", () => {
     await oeffneDialog();
     await fillPortal("[aria-label='Name der Sauerstoffflasche']", "O2 neu");
     await selectOption("Standort", "RTW 1");
+    await fillPortal("input[aria-label='Fach']", "O2 links");
     await fillPortal("[aria-label='Nennfülldruck in bar']", "200");
     await submitPortalForm();
 

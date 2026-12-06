@@ -12,6 +12,8 @@
  * der Aufrufer sagt, woran man sie erkennt.
  */
 
+import { fachFolge, laufwegFolge, type Lagen } from "./domain/laufweg";
+
 export type ArtikelOption = {
   value: string;
   label: string;
@@ -62,23 +64,32 @@ export type FachGruppe<T> = {
 export const OFFEN_BIS_POSITIONEN = 40;
 
 /**
- * IDA-434: die eine Fachfolge für Verwaltung, Check und Checkliste — natürlich
- * sortiert, also „Fach 2" vor „Fach 10".
+ * IDA-434: die Fachfolge ohne Lage — natürlich sortiert, also „Fach 2" vor „Fach 10".
+ * Seit IDA-441 steht sie bei den Laufweg-Regeln und gilt für Fächer, die keine Lage haben.
  */
-export function fachFolge(a: string, b: string): number {
-  return a.localeCompare(b, "de", { numeric: true });
-}
+export { fachFolge };
+
+type PositionsSchluessel = Pick<PositionsKern, "id" | "fachLabel" | "sort">;
 
 /** Positionen in Fachfolge, im Fach nach `sort`, dann `id`. */
-export function positionsFolge(
-  a: Pick<PositionsKern, "id" | "fachLabel" | "sort">,
-  b: Pick<PositionsKern, "id" | "fachLabel" | "sort">,
-): number {
+export function positionsFolge(a: PositionsSchluessel, b: PositionsSchluessel): number {
   return fachFolge(a.fachLabel, b.fachLabel) || a.sort - b.sort || a.id.localeCompare(b.id, "de");
 }
 
 /**
- * Gruppiert nach Fach — Fächer in `fachFolge`, innerhalb nach `sort`, dann `id`.
+ * IDA-441: Positionen in LAUFWEG-Folge — Fächer nach Seite und Reihenfolge ihres Fachplans, die
+ * ohne Lage dahinter in `fachFolge`; im Fach nach `sort`, dann `id`. Ohne Lagen ist das genau
+ * `positionsFolge`.
+ */
+export function laufwegPositionsFolge(lagen: Lagen) {
+  const fach = laufwegFolge(lagen);
+  return (a: PositionsSchluessel, b: PositionsSchluessel): number =>
+    fach(a.fachLabel, b.fachLabel) || a.sort - b.sort || a.id.localeCompare(b.id, "de");
+}
+
+/**
+ * Gruppiert nach Fach — Fächer im Laufweg (IDA-441; ohne `lagen` in `fachFolge`), innerhalb
+ * nach `sort`, dann `id`.
  * Arbeitet auf einer Kopie; die Eingabe bleibt unberührt.
  *
  * ⚠️ DIE FACHÜBERSCHRIFT STEHT ÜBER IHRER GRUPPE, NICHT IN EINER ZUSAMMEN-
@@ -90,8 +101,9 @@ export function positionsFolge(
 export function nachFachGruppieren<T extends PositionsKern>(
   positionen: readonly T[],
   istEntfernt: (position: T) => boolean = () => false,
+  lagen: Lagen = new Map(),
 ): FachGruppe<T>[] {
-  const sortiert = [...positionen].sort(positionsFolge);
+  const sortiert = [...positionen].sort(laufwegPositionsFolge(lagen));
   const gruppen = new Map<string, FachGruppe<T>>();
   for (const position of sortiert) {
     const gruppe = gruppen.get(position.fachLabel)

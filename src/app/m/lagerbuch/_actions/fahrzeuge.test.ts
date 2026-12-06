@@ -227,6 +227,7 @@ describe("createFahrzeug", () => {
       sortierung: 0,
       einheitenart: "fahrzeug",
       stammId: null,
+      fachplanId: null,
     });
     expect(revalidiert).toEqual([FAHRZEUGE_PFAD]);
   });

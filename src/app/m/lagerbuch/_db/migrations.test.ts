@@ -90,6 +90,21 @@ const TABELLEN: Record<
     { name: "einheitenart", typ: "text", notnull: 0, dflt: null, pk: 0 },
     /* IDA-258: das Stammfahrzeug der Fahrzeugverwaltung, nur bei Fahrzeugen. */
     { name: "stamm_id", typ: "text", notnull: 0, dflt: null, pk: 0 },
+    /* 0031, IDA-441: der Fachplan der Einheit; `null` = keiner zugewiesen. */
+    { name: "fachplan_id", typ: "text", notnull: 0, dflt: null, pk: 0 },
+  ],
+  // 0031, IDA-441 — Fachplan je Fahrzeugtyp und seine Fächer mit Lage.
+  fachplaene: [
+    { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
+    { name: "name", typ: "text", notnull: 1, dflt: null, pk: 0 },
+    { name: "created_at", typ: "integer", notnull: 1, dflt: null, pk: 0 },
+  ],
+  faecher: [
+    { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
+    { name: "fachplan_id", typ: "text", notnull: 1, dflt: null, pk: 0 },
+    { name: "name", typ: "text", notnull: 1, dflt: null, pk: 0 },
+    { name: "seite", typ: "text", notnull: 1, dflt: null, pk: 0 },
+    { name: "reihenfolge", typ: "integer", notnull: 1, dflt: null, pk: 0 },
   ],
   fahrzeug_templates: [
     { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
@@ -239,6 +254,7 @@ const TABELLEN: Record<
     // ist das Verhalten vor DRK-308; ohne sie waere jede Altzeile NULL und die
     // Ampel fiele fuer den gesamten Bestand aus.
     { name: "wechsel_ab_prozent", typ: "integer", notnull: 1, dflt: "25", pk: 0 },
+    { name: "fach_label", typ: "text", notnull: 0, dflt: null, pk: 0 },   // 0031, IDA-441
   ],
   o2_messungen: [
     { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
@@ -262,6 +278,7 @@ const TABELLEN: Record<
     { name: "aktiv", typ: "integer", notnull: 1, dflt: "true", pk: 0 },
     { name: "created_at", typ: "integer", notnull: 1, dflt: null, pk: 0 },
     { name: "selbsttest", typ: "integer", notnull: 1, dflt: "false", pk: 0 },   // 0027, IDA-411
+    { name: "fach_label", typ: "text", notnull: 0, dflt: null, pk: 0 },   // 0031, IDA-441
   ],
   tokens: [
     { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
@@ -349,8 +366,8 @@ const TABELLEN: Record<
   ],
 };
 
-describe("22 Tabellen, Spalte fuer Spalte", () => {
-  it("es sind genau 22 und keine mehr", () => {
+describe("24 Tabellen, Spalte fuer Spalte", () => {
+  it("es sind genau 24 und keine mehr", () => {
     const namen = (sqlite.prepare(
       `select name from sqlite_master where type='table'
          and name not like 'sqlite_%' and name not like '__drizzle%' and name != 'audit_outbox' order by name`,
@@ -385,6 +402,8 @@ const INDIZES: Record<string, string[]> = {
   checks: ["idx_checks_fahrzeug_completed"],   // neu, S3 — checks hatte KEINEN Index
   lagerort_verfall: ["idx_lagerort_verfall_ort_artikel"],
   fach_verfall: ["idx_fach_verfall_position"],   // 0028, IDA-412
+  fachplaene: ["idx_fachplaene_name"],   // 0031, IDA-441
+  faecher: ["idx_faecher_name_je_plan"],   // 0031, IDA-441
   bz_geraete: ["bz_geraete_barcode_unique", "idx_bz_geraete_lagerort"],
   bz_kontrollen: ["idx_bz_kontrollen_geraet_ts"],
   o2_flaschen: ["idx_o2_flaschen_lagerort"],
@@ -497,9 +516,9 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
     entries: { idx: number; when: number; tag: string }[];
   };
 
-  it("fuehrt einunddreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
+  it("fuehrt zweiunddreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
     expect(journal.entries.map((e) => e.idx))
-      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
+      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]);
   });
 
   it("`when` ist STRENG monoton", () => {
@@ -551,6 +570,7 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
         "0028_fach_verfall",
         "0029_fach_verfall_audit_gebuendelt",
         "0030_bz_fach",
+        "0031_fachplaene",
       ]);
   });
 

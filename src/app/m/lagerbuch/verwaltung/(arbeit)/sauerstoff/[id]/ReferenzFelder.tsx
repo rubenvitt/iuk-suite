@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { Input, InputNumber } from "antd";
+import { AutoComplete, Input, InputNumber } from "antd";
 import { flascheSpeichern } from "../../../../_actions/sauerstoff";
 import {
   wechselGrenzeBar,
@@ -28,6 +28,8 @@ type ReferenzWerte = {
    * eine Datenaenderung, die niemand ausgeloest hat und die kein Tor sieht.
    */
   wechselAbProzent: number;
+  /** IDA-441: das Fach auf der Einheit; `null` bei Altdaten oder im Lager. */
+  fachLabel: string | null;
 };
 
 /**
@@ -44,8 +46,11 @@ type ReferenzWerte = {
  */
 export function ReferenzFelder({
   zusatz,
+  faecher = null,
   ...start
 }: ReferenzWerte & {
+  /** IDA-441: die Fächer der Einheit (Vorschläge); `null`, wenn die Flasche nicht auf einer Einheit steht. */
+  faecher?: string[] | null;
   /** Unter der Liste: Status und Löschen (IDA-239, vorher im Seitenkopf). */
   zusatz?: ReactNode;
 }) {
@@ -77,6 +82,8 @@ export function ReferenzFelder({
           // Siehe den Hinweis am Typ: fehlt diese Zeile, faellt der Grenzwert bei
           // JEDEM Speichern still auf die Vorgabe zurueck.
           wechselAbProzent: entwurf.wechselAbProzent,
+          // IDA-441: auf einer Einheit Pflicht, also immer gesendet; sonst setzt der Server `null`.
+          fachLabel: faecher !== null ? (entwurf.fachLabel ?? "").trim() : undefined,
         });
         if (!ergebnis.ok) {
           // Der Satz aus der Action, nicht die Modulkonstante: nur er
@@ -117,9 +124,21 @@ export function ReferenzFelder({
         { name: "Größe", wert: start.groesseLiter === null ? "–" : `${start.groesseLiter} l` },
         { name: "Nennfülldruck", wert: `${start.nennfuelldruckBar} bar` },
         { name: "Wechselhinweis ab", wert: `${start.wechselAbProzent} %` },
+        ...(faecher !== null ? [{ name: "Fach", wert: start.fachLabel ?? "– (bitte eintragen)" }] : []),
       ]}
       eingaben={(
         <>
+          {faecher !== null ? (
+            <StammdatenEingabe label="Fach">
+              <AutoComplete
+                aria-label="Fach"
+                value={entwurf.fachLabel ?? ""}
+                options={faecher.map((f) => ({ value: f }))}
+                onChange={(fachLabel: string) => aendern({ fachLabel })}
+                style={{ width: "100%" }}
+              />
+            </StammdatenEingabe>
+          ) : null}
           <StammdatenEingabe label="Name">
             <Input
               aria-label="Name"

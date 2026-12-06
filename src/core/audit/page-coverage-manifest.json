@@ -231,6 +231,10 @@
     "kind": "excluded",
     "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
   },
+  "src/app/m/lagerbuch/verwaltung/(arbeit)/fachplaene/[id]/page.tsx#notFound:!plan:1": {
+    "kind": "excluded",
+    "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
+  },
   "src/app/m/lagerbuch/verwaltung/(arbeit)/vorlagen/[id]/page.tsx#notFound:!detail:1": {
     "kind": "excluded",
     "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
@@ -260,6 +264,10 @@
     "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
   },
   "src/app/m/lagerbuch/verwaltung/(arbeit)/vorlagen/[id]/layout.tsx#notFound:!detailVorhanden(getDb(), \"vorlage\", id):1": {
+    "kind": "excluded",
+    "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
+  },
+  "src/app/m/lagerbuch/verwaltung/(arbeit)/fachplaene/[id]/layout.tsx#notFound:!detailVorhanden(getDb(), \"fachplan\", id):1": {
     "kind": "excluded",
     "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
   },

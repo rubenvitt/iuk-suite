@@ -137,6 +137,9 @@ export const LAGERBUCH_NAV: SuiteNavItem[] = [
    * es bereits an „Verknüpfte Einheiten" und „Einheit wählen". */
   { key: "fahrzeuge", title: "Fahrzeuge & Taschen", href: "/verwaltung/fahrzeuge", ikon: "fahrzeuge", abschnitt: "Einheiten & Geräte", stichworte: ["Einheit", "Beladung", "Plombe"] },
   { key: "vorlagen", title: "Vorlagen", href: "/verwaltung/vorlagen", ikon: "vorlagen", abschnitt: "Einheiten & Geräte", stichworte: ["Soll", "Beladeliste"] },
+  /* IDA-441: wo welches Fach am Fahrzeug liegt — der Laufweg des Checks. Direkt unter den
+   * Vorlagen: die sagen, WAS in ein Fach gehört, der Fachplan, WO es liegt. */
+  { key: "fachplaene", title: "Fachpläne", href: "/verwaltung/fachplaene", ikon: "fachplaene", abschnitt: "Einheiten & Geräte", stichworte: ["Fach", "Lage", "Laufweg", "Seite"] },
   { key: "geraete", title: "Geräte", href: "/verwaltung/geraete", ikon: "geraete", abschnitt: "Einheiten & Geräte", stichworte: ["MTK", "Medizingerät", "Medizinprodukt"] },
   { key: "sauerstoff", title: "Sauerstoff", href: "/verwaltung/sauerstoff", ikon: "sauerstoff", abschnitt: "Einheiten & Geräte", stichworte: ["O2", "Flasche", "Fülldruck"] },
 

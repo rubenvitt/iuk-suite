@@ -27,7 +27,7 @@
  * den H11 gerade verbietet.
  */
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { bzGeraete, bzKontrollen, lagerorte, sollPositionen } from "../../_db/schema";
+import { bzGeraete, bzKontrollen, lagerorte } from "../../_db/schema";
 import { istEntnahmebox, type Einheitenart, type StandortAngabe } from "../konstanten";
 import { quelleAufloeser } from "../../_db/quelle";
 import { akkuLebensdauer, bzBeachtung, bzFaelligkeit, fristKontrolle,
@@ -35,6 +35,8 @@ import { akkuLebensdauer, bzBeachtung, bzFaelligkeit, fristKontrolle,
 import { BZ_LOGBUCH_GRENZE } from "../grenzen";
 import type { DB } from "../../_db/client";
 import type { Leser } from "./bestand";
+import { laufwegFolgeMitPlan } from "../domain/laufweg";
+import { fachLabelsJeEinheit, lagenFuerEinheit } from "./fachplaene";
 
 /** Die sieben Schluessel aus `refSnapshot`, alle optional — ein Altsnapshot kann
  *  weniger tragen, und ein fehlender Schluessel ist kein Fehler. */
@@ -98,22 +100,18 @@ function toZeile(
 export type LagerortOption = {
   id: string; name: string; typ: "lager" | "fahrzeug";
   kennung: string | null; einheitenart: Einheitenart | null;
+  /** IDA-441: die Fächer der Einheit im Laufweg, als Vorschläge fürs Fach; im Lager leer. */
+  faecher?: string[];
 };
 
 /** Aktive Lagerorte als Auswahl fuer Geraete-Formulare. */
 /**
- * IDA-433 — die Fächer jeder Einheit, als Vorschläge für das Fach eines BZ-Geräts. Es sind die
- * Labels ihrer Soll-Bestückung (ohne Grabsteine), sortiert; eine Einheit ohne Soll fehlt.
+ * IDA-433 — die Fächer jeder Einheit, als Vorschläge für das Fach eines BZ-Geräts. Seit IDA-441 die
+ * Fächer ihres Fachplans im Laufweg, dahinter die übrigen Labels ihrer Soll-Bestückung (ohne
+ * Grabsteine); eine Einheit ohne beides fehlt (`fachLabelsJeEinheit`).
  */
 export function faecherJeEinheit(db: Leser): Record<string, string[]> {
-  const aus: Record<string, Set<string>> = {};
-  for (const s of db.select({ fahrzeugId: sollPositionen.fahrzeugId, fach: sollPositionen.fachLabel,
-    entfernt: sollPositionen.entfernt }).from(sollPositionen).all()) {
-    if (s.entfernt) continue;
-    (aus[s.fahrzeugId] ??= new Set()).add(s.fach);
-  }
-  return Object.fromEntries(Object.entries(aus)
-    .map(([id, f]) => [id, [...f].sort((a, b) => a.localeCompare(b, "de"))]));
+  return Object.fromEntries(fachLabelsJeEinheit(db));
 }
 
 /**
@@ -133,11 +131,12 @@ export function faecherJeEinheit(db: Leser): Record<string, string[]> {
  * den die vierte Datei vergisst.
  */
 export function lagerortOptionen(db: Leser): LagerortOption[] {
+  const faecher = fachLabelsJeEinheit(db);
   return db.select().from(lagerorte).where(eq(lagerorte.aktiv, true)).all()
     .filter((l) => !istEntnahmebox(l.id))
     .map((l) => ({
       id: l.id, name: l.name, typ: l.typ,
-      kennung: l.kennung, einheitenart: l.einheitenart,
+      kennung: l.kennung, einheitenart: l.einheitenart, faecher: faecher.get(l.id) ?? [],
     }))
     .sort((a, b) => a.typ.localeCompare(b.typ) || a.name.localeCompare(b.name));
 }
@@ -366,9 +365,11 @@ export function bzAkkuKennzahlGesamt(db: Leser): BzAkkuKennzahl {
 export type BzImCheck = { id: string; name: string; fachLabel: string | null };
 
 export function bzGeraeteFuerCheck(db: Leser, lagerortId: string): BzImCheck[] {
+  const laufweg = laufwegFolgeMitPlan(lagenFuerEinheit(db, lagerortId));
   return db.select({ id: bzGeraete.id, name: bzGeraete.name, fachLabel: bzGeraete.fachLabel, aktiv: bzGeraete.aktiv })
     .from(bzGeraete).where(eq(bzGeraete.lagerortId, lagerortId)).all()
     .filter((g) => g.aktiv)
     .map((g) => ({ id: g.id, name: g.name, fachLabel: g.fachLabel?.trim() || null }))
-    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+    // IDA-441: im Laufweg; der Check stellt sie ohnehin in ihr Fach.
+    .sort((a, b) => laufweg(a.fachLabel, b.fachLabel) || a.name.localeCompare(b.name, "de"));
 }

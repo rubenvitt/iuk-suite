@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { aktiverEintrag } from "@/core/shell/SuiteNav";
 import { LAGERBUCH_NAV } from "./nav";
 
-describe("LAGERBUCH_NAV: die dreiundzwanzig Ziele", () => {
-  it("führt genau die 23 Einträge in Abschnitten, in dieser Reihenfolge", () => {
+describe("LAGERBUCH_NAV: die vierundzwanzig Ziele", () => {
+  it("führt genau die 24 Einträge in Abschnitten, in dieser Reihenfolge", () => {
     // Die Stichworte stehen im eigenen Fall unten — hier geht es um das, was SICHTBAR ist.
     expect(LAGERBUCH_NAV.map((e) => {
       const sichtbar = { ...e };
@@ -35,6 +35,8 @@ describe("LAGERBUCH_NAV: die dreiundzwanzig Ziele", () => {
       { key: "entnahmebox", title: "Entnahmebox", href: "/verwaltung/entnahmebox", ikon: "entnahmebox", abschnitt: "Bestand" },
       { key: "fahrzeuge", title: "Fahrzeuge & Taschen", href: "/verwaltung/fahrzeuge", ikon: "fahrzeuge", abschnitt: "Einheiten & Geräte" },
       { key: "vorlagen", title: "Vorlagen", href: "/verwaltung/vorlagen", ikon: "vorlagen", abschnitt: "Einheiten & Geräte" },
+      // IDA-441: wo welches Fach liegt, direkt unter dem, was hineingehört.
+      { key: "fachplaene", title: "Fachpläne", href: "/verwaltung/fachplaene", ikon: "fachplaene", abschnitt: "Einheiten & Geräte" },
       { key: "geraete", title: "Geräte", href: "/verwaltung/geraete", ikon: "geraete", abschnitt: "Einheiten & Geräte" },
       { key: "sauerstoff", title: "Sauerstoff", href: "/verwaltung/sauerstoff", ikon: "sauerstoff", abschnitt: "Einheiten & Geräte" },
       // IDA-298: die gemeldeten Mängel, vor den Checks — sie sind das, was jemand jetzt tun muss.
@@ -88,8 +90,8 @@ describe("LAGERBUCH_NAV: die dreiundzwanzig Ziele", () => {
   });
 
   it("hat eindeutige Schluessel und eindeutige Ziele", () => {
-    expect(new Set(LAGERBUCH_NAV.map((e) => e.key)).size).toBe(23);
-    expect(new Set(LAGERBUCH_NAV.map((e) => e.href)).size).toBe(23);
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.key)).size).toBe(24);
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.href)).size).toBe(24);
   });
 
   it("fuehrt weder kein-zugriff noch identitaeten", () => {
@@ -160,6 +162,7 @@ describe("aktiverEintrag gegen LAGERBUCH_NAV", () => {
     ["/verwaltung/fahrzeuge/42", "fahrzeuge"],
     ["/verwaltung/sauerstoff/7", "sauerstoff"],
     ["/verwaltung/vorlagen/3", "vorlagen"],
+    ["/verwaltung/fachplaene/3", "fachplaene"],
     ["/verwaltung/bz/scan", "bz"],
     ["/verwaltung/bz/17", "bz"],
   ])("%s markiert den Elterneintrag %s als Abschnitt (IDA-392)", (pfad, schluessel) => {

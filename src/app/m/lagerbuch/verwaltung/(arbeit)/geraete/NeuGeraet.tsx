@@ -9,6 +9,7 @@ import { standortMeta } from "../../../_lib/konstanten";
 import type { LagerortOption as Lagerort } from "../../../_lib/lesepfade/bz";
 import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
+import { FachFeld } from "../../../_ui/FachFeld";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { WAEHLER_IM_BILD } from "@/core/theme/waehlerImBild";
 
@@ -22,6 +23,7 @@ type Werte = {
   beschreibung?: string;
   ablaufdatum?: Dayjs | null;
   selbsttest?: boolean;
+  fachLabel?: string;
 };
 
 const FORM_FELDER = new Set<keyof Werte>([
@@ -33,6 +35,7 @@ const FORM_FELDER = new Set<keyof Werte>([
   "mtkFaellig",
   "beschreibung",
   "ablaufdatum",
+  "fachLabel",
 ]);
 
 function istFormFeld(name: string): name is keyof Werte {
@@ -87,6 +90,7 @@ export function NeuGeraet({
   );
   const router = useRouter();
   const typ = Form.useWatch("typ", form) ?? "medizin";
+  const lagerortId = Form.useWatch("lagerortId", form);
 
   function oeffnen(): void {
     setFehler(null);
@@ -116,6 +120,8 @@ export function NeuGeraet({
           lagerortId: werte.lagerortId,
           anmerkung: werte.anmerkung?.trim() || undefined,
           selbsttest: werte.selbsttest === true,
+          // IDA-441: Pflicht auf einer Einheit; im Lager gibt es das Feld nicht.
+          fachLabel: werte.fachLabel?.trim() || undefined,
         };
         const payload = werte.typ === "medizin"
           ? { ...gemeinsam, mtkFaellig: tag(werte.mtkFaellig) }
@@ -220,6 +226,7 @@ export function NeuGeraet({
               virtual={false}
             />
           </Form.Item>
+          <FachFeld lagerorte={lagerorte} lagerortId={lagerortId} />
           {typ === "medizin" ? (
             <Form.Item name="mtkFaellig" label="Nächste MTK (optional)">
               <DatePicker

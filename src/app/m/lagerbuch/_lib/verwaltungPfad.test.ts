@@ -17,7 +17,7 @@ import {
 const wieDerBrowser = (pfad: string) => new URL(pfad, "https://lagerbuch.example.org");
 
 const FLAECHEN: readonly Detailflaeche[] = [
-  "fahrzeuge", "geraete", "bz", "checks", "vorlagen", "sauerstoff", "inventur/verlauf",
+  "fahrzeuge", "geraete", "bz", "checks", "vorlagen", "fachplaene", "sauerstoff", "inventur/verlauf",
 ];
 
 /** Ids, die ein von Hand bearbeiteter oder importierter Bestand tragen KOENNTE. */

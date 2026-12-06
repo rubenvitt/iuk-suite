@@ -45,6 +45,13 @@ const GeraetSchema = z.object({
    * einen gesetzten Schalter nicht still zurücknehmen.
    */
   selbsttest: z.boolean().optional(),
+  /*
+   * IDA-441: das Fach auf der Einheit. PFLICHT, sobald das Gerät auf einem Fahrzeug oder in einer
+   * Tasche steht — für neue Geräte immer, für bearbeitete, wenn das Formular das Feld schickt. Ein
+   * Formular oder Entwurf von vorher kennt es nicht; dann bleibt das Fach, wie es ist (Altdaten
+   * ohne Fach bleiben erlaubt, die Verwaltung warnt). Im Handlager gibt es keine Fächer: dort `null`.
+   */
+  fachLabel: z.string().trim().max(80, "Höchstens 80 Zeichen").optional(),
 });
 
 const AktivSchema = z.object({
@@ -55,7 +62,11 @@ const AktivSchema = z.object({
 const UmsetzenSchema = z.object({
   geraetId: z.string().min(1),
   lagerortId: z.string().min(1, "Standort wählen"),
+  /** IDA-441: das Fach am neuen Ort; ohne Angabe ist es dort unbekannt (`null`, Warnung). */
+  fachLabel: z.string().trim().max(80).optional(),
 });
+
+const FACH_FEHLER = "Fach angeben — wo liegt das Gerät auf der Einheit?";
 
 type FehlerErgebnis = Extract<ActionErgebnis, { ok: false }>;
 
@@ -119,13 +130,23 @@ export async function geraetSpeichern(
        */
       if (istEntnahmebox(v.lagerortId)) return festerFehler(LAGERORT_FEHLER);
 
-      const lagerort = db.select({ id: lagerorte.id }).from(lagerorte)
+      const lagerort = db.select({ id: lagerorte.id, typ: lagerorte.typ }).from(lagerorte)
         .where(and(
           eq(lagerorte.id, v.lagerortId),
           eq(lagerorte.aktiv, true),
         ))
         .get();
       if (!lagerort) return festerFehler(LAGERORT_FEHLER);
+
+      // IDA-441 — das Fach. Regel am Schema.
+      const aufEinheit = lagerort.typ === "fahrzeug";
+      const fachGeschickt = v.fachLabel !== undefined;
+      if (aufEinheit && (!v.id || fachGeschickt) && !v.fachLabel) {
+        return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { fachLabel: FACH_FEHLER } };
+      }
+      const fach = !aufEinheit
+        ? { fachLabel: null }
+        : fachGeschickt ? { fachLabel: v.fachLabel || null } : {};
 
       if (barcode) {
         pruefeBarcodeFrei(
@@ -146,6 +167,7 @@ export async function geraetSpeichern(
         beschreibung: istMedizin ? null : orNull(v.beschreibung),
         ablaufdatum: istMedizin ? null : orNull(v.ablaufdatum),
         ...(v.selbsttest !== undefined ? { selbsttest: v.selbsttest } : {}),
+        ...fach,
       };
 
       if (v.id) {
@@ -188,10 +210,12 @@ export async function geraetUmsetzen(
 
     const geparst = UmsetzenSchema.safeParse(eingabe);
     if (!geparst.success) return validierungsFehler(geparst.error);
-    const { geraetId, lagerortId } = geparst.data;
+    const { geraetId, lagerortId, fachLabel } = geparst.data;
 
     try {
-      const geraet = db.select({ id: geraete.id, lagerortId: geraete.lagerortId, aktiv: geraete.aktiv })
+      const geraet = db.select({
+        id: geraete.id, lagerortId: geraete.lagerortId, aktiv: geraete.aktiv, fachLabel: geraete.fachLabel,
+      })
         .from(geraete)
         .where(eq(geraete.id, geraetId))
         .get();
@@ -208,7 +232,11 @@ export async function geraetUmsetzen(
         .where(eq(lagerorte.id, geraet.lagerortId))
         .get();
 
-      db.update(geraete).set({ lagerortId }).where(eq(geraete.id, geraetId)).run();
+      // IDA-441: ein anderer Ort hat andere Fächer — ohne Angabe ist das Fach dort unbekannt.
+      const neuesFach = ziel.typ !== "fahrzeug"
+        ? null
+        : fachLabel ? fachLabel : lagerortId === geraet.lagerortId ? geraet.fachLabel : null;
+      db.update(geraete).set({ lagerortId, fachLabel: neuesFach }).where(eq(geraete.id, geraetId)).run();
 
       revalidate(geraetId);
       revalidatePath(LISTENPFAD, "layout");

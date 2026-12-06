@@ -196,11 +196,11 @@ describe("checklisteFuerFahrzeug", () => {
     expect(blatt.flaschen).toEqual([
       {
         id: "o2-gemessen", name: "Flasche A", nennfuelldruckBar: 200,
-        letzterDruck: 180, wechselAbBar: 50,
+        letzterDruck: 180, wechselAbBar: 50, fach: null,
       },
       {
         id: "o2-nie", name: "Flasche B", nennfuelldruckBar: 300,
-        letzterDruck: null, wechselAbBar: 75,
+        letzterDruck: null, wechselAbBar: 75, fach: null,
       },
     ]);
   });

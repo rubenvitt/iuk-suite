@@ -105,6 +105,7 @@ describe("flascheSpeichern", () => {
       name: "  O2 klein  ",
       lagerortId: AKTIVER_ORT_ID,
       groesseLiter: 2,
+      fachLabel: " O2 links ",
     }, t.db);
 
     expect(erg).toMatchObject({ ok: true });
@@ -118,6 +119,7 @@ describe("flascheSpeichern", () => {
         nennfuelldruckBar: 200,
         aktiv: true,
         createdAt: JETZT,
+        fachLabel: "O2 links",
       });
     expect(revalidiert).toEqual([LISTENPFAD]);
   });
@@ -437,5 +439,31 @@ describe("flascheUmsetzen", () => {
     }
     expect(flasche()?.lagerortId).toBe(AKTIVER_ORT_ID);
     expect(revalidiert).toEqual([]);
+  });
+});
+
+describe("IDA-441 — das Fach einer Flasche auf ihrer Einheit", () => {
+  it("verlangt ein Fach für eine neue Flasche auf einer Einheit", async () => {
+    const erg = await flascheSpeichern({ name: "O2", lagerortId: AKTIVER_ORT_ID }, t.db);
+    expect(erg).toMatchObject({ ok: false, feldFehler: { fachLabel: expect.stringMatching(/Fach angeben/) } });
+    expect(t.db.select().from(o2Flaschen).all()).toEqual([]);
+  });
+
+  it("lässt beim Bearbeiten ohne Feld das Fach stehen, verlangt es aber, wenn das Feld leer kommt", async () => {
+    flascheVorbelegen();
+    t.db.update(o2Flaschen).set({ fachLabel: "O2 links" }).run();
+    expect(await flascheSpeichern({ id: FLASCHE_ID, name: "O2 neu", lagerortId: AKTIVER_ORT_ID }, t.db))
+      .toMatchObject({ ok: true });
+    expect(flasche()?.fachLabel).toBe("O2 links");
+    expect(await flascheSpeichern({ id: FLASCHE_ID, name: "O2 neu", lagerortId: AKTIVER_ORT_ID, fachLabel: "" }, t.db))
+      .toMatchObject({ ok: false, feldFehler: { fachLabel: expect.any(String) } });
+  });
+
+  it("Umsetzen ins Lager nimmt das Fach weg", async () => {
+    t.db.insert(lagerorte).values({ id: "ort-lager-2", name: "Lager", typ: "lager", aktiv: true }).run();
+    flascheVorbelegen();
+    t.db.update(o2Flaschen).set({ fachLabel: "O2 links" }).run();
+    await flascheUmsetzen({ flascheId: FLASCHE_ID, lagerortId: "ort-lager-2" }, t.db);
+    expect(flasche()?.fachLabel).toBeNull();
   });
 });

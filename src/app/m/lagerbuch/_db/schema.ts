@@ -106,6 +106,12 @@ export const lagerorte = sqliteTable(
      * allein durch den Abgleich (`_lib/stammAbgleich.ts`) und das Anlegen aus dem Stamm.
      */
     stammId: text("stamm_id"),
+    /**
+     * IDA-441 — der Fachplan dieser Einheit: welche Fächer sie hat und wo sie liegen (Seite,
+     * Reihenfolge). `null` heißt „keiner zugewiesen“; der Check läuft dann wie bisher nach dem
+     * Namen des Fachs. Nur bei `typ = "fahrzeug"` (Fahrzeug oder Tasche).
+     */
+    fachplanId: text("fachplan_id").references((): AnySQLiteColumn => fachplaene.id),
   },
   (t) => [
     index("idx_lagerorte_parent").on(t.parentId),
@@ -131,6 +137,46 @@ export const lagerorte = sqliteTable(
       .on(t.parentId, sql`lower(trim(${t.name}))`)
       .where(sql`${t.parentId} is not null`),
   ],
+);
+
+/**
+ * IDA-441 — EIN FACHPLAN JE FAHRZEUGTYP („RTW“): die Fächer mit ihrer Lage. Die Einheiten zeigen
+ * per `lagerorte.fachplan_id` darauf; gepflegt wird der Plan einmal, nicht je Fahrzeug. Bewusst
+ * NICHT an den Bestückungsvorlagen (`fahrzeug_templates`): eine Vorlage sagt, WAS auf ein Fahrzeug
+ * gehört, der Fachplan, WO es liegt — und zwei Vorlagen können sich einen Plan teilen.
+ */
+export const fachplaene = sqliteTable(
+  "fachplaene",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [uniqueIndex("idx_fachplaene_name").on(sql`lower(trim(${t.name}))`)],
+);
+
+/**
+ * IDA-441 — EIN FACH MIT LAGE. Die Lagekarte und der Laufweg entstehen nur aus `seite` und
+ * `reihenfolge` (`_lib/domain/laufweg.ts`); gezeichnet wird nichts.
+ *
+ * ⚠️ `name` IST DER SCHLÜSSEL, ÜBER DEN ALLES ANDERE AUF DAS FACH ZEIGT: `fach_label` an
+ * Soll-Positionen, Vorlagen-Positionen, Plomben, BZ-Geräten, Geräten und Flaschen. So steht das
+ * Fach auch in jedem gespeicherten Check-Ergebnis, und deshalb gibt es keine zweite Wahrheit in
+ * Form einer ID-Spalte daneben. Umbenennen zieht die Labels nach (`_actions/fachplaene.ts`).
+ *
+ * `reihenfolge` zählt je Seite ab 1: links und rechts von vorn, am Heck von links, innen und
+ * tragbar in der Reihenfolge, in der man sie abarbeitet.
+ */
+export const faecher = sqliteTable(
+  "faecher",
+  {
+    id: text("id").primaryKey(),
+    fachplanId: text("fachplan_id").notNull().references(() => fachplaene.id),
+    name: text("name").notNull(),
+    seite: text("seite", { enum: ["links", "heck", "rechts", "innen", "tragbar"] }).notNull(),
+    reihenfolge: integer("reihenfolge").notNull(),
+  },
+  (t) => [uniqueIndex("idx_faecher_name_je_plan").on(t.fachplanId, sql`lower(trim(${t.name}))`)],
 );
 
 export const fahrzeugTemplates = sqliteTable("fahrzeug_templates", {
@@ -261,6 +307,9 @@ export const geraete = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
     // IDA-411: der Fahrzeug-Check fragt bei diesem Gerät „Selbsttest bestanden?“ (C3, AED).
     selbsttest: integer("selbsttest", { mode: "boolean" }).notNull().default(false),
+    /** IDA-441: das Fach auf der Einheit — Label wie `soll_positionen.fach_label`. Pflicht für neue
+     *  und bearbeitete Geräte; `null` nur bei Altdaten, die Verwaltung warnt dann. */
+    fachLabel: text("fach_label"),
   },
   (t) => [index("idx_geraete_lagerort").on(t.lagerortId)],
 );
@@ -541,6 +590,8 @@ export const o2Flaschen = sqliteTable(
     wechselAbProzent: integer("wechsel_ab_prozent").notNull().default(25),
     aktiv: integer("aktiv", { mode: "boolean" }).notNull().default(true),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+    /** IDA-441: das Fach auf der Einheit („O2 links“), Regel wie `geraete.fach_label`. */
+    fachLabel: text("fach_label"),
   },
   (t) => [index("idx_o2_flaschen_lagerort").on(t.lagerortId)],
 );

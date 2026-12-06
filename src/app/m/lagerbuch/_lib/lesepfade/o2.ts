@@ -47,6 +47,8 @@ import { quelleAufloeser } from "../../_db/quelle";
 import { o2Status, type O2Status } from "../domain/o2";
 import type { DB } from "../../_db/client";
 import type { Leser } from "./bestand";
+import { laufwegFolgeMitPlan } from "../domain/laufweg";
+import { fachLabelsJeEinheit, lagenFuerEinheit } from "./fachplaene";
 
 /**
  * DRK-309: Standorte samt Art — siehe `standortZeile`. Der Rueckfall traegt
@@ -208,6 +210,8 @@ export type O2FlascheCheckZeile = {
    *  Import aus einem Servermodul kaeme in der Client-Insel eine Referenz statt
    *  der Zahl an (Falle 6). */
   wechselAbProzent: number;
+  /** IDA-441: das Fach auf der Einheit; `null` nur bei Altdaten. */
+  fachLabel: string | null;
 };
 
 /** Aktive Flaschen an einem Standort — fuer den Fahrzeug-Check und die
@@ -215,6 +219,7 @@ export type O2FlascheCheckZeile = {
  *  im Zaehlschritt ist dagegen der NENNFUELLDRUCK (§5.15, Punkt 6). */
 export function o2FlaschenFuerLagerort(db: Leser, lagerortId: string): O2FlascheCheckZeile[] {
   const letzte = letzteJeFlasche(db);
+  const laufweg = laufwegFolgeMitPlan(lagenFuerEinheit(db, lagerortId));
   return db.select().from(o2Flaschen)
     .where(eq(o2Flaschen.lagerortId, lagerortId)).all()
     .filter((f) => f.aktiv)
@@ -222,8 +227,10 @@ export function o2FlaschenFuerLagerort(db: Leser, lagerortId: string): O2Flasche
       id: f.id, name: f.name, nennfuelldruckBar: f.nennfuelldruckBar,
       wechselAbProzent: f.wechselAbProzent,
       letzterDruck: letzte.get(f.id)?.druckBar ?? null,
+      fachLabel: f.fachLabel,
     }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    // IDA-441: im Laufweg; im Fach und ohne Fachplan nach Namen.
+    .sort((a, b) => laufweg(a.fachLabel, b.fachLabel) || a.name.localeCompare(b.name));
 }
 
 /**
@@ -234,7 +241,10 @@ export function o2FlaschenFuerLagerort(db: Leser, lagerortId: string): O2Flasche
 export function lagerorteFuerFlaschen(db: Leser): {
   id: string; name: string; typ: "lager" | "fahrzeug";
   kennung: string | null; einheitenart: Einheitenart | null;
+  /** IDA-441: die Fächer der Einheit im Laufweg; im Lager leer. */
+  faecher?: string[];
 }[] {
+  const faecher = fachLabelsJeEinheit(db);
   return db.select().from(lagerorte).where(eq(lagerorte.aktiv, true)).all()
     // DRK-314 — dieselbe Ausnahme und dieselbe Begruendung wie bei
     // `lagerortOptionen` (`lesepfade/bz.ts`): die Entnahmebox ist ein
@@ -243,7 +253,7 @@ export function lagerorteFuerFlaschen(db: Leser): {
     .filter((l) => !istEntnahmebox(l.id))
     .map((l) => ({
       id: l.id, name: l.name, typ: l.typ,
-      kennung: l.kennung, einheitenart: l.einheitenart,
+      kennung: l.kennung, einheitenart: l.einheitenart, faecher: faecher.get(l.id) ?? [],
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

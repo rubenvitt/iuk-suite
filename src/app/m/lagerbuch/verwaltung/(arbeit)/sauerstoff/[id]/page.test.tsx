@@ -264,6 +264,9 @@ describe("Flaschenblatt als Server Component", () => {
       groesseLiter: null,
       nennfuelldruckBar: 200,
       wechselAbProzent: 25,
+      // IDA-441: Altdaten ohne Fach; die Flasche steht auf einer Einheit ohne Fächer.
+      fachLabel: null,
+      faecher: [],
     });
     // IDA-239 — Status und Löschen stehen bei den Stammdaten, nicht im Kopf.
     expect((kopf.props as { aktionen?: ReactNode }).aktionen).toBeUndefined();
@@ -369,6 +372,7 @@ describe("ReferenzFelder", () => {
         groesseLiter={groesseLiter}
         nennfuelldruckBar={200}
         wechselAbProzent={25}
+        fachLabel={null}
       />,
     );
   }

@@ -196,11 +196,11 @@ describe("lagerorteFuerFlaschen", () => {
      */
     expect(lagerorteFuerFlaschen(t.db)).toEqual([
       { id: "handlager", name: "Handlager", typ: "lager",
-        kennung: null, einheitenart: null },
+        kennung: null, einheitenart: null, faecher: [] },
       { id: "rtw-1", name: "RTW 1", typ: "fahrzeug",
-        kennung: "MS-1", einheitenart: "fahrzeug" },
+        kennung: "MS-1", einheitenart: "fahrzeug", faecher: [] },
       { id: "tasche-1", name: "Sanitätstasche 1", typ: "fahrzeug",
-        kennung: null, einheitenart: "tasche" },
+        kennung: null, einheitenart: "tasche", faecher: [] },
     ]);
   });
 });

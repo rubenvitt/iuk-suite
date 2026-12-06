@@ -75,12 +75,18 @@ export type CheckPos = {
   handlagerBestand: number;
 };
 /** IDA-411: `selbsttest` = der Check fragt „Selbsttest bestanden?" (C3, AED). */
-export type CheckGeraet = { id: string; typ: "medizin" | "objekt"; name: string; selbsttest?: boolean };
+export type CheckGeraet = {
+  id: string; typ: "medizin" | "objekt"; name: string; selbsttest?: boolean;
+  /** IDA-441: das Fach auf der Einheit; die Liste kommt schon im Laufweg sortiert. */
+  fachLabel?: string | null;
+};
 /** IDA-433: ein BZ-Gerät der Einheit; `fachLabel` `null` = kein Fach gepflegt. */
 export type CheckBz = { id: string; name: string; fachLabel: string | null };
 export type CheckFlasche = {
   id: string;
   name: string;
+  /** IDA-441: das Fach auf der Einheit („O2 links“); die Liste kommt im Laufweg sortiert. */
+  fachLabel?: string | null;
   nennfuelldruckBar: number;
   /**
    * % vom Nennfuelldruck, ab dem der Wechselhinweis erscheint (DRK-308).
@@ -193,6 +199,7 @@ export function CheckFlow({
   flaschen,
   verfall,
   verfallFach = {},
+  faecherFolge = [],
   warn,
   andereEinheitErreichbar,
   kontoZugang,
@@ -234,6 +241,12 @@ export function CheckFlow({
    * das Datum des Artikels an dieser Einheit (`verfall`).
    */
   verfallFach?: Record<string, string>;
+  /**
+   * IDA-441 — DIE FÄCHER DER EINHEIT IM LAUFWEG, mit ihrer Lage („links, 3. Fach“) oder `null`.
+   * Der Server rechnet die Folge aus dem Fachplan (`_lib/domain/laufweg.ts`); die Insel ordnet
+   * nur danach. Ein Fach, das hier fehlt, kommt dahinter — so verliert kein Fach seinen Platz.
+   */
+  faecherFolge?: { fach: string; lage: string | null }[];
   warn: VerfallSchwellen;
   /**
    * DIE HERKUNFT DES ZUGANGS — DRK-305: `true` heisst „angemeldetes Konto, kein
@@ -415,6 +428,10 @@ export function CheckFlow({
    */
   const bzImCheck = art === "voll" ? bz : bz.filter((b) => gezogenIds.has(bzSchluessel(b.id)));
   const bzFach = (b: CheckBz) => b.fachLabel ?? BZ_OHNE_FACH;
+  /** IDA-441: das Fach, in dem eine Plombe im Kurzcheck als erste Zeile steht. */
+  const plombeFach = (p: CheckPlombe) => p.fachLabel ?? BZ_OHNE_FACH;
+  /** Der Schlüssel einer Plombe in der Sprungreihe des Zählschritts (`zaehlFelder`). */
+  const plombeSchluessel = (id: string) => `plombe:${id}`;
   const grundZu = (id: string, gleicherArtikel: boolean): string | null => {
     if (art === "voll") return null;
     const g = stichprobe?.[id];
@@ -427,7 +444,7 @@ export function CheckFlow({
   };
   const grundFuer = (p: CheckPos): string | null => grundZu(p.id, true);
 
-  const [phase, setPhase] = useState<Phase>(ablesen.length > 0 ? "plomben" : "zaehlen");
+  const [phase, setPhase] = useState<Phase>("zaehlen");
   const [ist, setIst] = useState<Record<string, number>>({});
   const [nachfuell, setNachfuell] = useState<Record<string, number>>({});
   // IDA-247: was je Position in die Entnahmebox wandert.
@@ -511,12 +528,32 @@ export function CheckFlow({
   const weiterKnopf = useRef<HTMLButtonElement>(null);
   const kopf = useRef<HTMLDivElement>(null);
 
-  // IDA-433: ein Fach nur mit BZ-Geräten kommt hinter die Fächer der Bestückung, „Ohne Fach" zuletzt.
-  const faecher = [...new Set([
-    ...soll.map((p) => p.fachLabel),
-    ...bzImCheck.map(bzFach).filter((f) => f !== BZ_OHNE_FACH),
-    ...bzImCheck.map(bzFach).filter((f) => f === BZ_OHNE_FACH),
-  ])];
+  /*
+   * DIE FÄCHER DES ZÄHLSCHRITTS IM LAUFWEG — IDA-441. Die Folge kommt vom Server (`faecherFolge`);
+   * was dort fehlt, behält die Reihenfolge von vorher (Bestückung, dann BZ-Geräte, dann Plomben).
+   * „Ohne Fach" steht immer zuletzt. Im Kurzcheck bringt jede Plombe ihr Fach mit: sie wird dort als
+   * erste Zeile abgelesen.
+   */
+  const lageJeFach = new Map(faecherFolge.map((f) => [f.fach, f.lage]));
+  /** IDA-441: „G1 · links, 1. Fach" unter einem Gerät oder einer Flasche — wo man es findet. */
+  const fachAngabe = (fach: string | null | undefined) => fach ? (
+    <div className={s.zeileMeta} data-rolle="fach-angabe">
+      <span className={s.fach}>{fach}</span>
+      {lageJeFach.get(fach) && <span>{lageJeFach.get(fach)}</span>}
+    </div>
+  ) : null;
+  const rangImLaufweg = new Map(faecherFolge.map((f, i) => [f.fach, i]));
+  const faecher = (() => {
+    const roh = [...new Set([
+      ...soll.map((p) => p.fachLabel),
+      ...bzImCheck.map(bzFach),
+      ...ablesen.map(plombeFach),
+    ])];
+    const ohne = roh.filter((f) => f === BZ_OHNE_FACH);
+    const mit = roh.filter((f) => f !== BZ_OHNE_FACH);
+    const rang = (f: string) => rangImLaufweg.get(f) ?? faecherFolge.length + mit.indexOf(f);
+    return [...mit.sort((a, b) => rang(a) - rang(b)), ...ohne];
+  })();
 
   /*
    * DEFAULT = 0, NICHT MEHR SOLL — DRK-304.
@@ -596,9 +633,14 @@ export function CheckFlow({
 
   const hatArtikel = soll.length > 0;
   const bzOffen = bzImCheck.filter((b) => bzDa[b.id] === undefined).length;
+  /*
+   * IDA-441: IM KURZCHECK GIBT ES KEINEN PLOMBENSCHRITT MEHR. Jede Plombe steht als erste Zeile in
+   * ihrem Fach im Zählschritt; eine offene klappt das Fach darunter auf. Im Vollcheck bleibt
+   * „Verplomben“ am Ende — gesetzt wird erst, wenn nachgefüllt ist, und Nachfüllen ist (noch) ein
+   * eigener Schritt nach dem Zählen.
+   */
   const schrittFolge: Phase[] = [
-    ...(ablesen.length > 0 ? (["plomben"] as const) : []),
-    ...(hatArtikel || bzImCheck.length > 0 ? (["zaehlen"] as const) : []),
+    ...(hatArtikel || bzImCheck.length > 0 || ablesen.length > 0 ? (["zaehlen"] as const) : []),
     ...(hatArtikel ? (["nachfuellen"] as const) : []),
     ...(geraete.length > 0 ? (["geraete"] as const) : []),
     ...(flaschen.length > 0 ? (["sauerstoff"] as const) : []),
@@ -1159,84 +1201,6 @@ export function CheckFlow({
       </div>
     );
 
-    if (art === "kurz") {
-      const offen = ablesen.filter((p) => !plombeErfasst(p)).length;
-      return (
-        <>
-          <div className={s.schirmKopf} ref={kopf} data-rolle="check-einheit">{kopfEinheit} · Plomben</div>
-          <Schritte folge={schrittFolge} aktiv={aktivePhase} />
-          {letzterCheckZeile}
-          {zurueck}
-          <div className={`${s.karte} ${s.kartePad}`}>
-            <div className={s.zeileName}>Lies jede Plombe ab</div>
-          </div>
-          <div className={s.karte} data-rolle="plomben-liste">
-            {ablesen.map((p) => {
-              const eingabe = plombeEingabe(p.id);
-              const fehlt = !!plombeFehlt[p.id];
-              const bekannt = p.erwartet !== null;
-              const passt = bekannt && !fehlt && eingabe !== "" && !plombeOffen(p);
-              const neu = plombeNeu(p);
-              const anzahl = fachPositionen(p).length;
-              const fachSatz = p.fachLabel !== null && anzahl > 0
-                ? ` – die ${anzahl} ${anzahl === 1 ? "Position" : "Positionen"} aus „${p.fachLabel}“ zählst du gleich mit.`
-                : "";
-              return (
-                <div className={s.zeile} key={p.id} style={{ alignItems: "flex-start" }} data-rolle="plombe">
-                  <div className={`${s.pruefKreis} ${passt ? s.pruefKreisOk : plombeOffen(p) ? s.pruefKreisFehl : ""}`} />
-                  <div className={s.zeileHaupt}>
-                    <div className={s.zeileName}>{p.bezeichnung}</div>
-                    <div className={s.zeileMeta}>
-                      {passt && <HelferChip ton="ok">passt</HelferChip>}
-                      {plombeOffen(p) && <HelferChip ton="gelb">offen</HelferChip>}
-                      {neu && <HelferChip ton="ok">neu</HelferChip>}
-                      {!bekannt && fehlt && <HelferChip ton="grau">keine Plombe</HelferChip>}
-                      {!plombeErfasst(p) && <HelferChip ton="grau">nicht abgelesen</HelferChip>}
-                    </div>
-                  </div>
-                  <div className={s.verfallZeile}>
-                    <input
-                      autoComplete="off"
-                      autoCapitalize="characters"
-                      spellCheck={false}
-                      aria-label={`Plombennummer ${p.bezeichnung}`}
-                      placeholder="Nummer ablesen"
-                      value={plombenWert[p.id] ?? ""}
-                      disabled={fehlt}
-                      onChange={(e) => setPlombenWert((v) => ({ ...v, [p.id]: e.target.value }))}
-                      data-rolle="plombe-nummer"
-                    />
-                    <button
-                      type="button"
-                      className={`${s.knopf} ${s.knopfGeist}`}
-                      aria-pressed={fehlt}
-                      onClick={() => setPlombeFehlt((v) => ({ ...v, [p.id]: !fehlt }))}
-                      data-rolle="plombe-fehlt"
-                    >
-                      {fehlt ? "Doch da" : bekannt ? "Fehlt" : "Keine Plombe"}
-                    </button>
-                  </div>
-                  {plombeOffen(p) && (
-                    <div className={s.grundZeile} data-rolle="plombe-folge">
-                      {fehlt ? "Plombe fehlt" : "Andere Nummer als beim Vollcheck"}{fachSatz}
-                    </div>
-                  )}
-                  {neu && fachSatz !== "" && (
-                    <div className={s.grundZeile} data-rolle="plombe-folge">Neue Plombe{fachSatz}</div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {fehlerBereich}
-          {weiterLeiste(
-            offen > 0 ? `Noch ${offen} von ${ablesen.length} abzulesen` : "Alle Plomben abgelesen",
-            offen > 0,
-          )}
-        </>
-      );
-    }
-
     const gesetzt = plomben.filter((p) => plombeEingabe(p.id) !== "").length;
     return (
       <>
@@ -1283,8 +1247,10 @@ export function CheckFlow({
   // ——— Schritt: Zaehlen ———
   if (aktivePhase === "zaehlen") {
     // IDA-433: ein ungeprüftes BZ-Gerät hält den Schritt genauso auf wie eine ungezählte Position.
-    const ungezaehlt = soll.filter((p) => !gezaehlt(p)).length + bzOffen;
-    const zeilenGesamt = soll.length + bzImCheck.length;
+    // IDA-441: und eine nicht abgelesene Plombe ebenso.
+    const plombenOffen = ablesen.filter((p) => !plombeErfasst(p)).length;
+    const ungezaehlt = soll.filter((p) => !gezaehlt(p)).length + bzOffen + plombenOffen;
+    const zeilenGesamt = soll.length + bzImCheck.length + ablesen.length;
     const ablaufend = zaehleAblaufende(
       Object.fromEntries(soll.map((p) => [p.id, verfallWert(p) || null])),
       warn,
@@ -1338,7 +1304,10 @@ export function CheckFlow({
       ziel.focus({ preventScroll: true });
     };
     // IDA-433: die Reihenfolge auf dem Schirm — je Fach erst das Material, dann die BZ-Geräte.
+    // IDA-441: davor die Plombe des Fachs, sie wird zuerst abgelesen.
     const reihe = faecher.flatMap((fach) => [
+      ...ablesen.filter((p) => plombeFach(p) === fach)
+        .map((p) => ({ key: plombeSchluessel(p.id), offen: !plombeErfasst(p) })),
       ...zaehlFolge.filter((p) => p.fachLabel === fach).map((p) => ({ key: p.id, offen: !gezaehlt(p) })),
       ...bzImCheck.filter((b) => bzFach(b) === fach)
         .map((b) => ({ key: bzSchluessel(b.id), offen: bzDa[b.id] === undefined })),
@@ -1360,6 +1329,8 @@ export function CheckFlow({
     const gezaehltAnzahl = zeilenGesamt - ungezaehlt;
     const nachFach = faecher.map((fach) => ({
       fach,
+      lage: lageJeFach.get(fach) ?? null,
+      plombenImFach: ablesen.filter((p) => plombeFach(p) === fach),
       imFach: zaehlFolge.filter((p) => p.fachLabel === fach),
       bzImFach: bzImCheck.filter((b) => bzFach(b) === fach),
     }));
@@ -1389,7 +1360,7 @@ export function CheckFlow({
         </div>
 
         <div className={s.fachraster} data-rolle="zaehlliste">
-          {nachFach.map(({ fach, imFach, bzImFach }) => (
+          {nachFach.map(({ fach, lage, plombenImFach, imFach, bzImFach }) => (
             <div key={fach}>
               {/*
                 KLEBT BEIM SCROLLEN (IDA-233) — innerhalb seines Fachs, weil das
@@ -1398,13 +1369,92 @@ export function CheckFlow({
                 diesem Fach durch?", ohne dass jemand Kreise zaehlt.
               */}
               <div className={s.fachKopf} data-rolle="fach-kopf">
-                <span>{fach}</span>
+                <span>
+                  {fach}
+                  {/* IDA-441: wo das Fach liegt, aus dem Fachplan der Einheit. */}
+                  {lage && <span className={s.fachLage} data-rolle="fach-lage"> · {lage}</span>}
+                </span>
                 <span className={s.fachStand}>
-                  {imFach.filter(gezaehlt).length + bzImFach.filter((b) => bzDa[b.id] !== undefined).length}
-                  {" "}von {imFach.length + bzImFach.length}
+                  {plombenImFach.filter(plombeErfasst).length + imFach.filter(gezaehlt).length
+                    + bzImFach.filter((b) => bzDa[b.id] !== undefined).length}
+                  {" "}von {plombenImFach.length + imFach.length + bzImFach.length}
                 </span>
               </div>
               <div className={s.karte}>
+                {/*
+                  IDA-441 — DIE PLOMBE IST DIE ERSTE ZEILE IHRES FACHS (Kurzcheck). Wer vor dem Fach
+                  steht, liest sie ab, bevor er es öffnet. Passt sie, bleibt das Fach zu; ist sie offen
+                  oder neu, erscheinen seine Positionen darunter (`gezogenIds` rechnet das live).
+                */}
+                {plombenImFach.map((p) => {
+                  const eingabe = plombeEingabe(p.id);
+                  const fehlt = !!plombeFehlt[p.id];
+                  const bekannt = p.erwartet !== null;
+                  const passt = bekannt && !fehlt && eingabe !== "" && !plombeOffen(p);
+                  const neu = plombeNeu(p);
+                  const anzahl = fachPositionen(p).length;
+                  const fachSatz = p.fachLabel !== null && anzahl > 0
+                    ? ` – zähl die ${anzahl === 1 ? "Position" : `${anzahl} Positionen`} darunter mit.`
+                    : "";
+                  return (
+                    <div
+                      className={`${s.zeile} ${s.zaehlZeile}`}
+                      key={plombeSchluessel(p.id)}
+                      style={{ alignItems: "flex-start" }}
+                      data-rolle="plombe"
+                    >
+                      <div className={`${s.pruefKreis} ${passt ? s.pruefKreisOk : plombeOffen(p) ? s.pruefKreisFehl : ""}`} />
+                      <div className={s.zeileHaupt}>
+                        <div className={s.zeileName}>Plombe {p.bezeichnung}</div>
+                        <div className={s.zeileMeta}>
+                          {passt && <HelferChip ton="ok">passt</HelferChip>}
+                          {passt && anzahl > 0 && <span>Fach bleibt zu</span>}
+                          {plombeOffen(p) && <HelferChip ton="gelb">offen</HelferChip>}
+                          {neu && <HelferChip ton="ok">neu</HelferChip>}
+                          {!bekannt && fehlt && <HelferChip ton="grau">keine Plombe</HelferChip>}
+                          {!plombeErfasst(p) && <HelferChip ton="grau">nicht abgelesen</HelferChip>}
+                        </div>
+                      </div>
+                      <div className={s.verfallZeile}>
+                        <input
+                          autoComplete="off"
+                          autoCapitalize="characters"
+                          spellCheck={false}
+                          aria-label={`Plombennummer ${p.bezeichnung}`}
+                          placeholder="Nummer ablesen"
+                          value={plombenWert[p.id] ?? ""}
+                          disabled={fehlt}
+                          ref={(el) => {
+                            if (el) zaehlFelder.current.set(plombeSchluessel(p.id), el);
+                            else zaehlFelder.current.delete(plombeSchluessel(p.id));
+                          }}
+                          onChange={(e) => setPlombenWert((v) => ({ ...v, [p.id]: e.target.value }))}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") { e.preventDefault(); nachZeile(plombeSchluessel(p.id)); }
+                          }}
+                          data-rolle="plombe-nummer"
+                        />
+                        <button
+                          type="button"
+                          className={`${s.knopf} ${s.knopfGeist}`}
+                          aria-pressed={fehlt}
+                          onClick={() => setPlombeFehlt((v) => ({ ...v, [p.id]: !fehlt }))}
+                          data-rolle="plombe-fehlt"
+                        >
+                          {fehlt ? "Doch da" : bekannt ? "Fehlt" : "Keine Plombe"}
+                        </button>
+                      </div>
+                      {plombeOffen(p) && (
+                        <div className={s.grundZeile} data-rolle="plombe-folge">
+                          {fehlt ? "Plombe fehlt" : "Andere Nummer als beim Vollcheck"}{fachSatz}
+                        </div>
+                      )}
+                      {neu && fachSatz !== "" && (
+                        <div className={s.grundZeile} data-rolle="plombe-folge">Neue Plombe{fachSatz}</div>
+                      )}
+                    </div>
+                  );
+                })}
                 {imFach.map((p) => {
                     const wert = istWert(p);
                     const offen = !gezaehlt(p);
@@ -1848,6 +1898,7 @@ export function CheckFlow({
                 <div className={`${s.pruefKreis} ${kreis}`} />
                 <div className={s.zeileHaupt}>
                   <div className={s.zeileName}>{g.name}</div>
+                  {fachAngabe(g.fachLabel)}
                   <div className={s.wahlReihe}>
                     {/* ⚠️ `aria-pressed` UND der Haken sind die Zusage, dass die
                         Auswahl nicht allein auf der Farbe steht: der Chiptext ist
@@ -2026,6 +2077,7 @@ export function CheckFlow({
                 />
                 <div className={s.zeileHaupt}>
                   <div className={s.zeileName}>{f.name}</div>
+                  {fachAngabe(f.fachLabel)}
                   <div className={s.zeileMeta}>
                     {f.nennfuelldruckBar > 0 ? (
                       <span>Nennfülldruck {f.nennfuelldruckBar} bar</span>

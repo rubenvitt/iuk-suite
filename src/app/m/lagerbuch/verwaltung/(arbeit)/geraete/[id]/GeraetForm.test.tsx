@@ -77,6 +77,7 @@ const MEDIZIN: GeraetInitial = {
   beschreibung: null,
   ablaufdatum: null,
   selbsttest: true,
+  fachLabel: null,
 };
 
 const OBJEKT: GeraetInitial = {
@@ -90,6 +91,8 @@ const OBJEKT: GeraetInitial = {
   beschreibung: "Mit Gurtspinne",
   ablaufdatum: "2028-04-05",
   selbsttest: false,
+  // IDA-441: auf einer Einheit liegt ein Gerät in einem Fach.
+  fachLabel: "Heck",
 };
 
 const ORTE = [
@@ -281,6 +284,7 @@ describe("GeraetForm — Felder und Typtrennung", () => {
       beschreibung: "Mit Gurtspinne",
       ablaufdatum: "2028-04-05",
       selbsttest: false,
+      fachLabel: "Heck",
     });
   });
 });
