@@ -27,6 +27,7 @@ import {
 } from "../../../../_lib/positionen";
 import { SCHRIFT } from "../../../../_lib/schrift";
 import { sollText } from "../../../../_lib/domain/sollBereich";
+import { lagenAusListe, type LageEintrag, type Lagen } from "../../../../_lib/domain/laufweg";
 import { Chip } from "../../../../_ui/Chip";
 import {
   FachgruppenListe,
@@ -50,6 +51,8 @@ export {
 } from "../../../../_lib/positionen";
 
 const SOLL_DEBOUNCE_MS = 400;
+/** Stabil, damit `useMemo` ohne Fachplan nicht bei jedem Rendern neu gruppiert. */
+const KEINE_LAGEN: LageEintrag[] = [];
 const SPEICHER_FEHLER = "Soll-Position konnte nicht gespeichert werden.";
 const ENTFERNEN_FEHLER = "Soll-Position konnte nicht entfernt werden.";
 const RESTORE_FEHLER = "Soll-Position konnte nicht wiederhergestellt werden.";
@@ -57,11 +60,12 @@ const RESTORE_FEHLER = "Soll-Position konnte nicht wiederhergestellt werden.";
 export type SollGruppe = FachGruppe<SollZeile>;
 
 /**
- * Gruppiert nach Fach — Fächer alphabetisch, innerhalb nach `sort`, dann `id`;
- * Grabsteine zählen als „entfernt". Begründung an `nachFachGruppieren`.
+ * Gruppiert nach Fach — Fächer im Laufweg des Fachplans (IDA-441; ohne Plan natürlich sortiert),
+ * innerhalb nach `sort`, dann `id`; Grabsteine zählen als „entfernt". Begründung an
+ * `nachFachGruppieren`.
  */
-export function sollNachFach(positionen: readonly SollZeile[]): SollGruppe[] {
-  return nachFachGruppieren(positionen, (position) => position.entfernt);
+export function sollNachFach(positionen: readonly SollZeile[], lagen: Lagen = new Map()): SollGruppe[] {
+  return nachFachGruppieren(positionen, (position) => position.entfernt, lagen);
 }
 
 /** Die Suche über Artikelname, Fach der Einheit und Handlager-Fach. */
@@ -115,10 +119,13 @@ export function SollEditor({
   fahrzeugId,
   positionen,
   artikel,
+  lagen = KEINE_LAGEN,
 }: {
   fahrzeugId: string;
   positionen: SollZeile[];
   artikel: { id: string; name: string; fach: string }[];
+  /** IDA-441: die Lagen des Fachplans der Einheit, als Liste (eine Map quert die RSC-Grenze nicht). */
+  lagen?: LageEintrag[];
 }) {
   const [bearbeiten, setBearbeiten] = useState(false);
   const [suche, setSuche] = useState("");
@@ -137,7 +144,7 @@ export function SollEditor({
     sofort: () => void;
   }>>({});
 
-  const gruppen = useMemo(() => sollNachFach(positionen), [positionen]);
+  const gruppen = useMemo(() => sollNachFach(positionen, lagenAusListe(lagen)), [positionen, lagen]);
   const faecherJeArtikel = useMemo(() => faecherJeArtikelZaehlen(positionen), [positionen]);
   const optionen = useMemo(() => artikelOptionen(artikel), [artikel]);
   const fach = useFachgruppen(

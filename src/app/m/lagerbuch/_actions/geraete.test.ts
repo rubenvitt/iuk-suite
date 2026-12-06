@@ -507,3 +507,51 @@ describe("geraetUmsetzen", () => {
     expect(fehlerVon(erg).fehler).toBe("Bitte die markierten Felder prüfen.");
   });
 });
+
+describe("IDA-441 — das Fach eines Geräts auf seiner Einheit", () => {
+  const RTW = "fz-fach";
+  beforeEach(() => {
+    t.db.insert(lagerorte).values([
+      { id: RTW, name: "RTW 1", typ: "fahrzeug", aktiv: true },
+      { id: "fz-zwei", name: "RTW 2", typ: "fahrzeug", aktiv: true },
+    ]).run();
+  });
+  const neu = (extra: Record<string, unknown>) =>
+    geraetSpeichern({ typ: "objekt", name: "Spineboard", lagerortId: RTW, ...extra }, t.db);
+
+  it("verlangt ein Fach, wenn ein neues Gerät auf eine Einheit kommt", async () => {
+    const erg = fehlerVon(await neu({}));
+    expect(erg.feldFehler?.fachLabel).toMatch(/Fach angeben/);
+    expect(geraeteZeilen()).toEqual([]);
+    expect(fehlerVon(await neu({ fachLabel: "  " })).feldFehler?.fachLabel).toMatch(/Fach angeben/);
+  });
+
+  it("speichert das Fach getrimmt — und im Lager keins", async () => {
+    const id = wertVon<{ id: string }>(await neu({ fachLabel: " Heck " })).id;
+    expect(geraeteZeilen().find((g) => g.id === id)?.fachLabel).toBe("Heck");
+    const lager = wertVon<{ id: string }>(await geraetSpeichern(
+      { typ: "objekt", name: "Trage", lagerortId: "ort-aktiv", fachLabel: "Heck" }, t.db,
+    )).id;
+    expect(geraeteZeilen().find((g) => g.id === lager)?.fachLabel).toBeNull();
+  });
+
+  it("lässt beim Bearbeiten ohne Feld (altes Formular) das Fach, wie es ist — auch ein fehlendes", async () => {
+    const id = wertVon<{ id: string }>(await neu({ fachLabel: "Heck" })).id;
+    expect(await geraetSpeichern({ id, typ: "objekt", name: "Spineboard 2", lagerortId: RTW }, t.db))
+      .toMatchObject({ ok: true });
+    expect(geraeteZeilen()[0]?.fachLabel).toBe("Heck");
+    expect(fehlerVon(await geraetSpeichern(
+      { id, typ: "objekt", name: "Spineboard 2", lagerortId: RTW, fachLabel: "" }, t.db,
+    )).feldFehler?.fachLabel).toMatch(/Fach angeben/);
+  });
+
+  it("Umsetzen auf eine andere Einheit nimmt das Fach nur mit, wenn es genannt ist", async () => {
+    const id = wertVon<{ id: string }>(await neu({ fachLabel: "Heck" })).id;
+    await geraetUmsetzen({ geraetId: id, lagerortId: "fz-zwei" }, t.db);
+    expect(geraeteZeilen()[0]?.fachLabel).toBeNull();
+    await geraetUmsetzen({ geraetId: id, lagerortId: RTW, fachLabel: "G1" }, t.db);
+    expect(geraeteZeilen()[0]?.fachLabel).toBe("G1");
+    await geraetUmsetzen({ geraetId: id, lagerortId: RTW }, t.db);
+    expect(geraeteZeilen()[0]?.fachLabel).toBe("G1");
+  });
+});

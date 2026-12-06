@@ -112,7 +112,11 @@ export type NavIkonName =
   // (Historie). Neu, weil kein Name die Sache trägt: `suche`, `neuigkeiten` (Megafon: Bekanntmachung),
   // `serverwartung` (der Server, nicht `rechner` — das ist das Gerät der Einsatzstelle) und `rechte`
   // (Schlüssel: Zugang; `tokens` meint im lagerbuch Zugangscodes und gäbe einen falschen Begriff).
-  | "suche" | "neuigkeiten" | "serverwartung" | "rechte";
+  | "suche" | "neuigkeiten" | "serverwartung" | "rechte"
+  // IDA-441: die Fachpläne des Lagerbuchs (welches Fach wo am Fahrzeug liegt). KEIN geliehener
+  // Name — `vorlagen` (layout) meint die Soll-Bestückung, `lagerorte` (lockers) die Schränke des
+  // Handlagers, und beide stehen in derselben Seitenleiste. Die Spalten tragen Fächer nebeneinander.
+  | "fachplaene";
 
 /**
  * Ein Eintrag der EINEN Einstiegsliste — Suite-Modul oder externer Dienst.

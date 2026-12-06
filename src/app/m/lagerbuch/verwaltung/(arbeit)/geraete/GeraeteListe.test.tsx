@@ -246,6 +246,8 @@ async function submitPortalForm(): Promise<void> {
 async function fuellPflichtfelder(): Promise<void> {
   await fillPortal("input[placeholder='z. B. Corpuls C3']", "Corpuls C3 neu");
   await standortAuswaehlen("RTW 1");
+  // IDA-441: auf einer Einheit ist das Fach Pflicht.
+  await fillPortal("input[aria-label='Fach']", "Heck");
 }
 
 beforeEach(() => {
@@ -486,6 +488,7 @@ describe("NeuGeraet", () => {
       name: "Corpuls C3 neu",
       barcode: "MED-NEU-1",
       lagerortId: "rtw-1",
+      fachLabel: "Heck",
       anmerkung: "bereit",
       selbsttest: false,
       mtkFaellig: undefined,
@@ -516,6 +519,7 @@ describe("NeuGeraet", () => {
       name: "Corpuls C3 neu",
       barcode: undefined,
       lagerortId: "rtw-1",
+      fachLabel: "Heck",
       anmerkung: undefined,
       selbsttest: false,
       beschreibung: "Spineboard mit Gurtspinne",

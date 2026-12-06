@@ -41,6 +41,14 @@ import { plombenFuerLagerort } from "../../../../_lib/lesepfade/plomben";
 import { fmtDatumZeit, fmtTs } from "../../../../_lib/zeit";
 import { lagerorteFuerFlaschen, o2FlaschenUebersicht } from "../../../../_lib/lesepfade/o2";
 import { SauerstoffAmFahrzeug } from "./SauerstoffAmFahrzeug";
+import { FachplanWahl } from "./FachplanWahl";
+import {
+  fachAuswahlFuerEinheit, fachplanOptionen, fachplanVorschlag, faecherVonPlan, lagenFuerEinheit, lageWarnungen,
+  typFuerEinheit,
+} from "../../../../_lib/lesepfade/fachplaene";
+import { lagenAlsListe } from "../../../../_lib/domain/laufweg";
+import { stammTypen } from "../../../../_lib/stammTypen";
+import { Lagekarte } from "../../../../_ui/Lagekarte";
 
 export const dynamic = "force-dynamic";
 
@@ -221,7 +229,13 @@ function kachelTon(
  * Zweite Zugriffslinie neben dem Verwaltungs-Layout: Eine bekannte Lager-ID
  * ist noch kein Fahrzeugblatt. Alle Client-Inseln erhalten nur serielle DTOs.
  */
-export function fahrzeugInhalt(db: DB, id: string, jetzt: Date): ReactNode {
+export function fahrzeugInhalt(
+  db: DB,
+  id: string,
+  jetzt: Date,
+  /** IDA-441: Stammfahrzeug → Typ, für den Fachplan-Vorschlag (`_lib/stammTypen.ts`). */
+  typen: ReadonlyMap<string, string> = new Map(),
+): ReactNode {
   const fahrzeug = db.select().from(lagerorte).where(eq(lagerorte.id, id)).get();
   if (!fahrzeug || fahrzeug.typ !== "fahrzeug") notFound();
 
@@ -267,6 +281,11 @@ export function fahrzeugInhalt(db: DB, id: string, jetzt: Date): ReactNode {
   const aktiveFlaschen = flaschen.filter((flasche) => flasche.aktiv);
   const o2Wechsel = aktiveFlaschen.filter((flasche) => flasche.status?.wechseln).length;
   const o2AlleGemessen = aktiveFlaschen.every((flasche) => flasche.status !== null);
+  // IDA-441: Fachplan, Vorschlag aus dem Typ und was an der Einheit noch ohne Lage ist.
+  const plaene = fachplanOptionen(db);
+  const lageStand = lageWarnungen(db, id);
+  const planFaecher = fahrzeug.fachplanId ? faecherVonPlan(db, fahrzeug.fachplanId) : [];
+  const lageHinweise = lageStand.ohneLage.length + lageStand.ohneFach.length;
 
   return (
     <>
@@ -460,7 +479,14 @@ export function fahrzeugInhalt(db: DB, id: string, jetzt: Date): ReactNode {
             schluessel: "soll",
             titel: "Soll",
             zusatz: String(aktivePositionen.length),
-            inhalt: <SollEditor fahrzeugId={fahrzeug.id} positionen={soll} artikel={artikel} />,
+            inhalt: (
+              <SollEditor
+                fahrzeugId={fahrzeug.id}
+                positionen={soll}
+                artikel={artikel}
+                lagen={lagenAlsListe(lagenFuerEinheit(db, fahrzeug.id))}
+              />
+            ),
           },
           {
             schluessel: "plomben",
@@ -471,8 +497,8 @@ export function fahrzeugInhalt(db: DB, id: string, jetzt: Date): ReactNode {
                 <PlombenEditor
                   lagerortId={fahrzeug.id}
                   plomben={plomben}
-                  faecher={[...new Set(aktivePositionen.map((position) => position.fachLabel))]
-                    .sort((a, b) => a.localeCompare(b, "de"))}
+                  // IDA-441: die Fächer des Plans im Laufweg, dahinter die übrigen des Solls.
+                  faecher={fachAuswahlFuerEinheit(db, fahrzeug.id).map((f) => f.wert)}
                 />
               </Card>
             ),
@@ -480,6 +506,7 @@ export function fahrzeugInhalt(db: DB, id: string, jetzt: Date): ReactNode {
           {
             schluessel: "einstellungen",
             titel: "Einstellungen",
+            zusatz: lageHinweise > 0 ? `${lageHinweise} ohne Lage` : undefined,
             inhalt: (
               <>
                 <h2 style={{ ...SCHRIFT.abschnitt, marginBlockStart: 0, marginBlockEnd: SPACE.sm }}>
@@ -506,6 +533,24 @@ export function fahrzeugInhalt(db: DB, id: string, jetzt: Date): ReactNode {
                 </Card>
 
                 <h2 style={{ ...SCHRIFT.abschnitt, marginBlockStart: SPACE.lg, marginBlockEnd: SPACE.sm }}>
+                  Fachplan
+                </h2>
+                <Card>
+                  <FachplanWahl
+                    einheitId={fahrzeug.id}
+                    aktuell={fahrzeug.fachplanId}
+                    plaene={plaene}
+                    vorschlag={fahrzeug.fachplanId ? null : fachplanVorschlag(plaene, typFuerEinheit(fahrzeug, typen))}
+                  />
+                  <LageHinweise stand={lageStand} />
+                  {planFaecher.length > 0 ? (
+                    <div style={{ marginBlockStart: SPACE.lg }}>
+                      <Lagekarte faecher={planFaecher} />
+                    </div>
+                  ) : null}
+                </Card>
+
+                <h2 style={{ ...SCHRIFT.abschnitt, marginBlockStart: SPACE.lg, marginBlockEnd: SPACE.sm }}>
                   Status
                 </h2>
                 <Card>
@@ -527,13 +572,45 @@ export function fahrzeugInhalt(db: DB, id: string, jetzt: Date): ReactNode {
   );
 }
 
+/**
+ * IDA-441 — was an der Einheit noch ohne Lage ist. Altdaten bleiben erlaubt (Gesprächsnotiz
+ * 05.12.): das ist eine Warnung, keine Sperre. Ohne `Alert` (Falle 1: hier ist Server-Code).
+ */
+function LageHinweise({ stand }: { stand: ReturnType<typeof lageWarnungen> }): ReactNode {
+  if (stand.ohneLage.length === 0 && stand.ohneFach.length === 0) return null;
+  const geraete = stand.ohneFach.filter((d) => d.art === "geraet").map((d) => d.name);
+  const flaschen = stand.ohneFach.filter((d) => d.art === "flasche").map((d) => d.name);
+  return (
+    <ul data-rolle="lage-hinweise" style={{ marginBlock: `${SPACE.md}px 0`, paddingInlineStart: SPACE.lg, display: "grid", gap: SPACE.xs }}>
+      {stand.ohneLage.length > 0 ? (
+        <li>
+          <Chip ton="gelb">ohne Lage</Chip>{" "}
+          {`Im Fachplan „${stand.fachplan?.name ?? ""}“ fehlen: ${stand.ohneLage.join(", ")}. Der Check nimmt sie zuletzt.`}
+        </li>
+      ) : null}
+      {geraete.length > 0 ? (
+        <li>
+          <Chip ton="gelb">ohne Fach</Chip>{" "}
+          {`Geräte: ${geraete.join(", ")}. Fach unter „Geräte“ eintragen.`}
+        </li>
+      ) : null}
+      {flaschen.length > 0 ? (
+        <li>
+          <Chip ton="gelb">ohne Fach</Chip>{" "}
+          {`Sauerstoff: ${flaschen.join(", ")}. Fach unter „Sauerstoff“ eintragen.`}
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
 export default async function FahrzeugBlatt({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return fahrzeugInhalt(getDb(), id, new Date());
+  return fahrzeugInhalt(getDb(), id, new Date(), stammTypen());
 }
 
 export const metadata = { title: "Einheit" };

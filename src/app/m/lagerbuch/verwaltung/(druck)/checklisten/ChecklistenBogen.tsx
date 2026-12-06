@@ -70,6 +70,7 @@ function Fach({ fach, blind }: { fach: ChecklisteFach; blind: boolean }) {
     <>
       <h3 className="lb-cl-fach">
         {fach.label}{" "}
+        {fach.lage ? <span className="lb-cl-fachZahl" data-rolle="fach-lage">· {fach.lage}{" "}</span> : null}
         <span className="lb-cl-fachZahl">
           ({fach.positionen.length}{" "}
           {fach.positionen.length === 1 ? "Position" : "Positionen"})
@@ -204,6 +205,7 @@ function Blatt({
                   <td className="lb-cl-sHaken"><Kasten /></td>
                   <td>
                     <span className="lb-cl-artikel">{geraet.name}</span>
+                    {geraet.fach ? <span className="lb-cl-fachZahl"> · {geraet.fach}</span> : null}
                     {geraet.fristText && (
                       <>
                         {" "}
@@ -259,7 +261,10 @@ function Blatt({
               {blatt.flaschen.map((flasche) => (
                 <tr key={flasche.id}>
                   <td className="lb-cl-sHaken"><Kasten /></td>
-                  <td className="lb-cl-artikel">{flasche.name}</td>
+                  <td className="lb-cl-artikel">
+                    {flasche.name}
+                    {flasche.fach ? <span className="lb-cl-fachZahl"> · {flasche.fach}</span> : null}
+                  </td>
                   <td className="lb-cl-sBar">{flasche.nennfuelldruckBar} bar</td>
                   <td className="lb-cl-sBar">{flasche.wechselAbBar} bar</td>
                   {/*

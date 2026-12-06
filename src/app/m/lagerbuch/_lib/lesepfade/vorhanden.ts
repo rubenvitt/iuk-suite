@@ -1,6 +1,6 @@
 /**
  * GIBT ES DAS OBJEKT EINER DETAILROUTE? (DRK-480) Kein "use client" — die
- * Schutz-Layouts der sieben Detailrouten rufen das aus einer Server Component
+ * Schutz-Layouts der acht Detailrouten  rufen das aus einer Server Component
  * (Falle 6, `CLAUDE.md`).
  *
  * ⛔ WARUM ES DAS NEBEN DEN LESEPFADEN GIBT: unter einer `loading.tsx` kommt
@@ -20,12 +20,12 @@
  */
 import { eq } from "drizzle-orm";
 import {
-  bzGeraete, checks, fahrzeugTemplates, geraete, inventuren, lagerorte, o2Flaschen,
+  bzGeraete, checks, fachplaene, fahrzeugTemplates, geraete, inventuren, lagerorte, o2Flaschen,
 } from "../../_db/schema";
 import type { Leser } from "./bestand";
 
 export type Detailroute =
-  | "bz" | "check" | "fahrzeug" | "geraet" | "inventurlauf" | "sauerstoff" | "vorlage";
+  | "bz" | "check" | "fachplan" | "fahrzeug" | "geraet" | "inventurlauf" | "sauerstoff" | "vorlage";
 
 export function detailVorhanden(db: Leser, route: Detailroute, id: string): boolean {
   switch (route) {
@@ -33,6 +33,8 @@ export function detailVorhanden(db: Leser, route: Detailroute, id: string): bool
       return db.select({ id: bzGeraete.id }).from(bzGeraete).where(eq(bzGeraete.id, id)).get() !== undefined;
     case "check":
       return db.select({ id: checks.id }).from(checks).where(eq(checks.id, id)).get() !== undefined;
+    case "fachplan":
+      return db.select({ id: fachplaene.id }).from(fachplaene).where(eq(fachplaene.id, id)).get() !== undefined;
     case "fahrzeug":
       return db.select({ typ: lagerorte.typ }).from(lagerorte).where(eq(lagerorte.id, id)).get()?.typ === "fahrzeug";
     case "geraet":

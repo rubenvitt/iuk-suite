@@ -81,7 +81,11 @@ const FlascheSchema = z.object({
     .min(O2_WECHSEL_MIN_PROZENT, `Mindestens ${O2_WECHSEL_MIN_PROZENT} %`)
     .max(O2_WECHSEL_MAX_PROZENT, `Höchstens ${O2_WECHSEL_MAX_PROZENT} %`)
     .default(O2_WECHSEL_VORGABE_PROZENT),
+  /** IDA-441: das Fach auf der Einheit. Regel wie `fachLabel` in `geraete.ts`. */
+  fachLabel: z.string().trim().max(80, "Höchstens 80 Zeichen").optional(),
 });
+
+const FACH_FEHLER = "Fach angeben — wo liegt die Flasche auf der Einheit?";
 
 export async function flascheSpeichern(
   eingabe: unknown,
@@ -98,6 +102,17 @@ export async function flascheSpeichern(
       return { ok: false, fehler: LAGERORT_FEHLER };
     }
 
+    // IDA-441 — das Fach: Pflicht auf einer Einheit, im Handlager keins.
+    const aufEinheit = db.select({ typ: lagerorte.typ }).from(lagerorte)
+      .where(eq(lagerorte.id, v.lagerortId)).get()?.typ === "fahrzeug";
+    const fachGeschickt = v.fachLabel !== undefined;
+    if (aufEinheit && (!v.id || fachGeschickt) && !v.fachLabel) {
+      return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { fachLabel: FACH_FEHLER } };
+    }
+    const fach = !aufEinheit
+      ? { fachLabel: null }
+      : fachGeschickt ? { fachLabel: v.fachLabel || null } : {};
+
     const id = v.id ?? newId();
     if (v.id) {
       if (!flascheExistiert(db, v.id)) {
@@ -110,6 +125,7 @@ export async function flascheSpeichern(
           groesseLiter: v.groesseLiter ?? null,
           nennfuelldruckBar: v.nennfuelldruckBar,
           wechselAbProzent: v.wechselAbProzent,
+          ...fach,
         })
         .where(eq(o2Flaschen.id, v.id))
         .run();
@@ -122,6 +138,7 @@ export async function flascheSpeichern(
         groesseLiter: v.groesseLiter ?? null,
         nennfuelldruckBar: v.nennfuelldruckBar,
         wechselAbProzent: v.wechselAbProzent,
+        ...fach,
         aktiv: true,
         createdAt: new Date(),
       }).run();
@@ -164,6 +181,8 @@ export async function setFlascheAktiv(
 const UmsetzenSchema = z.object({
   flascheId: z.string().min(1),
   lagerortId: z.string().min(1, "Standort wählen"),
+  /** IDA-441: das Fach am neuen Ort; ohne Angabe dort unbekannt (`null`, Warnung). */
+  fachLabel: z.string().trim().max(80).optional(),
 });
 
 /**
@@ -180,9 +199,9 @@ export async function flascheUmsetzen(
 
     const geparst = UmsetzenSchema.safeParse(eingabe);
     if (!geparst.success) return fehlerhaft(geparst.error);
-    const { flascheId, lagerortId } = geparst.data;
+    const { flascheId, lagerortId, fachLabel } = geparst.data;
 
-    const flasche = db.select({ lagerortId: o2Flaschen.lagerortId, aktiv: o2Flaschen.aktiv })
+    const flasche = db.select({ lagerortId: o2Flaschen.lagerortId, aktiv: o2Flaschen.aktiv, fachLabel: o2Flaschen.fachLabel })
       .from(o2Flaschen)
       .where(eq(o2Flaschen.id, flascheId))
       .get();
@@ -198,7 +217,11 @@ export async function flascheUmsetzen(
     const altTyp = typVon(flasche.lagerortId);
     const neuTyp = typVon(lagerortId);
 
-    db.update(o2Flaschen).set({ lagerortId }).where(eq(o2Flaschen.id, flascheId)).run();
+    // IDA-441: ein anderer Ort hat andere Fächer — ohne Angabe ist das Fach dort unbekannt.
+    const neuesFach = neuTyp !== "fahrzeug"
+      ? null
+      : fachLabel ? fachLabel : lagerortId === flasche.lagerortId ? flasche.fachLabel : null;
+    db.update(o2Flaschen).set({ lagerortId, fachLabel: neuesFach }).where(eq(o2Flaschen.id, flascheId)).run();
 
     revalidatePath(LISTENPFAD);
     revalidatePath(verwaltungDetailPfadIntern("sauerstoff", flascheId));

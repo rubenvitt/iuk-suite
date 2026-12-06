@@ -806,6 +806,11 @@
   flex: none; font-size: 15px; letter-spacing: .04em; color: var(--lb-stahl);
   font-variant-numeric: tabular-nums;
 }
+/* IDA-441: die Lage aus dem Fachplan („links, 3. Fach") — klein, nicht versal, hinter dem Namen. */
+.fachLage {
+  font-size: 16px; font-weight: 600; letter-spacing: .02em;
+  text-transform: none; color: var(--lb-stahl);
+}
 /* Dieselbe Ortsangabe mitten in einer Zeile (Plombe „deckt … ab"). */
 .fachInZeile { font-size: 15px; font-weight: 700; color: var(--lb-tinte); overflow-wrap: anywhere }
 .pruefKreis {

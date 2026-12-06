@@ -325,6 +325,8 @@ const SEITEN: Record<string, "bestand" | "kein-bestand"> = {
   "/verwaltung/tokens": "kein-bestand",            // Kaertchen
   "/verwaltung/vorlagen": "kein-bestand",          // Vorlagenstamm
   "/verwaltung/vorlagen/[id]": "kein-bestand",     // `artikelListe` nur als Auswahl (id/name/fach)
+  "/verwaltung/fachplaene": "kein-bestand",        // IDA-441, Fächer und ihre Lage
+  "/verwaltung/fachplaene/[id]": "kein-bestand",
   "/verwaltung/checklisten": "kein-bestand",       // druckt das SOLL, nicht den Bestand
   "/verwaltung/etiketten": "kein-bestand",
   "/verwaltung/ortsetiketten": "kein-bestand",

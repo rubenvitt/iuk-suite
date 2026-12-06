@@ -239,8 +239,8 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   await page.locator("[data-rolle='plombe']").nth(1).locator("[data-rolle='plombe-fehlt']").click();
   await bild(page, bilder, "c3-plomben", [[nummer, plombe.locator("[data-rolle='plombe-fehlt']")]], plombe);
 
+  // IDA-441: die Plomben stehen im Zählschritt, jede als erste Zeile ihres Fachs — kein Wechsel.
   const weiter = page.locator("[data-rolle='weiter']");
-  await weiter.click();
   const zeilen = page.locator("[data-rolle='zaehlzeile']");
   await expect(zeilen.first()).toBeVisible();
   // Kompressen fehlen, Mullbinden sind zu viele, der Rest ist einmal da: so hat der Nachfüll-Schritt

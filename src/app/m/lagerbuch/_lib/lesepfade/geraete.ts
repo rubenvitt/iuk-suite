@@ -24,6 +24,8 @@ import { geraetFaelligkeit, type DatumFaelligkeit, type GeraetTyp } from "../dom
 import { geraetFaelligChip, type FaelligChip } from "../format";
 import { type StandortAngabe } from "../konstanten";
 import type { Leser } from "./bestand";
+import { laufwegFolgeMitPlan } from "../domain/laufweg";
+import { lagenFuerEinheit } from "./fachplaene";
 
 /**
  * DRK-309: Standorte samt Art — die Uebersichten benennen sie, nicht nur die
@@ -51,6 +53,8 @@ export type GeraetZeile = {
   aktiv: boolean;
   /** IDA-411: der Fahrzeug-Check fragt nach dem Selbsttest. */
   selbsttest: boolean;
+  /** IDA-441: das Fach auf der Einheit; `null` nur bei Altdaten. */
+  fachLabel: string | null;
   faelligkeit: DatumFaelligkeit;
   /** ⚠️ `null` bei typ='objekt' ohne Ablaufdatum — dann gibt es KEINEN Chip. */
   chip: FaelligChip | null;
@@ -65,7 +69,7 @@ function toZeile(
     lagerortId: g.lagerortId, lagerortName: standort.name,
     lagerortStandort: standort, anmerkung: g.anmerkung,
     mtkFaellig: g.mtkFaellig, beschreibung: g.beschreibung, ablaufdatum: g.ablaufdatum,
-    aktiv: g.aktiv, selbsttest: g.selbsttest, faelligkeit: f, chip: geraetFaelligChip(g.typ, f),
+    aktiv: g.aktiv, selbsttest: g.selbsttest, fachLabel: g.fachLabel, faelligkeit: f, chip: geraetFaelligChip(g.typ, f),
   };
 }
 
@@ -88,10 +92,13 @@ export function geraeteFuerLagerort(
   const standort: StandortAngabe = l
     ? { name: l.name, typ: l.typ, kennung: l.kennung, einheitenart: l.einheitenart }
     : STANDORT_UNBEKANNT;
+  const laufweg = laufwegFolgeMitPlan(lagenFuerEinheit(db, lagerortId));
   return db.select().from(geraete).where(eq(geraete.lagerortId, lagerortId)).all()
     .filter((g) => g.aktiv)
     .map((g) => toZeile(g, standort, now))
-    .sort((a, b) => a.typ.localeCompare(b.typ) || a.name.localeCompare(b.name));
+    // IDA-441: im Laufweg, damit der Geräteschritt niemanden zweimal ums Fahrzeug schickt; im
+    // Fach (und ohne Fachplan überhaupt) wie bisher nach Typ und Name.
+    .sort((a, b) => laufweg(a.fachLabel, b.fachLabel) || a.typ.localeCompare(b.typ) || a.name.localeCompare(b.name));
 }
 
 export type GeraetDetail = {

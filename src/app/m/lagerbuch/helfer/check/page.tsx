@@ -10,6 +10,8 @@ import { fachVerfallFuerLagerort, verfallFuerLagerort } from "../../_lib/lesepfa
 import { letzterCheckZeitpunkt } from "../../_lib/lesepfade/checks";
 import { kurzcheckVorlage, letzteCheckId } from "../../_lib/lesepfade/kurzcheck";
 import { plombenFuerLagerort } from "../../_lib/lesepfade/plomben";
+import { lagenFuerEinheit } from "../../_lib/lesepfade/fachplaene";
+import { faecherImLaufweg, lageText, lageVon } from "../../_lib/domain/laufweg";
 import { boxOrt } from "../../_lib/lesepfade/entnahmebox";
 import { plombenNummerNorm } from "../../_lib/plombe";
 import { grundText } from "../../_lib/domain/stichprobe";
@@ -372,7 +374,7 @@ export default async function CheckSeite({
   // IDA-433: BZ-Geräte stehen wie Material in ihrem Fach; geprüft wird nur „da".
   const bz = bzGeraeteFuerCheck(db, gewaehlt.id);
   const geraete = geraeteFuerLagerort(db, gewaehlt.id).map((g) => ({
-    id: g.id, typ: g.typ, name: g.name, selbsttest: g.selbsttest,
+    id: g.id, typ: g.typ, name: g.name, selbsttest: g.selbsttest, fachLabel: g.fachLabel,
   }));
   // ⚠️ `letzterDruck` geht UNVERAENDERT weiter, `null` eingeschlossen. Ein
   // `?? 0` hier stellte den Fehlalarm wieder her, gegen den Teil 3 den Typ
@@ -385,6 +387,7 @@ export default async function CheckSeite({
     // Flow eine Client-Insel ist und einen Import aus einem Servermodul nicht
     // als Wert saehe (Falle 6).
     wechselAbProzent: f.wechselAbProzent,
+    fachLabel: f.fachLabel,
   }));
   const verfall = Object.fromEntries(
     [...verfallFuerLagerort(db, gewaehlt.id)].map(([artikelId, e]) => [artikelId, e.verfall]),
@@ -469,6 +472,23 @@ export default async function CheckSeite({
    * liest jede ab. `erwartet` traegt, wer eine Nummer hat; ohne Nummer wird
    * eingetragen, was jetzt dran ist.
    */
+  /*
+   * DER LAUFWEG — IDA-441. Jedes Fach, das an dieser Einheit vorkommt, in der Folge des Fachplans
+   * und mit seiner Lage; Fächer ohne Lage dahinter. Die Insel ordnet nur danach (Fächer im
+   * Zählschritt); Geräte und Flaschen kommen schon sortiert aus ihren Lesepfaden.
+   */
+  const lagen = lagenFuerEinheit(db, gewaehlt.id);
+  const faecherFolge = faecherImLaufweg([
+    ...soll.map((p) => p.fachLabel),
+    ...bz.flatMap((b) => (b.fachLabel ? [b.fachLabel] : [])),
+    ...plombenListe.flatMap((p) => (p.fachLabel ? [p.fachLabel] : [])),
+    ...geraete.flatMap((g) => (g.fachLabel ? [g.fachLabel] : [])),
+    ...flaschen.flatMap((f) => (f.fachLabel ? [f.fachLabel] : [])),
+  ], lagen).map((fach) => {
+    const lage = lageVon(lagen, fach);
+    return { fach, lage: lage ? lageText(lage) : null };
+  });
+
   const plombenFuerFlow = plombenListe.map((p) => ({
     id: p.id, bezeichnung: p.bezeichnung, fachLabel: p.fachLabel,
     erwartet: art === "kurz" && p.nummer !== null ? plombenNummerNorm(p.nummer) : null,
@@ -528,6 +548,7 @@ export default async function CheckSeite({
         flaschen={flaschen}
         verfall={verfall}
         verfallFach={verfallFach}
+        faecherFolge={faecherFolge}
         letzterCheckText={letzterCheckText}
         // IDA-247: nur eine Kiste, die aufnimmt, wird angeboten. Der Abschluss
         // prueft dasselbe noch einmal, falls sie waehrend des Checks wegfaellt.

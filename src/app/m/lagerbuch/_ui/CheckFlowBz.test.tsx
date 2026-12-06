@@ -119,8 +119,8 @@ describe("Kurzcheck — BZ-Geräte aus Stichprobe und Plombe", () => {
       art: "kurz", stichprobe: { "sp-a": "Zufällig gezogen" },
       plomben: [KOFFER], versiegelt: { "pl-k": ["sp-k", "bz:g1"] },
     });
+    // IDA-441: die Plombe steht im Zählschritt; das Gerät erscheint ohne Schrittwechsel darunter.
     await fill("[data-rolle='plombe-nummer']", "9");
-    await click("[data-rolle='weiter']");
     const zeile = query("[data-rolle='bz-zeile']");
     expect(zeile.textContent).toContain("BZ-Gerät Koffer");
     expect(zeile.textContent).toContain("Plombe offen: Medizinkoffer");

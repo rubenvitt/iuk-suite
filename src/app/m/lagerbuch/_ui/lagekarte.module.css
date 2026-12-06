@@ -1,0 +1,115 @@
+/*
+ * IDA-441 — die Lagekarte: ein Grundriss der Einheit von oben, vorn ist oben. Eigene Variablen
+ * (`--lb-*`), nicht `--ant-*` (Falle 2). Kein `.ant-*`-Selektor (Falle 20).
+ */
+.karte {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: normal;
+}
+
+.grundriss {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "vorn vorn vorn"
+    "links innen rechts"
+    "heck heck heck";
+  gap: 8px;
+  max-inline-size: 720px;
+}
+
+.vorn {
+  grid-area: vorn;
+  text-align: center;
+  color: var(--lb-stahl);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-block-end: 2px solid var(--lb-linie);
+  padding-block-end: 4px;
+}
+
+.seite {
+  border: 1px solid var(--lb-linie);
+  border-radius: 8px;
+  padding: 8px;
+  min-inline-size: 0;
+  background: var(--lb-karte);
+}
+
+.links { grid-area: links; }
+.rechts { grid-area: rechts; }
+.innen { grid-area: innen; background: var(--lb-papier); }
+.heck { grid-area: heck; }
+
+.seitenName {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lb-stahl);
+  margin-block-end: 6px;
+}
+
+.faecher {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.heck .faecher {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.fach {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--lb-tinte);
+}
+
+.schritt {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 22px;
+  block-size: 22px;
+  padding-inline: 4px;
+  border-radius: 11px;
+  border: 1px solid var(--lb-linie);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lb-stahl);
+}
+
+.leer {
+  color: var(--lb-stahl);
+  font-size: 13px;
+}
+
+.tragbar {
+  max-inline-size: 720px;
+}
+
+.legende {
+  color: var(--lb-stahl);
+  font-size: 13px;
+  margin: 0;
+}
+
+@media (max-width: 767.98px) {
+  .grundriss {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "vorn vorn"
+      "links rechts"
+      "innen innen"
+      "heck heck";
+  }
+}

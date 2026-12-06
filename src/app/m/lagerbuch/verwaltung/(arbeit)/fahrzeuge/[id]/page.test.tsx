@@ -33,6 +33,7 @@ import { verfallFuerLagerort } from "../../../../_lib/lesepfade/verfall";
 import { Kachel } from "../../../../_ui/Kachel";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { FahrzeugAktivToggle } from "./FahrzeugAktivToggle";
+import { FachplanWahl } from "./FachplanWahl";
 import { SollEditor } from "./SollEditor";
 import { TemplateVerknuepfung } from "./TemplateVerknuepfung";
 import { VerfallEditor } from "./VerfallEditor";
@@ -614,7 +615,7 @@ describe("Fahrzeugblatt als Server Component", () => {
     // Die Einrichtung steht im Reiter „Einstellungen", nicht mehr auf der Seite.
     const einstellungen = eintraege.find((eintrag) => eintrag.schluessel === "einstellungen")!;
     expect(elementeVomTyp(einstellungen.inhalt, "h2").map((ueberschrift) => textVon(ueberschrift)))
-      .toEqual(["Art", "Vorlage", "Status"]);
+      .toEqual(["Art", "Vorlage", "Fachplan", "Status"]);
     expect(elementeVomTyp(einstellungen.inhalt, TemplateVerknuepfung)).toHaveLength(1);
     expect(elementeVomTyp(einstellungen.inhalt, FahrzeugAktivToggle)).toHaveLength(1);
 
@@ -624,6 +625,7 @@ describe("Fahrzeugblatt als Server Component", () => {
       [VerfallEditor, "VerfallEditor"],
       [PlombenEditor, "PlombenEditor"],
       [SauerstoffAmFahrzeug, "SauerstoffAmFahrzeug"],
+      [FachplanWahl, "FachplanWahl"],
     ] as const) {
       const [insel] = elementeVomTyp(seite, typ);
       expect(istRekursivJsonSicher(insel.props), name).toBe(true);

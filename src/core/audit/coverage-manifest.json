@@ -961,6 +961,30 @@
     "kind": "explicit-only",
     "reason": "Observed authentication or logout; credential write context resides in the verified redemption helper."
   },
+  "src/app/m/lagerbuch/_actions/fachplaene.ts#fachplanAnlegen": {
+    "kind": "context",
+    "via": "fachplanAnlegen"
+  },
+  "src/app/m/lagerbuch/_actions/fachplaene.ts#fachplanUmbenennen": {
+    "kind": "context",
+    "via": "fachplanUmbenennen"
+  },
+  "src/app/m/lagerbuch/_actions/fachplaene.ts#fachplanLoeschen": {
+    "kind": "context",
+    "via": "fachplanLoeschen"
+  },
+  "src/app/m/lagerbuch/_actions/fachplaene.ts#fachSpeichern": {
+    "kind": "context",
+    "via": "fachSpeichern"
+  },
+  "src/app/m/lagerbuch/_actions/fachplaene.ts#fachLoeschen": {
+    "kind": "context",
+    "via": "fachLoeschen"
+  },
+  "src/app/m/lagerbuch/_actions/fachplaene.ts#fachplanZuweisen": {
+    "kind": "context",
+    "via": "fachplanZuweisen"
+  },
   "src/app/m/lagerbuch/_actions/templates.ts#createTemplate": {
     "kind": "context",
     "via": "createTemplate"

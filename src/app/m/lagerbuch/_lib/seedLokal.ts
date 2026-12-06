@@ -1,4 +1,4 @@
-import { and, eq, gt, isNotNull, lt } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lt } from "drizzle-orm";
 import type { DB } from "../_db/client";
 import {
   artikel,
@@ -7,6 +7,8 @@ import {
   bzKontrollen,
   chargen,
   checks,
+  fachplaene,
+  faecher,
   fahrzeugTemplates,
   geraete,
   lagerorte,
@@ -148,6 +150,12 @@ const SCHRANK_GF = "schrank-gf";
 
 const TPL_RTW = "tpl-rtw";
 const TPL_KTW = "tpl-ktw";
+
+/** IDA-441 — die Fachpläne. ⚠️ „Fach 1 – Verbandmaterial" steht links vorn und ist damit der erste
+ *  Schritt im Laufweg: die Helfer-Anleitung (`e2e/anleitung/lagerbuch-helfer.anleitung.ts`)
+ *  zählt dort Kompressen und Mullbinden als Erstes. */
+const FP_RTW = "fp-rtw";
+const FP_KTW = "fp-ktw";
 
 const CHECK_RTW = "chk-rtw1-abgeschlossen";
 const CHECK_KTW = "chk-ktw1-offen";
@@ -362,6 +370,28 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
   /* 4 ── Lagerorte. `handlager` kommt aus Migration 0003 und wird NUR benutzt —
    *      die Schränke unten verweisen per `parentId` darauf, die Wurzel muss
    *      also nicht extra eingefügt werden, nur schon existieren. */
+  /* IDA-441 ── Fachpläne: wo welches Fach am Fahrzeug liegt. Der RTW zeigt alle Seiten — rechts
+   *            läuft der Weg von hinten nach vorn, deshalb kommt „Fach 4" vor „Fach 3". */
+  const fpDa = vorhandeneIds(db.select({ id: fachplaene.id }).from(fachplaene).all());
+  for (const plan of [{ id: FP_RTW, name: "RTW" }, { id: FP_KTW, name: "KTW" }].filter((p) => !fpDa.has(p.id))) {
+    db.insert(fachplaene).values({ ...plan, createdAt: vor(jetzt, 200) }).run();
+  }
+  const fachDa = vorhandeneIds(db.select({ id: faecher.id }).from(faecher).all());
+  const faecherListe = [
+    { id: "fa-rtw-1", fachplanId: FP_RTW, name: "Fach 1 – Verbandmaterial", seite: "links" as const, reihenfolge: 1 },
+    { id: "fa-rtw-2", fachplanId: FP_RTW, name: "Fach 2 – Infusion", seite: "links" as const, reihenfolge: 2 },
+    { id: "fa-rtw-heck", fachplanId: FP_RTW, name: "Heck – Geräte", seite: "heck" as const, reihenfolge: 1 },
+    { id: "fa-rtw-3", fachplanId: FP_RTW, name: "Fach 3 – Hygiene", seite: "rechts" as const, reihenfolge: 1 },
+    { id: "fa-rtw-4", fachplanId: FP_RTW, name: "Fach 4 – Sauerstoff", seite: "rechts" as const, reihenfolge: 2 },
+    { id: "fa-rtw-5", fachplanId: FP_RTW, name: "Fach 5 – Diagnostik", seite: "innen" as const, reihenfolge: 1 },
+    { id: "fa-rtw-o2", fachplanId: FP_RTW, name: "Innen – O₂-Halterung", seite: "innen" as const, reihenfolge: 2 },
+    { id: "fa-rtw-ruck", fachplanId: FP_RTW, name: "Notfallrucksack", seite: "tragbar" as const, reihenfolge: 1 },
+    { id: "fa-ktw-1", fachplanId: FP_KTW, name: "Fach 1 – Verbandmaterial", seite: "links" as const, reihenfolge: 1 },
+    { id: "fa-ktw-2", fachplanId: FP_KTW, name: "Fach 2 – Hygiene", seite: "links" as const, reihenfolge: 2 },
+    { id: "fa-ktw-3", fachplanId: FP_KTW, name: "Fach 3 – Sonstiges", seite: "rechts" as const, reihenfolge: 1 },
+  ].filter((f) => !fachDa.has(f.id));
+  for (const f of faecherListe) db.insert(faecher).values(f).run();
+
   const ortDa = vorhandeneIds(db.select({ id: lagerorte.id }).from(lagerorte).all());
   // Nur Kinder: `idx_lagerorte_name_je_parent` deckt ausschliesslich Orte mit
   // `parent_id`, Fahrzeug- und Wurzelnamen bleiben unberuehrt.
@@ -373,9 +403,9 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
   const orteListe = [
     { id: LAGER_KELLER, name: "Lager Keller", typ: "lager" as const, kennung: null, templateId: null },
     { id: RTW, name: "RTW 1", typ: "fahrzeug" as const, kennung: "HN-DRK-1101",
-      templateId: TPL_RTW, einheitenart: "fahrzeug" as const },
+      templateId: TPL_RTW, einheitenart: "fahrzeug" as const, fachplanId: FP_RTW },
     { id: KTW, name: "KTW 1", typ: "fahrzeug" as const, kennung: "HN-DRK-1201",
-      templateId: TPL_KTW, einheitenart: "fahrzeug" as const },
+      templateId: TPL_KTW, einheitenart: "fahrzeug" as const, fachplanId: FP_KTW },
     // Ohne Vorlage: individuell gepacktes Fahrzeug, Soll von Hand gepflegt.
     { id: MTW, name: "MTW 1", typ: "fahrzeug" as const, kennung: "HN-DRK-1401",
       templateId: null, einheitenart: "fahrzeug" as const },
@@ -1017,6 +1047,12 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
    * dieselbe Referenz. Wer diese Probe testbar machen will, hebt die
    * Entscheidung in eine eigene Funktion; das waere der Weg, nicht ein Test,
    * der aus dem falschen Grund gruen ist. */
+  // IDA-441: eine gewachsene Datenbank bekommt den Plan nachgereicht — nur, wo noch keiner steht.
+  for (const [ort, plan] of [[RTW, FP_RTW], [KTW, FP_KTW]] as const) {
+    db.update(lagerorte).set({ fachplanId: plan })
+      .where(and(eq(lagerorte.id, ort), isNull(lagerorte.fachplanId))).run();
+  }
+
   const vomRtwGeliefert = db.select({ id: buchungen.id }).from(buchungen)
     .where(and(
       eq(buchungen.lagerortId, ENTNAHMEBOX_ID),
@@ -1039,9 +1075,9 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
    *        gruen und GRAU (kein Datum gepflegt → `keinDatum`, kein Fehlalarm). */
   const gerDa = vorhandeneIds(db.select({ id: geraete.id }).from(geraete).all());
   const geraeteListe = [
-    { id: "ger-defi-rtw1", typ: "medizin" as const, barcode: "4012345678901", name: "AED LIFEPAK CR2", lagerortId: RTW, anmerkung: null, mtkFaellig: tagIso(jetzt, 18), beschreibung: null, ablaufdatum: null },
-    { id: "ger-absaug-rtw1", typ: "medizin" as const, barcode: "4012345678918", name: "Absaugpumpe ACCUVAC Rescue", lagerortId: RTW, anmerkung: "Saugleistung beim letzten Check auffällig", mtkFaellig: tagIso(jetzt, -12), beschreibung: null, ablaufdatum: null },
-    { id: "ger-beatmung-ktw1", typ: "medizin" as const, barcode: "4012345678925", name: "Beatmungsbeutel-Set Erwachsene", lagerortId: KTW, anmerkung: null, mtkFaellig: tagIso(jetzt, 210), beschreibung: null, ablaufdatum: null },
+    { id: "ger-defi-rtw1", typ: "medizin" as const, barcode: "4012345678901", name: "AED LIFEPAK CR2", lagerortId: RTW, fachLabel: "Notfallrucksack", anmerkung: null, mtkFaellig: tagIso(jetzt, 18), beschreibung: null, ablaufdatum: null },
+    { id: "ger-absaug-rtw1", typ: "medizin" as const, barcode: "4012345678918", name: "Absaugpumpe ACCUVAC Rescue", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: "Saugleistung beim letzten Check auffällig", mtkFaellig: tagIso(jetzt, -12), beschreibung: null, ablaufdatum: null },
+    { id: "ger-beatmung-ktw1", typ: "medizin" as const, barcode: "4012345678925", name: "Beatmungsbeutel-Set Erwachsene", lagerortId: KTW, fachLabel: "Fach 3 – Sonstiges", anmerkung: null, mtkFaellig: tagIso(jetzt, 210), beschreibung: null, ablaufdatum: null },
     { id: "ger-funk-mtw1", typ: "objekt" as const, barcode: "4012345678932", name: "Handfunkgerät HRT", lagerortId: MTW, anmerkung: null, mtkFaellig: null, beschreibung: "Digitalfunk, Akku im Ladeschacht", ablaufdatum: null },
     { id: "ger-warnwesten-lager", typ: "objekt" as const, barcode: null, name: "Warnwesten-Satz (6 Stk.)", lagerortId: LAGER_KELLER, anmerkung: null, mtkFaellig: null, beschreibung: "EN ISO 20471, Klasse 2", ablaufdatum: tagIso(jetzt, 25) },
   ].filter((g) => !gerDa.has(g.id));
@@ -1172,8 +1208,9 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
    *        erhalten. */
   const flDa = vorhandeneIds(db.select({ id: o2Flaschen.id }).from(o2Flaschen).all());
   const flaschenListe = [
-    { id: "o2-rtw1-a", name: "O₂ 2 l (RTW 1, Tragetasche)", lagerortId: RTW, groesseLiter: 2 },
-    { id: "o2-rtw1-b", name: "O₂ 10 l (RTW 1, Halterung)", lagerortId: RTW, groesseLiter: 10 },
+    { id: "o2-rtw1-a", name: "O₂ 2 l (RTW 1, Tragetasche)", lagerortId: RTW, groesseLiter: 2, fachLabel: "Notfallrucksack" },
+    { id: "o2-rtw1-b", name: "O₂ 10 l (RTW 1, Halterung)", lagerortId: RTW, groesseLiter: 10, fachLabel: "Innen – O₂-Halterung" },
+    // IDA-441: ohne Fach — so ist die Warnung „ohne Fach" am KTW lokal zu sehen.
     { id: "o2-ktw1-a", name: "O₂ 2 l (KTW 1)", lagerortId: KTW, groesseLiter: 2 },
     { id: "o2-lager-01", name: "O₂ 10 l (Reserve Keller)", lagerortId: LAGER_KELLER, groesseLiter: 10 },
     {

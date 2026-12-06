@@ -542,15 +542,15 @@ describe("/helfer/check — der Schnitt aufs Fahrzeug (Falle 15)", () => {
       .toBe("artikelId,artikelName,einheit,fachLabel,fahrzeugBestand,handlagerBestand,handlagerFach,id,soll,sollMax");
   });
 
-  it("reicht von den Geraeten NUR id, typ, name und die Selbsttest-Frage", async () => {
-    // `GeraetZeile` traegt dreizehn Felder — darunter `barcode`, `anmerkung`,
+  it("reicht von den Geraeten NUR id, typ, name, die Selbsttest-Frage und das Fach", async () => {
+    // `GeraetZeile` traegt vierzehn Felder — darunter `barcode`, `anmerkung`,
     // `beschreibung`, `mtkFaellig` und die gerechnete `faelligkeit`. Der Check
-    // braucht vier (IDA-411: `selbsttest`).
+    // braucht fuenf (IDA-411: `selbsttest`; IDA-441: `fachLabel` fuer den Laufweg).
     fahrzeuge.mockReturnValue([FZ("fz-1")]);
     geraeteFuer.mockReturnValue([GERAET("g-1")]);
     await mount(await CheckSeite(sp()));
     expect(query("[data-rolle='flow']").getAttribute("data-geraete-felder"))
-      .toBe("id,name,selbsttest,typ");
+      .toBe("fachLabel,id,name,selbsttest,typ");
     expect(query("[data-rolle='flow']").getAttribute("data-geraete-ids")).toBe("g-1");
   });
 
@@ -573,7 +573,8 @@ describe("/helfer/check — der Schnitt aufs Fahrzeug (Falle 15)", () => {
       // `wechselAbProzent` seit DRK-308 — der Flow rechnet den Wechselhinweis
       // gegen DIESEN Wert; als Import aus einem Servermodul kaeme in der
       // Client-Insel eine Referenz statt der Zahl an (Falle 6).
-      .toBe("id,letzterDruck,name,nennfuelldruckBar,wechselAbProzent");
+      // IDA-441: `fachLabel` — die Zeile nennt, wo die Flasche liegt.
+      .toBe("fachLabel,id,letzterDruck,name,nennfuelldruckBar,wechselAbProzent");
   });
 
   it("reduziert die Verfallslage auf die Monatszeichenkette je Artikel", async () => {

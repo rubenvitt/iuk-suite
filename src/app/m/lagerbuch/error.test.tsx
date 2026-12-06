@@ -164,7 +164,7 @@ describe("error.tsx — die Modul-Fehlergrenze (§11.2, §12.2)", () => {
    * ⚠️ `bz/[id]/kontrolle` braucht KEINE eigene: eine `loading.tsx` deckt
    * ihr Segment UND alles darunter, und `bz/[id]/loading.tsx` steht darueber.
    */
-  it("erlaubt eine Ladegrenze GENAU auf den sieben Detailrouten", () => {
+  it("erlaubt eine Ladegrenze GENAU auf den acht Detailrouten", () => {
     const gefunden: string[] = [];
     (function suche(dir: string): void {
       for (const eintrag of readdirSync(dir)) {
@@ -181,6 +181,8 @@ describe("error.tsx — die Modul-Fehlergrenze (§11.2, §12.2)", () => {
     ).toEqual([
       "verwaltung/(arbeit)/bz/[id]/loading.tsx",
       "verwaltung/(arbeit)/checks/[id]/loading.tsx",
+      // IDA-441: ein Fachplan.
+      "verwaltung/(arbeit)/fachplaene/[id]/loading.tsx",
       "verwaltung/(arbeit)/fahrzeuge/[id]/loading.tsx",
       "verwaltung/(arbeit)/geraete/[id]/loading.tsx",
       "verwaltung/(arbeit)/inventur/verlauf/[id]/loading.tsx",
@@ -218,7 +220,7 @@ describe("error.tsx — die Modul-Fehlergrenze (§11.2, §12.2)", () => {
       }
     })(__dirname);
 
-    expect(segmente).toHaveLength(7);
+    expect(segmente).toHaveLength(8);
     for (const segment of segmente) {
       const pfad = join(segment, "layout.tsx");
       const quelle = ohneKommentare(readFileSync(pfad, "utf8"));

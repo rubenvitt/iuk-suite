@@ -23,7 +23,8 @@
  */
 import { eq } from "drizzle-orm";
 import { artikel, checks, fahrzeugTemplates, lagerorte, sollPositionen, templatePositionen } from "../../_db/schema";
-import { positionsFolge } from "../positionen";
+import { laufwegPositionsFolge, positionsFolge } from "../positionen";
+import { lagenFuerEinheit } from "./fachplaene";
 import type { Einheitenart } from "../konstanten";
 import { sollMaxNorm } from "../domain/sollBereich";
 import { bestandJeArtikelUndLagerort, type Leser } from "./bestand";
@@ -273,7 +274,8 @@ export function sollFuerFahrzeug(db: Leser, fahrzeugId: string): SollZeile[] {
         sollMax: sollMaxNorm(p.soll, p.sollMax),
       };
     })
-    .sort(positionsFolge);
+    // IDA-441: im Laufweg des Fachplans; ohne Plan ist das die natürliche Fachfolge.
+    .sort(laufwegPositionsFolge(lagenFuerEinheit(db, fahrzeugId)));
 }
 
 export type TemplateUebersichtZeile = {

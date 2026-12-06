@@ -45,6 +45,8 @@ import type { Leser } from "./bestand";
 import { sollFuerFahrzeug } from "./fahrzeuge";
 import { geraeteFuerLagerort } from "./geraete";
 import { o2FlaschenFuerLagerort } from "./o2";
+import { lageText, lageVon } from "../domain/laufweg";
+import { lagenFuerEinheit } from "./fachplaene";
 
 /** ⚠️ KEIN VERFALL-FELD — Begruendung im Kopf dieser Datei. */
 export type ChecklistePosition = {
@@ -60,6 +62,8 @@ export type ChecklistePosition = {
 
 export type ChecklisteFach = {
   label: string;
+  /** IDA-441: „links, 3. Fach" aus dem Fachplan der Einheit; ohne Plan oder ohne Lage fehlt sie. */
+  lage?: string | null;
   positionen: ChecklistePosition[];
 };
 
@@ -70,6 +74,8 @@ export type ChecklisteGeraet = {
   /** MTK-/Ablauftext aus `geraetFaelligChip`, oder `null` (Objekt ohne Datum). */
   fristText: string | null;
   fristAuffaellig: boolean;
+  /** IDA-441: das Fach auf der Einheit, `null` bei Altdaten. */
+  fach?: string | null;
 };
 
 export type ChecklisteFlasche = {
@@ -87,6 +93,8 @@ export type ChecklisteFlasche = {
   wechselAbBar: number;
   /** ⚠️ `null` = NIE gemessen. Nicht 0 bar — der Fehlalarm aus §5.12. */
   letzterDruck: number | null;
+  /** IDA-441: das Fach auf der Einheit, `null` bei Altdaten. */
+  fach?: string | null;
 };
 
 export type ChecklisteBlatt = {
@@ -173,13 +181,20 @@ export function checklisteFuerFahrzeug(
         .where(eq(fahrzeugTemplates.id, fahrzeug.templateId)).get()?.name ?? null)
     : null;
 
+  // IDA-441: dieselben Lagen wie im Check — das Papier geht in derselben Richtung um das Fahrzeug.
+  const lagen = lagenFuerEinheit(db, fahrzeugId);
+  const lage = (label: string) => {
+    const l = lageVon(lagen, label);
+    return l ? lageText(l) : null;
+  };
+
   return {
     id: fahrzeug.id,
     name: fahrzeug.name,
     kennung: fahrzeug.kennung,
     einheitenart: fahrzeug.einheitenart,
     vorlage,
-    faecher: nachFaechern(positionen),
+    faecher: nachFaechern(positionen).map((fach) => ({ ...fach, lage: lage(fach.label) })),
     geraete: geraeteFuerLagerort(db, fahrzeugId, now).map((geraet) => ({
       id: geraet.id,
       name: geraet.name,
@@ -189,6 +204,7 @@ export function checklisteFuerFahrzeug(
       // gelb gehoeren auf dem Blatt hervorgehoben.
       fristAuffaellig: geraet.chip !== null
         && (geraet.chip.ton === "rot" || geraet.chip.ton === "gelb"),
+      fach: geraet.fachLabel,
     })),
     flaschen: o2FlaschenFuerLagerort(db, fahrzeugId).map((flasche) => ({
       id: flasche.id,
@@ -199,6 +215,7 @@ export function checklisteFuerFahrzeug(
       // Fehlalarm aus §5.12 wieder her: „nie gemessen" laese sich als leere
       // Flasche, und jemand traegt eine volle Flasche aus dem Fahrzeug.
       letzterDruck: flasche.letzterDruck,
+      fach: flasche.fachLabel,
     })),
     positionen: positionen.length,
   };

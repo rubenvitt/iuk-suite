@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { migrierteTestDb, type TestDb } from "../../_db/testdb";
 import {
-  bzGeraete, checks, fahrzeugTemplates, geraete, inventuren, lagerorte, o2Flaschen,
+  bzGeraete, checks, fachplaene, fahrzeugTemplates, geraete, inventuren, lagerorte, o2Flaschen,
 } from "../../_db/schema";
 import { HANDLAGER_ID } from "../konstanten";
 import { bzGeraetDetail } from "./bz";
 import { checkDetail } from "./checks";
+import { fachplanDetail } from "./fachplaene";
 import { templateDetail } from "./fahrzeuge";
 import { geraetById } from "./geraete";
 import { inventurLauf } from "./inventurVerlauf";
@@ -34,6 +35,7 @@ beforeEach(() => {
     { id: "o2-1", name: "O2 200", lagerortId: "rtw-1", nennfuelldruckBar: 200, aktiv: true, createdAt: NOW }).run();
   t.db.insert(fahrzeugTemplates).values(
     { id: "tpl-1", name: "RTW-Vorlage", aktiv: true, createdAt: NOW }).run();
+  t.db.insert(fachplaene).values({ id: "fp-1", name: "RTW", createdAt: NOW }).run();
   t.db.insert(checks).values(
     { id: "chk-1", fahrzeugId: "rtw-1", quelleTyp: "token", quelleId: "111-111",
       startedAt: NOW, completedAt: NOW, ergebnis: "{}" }).run();
@@ -45,6 +47,7 @@ afterEach(() => t.schliessen());
 const GEGENPROBE: [Detailroute, string, (id: string) => unknown][] = [
   ["bz", "bz-1", (id) => bzGeraetDetail(t.db, id, NOW)],
   ["check", "chk-1", (id) => checkDetail(t.db, id, NOW)],
+  ["fachplan", "fp-1", (id) => fachplanDetail(t.db, id)],
   ["geraet", "g-1", (id) => geraetById(t.db, id, NOW)],
   ["inventurlauf", "inv-1", (id) => inventurLauf(t.db, id)],
   ["sauerstoff", "o2-1", (id) => o2FlascheDetail(t.db, id)],
