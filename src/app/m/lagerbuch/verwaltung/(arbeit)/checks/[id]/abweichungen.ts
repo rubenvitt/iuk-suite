@@ -49,7 +49,8 @@ export function abgleichWeichtAb(zeile: AbgleichAnzeigeZeile): boolean {
  * liegt, weicht nicht ab.
  */
 export function nachfuellungWeichtAb(zeile: NachfuellAnzeigeZeile): boolean {
-  return zeile.lueckeZahl > 0 || zeile.zuVielZahl > 0;
+  // IDA-442: eine nach dem Aufdecken geänderte Zählung gehört angesehen, auch wenn das Fach stimmt.
+  return zeile.lueckeZahl > 0 || zeile.zuVielZahl > 0 || Boolean(zeile.vermerkText);
 }
 
 /** Geräte: fehlt, oder der Zustand ist nicht „In Ordnung" (auch „nicht erfasst"). */

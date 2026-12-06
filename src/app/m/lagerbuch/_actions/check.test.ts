@@ -534,6 +534,26 @@ describe("checkAbschluss — Abgleich und Nachfuellen, pro ARTIKEL", () => {
     expect(r.ok && r.wert.nachgefuellt).toBe(1);
   });
 
+  it("IDA-442: speichert die Zählung beim Aufdecken nur, wenn sie danach geändert wurde", async () => {
+    t.db.insert(sollPositionen).values([
+      { id: "sp-1b", fahrzeugId: "fz-1", fachLabel: "Fach 3", sort: 3, artikelId: "art-1",
+        soll: 4, entfernt: false },
+    ]).run();
+    const r = await checkAbschluss({
+      fahrzeugId: "fz-1", ...leer,
+      positionen: [
+        { sollPositionId: "sp-1", ist: 3, nachfuellMenge: 0, istAufgedeckt: 1 },
+        // Gleich geblieben: kein Vermerk, auch wenn ein Client den Wert mitschickt.
+        { sollPositionId: "sp-1b", ist: 2, nachfuellMenge: 0, istAufgedeckt: 2 },
+      ],
+    }, t.db);
+    expect(r.ok).toBe(true);
+    const roh = JSON.parse(t.db.select().from(checks).all()[0].ergebnis!);
+    const je = new Map(roh.positionen.map((p: { sollPositionId: string }) => [p.sollPositionId, p]));
+    expect(je.get("sp-1")).toMatchObject({ ist: 3, istAufgedeckt: 1 });
+    expect(je.get("sp-1b")).not.toHaveProperty("istAufgedeckt");
+  });
+
   it("ignoriert Grabstein-Positionen (`entfernt`)", async () => {
     t.db.update(sollPositionen).set({ entfernt: true }).where(eq(sollPositionen.id, "sp-1")).run();
     await expect(checkAbschluss({

@@ -99,6 +99,12 @@ const CheckSchema = z.object({
      * wird hier nur, was jemand in die Hand genommen und bestaetigt hat.
      */
     boxMenge: z.coerce.number().int().min(0).default(0),
+    /*
+     * IDA-442: die Zählung, die beim Aufdecken des Fachs stand („Fach gezählt"). Nur gesendet, wenn
+     * sie danach geändert wurde; die Verwaltung sieht dann einen Vermerk. Fehlt bei jedem Client von
+     * vorher und bei jeder unveränderten Zählung.
+     */
+    istAufgedeckt: z.coerce.number().int().min(0).optional(),
   })).default([]),
   geraete: z.array(z.object({
     geraetId: z.string().min(1),
@@ -384,7 +390,7 @@ export async function checkAbschluss(
       const wunsch = new Map<string, { nachfuell: number; box: number }>();
       const posErgebnis: {
         sollPositionId: string; artikelId: string; soll: number; ist: number;
-        sollMax?: number; box?: number;
+        sollMax?: number; box?: number; istAufgedeckt?: number;
       }[] = v.positionen.map((p) => {
         const row = byId.get(p.sollPositionId)!;   // `gruppiereZaehlung` hat die Zugehoerigkeit geprueft
         const nachfuellWunsch = Math.min(p.nachfuellMenge, Math.max(0, row.soll - p.ist));
@@ -399,6 +405,8 @@ export async function checkAbschluss(
           sollPositionId: row.id, artikelId: row.artikelId, soll: row.soll, ist: p.ist,
           ...(row.sollMax != null && row.sollMax > row.soll ? { sollMax: row.sollMax } : {}),
           ...(boxWunsch > 0 ? { box: boxWunsch } : {}),
+          // IDA-442: der Vermerk nur, wenn die Zählung nach dem Aufdecken wirklich anders ist.
+          ...(p.istAufgedeckt !== undefined && p.istAufgedeckt !== p.ist ? { istAufgedeckt: p.istAufgedeckt } : {}),
         };
       });
       const gruppen = [...zaehlung.values()].map((g) => ({

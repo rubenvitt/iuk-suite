@@ -100,8 +100,11 @@ export function checkDetailInhalt(
           // Gelb, nicht Rot: zu viel ist ein Hinweis, kein Mangel (Falle 3).
           ? chip(position.box > 0 ? `${zuViel} zu viel · ${position.box} in Box` : `${zuViel} zu viel`, "gelb")
           : chip("vollständig", "ok"),
+      // IDA-442: die Zählung beim Aufdecken, wenn sie danach geändert wurde.
+      vermerkText: position.istAufgedeckt === null ? null : `erst ${position.istAufgedeckt}`,
     };
   });
+  const vermerke = check.positionen.filter((p) => p.istAufgedeckt !== null).length;
   const geraeteZeilen: GeraetAnzeigeZeile[] = check.geraete.map((geraet) => {
     const zustandTon: DetailChipAnzeige["ton"] = geraet.zustand === null
       ? "grau"
@@ -366,6 +369,22 @@ export function checkDetailInhalt(
         * beides, gewinnt die Bedingung hier — die Nullen fallen weg. Das ist
         * richtig herum: bei ihm steht nicht einmal fest, ob noch gezaehlt wird.
         */}
+      {/*
+        * IDA-442 — DER VERMERK: im Check wird je Fach erst blind gezählt, dann deckt „Fach gezählt"
+        * die Fehlmenge auf. Wer danach die Zählung ändert, darf das; die Verwaltung soll es sehen.
+        * `info`, nicht `warning`: eine Korrektur ist kein Fehler, nur ein Grund hinzusehen.
+        */}
+      {vermerke > 0 ? (
+        <Alert
+          type="info"
+          showIcon={false}
+          style={{ marginBlockEnd: SPACE.lg }}
+          title={`${vermerke === 1 ? "Bei 1 Position wurde" : `Bei ${vermerke} Positionen wurde`} die Zählung`
+            + " geändert, nachdem die Fehlmenge aufgedeckt war. Die Tabelle „Nachfüllung (je Fach)\" nennt"
+            + " die erste Zählung."}
+        />
+      ) : null}
+
       {/* Verwaltungscheck: der Freitext der Verwaltung, wenn sie einen geschrieben hat. */}
       {check.kommentar ? (
         <p data-rolle="check-kommentar" style={{ marginBlockEnd: SPACE.lg, whiteSpace: "pre-wrap" }}>

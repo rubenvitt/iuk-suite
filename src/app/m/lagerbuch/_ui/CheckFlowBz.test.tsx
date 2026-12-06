@@ -63,31 +63,48 @@ const flow = (p: {
 
 const fachVon = (name: string) => {
   const zeile = queryAll("[data-rolle='bz-zeile']").find((z) => z.textContent?.includes(name))!;
-  return zeile.closest("[data-rolle='zaehlliste'] > div")!.querySelector("[data-rolle='fach-kopf']")!
+  return zeile.closest("[data-rolle='fach']")!.querySelector("[data-rolle='fach-kopf']")!
     .textContent;
+};
+/** Klappt ein Fach per Kopf auf, wenn es zu ist (IDA-442: je ein Fach offen). */
+const fachOeffnen = async (fach: string) => {
+  const kopf = query(`[data-rolle='fach'][data-fach='${fach}'] [data-rolle='fach-kopf']`);
+  if (kopf.getAttribute("aria-expanded") !== "true") await clickElement(kopf);
+};
+const nullZaehlen = async () => {
+  for (const el of queryAll("[data-rolle='zaehlliste'] button[aria-label$='verringern']")) {
+    await clickElement(el);
+  }
 };
 
 describe("Vollcheck — BZ-Geräte im Fach", () => {
   it("stellt jedes BZ-Gerät in sein Fach, eines ohne Fach unter „Ohne Fach“ zuletzt", async () => {
     await flow();
-    expect(queryAll("[data-rolle='bz-zeile']")).toHaveLength(2);
-    expect(fachVon("BZ-Gerät Koffer")).toContain("Medizinkoffer");
-    expect(fachVon("BZ-Gerät lose")).toContain("Ohne Fach");
     const koepfe = queryAll("[data-rolle='fach-kopf']").map((k) => k.textContent ?? "");
     expect(koepfe[koepfe.length - 1]).toContain("Ohne Fach");
-    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("Noch 4 von 4 zu zählen");
+    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("Noch 3 von 3 Fächern offen");
+    await fachOeffnen("Medizinkoffer");
+    expect(queryAll("[data-rolle='bz-zeile']")).toHaveLength(1);
+    expect(fachVon("BZ-Gerät Koffer")).toContain("Medizinkoffer");
+    await fachOeffnen("Ohne Fach");
+    expect(fachVon("BZ-Gerät lose")).toContain("Ohne Fach");
   });
 
-  it("sperrt „Weiter“, bis jedes BZ-Gerät beantwortet ist, und sendet die Antworten", async () => {
+  it("hält das Fach offen, bis jedes BZ-Gerät beantwortet ist, und sendet die Antworten", async () => {
     await flow();
-    for (const el of queryAll("[data-rolle='zaehlliste'] button[aria-label$='verringern']")) {
-      await clickElement(el);
-    }
-    expect(queryAll("[data-rolle='weiter']")).toHaveLength(0);
+    await nullZaehlen();
+    await click("[data-rolle='fach-gezaehlt']");
+    await click("[data-rolle='fach-fertig']"); // → Medizinkoffer
+    await nullZaehlen();
+    expect(query("[data-rolle='fach-rest']").textContent).toBe("Noch 1 in diesem Fach");
     await click("[aria-label='BZ-Gerät Koffer vorhanden']");
+    await click("[data-rolle='fach-gezaehlt']");
+    await click("[data-rolle='fach-fertig']"); // → Ohne Fach
+    expect(queryAll("[data-rolle='abschliessen']")).toHaveLength(0);
     await click("[aria-label='BZ-Gerät lose fehlt']");
-    expect(queryAll("[data-rolle='weiter']")).toHaveLength(1);
-    await click("[data-rolle='weiter']");
+    // Nur ein Gerät im Fach, nichts aufzudecken: gleich „Fach fertig".
+    expect(query("[data-rolle='fach-gezaehlt']").textContent).toBe("Fach fertig");
+    await click("[data-rolle='fach-gezaehlt']");
     await click("[data-rolle='abschliessen']");
     expect(abschluss).toHaveBeenCalledTimes(1);
     expect(abschluss.mock.calls[0][0].bzGeraete).toEqual([
@@ -99,6 +116,7 @@ describe("Vollcheck — BZ-Geräte im Fach", () => {
     await flow({ soll: [], bz: [BZ[0]] });
     expect(queryAll("[data-rolle='schritt']").map((s) => s.textContent)).toHaveLength(1);
     await click("[aria-label='BZ-Gerät Koffer vorhanden']");
+    await click("[data-rolle='fach-gezaehlt']");
     await click("[data-rolle='abschliessen']");
     expect(abschluss.mock.calls[0][0].bzGeraete).toEqual([{ bzGeraetId: "g1", vorhanden: true }]);
   });
@@ -109,6 +127,8 @@ describe("Kurzcheck — BZ-Geräte aus Stichprobe und Plombe", () => {
 
   it("zeigt nur das gezogene BZ-Gerät, mit Grund", async () => {
     await flow({ art: "kurz", stichprobe: { "sp-a": "Zufällig gezogen", "bz:g2": "Noch nie gezählt" } });
+    expect(queryAll("[data-rolle='fach']").map((f) => f.getAttribute("data-fach"))).toEqual(["Fach 1", "Ohne Fach"]);
+    await fachOeffnen("Ohne Fach");
     expect(queryAll("[data-rolle='bz-zeile']").map((z) => z.textContent))
       .toEqual([expect.stringContaining("BZ-Gerät lose")]);
     expect(query("[data-rolle='bz-zeile'] [data-rolle='stichprobe-grund']").textContent).toBe("Noch nie gezählt");
@@ -120,6 +140,7 @@ describe("Kurzcheck — BZ-Geräte aus Stichprobe und Plombe", () => {
       plomben: [KOFFER], versiegelt: { "pl-k": ["sp-k", "bz:g1"] },
     });
     // IDA-441: die Plombe steht im Zählschritt; das Gerät erscheint ohne Schrittwechsel darunter.
+    await fachOeffnen("Medizinkoffer");
     await fill("[data-rolle='plombe-nummer']", "9");
     const zeile = query("[data-rolle='bz-zeile']");
     expect(zeile.textContent).toContain("BZ-Gerät Koffer");

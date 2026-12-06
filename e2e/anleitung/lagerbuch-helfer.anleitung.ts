@@ -232,43 +232,65 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
 
   await kurz.click();
   await page.waitForURL((u) => u.searchParams.get("art") === "kurz");
-  const plombe = page.locator("[data-rolle='plombe']").first();
-  const nummer = plombe.locator("[data-rolle='plombe-nummer']");
-  await nummer.fill("4711-001");
-  // IDA-432: jede Plombe braucht eine Eingabe; die Kindernotfalltasche hat noch keine.
-  await page.locator("[data-rolle='plombe']").nth(1).locator("[data-rolle='plombe-fehlt']").click();
-  await bild(page, bilder, "c3-plomben", [[nummer, plombe.locator("[data-rolle='plombe-fehlt']")]], plombe);
 
-  // IDA-441: die Plomben stehen im Zählschritt, jede als erste Zeile ihres Fachs — kein Wechsel.
+  /*
+   * IDA-442: je Fach zählen, „Fach gezählt", auffüllen, „Fach fertig" — danach klappt das nächste
+   * offene Fach von selbst auf. Die Plombe steht als erste Zeile in ihrem Fach (IDA-441). Kompressen
+   * fehlen, Mullbinden sind zu viele, der Rest ist einmal da: so zeigt das Aufdecken beides, was aus
+   * dem Handlager kommt und was in die Box geht.
+   */
   const weiter = page.locator("[data-rolle='weiter']");
   const zeilen = page.locator("[data-rolle='zaehlzeile']");
-  await expect(zeilen.first()).toBeVisible();
-  // Kompressen fehlen, Mullbinden sind zu viele, der Rest ist einmal da: so hat der Nachfüll-Schritt
-  // beides zu zeigen, aufs Fahrzeug und in die Box.
-  const tippe = async (artikel: string, menge: string) => {
-    const feld = page.getByRole("textbox", { name: new RegExp(`^${artikel}`) });
-    await feld.click();
-    await page.keyboard.type(menge);
-    await expect(feld).toHaveValue(menge);
-  };
-  await tippe("Kompressen 10×10 cm, steril", "9");
-  await tippe("Mullbinde 6 cm", "22");
-  for (const zeile of (await zeilen.all()).slice(2)) {
-    await zeile.getByRole("button", { name: /erhöhen$/ }).click();
-  }
-  // IDA-433: ein gezogenes BZ-Gerät steht in seinem Fach und braucht „vorhanden".
-  for (const da of await page.locator("[data-rolle='bz-vorhanden']").all()) await da.click();
-  await expect(weiter).toBeEnabled();
-  await bild(page, bilder, "c4-zaehlen", [zeilen.first()]);
-
   const schritt = (name: string) => page.locator("[data-rolle='schritt']").filter({ hasText: name });
-  await weiter.click();
-  await expect(page.getByText("Aus dem Handlager aufs Fahrzeug legen")).toBeVisible();
-  // IDA-377: „geholt" startet bei 0. IDA-426: kein Sammelknopf — jede Zeile einzeln.
-  for (const plus of await page.getByRole("button", { name: /^aufgefüllt .* erhöhen$/ }).all()) await plus.click();
-  // IDA-434: auch die Box beginnt bei 0.
-  for (const plus of await page.getByRole("button", { name: /^in die Box .* erhöhen$/ }).all()) await plus.click();
-  await bild(page, bilder, "c5-nachfuellen", [schritt("Nachfüllen"), page.getByRole("button", { name: /^aufgefüllt .* erhöhen$/ }).first()], schritt("Nachfüllen"));
+  const MENGE: Record<string, string> = { "Kompressen 10×10 cm, steril": "9", "Mullbinde 6 cm": "22" };
+  let plombeGezeigt = false;
+  for (let runde = 0; await page.locator("[data-rolle='zaehl-stand']").count() > 0; runde++) {
+    expect(runde, "ein Fach im Kurzcheck wird nicht fertig").toBeLessThan(20);
+    await expect(page.locator("[data-rolle='fach-aktionen']")).toBeVisible();
+    // IDA-432: jede Plombe braucht eine Eingabe; die erste wird abgelesen, jede weitere hat noch keine.
+    for (const plombe of await page.locator("[data-rolle='plombe']").all()) {
+      const nummer = plombe.locator("[data-rolle='plombe-nummer']");
+      const fehlt = plombe.locator("[data-rolle='plombe-fehlt']");
+      if ((await nummer.inputValue()) !== "" || (await fehlt.getAttribute("aria-pressed")) === "true") continue;
+      if (plombeGezeigt) { await fehlt.click(); continue; }
+      await nummer.fill("4711-001");
+      await bild(page, bilder, "c3-plomben", [[nummer, fehlt]], plombe);
+      plombeGezeigt = true;
+    }
+    let bildfach = false;
+    for (const zeile of await zeilen.all()) {
+      if (!(await zeile.textContent())?.includes("nicht gezählt")) continue;
+      const feld = zeile.getByRole("textbox");
+      const name = (await feld.getAttribute("aria-label")) ?? "";
+      if (MENGE[name]) {
+        await feld.click();
+        await page.keyboard.type(MENGE[name]);
+        await expect(feld).toHaveValue(MENGE[name]);
+        bildfach = true;
+      } else {
+        await zeile.getByRole("button", { name: /erhöhen$/ }).click();
+      }
+    }
+    // IDA-433: ein gezogenes BZ-Gerät steht in seinem Fach und braucht „vorhanden".
+    for (const da of await page.locator("[data-rolle='bz-vorhanden'][aria-pressed='false']").all()) await da.click();
+    const gezaehlt = page.locator("[data-rolle='fach-gezaehlt']");
+    await expect(gezaehlt).toBeEnabled();
+    if (bildfach) await bild(page, bilder, "c4-zaehlen", [zeilen.first()]);
+    await gezaehlt.click();
+    // IDA-377: „aufgefüllt" startet bei 0. IDA-426: kein Sammelknopf — jede Zeile einzeln.
+    for (const plus of await page.getByRole("button", { name: /^aufgefüllt .* erhöhen$/ }).all()) await plus.click();
+    // IDA-434: auch die Box beginnt bei 0.
+    for (const plus of await page.getByRole("button", { name: /^in die Box .* erhöhen$/ }).all()) await plus.click();
+    const fertig = page.locator("[data-rolle='fach-fertig']");
+    if (await fertig.count() === 0) continue; // ein Fach ohne Material ist mit „Fach fertig" schon zu
+    if (bildfach) {
+      const aufgefuellt = page.getByRole("button", { name: /^aufgefüllt .* erhöhen$/ }).first();
+      await bild(page, bilder, "c5-auffuellen", [aufgefuellt, fertig], page.locator("[data-rolle='aufdeck']").first());
+    }
+    await fertig.click();
+  }
+  expect(plombeGezeigt, "der Kurzcheck am RTW 1 hat keine Plombe mehr").toBe(true);
+  await expect(weiter).toBeEnabled();
 
   await weiter.click();
   await expect(page.getByText("Sind die Geräte da und in Ordnung?")).toBeVisible();
