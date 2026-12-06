@@ -142,21 +142,23 @@ const ZURUECK = "[data-rolle='zurueck-zaehlen']";
  * ⚠️ `clickElement` und NICHT `el.click()` (Befund 32, zweite Haelfte): ein
  * rohes `.click()` laeuft ohne das `act`-Flushen des Harness, die
  * Zustandsaenderung kommt nie im Baum an, und der Test misst den Ausgangswert.
+ *
+ * IDA-442: nur die ZAEHLER. Seit „Fach gezählt" stehen unter der Zaehlzeile die
+ * Zaehler „aufgefüllt" und „in die Box" — ein `[n]` ueber alle Stepper zaehlte
+ * sie mit.
  */
+const NUR_ZAEHLER = ":not([aria-label^='aufgefüllt']):not([aria-label^='in die Box'])";
 const minus = (n: number) =>
-  clickElement(queryAll("button[aria-label$='verringern']")[n]);
-const plus = (n: number) => clickElement(queryAll("button[aria-label$='erhöhen']")[n]);
+  clickElement(queryAll(`button[aria-label$='verringern']${NUR_ZAEHLER}`)[n]);
+const plus = (n: number) => clickElement(queryAll(`button[aria-label$='erhöhen']${NUR_ZAEHLER}`)[n]);
 
-/**
- * Bestaetigt JEDE Zeile der Zaehlliste mit einem „−" und loest damit den Riegel
- * aus DRK-304 (unberuehrte Position sperrt „Weiter"). Der Wert bleibt 0 — das
- * ist fuer jeden Test gedacht, dem die gezaehlte MENGE gleichgueltig ist und der
- * nur an den Schritt dahinter will.
- */
-const alleBestaetigen = async () => {
-  for (const el of queryAll("[data-rolle='zaehlliste'] button[aria-label$='verringern']")) {
-    await clickElement(el);
-  }
+const FACH_GEZAEHLT = "[data-rolle='fach-gezaehlt']";
+const FACH_FERTIG = "[data-rolle='fach-fertig']";
+const FACH_SPAETER = "[data-rolle='fach-spaeter']";
+/** Klappt ein Fach per Kopf auf, wenn es zu ist (IDA-442: Faecher sind frei waehlbar). */
+const fachOeffnen = async (fach: string) => {
+  const kopf = query(`[data-rolle='fach'][data-fach='${fach}'] [data-rolle='fach-kopf']`);
+  if (kopf.getAttribute("aria-expanded") !== "true") await clickElement(kopf);
 };
 
 /**
@@ -181,16 +183,62 @@ const druckAblesen = async (wert: number) => {
   }
 };
 
-/** IDA-377: das „geholt"-Feld ist tippbar; die Menge steht im `input`, nicht mehr in `stepanzeige`. */
-const NF_FELD = "[data-rolle='nf-liste'] input[type='text']";
+/**
+ * Bestaetigt im OFFENEN Fach jede noch nicht gezaehlte Zeile mit einem „−" (Wert
+ * 0) und jedes offene BZ-Geraet mit „vorhanden" — der Riegel aus DRK-304 (eine
+ * unberuehrte Position zaehlt nicht). Fuer jeden Test, dem die MENGE gleichgueltig ist.
+ */
+const offeneBestaetigen = async () => {
+  for (const z of queryAll("[data-rolle='zaehlliste'] [data-rolle='zaehlzeile']")) {
+    const chips = [...z.querySelectorAll("[data-rolle='helfer-chip']")].map((c) => c.textContent);
+    if (!chips.includes("nicht gezählt")) continue;
+    await clickElement(z.querySelector<HTMLElement>(`button[aria-label$='verringern']${NUR_ZAEHLER}`)!);
+  }
+  for (const z of queryAll("[data-rolle='zaehlliste'] [data-rolle='bz-zeile']")) {
+    if (z.querySelector("[aria-pressed='true']")) continue;
+    await clickElement(z.querySelector<HTMLElement>("[data-rolle='bz-vorhanden']")!);
+  }
+};
+
+/**
+ * IDA-442 — DER GANZE ZAEHLSCHRITT, Fach fuer Fach: offene Zeilen bestaetigen,
+ * „Fach gezählt", optional auffuellen, „Fach fertig". Danach klappt das naechste
+ * offene Fach von selbst auf. Ersetzt das fruehere „alles bestaetigen, Weiter".
+ */
+/** Das aufgeklappte Fach, oder `null`. */
+const offenesFach = () =>
+  document.querySelector("[data-rolle='fach-kopf'][aria-expanded='true']")
+    ?.closest("[data-rolle='fach']")?.getAttribute("data-fach") ?? null;
+
+/** Zaehlt NUR das offene Fach durch: bestaetigen, „Fach gezählt", „Fach fertig". */
+const allesZaehlenImOffenen = async () => {
+  await offeneBestaetigen();
+  if (exists(FACH_GEZAEHLT)) await click(FACH_GEZAEHLT);
+  if (exists(FACH_FERTIG)) await click(FACH_FERTIG);
+};
+
+const allesZaehlen = async ({ auffuellen: fuellen = false } = {}) => {
+  for (let runde = 0; exists("[data-rolle='zaehl-stand']"); runde++) {
+    if (runde > 40) throw new Error("allesZaehlen: ein Fach wird nicht fertig");
+    if (!exists("[data-rolle='fach-aktionen']")) await click("[data-rolle='naechste-offene']");
+    await offeneBestaetigen();
+    if (exists(FACH_GEZAEHLT)) await click(FACH_GEZAEHLT);
+    if (fuellen) await auffuellen();
+    if (exists(FACH_FERTIG)) await click(FACH_FERTIG);
+  }
+};
+
+/** IDA-377: das „aufgefüllt"-Feld ist tippbar; die Menge steht im `input`. */
+const NF_FELD = "input[aria-label^='aufgefüllt']";
 const geholt = () => queryAll<HTMLInputElement>(NF_FELD).map((e) => e.value);
 /**
- * IDA-426: „Alles geholt" gibt es nicht mehr — jede Zeile bekommt ihren eigenen Eintrag. Der Helfer
- * traegt je Zeile die Luecke ein, hoechstens so viel, wie im Handlager liegt.
+ * IDA-426: „Alles geholt" gibt es nicht — jede Zeile bekommt ihren eigenen
+ * Eintrag. Traegt je sichtbarer Zeile die Luecke ein, hoechstens so viel, wie im
+ * Handlager liegt (im aufgedeckten Fach wie auf der Holliste).
  */
-const allesHolen = async () => {
+const auffuellen = async () => {
   for (const feld of queryAll(NF_FELD)) {
-    const zeile = feld.closest("[data-rolle='nf-zeile']");
+    const zeile = feld.closest("[data-rolle='aufdeck'], [data-rolle='nf-zeile']");
     const text = zeile?.textContent ?? "";
     const m = /(\d+) fehl/.exec(text);
     if (!m) throw new Error("Zeile ohne Fehlmenge");
@@ -204,11 +252,15 @@ const allesHolen = async () => {
  * Die Zahlenfelder der Zaehlliste — seit IDA-233 tippbar. `type='text'` und
  * NICHT `inputmode`: das Verfallsfeld traegt ebenfalls `inputMode="numeric"`
  * (Rueckfall fuer Browser ohne Monatsauswahl) und liegt im selben Teilbaum.
+ * Ohne die Zaehler „aufgefüllt" (IDA-442).
  */
-const ZAHLFELD = "[data-rolle='zaehlliste'] input[type='text']";
+const ZAHLFELD = `[data-rolle='zaehlliste'] input[type='text']${NUR_ZAEHLER}`;
 const zahlfelder = () => queryAll<HTMLInputElement>(ZAHLFELD);
-/** Seit 2026-12-03 gibt es im Zaehlschritt kein gesperrtes Weiter mehr: es steht erst da, wenn alles gezaehlt ist. */
-const gesperrt = () => document.querySelector(WEITER) === null;
+/**
+ * Seit 2026-12-03 gibt es im Zaehlschritt kein gesperrtes Weiter mehr: es steht
+ * erst da, wenn alles erledigt ist — seit IDA-442 jedes FACH (gezaehlt UND fertig).
+ */
+const gesperrt = () => document.querySelector(WEITER) === null && document.querySelector(ABSCHLIESSEN) === null;
 
 /**
  * Klappt JEDES Verfallsfeld der Zaehlliste auf. Seit IDA-233 liegt es hinter
@@ -270,7 +322,7 @@ afterEach(async () => {
 });
 
 describe("CheckFlow — die adaptive Schrittfolge (1:1, §7.9.2)", () => {
-  it("Artikel + Geraete + Flaschen ergeben VIER Schritte", async () => {
+  it("Artikel + Geraete + Flaschen ergeben DREI Schritte — Auffuellen ist kein eigener (IDA-442)", async () => {
     await mount(
       <CheckFlow
     kontoZugang={false} {...VOLL}
@@ -285,14 +337,13 @@ describe("CheckFlow — die adaptive Schrittfolge (1:1, §7.9.2)", () => {
       />,
     );
     expect(queryAll("[data-rolle='schritt']").map((e) => e.textContent?.trim())).toEqual([
-      "1 Zählen",
-      "2 Nachfüllen",
-      "3 Geräte",
-      "4 Sauerstoff",
+      "1 Zählen und Auffüllen",
+      "2 Geräte",
+      "3 Sauerstoff",
     ]);
   });
 
-  it("Fahrzeug OHNE Geraete hat DREI Schritte", async () => {
+  it("Fahrzeug OHNE Geraete hat ZWEI Schritte", async () => {
     await mount(
       <CheckFlow
     kontoZugang={false} {...VOLL}
@@ -307,9 +358,8 @@ describe("CheckFlow — die adaptive Schrittfolge (1:1, §7.9.2)", () => {
       />,
     );
     expect(queryAll("[data-rolle='schritt']").map((e) => e.textContent?.trim())).toEqual([
-      "1 Zählen",
-      "2 Nachfüllen",
-      "3 Sauerstoff",
+      "1 Zählen und Auffüllen",
+      "2 Sauerstoff",
     ]);
   });
 
@@ -449,7 +499,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
     expect(query("[data-rolle='zaehlzeile']").textContent!.match(/Pkg\./g)).toHaveLength(1);
   });
 
-  it("eine unberuehrte Position sperrt „Weiter\" — und zaehlt sich im Text mit", async () => {
+  it("eine unberuehrte Position sperrt „Fach gezählt\" — und zaehlt sich im Text mit", async () => {
     /*
      * DER RIEGEL, OHNE DEN DRK-304 EIN DATENVERLUSTPFAD WAERE. Mit 0 als
      * Startwert ist „durchklicken" nicht mehr harmlos: `check.ts` rechnet aus
@@ -458,8 +508,10 @@ describe("CheckFlow — der Zaehlschritt", () => {
      * verbietet genau das („keine automatische Deutung von 0 als bestaetigter
      * Leerbestand").
      *
-     * Zwei Positionen, damit die Zahl im Text etwas aussagt: mit einer einzigen
-     * bliebe „1 von 1" auch dann gruen, wenn gar nicht gezaehlt wuerde.
+     * Seit IDA-442 sitzt der Riegel am FACH: „Fach gezählt" (und damit das
+     * Aufdecken) erscheint erst, wenn jede Zeile des Fachs gezaehlt ist, und
+     * „Weiter" erst, wenn jedes Fach fertig ist. Zwei Zeilen im Fach, damit die
+     * Zahl im Text etwas aussagt.
      */
     await mount(
       <CheckFlow
@@ -469,18 +521,19 @@ describe("CheckFlow — der Zaehlschritt", () => {
         flaschen={[]}
         verfall={{}}
         warn={WARN}
-        soll={[POS({ id: "sp-1" }), POS({ id: "sp-2", fachLabel: "Fach 2" })]}
+        soll={[POS({ id: "sp-1" }), POS({ id: "sp-2", artikelId: "art-2" })]}
         andereEinheitErreichbar
         letzterCheckText={null}
       />,
     );
     expect(gesperrt()).toBe(true);
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("2 von 2");
+    expect(exists(FACH_GEZAEHLT)).toBe(false);
+    expect(query("[data-rolle='fach-rest']").textContent).toBe("Noch 2 in diesem Fach");
 
     // Die ERSTE Position hochgezaehlt — der Riegel haelt weiter, die Zahl faellt.
     await plus(0);
-    expect(gesperrt()).toBe(true);
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 von 2");
+    expect(exists(FACH_GEZAEHLT)).toBe(false);
+    expect(query("[data-rolle='fach-rest']").textContent).toBe("Noch 1 in diesem Fach");
 
     /*
      * Die ZWEITE mit „−" bestaetigt. Das ist der Weg fuer ein WIRKLICH leeres
@@ -491,18 +544,22 @@ describe("CheckFlow — der Zaehlschritt", () => {
      */
     await minus(1);
     expect(zahlfelder().map((f) => f.value)).toEqual(["1", "0"]);
+    expect(exists("[data-rolle='fach-rest']")).toBe(false);
+    expect(exists(FACH_GEZAEHLT)).toBe(true);
+    // Gezaehlt ist noch nicht fertig: „Weiter" kommt erst nach „Fach fertig".
+    expect(gesperrt()).toBe(true);
+    await click(FACH_GEZAEHLT);
+    expect(gesperrt()).toBe(true);
+    await click(FACH_FERTIG);
     expect(gesperrt()).toBe(false);
   });
 
-  it("solange etwas offen ist, steht EINE Leiste da — „Weiterzählen\" statt eines grauen Weiter (2026-12-03)", async () => {
+  it("solange ein Fach offen ist, steht EINE Leiste da — „Weiterzählen\" statt eines grauen Weiter (2026-12-03)", async () => {
     /*
      * Im Praxistest (Dienstabend 2026-12-02) standen am Listenende zwei Leisten
      * uebereinander: „0 von 1 gezählt" mit „Nächste offene" und „Noch 1 von 1 zu
      * zählen" mit grauem Weiter. Niemand verstand, was zu tun ist. Jetzt gibt es
      * je Zustand genau eine Leiste mit genau einer Handlung.
-     *
-     * Die erste offene ist hier die ZWEITE Zeile, nicht die erste — sonst
-     * bliebe der Test gruen, wenn der Knopf blind auf die erste Zeile zeigte.
      */
     await mount(
       <CheckFlow
@@ -520,25 +577,32 @@ describe("CheckFlow — der Zaehlschritt", () => {
     await plus(0);
     expect(exists("[data-rolle='abschlussleiste']")).toBe(false);
     expect(queryAll("[data-rolle='zaehl-summe']")).toHaveLength(1);
-    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("Noch 1 von 2 zu zählen");
+    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("Noch 2 von 2 Fächern offen");
     expect(query("[data-rolle='naechste-offene']").textContent).toBe("Weiterzählen");
+    // Im offenen Fach ist alles gezaehlt: „Weiterzählen" fuehrt an seinen Knopf.
     await click("[data-rolle='naechste-offene']");
-    expect(document.activeElement).toBe(zahlfelder()[1]);
+    expect(document.activeElement).toBe(query(FACH_GEZAEHLT));
 
-    // Alles gezaehlt: der Stand geht, die Weiter-Leiste kommt — nie beide.
-    await minus(1);
+    // Alles erledigt: der Stand geht, die Weiter-Leiste kommt — nie beide.
+    await click(FACH_GEZAEHLT);
+    await click(FACH_FERTIG);
+    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("Noch 1 von 2 Fächern offen");
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+    await click(FACH_FERTIG);
     expect(exists("[data-rolle='zaehl-stand']")).toBe(false);
     expect(queryAll("[data-rolle='zaehl-summe']")).toHaveLength(1);
     expect(query("[data-rolle='abschlussleiste']").textContent).toContain("Alles gezählt");
   });
 
-  it("der Riegel steht in `zurNachfuellung` SELBST, nicht nur am Knopf (DRK-304)", () => {
+  it("der Riegel steht in `fachAufdecken` und `abschliessen` SELBST, nicht nur am Knopf (DRK-304)", () => {
     /*
-     * Das `disabled` sichert genau EINEN Pfad. Ein zweiter — eine Enter-Taste,
-     * ein Kuerzel, ein spaeter angehaengter „ueberspringen"-Weg — umginge ihn,
-     * ohne dass ein Tor etwas meldet: `zurNachfuellung` rechnet mit `istWert(p)`
-     * und saehe jede unberuehrte Position als volle Luecke. Der Wechsel in den
-     * Nachfuellschritt muss deshalb an der FUNKTION scheitern, nicht am Knopf.
+     * Das Fehlen des Knopfs sichert genau EINEN Pfad. Ein zweiter — eine
+     * Enter-Taste, ein Kuerzel, ein spaeter angehaengter „ueberspringen"-Weg —
+     * umginge ihn, ohne dass ein Tor etwas meldet: `fachAufdecken` merkt sich
+     * `istWert(p)` und saehe jede unberuehrte Position als volle Luecke. Das
+     * Aufdecken muss deshalb an der FUNKTION scheitern, nicht am Knopf; ebenso
+     * der Abschluss an einem offenen Fach.
      *
      * ⚠️ WARUM EIN QUELLTEXT-SCAN UND KEIN DOM-TEST. Der naheliegende Weg waere,
      * das Attribut im Test zu entfernen und dann zu klicken. DAS MISST NICHTS,
@@ -547,21 +611,20 @@ describe("CheckFlow — der Zaehlschritt", () => {
      * (`react-dom-client.development.js:3292`, `props.disabled` in der
      * `onClick`-Verzweigung). Nach `el.disabled = false` steht das Attribut auf
      * `null`, der Klick wird zugestellt — und der Handler laeuft trotzdem nicht.
-     * Ein so gebauter Test ist gruen, OB DER WAECHTER DA IST ODER NICHT
-     * (nachgestellt: mit entferntem `if` blieben alle 52 Tests gruen).
      *
      * Der Scan prueft die ERSTE Anweisung der Funktion — ein Waechter weiter
-     * unten liesse die greedy Rechnung schon laufen.
+     * unten liesse die Rechnung schon laufen.
      */
     const quelle = ohneKommentare(readFileSync(QUELLE, "utf8"));
-    expect(quelle).toMatch(/const zurNachfuellung = \(\) => \{\s*if \(ungezaehlt > 0\) return;/);
+    expect(quelle).toMatch(/const fachAufdecken = \(fach: string\) => \{\s*if \(fachRest\(fach\) > 0\) return;/);
+    expect(quelle).toMatch(/if \(faecherOffen\.length > 0\) \{ setPhase\("zaehlen"\); return; \}/);
   });
 
   it("eine noch nicht gezaehlte Zeile sagt das — und auch gezaehlt nennt sie keine Luecke", async () => {
     /*
      * Die Luecke einer unberuehrten Position ist UNBEKANNT, nicht „voll".
-     * Seit IDA-219 nennt der Zaehlschritt sie auch NACH dem Zaehlen nicht:
-     * gezaehlt wird blind, die Luecke steht erst im Schritt „Nachfuellen".
+     * Seit IDA-219 nennt die Zaehlzeile sie auch NACH dem Zaehlen nicht:
+     * gezaehlt wird blind, die Luecke steht erst nach „Fach gezählt" (IDA-442).
      */
     await mount(
       <CheckFlow
@@ -577,11 +640,11 @@ describe("CheckFlow — der Zaehlschritt", () => {
       />,
     );
     expect(query("[data-rolle='zaehlliste']").textContent).toContain("nicht gezählt");
-    expect(query("[data-rolle='zaehlliste']").textContent).not.toContain("nachfüllen");
+    expect(query("[data-rolle='zaehlliste']").textContent).not.toContain("fehl");
 
     await minus(0);
     expect(query("[data-rolle='zaehlliste']").textContent).not.toContain("nicht gezählt");
-    expect(query("[data-rolle='zaehlliste']").textContent).not.toContain("nachfüllen");
+    expect(query("[data-rolle='zaehlliste']").textContent).not.toContain("fehl");
   });
 
   it("der gesperrte Weiter-Knopf SIEHT gesperrt aus (DRK-304)", async () => {
@@ -610,7 +673,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
     kontoZugang={false} {...VOLL}
         fahrzeug={FZ}
         soll={[POS()]}
-        geraete={[]}
+        geraete={[GERAET]}
         flaschen={[]}
         verfall={{}}
         warn={WARN}
@@ -620,8 +683,8 @@ describe("CheckFlow — der Zaehlschritt", () => {
     );
     expect(gesperrt()).toBe(true);
 
-    // Gezaehlt: der Knopf ist da, traegt `.abschlussGo` und ist frei.
-    await minus(0);
+    // Gezaehlt und fertig: der Knopf ist da, traegt `.abschlussGo` und ist frei.
+    await allesZaehlen();
     expect(query(WEITER).className).toMatch(/abschlussGo/);
     expect(query<HTMLButtonElement>(WEITER).disabled).toBe(false);
     expect(query(WEITER).hasAttribute("aria-disabled")).toBe(false);
@@ -655,16 +718,17 @@ describe("CheckFlow — der Zaehlschritt", () => {
         letzterCheckText={null}
       />,
     );
-    // Der Zaehlschritt: die Leiste steht am Listenende (sie erscheint, sobald alles gezaehlt ist).
-    await plus(0);
+    // Der Zaehlschritt: die Leiste steht am Listenende (sie erscheint, sobald jedes Fach fertig ist).
+    await allesZaehlen();
     expect(query(WEITER).closest("[data-rolle='abschlussleiste']")!.className).toMatch(
       /abschlussRuhend/,
     );
 
     // Die uebrigen Schritte behalten ihre schwebende Leiste — das Ticket
     // nennt nur den Zaehlschritt (Rueckfrage im Board gestellt).
-    await click(WEITER); // → Nachfuellen
-    expect(query(WEITER).closest("[data-rolle='abschlussleiste']")!.className).not.toMatch(
+    await click(WEITER); // → Geraete
+    await alleGeraeteOk();
+    expect(query(ABSCHLIESSEN).closest("[data-rolle='abschlussleiste']")!.className).not.toMatch(
       /abschlussRuhend/,
     );
   });
@@ -700,13 +764,19 @@ describe("CheckFlow — der Zaehlschritt", () => {
     );
     const stand = () => query("[data-rolle='zaehl-stand']");
     expect(stand().querySelector(WEITER)).toBeNull();
-    expect(stand().textContent).toContain("Noch 3 von 3 zu zählen");
+    expect(stand().textContent).toContain("Noch 2 von 2 Fächern offen");
     const koepfe = () => queryAll("[data-rolle='fach-kopf']").map((k) => k.textContent);
     expect(koepfe()).toEqual(["Fach 10 von 2", "Fach 20 von 1"]);
 
     await plus(0);
-    expect(stand().textContent).toContain("Noch 2 von 3 zu zählen");
     expect(koepfe()).toEqual(["Fach 11 von 2", "Fach 20 von 1"]);
+    await plus(1);
+    await click(FACH_GEZAEHLT);
+    // Aufgedeckt: der Kopf sagt, was jetzt dran ist.
+    expect(koepfe()).toEqual(["Fach 1auffüllen", "Fach 20 von 1"]);
+    await click(FACH_FERTIG);
+    expect(koepfe()).toEqual(["Fach 1fertig", "Fach 20 von 1"]);
+    expect(stand().textContent).toContain("Noch 1 von 2 Fächern offen");
   });
 
   it("„Weiterzählen\" springt in Anzeigereihenfolge und setzt den Fokus ins Feld (IDA-233)", async () => {
@@ -739,17 +809,25 @@ describe("CheckFlow — der Zaehlschritt", () => {
     expect(document.activeElement).toBe(feld("Zweite"));
 
     await fill(`${ZAHLFELD}[aria-label='Zweite']`, "4");
+    // Fach A ist gezaehlt: „Weiterzählen" fuehrt an seinen Knopf, nicht ins naechste Fach.
     await click("[data-rolle='naechste-offene']");
+    expect(document.activeElement).toBe(query(FACH_GEZAEHLT));
+
+    // IDA-442: nach „Fach fertig" klappt das naechste offene Fach auf, der Fokus steht darin.
+    await click(FACH_GEZAEHLT);
+    await click(FACH_FERTIG);
     expect(document.activeElement).toBe(feld("Dritte"));
 
-    // Alles gezaehlt: der Stand geht ganz, an seiner Stelle steht die Weiter-Leiste.
+    // Alles erledigt: der Stand geht ganz, an seiner Stelle steht die Weiter-Leiste.
     await fill(`${ZAHLFELD}[aria-label='Dritte']`, "0");
+    await click(FACH_GEZAEHLT);
+    await click(FACH_FERTIG);
     expect(exists("[data-rolle='naechste-offene']")).toBe(false);
     expect(exists("[data-rolle='zaehl-stand']")).toBe(false);
-    expect(exists(WEITER)).toBe(true);
+    expect(exists(ABSCHLIESSEN)).toBe(true);
   });
 
-  it("Enter im Zahlenfeld geht in die naechste Zeile, nach der letzten zur ersten offenen, dann an den Abschluss", async () => {
+  it("Enter im Zahlenfeld geht in die naechste Zeile, nach der letzten zur ersten offenen, dann an „Fach gezählt\"", async () => {
     await mount(
       <CheckFlow
         kontoZugang={false} {...VOLL}
@@ -758,7 +836,11 @@ describe("CheckFlow — der Zaehlschritt", () => {
         flaschen={[]}
         verfall={{}}
         warn={WARN}
-        soll={[POS({ id: "sp-1" }), POS({ id: "sp-2", fachLabel: "Fach 2", artikelId: "art-2" })]}
+        soll={[
+          POS({ id: "sp-1" }),
+          POS({ id: "sp-2", artikelId: "art-2" }),
+          POS({ id: "sp-3", fachLabel: "Fach 2", artikelId: "art-3" }),
+        ]}
         andereEinheitErreichbar
         letzterCheckText={null}
       />,
@@ -768,13 +850,13 @@ describe("CheckFlow — der Zaehlschritt", () => {
     expect(document.activeElement).toBe(zahlfelder()[1]);
     await enter(zahlfelder()[1]);
     // Enter ZAEHLT nicht: beide Zeilen sind weiter offen, also zurueck zur ersten offenen.
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("2 von 2");
+    expect(query("[data-rolle='fach-rest']").textContent).toBe("Noch 2 in diesem Fach");
     expect(document.activeElement).toBe(zahlfelder()[0]);
-    // Alles gezaehlt: Enter in der letzten Zeile geht an den Weiter-Knopf.
+    // Alles gezaehlt: Enter in der letzten Zeile geht an den Knopf am Fachende.
     await plus(0);
     await plus(1);
     await enter(zahlfelder()[1]);
-    expect(document.activeElement).toBe(query(WEITER));
+    expect(document.activeElement).toBe(query(FACH_GEZAEHLT));
   });
 
   it("ein Schrittwechsel beginnt OBEN — der Scrollkasten springt zurueck (IDA-233)", async () => {
@@ -782,7 +864,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
      * Gescrollt wird im Helferweg nicht das Fenster, sondern `.inhalt` des
      * Rahmens. Vorher behielt dieser Kasten beim Wechsel seine Position: wer
      * am Ende einer langen Zaehlliste „Weiter" tippte, stand mitten im
-     * Nachfuellschritt. jsdom rechnet kein Layout — der Kasten bekommt hier
+     * naechsten Schritt. jsdom rechnet kein Layout — der Kasten bekommt hier
      * sein `overflow-y` inline und eine Inhaltshoehe von Hand.
      */
     await mount(
@@ -791,7 +873,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
           kontoZugang={false} {...VOLL}
           fahrzeug={FZ}
           soll={[POS()]}
-          geraete={[]}
+          geraete={[GERAET]}
           flaschen={[]}
           verfall={{}}
           warn={WARN}
@@ -805,7 +887,9 @@ describe("CheckFlow — der Zaehlschritt", () => {
     kasten.scrollTop = 1200;
     await minus(0); // innerhalb des Schritts: KEIN Sprung, sonst verloere man die Zeile
     expect(kasten.scrollTop).toBe(1200);
-    await click(WEITER); // → Nachfuellen
+    await click(FACH_GEZAEHLT);
+    await click(FACH_FERTIG);
+    await click(WEITER); // → Geraete
     expect(kasten.scrollTop).toBe(0);
     kasten.scrollTop = 800;
     await click(ZURUECK); // → Zaehlen
@@ -846,16 +930,16 @@ describe("CheckFlow — der Zaehlschritt", () => {
 
     await act(async () => feld.focus());
     await verlassen(feld);
-    expect(gesperrt(), "ein Tipp ins Feld ist keine Zaehlung").toBe(true);
+    expect(exists(FACH_GEZAEHLT), "ein Tipp ins Feld ist keine Zaehlung").toBe(false);
     expect(query("[data-rolle='zaehlliste']").textContent).toContain("nicht gezählt");
     expect(feld.value).toBe("");
 
     // Loeschen-und-neu-tippen zaehlt ebenso wenig (Stepper: leeres Feld committet nicht).
     await fill(ZAHLFELD, "");
-    expect(gesperrt()).toBe(true);
+    expect(exists(FACH_GEZAEHLT)).toBe(false);
 
     await fill(ZAHLFELD, "24");
-    expect(gesperrt()).toBe(false);
+    expect(exists(FACH_GEZAEHLT)).toBe(true);
     expect(zahlfelder()[0].value).toBe("24");
     expect(query("[data-rolle='zaehlliste']").textContent).not.toContain("nicht gezählt");
 
@@ -879,12 +963,12 @@ describe("CheckFlow — der Zaehlschritt", () => {
       />,
     );
     await fill(ZAHLFELD, "0");
-    expect(gesperrt()).toBe(false);
+    expect(exists(FACH_GEZAEHLT)).toBe(true);
     expect(zahlfelder()[0].value).toBe("0");
-    // … und sie kommt als 0 an, nicht als „unangetastet": der Nachfuellschritt
+    // … und sie kommt als 0 an, nicht als „unangetastet": das Aufdecken
     // zeigt die volle Luecke (Soll 5).
-    await click(WEITER);
-    expect(query("[data-rolle='nf-liste']").textContent).toContain("5 fehlen");
+    await click(FACH_GEZAEHLT);
+    expect(query("[data-rolle='aufdeck']").textContent).toContain("5 fehlen");
   });
 
   it("der Verfallsknopf steht in JEDER Zeile, der Wert ist einer je FACH (IDA-305, IDA-412)", async () => {
@@ -909,25 +993,23 @@ describe("CheckFlow — der Zaehlschritt", () => {
         letzterCheckText={null}
       />,
     );
-    // Beide Zeilen sind da …
-    expect(queryAll("[data-rolle='zaehlzeile']").length).toBe(2);
-    expect(zahlfelder()).toHaveLength(2);
-    // … beide tragen den Knopf, und er nennt das Fach mit.
-    const knoepfe = queryAll("[data-rolle='verfall-knopf']");
-    expect(knoepfe.map((k) => k.getAttribute("aria-label"))).toEqual([
-      "Kompresse (Fach 1): Verfall angeben",
-      "Kompresse (Fach 2): Verfall angeben",
-    ]);
-    // Aufklappen ist je ZEILE: der zweite Knopf oeffnet nur sein Feld.
-    await clickElement(knoepfe[1]);
+    // IDA-442: zu sehen ist das offene Fach — seine Zeile traegt den Knopf, und er nennt das Fach mit.
+    const knoepfe = () => queryAll("[data-rolle='verfall-knopf']").map((k) => k.getAttribute("aria-label"));
+    expect(queryAll("[data-rolle='zaehlzeile']").length).toBe(1);
+    expect(knoepfe()).toEqual(["Kompresse (Fach 1): Verfall angeben"]);
+    // Das andere Fach aufgeklappt: dort steht SEIN Knopf.
+    await fachOeffnen("Fach 2");
+    expect(knoepfe()).toEqual(["Kompresse (Fach 2): Verfall angeben"]);
+    await clickElement(query("[data-rolle='verfall-knopf']"));
     expect(queryAll("[data-rolle='zaehlliste'] input[type='month']").length).toBe(1);
     expect(query("[data-rolle='verfall-hinweis']").textContent).toContain("nur dieses Fach");
     const hinweis = query("[data-rolle='verfall-hinweis']");
     expect(query("[data-rolle='zaehlliste'] input[type='month']").getAttribute("aria-describedby")).toBe(hinweis.id);
     // IDA-412: der Wert ist EINER je FACH — in Fach 2 getippt, bleibt Fach 1 ohne Angabe.
     await fill("[data-rolle='zaehlliste'] input[type='month']", "2027-03");
-    expect(knoepfe[1].getAttribute("aria-label")).toMatch(/^Kompresse \(Fach 2\): Verfall .*03\/27/);
-    expect(knoepfe[0].getAttribute("aria-label")).toBe("Kompresse (Fach 1): Verfall angeben");
+    expect(knoepfe()[0]).toMatch(/^Kompresse \(Fach 2\): Verfall .*03\/27/);
+    await fachOeffnen("Fach 1");
+    expect(knoepfe()).toEqual(["Kompresse (Fach 1): Verfall angeben"]);
   });
 
   it("das Verfallsfeld ist ZUGEKLAPPT — eine vorhandene Angabe bleibt sichtbar (IDA-233)", async () => {
@@ -1004,24 +1086,28 @@ describe("CheckFlow — der Zaehlschritt", () => {
         letzterCheckText={null}
       />,
     );
-    expect(query("[data-rolle='zaehlliste']").textContent).not.toContain("Verfall bei");
-    const chips = queryAll("[data-rolle='zaehlliste'] [data-rolle='helfer-chip']").map(
-      (e) => e.textContent ?? "",
-    );
     /*
      * ZWEI Chips je Zeile seit DRK-304: der Zaehlstand und der Verfall. Die
      * Zusicherung dieses Tests ist unveraendert — der Verfallschip steht in
      * JEDER Zeile desselben Artikels, und nur deshalb darf die Hinweiszeile
-     * bei Wiederholzeilen fehlen.
+     * bei Wiederholzeilen fehlen. Seit IDA-442 ist je ein Fach offen: beide
+     * Faecher werden nacheinander angesehen.
      *
      * ⚠️ GEZAEHLT WIRD NACH INHALT, NICHT NACH INDEX. Ein `chips[1]` haengt an
      * der Reihenfolge der JSX-Zweige: wer den Zaehlstand hinter den Verfall
      * schoebe, liesse den Test gruen auf dem falschen Chip laufen — und damit
      * genau die Aussage ungeprueft, um die es hier geht.
      */
-    expect(chips).toHaveLength(4);
-    expect(chips.filter((c) => c.includes("09/26"))).toHaveLength(2);
-    expect(chips.filter((c) => c.includes("nicht gezählt"))).toHaveLength(2);
+    for (const fach of ["Fach 1", "Fach 2"]) {
+      await fachOeffnen(fach);
+      expect(query("[data-rolle='zaehlliste']").textContent).not.toContain("Verfall bei");
+      const chips = queryAll("[data-rolle='zaehlliste'] [data-rolle='helfer-chip']").map(
+        (e) => e.textContent ?? "",
+      );
+      expect(chips).toHaveLength(2);
+      expect(chips.filter((c) => c.includes("09/26"))).toHaveLength(1);
+      expect(chips.filter((c) => c.includes("nicht gezählt"))).toHaveLength(1);
+    }
   });
 
   it("die Live-Vorschau zaehlt ablaufende Artikel mit", async () => {
@@ -1044,11 +1130,11 @@ describe("CheckFlow — der Zaehlschritt", () => {
     expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 laufen bald ab");
   });
 
-  it("der Zaehlschritt verraet das Soll nicht — die Luecke steht erst beim Nachfuellen (IDA-219)", async () => {
+  it("das Zaehlen verraet das Soll nicht — die Luecke steht erst nach „Fach gezählt\" (IDA-219, IDA-442)", async () => {
     /*
-     * Wer beim Zaehlen das Soll sieht (als Zahl, als „nachfuellen N", als
-     * „Ueberbestand", als Rot/Gruen am Kreis oder als „unter Soll" in der
-     * Leiste), zaehlt aufs Soll hin statt zu zaehlen. Jede dieser vier
+     * Wer beim Zaehlen das Soll sieht (als Zahl, als „fehlt N", als
+     * „zu viel", als Rot/Gruen am Kreis oder als „unter Soll" in der
+     * Leiste), zaehlt aufs Soll hin statt zu zaehlen. Jede dieser
      * Hintertueren ist hier einzeln abgeriegelt.
      */
     await mount(
@@ -1066,19 +1152,19 @@ describe("CheckFlow — der Zaehlschritt", () => {
     );
     for (let i = 0; i < 3; i++) await plus(0); // 0 → 3, Luecke 2
     const liste = query("[data-rolle='zaehlliste']");
-    expect(liste.textContent).not.toMatch(/Soll|nachfüllen|Überbestand/);
+    expect(liste.textContent).not.toMatch(/Soll|fehl|zu viel|stimmt/);
     expect(liste.querySelector("[class*='pruefKreisFehl']")).toBeNull();
     expect(liste.querySelector("[class*='pruefKreisOk']")).not.toBeNull();
     expect(query("[data-rolle='zaehl-summe']").textContent).not.toMatch(/Soll/);
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("Alles gezählt");
 
     for (let i = 0; i < 4; i++) await plus(0); // 3 → 7, ueber Soll
-    expect(liste.textContent).not.toMatch(/Soll|Überbestand/);
+    expect(liste.textContent).not.toMatch(/Soll|zu viel/);
 
-    // Erst der naechste Schritt nennt, was fehlt.
+    // Erst „Fach gezählt" nennt, was fehlt — und das Soll dazu.
     for (let i = 0; i < 4; i++) await minus(0); // 7 → 3
-    await clickElement(query("[data-rolle='weiter']"));
-    expect(query("[data-rolle='nf-liste']").textContent).toContain("2 fehlen");
+    await click(FACH_GEZAEHLT);
+    expect(query("[data-rolle='aufdeck']").textContent).toContain("2 fehlen");
+    expect(query("[data-rolle='aufdeck-soll']").textContent).toBe("Soll 5");
   });
 });
 
@@ -1097,7 +1183,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
  * Zusammenkleben aus dem Label ergaebe „auf die Tasche".
  */
 describe("CheckFlow — die Art der Einheit (DRK-309)", () => {
-  async function nachfuellschritt(fahrzeug: typeof FZ | typeof TASCHE | typeof OHNE_ART) {
+  async function zaehlschritt(fahrzeug: typeof FZ | typeof TASCHE | typeof OHNE_ART) {
     await mount(
       <CheckFlow
         fahrzeug={fahrzeug}
@@ -1111,18 +1197,16 @@ describe("CheckFlow — die Art der Einheit (DRK-309)", () => {
         letzterCheckText={null}
       />,
     );
-    for (let i = 0; i < 5; i++) await minus(0);
-    await click(WEITER);
   }
 
   it("sagt einer Tasche „in die Tasche“ und einem Fahrzeug „aufs Fahrzeug“", async () => {
-    await nachfuellschritt(FZ);
-    expect(document.body.textContent).toContain("Aus dem Handlager aufs Fahrzeug legen");
+    await zaehlschritt(FZ);
+    expect(document.body.textContent).toContain("aus dem Handlager und legst es aufs Fahrzeug");
     await unmount();
 
-    await nachfuellschritt(TASCHE);
+    await zaehlschritt(TASCHE);
     const tasche = document.body.textContent ?? "";
-    expect(tasche).toContain("Aus dem Handlager in die Tasche legen");
+    expect(tasche).toContain("aus dem Handlager und legst es in die Tasche");
     expect(tasche).not.toContain("aufs Fahrzeug");
   });
 
@@ -1130,9 +1214,9 @@ describe("CheckFlow — die Art der Einheit (DRK-309)", () => {
     // Migration 0010 backfillt bewusst nicht. Auf „Fahrzeug" zu raten, weil das
     // der haeufigere Fall ist, machte aus einer offenen Frage still eine
     // Antwort — und zwar auf der Flaeche, auf der sie niemand pruefen kann.
-    await nachfuellschritt(OHNE_ART);
+    await zaehlschritt(OHNE_ART);
     const offen = document.body.textContent ?? "";
-    expect(offen).toContain("Aus dem Handlager in die Einheit legen");
+    expect(offen).toContain("aus dem Handlager und legst es in die Einheit");
     expect(offen).not.toContain("Fahrzeug");
   });
 
@@ -1160,7 +1244,33 @@ describe("CheckFlow — die Art der Einheit (DRK-309)", () => {
   });
 });
 
-describe("CheckFlow — Nachfuellen", () => {
+describe("CheckFlow — Auffuellen im Fach (IDA-442)", () => {
+  /** Ein Artikel in zwei Faechern, je Luecke 5, das Handlager hat 2: Fach 1 nimmt beide. */
+  async function zweiFaecherKnapp() {
+    await mount(
+      <CheckFlow
+        kontoZugang={false} {...VOLL}
+        fahrzeug={FZ}
+        geraete={[]}
+        flaschen={[]}
+        verfall={{}}
+        warn={WARN}
+        soll={[
+          POS({ id: "sp-1", soll: 5, handlagerBestand: 2 }),
+          POS({ id: "sp-2", fachLabel: "Fach 2", soll: 5, handlagerBestand: 2 }),
+        ]}
+        andereEinheitErreichbar
+        letzterCheckText={null}
+      />,
+    );
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+    await fill(NF_FELD, "2");
+    await click(FACH_FERTIG); // → Fach 2 klappt auf
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+  }
+
   it("startet bei 0 und hat keinen Sammelknopf (IDA-377, IDA-426)", async () => {
     // IDA-377: bis hier stand der Vorschlag als Vorbelegung da, und die
     // Nachfuellung war bestaetigt, bevor jemand im Handlager war. IDA-426: auch
@@ -1181,13 +1291,13 @@ describe("CheckFlow — Nachfuellen", () => {
     // Schon das ERSTE „−" macht die 0 zu einer Aussage (DRK-304) und loest
     // den Riegel; die weiteren klemmen bei `min` und aendern nichts.
     for (let i = 0; i < 5; i++) await minus(0); // Ist = 0
-    await click(WEITER);
+    await click(FACH_GEZAEHLT);
     expect(geholt()).toEqual(["0"]);
     expect(exists("[data-rolle='nf-alles']")).toBe(false);
     expect(document.body.textContent).not.toContain("Alles geholt");
   });
 
-  it("das „geholt“-Feld ist TIPPBAR (IDA-377)", async () => {
+  it("das „aufgefüllt“-Feld ist TIPPBAR (IDA-377)", async () => {
     // Der Vorschlag ist keine Vorbelegung mehr; wer 12 geholt hat, tippt 12
     // statt zwoelfmal „+".
     await mount(
@@ -1204,22 +1314,23 @@ describe("CheckFlow — Nachfuellen", () => {
       />,
     );
     await minus(0); // Ist = 0, Luecke 20
-    await click(WEITER);
+    await click(FACH_GEZAEHLT);
     expect(query<HTMLInputElement>("input[aria-label='aufgefüllt Kompresse']").value).toBe("0");
     await fill("input[aria-label='aufgefüllt Kompresse']", "12");
     expect(geholt()).toEqual(["12"]);
+    await click(FACH_FERTIG);
     await click(ABSCHLIESSEN);
     expect(abschluss.mock.calls[0][0].positionen).toEqual([
       { sollPositionId: "sp-1", ist: 0, nachfuellMenge: 12, boxMenge: 0 },
     ]);
   });
 
-  it("ein eingetragenes „geholt“ uebersteht Zurueck und Weiter — gekappt an der neuen Luecke (IDA-377)", async () => {
+  it("ein eingetragenes „aufgefüllt“ uebersteht Zurueck und Weiter — gekappt an der neuen Luecke (IDA-377, IDA-442)", async () => {
     await mount(
       <CheckFlow
         kontoZugang={false} {...VOLL}
         fahrzeug={FZ}
-        geraete={[]}
+        geraete={[GERAET]}
         flaschen={[]}
         verfall={{}}
         warn={WARN}
@@ -1229,15 +1340,16 @@ describe("CheckFlow — Nachfuellen", () => {
       />,
     );
     await minus(0); // Ist = 0, Luecke 5
-    await click(WEITER);
+    await click(FACH_GEZAEHLT);
     await fill(NF_FELD, "4");
-    await click(ZURUECK);
+    await click(FACH_FERTIG);
     await click(WEITER);
+    await click(ZURUECK);
     // Kein Rueckfall auf 0 und kein Sprung auf den Vorschlag.
+    await fachOeffnen("Fach 1");
     expect(geholt()).toEqual(["4"]);
-    await click(ZURUECK);
+    // IDA-442: die Zaehlung bleibt nach dem Aufdecken aenderbar — „aufgefüllt" klemmt an der neuen Luecke.
     for (let i = 0; i < 3; i++) await plus(0); // Ist = 3, Luecke 2
-    await click(WEITER);
     expect(geholt()).toEqual(["2"]);
   });
 
@@ -1258,8 +1370,8 @@ describe("CheckFlow — Nachfuellen", () => {
       />,
     );
     for (let i = 0; i < 3; i++) await plus(0); // Ist = 3, Luecke = 2
-    await click(WEITER);
-    const hoch = () => clickElement(queryAll("[data-rolle='nf-liste'] button[aria-label$='erhöhen']")[0]);
+    await click(FACH_GEZAEHLT);
+    const hoch = () => clickElement(query("button[aria-label='aufgefüllt Kompresse erhöhen']"));
     for (let i = 0; i < 3; i++) await hoch();
     expect(geholt()).toEqual(["2"]);
     // IDA-377: das Feld ist tippbar — auch getippt klemmt es an der Luecke.
@@ -1270,36 +1382,15 @@ describe("CheckFlow — Nachfuellen", () => {
   it("warnt erst, wenn MEHR verlangt wird, als der Handlager hergibt", async () => {
     // Befund 32: die Warnung kommt erst, wenn ueber alle Zeilen eines Artikels
     // mehr verlangt wird, als der Handlager hergibt. Beide Seiten stehen hier.
-    await mount(
-      <CheckFlow
-    kontoZugang={false} {...VOLL}
-        fahrzeug={FZ}
-        geraete={[]}
-        flaschen={[]}
-        verfall={{}}
-        warn={WARN}
-        soll={[
-          POS({ id: "sp-1", soll: 5, handlagerBestand: 2 }),
-          POS({ id: "sp-2", fachLabel: "Fach 2", soll: 5, handlagerBestand: 2 }),
-        ]}
-        andereEinheitErreichbar
-        letzterCheckText={null}
-      />,
-    );
-    for (const el of queryAll("button[aria-label$='verringern']")) {
-      for (let i = 0; i < 5; i++) await clickElement(el);
-    }
-    await click(WEITER);
+    await zweiFaecherKnapp();
     // sp-1 = 2, sp-2 = 0 — zusammen genau die verfuegbaren 2.
-    await fill("[data-rolle='nf-liste'] input[type='text']", "2");
-    const anzeigen = geholt;
-    expect(anzeigen()).toEqual(["2", "0"]);
+    expect(geholt()).toEqual(["0"]);
     expect(exists("[data-rolle='nf-knappheit']")).toBe(false);
 
     // Von Hand auf 3 hochgestellt → verlangt 5, verfuegbar 2.
-    const plus = queryAll("[data-rolle='nf-liste'] button[aria-label$='erhöhen']")[1];
+    const plus = query("button[aria-label='aufgefüllt Kompresse erhöhen']");
     for (let i = 0; i < 3; i++) await clickElement(plus);
-    expect(anzeigen()).toEqual(["2", "3"]);
+    expect(geholt()).toEqual(["3"]);
     expect(exists("[data-rolle='nf-knappheit']")).toBe(true);
   });
 
@@ -1329,27 +1420,8 @@ describe("CheckFlow — Nachfuellen", () => {
     // weiss, dass die Ueberschreibung neu zu bewerten ist.
     expect(chip.get("white-space")).toBe("nowrap");
 
-    await mount(
-      <CheckFlow
-    kontoZugang={false} {...VOLL}
-        fahrzeug={FZ}
-        geraete={[]}
-        flaschen={[]}
-        verfall={{}}
-        warn={WARN}
-        soll={[
-          POS({ id: "sp-1", soll: 5, handlagerBestand: 2 }),
-          POS({ id: "sp-2", fachLabel: "Fach 2", soll: 5, handlagerBestand: 2 }),
-        ]}
-        andereEinheitErreichbar
-        letzterCheckText={null}
-      />,
-    );
-    for (const el of queryAll("button[aria-label$='verringern']")) {
-      for (let i = 0; i < 5; i++) await clickElement(el);
-    }
-    await click(WEITER);
-    const plus = queryAll("[data-rolle='nf-liste'] button[aria-label$='erhöhen']")[1];
+    await zweiFaecherKnapp();
+    const plus = query("button[aria-label='aufgefüllt Kompresse erhöhen']");
     for (let i = 0; i < 3; i++) await clickElement(plus);
 
     const w = query("[data-rolle='nf-knappheit'] [data-rolle='helfer-chip']");
@@ -1376,74 +1448,144 @@ describe("CheckFlow — Nachfuellen", () => {
 });
 
 /**
- * IDA-226 — WOHIN DIE TEILE GEHOEREN. Das Handlager-Fach sagt nur, woher; wer
- * nach dem Check einraeumt, braucht das Fach der Einheit und die Menge. Ein
- * Artikel in zwei Faechern ist der Fall, an dem eine Liste ohne Ziel
- * unbrauchbar wird: zwei gleiche Zeilen.
+ * IDA-442 — ZAEHLEN UND AUFFUELLEN IN EINEM GANG. „Fach gezählt" deckt nur DIESES
+ * Fach auf; danach „Fach fertig" (gleich aufgefuellt) oder „Später holen" (auf
+ * die Holliste, nach Handlager-Fach sortiert). IDA-226 bleibt: jede Zeile der
+ * Holliste nennt, wohin es gehoert — ein Artikel in zwei Faechern ergaebe ohne
+ * Ziel zwei gleiche Zeilen.
  */
-describe("CheckFlow — Ziel-Fach und Einraeumliste (IDA-226)", () => {
-  const ZWEI_FAECHER = [
-    POS({ id: "sp-1", fachLabel: "Fach 1", soll: 3 }),
-    POS({ id: "sp-2", fachLabel: "Fach 2", soll: 2 }),
-    POS({ id: "sp-3", fachLabel: "Fach 2", artikelId: "art-2", artikelName: "Mullbinde", soll: 1 }),
+describe("CheckFlow — Fach fuer Fach aufdecken (IDA-442)", () => {
+  const DREI = [
+    POS({ id: "sp-1", fachLabel: "Fach 1", soll: 3, handlagerFach: "B-02" }),
+    POS({ id: "sp-2", fachLabel: "Fach 2", soll: 2, handlagerFach: "B-02" }),
+    POS({ id: "sp-3", fachLabel: "Fach 2", artikelId: "art-2", artikelName: "Mullbinde", soll: 2, handlagerFach: "A-01" }),
   ];
+  const zaehle = (soll = DREI, geraete: CheckGeraet[] = []) => mount(
+    <CheckFlow
+      kontoZugang={false} {...VOLL}
+      fahrzeug={FZ}
+      geraete={geraete}
+      flaschen={[]}
+      verfall={{}}
+      warn={WARN}
+      soll={soll}
+      andereEinheitErreichbar
+      letzterCheckText={null}
+    />,
+  );
 
-  async function bisNachfuellen() {
-    await mount(
-      <CheckFlow
-        kontoZugang={false} {...VOLL}
-        fahrzeug={FZ}
-        geraete={[]}
-        flaschen={[]}
-        verfall={{}}
-        warn={WARN}
-        soll={ZWEI_FAECHER}
-        andereEinheitErreichbar
-        letzterCheckText={null}
-      />,
-    );
-    await alleBestaetigen();
-    await plus(2); // Mullbinde gezaehlt 1 = Soll, fehlt nicht
-    await click(WEITER);
-    await allesHolen(); // IDA-377: geholt startet bei 0
-  }
+  it("deckt nur das gezaehlte Fach auf — das andere bleibt blind", async () => {
+    await zaehle();
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+    expect(query("[data-rolle='fach'][data-fach='Fach 1']").getAttribute("data-stand")).toBe("aufgedeckt");
+    expect(query("[data-rolle='aufdeck']").textContent).toContain("3 fehlen");
+    expect(query("[data-rolle='nf-handlagerfach']").textContent).toBe("Handlager-Fach B-02");
 
-  const faecherMitText = (rolle: string) =>
-    queryAll(`[data-rolle='${rolle}']`).map((f) => f.textContent ?? "");
-
-  it("gliedert den Nachfuellschritt nach dem Fach der Einheit", async () => {
-    await bisNachfuellen();
-    const faecher = faecherMitText("nf-fach");
-    expect(faecher).toHaveLength(2);
-    expect(faecher[0]).toMatch(/^Fach 1.*Kompresse.*3 fehlen/);
-    expect(faecher[1]).toMatch(/^Fach 2.*Kompresse.*2 fehlen/);
-    // Was auf Soll ist, steht auch im Fach nicht.
-    expect(faecher[1]).not.toContain("Mullbinde");
+    // Frei waehlbar: Fach 2 aufgeklappt, bevor Fach 1 fertig ist — dort steht nichts vom Soll.
+    await fachOeffnen("Fach 2");
+    expect(exists("[data-rolle='aufdeck']")).toBe(false);
+    expect(query("[data-rolle='zaehlliste']").textContent).not.toMatch(/Soll|fehl/);
+    // Fach 1 merkt sich, wo es stand.
+    await fachOeffnen("Fach 1");
+    expect(exists("[data-rolle='aufdeck']")).toBe(true);
   });
 
-  it("nennt am Abschluss je Fach, wie viel wohin gehoert — das Bestaetigte", async () => {
-    await bisNachfuellen();
-    // Fach 2 nur 1 statt 2 geholt.
-    await clickElement(queryAll("[data-rolle='nf-liste'] button[aria-label$='verringern']")[1]);
-    await click(ABSCHLIESSEN);
-    expect(faecherMitText("einraeum-fach")).toEqual(["Fach 1Kompresse3 Stk", "Fach 2Kompresse1 Stk"]);
-    expect(document.body.textContent).toContain("Einräumen");
+  it("was stimmt, sagt „stimmt\" — und ohne Fehlmenge gibt es kein „Später holen\"", async () => {
+    await zaehle([POS({ soll: 2 })]);
+    await plus(0);
+    await plus(0);
+    await click(FACH_GEZAEHLT);
+    expect(query("[data-rolle='aufdeck']").textContent).toContain("stimmt");
+    expect(exists(FACH_SPAETER)).toBe(false);
+    expect(exists(FACH_FERTIG)).toBe(true);
   });
 
-  it("laesst ein Fach weg, in das nichts geholt wurde — und die Liste, wenn nichts geholt wurde", async () => {
-    await bisNachfuellen();
-    const minusNf = (i: number) =>
-      clickElement(queryAll("[data-rolle='nf-liste'] button[aria-label$='verringern']")[i]);
-    for (let i = 0; i < 2; i++) await minusNf(1);
-    await click(ABSCHLIESSEN);
-    expect(faecherMitText("einraeum-fach")).toEqual(["Fach 1Kompresse3 Stk"]);
-    await unmount();
+  it("nach „Fach fertig\" klappt das naechste OFFENE Fach auf — reihum, Erledigtes uebersprungen", async () => {
+    const soll = [
+      POS({ id: "sp-1", fachLabel: "Fach 1" }),
+      POS({ id: "sp-2", fachLabel: "Fach 2" }),
+      POS({ id: "sp-3", fachLabel: "Fach 3" }),
+    ];
+    await zaehle(soll);
+    // Mit Fach 2 begonnen: danach kommt Fach 3, dann von vorn Fach 1.
+    await fachOeffnen("Fach 2");
+    await allesZaehlenImOffenen();
+    expect(offenesFach()).toBe("Fach 3");
+    await allesZaehlenImOffenen();
+    expect(offenesFach()).toBe("Fach 1");
+    await allesZaehlenImOffenen();
+    expect(offenesFach()).toBe(null);
+    expect(exists(ABSCHLIESSEN)).toBe(true);
+  });
 
-    await bisNachfuellen();
-    for (let i = 0; i < 3; i++) await minusNf(0);
-    for (let i = 0; i < 2; i++) await minusNf(1);
+  it("„Später holen\" setzt die Fehlmenge auf die Holliste — nach Handlager-Fach sortiert, mit Ziel-Fach", async () => {
+    await zaehle();
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+    await click(FACH_SPAETER); // → Fach 2
+    await minus(0);
+    await minus(1);
+    await click(FACH_GEZAEHLT);
+    await click(FACH_SPAETER);
+
+    expect(query("[data-rolle='fach'][data-fach='Fach 1']").getAttribute("data-stand")).toBe("spaeter");
+    expect(query("[data-rolle='fach'][data-fach='Fach 1'] [data-rolle='fach-stand']").textContent).toBe("später holen");
+    const gruppen = queryAll("[data-rolle='hol-fach']").map((g) => g.textContent ?? "");
+    expect(gruppen).toHaveLength(2);
+    expect(gruppen[0]).toMatch(/^Handlager-Fach A-01Mullbinde2 fehlenEinräumen inFach 2/);
+    expect(gruppen[1]).toMatch(/^Handlager-Fach B-02Kompresse3 fehlenEinräumen inFach 1.*Kompresse2 fehlenEinräumen inFach 2/);
+
+    // Im Fach selbst steht nur noch der Verweis.
+    await fachOeffnen("Fach 1");
+    expect(query("[data-rolle='nf-spaeter']").textContent).toBe("Steht auf der Holliste");
+    expect(exists("[data-rolle='aufdeck'] input[aria-label^='aufgefüllt']")).toBe(false);
+
+    // Aufgefuellt wird auf der Holliste — und kommt so an.
+    await auffuellen();
+    await click(ABSCHLIESSEN);
+    expect(abschluss.mock.calls[0][0].positionen).toStrictEqual([
+      { sollPositionId: "sp-1", ist: 0, nachfuellMenge: 3, boxMenge: 0 },
+      { sollPositionId: "sp-2", ist: 0, nachfuellMenge: 2, boxMenge: 0 },
+      { sollPositionId: "sp-3", ist: 0, nachfuellMenge: 2, boxMenge: 0 },
+    ]);
+  });
+
+  it("eine nach dem Aufdecken geaenderte Zaehlung bleibt erlaubt — und geht als Vermerk mit", async () => {
+    await zaehle([POS({ soll: 5 })]);
+    for (let i = 0; i < 3; i++) await plus(0);
+    await click(FACH_GEZAEHLT);
+    expect(exists("[data-rolle='aufdeck-vermerk']")).toBe(false);
+    await plus(0); // 3 → 4
+    expect(query("[data-rolle='aufdeck-vermerk']").textContent).toBe("geändert, vorher 3");
+    expect(query("[data-rolle='aufdeck']").textContent).toContain("1 fehlt");
+    await click(FACH_FERTIG);
+    await click(ABSCHLIESSEN);
+    expect(abschluss.mock.calls[0][0].positionen).toStrictEqual([
+      { sollPositionId: "sp-1", ist: 4, nachfuellMenge: 0, boxMenge: 0, istAufgedeckt: 3 },
+    ]);
+  });
+
+  it("zurueck auf den Stand beim Aufdecken: kein Vermerk", async () => {
+    await zaehle([POS({ soll: 5 })]);
+    for (let i = 0; i < 3; i++) await plus(0);
+    await click(FACH_GEZAEHLT);
+    await plus(0);
+    await minus(0);
+    expect(exists("[data-rolle='aufdeck-vermerk']")).toBe(false);
+    await click(FACH_FERTIG);
+    await click(ABSCHLIESSEN);
+    expect(abschluss.mock.calls[0][0].positionen).toStrictEqual([
+      { sollPositionId: "sp-1", ist: 3, nachfuellMenge: 0, boxMenge: 0 },
+    ]);
+  });
+
+  it("der Fertig-Schirm fuehrt keine Einraeumliste mehr — eingeraeumt ist schon (IDA-442)", async () => {
+    await zaehle();
+    await allesZaehlen({ auffuellen: true });
     await click(ABSCHLIESSEN);
     expect(exists("[data-rolle='einraeum-liste']")).toBe(false);
+    expect(exists("[data-rolle='check-ergebnis']")).toBe(true);
   });
 });
 
@@ -1477,8 +1619,9 @@ describe("CheckFlow — die Nutzlast (§12.1 Punkt 1)", () => {
     await verfallAufklappen();
     await fill("[data-rolle='zaehlliste'] input[type='month']", "2027-03");
     await fill("[data-rolle='zaehlliste'] input[type='month']", "2026-09");
-    await click(WEITER);
-    await allesHolen(); // Luecke 2, Handlager 20 → 2
+    await click(FACH_GEZAEHLT);
+    await auffuellen(); // Luecke 2, Handlager 20 → 2
+    await click(FACH_FERTIG);
     await click(WEITER);
     await click("[data-rolle='geraet-fehlt']");
     await click(WEITER);
@@ -1522,23 +1665,26 @@ describe("CheckFlow — die Nutzlast (§12.1 Punkt 1)", () => {
         letzterCheckText={null}
       />,
     );
-    const knopf = (i: number) => queryAll("[data-rolle='verfall-knopf']")[i]!;
+    /** IDA-442: je Fach ist eins aufgeklappt — der Knopf DIESES Fachs. */
+    const knopf = async (fach: string) => {
+      await fachOeffnen(fach);
+      return query("[data-rolle='verfall-knopf']");
+    };
 
     it("zeigt je Fach sein Datum — ohne eigenes das der Einheit", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-07-15T10:00:00Z"));
       onTestFinished(() => { vi.useRealTimers(); });
       await zweiFaecher({ "sp-rucksack": "2027-06" });
-      expect(knopf(0).getAttribute("aria-label")).toMatch(/^Kompresse \(Schublade 1\): Verfall .*03\/27/);
-      expect(knopf(1).getAttribute("aria-label")).toMatch(/^Kompresse \(Rucksack\): Verfall .*06\/27/);
+      expect((await knopf("Schublade 1")).getAttribute("aria-label")).toMatch(/^Kompresse \(Schublade 1\): Verfall .*03\/27/);
+      expect((await knopf("Rucksack")).getAttribute("aria-label")).toMatch(/^Kompresse \(Rucksack\): Verfall .*06\/27/);
     });
 
     it("ändert sich EIN Fach, gehen ALLE Fächer des Artikels mit ihrem angezeigten Wert", async () => {
       await zweiFaecher({ "sp-rucksack": "2027-06" });
-      await clickElement(knopf(0));
+      await clickElement(await knopf("Schublade 1"));
       await fill("[data-rolle='zaehlliste'] input[type='month']", "2028-01");
-      await alleBestaetigen();
-      await click(WEITER);
+      await allesZaehlen();
       await click(ABSCHLIESSEN);
       expect(abschluss.mock.calls[0][0].verfaelle).toStrictEqual([
         { sollPositionId: "sp-schublade", verfall: "2028-01" },
@@ -1548,8 +1694,7 @@ describe("CheckFlow — die Nutzlast (§12.1 Punkt 1)", () => {
 
     it("nichts geändert → nichts gesendet", async () => {
       await zweiFaecher({ "sp-rucksack": "2027-06" });
-      await alleBestaetigen();
-      await click(WEITER);
+      await allesZaehlen();
       await click(ABSCHLIESSEN);
       expect(abschluss.mock.calls[0][0].verfaelle).toStrictEqual([]);
     });
@@ -1573,8 +1718,7 @@ describe("CheckFlow — die Nutzlast (§12.1 Punkt 1)", () => {
     );
     await verfallAufklappen();
     await fill("[data-rolle='zaehlliste'] input[type='month']", "2027-03");
-    await alleBestaetigen();
-    await click(WEITER);
+    await allesZaehlen();
     await click(ABSCHLIESSEN);
     expect(abschluss.mock.calls[0][0].verfaelle).toStrictEqual([
       { sollPositionId: "sp-1", verfall: "2027-03" },   // IDA-412: je Fach
@@ -1602,8 +1746,7 @@ describe("CheckFlow — die Nutzlast (§12.1 Punkt 1)", () => {
     );
     await verfallAufklappen();
     await fill("[data-rolle='zaehlliste'] input[type='month']", "");
-    await alleBestaetigen();
-    await click(WEITER);
+    await allesZaehlen();
     await click(ABSCHLIESSEN);
     expect(abschluss.mock.calls[0][0].verfaelle).toStrictEqual([
       { sollPositionId: "sp-1", verfall: null },   // IDA-412: je Fach
@@ -2023,8 +2166,7 @@ describe("CheckFlow — der Sauerstoffschritt (§5.12, Uebergabe Teil 3 Punkt 4)
     expect(kreis().className).not.toMatch(/pruefKreisFehl/);
   });
 
-  it("ein fehlender Druck sperrt „Abschließen“ und „Weiter“ (IDA-377)", async () => {
-    // Letzter Schritt: „Abschließen".
+  it("ein fehlender Druck sperrt „Abschließen“ (IDA-377)", async () => {
     await mount(
       <CheckFlow
         kontoZugang={false} {...VOLL}
@@ -2055,32 +2197,8 @@ describe("CheckFlow — der Sauerstoffschritt (§5.12, Uebergabe Teil 3 Punkt 4)
       { flascheId: "o-1", druckBar: 150 },
       { flascheId: "o-2", druckBar: 180 },
     ]);
-    await unmount();
-
-    // Zwischenschritt: „Weiter". Im Vollcheck MIT Plomben folgen sie dem
-    // Sauerstoff (IDA-222) — der einzige Fall, in dem er nicht der letzte ist.
-    await mount(
-      <CheckFlow
-        kontoZugang={false} {...VOLL}
-        plomben={[{ id: "pl-1", bezeichnung: "Medizinkoffer", fachLabel: "Medizinkoffer", erwartet: "12345" }]}
-        fahrzeug={FZ}
-        soll={[]}
-        geraete={[]}
-        flaschen={[O2({})]}
-        verfall={{}}
-        warn={WARN}
-        andereEinheitErreichbar
-        letzterCheckText={null}
-      />,
-    );
-    expect(exists("[data-rolle='o2-liste']")).toBe(true);
-    expect(query<HTMLButtonElement>(WEITER).disabled).toBe(true);
-    await click(WEITER);
-    expect(exists("[data-rolle='o2-liste']")).toBe(true);
-    await druckAblesen(150);
-    expect(query<HTMLButtonElement>(WEITER).disabled).toBe(false);
-    await click(WEITER);
-    expect(exists("[data-rolle='o2-liste']")).toBe(false);
+    // Ein „Weiter" hat der Sauerstoffschritt seit IDA-442 nicht mehr: er ist immer
+    // der letzte — die Plomben des Vollchecks werden im Fach gesetzt.
   });
 
   it("ein Druck ueber 110 % des Nennfuelldrucks sperrt und sagt es (IDA-377)", async () => {
@@ -2148,8 +2266,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
         letzterCheckText={null}
       />,
     );
-    await alleBestaetigen();
-    await click(WEITER);
+    await allesZaehlen();
     await click(WEITER);
     await alleGeraeteOk(); // IDA-377
     await click(ABSCHLIESSEN);
@@ -2210,8 +2327,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
         letzterCheckText={null}
       />,
     );
-    await alleBestaetigen();
-    await click(WEITER);
+    await allesZaehlen();
     await click(WEITER);
     await alleGeraeteOk(); // IDA-377
     await click(ABSCHLIESSEN);
@@ -2246,9 +2362,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
         letzterCheckText={null}
       />,
     );
-    await alleBestaetigen();
-    await click(WEITER);
-    if (holen === "alles") await allesHolen();
+    await allesZaehlen({ auffuellen: holen === "alles" });
     await click(ABSCHLIESSEN);
     return query("[data-rolle='offen-grund']").textContent ?? "";
   };
@@ -2356,8 +2470,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
         letzterCheckText={null}
       />,
     );
-    await alleBestaetigen();
-    await click(WEITER);
+    await allesZaehlen();
     await click(WEITER);
     await alleGeraeteOk(); // IDA-377
     await click(ABSCHLIESSEN);
@@ -2542,7 +2655,7 @@ describe("CheckFlow — der Abschluss und seine Rueckmeldung (§7.9.4)", () => {
 });
 
 /**
- * Der volle Vier-Schritte-Durchlauf, der ALLE SECHS Client-Zustaende von ihrer
+ * Der volle Drei-Schritte-Durchlauf (IDA-442), der ALLE SECHS Client-Zustaende von ihrer
  * Vorbelegung wegbewegt (Befund 34). Beide Fehlerwege benutzen ihn — der
  * `sitzung`-Weg prueft den FRUEHEN RETURN aus `!r.ok`, der Netz-Weg den
  * `catch`. Ohne beide traege nur einer der zwei Zweige die Zusage.
@@ -2585,8 +2698,9 @@ async function alleSechsSetzen(flaeche = VOLLES_FAHRZEUG): Promise<void> {
   for (let i = 0; i < 3; i++) await plus(0); // 1 `ist` = 3
   await verfallAufklappen();
   await fill("[data-rolle='zaehlliste'] input[type='month']", "2027-03"); // 2 `verfallState`
-  await click(WEITER);
-  await allesHolen(); // 3 `nachfuell` = 2 (IDA-377: per Eintrag)
+  await click(FACH_GEZAEHLT);
+  await auffuellen(); // 3 `nachfuell` = 2 (IDA-377: per Eintrag)
+  await click(FACH_FERTIG); // IDA-442: `fachStand` und `aufgedeckt` reisen mit
   await click(WEITER);
   await click("[data-rolle='geraet-fehlt']"); // 4 `geraeteState`
   await click(WEITER);
@@ -2604,9 +2718,11 @@ async function pruefeAlleSechs(neuGeladen = false): Promise<void> {
   // 4 — das als fehlend markierte Geraet.
   expect(query("[data-rolle='geraet-fehlt']").getAttribute("aria-pressed")).toBe("true");
   await click(ZURUECK);
-  // 3 — die geholte Menge.
+  // IDA-442: das Fach ist fertig geblieben — aufgeklappt wird es von Hand.
+  expect(query("[data-rolle='fach'][data-fach='Fach 1']").getAttribute("data-stand")).toBe("fertig");
+  await fachOeffnen("Fach 1");
+  // 3 — die aufgefuellte Menge.
   expect(geholt()).toEqual(["2"]);
-  await click(ZURUECK);
   // 1 — die gezaehlte Menge.
   expect(zahlfelder()[0].value).toBe("3");
   // 2 — der gemeldete Verfall, im Feld UND im Chip. Das Feld steht noch offen:
@@ -2988,14 +3104,15 @@ describe("CheckFlow — die Ueberschrift ist greifbar (DRK-373)", () => {
   it("sitzt an ALLEN Ueberschriften der Datei, nicht nur an der ersten", () => {
     /*
      * Die Lagen oben erreichen die Eingangsschirme; die Ueberschriften der
-     * SPAETEREN Phasen (Nachfuellen, Geraete, Sauerstoff, Fertig) haengen an
-     * einem Zaehlstand, den dieser Block nicht durchklickt. Deshalb hier ein
+     * SPAETEREN Phasen (Geraete, Sauerstoff, Fertig) haengen an einem
+     * Zaehlstand, den dieser Block nicht durchklickt. Deshalb hier ein
      * Quelltext-Scan: JEDE `{kopfEinheit}`-Ueberschrift traegt den Greifer.
-     * Ohne ihn waere „an allen sechs" eine Behauptung im Kommentar.
+     * Ohne ihn waere „an allen fuenf" eine Behauptung im Kommentar (seit
+     * IDA-442 ohne Nachfuell- und Plombenschritt).
      */
     const q = ohneKommentare(readFileSync(QUELLE, "utf8"));
     const alle = [...q.matchAll(/<div className=\{s\.schirmKopf\}[^>]*>\{kopfEinheit\}/g)];
-    expect(alle.length, "keine `kopfEinheit`-Ueberschrift gefunden").toBeGreaterThanOrEqual(6);
+    expect(alle.length, "keine `kopfEinheit`-Ueberschrift gefunden").toBeGreaterThanOrEqual(5);
     expect(alle.filter((m) => !m[0].includes('data-rolle="check-einheit"'))).toEqual([]);
   });
 });
@@ -3079,11 +3196,10 @@ describe("CheckFlow — der letzte Check (DRK-306, AK1)", () => {
         letzterCheckText="14.09.2026, 08:12"
       />,
     );
-    // ⚠️ `alleBestaetigen` zuerst: seit DRK-304 sperrt eine unberuehrte Position
+    // ⚠️ `allesZaehlen` zuerst: seit DRK-304 sperrt eine unberuehrte Position
     // „Weiter". Ohne diesen Schritt bliebe der Test auf dem Zaehlschirm stehen
     // und pruefte die Abwesenheit der Zeile dort, wo sie stehen SOLL.
-    await alleBestaetigen();
-    await click(WEITER);
+    await allesZaehlen();
     await click(ABSCHLIESSEN);
     expect(exists("[data-rolle='check-ergebnis']")).toBe(true);
     expect(exists(ZEILE)).toBe(false);
@@ -3159,8 +3275,7 @@ describe("CheckFlow — das Verfallsfeld leeren (DRK-306, AK4)", () => {
     );
     await verfallAufklappen();
     await click(LEEREN);
-    await alleBestaetigen();   // DRK-304: unberuehrte Position sperrt „Weiter"
-    await click(WEITER);
+    await allesZaehlen();   // DRK-304: unberuehrte Position sperrt „Weiter"
     await click(ABSCHLIESSEN);
     expect(abschluss.mock.calls[0][0].verfaelle).toStrictEqual([
       { sollPositionId: "sp-1", verfall: null },   // IDA-412: je Fach
@@ -3188,8 +3303,7 @@ describe("CheckFlow — das Verfallsfeld leeren (DRK-306, AK4)", () => {
     await verfallAufklappen();
     await fill(FELD, "2027-03");
     await click(LEEREN);
-    await alleBestaetigen();   // DRK-304: unberuehrte Position sperrt „Weiter"
-    await click(WEITER);
+    await allesZaehlen();   // DRK-304: unberuehrte Position sperrt „Weiter"
     await click(ABSCHLIESSEN);
     expect(abschluss.mock.calls[0][0].verfaelle).toStrictEqual([]);
   });
@@ -3296,15 +3410,20 @@ describe("IDA-247 — zu viel an Bord", () => {
   it("nennt den Überschuss über „OK bis“, die Box beginnt bei 0 und sendet, was wirklich hineinkam", async () => {
     await flow([POS({ soll: 2, sollMax: 4 })], BOX);
     await zaehle(7);
-    await click(WEITER);
+    // Blind gezaehlt (IDA-219): vor „Fach gezählt" steht kein Ueberschuss da.
+    expect(query("[data-rolle='zaehlliste']").textContent).not.toContain("zu viel");
+    await click(FACH_GEZAEHLT);
 
-    const liste = query("[data-rolle='box-liste']");
-    expect(liste.textContent).toContain("3 zu viel");
-    expect(liste.textContent).toContain("erlaubt bis 4");
+    const zeile = query("[data-rolle='aufdeck']");
+    expect(query("[data-rolle='box-zuviel']").textContent).toBe("3 zu viel");
+    expect(zeile.textContent).toContain("3 in die Entnahmebox legen");
+    expect(query("[data-rolle='aufdeck-soll']").textContent).toBe("Soll 2, erlaubt bis 4");
     // IDA-434: Ueberbestand darf bleiben — nichts ist vorbelegt.
+    await click(FACH_FERTIG);
     expect(query("[data-rolle='abschlussleiste']").textContent).not.toContain("in die Box gelegt");
     // Nur zwei der drei landen wirklich in der Kiste.
-    const mehr = query("[data-rolle='box-liste'] button[aria-label$='erhöhen']");
+    await fachOeffnen("Fach 1");
+    const mehr = query("button[aria-label='in die Box Kompresse erhöhen']");
     await clickElement(mehr);
     await clickElement(mehr);
     expect(query("[data-rolle='abschlussleiste']").textContent).toContain("2 in die Box gelegt");
@@ -3318,19 +3437,21 @@ describe("IDA-247 — zu viel an Bord", () => {
   it("zeigt nichts, solange der Bestand innerhalb von „OK bis“ liegt", async () => {
     await flow([POS({ soll: 2, sollMax: 4 })], BOX);
     await zaehle(4);
-    await click(WEITER);
+    await click(FACH_GEZAEHLT);
 
-    expect(queryAll("[data-rolle='box-liste']")).toHaveLength(0);
+    expect(exists("[data-rolle='box-zuviel']")).toBe(false);
+    expect(query("[data-rolle='aufdeck']").textContent).toContain("stimmt");
   });
 
   it("nennt den Überschuss ohne aufnehmende Box, ohne etwas zu buchen", async () => {
     await flow([POS({ soll: 2 })], null);
     await zaehle(5);
-    await click(WEITER);
+    await click(FACH_GEZAEHLT);
 
-    expect(query("[data-rolle='box-liste']").textContent).toContain("3 zu viel");
-    expect(queryAll("[data-rolle='box-liste'] button")).toHaveLength(0);
+    expect(query("[data-rolle='box-zuviel']").textContent).toBe("3 zu viel");
+    expect(exists("button[aria-label^='in die Box']")).toBe(false);
     expect(query("[data-rolle='box-hinweis']").textContent).toContain("der Verwaltung melden");
+    await click(FACH_FERTIG);
     await click(ABSCHLIESSEN);
 
     expect(abschluss.mock.calls[0]![0].positionen).toEqual([
@@ -3338,16 +3459,15 @@ describe("IDA-247 — zu viel an Bord", () => {
     ]);
   });
 
-  it("behält beim Zurückkehren, was schon in der Box ist — gekappt am Überschuss", async () => {
+  it("behält, was schon in der Box ist, wenn die Zählung sich ändert — gekappt am Überschuss", async () => {
     await flow([POS({ soll: 2 })], BOX);
     await zaehle(5);
-    await click(WEITER);
-    const mehr = () => query("[data-rolle='box-liste'] button[aria-label$='erhöhen']");
+    await click(FACH_GEZAEHLT);
+    const mehr = () => query("button[aria-label='in die Box Kompresse erhöhen']");
     for (let i = 0; i < 3; i++) await clickElement(mehr());
-    await click(ZURUECK);
-    await clickElement(query("[data-rolle='zaehlliste'] button[aria-label$='verringern']"));
-    await click(WEITER);
-    expect(query("[data-rolle='box-liste']").textContent).toContain("2 zu viel");
+    await minus(0); // 5 → 4: nur noch 2 zu viel
+    expect(query("[data-rolle='box-zuviel']").textContent).toBe("2 zu viel");
+    await click(FACH_FERTIG);
     expect(query("[data-rolle='abschlussleiste']").textContent).toContain("2 in die Box gelegt");
   });
 
@@ -3355,7 +3475,8 @@ describe("IDA-247 — zu viel an Bord", () => {
     abschluss.mockResolvedValue({ ok: true, wert: { ...WERT_NULL, inBox: 3 } });
     await flow([POS({ soll: 2 })], BOX);
     await zaehle(5);
-    await click(WEITER);
+    await click(FACH_GEZAEHLT);
+    await click(FACH_FERTIG);
     await click(ABSCHLIESSEN);
 
     expect(query("[data-rolle='check-ergebnis']").textContent).toContain("3 in die Entnahmebox gelegt");

@@ -590,8 +590,8 @@ test.describe("§12.1 Punkt 1 — der gemeldete Verfall ueberlebt bis in die Dat
    *
    * `E2E RTW` (`e2e-fahrzeug`, Fixtures von `E2E_TOKEN_CHECK`) traegt Soll UND
    * eine Sauerstoffflasche, aber KEIN Geraet — der Weg zum letzten Schritt
-   * fuehrt ueber Zaehlen → Nachfuellen → Sauerstoff, „Abschließen" erscheint
-   * erst dort (`_ui/CheckFlow.tsx:79,167-171`).
+   * fuehrt ueber „Zählen und Auffüllen" → Sauerstoff, „Abschließen" erscheint
+   * erst dort (`_ui/CheckFlow.tsx`, `schrittFolge`).
    *
    * NEUE ZEILE, NICHT NUR DER INHALT (Lehre 4): `checkAbschluss` filtert
    * `verfaelle` auf GEAENDERTE Werte (`CheckFlow.tsx:195-199`) — ein
@@ -660,21 +660,29 @@ test.describe("§12.1 Punkt 1 — der gemeldete Verfall ueberlebt bis in die Dat
      * scheitert, sondern in sein Zeitbudget laeuft und sich als etwas anderes
      * meldet (Falle 10, zweite Testregel).
      *
-     * Seit 2026-12-03 steht „Weiter" erst da, wenn alles gezaehlt ist; bis dahin
-     * steht an seiner Stelle der Zaehlstand mit „Weiterzählen".
+     * Seit 2026-12-03 steht „Weiter" erst da, wenn alles erledigt ist; bis dahin
+     * steht an seiner Stelle der Zaehlstand mit „Weiterzählen". Seit IDA-442
+     * je FACH: „Fach gezählt" erscheint erst, wenn das Fach gezaehlt ist, deckt
+     * auf, was fehlt, und „Fach fertig" schliesst es — einen Nachfuellschritt
+     * gibt es nicht mehr.
      */
     const weiter = page.getByRole("button", { name: "Weiter", exact: true });
+    const gezaehlt = page.getByRole("button", { name: "Fach gezählt" });
     await expect(page.getByRole("button", { name: "Weiterzählen" })).toBeVisible();
     await expect(weiter, "unberuehrte Positionen muessen „Weiter\" sperren").toHaveCount(0);
     const menge = page.getByRole("textbox", { name: /^E2E Check Kompressen/ });
     await menge.click();
-    await expect(weiter, "ein Tipp ins Feld ist noch keine Zaehlung").toHaveCount(0);
+    await expect(gezaehlt, "ein Tipp ins Feld ist noch keine Zaehlung").toHaveCount(0);
     await page.keyboard.type("3");
     await expect(menge).toHaveValue("3");
+    await expect(gezaehlt).toBeEnabled();
+    await gezaehlt.click();
+    // Erst jetzt steht das Soll da — die Zaehlung stimmt, nichts zu holen.
+    await expect(page.locator("[data-rolle='aufdeck']")).toContainText("stimmt");
+    await page.getByRole("button", { name: "Fach fertig" }).click();
     await expect(weiter).toBeEnabled();
 
-    await weiter.click(); // Zaehlen → Nachfuellen
-    await page.getByRole("button", { name: "Weiter", exact: true }).click(); // Nachfuellen → Sauerstoff
+    await weiter.click(); // Zaehlen und Auffuellen → Sauerstoff
     /*
      * IDA-377: der Druck startet LEER, „Abschließen" ist bis zur Ablesung gesperrt — der
      * Nennfuelldruck war eine Vorbelegung, die eine nie abgelesene Flasche als voll buchte.
@@ -1051,20 +1059,21 @@ test.describe("DRK-399 — „Ändern“ und die Geraeteknoepfe gehoeren derselb
     await vollcheckWaehlen(page);
 
     /*
-     * Einmal „−“ auf 0 zaehlt das leere Fach und gibt „Weiter“ frei. In einer
-     * Schleife, weil ein Klick vor der Hydrierung verpufft; „−“ auf einer
-     * gezaehlten 0 bleibt 0, die Wiederholung ist also folgenlos.
+     * Einmal „−“ auf 0 zaehlt das leere Fach und gibt „Fach gezählt“ frei. In
+     * einer Schleife, weil ein Klick vor der Hydrierung verpufft; „−“ auf einer
+     * gezaehlten 0 bleibt 0, die Wiederholung ist also folgenlos. Seit IDA-442
+     * folgen „Fach gezählt“ und „Fach fertig“ im selben Schritt.
      */
-    const weiter = page.getByRole("button", { name: "Weiter", exact: true });
+    const gezaehlt = page.getByRole("button", { name: "Fach gezählt" });
     await expect(async () => {
       await page.getByRole("button", { name: /^E2E Geräte Pflaster.*verringern$/ }).click();
-      await expect(weiter).toBeEnabled({ timeout: 1_000 });
+      await expect(gezaehlt).toBeEnabled({ timeout: 1_000 });
     }).toPass({ timeout: 30_000 });
-    await weiter.click(); // Zaehlen → Nachfuellen
-    // Derselbe Knopf, ein neuer Schritt: erst die Ansage abwarten, sonst
-    // trifft der zweite Klick den ersten Schritt ein zweites Mal.
+    await gezaehlt.click();
+    await page.getByRole("button", { name: "Fach fertig" }).click();
+    const weiter = page.getByRole("button", { name: "Weiter", exact: true });
     await expect(page.getByText("Danach: Geräte")).toBeVisible();
-    await weiter.click(); // Nachfuellen → Geraete
+    await weiter.click(); // Zaehlen und Auffuellen → Geraete
 
     const knoepfe = page.locator(
       "[data-rolle='geraet-fehlt'], [data-rolle='geraet-zustand']",
@@ -1178,18 +1187,24 @@ test.describe("Zaehlschritt — EINE Leiste statt zwei (2026-12-03)", () => {
         [...document.querySelectorAll<HTMLElement>("[data-rolle='zaehl-stand'], [data-rolle='abschlussleiste'], html")]
           .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.dataset.rolle ?? e.tagName));
 
-      await expect(stand).toContainText(/Noch \d+ von \d+ zu zählen/);
+      await expect(stand).toContainText(/Noch \d+ von \d+ (Fach|Fächern) offen/);
       await expect(stand.getByRole("button", { name: "Weiterzählen" })).toBeVisible();
       await expect(leiste).toHaveCount(0);
       expect(await ueberlauf()).toEqual([]);
       await stand.scrollIntoViewIfNeeded();
       await info.attach(`offen-${breite}`, { body: await page.screenshot(), contentType: "image/png" });
 
-      const weiter = page.getByRole("button", { name: "Weiter", exact: true });
+      // IDA-442: gezaehlt, aufgedeckt, fertig — erst dann steht „Weiter" da.
+      const gezaehlt = page.getByRole("button", { name: "Fach gezählt" });
       await expect(async () => {
         await page.getByRole("button", { name: /^E2E Geräte Pflaster.*verringern$/ }).click();
-        await expect(weiter).toBeVisible({ timeout: 1_000 });
+        await expect(gezaehlt).toBeVisible({ timeout: 1_000 });
       }).toPass({ timeout: 30_000 });
+      await gezaehlt.click();
+      expect(await ueberlauf()).toEqual([]);
+      await page.getByRole("button", { name: "Fach fertig" }).click();
+      const weiter = page.getByRole("button", { name: "Weiter", exact: true });
+      await expect(weiter).toBeVisible();
       await expect(stand).toHaveCount(0);
       await expect(leiste).toContainText("Alles gezählt");
       expect(await ueberlauf()).toEqual([]);

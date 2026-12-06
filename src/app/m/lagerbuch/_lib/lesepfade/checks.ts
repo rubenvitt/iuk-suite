@@ -217,6 +217,11 @@ export type CheckPositionDetail = {
   sollMax: number | null;
   /** IDA-247: von dieser Position in die Entnahmebox gelegt. */
   box: number;
+  /**
+   * IDA-442: die Zählung beim Aufdecken des Fachs, wenn sie danach geändert wurde — sonst `null`
+   * (auch in jedem älteren Check).
+   */
+  istAufgedeckt: number | null;
 };
 export type CheckArtikelDetail = {
   artikelId: string; artikelName: string; einheit: string;
@@ -385,6 +390,7 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
       fachLabel: s?.fachLabel ?? "–", artikelId: p.artikelId,
       artikelName: a?.name ?? "(gelöschter Artikel)", einheit: a?.einheit ?? "",
       soll, ist, sollMax: p.sollMax ?? null, box: p.box ?? 0,
+      istAufgedeckt: typeof p.istAufgedeckt === "number" && p.istAufgedeckt !== ist ? p.istAufgedeckt : null,
     };
   });
 

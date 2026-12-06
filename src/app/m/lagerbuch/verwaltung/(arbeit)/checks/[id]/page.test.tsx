@@ -11,6 +11,7 @@ import {
   type CheckDetailTabellenProps,
 } from "./CheckDetailTabellen";
 import CheckDetailSeite, { checkDetailInhalt, dynamic } from "./page";
+import { nachfuellungWeichtAb } from "./abweichungen";
 
 const BASIS: CheckDetail = {
   id: "chk-1",
@@ -171,7 +172,7 @@ function gefuellterCheck(): CheckDetail {
     }],
     positionen: [{
       id: "sp1", fachLabel: "Fach 1", artikelId: "a1",
-      artikelName: "Verband", einheit: "Stk.", soll: 2, ist: 1, sollMax: null, box: 0,
+      artikelName: "Verband", einheit: "Stk.", soll: 2, ist: 1, sollMax: null, box: 0, istAufgedeckt: null,
     }],
     geraete: [{
       geraetId: "g1", name: "Monitor", typ: "medizin",
@@ -221,7 +222,7 @@ describe("Check-Detailseite", () => {
       ],
       [
         "id", "fachText", "artikelText", "einheitText", "sollText", "istText",
-        "sollZahl", "istZahl", "lueckeZahl", "zuVielZahl", "lueckeChip",
+        "sollZahl", "istZahl", "lueckeZahl", "zuVielZahl", "lueckeChip", "vermerkText",
       ],
       ["id", "name", "vorhandenChip", "zustandChip", "bemerkungText"],
       ["id", "name", "druck", "druckZahl", "fuellstandChip"],
@@ -343,7 +344,7 @@ describe("Check-Detailseite", () => {
       }],
       positionen: [{
         id: "sp-7", fachLabel: "Fach 7", artikelId: "a1",
-        artikelName: "Verband", einheit: "Stk.", soll: 4, ist: 2, sollMax: null, box: 0,
+        artikelName: "Verband", einheit: "Stk.", soll: 4, ist: 2, sollMax: null, box: 0, istAufgedeckt: null,
       }],
     };
 
@@ -375,13 +376,30 @@ describe("Check-Detailseite", () => {
       lueckeZahl: 2,
       zuVielZahl: 0,
       lueckeChip: { ton: "rot", zeichen: "warnung", text: "2 fehlten" },
+      vermerkText: null,
     }]);
+  });
+
+  it("nennt eine nach dem Aufdecken geänderte Zählung und macht die Zeile zur Abweichung (IDA-442)", () => {
+    const check: CheckDetail = {
+      ...BASIS,
+      positionen: [{
+        id: "sp-8", fachLabel: "Fach 8", artikelId: "a1",
+        artikelName: "Verband", einheit: "Stk.", soll: 4, ist: 4, sollMax: null, box: 0, istAufgedeckt: 2,
+      }],
+    };
+
+    const zeile = tabellenAus(checkDetailInhalt(check)).nachfuellZeilen[0];
+
+    expect(zeile.vermerkText).toBe("erst 2");
+    expect(zeile.lueckeChip.text).toBe("vollständig");
+    expect(nachfuellungWeichtAb(zeile)).toBe(true);
   });
 
   it("ordnet Überbestand als eigenen Zustand ein, gegen „OK bis“ gerechnet (IDA-243)", () => {
     const pos = (id: string, soll: number, ist: number, sollMax: number | null, box = 0) => ({
       id, fachLabel: "Fach 1", artikelId: id, artikelName: id, einheit: "Stk.",
-      soll, ist, sollMax, box,
+      soll, ist, sollMax, box, istAufgedeckt: null,
     });
     const check: CheckDetail = {
       ...BASIS,

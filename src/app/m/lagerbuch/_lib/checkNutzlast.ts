@@ -72,6 +72,11 @@ export type CheckZaehlung = {
   nachfuell: Record<string, number | undefined>;
   /** IDA-247: bestaetigte Menge je Position in die Entnahmebox. Fehlt = 0. */
   box?: Record<string, number | undefined>;
+  /**
+   * IDA-442: die Zählung je Position beim Aufdecken ihres Fachs („Fach gezählt"). Gesendet wird sie
+   * nur, wo sie von `ist` abweicht — dann sieht die Verwaltung einen Vermerk.
+   */
+  aufgedeckt?: Record<string, number | undefined>;
   geraete: Record<string, CheckGeraetAntwort | undefined>;
   druck: Record<string, number | undefined>;
   /** IDA-433: je BZ-Gerät `true` = da, `false` = fehlt; fehlt der Eintrag, ist es nicht geprüft. */
@@ -83,7 +88,11 @@ export type CheckZaehlung = {
 
 export type CheckNutzlast = {
   fahrzeugId: string;
-  positionen: { sollPositionId: string; ist: number; nachfuellMenge: number; boxMenge: number }[];
+  positionen: {
+    sollPositionId: string; ist: number; nachfuellMenge: number; boxMenge: number;
+    /** IDA-442: nur, wenn die Zählung nach dem Aufdecken geändert wurde. */
+    istAufgedeckt?: number;
+  }[];
   geraete: {
     geraetId: string; vorhanden: boolean; zustand?: Zustand; bemerkung?: string; selbsttest?: boolean;
   }[];
@@ -134,14 +143,20 @@ export function checkNutzlast(args: {
     //
     // `??` und NICHT `||`: eine gezaehlte 0 ist eine Aussage („Fach leer"), und
     // `||` machte daraus wieder den Fallback.
-    positionen: positionen.map((p) => ({
-      sollPositionId: p.id,
-      ist: z.ist[p.id] ?? 0,
-      nachfuellMenge: z.nachfuell[p.id] ?? 0,
-      // Ungeklemmt wie `nachfuellMenge` — die Klemmung auf den Ueberschuss
-      // ist serverseitig (`check.ts`) und bleibt es.
-      boxMenge: z.box?.[p.id] ?? 0,
-    })),
+    positionen: positionen.map((p) => {
+      const ist = z.ist[p.id] ?? 0;
+      const aufgedeckt = z.aufgedeckt?.[p.id];
+      return {
+        sollPositionId: p.id,
+        ist,
+        nachfuellMenge: z.nachfuell[p.id] ?? 0,
+        // Ungeklemmt wie `nachfuellMenge` — die Klemmung auf den Ueberschuss
+        // ist serverseitig (`check.ts`) und bleibt es.
+        boxMenge: z.box?.[p.id] ?? 0,
+        // IDA-442: nur eine ABWEICHENDE Zählung beim Aufdecken wird zum Vermerk.
+        ...(aufgedeckt !== undefined && aufgedeckt !== ist ? { istAufgedeckt: aufgedeckt } : {}),
+      };
+    }),
     // IDA-377: was NICHT BEANTWORTET bzw. NICHT ABGELESEN ist, wird NICHT GESENDET — statt als „In
     // Ordnung" bzw. als voller Nennfülldruck. Die Oberfläche sperrt den Abschluss vorher; hier steht,
     // was gilt, wenn das je umgangen wird: kein Nachweis für etwas, das niemand angesehen hat.

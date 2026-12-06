@@ -76,6 +76,11 @@ export type NachfuellAnzeigeZeile = {
   /** IDA-243: ueber „OK bis" (ohne Bereich: ueber dem Soll), nie negativ. */
   zuVielZahl: number;
   lueckeChip: DetailChipAnzeige;
+  /**
+   * IDA-442: „erst 3", wenn die Zählung nach dem Aufdecken der Fehlmenge geändert wurde — sonst
+   * `null`. Steht unter der Zahl in „Gezählt" und macht die Zeile zur Abweichung.
+   */
+  vermerkText?: string | null;
 };
 
 export type GeraetAnzeigeZeile = {
@@ -294,7 +299,14 @@ const NACHFUELL_SPALTEN: TableProps<NachfuellAnzeigeZeile>["columns"] = [
     key: "ist",
     align: "right",
     sorter: nachZahl<NachfuellAnzeigeZeile>((zeile) => zeile.istZahl),
-    render: (text: string) => <span style={SCHRIFT.mono}>{text}</span>,
+    render: (text: string, zeile: NachfuellAnzeigeZeile) => (
+      <>
+        <span style={SCHRIFT.mono}>{text}</span>
+        {zeile.vermerkText ? (
+          <div style={SCHRIFT.neben} data-rolle="vermerk-zaehlung">{zeile.vermerkText}</div>
+        ) : null}
+      </>
+    ),
   },
   {
     title: "Stand im Fach",

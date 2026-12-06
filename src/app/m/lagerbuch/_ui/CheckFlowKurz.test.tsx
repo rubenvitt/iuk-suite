@@ -63,13 +63,47 @@ const kurz = (plomben: CheckPlombe[] = [KOFFER, NIE]) => mount(
   />,
 );
 
-const gezaehlteIds = () =>
-  queryAll("[data-rolle='zaehlliste'] button[aria-label$='verringern']").length;
+/** Klappt ein Fach per Kopf auf, wenn es zu ist (IDA-442: je ein Fach offen). */
+const fachOeffnen = async (fach: string) => {
+  const kopf = query(`[data-rolle='fach'][data-fach='${fach}'] [data-rolle='fach-kopf']`);
+  if (kopf.getAttribute("aria-expanded") !== "true") await clickElement(kopf);
+};
+const faecher = () => queryAll("[data-rolle='fach']").map((f) => f.getAttribute("data-fach")!);
 
-const alleNullZaehlen = async () => {
-  for (const el of queryAll("[data-rolle='zaehlliste'] button[aria-label$='verringern']")) {
-    await clickElement(el);
+/** Wie viele Positionen der Check zaehlen will — ueber ALLE Faecher, je eins aufgeklappt. */
+const gezaehlteIds = async () => {
+  let n = 0;
+  for (const fach of faecher()) {
+    await fachOeffnen(fach);
+    n += queryAll("[data-rolle='zaehlliste'] [data-rolle='zaehlzeile']").length;
   }
+  return n;
+};
+
+/** Im offenen Fach jede offene Zeile mit „−" auf 0. */
+const alleNullZaehlen = async () => {
+  for (const z of queryAll("[data-rolle='zaehlliste'] [data-rolle='zaehlzeile']")) {
+    if (!z.textContent?.includes("nicht gezählt")) continue;
+    await clickElement(z.querySelector<HTMLElement>("button[aria-label$='verringern']")!);
+  }
+};
+
+/** Jedes offene Fach: Zeilen auf 0, „Fach gezählt", „Fach fertig" (IDA-442). */
+const allesZaehlen = async () => {
+  for (let runde = 0; exists("[data-rolle='zaehl-stand']"); runde++) {
+    if (runde > 20) throw new Error("allesZaehlen: ein Fach wird nicht fertig");
+    if (!exists("[data-rolle='fach-aktionen']")) await click("[data-rolle='naechste-offene']");
+    await alleNullZaehlen();
+    if (exists("[data-rolle='fach-gezaehlt']")) await click("[data-rolle='fach-gezaehlt']");
+    if (exists("[data-rolle='fach-fertig']")) await click("[data-rolle='fach-fertig']");
+  }
+};
+
+/** Zaehlt nur das gerade offene Fach durch. */
+const allesZaehlenImErsten = async () => {
+  await alleNullZaehlen();
+  await click("[data-rolle='fach-gezaehlt']");
+  await click("[data-rolle='fach-fertig']");
 };
 
 /** Die Zeilen eines Fachs im Zählschritt, nach ihrem Kopf gefunden. */
@@ -79,51 +113,61 @@ const fachZeilen = (fach: string) => {
 };
 
 describe("Kurzcheck — die Plombe ist die erste Zeile ihres Fachs (IDA-441)", () => {
-  it("hat keinen eigenen Plombenschritt und hält „Weiter“ zurück, bis jede erfasst ist", async () => {
+  it("hat keinen eigenen Plombenschritt und hält „Abschließen“ zurück, bis jede erfasst ist", async () => {
     await kurz();
     expect(query("[data-rolle='check-art']").textContent).toBe("Kurzcheck");
     expect(queryAll("[data-rolle='schritt']").map((e) => e.textContent).join()).not.toContain("Plomben");
+    await allesZaehlenImErsten();
+    // IDA-442: nach Fach 1 klappt das Fach mit den Plomben von selbst auf.
     expect(queryAll("[data-rolle='zaehlliste'] [data-rolle='plombe']")).toHaveLength(2);
-    await alleNullZaehlen();
-    expect(exists("[data-rolle='weiter']")).toBe(false);
+    expect(exists("[data-rolle='abschliessen']")).toBe(false);
     await fill("[data-rolle='plombe-nummer']", "123 45");
     expect(query("[data-rolle='plombe']").textContent).toContain("passt");
     expect(query("[data-rolle='plombe']").textContent).toContain("Fach bleibt zu");
-    expect(exists("[data-rolle='weiter']")).toBe(false);
+    expect(exists("[data-rolle='fach-gezaehlt']")).toBe(false);
     await clickElement(queryAll("[data-rolle='plombe-fehlt']")[1]);
     expect(queryAll("[data-rolle='plombe']")[1].textContent).toContain("keine Plombe");
-    expect(exists("[data-rolle='weiter']")).toBe(true);
+    // Nichts darunter zu zaehlen: der Knopf heisst gleich „Fach fertig".
+    expect(query("[data-rolle='fach-gezaehlt']").textContent).toBe("Fach fertig");
+    await click("[data-rolle='fach-gezaehlt']");
+    expect(exists("[data-rolle='abschliessen']")).toBe(true);
   });
 
   it("zeigt die erwartete Nummer nie", async () => {
     await kurz();
-    expect(document.body.textContent).not.toContain("12345");
+    for (const fach of faecher()) {
+      await fachOeffnen(fach);
+      expect(document.body.textContent).not.toContain("12345");
+    }
   });
 
   it("passt die Plombe, zaehlt nur die Stichprobe", async () => {
     await kurz([KOFFER]);
+    await fachOeffnen("Medizinkoffer");
     await fill("[data-rolle='plombe-nummer']", "12345");
-    expect(gezaehlteIds()).toBe(1);
+    expect(await gezaehlteIds()).toBe(1);
+    await fachOeffnen("Fach 1");
     expect(query("[data-rolle='stichprobe-grund']").textContent).toBe("Seit 30 Tagen nicht gezählt");
   });
 
   it("eine andere Nummer klappt das ganze Fach unter der Plombe auf — mit Grund", async () => {
     await kurz([KOFFER]);
+    await fachOeffnen("Medizinkoffer");
     await fill("[data-rolle='plombe-nummer']", "99999");
     expect(query("[data-rolle='plombe-folge']").textContent).toContain("2 Positionen");
-    expect(gezaehlteIds()).toBe(3);
     const zeilen = fachZeilen("Medizinkoffer");
     expect(zeilen[0].getAttribute("data-rolle")).toBe("plombe");
     expect(zeilen).toHaveLength(3);
     expect(queryAll("[data-rolle='stichprobe-grund']").map((e) => e.textContent))
       .toContain("Plombe offen: Medizinkoffer");
+    expect(await gezaehlteIds()).toBe(3);
   });
 
   it("sendet Kurzcheck, gezaehlte Positionen und die gemeldete Plombe", async () => {
     await kurz([KOFFER]);
+    await fachOeffnen("Medizinkoffer");
     await click("[data-rolle='plombe-fehlt']");
-    await alleNullZaehlen();
-    await click("[data-rolle='weiter']");
+    await allesZaehlen();
     await click("[data-rolle='abschliessen']");
     expect(abschluss).toHaveBeenCalledTimes(1);
     const n = abschluss.mock.calls[0][0];
@@ -135,32 +179,32 @@ describe("Kurzcheck — die Plombe ist die erste Zeile ihres Fachs (IDA-441)", (
 
   it("auch ohne bekannte Nummer steht die Plombe im Zählschritt und will abgelesen sein (IDA-432)", async () => {
     await kurz([NIE]);
+    await allesZaehlenImErsten();
     expect(exists("[data-rolle='zaehlliste'] [data-rolle='plombe']")).toBe(true);
-    await alleNullZaehlen();
-    expect(exists("[data-rolle='weiter']")).toBe(false);
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("Noch 1 von 2");
+    expect(exists("[data-rolle='abschliessen']")).toBe(false);
+    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("Noch 1 von 2 Fächern offen");
   });
 
   it("eine neu eingetragene Plombe gibt ihr Fach in die Zaehlliste und wird gesendet", async () => {
     await kurz([NIE]);
+    await fachOeffnen("Medizinkoffer");
     await fill("[data-rolle='plombe-nummer']", "4711");
     expect(query("[data-rolle='plombe']").textContent).toContain("neu");
     expect(query("[data-rolle='plombe-folge']").textContent).toContain("2 Positionen");
-    expect(gezaehlteIds()).toBe(3);
     expect(queryAll("[data-rolle='stichprobe-grund']").map((e) => e.textContent))
       .toContain("Neue Plombe: Kindertasche");
-    await alleNullZaehlen();
-    await click("[data-rolle='weiter']");
+    expect(await gezaehlteIds()).toBe(3);
+    await allesZaehlen();
     await click("[data-rolle='abschliessen']");
     expect(abschluss.mock.calls[0][0].plomben).toEqual([{ plombeId: "pl-n", nummer: "4711" }]);
   });
 
   it("„Keine Plombe“ sendet die Plombe ohne Nummer und zaehlt nur die Stichprobe", async () => {
     await kurz([NIE]);
+    await fachOeffnen("Medizinkoffer");
     await click("[data-rolle='plombe-fehlt']");
-    expect(gezaehlteIds()).toBe(1);
-    await alleNullZaehlen();
-    await click("[data-rolle='weiter']");
+    expect(await gezaehlteIds()).toBe(1);
+    await allesZaehlen();
     await click("[data-rolle='abschliessen']");
     expect(abschluss.mock.calls[0][0].plomben).toEqual([{ plombeId: "pl-n", nummer: null }]);
   });
@@ -214,39 +258,71 @@ describe("Kurzcheck — ein Artikel wird ganz gezaehlt", () => {
         letzterCheckText={null}
       />,
     );
-    expect(gezaehlteIds()).toBe(2);
+    expect(await gezaehlteIds()).toBe(2);
   });
 });
 
-describe("Vollcheck — Plomben am Ende setzen", () => {
-  it("setzt die Plomben als letzten Schritt und sendet die neuen Nummern", async () => {
-    await mount(
-      <CheckFlow
-        kontoZugang={false}
-        entnahmebox={null}
-        art="voll"
-        fahrzeug={FZ}
-        soll={[POS("sp-a", "a", "Fach 1")]}
-        stichprobe={null}
-        versiegelt={{}}
-        plomben={[{ ...KOFFER, erwartet: null }, NIE]}
-        geraete={[]}
-        flaschen={[]}
-        verfall={{}}
-        warn={WARN}
-        andereEinheitErreichbar
-        letzterCheckText={null}
-      />,
-    );
+/**
+ * IDA-442 — DIE NEUE PLOMBE IM FACH. Entscheidung 05.12.2026: kein eigener Schritt
+ * „Behälter verplomben" mehr. Die neue Nummer ist die letzte Zeile des
+ * aufgedeckten Fachs, vor „Fach fertig"; bei „Später holen" steht sie auf der
+ * Holliste, nach dem Einraeumen.
+ */
+describe("Vollcheck — Plomben im Fach setzen (IDA-442)", () => {
+  const voll = (soll: CheckPos[]) => mount(
+    <CheckFlow
+      kontoZugang={false}
+      entnahmebox={null}
+      art="voll"
+      fahrzeug={FZ}
+      soll={soll}
+      stichprobe={null}
+      versiegelt={{}}
+      plomben={[{ ...KOFFER, erwartet: null }, NIE]}
+      geraete={[]}
+      flaschen={[]}
+      verfall={{}}
+      warn={WARN}
+      andereEinheitErreichbar
+      letzterCheckText={null}
+    />,
+  );
+
+  it("setzt die Plombe als letzte Zeile des aufgedeckten Fachs und sendet die neue Nummer", async () => {
+    await voll([POS("sp-a", "a", "Fach 1"), POS("sp-k1", "k1", "Medizinkoffer")]);
     expect(query("[data-rolle='check-art']").textContent).toBe("Vollcheck");
-    await alleNullZaehlen();
-    await click("[data-rolle='weiter']");
-    await click("[data-rolle='weiter']");
-    expect(queryAll("[data-rolle='plombe']")).toHaveLength(2);
-    await fill("[data-rolle='plombe-nummer']", "777");
+    expect(queryAll("[data-rolle='schritt']").map((e) => e.textContent)).toEqual(["1 Zählen und Auffüllen"]);
+    await allesZaehlenImErsten(); // Fach 1 — dort ist keine Plombe
+    // Medizinkoffer: vor dem Zaehlen keine Plombenzeile, danach als letzte Zeile.
+    expect(exists("[data-rolle='plombe-setzen']")).toBe(false);
+    for (let i = 0; i < 2; i++) await clickElement(query("button[aria-label='Artikel k1 erhöhen']"));
+    await click("[data-rolle='fach-gezaehlt']");
+    const zeilen = [...query("[data-rolle='fach'][data-fach='Medizinkoffer']").querySelectorAll("[data-rolle='zaehlzeile'], [data-rolle='plombe-setzen']")];
+    expect(zeilen.map((z) => z.getAttribute("data-rolle"))).toEqual(["zaehlzeile", "plombe-setzen", "plombe-setzen"]);
+    // Alles da: kein „Später holen".
+    expect(exists("[data-rolle='fach-spaeter']")).toBe(false);
+    await fill("input[aria-label='Neue Plombennummer Medizinkoffer']", "777");
+    await click("[data-rolle='fach-fertig']");
     await click("[data-rolle='abschliessen']");
     const n = abschluss.mock.calls[0][0];
     expect(n.art).toBe("voll");
     expect(n.plomben).toEqual([{ plombeId: "pl-k", nummer: "777" }]);
+  });
+
+  it("bei „Später holen“ wird nach dem Einräumen verplombt — auf der Holliste", async () => {
+    await voll([POS("sp-k1", "k1", "Medizinkoffer")]);
+    await alleNullZaehlen(); // 2 fehlen
+    await click("[data-rolle='fach-gezaehlt']");
+    await click("[data-rolle='fach-spaeter']");
+    expect(exists("[data-rolle='fach'] [data-rolle='plombe-setzen']")).toBe(false);
+    expect(query("[data-rolle='holliste']").textContent).toContain("Einräumen in");
+    const hol = query("[data-rolle='hol-plomben']");
+    expect(hol.querySelectorAll("[data-rolle='plombe-setzen']")).toHaveLength(2);
+    // Im Fach steht der Verweis auf die Holliste.
+    await fachOeffnen("Medizinkoffer");
+    expect(query("[data-rolle='plombe-spaeter']").textContent).toContain("auf der Holliste");
+    await fill("[data-rolle='hol-plomben'] input[aria-label='Neue Plombennummer Kindertasche']", "4712");
+    await click("[data-rolle='abschliessen']");
+    expect(abschluss.mock.calls[0][0].plomben).toEqual([{ plombeId: "pl-n", nummer: "4712" }]);
   });
 });

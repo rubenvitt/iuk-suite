@@ -38,6 +38,11 @@ export type CheckPositionRoh = {
   sollMax?: number;
   /** IDA-247: von dieser Position in die Entnahmebox gelegt, nur wenn > 0. */
   box?: number;
+  /**
+   * IDA-442: die Zählung beim Aufdecken des Fachs, nur wenn sie danach geändert wurde (Vermerk für
+   * die Verwaltung). Fehlt in jedem älteren Check und bei jeder unveränderten Zählung.
+   */
+  istAufgedeckt?: number;
 };
 
 /** V2: die Aggregation JE ARTIKEL — nicht je Position. Der Fahrzeugbestand ist
