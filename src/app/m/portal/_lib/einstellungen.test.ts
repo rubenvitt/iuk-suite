@@ -119,3 +119,22 @@ describe("Zeitzone (DRK-469)", () => {
     expect(leseZeitzone()).toBe("Europe/Berlin");
   });
 });
+
+describe("Wartungshinweis", () => {
+  it("ist aus, solange nichts gespeichert ist", async () => {
+    const { leseWartungshinweis } = await import("@/app/m/portal/_lib/einstellungen");
+    expect(leseWartungshinweis().an).toBe(false);
+  });
+
+  it("speichert, liest zurück und zeigt sofort im Prozess an", async () => {
+    const { leseWartungshinweis, setzeWartungshinweis } = await import("@/app/m/portal/_lib/einstellungen");
+    const { wartungshinweisText } = await import("@/core/wartungshinweis");
+    await setzeWartungshinweis({ an: true, text: "Heute ab 18 Uhr Wartung." });
+    expect(leseWartungshinweis()).toEqual({ an: true, text: "Heute ab 18 Uhr Wartung." });
+    expect(wartungshinweisText()).toBe("Heute ab 18 Uhr Wartung.");
+
+    await setzeWartungshinweis({ an: false, text: "Heute ab 18 Uhr Wartung." });
+    expect(leseWartungshinweis()).toEqual({ an: false, text: "Heute ab 18 Uhr Wartung." });
+    expect(wartungshinweisText()).toBeNull();
+  });
+});

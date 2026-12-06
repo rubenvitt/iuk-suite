@@ -1,12 +1,13 @@
 import { moduleAdminPageOrNotFound } from "@/core/auth/guards";
 import { getAllServices } from "@/app/m/portal/_lib/services";
-import { leseAnsprechpartner, leseZeitzone } from "@/app/m/portal/_lib/einstellungen";
+import { leseAnsprechpartner, leseWartungshinweis, leseZeitzone } from "@/app/m/portal/_lib/einstellungen";
 import { ladeWaehlbareGruppen } from "@/app/m/portal/_lib/gruppen";
 import { DienstAnlegen } from "@/app/m/portal/admin/dienst-anlegen";
 import { vergebeneKategorien } from "@/app/m/portal/admin/kategorien";
 import { ServiceTable } from "@/app/m/portal/admin/service-table";
 import { AnsprechpartnerForm } from "@/app/m/portal/admin/ansprechpartner-form";
 import { ZeitzoneForm } from "@/app/m/portal/admin/zeitzone-form";
+import { WartungshinweisForm } from "@/app/m/portal/admin/wartungshinweis-form";
 import { waehlbareZeitzonen } from "@/core/zeit";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 
@@ -18,6 +19,7 @@ export default async function PortalAdminPage() {
   const gruppen = await ladeWaehlbareGruppen(services);
   const ansprechpartner = await leseAnsprechpartner();
   const zeitzone = leseZeitzone();
+  const wartungshinweis = leseWartungshinweis();
   const kategorien = vergebeneKategorien(services);
   const gruppenNichtAbrufbar = gruppen.quelle === "error";
 
@@ -45,6 +47,13 @@ export default async function PortalAdminPage() {
           kategorien={kategorien}
           gruppenNichtAbrufbar={gruppenNichtAbrufbar}
         />
+      </section>
+
+      <section>
+        <h2 style={{ fontSize: 20, fontWeight: 600, marginBlock: `0 ${SPACE.lg}px` }}>
+          Wartungshinweis
+        </h2>
+        <WartungshinweisForm an={wartungshinweis.an} text={wartungshinweis.text} />
       </section>
 
       <section>

@@ -5,6 +5,8 @@ import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { Providers } from "@/components/providers";
 import { AntdProvider } from "@/core/theme/AntdProvider";
 import { zeitzone } from "@/core/zeit";
+import { wartungshinweisText } from "@/core/wartungshinweis";
+import { WartungshinweisLeiste } from "@/core/wartungshinweis/WartungshinweisLeiste";
 import { portalUrl } from "./_lib/portal";
 import { appleIconFuer, faviconFuer } from "@/core/favicon";
 import { moduleForHost } from "@/core/registry";
@@ -171,6 +173,7 @@ export default async function RootLayout({
               cookieDomain={cookieDomain}
             >
               {children}
+              <WartungshinweisLeiste text={wartungshinweisText()} />
             </AntdProvider>
           </Providers>
         </AntdRegistry>

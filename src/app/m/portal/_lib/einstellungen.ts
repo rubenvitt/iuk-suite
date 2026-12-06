@@ -7,6 +7,12 @@ import {
   setzeAktiveZeitzone,
   waehlbareZeitzonen,
 } from "@/core/zeit";
+import {
+  parseWartungshinweis,
+  bereinigeWartungshinweis,
+  setzeAktivenWartungshinweis,
+  type Wartungshinweis,
+} from "@/core/wartungshinweis";
 
 const ANSPRECHPARTNER = "ansprechpartner";
 
@@ -60,4 +66,28 @@ export async function setzeZeitzone(wert: string): Promise<void> {
     .values({ schluessel: ZEITZONE, wert })
     .onConflictDoUpdate({ target: einstellungen.schluessel, set: { wert } });
   setzeAktiveZeitzone(wert);
+}
+
+const WARTUNGSHINWEIS = "wartungshinweis";
+
+/** Der gepflegte Wartungshinweis (`core/wartungshinweis`). Synchron wie die Zone: der Boot lädt ihn. */
+export function leseWartungshinweis(): Wartungshinweis {
+  const zeile = getDb()
+    .select()
+    .from(einstellungen)
+    .where(eq(einstellungen.schluessel, WARTUNGSHINWEIS))
+    .get();
+  return parseWartungshinweis(zeile?.wert);
+}
+
+/** Speichert den Hinweis und zeigt ihn sofort in diesem Prozess an (oder nicht mehr). */
+export async function setzeWartungshinweis(eingabe: { an?: unknown; text?: unknown }): Promise<Wartungshinweis> {
+  const hinweis = bereinigeWartungshinweis(eingabe);
+  const wert = JSON.stringify(hinweis);
+  await getDb()
+    .insert(einstellungen)
+    .values({ schluessel: WARTUNGSHINWEIS, wert })
+    .onConflictDoUpdate({ target: einstellungen.schluessel, set: { wert } });
+  setzeAktivenWartungshinweis(hinweis);
+  return hinweis;
 }
