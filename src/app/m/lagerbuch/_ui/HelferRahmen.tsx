@@ -5,6 +5,7 @@ import { AbmeldenKnopf } from "./AbmeldenKnopf";
 import { KopfVerdichter } from "./KopfVerdichter";
 import { Restzeit } from "./Restzeit";
 import { Ikone } from "./ikonen";
+import { UeberbestandErinnerung } from "./UeberbestandErinnerung";
 import s from "./helfer.module.css";
 
 /**
@@ -64,8 +65,15 @@ export function HelferRahmen({
   laeuftAb,
   mangelOrt,
   titel,
+  ueberbestand = false,
   children,
 }: {
+  /**
+   * IDA-444: die Erinnerung an Überbestand, den dieses Gerät sich gemerkt hat („Auf RTW 1 liegen
+   * seit gestern …"). Nur auf den Startseiten — Entnahme, Wahl der Einheit, Box —, nicht in einem
+   * laufenden Check: dort steht der Hinweis am Fach.
+   */
+  ueberbestand?: boolean;
   /** Sichtbarer Seitentitel (IDA-380), z. B. „Entnahme" oder „Check". */
   titel?: string;
   /**
@@ -190,6 +198,7 @@ export function HelferRahmen({
             sahen gleich aus (beide „Artikel wählen"), buchen aber entgegengesetzt;
             nur Titel, kein Erklärtext. Optional: Unterschritte tragen ihn nicht. */}
         {titel ? <h1 className={s.schirmTitel} data-rolle="schirm-titel">{titel}</h1> : null}
+        {ueberbestand ? <UeberbestandErinnerung /> : null}
         {children}
       </main>
 

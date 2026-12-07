@@ -1325,7 +1325,7 @@ describe("CheckFlow — Auffuellen im Fach (IDA-442)", () => {
     ]);
   });
 
-  it("ein eingetragenes „aufgefüllt“ uebersteht Zurueck und Weiter — gekappt an der neuen Luecke (IDA-377, IDA-442)", async () => {
+  it("ein eingetragenes „aufgefüllt“ uebersteht Zurueck und Weiter (IDA-377, IDA-442, IDA-444)", async () => {
     await mount(
       <CheckFlow
         kontoZugang={false} {...VOLL}
@@ -1348,14 +1348,23 @@ describe("CheckFlow — Auffuellen im Fach (IDA-442)", () => {
     // Kein Rueckfall auf 0 und kein Sprung auf den Vorschlag.
     await fachOeffnen("Fach 1");
     expect(geholt()).toEqual(["4"]);
-    // IDA-442: die Zaehlung bleibt nach dem Aufdecken aenderbar — „aufgefüllt" klemmt an der neuen Luecke.
+    // IDA-442: die Zaehlung bleibt nach dem Aufdecken aenderbar. IDA-444: „aufgefüllt" bleibt stehen,
+    // auch wenn die Luecke kleiner wird — was drueber geht, sagt der Chip.
     for (let i = 0; i < 3; i++) await plus(0); // Ist = 3, Luecke 2
-    expect(geholt()).toEqual(["2"]);
+    expect(geholt()).toEqual(["4"]);
+    expect(query("[data-rolle='nf-drueber']").textContent).toBe("damit 2 zu viel");
+    // Ohne Luecke steht kein Zaehler mehr da, und es geht nichts mit.
+    for (let i = 0; i < 2; i++) await plus(0); // Ist = 5
+    expect(geholt()).toEqual([]);
+    await click(FACH_FERTIG);
+    await click(WEITER);
+    await alleGeraeteOk();
+    await click(ABSCHLIESSEN);
+    expect(abschluss.mock.calls[0][0].positionen[0].nachfuellMenge).toBe(0);
   });
 
-  it("der Helfer kann nicht MEHR eintragen, als die Luecke gross ist (`max={luecke}`)", async () => {
-    // Die Buchung folgt der Wirklichkeit, nicht dem Vorschlag (:445, :461) —
-    // aber ueber die Luecke hinaus ist sie keine Nachfuellung mehr.
+  it("IDA-444: der Helfer darf MEHR eintragen, als die Luecke gross ist — und das Geraet merkt es sich", async () => {
+    // Entscheidung 05.12.2026: wer eine ganze Packung hineinlegt, traegt ein, was drin ist.
     await mount(
       <CheckFlow
     kontoZugang={false} {...VOLL}
@@ -1373,10 +1382,49 @@ describe("CheckFlow — Auffuellen im Fach (IDA-442)", () => {
     await click(FACH_GEZAEHLT);
     const hoch = () => clickElement(query("button[aria-label='aufgefüllt Kompresse erhöhen']"));
     for (let i = 0; i < 3; i++) await hoch();
-    expect(geholt()).toEqual(["2"]);
-    // IDA-377: das Feld ist tippbar — auch getippt klemmt es an der Luecke.
+    expect(geholt()).toEqual(["3"]);
+    expect(query("[data-rolle='nf-drueber']").textContent).toBe("damit 1 zu viel");
     await fill(NF_FELD, "9");
-    expect(geholt()).toEqual(["2"]);
+    expect(geholt()).toEqual(["9"]);
+    await click(FACH_FERTIG);
+    await click(ABSCHLIESSEN);
+    expect(abschluss.mock.calls[0][0].positionen).toEqual([
+      { sollPositionId: "sp-1", ist: 3, nachfuellMenge: 9, boxMenge: 0 },
+    ]);
+    // 3 + 9 bei Soll 5: 7 zu viel, gemerkt auf diesem Geraet und auf dem Fertig-Schirm genannt.
+    const gemerkt = JSON.parse(localStorage.getItem("lagerbuch:ueberbestand:v1") ?? "[]");
+    expect(gemerkt).toMatchObject([{ fahrzeugId: "fz-1", sollPositionId: "sp-1", menge: 7, fachLabel: "Fach 1" }]);
+    expect(query("[data-rolle='ueberbestand-fertig']").textContent).toContain("7 × Kompresse (Fach 1)");
+  });
+
+  it("IDA-444: zeigt am aufgedeckten Fach, was der letzte Check dort zu viel fand — nicht vorher", async () => {
+    localStorage.setItem("lagerbuch:ueberbestand:v1", JSON.stringify([{
+      fahrzeugId: "fz-1", fahrzeugName: "RTW 1", einheitenart: "fahrzeug", sollPositionId: "sp-1",
+      fachLabel: "Fach 1", artikelName: "Kompresse", menge: 3, seit: Date.now() - 5 * 3_600_000 - 60_000,
+    }]));
+    await mount(
+      <CheckFlow
+        kontoZugang={false} {...VOLL}
+        fahrzeug={FZ}
+        geraete={[]}
+        flaschen={[]}
+        verfall={{}}
+        warn={WARN}
+        soll={[POS({ soll: 5, handlagerBestand: 20 })]}
+        andereEinheitErreichbar
+        letzterCheckText={null}
+      />,
+    );
+    // Blind gezaehlt (IDA-219): vor „Fach gezählt" steht nichts davon da.
+    expect(exists("[data-rolle='ueberbestand-fach']")).toBe(false);
+    for (let i = 0; i < 5; i++) await plus(0);
+    await click(FACH_GEZAEHLT);
+    expect(query("[data-rolle='ueberbestand-fach']").textContent).toBe("Vor 5 Stunden lagen hier 3 zu viel.");
+    // Der Abschluss mit stimmender Zaehlung vergisst die Zeile.
+    await click(FACH_FERTIG);
+    await click(ABSCHLIESSEN);
+    expect(localStorage.getItem("lagerbuch:ueberbestand:v1")).toBeNull();
+    expect(exists("[data-rolle='ueberbestand-fertig']")).toBe(false);
   });
 
   it("warnt erst, wenn MEHR verlangt wird, als der Handlager hergibt", async () => {

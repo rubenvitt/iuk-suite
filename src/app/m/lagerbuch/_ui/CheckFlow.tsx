@@ -34,6 +34,8 @@ import { plombenNummerNorm } from "../_lib/plombe";
 import { useEntwurf } from "@/core/entwurf/useEntwurf";
 import { useEntwurfMeldung } from "@/core/entwurf/useEntwurfMeldung";
 import { useOffenerVorgang } from "./offenerVorgang";
+import { useUeberbestand } from "./useUeberbestand";
+import { fachSatz, merkeNachCheck } from "../_lib/ueberbestand";
 import s from "./helfer.module.css";
 
 /**
@@ -476,6 +478,31 @@ export function CheckFlow({
    */
   const [aufgedeckt, setAufgedeckt] = useState<Record<string, number>>({});
 
+  /*
+   * IDA-444 — ÜBERBESTAND, DEN DIESES GERÄT SICH MERKT (`_lib/ueberbestand.ts`). Gelesen für den
+   * Hinweis am aufgedeckten Fach und den Fertig-Schirm, geschrieben nach dem bestätigten Abschluss.
+   */
+  const { eintraege: merkliste, jetzt: merkJetzt } = useUeberbestand();
+  const gemerktFuer = (p: CheckPos) =>
+    merkliste.find((e) => e.fahrzeugId === fahrzeug.id && e.sollPositionId === p.id);
+  function merkeUeberbestand(positionen: readonly {
+    sollPositionId: string; ist: unknown; nachfuellMenge: unknown; boxMenge?: unknown;
+  }[]) {
+    const jeId = new Map(sollAlle.map((p) => [p.id, p]));
+    merkeNachCheck({
+      fahrzeug: { id: fahrzeug.id, name: fahrzeug.name, einheitenart: fahrzeug.einheitenart },
+      jetzt: Date.now(),
+      positionen: positionen.flatMap((x) => {
+        const p = jeId.get(x.sollPositionId);
+        return p ? [{
+          sollPositionId: p.id, fachLabel: p.fachLabel, artikelName: p.artikelName,
+          soll: p.soll, sollMax: p.sollMax,
+          ist: Number(x.ist) || 0, aufgefuellt: Number(x.nachfuellMenge) || 0, inBox: Number(x.boxMenge) || 0,
+        }] : [];
+      }),
+    });
+  }
+
   const [ergebnis, setErgebnis] = useState<CheckAbschlussWert | null>(null);
   const [fehler, setFehler] = useState<{ text: string; grund: HelferGrund } | null>(null);
   const [erneuerungsCode, setErneuerungsCode] = useState("");
@@ -519,7 +546,17 @@ export function CheckFlow({
       setPlombenWert(w.plombenWert); setPlombeFehlt(w.plombeFehlt); setBzDa(w.bz ?? {});
       setFachStand(w.fach ?? {}); setAufgedeckt(w.aufgedeckt ?? {});
     },
-    senden: (nutzlast, sendungId) => checkAbschluss({ ...nutzlast, sendungId }),
+    /*
+     * IDA-444: erst NACH der Bestätigung des Servers merkt sich das Gerät, was zu viel an Bord
+     * bleibt — aus der gesendeten Nutzlast, nicht aus dem Zustand: nach einem Neuladen mit liegender
+     * Sendung ist die Nutzlast das, was wirklich gezählt wurde.
+     */
+    senden: async (nutzlast, sendungId) => {
+      const r = await checkAbschluss({ ...nutzlast, sendungId });
+      const positionen = (nutzlast as { positionen?: unknown }).positionen;
+      if (r.ok && Array.isArray(positionen)) merkeUeberbestand(positionen);
+      return r;
+    },
     antwort: (r) => {
       if (!r.ok) {
         // Der Server hat den Text; die Insel formuliert ihn NICHT neu (§7.3).
@@ -641,7 +678,12 @@ export function CheckFlow({
    * änderbar; „aufgefüllt" gilt dann höchstens bis zur neuen Lücke, „in die Box" höchstens bis zum
    * neuen Überschuss. Der Server klemmt dasselbe noch einmal (`check.ts`).
    */
-  const nfWert = (p: CheckPos) => Math.min(nachfuell[p.id] ?? 0, luecke(p));
+  /*
+   * IDA-444: „aufgefüllt" darf über die Lücke hinaus (Entscheidung 05.12.2026) — wer eine ganze
+   * Packung hineinlegt, trägt ein, was drin ist; das Mehr merkt sich das Gerät als Überbestand. Ohne
+   * Lücke gilt 0, der Zähler steht dann gar nicht da.
+   */
+  const nfWert = (p: CheckPos) => (luecke(p) > 0 ? nachfuell[p.id] ?? 0 : 0);
   const boxWert = (p: CheckPos) => (entnahmebox ? Math.min(box[p.id] ?? 0, zuViel(p)) : 0);
 
   /*
@@ -949,6 +991,7 @@ export function CheckFlow({
       ursache.handlagerLeer += luecke - machbar;
     }
     const inEinheit = inDerEinheit(fahrzeug.einheitenart);
+    const zuVielHier = merkliste.filter((e) => e.fahrzeugId === fahrzeug.id && soll.some((p) => p.id === e.sollPositionId));
     const gemeldet = [
       ...geraete.filter((g) => geraetAuffaellig(geraeteState[g.id]))
         .map((g) => `${g.name} (${geraeteState[g.id]?.vorhanden === false ? "fehlt" : "defekt"})`),
@@ -1005,6 +1048,14 @@ export function CheckFlow({
               Nur {ergebnis.nachgefuellt} von {ergebnis.nachfuellBestaetigt} Teilen gebucht, das
               Handlager war inzwischen leer. Sag der Verwaltung Bescheid.
               
+            </p>
+          )}
+          {/* IDA-444: was zu viel an Bord bleibt, und dass dieses Gerät daran erinnert. */}
+          {zuVielHier.length > 0 && (
+            <p className={s.fussnote} data-rolle="ueberbestand-fertig">
+              Zu viel an Bord:{" "}
+              {zuVielHier.map((e) => `${e.menge} × ${e.artikelName} (${e.fachLabel})`).join(", ")}.
+              {" "}Dieses Gerät erinnert dich zwei Tage lang auf der Startseite daran.
             </p>
           )}
           {ergebnis.offen > 0 && (
@@ -1335,12 +1386,11 @@ export function CheckFlow({
     /** Der Zähler „aufgefüllt" — im Fach oder auf der Holliste, derselbe Zustand. */
     const auffuellZaehler = (p: CheckPos) => (
       <div className={s.nfGeholt}>
-        {/* `max={luecke}`: eingetragen wird, was WIRKLICH aufgefüllt ist — die Buchung folgt der
-            Wirklichkeit, nicht dem Vorschlag. IDA-377: er beginnt bei 0. */}
+        {/* Eingetragen wird, was WIRKLICH aufgefüllt ist — die Buchung folgt der Wirklichkeit, nicht
+            dem Vorschlag. IDA-377: er beginnt bei 0. IDA-444: kein Deckel bei der Lücke mehr. */}
         <Stepper
           wert={nfWert(p)}
           min={0}
-          max={luecke(p)}
           beschriftung={`aufgefüllt ${p.artikelName}`}
           setWert={(v) => setNachfuell((z) => ({ ...z, [p.id]: v }))}
         />
@@ -1359,6 +1409,9 @@ export function CheckFlow({
       const mehr = zuViel(p);
       const vorher = aufgedeckt[p.id];
       const spaeter = fachStand[p.fachLabel] === "spaeter";
+      // IDA-444: aufgefüllt über die Lücke hinaus — bleibt zu viel im Fach, das Gerät merkt es sich.
+      const drueber = fehlt > 0 ? ueberschuss(istWert(p) + nfWert(p), p.soll, p.sollMax) : 0;
+      const gemerkt = gemerktFuer(p);
       return (
         <div className={`${s.aufdeckZeile} ${s.nfBand}`} data-rolle="aufdeck">
           <div className={s.zeileHaupt}>
@@ -1399,7 +1452,20 @@ export function CheckFlow({
                   <span data-rolle="aufdeck-vermerk">geändert, vorher {vorher}</span>
                 </HelferChip>
               )}
+              {drueber > 0 && (
+                <HelferChip ton="gelb">
+                  <span data-rolle="nf-drueber">damit {drueber} zu viel</span>
+                </HelferChip>
+              )}
             </div>
+            {/*
+              IDA-444 — WAS DIESES GERÄT VOM LETZTEN CHECK WEISS, erst NACH „Fach gezählt": im
+              Zählschritt steht kein Überbestand (IDA-219, blind gezählt), und „vor 5 Stunden lagen
+              hier 3 zu viel" verriete die Zahl, auf die man hinzählt.
+            */}
+            {gemerkt && merkJetzt !== null && (
+              <div className={s.fachErinnerung} data-rolle="ueberbestand-fach">{fachSatz(gemerkt, merkJetzt)}</div>
+            )}
           </div>
           {fehlt > 0 && !spaeter && auffuellZaehler(p)}
           {fehlt === 0 && mehr > 0 && entnahmebox && (

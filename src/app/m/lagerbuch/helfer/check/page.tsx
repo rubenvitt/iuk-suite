@@ -343,7 +343,7 @@ export default async function CheckSeite({
 
   if (!gewaehlt) {
     return (
-      <HelferRahmen aktiv="check" titel="Check" reichweite={zugang.reichweite} sitzungsetikett={etikett} laeuftAb={zugang.laeuftAb}>
+      <HelferRahmen aktiv="check" titel="Check" reichweite={zugang.reichweite} sitzungsetikett={etikett} laeuftAb={zugang.laeuftAb} ueberbestand>
         <FahrzeugWahl
           fahrzeuge={fahrzeuge.map((f) => ({
             id: f.id, name: f.name, kennung: f.kennung,
@@ -440,7 +440,7 @@ export default async function CheckSeite({
 
   if (art === null && vorlage) {
     return (
-      <HelferRahmen aktiv="check" titel="Check" reichweite={zugang.reichweite} sitzungsetikett={etikett} laeuftAb={zugang.laeuftAb}>
+      <HelferRahmen aktiv="check" titel="Check" reichweite={zugang.reichweite} sitzungsetikett={etikett} laeuftAb={zugang.laeuftAb} ueberbestand>
         {uebergangen && <ScanHinweis gescannt={uebergangen} gezeigt={gewaehlt} />}
         <CheckArtWahl
           fahrzeug={{

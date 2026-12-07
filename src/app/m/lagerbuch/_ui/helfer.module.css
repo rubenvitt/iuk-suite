@@ -1156,6 +1156,19 @@
 }
 .scanHinweisZeichen { display: inline-flex; color: var(--lb-gelb) }
 .scanHinweis .fussnote { overflow-wrap: anywhere }
+/*
+ * IDA-444 — DIE ERINNERUNG AN ÜBERBESTAND. Dieselbe gelbe Kante wie der Scan-Hinweis (der Warnton
+ * an der Kante und am Zeichen, nie am Text, siehe dort); je Zeile Satz, Fach und „Erledigt".
+ */
+.karte.ueberbestand { border-left: 3px solid var(--lb-gelb); padding: 11px 0 0; margin-bottom: 12px }
+.ueberbestand .scanHinweisKopf { padding: 0 13px 4px }
+.ueberbestandZeile {
+  display: flex; align-items: center; gap: 11px; padding: 10px 13px; border-top: 1px solid var(--lb-linie);
+}
+.ueberbestandSatz { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere }
+.ueberbestandZeile .knopf { flex: none }
+/* IDA-444: am Fach im nächsten Check, unter dem Aufgedeckten. */
+.fachErinnerung { flex: 1 0 100%; font-size: 13px; font-weight: 600; color: var(--lb-ampel-gelb-text) }
 
 /*
  * DER BUTTON-RESET — ALT-BESTAND AUS lagerbuch/src/app/globals.css:39, BEIM

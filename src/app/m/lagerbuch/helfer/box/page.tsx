@@ -180,7 +180,7 @@ export default async function BoxSeite({
 
   if (!gewaehlt) {
     return (
-      <HelferRahmen aktiv="box" reichweite={zugang.reichweite} sitzungsetikett={etikett} laeuftAb={zugang.laeuftAb}>
+      <HelferRahmen aktiv="box" reichweite={zugang.reichweite} sitzungsetikett={etikett} laeuftAb={zugang.laeuftAb} ueberbestand>
         <FahrzeugWahl
           pfad="/helfer/box"
           fahrzeuge={fahrzeuge.map((f) => ({
@@ -251,7 +251,7 @@ export default async function BoxSeite({
   }
 
   return (
-    <HelferRahmen aktiv="box" reichweite={zugang.reichweite} sitzungsetikett={etikett} laeuftAb={zugang.laeuftAb}>
+    <HelferRahmen aktiv="box" reichweite={zugang.reichweite} sitzungsetikett={etikett} laeuftAb={zugang.laeuftAb} ueberbestand>
       <BoxAbgabe
         einheit={{
           id: gewaehlt.id, name: gewaehlt.name, kennung: gewaehlt.kennung,
