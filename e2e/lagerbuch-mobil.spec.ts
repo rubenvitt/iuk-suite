@@ -534,6 +534,29 @@ test.describe("Der Helfer-Zweig laeuft bei keiner Breite ueber", () => {
           ).toEqual([]);
         });
       }
+
+      /*
+       * IDA-443: die Rückfrage unter dem Zählfeld ist eine volle Zeile in der Zählzeile — mit
+       * Knopf. Sie darf nicht seitwärts schieben, und „Stimmt so" ist ein 56er-Tippziel (Falle 4).
+       */
+      test("die Rückfrage bei hoher Zahl läuft nicht über", async ({ page }) => {
+        expect((await page.goto(lagerbuchUrl(`/t/${E2E_TOKEN_HELFER}`)))?.status()).toBe(200);
+        expect((await page.goto(lagerbuchUrl("/helfer/check?fz=e2e-fahrzeug&art=voll")))?.status()).toBe(200);
+        const feld = page.locator("[data-rolle='zaehlzeile'] input[type='text']").first();
+        await feld.fill("999");
+        const frage = page.locator("[data-rolle='zaehl-rueckfrage']");
+        await expect(frage).toContainText("Das ist viel mehr als erwartet.");
+        const knopf = frage.locator("[data-rolle='zaehl-stimmt-so']");
+        expect((await knopf.boundingBox())!.height).toBeGreaterThanOrEqual(56);
+
+        const mass = await ueberlauf(page);
+        expect(mass.doc, mass.schuldige.join(" | ")).toBeLessThanOrEqual(mass.vw);
+        expect(mass.innen, mass.schuldige.join(" | ")).toEqual([]);
+
+        await knopf.click();
+        await expect(frage).toHaveCount(0);
+        await expect(feld).toHaveValue("999");
+      });
     });
   }
 

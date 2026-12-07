@@ -1637,3 +1637,13 @@
   .stepTaste:active, .verfallKnopf:active, .verfallLeeren:active, .boxSucheLeeren:active,
   .belegUmschalter:active, .chipKnopf:active > .chip { transform: none }
 }
+
+/*
+ * IDA-443: die Rückfrage bei grob falscher Zahl unter dem Zählfeld. Text plus 3px linke Kante
+ * (`docs/design/README.md`), die Fläche bleibt Karte: gelb gefüllt hieße hier Verfall.
+ */
+.zaehlRueckfrage {
+  flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  border-left: 3px solid var(--lb-gelb); padding: 4px 0 4px 11px;
+}
+.zaehlRueckfrageText { flex: 1 1 180px; min-width: 0; font-size: 15px; line-height: 1.35; color: var(--lb-tinte) }

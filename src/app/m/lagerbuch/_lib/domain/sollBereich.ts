@@ -21,6 +21,21 @@ export function ueberschuss(ist: number, soll: number, sollMax: number | null | 
 }
 
 /**
+ * Grob zu viel gezaehlt — IDA-443. Der Check fragt dann sofort am Zaehlfeld nach
+ * („50 Stk.? Das ist viel mehr als erwartet."), ohne das Soll zu nennen.
+ *
+ * Nur bei GROB falschen Zahlen (Entscheidung 05.12.2026): mehr als doppelt so
+ * viel wie die Obergrenze UND mindestens 3 darueber. Das zweite Glied haelt die
+ * kleinen Soll still — bei Soll 1 waere schon 3 „mehr als doppelt", und das ist
+ * eher echter Ueberbestand als ein Tippfehler. Gemessen an der Obergrenze, nicht
+ * am Soll: was bis „OK bis" an Bord ist, ist vorgesehen.
+ */
+export function auffaelligHoch(ist: number, soll: number, sollMax: number | null | undefined): boolean {
+  const grenze = obergrenze(soll, sollMax);
+  return ist > 2 * grenze && ist - grenze >= 3;
+}
+
+/**
  * Der Wert, der gespeichert wird: `null`, wenn er keinen Bereich aufspannt.
  *
  * ⚠️ „OK BIS" GLEICH ODER UNTER DEM SOLL WIRD `null` UND NICHT ABGELEHNT. Wer

@@ -3482,3 +3482,78 @@ describe("IDA-247 — zu viel an Bord", () => {
     expect(query("[data-rolle='check-ergebnis']").textContent).toContain("3 in die Entnahmebox gelegt");
   });
 });
+
+/**
+ * IDA-443 — RUECKFRAGE BEI AUFFAELLIG HOHER ZAHL. Wer „50" statt „5" tippt, hoert es
+ * sofort am Feld, nicht erst nach „Fach gezählt". Gefragt wird nur bei grob falschen
+ * Zahlen (mehr als das Doppelte der Obergrenze und mindestens 3 drueber), und der Satz
+ * verraet das Soll nicht — gezaehlt wird weiter blind (IDA-219).
+ */
+describe("CheckFlow — Rückfrage bei auffällig hoher Zahl (IDA-443)", () => {
+  const RUECKFRAGE = "[data-rolle='zaehl-rueckfrage']";
+  const STIMMT_SO = "[data-rolle='zaehl-stimmt-so']";
+  const zaehle = (soll: CheckPos[]) => mount(
+    <CheckFlow
+      kontoZugang={false} {...VOLL}
+      fahrzeug={FZ}
+      geraete={[]}
+      flaschen={[]}
+      verfall={{}}
+      warn={WARN}
+      soll={soll}
+      andereEinheitErreichbar
+      letzterCheckText={null}
+    />,
+  );
+
+  it("fragt sofort beim Eintippen nach, ohne das Soll zu nennen", async () => {
+    await zaehle([POS({ soll: 5, einheit: "Dosen" })]);
+    await fillElement(zahlfelder()[0], "50");
+    const frage = query(RUECKFRAGE);
+    expect(frage.textContent).toContain("50 Dosen? Das ist viel mehr als erwartet.");
+    expect(frage.getAttribute("role")).toBe("status");
+    expect(frage.textContent).not.toMatch(/Soll|5\b(?!0)|zu viel/);
+    // Korrigiert: die Frage ist weg.
+    await fillElement(zahlfelder()[0], "5");
+    expect(exists(RUECKFRAGE)).toBe(false);
+  });
+
+  it("schweigt bei gewoehnlichem Ueberbestand — nur grob falsche Zahlen fallen auf", async () => {
+    await zaehle([POS({ soll: 5 }), POS({ id: "sp-2", artikelId: "art-2", soll: 1 }), POS({ id: "sp-3", artikelId: "art-3", soll: 2, sollMax: 4 })]);
+    await fillElement(zahlfelder()[0], "10"); // doppelt, nicht mehr
+    await fillElement(zahlfelder()[1], "3"); // mehr als doppelt, aber nur 2 drueber
+    await fillElement(zahlfelder()[2], "8"); // gemessen an „OK bis" 4
+    expect(exists(RUECKFRAGE)).toBe(false);
+    await fillElement(zahlfelder()[2], "9");
+    expect(queryAll(RUECKFRAGE)).toHaveLength(1);
+  });
+
+  it("„Stimmt so\" nimmt die Frage fuer diese Zahl zurueck — eine neue Zahl fragt neu", async () => {
+    await zaehle([POS({ soll: 2 })]);
+    await fillElement(zahlfelder()[0], "20");
+    await click(STIMMT_SO);
+    expect(exists(RUECKFRAGE)).toBe(false);
+    expect(zahlfelder()[0].value).toBe("20");
+    await fillElement(zahlfelder()[0], "30");
+    expect(exists(RUECKFRAGE)).toBe(true);
+  });
+
+  it("haelt „Fach gezählt\" nicht auf; danach spricht die Bilanz", async () => {
+    await zaehle([POS({ soll: 2 })]);
+    await fillElement(zahlfelder()[0], "20");
+    await click(FACH_GEZAEHLT);
+    expect(exists(RUECKFRAGE)).toBe(false);
+    expect(query("[data-rolle='box-zuviel']").textContent).toContain("18 zu viel");
+  });
+
+  it("„Stimmt so\" uebersteht ein Neuladen (IDA-358)", async () => {
+    const soll = [POS({ soll: 2 })];
+    await zaehle(soll);
+    await fillElement(zahlfelder()[0], "20");
+    await click(STIMMT_SO);
+    await unmount();
+    await zaehle(soll);
+    expect(zahlfelder()[0].value).toBe("20");
+    expect(exists(RUECKFRAGE)).toBe(false);
+  });
+});
