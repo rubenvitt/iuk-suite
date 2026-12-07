@@ -687,10 +687,22 @@ test.describe("§12.1 Punkt 1 — der gemeldete Verfall ueberlebt bis in die Dat
      * IDA-377: der Druck startet LEER, „Abschließen" ist bis zur Ablesung gesperrt — der
      * Nennfuelldruck war eine Vorbelegung, die eine nie abgelesene Flasche als voll buchte.
      */
-    const abschliessen = page.getByRole("button", { name: "Abschließen" });
-    await expect(abschliessen, "ohne abgelesenen Druck kein Abschluss").toBeDisabled();
+    await expect(weiter, "ohne abgelesenen Druck kein Weiter").toBeDisabled();
     const druck = page.locator("[data-rolle='o2-liste'] input[type='text']");
     await druck.fill("180");
+    await expect(weiter).toBeEnabled();
+    await weiter.click(); // Sauerstoff → Fahrzeug
+
+    /*
+     * IDA-449: der Schritt „Fahrzeug" (WOLKE) steht zuletzt. Nichts ist vorbelegt; jeder Punkt braucht
+     * eine Antwort, der Tank eine Stufe, das Fahrzeug einen Kilometerstand. Die e2e-Einheit ist mit
+     * keinem Fahrzeug der Fahrzeugverwaltung verknüpft, der Stand bleibt also im Check.
+     */
+    const abschliessen = page.getByRole("button", { name: "Abschließen" });
+    await expect(abschliessen, "ohne Fahrzeug-Check kein Abschluss").toBeDisabled();
+    for (const ok of await page.locator("[data-rolle='fahrzeug-antwort'][data-antwort='ok']").all()) await ok.click();
+    await page.locator("[data-rolle='fahrzeug-stufe'][data-stufe='voll']").click();
+    await page.locator("[data-rolle='fahrzeug-km']").fill("84210");
     await expect(abschliessen).toBeEnabled();
     await abschliessen.click();
 
@@ -700,6 +712,9 @@ test.describe("§12.1 Punkt 1 — der gemeldete Verfall ueberlebt bis in die Dat
     expect(nachher, "der Abschluss muss eine Check-Zeile schreiben").toBeTruthy();
     expect(nachher!.id, "es muss eine NEUE Zeile sein, nicht die alte").not.toBe(vorher?.id);
     expect(nachher!.ergebnis, "der gemeldete Verfall muss im Ergebnis stehen").toContain("2090-09");
+    expect(JSON.parse(nachher!.ergebnis!).fahrzeug, "der Fahrzeug-Check steht im Ergebnis").toMatchObject({
+      art: "fahrzeug", km: 84210, kmAkte: "ohneVerknuepfung",
+    });
   });
 });
 
