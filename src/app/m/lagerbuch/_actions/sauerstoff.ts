@@ -12,7 +12,7 @@ import {
   O2_WECHSEL_MIN_PROZENT,
   O2_WECHSEL_VORGABE_PROZENT,
 } from "../_lib/domain/o2";
-import { istEntnahmebox } from "../_lib/konstanten";
+import { istEntnahmebox, MONAT_REGEX } from "../_lib/konstanten";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
 
@@ -83,6 +83,12 @@ const FlascheSchema = z.object({
     .default(O2_WECHSEL_VORGABE_PROZENT),
   /** IDA-441: das Fach auf der Einheit. Regel wie `fachLabel` in `geraete.ts`. */
   fachLabel: z.string().trim().max(80, "Höchstens 80 Zeichen").optional(),
+  /**
+   * IDA-448: der Verfall der Flasche am Platz („YYYY-MM“, vom Etikett). Fehlt = unverändert,
+   * `""`/`null` = gelöscht. Im Alltag trägt ihn der Check ein; hier korrigiert die Verwaltung.
+   */
+  verfall: z.union([z.string().regex(MONAT_REGEX, "Monat als MM/JJJJ"), z.literal("")])
+    .nullable().optional(),
 });
 
 const FACH_FEHLER = "Fach angeben — wo liegt die Flasche auf der Einheit?";
@@ -126,6 +132,7 @@ export async function flascheSpeichern(
           nennfuelldruckBar: v.nennfuelldruckBar,
           wechselAbProzent: v.wechselAbProzent,
           ...fach,
+          ...(v.verfall !== undefined ? { verfall: v.verfall || null } : {}),
         })
         .where(eq(o2Flaschen.id, v.id))
         .run();
@@ -139,6 +146,7 @@ export async function flascheSpeichern(
         nennfuelldruckBar: v.nennfuelldruckBar,
         wechselAbProzent: v.wechselAbProzent,
         ...fach,
+        verfall: v.verfall || null,
         aktiv: true,
         createdAt: new Date(),
       }).run();

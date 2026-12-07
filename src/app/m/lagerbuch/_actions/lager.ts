@@ -35,7 +35,7 @@ const VersorgungSchema = z.object({
 
 /**
  * Aus welchem Lager eine Einheit nachgefüllt wird. Der Handlager wird als `null` gespeichert —
- * dieselbe Zeile wie vor 0033, damit „nie umgestellt" und „zurückgestellt" gleich aussehen.
+ * dieselbe Zeile wie vor 0034, damit „nie umgestellt" und „zurückgestellt" gleich aussehen.
  *
  * ⚠️ DER BESTAND BLEIBT, WO ER IST. Was aus dem alten Lager schon an Bord liegt, wird verbraucht
  * (Entscheidung 05.12.2026); nur der nächste Nachschub kommt aus dem neuen Lager.

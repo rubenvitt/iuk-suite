@@ -1788,3 +1788,15 @@
   border-left: 3px solid var(--lb-gelb); padding: 4px 0 4px 11px;
 }
 .zaehlRueckfrageText { flex: 1 1 180px; min-width: 0; font-size: 15px; line-height: 1.35; color: var(--lb-tinte) }
+/*
+ * DAS ETIKETT DER O2-FLASCHE — IDA-448: Hinweis, Monatsfeld und „Flasche getauscht" in einem Band
+ * unter Name und Stepper (`flex: 1 0 100%` wie `.zaehlRueckfrage`). Die KANTE trägt die Aussage, nie
+ * die Fläche und nie der Knopf: rot = abgelaufen (Ampel, keine Primäraktion, Falle 3), Tinte =
+ * getauscht. Das Feld selbst steht in einer `.verfallZeile` und erbt deren 18px/56px.
+ */
+.o2Etikett { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+.o2Etikett .verfallZeile { margin-top: 0; flex: 1 1 220px }
+.o2EtikettAbgelaufen { border-left: 3px solid var(--lb-ampel-rot-text); padding: 4px 0 4px 11px }
+.o2EtikettGetauscht { border-left: 3px solid var(--lb-tinte); padding: 4px 0 4px 11px }
+.o2EtikettText { flex: 1 1 180px; min-width: 0; font-size: 15px; line-height: 1.35; color: var(--lb-tinte) }
+.o2Etikett input[aria-invalid="true"] { border-color: var(--lb-ampel-rot-text) }

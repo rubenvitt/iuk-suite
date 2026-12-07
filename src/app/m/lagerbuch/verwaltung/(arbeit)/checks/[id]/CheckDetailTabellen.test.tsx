@@ -74,6 +74,8 @@ const GEFUELLT: CheckDetailTabellenProps = {
     druck: { darstellung: "mono", text: "150 bar", ton: null },
     druckZahl: 150,
     fuellstandChip: { text: "50 %", ton: "ok", zeichen: null },
+    // IDA-448: getauscht im Check.
+    etikettChip: { text: "getauscht, Verfall 03/29", ton: "ok", zeichen: null },
   }, {
     id: "flasche-ohne-druck",
     name: "O2 ungemessen",
@@ -153,7 +155,7 @@ describe("CheckDetailTabellen", () => {
         ["Artikel", "Soll", "Gezählt", "Korrigiert", "Nachgefüllt", "Offen"],
         ["Fach", "Artikel", "Soll", "Gezählt", "Stand im Fach"],
         ["Gerät", "Vorhanden", "Zustand", "Bemerkung"],
-        ["Flasche", "Druck", "Füllstand"],
+        ["Flasche", "Druck", "Füllstand", "Etikett"],
         ["Artikel", "Verfall", "Status"],
       ]);
 
@@ -166,9 +168,9 @@ describe("CheckDetailTabellen", () => {
     expect(zellenTexte("geraet-1")).toEqual([
       "Defibrillator", "vorhanden", "Gebrauchsspuren", "Elektroden prüfen",
     ]);
-    expect(zellenTexte("flasche-1")).toEqual(["O2 klein", "150 bar", "50 %"]);
+    expect(zellenTexte("flasche-1")).toEqual(["O2 klein", "150 bar", "50 %", "getauscht, Verfall 03/29"]);
     expect(zellenTexte("flasche-ohne-druck"))
-      .toEqual(["O2 ungemessen", "nicht gemessen", "nicht gemessen"]);
+      .toEqual(["O2 ungemessen", "nicht gemessen", "nicht gemessen", "—"]);
     expect(zellenTexte("verfall-1"))
       .toEqual(["Kompressen", "2026-08", "läuft bald ab"]);
     const druckGemessen = query("tr[data-row-key='flasche-1'] td:nth-child(2)");

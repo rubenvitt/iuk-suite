@@ -65,6 +65,12 @@ export type CheckSummen = {
    *  Druck. Sie zaehlen NICHT als auffaellig — eine unbekannte Groesse auf einer
    *  der beiden Seiten erzeugt keine Zahl. */
   nichtBewertbar: number;
+  /**
+   * IDA-448: Flaschen, die abgelaufen an Bord geblieben sind — der Snapshot `abgelaufen` aus dem
+   * Check (dort wurde der Mangel gemeldet), NICHT gegen heute gerechnet: die Flasche ist längst
+   * getauscht, wenn jemand die Historie liest. Älter als IDA-448: 0.
+   */
+  flaschenAbgelaufen: number;
   /** Altformat (V1) ohne Positionsdetails. Die Detailseite SAGT es (§11.5, 26). */
   altFormat: boolean;
   /**
@@ -163,6 +169,7 @@ export function summiereCheckErgebnis(
       geraeteAuffaellig: 0,
       flaschenAuffaellig: 0,
       nichtBewertbar: 0,
+      flaschenAbgelaufen: 0,
       altFormat: true,
       // V1 ist LESBAR — es traegt nur keine Positionsdetails.
       unlesbar: false,
@@ -209,6 +216,7 @@ export function summiereCheckErgebnis(
       + (e.bzGeraete ?? []).filter((b) => b.vorhanden === false).length,
     flaschenAuffaellig,
     nichtBewertbar,
+    flaschenAbgelaufen: e.flaschen.filter((f) => f.abgelaufen === true).length,
     altFormat: false,
     // Bewegungen des Verwaltungschecks: eigene Zaehler, NICHT in `korrigiert`.
     ...bewegungen(e.artikel),

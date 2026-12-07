@@ -281,7 +281,9 @@ export function fahrzeugInhalt(
   // grüne Entwarnung (dieselbe Regel wie `vollstaendigErfasst`).
   const flaschen = o2FlaschenUebersicht(db, { lagerortId: id });
   const aktiveFlaschen = flaschen.filter((flasche) => flasche.aktiv);
-  const o2Wechsel = aktiveFlaschen.filter((flasche) => flasche.status?.wechseln).length;
+  // IDA-448: zu wechseln ist auch eine abgelaufene Flasche, egal wie voll sie ist.
+  const o2Wechsel = aktiveFlaschen
+    .filter((flasche) => flasche.status?.wechseln || flasche.verfallStatus?.abgelaufen).length;
   const o2AlleGemessen = aktiveFlaschen.every((flasche) => flasche.status !== null);
   // IDA-441: Fachplan, Vorschlag aus dem Typ und was an der Einheit noch ohne Lage ist.
   const plaene = fachplanOptionen(db);

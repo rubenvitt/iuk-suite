@@ -237,7 +237,14 @@
       "idx": 33,
       "version": "6",
       "when": 1794819600000,
-      "tag": "0033_bundlager",
+      "tag": "0033_o2_verfall",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1794823200000,
+      "tag": "0034_bundlager",
       "breakpoints": true
     }
   ]

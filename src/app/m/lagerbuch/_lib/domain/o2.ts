@@ -3,6 +3,7 @@
  * Datenbankzugriff.
  */
 import type { Ampel } from "./verfall";
+import { monatsEnde } from "../zeit";
 
 /**
  * DER WECHSELHINWEIS IST KONFIGURIERBAR, DIE VORWARNUNG NICHT (DRK-308).
@@ -170,4 +171,30 @@ export function druckZuHoch(druckBar: number, nennfuelldruckBar: number): boolea
 /** Der höchste Wert, den der Check für diese Flasche annimmt (abgerundet), oder `null` ohne Grenze. */
 export function druckHoechstBar(nennfuelldruckBar: number): number | null {
   return nennfuelldruckBar > 0 ? Math.floor((nennfuelldruckBar * O2_DRUCK_HOECHST_PROZENT) / 100) : null;
+}
+
+/**
+ * IDA-448 — DER VERFALL DER FLASCHE, die gerade am Platz steht („YYYY-MM“ vom Etikett).
+ *
+ * ⚠️ ROT HEISST HIER ABGELAUFEN, NICHT „BALD“. Beim Material ist rot schon ein Monat vorher
+ * (`verfallStatus`); bei der Flasche hat die Bereitschaft es anders entschieden: rot erst, wenn das
+ * Monatsende vorbei ist, und genau das meldet der Check als Mangel, wenn niemand tauscht. Gelb ist
+ * „kurz vorher“ und nimmt dieselbe Gelb-Schwelle wie das Material, damit „gelb“ im Check überall
+ * gleich weit vorausschaut.
+ *
+ * `now` ist ein Parameter, keine Vorbelegung (wie `verfallStatus`).
+ */
+export type O2VerfallStatus = {
+  ampel: Ampel;
+  abgelaufen: boolean;
+  /** Kalendertage bis zum Monatsende, aufgerundet; negativ, wenn abgelaufen. */
+  tage: number;
+};
+
+export function o2VerfallStatus(verfall: string, gelbTage: number, now: Date): O2VerfallStatus {
+  const ende = monatsEnde(verfall);
+  const tage = Math.ceil((ende.getTime() - now.getTime()) / 86_400_000);
+  const abgelaufen = ende.getTime() < now.getTime();
+  const ampel: Ampel = abgelaufen ? "rot" : tage <= gelbTage ? "gelb" : "gruen";
+  return { ampel, abgelaufen, tage };
 }
