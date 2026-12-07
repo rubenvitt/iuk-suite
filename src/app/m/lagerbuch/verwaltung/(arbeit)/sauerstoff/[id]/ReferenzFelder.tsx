@@ -2,6 +2,7 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { AutoComplete, Input, InputNumber } from "antd";
+import dayjs from "dayjs";
 import { flascheSpeichern } from "../../../../_actions/sauerstoff";
 import {
   wechselGrenzeBar,
@@ -9,6 +10,9 @@ import {
   O2_WECHSEL_MIN_PROZENT,
 } from "../../../../_lib/domain/o2";
 import { Stammdaten, StammdatenEingabe } from "../../../../_ui/Stammdaten";
+import { MonatsFeld } from "../../../../_ui/MonatsFeld";
+import { monatAusPicker } from "../../../../_ui/monat";
+import { fmtVerfallLang } from "../../../../_lib/format";
 
 const SPEICHER_FEHLER = "Sauerstoffflasche konnte nicht gespeichert werden.";
 
@@ -30,6 +34,8 @@ type ReferenzWerte = {
   wechselAbProzent: number;
   /** IDA-441: das Fach auf der Einheit; `null` bei Altdaten oder im Lager. */
   fachLabel: string | null;
+  /** IDA-448: Verfall der Flasche am Platz („YYYY-MM“); `null` = noch nicht erfasst. */
+  verfall: string | null;
 };
 
 /**
@@ -57,10 +63,13 @@ export function ReferenzFelder({
   const [bearbeiten, setBearbeiten] = useState(false);
   const [entwurf, setEntwurf] = useState<ReferenzWerte>(start);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** IDA-448: getippter Text im Monatsfeld, der kein Monat ist (s. `MonatsFeld`). */
+  const [verfallUngueltig, setVerfallUngueltig] = useState<string | null>(null);
   const [laeuft, starten] = useTransition();
 
   function umschalten(an: boolean): void {
     setFehler(null);
+    setVerfallUngueltig(null);
     setEntwurf(start);
     setBearbeiten(an);
   }
@@ -71,6 +80,10 @@ export function ReferenzFelder({
 
   function speichern(): void {
     setFehler(null);
+    if (verfallUngueltig) {
+      setFehler(`„${verfallUngueltig}“ ist kein Monat. Bitte als MM/JJJJ eintragen.`);
+      return;
+    }
     starten(async () => {
       try {
         const ergebnis = await flascheSpeichern({
@@ -84,6 +97,8 @@ export function ReferenzFelder({
           wechselAbProzent: entwurf.wechselAbProzent,
           // IDA-441: auf einer Einheit Pflicht, also immer gesendet; sonst setzt der Server `null`.
           fachLabel: faecher !== null ? (entwurf.fachLabel ?? "").trim() : undefined,
+          // IDA-448: immer gesendet; `null` löscht ein falsch erfasstes Datum.
+          verfall: entwurf.verfall,
         });
         if (!ergebnis.ok) {
           // Der Satz aus der Action, nicht die Modulkonstante: nur er
@@ -125,6 +140,10 @@ export function ReferenzFelder({
         { name: "Nennfülldruck", wert: `${start.nennfuelldruckBar} bar` },
         { name: "Wechselhinweis ab", wert: `${start.wechselAbProzent} %` },
         ...(faecher !== null ? [{ name: "Fach", wert: start.fachLabel ?? "– (bitte eintragen)" }] : []),
+        {
+          name: "Verfall",
+          wert: start.verfall ? fmtVerfallLang(start.verfall) : "– (trägt der nächste Check ein)",
+        },
       ]}
       eingaben={(
         <>
@@ -139,6 +158,14 @@ export function ReferenzFelder({
               />
             </StammdatenEingabe>
           ) : null}
+          <StammdatenEingabe label="Verfall (vom Etikett)">
+            <MonatsFeld
+              aria-label="Verfall vom Etikett"
+              value={entwurf.verfall ? dayjs(`${entwurf.verfall}-01`) : null}
+              onChange={(wert) => aendern({ verfall: monatAusPicker(wert) ?? null })}
+              onUngueltig={setVerfallUngueltig}
+            />
+          </StammdatenEingabe>
           <StammdatenEingabe label="Name">
             <Input
               aria-label="Name"

@@ -38,6 +38,10 @@ beforeEach(() => {
     { id: "f-leer", name: "O2 A", lagerortId: "rtw1", createdAt: JETZT },
     { id: "f-voll", name: "O2 B", lagerortId: "rtw1", createdAt: JETZT },
     { id: "f-ohne", name: "O2 C", lagerortId: "rtw1", createdAt: JETZT },
+    // IDA-448: voll, aber abgelaufen (rot) bzw. kurz davor (gelb); ohne Messung, der Verfall reicht.
+    { id: "f-alt", name: "O2 D", lagerortId: "rtw1", createdAt: JETZT, verfall: "2026-10" },
+    { id: "f-bald", name: "O2 E", lagerortId: "rtw1", createdAt: JETZT, verfall: "2026-12" },
+    { id: "f-gut", name: "O2 F", lagerortId: "rtw1", createdAt: JETZT, verfall: "2029-12" },
   ]).run();
   t.db.insert(o2Messungen).values([
     { id: "o1", flascheId: "f-leer", ts: JETZT, druckBar: 20, quelleTyp: "oidc", quelleId: "u" },
@@ -60,7 +64,7 @@ describe("anstehend", () => {
       geraeteBald: a.geraeteBald,
       flaschenWechseln: a.flaschenWechseln,
       checksMitBefund: a.checksMitBefund,
-    }).toEqual({ maengel: 1, geraeteUeberfaellig: 1, geraeteBald: 1, flaschenWechseln: 1, checksMitBefund: 1 });
+    }).toEqual({ maengel: 1, geraeteUeberfaellig: 1, geraeteBald: 1, flaschenWechseln: 2, checksMitBefund: 1 });
   });
 
   it("listet Dringendes zuerst, jede Zeile mit Ort, Zustand und Ziel", () => {
@@ -69,8 +73,12 @@ describe("anstehend", () => {
       ["Mangel", "Blaulicht defekt", "rot", "/verwaltung/maengel"],
       ["Gerät", "Defibrillator", "rot", "/verwaltung/geraete/g-ueber"],
       ["Sauerstoff", "Flasche O2 A", "rot", "/verwaltung/sauerstoff/f-leer"],
+      ["Sauerstoff", "Flasche O2 D", "rot", "/verwaltung/sauerstoff/f-alt"],
       ["Gerät", "Absaugpumpe", "gelb", "/verwaltung/geraete/g-bald"],
+      ["Sauerstoff", "Flasche O2 E", "gelb", "/verwaltung/sauerstoff/f-bald"],
     ]);
+    expect(zeilen.find((z) => z.id === "o2:f-alt")?.zustand).toBe("abgelaufen 10/26, tauschen");
+    expect(zeilen.find((z) => z.id === "o2:f-bald")?.zustand).toBe("läuft 12/26 ab");
     expect(zeilen[0].wo).toBe("RTW 1");
     expect(zeilen[1].zustand).toMatch(/^MTK überfällig/);
   });
@@ -97,7 +105,7 @@ describe("Verwaltungsübersicht — „Was steht an“ (IDA-380)", () => {
     const seite = verwaltungInhalt(t.db, JETZT);
     const fristen = alle(seite).filter((e) => (e.props as { "data-art"?: string })["data-art"]);
     expect(fristen.map((e) => (e.props as { "data-art": string })["data-art"]))
-      .toEqual(["Mangel", "Gerät", "Sauerstoff", "Gerät"]);
+      .toEqual(["Mangel", "Gerät", "Sauerstoff", "Sauerstoff", "Gerät", "Sauerstoff"]);
     const ziele = alle(seite)
       .map((e) => (e.props as { href?: unknown }).href)
       .filter((h): h is string => typeof h === "string");

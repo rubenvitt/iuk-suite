@@ -55,6 +55,16 @@ export function chargeText(
 }
 
 /**
+ * IDA-448 — der Chiptext zum Verfall einer Sauerstoffflasche. Anders als `chargeText` gibt es nur
+ * drei Stufen: rot ist hier immer abgelaufen (`o2VerfallStatus`).
+ */
+export function o2VerfallText(status: { ampel: Ampel; abgelaufen: boolean }, verfall: string): string {
+  if (status.abgelaufen) return `abgelaufen ${fmtVerfall(verfall)}`;
+  if (status.ampel === "gelb") return `läuft ${fmtVerfall(verfall)} ab`;
+  return `Verfall ${fmtVerfall(verfall)}`;
+}
+
+/**
  * Ampel → Tonname.
  *
  * ⚠️ `"gruen"` wird auf `"ok"` abgebildet, und das ist keine Kosmetik: die

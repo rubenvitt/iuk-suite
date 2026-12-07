@@ -130,6 +130,15 @@ const CheckSchema = z.object({
   flaschen: z.array(z.object({
     flascheId: z.string().min(1),
     druckBar: z.coerce.number().int().min(0),
+    /*
+     * IDA-448: getauscht gegen eine Reserveflasche, und der Verfall vom Etikett — beim Tausch der
+     * der neuen Flasche (Pflicht), sonst nur, solange keins erfasst ist. Beide OPTIONAL: ein Entwurf
+     * von vorher kennt sie nicht.
+     */
+    getauscht: z.boolean().optional(),
+    verfall: z.string().regex(MONAT_REGEX).nullable().optional(),
+  }).refine((f) => !f.getauscht || Boolean(f.verfall), {
+    message: "Für die getauschte Flasche fehlt der Verfall vom Etikett.",
   })).default([]),
   /** IDA-433: die geprüften BZ-Geräte; fehlt bei jedem Client von vorher. */
   bzGeraete: z.array(z.object({
@@ -201,6 +210,13 @@ export type CheckAbschlussWert = {
   flaschenAuffaellig: number;
   /** Flaschen mit `nennfuelldruckBar <= 0` — nicht bewertbar, nicht „niedrig". */
   flaschenNichtBewertbar: number;
+  /**
+   * IDA-448: abgelaufene Flaschen, die an Bord geblieben sind — jede steht danach als Mangel an der
+   * Einheit. Ein Check von vorher hat das Feld nicht und meldet 0.
+   */
+  flaschenAbgelaufen: number;
+  /** IDA-448: gegen eine Reserveflasche getauscht. */
+  flaschenGetauscht: number;
   verfallAuffaellig: number;
   /** IDA-222: im Kurzcheck abgelesene Plomben, die nicht mehr stehen. */
   plombenOffen: number;
@@ -437,6 +453,8 @@ export async function checkAbschluss(
     let geraeteAuffaellig = 0;
     let flaschenAuffaellig = 0;
     let flaschenNichtBewertbar = 0;
+    let flaschenAbgelaufen = 0;
+    let flaschenGetauscht = 0;
     let verfallAuffaellig = 0;
     let plombenOffen = 0;
     let plombenGesetzt = 0;
@@ -635,10 +653,12 @@ export async function checkAbschluss(
       }
 
       const flaschenGebucht = bucheFlaschenMessungen(tx, {
-        fahrzeugId: v.fahrzeugId, flaschen: v.flaschen, quelle, referenz,
+        fahrzeug: fz, flaschen: v.flaschen, quelle, referenz, checkId,
       });
       flaschenAuffaellig = flaschenGebucht.auffaellig;
       flaschenNichtBewertbar = flaschenGebucht.nichtBewertbar;
+      flaschenAbgelaufen = flaschenGebucht.abgelaufen;
+      flaschenGetauscht = flaschenGebucht.getauscht;
 
       const sollArtikel = new Set(sollRows.map((s) => s.artikelId));
       const fachWerte: { sollPositionId: string; verfall: string | null }[] = [];
@@ -716,7 +736,7 @@ export async function checkAbschluss(
           abschluss: {
             nachgefuellt, nachfuellBestaetigt, inBox, offen,
             geraeteAuffaellig, flaschenAuffaellig, flaschenNichtBewertbar, verfallAuffaellig,
-            plombenOffen, plombenGesetzt, geraeteGemeldet,
+            plombenOffen, plombenGesetzt, geraeteGemeldet, flaschenAbgelaufen, flaschenGetauscht,
             ...(fahrzeug ? { fahrzeug } : {}),
           },
         },
@@ -744,7 +764,7 @@ export async function checkAbschluss(
     revalidatePath("/m/lagerbuch/verwaltung/checks");
     revalidatePath("/m/lagerbuch/verwaltung/sauerstoff");
     // IDA-377: ein gemeldetes Gerät steht danach unter „Mängel" und an seiner Seite.
-    if (geraeteGemeldet > 0 || (fahrzeug?.maengel ?? 0) > 0) {
+    if (geraeteGemeldet > 0 || flaschenAbgelaufen > 0 || (fahrzeug?.maengel ?? 0) > 0) {
       revalidatePath("/m/lagerbuch/verwaltung/maengel");
       revalidatePath("/m/lagerbuch/verwaltung/geraete", "layout");
     }
@@ -754,7 +774,7 @@ export async function checkAbschluss(
       wert: {
         checkId, nachgefuellt, nachfuellBestaetigt, inBox, offen,
         geraeteAuffaellig, flaschenAuffaellig, flaschenNichtBewertbar, verfallAuffaellig,
-        plombenOffen, plombenGesetzt, geraeteGemeldet,
+        plombenOffen, plombenGesetzt, geraeteGemeldet, flaschenAbgelaufen, flaschenGetauscht,
         ...(fahrzeug ? { fahrzeug } : {}),
       },
     };
@@ -821,6 +841,8 @@ function frueherAbschluss(checkId: string, ergebnis: string | null): CheckAbschl
       plombenOffen: zahl("plombenOffen"),
       plombenGesetzt: zahl("plombenGesetzt"),
       geraeteGemeldet: zahl("geraeteGemeldet"),
+      flaschenAbgelaufen: zahl("flaschenAbgelaufen"),
+      flaschenGetauscht: zahl("flaschenGetauscht"),
       ...(fahrzeugAusAbschluss(a.fahrzeug) ?? {}),
     };
   } catch {

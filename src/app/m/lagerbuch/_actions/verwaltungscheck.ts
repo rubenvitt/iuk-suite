@@ -343,7 +343,7 @@ export async function verwaltungscheckAbschluss(
             fahrzeug: fz, antworten: v.geraete, quelle, checkId,
           });
           const flaschenGebucht = bucheFlaschenMessungen(tx, {
-            fahrzeugId: v.fahrzeugId, flaschen: v.flaschen, quelle, referenz,
+            fahrzeug: fz, flaschen: v.flaschen, quelle, referenz, checkId,
           });
 
           /*
