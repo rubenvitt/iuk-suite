@@ -1,6 +1,6 @@
 "use client";
 
-import { Segmented } from "antd";
+import { Radio } from "antd";
 import { useUrlFilter } from "../../_ui/useUrlFilter";
 
 /**
@@ -10,6 +10,9 @@ import { useUrlFilter } from "../../_ui/useUrlFilter";
  *
  * Über `useUrlFilter`, nicht über einen eigenen `usePathname` (Falle 63, `_lib/bauform.test.ts`).
  * Bei nur einem Lager zeigt die Insel nichts: eine Wahl mit einer Möglichkeit ist keine.
+ *
+ * ⚠️ RADIO-KNÖPFE, KEIN `Segmented`: dessen Einträge sind um das Innenpolster kleiner als die
+ * Bediendichte (40 statt 44 px) und fallen damit durch `e2e/lagerbuch-mobil.spec.ts`.
  */
 export function LagerWahl({
   lager,
@@ -21,11 +24,16 @@ export function LagerWahl({
   const setzeFilter = useUrlFilter();
   if (lager.length < 2) return null;
   return (
-    <Segmented<string>
+    <Radio.Group
       aria-label="Lager"
+      optionType="button"
+      buttonStyle="solid"
       value={aktiv}
       options={lager.map((l) => ({ value: l.id, label: l.name }))}
-      onChange={(id) => setzeFilter({ lager: id === lager[0]!.id ? "" : id })}
+      onChange={(e) => {
+        const id = String(e.target.value);
+        setzeFilter({ lager: id === lager[0]!.id ? "" : id });
+      }}
     />
   );
 }
