@@ -1,4 +1,4 @@
-import { Alert } from "antd";
+import { Alert, Card } from "antd";
 import { readFileSync } from "node:fs";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import ts from "typescript";
@@ -34,6 +34,7 @@ const BASIS: CheckDetail = {
   art: "voll",
   plomben: [],
   kommentar: null,
+  fahrzeugPruefung: null,
   unlesbar: false,
   offen: false,
   hatZwischenstand: false,
@@ -604,6 +605,42 @@ describe("Check-Detailseite", () => {
       fahrzeugKennung: "MS-4",
       fahrzeugEinheitenart: null,
     })).toBe("Betreuung · nicht zugeordnet · MS-4");
+  });
+
+  it("zeigt den Schritt „Fahrzeug“ mit jedem Punkt und dem Kilometerstand (IDA-449)", () => {
+    const karte = (check: CheckDetail) => elementeVomTyp(checkDetailInhalt(check), Card)
+      .find((c) => c.props["data-rolle"] === "check-fahrzeug");
+    expect(karte(BASIS)).toBeUndefined();
+
+    const k = karte({
+      ...BASIS,
+      fahrzeugPruefung: {
+        art: "fahrzeug",
+        punkte: [
+          { punkt: "oel", antwort: "nachgefuellt" },
+          { punkt: "licht", antwort: "mangel", bemerkung: "Blinker hinten links" },
+          { punkt: "kraftstoff", antwort: "ok", stufe: "halb" },
+        ],
+        km: 84_210,
+        kmAkte: "uebernommen",
+      },
+    })!;
+    expect(k.props.title).toBe("Fahrzeug");
+    const zeilen = elementeVomTyp(k.props.children as ReactNode, "li").map((li) => textVon(li));
+    expect(zeilen).toEqual([
+      "Öl: nachgefüllt",
+      "Licht: Mangel: Blinker hinten links",
+      "Kraftstoff: Tank ½",
+      "Kilometerstand: 84.210 km, in die Fahrzeugakte übernommen",
+    ]);
+
+    const anhaenger = karte({
+      ...BASIS,
+      fahrzeugPruefung: { art: "anhaenger", punkte: [{ punkt: "kupplung", antwort: "ok" }] },
+    })!;
+    expect(anhaenger.props.title).toBe("Anhänger");
+    expect(elementeVomTyp(anhaenger.props.children as ReactNode, "li").map((li) => textVon(li)))
+      .toEqual(["Kupplung: in Ordnung"]);
   });
 
   it("kennzeichnet ein unlesbares Ergebnis, statt 0 Positionen zu behaupten", () => {

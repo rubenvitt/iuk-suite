@@ -24,7 +24,7 @@ import { artikel, bzGeraete, checks, geraete, lagerorte, o2Flaschen, sollPositio
 import type { DB } from "../../_db/client";
 import { quelleAufloeser } from "../../_db/quelle";
 import type { Einheitenart } from "../konstanten";
-import { checkArtUndPlomben, parseCheckErgebnis, type CheckArt, type CheckPlombeRoh } from "../checkErgebnis";
+import { checkArtUndPlomben, parseCheckErgebnis, type CheckArt, type CheckErgebnisV2, type CheckPlombeRoh } from "../checkErgebnis";
 import { offenJeArtikel, summiereCheckErgebnis, type CheckSummen } from "../domain/check";
 import { o2Status } from "../domain/o2";
 import { wechselGrenzeNachschlag } from "./o2";
@@ -287,6 +287,8 @@ export type CheckDetail = {
   plomben: CheckPlombeRoh[];
   /** Verwaltungscheck: der Freitext zum Check; `null` = keiner. */
   kommentar: string | null;
+  /** IDA-449: der Schritt „Fahrzeug"; `null` in jedem Check ohne ihn. */
+  fahrzeugPruefung: NonNullable<CheckErgebnisV2["fahrzeug"]> | null;
   /**
    * ⚠️ §11.5, Zustand 27, und NICHT dasselbe wie `altFormat`: der Rohwert war
    * nicht lesbar, die leeren Listen unten sind also kein Befund, sondern ein
@@ -512,6 +514,7 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
     altFormat: summe.altFormat,
     ...(({ art, plomben }) => ({ art, plomben }))(checkArtUndPlomben(c.ergebnis)),
     kommentar: (e.version === 2 ? e.kommentar : undefined) ?? null,
+    fahrzeugPruefung: (e.version === 2 ? e.fahrzeug : undefined) ?? null,
     // Aus DERSELBEN Quelle wie `altFormat` daneben. Seit die Uebersicht den
     // Grund ebenfalls anzeigt, traegt ihn `CheckSummen`; eine zweite Herleitung
     // hier waere eine zweite Wahrheit ueber dasselbe JSON — genau der Bruch, den

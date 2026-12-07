@@ -174,11 +174,13 @@ vi.mock("../../_ui/CheckFlow", () => ({
     stichprobe: Record<string, string> | null;
     plomben: Record<string, unknown>[];
     geraeteUebrig?: number;
+    fahrzeugPruefung?: unknown;
   }) => (
     <div
       data-rolle="flow"
       data-geraete-uebrig={String(p.geraeteUebrig ?? 0)}
       data-geraete-gruende={JSON.stringify(p.geraete.map((g) => g.grund ?? null))}
+      data-fahrzeug-pruefung={JSON.stringify(p.fahrzeugPruefung ?? null)}
       data-art={p.art}
       data-stichprobe={JSON.stringify(p.stichprobe)}
       data-plomben={JSON.stringify(p.plomben)}
@@ -1441,5 +1443,27 @@ describe("/helfer/check — Kurzcheck oder Vollcheck (IDA-222)", () => {
     expect(JSON.parse(flow.getAttribute("data-plomben")!)).toEqual([
       { id: "pl-steht", bezeichnung: "Plombe pl-steht", fachLabel: "Fach 9", erwartet: null },
     ]);
+  });
+});
+
+describe("/helfer/check — Schritt „Fahrzeug“ (IDA-449)", () => {
+  const einheit = (einheitenart: "fahrzeug" | "tasche" | null) =>
+    t.db.insert(lagerorte).values({ id: "fz-1", name: "FZ-1", typ: "fahrzeug", aktiv: true, einheitenart }).run();
+
+  it("reicht einer Einheit der Art Fahrzeug die Liste — ohne Verknüpfung ohne Kilometerstand", async () => {
+    einheit("fahrzeug");
+    fahrzeuge.mockReturnValue([FZ("fz-1")]);
+    geraeteFuer.mockReturnValue([GERAET("g-1")]);
+    await mount(await CheckSeite(sp()));
+    expect(JSON.parse(query("[data-rolle='flow']").getAttribute("data-fahrzeug-pruefung")!))
+      .toEqual({ art: "fahrzeug", kmAkte: null });
+  });
+
+  it.each(["tasche", null] as const)("reicht einer Einheit der Art %s keinen Schritt", async (art) => {
+    einheit(art);
+    fahrzeuge.mockReturnValue([FZ("fz-1")]);
+    geraeteFuer.mockReturnValue([GERAET("g-1")]);
+    await mount(await CheckSeite(sp()));
+    expect(query("[data-rolle='flow']").getAttribute("data-fahrzeug-pruefung")).toBe("null");
   });
 });

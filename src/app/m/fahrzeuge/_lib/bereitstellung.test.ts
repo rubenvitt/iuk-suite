@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { bereitgestellteFahrzeuge, kurzname } from "./bereitstellung";
+import { bereitgestellteFahrzeuge, fahrzeugFuerCheck, kilometerAusCheck, kurzname } from "./bereitstellung";
+import { trageKilometerEin } from "./akte/daten";
 import { setzeAktiv, speichereFahrzeug } from "./daten";
 import { fahrzeugEingabe } from "./eingabe";
 import { testDb } from "./testDb";
@@ -31,6 +32,29 @@ describe("bereitgestellteFahrzeuge — was das Modul anderen Modulen herausgibt"
     expect(bereitgestellteFahrzeuge(db).stand).toBe("2026-10-21T08:00:00.000Z");
     setzeAktiv(db, f.id, false, new Date("2026-10-22T08:00:00Z"));
     expect(bereitgestellteFahrzeuge(db).stand).toBe("2026-10-22T08:00:00.000Z");
+  });
+});
+
+describe("IDA-449 — der Kilometerstand aus dem Lagerbuch-Check", () => {
+  it("liest Art und Kilometerstand; ein unbekanntes Fahrzeug ist null", () => {
+    const db = testDb();
+    const f = speichereFahrzeug(db, null, fahrzeugEingabe.parse(RTW));
+    expect(fahrzeugFuerCheck(f.id, db)).toEqual({ art: "fahrzeug", km: null });
+    trageKilometerEin(db, f.id, { km: 84_000 }, "2026-12-01");
+    expect(fahrzeugFuerCheck(f.id, db)).toEqual({ art: "fahrzeug", km: 84_000 });
+    expect(fahrzeugFuerCheck("gibt-es-nicht", db)).toBeNull();
+  });
+
+  it("übernimmt nach der Regel der Akte: nie rückwärts, nie beim Anhänger, wirft nicht", () => {
+    const db = testDb();
+    const f = speichereFahrzeug(db, null, fahrzeugEingabe.parse(RTW));
+    expect(kilometerAusCheck(f.id, 84_210, db)).toBe("uebernommen");
+    expect(fahrzeugFuerCheck(f.id, db)?.km).toBe(84_210);
+    expect(kilometerAusCheck(f.id, 80_000, db)).toBe("niedriger");
+    expect(fahrzeugFuerCheck(f.id, db)?.km).toBe(84_210);
+    const anh = speichereFahrzeug(db, null, fahrzeugEingabe.parse({ ...RTW, art: "anhaenger", funkkenner: "", kennzeichen: "" }));
+    expect(kilometerAusCheck(anh.id, 10, db)).toBe("anhaenger");
+    expect(kilometerAusCheck("gibt-es-nicht", 10, db)).toBe("unbekannt");
   });
 });
 

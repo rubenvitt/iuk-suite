@@ -333,3 +333,23 @@ describe("IDA-447 — gescannte Geräte anderer Einheiten", () => {
     expect(parseCheckErgebnis(JSON.stringify({ ...rumpf, fremdeGeraete: "g-1" }))).not.toHaveProperty("fremdeGeraete");
   });
 });
+
+describe("IDA-449 — der Schritt „Fahrzeug“ im Ergebnis", () => {
+  const v2 = (o: Record<string, unknown>) => {
+    const e = parseCheckErgebnis(JSON.stringify({ positionen: [], ...o }));
+    if (e.version !== 2) throw new Error("kein V2");
+    return e;
+  };
+
+  it("liest ihn, wenn er da ist", () => {
+    const fahrzeug = { art: "fahrzeug", punkte: [{ punkt: "oel", antwort: "ok" }], km: 84210, kmAkte: "uebernommen" };
+    expect(v2({ fahrzeug }).fahrzeug).toEqual(fahrzeug);
+  });
+
+  it("fehlt in jedem älteren Check und bei einer Form, die keiner sein kann", () => {
+    expect(v2({})).not.toHaveProperty("fahrzeug");
+    expect(v2({ fahrzeug: null })).not.toHaveProperty("fahrzeug");
+    expect(v2({ fahrzeug: { art: "rucksack", punkte: [] } })).not.toHaveProperty("fahrzeug");
+    expect(v2({ fahrzeug: { art: "fahrzeug", punkte: "kaputt" } })).not.toHaveProperty("fahrzeug");
+  });
+});
