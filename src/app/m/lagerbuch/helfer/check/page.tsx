@@ -15,6 +15,7 @@ import { faecherImLaufweg, lageText, lageVon } from "../../_lib/domain/laufweg";
 import { boxOrt } from "../../_lib/lesepfade/entnahmebox";
 import { versorgungslager } from "../../_lib/lesepfade/lager";
 import { HANDLAGER_ID } from "../../_lib/konstanten";
+import { fahrzeugpruefungFuerEinheit } from "../../_lib/lesepfade/fahrzeugpruefung";
 import { plombenNummerNorm } from "../../_lib/plombe";
 import { grundText } from "../../_lib/domain/stichprobe";
 import { fmtDatumZeit } from "../../_lib/zeit";
@@ -494,6 +495,12 @@ export default async function CheckSeite({
     return { fach, lage: lage ? lageText(lage) : null };
   });
 
+  /*
+   * IDA-449 — DER SCHRITT „FAHRZEUG". Nur die Art (Fahrzeug oder Anhänger) und der Stand der Akte reisen
+   * zur Insel; die Verknüpfung zur Fahrzeugverwaltung bleibt hier (Falle 15).
+   */
+  const pruefung = fahrzeugpruefungFuerEinheit(db, gewaehlt.id);
+
   const plombenFuerFlow = plombenListe.map((p) => ({
     id: p.id, bezeichnung: p.bezeichnung, fachLabel: p.fachLabel,
     erwartet: art === "kurz" && p.nummer !== null ? plombenNummerNorm(p.nummer) : null,
@@ -564,6 +571,7 @@ export default async function CheckSeite({
         // Entscheidung 26 (b) zonenexplizit — Chip und Abschlusszahl koennen
         // konstruktiv nicht auseinanderfallen (§7.9.3).
         warn={verfallSchwellen()}
+        fahrzeugPruefung={pruefung ? { art: pruefung.art, kmAkte: pruefung.kmAkte } : null}
       />
     </HelferRahmen>
   );
