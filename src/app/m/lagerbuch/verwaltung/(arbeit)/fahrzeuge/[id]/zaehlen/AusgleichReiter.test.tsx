@@ -47,6 +47,7 @@ const DATEN: VerwaltungscheckDaten = {
   flaschenWoanders: [],
   ruecklaufZiele: [{ id: "sch-1", name: "Schrank 1" }],
   entnahmeboxAktiv: true,
+  versorgungslagerName: "Handlager",
   lagerorte: [],
   schwellen: { rotTage: 30, gelbTage: 90 },
 };

@@ -171,6 +171,19 @@ export const RUECKLAUF_PRAEFIX = "ruecklauf:";
 export const AUFLADEN_PRAEFIX = "aufladen:";
 
 /**
+ * IDA-450 — DAS UMBUCHEN ZWISCHEN ZWEI LAGERN (Handlager ↔ Bund-Lager), nur in Ausnahmen und mit
+ * Begründung im Kommentar (Entscheidung 05.12.2026). Es nennt das ZIEL-LAGER; die Quelle steht in
+ * der Ortsspalte der Minus-Zeile. BEIDE Legs teilen den Wert.
+ *
+ * ⚠️ NICHT `umlagerung:`: jenes ist das Umräumen INNERHALB des Handlagers und darf gegengebucht
+ * werden. Ein Lagerwechsel wird durch einen Lagerwechsel zurück aufgehoben, mit eigener
+ * Begründung — sonst verschwände die Begründung des ersten aus dem Blick.
+ *
+ * ⚠️ NICHT IN `VORGANG_ARTEN` (Tabelle oben): die Buchung IST eine Umlagerung.
+ */
+export const LAGERWECHSEL_PRAEFIX = "lagerwechsel:";
+
+/**
  * IDA-445 — DIE UMSTELLUNG EINES ARTIKELS VON PACKUNG AUF STÜCK, als `umstellung:<artikelId>`. Je
  * Charge und Ort eine Korrektur um Bestand × (Faktor − 1) (`_actions/packung.ts`).
  *

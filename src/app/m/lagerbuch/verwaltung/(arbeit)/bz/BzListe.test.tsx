@@ -690,6 +690,9 @@ describe("BZ-Übersichtsseite als Server Component", () => {
           kennung: "UE-RK 137", einheitenart: "fahrzeug", faecher: [] },
         { id: "tasche-1", name: "Sanitätstasche 1", typ: "fahrzeug",
           kennung: null, einheitenart: "tasche", faecher: [] },
+        // IDA-450: das Bund-Lager kommt mit der Migration und ist als Standort wählbar.
+        { id: "bundlager", name: "Bund-Lager", typ: "lager",
+          kennung: null, einheitenart: null, faecher: [] },
         { id: "handlager", name: "Handlager", typ: "lager",
           kennung: null, einheitenart: null, faecher: [] },
       ]);

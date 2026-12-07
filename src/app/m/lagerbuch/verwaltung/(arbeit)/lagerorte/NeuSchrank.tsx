@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Form, Input, InputNumber, Modal } from "antd";
+import type { LagerId } from "../../../_lib/konstanten";
 import { createSchrank } from "../../../_actions/lagerorte";
 import { Ikone } from "../../../_ui/ikonen";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
@@ -14,7 +15,10 @@ import { istFormFeld, leereFormFehler, type SchrankWerte } from "./schrankWerte"
  * `fahrzeuge/NeuFahrzeug.tsx` (Modal, Verriegelung gegen Doppelabsenden,
  * Feldfehler am Feld, allgemeiner Fehler daneben, Schliessen nur bei Erfolg).
  */
-export function NeuSchrank() {
+export function NeuSchrank({ lagerId }: {
+  /** IDA-450: das Lager, an das der neue Schrank kommt; ohne Angabe der Handlager. */
+  lagerId?: LagerId;
+} = {}) {
   const [offen, setOffen] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, start] = useTransition();
@@ -45,7 +49,7 @@ export function NeuSchrank() {
 
     start(async () => {
       try {
-        const ergebnis = await createSchrank(werte);
+        const ergebnis = await createSchrank(lagerId ? { ...werte, lagerId } : werte);
         if (!ergebnis.ok) {
           if (ergebnis.feldFehler) {
             form.setFields(Object.entries(ergebnis.feldFehler)

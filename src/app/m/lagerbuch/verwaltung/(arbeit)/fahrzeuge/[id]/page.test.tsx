@@ -615,7 +615,7 @@ describe("Fahrzeugblatt als Server Component", () => {
     // Die Einrichtung steht im Reiter „Einstellungen", nicht mehr auf der Seite.
     const einstellungen = eintraege.find((eintrag) => eintrag.schluessel === "einstellungen")!;
     expect(elementeVomTyp(einstellungen.inhalt, "h2").map((ueberschrift) => textVon(ueberschrift)))
-      .toEqual(["Art", "Vorlage", "Fachplan", "Status"]);
+      .toEqual(["Art", "Vorlage", "Fachplan", "Versorgt aus", "Status"]);  // IDA-450: "Versorgt aus", sobald es das Bund-Lager gibt
     expect(elementeVomTyp(einstellungen.inhalt, TemplateVerknuepfung)).toHaveLength(1);
     expect(elementeVomTyp(einstellungen.inhalt, FahrzeugAktivToggle)).toHaveLength(1);
 

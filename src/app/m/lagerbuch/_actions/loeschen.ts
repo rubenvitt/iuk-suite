@@ -9,6 +9,7 @@ import { getDb, type DB } from "../_db/client";
 import {
   artikel,
   buchungen,
+  lagerArtikel,
   bzGeraete,
   bzKontrollen,
   chargen,
@@ -25,7 +26,7 @@ import {
 } from "../_db/schema";
 import type { ActionErgebnis } from "../_lib/actionErgebnis";
 import { parseCheckErgebnis } from "../_lib/checkErgebnis";
-import { HANDLAGER_ID } from "../_lib/konstanten";
+import { HANDLAGER_ID, istLagerId } from "../_lib/konstanten";
 import { ELEMENT_ARTEN, type ElementArt, type Loeschbarkeit } from "../_lib/loeschen";
 import { loescheVerfallFuer } from "../_lib/schreibpfade/lagerortVerfall";
 import { sperreToken } from "../_lib/schreibpfade/tokenSperre";
@@ -123,6 +124,14 @@ function pruefeLagerort(db: Leser, id: string): Loeschbarkeit {
     return {
       loeschbar: false,
       grund: "Das Handlager ist der feste Bezugspunkt jeder Buchung und kann nicht entfernt werden.",
+      kannDeaktivieren: false,
+    };
+  }
+  // IDA-450: das Bund-Lager ebenso — Einheiten zeigen als Versorgungslager darauf.
+  if (istLagerId(id)) {
+    return {
+      loeschbar: false,
+      grund: "Ein Lager ist der feste Bezugspunkt jeder Buchung und kann nicht entfernt werden.",
       kannDeaktivieren: false,
     };
   }
@@ -321,6 +330,9 @@ export async function loescheElement(
         switch (a) {
           case "artikel":
             loescheVerfallFuer(tx, "artikel", i);
+            // IDA-450: Fach und Mindestmenge im Bund-Lager sind Stammdaten des Artikels und
+            // gehen mit; ohne diese Zeile braeche das DELETE am Fremdschluessel ab.
+            tx.delete(lagerArtikel).where(eq(lagerArtikel.artikelId, i)).run();
             tx.delete(artikel).where(eq(artikel.id, i)).run();
             break;
           case "lagerort":
@@ -435,6 +447,9 @@ export async function deaktiviereElement(
 
     if (a === "lagerort" && i === HANDLAGER_ID) {
       return { ok: false, fehler: "Das Handlager kann nicht deaktiviert werden." };
+    }
+    if (a === "lagerort" && istLagerId(i)) {
+      return { ok: false, fehler: "Ein Lager kann nicht deaktiviert werden." };
     }
 
     switch (a) {

@@ -1,13 +1,14 @@
 "use server";
 import { withAuditContext, auditActor } from "@/core/audit/server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, type DB } from "../_db/client";
 import { lagerorte, newId } from "../_db/schema";
 import { type ActionErgebnis, zodFehler } from "../_lib/actionErgebnis";
-import { HANDLAGER_ID } from "../_lib/konstanten";
+import { HANDLAGER_ID, istLagerId, LAGER_IDS } from "../_lib/konstanten";
+import { lagerAus } from "../_lib/lesepfade/lager";
 import {
   istNamensKollision,
   NAME_VERGEBEN,
@@ -45,20 +46,26 @@ const SchrankSchema = z.object({
   sortierung: z.coerce.number().int().default(0),
 });
 
+/** IDA-450: ein neuer Schrank nennt sein Lager; ohne Angabe der Handlager (Verhalten davor). */
+const NeuSchrankSchema = SchrankSchema.extend({
+  lagerId: z.enum(LAGER_IDS).default(HANDLAGER_ID),
+});
+
 export async function createSchrank(
   eingabe: unknown,
   db: DB = getDb(),
 ): Promise<ActionErgebnis<{ id: string }>> {
   const auditViewer = await requireLagerbuchAdmin();
   return withAuditContext({ actor: auditActor(auditViewer) }, async (): Promise<ActionErgebnis<{ id: string }>> => {
-    let v: z.output<typeof SchrankSchema>;
+    let v: z.output<typeof NeuSchrankSchema>;
     try {
-      v = SchrankSchema.parse(eingabe);
+      v = NeuSchrankSchema.parse(eingabe);
     } catch (e) {
       return validierungsFehler(e);
     }
+    if (!lagerAus(db, v.lagerId)) return { ok: false, fehler: "Dieses Lager gibt es nicht." };
 
-    if (schrankNameVergeben(db, HANDLAGER_ID, v.name)) return nameVergebenFehler();
+    if (schrankNameVergeben(db, v.lagerId, v.name)) return nameVergebenFehler();
 
     const id = newId();
     try {
@@ -68,10 +75,9 @@ export async function createSchrank(
         typ: "lager",
         kennung: null,
         aktiv: true,
-        // Ein Schrank haengt IMMER am Handlager. Eine freie Elternwahl gaebe es
-        // erst mit einem zweiten Lager — das gibt es heute nicht, und ein Feld
-        // ohne zweite Wahl ist eine Frage ohne Antwortmoeglichkeit.
-        parentId: HANDLAGER_ID,
+        // Ein Schrank haengt IMMER an einem Lager (IDA-450: Handlager oder
+        // Bund-Lager), nie an einem anderen Schrank oder einer Einheit.
+        parentId: v.lagerId,
         // Leerstring heisst „kein Hinweis" und wird zu null: ein leerer String
         // renderte spaeter ein leeres Hinweis-Abzeichen.
         zugangshinweis: v.zugangshinweis || null,
@@ -104,12 +110,13 @@ export async function createSchrank(
 }
 
 /**
- * Findet einen Schrank — also einen Ort, der AM HANDLAGER HAENGT. Die Wurzel
- * selbst und jedes Fahrzeug fallen durch: beide haben `parent_id IS NULL`.
+ * Findet einen Schrank — also einen Ort, der AN EINEM LAGER HAENGT (IDA-450:
+ * Handlager oder Bund-Lager). Die Wurzeln selbst und jedes Fahrzeug fallen
+ * durch: sie haben `parent_id IS NULL`.
  */
 function findeSchrank(db: DB, id: string) {
   return db.select().from(lagerorte)
-    .where(and(eq(lagerorte.id, id), eq(lagerorte.parentId, HANDLAGER_ID)))
+    .where(and(eq(lagerorte.id, id), inArray(lagerorte.parentId, [...LAGER_IDS])))
     .get();
 }
 
@@ -128,11 +135,12 @@ export async function updateSchrank(
       return validierungsFehler(e);
     }
 
-    if (!findeSchrank(db, v.id)) return { ok: false, fehler: "Schrank nicht gefunden." };
+    const schrank = findeSchrank(db, v.id);
+    if (!schrank) return { ok: false, fehler: "Schrank nicht gefunden." };
 
     // `v.id` als Ausnahme: ein Schrank, der seinen eigenen Namen behaelt und nur
     // die Reihenfolge aendert, kollidierte sonst mit sich selbst.
-    if (schrankNameVergeben(db, HANDLAGER_ID, v.name, v.id)) return nameVergebenFehler();
+    if (schrankNameVergeben(db, schrank.parentId ?? HANDLAGER_ID, v.name, v.id)) return nameVergebenFehler();
 
     try {
       db.update(lagerorte)
@@ -174,8 +182,9 @@ export async function setSchrankAktiv(
     // Der Riegel deckt Wurzel UND Fahrzeug ab, weil beide `parent_id IS NULL`
     // tragen — eine ausdrueckliche Meldung ist trotzdem besser als „nicht
     // gefunden", weil der Handlager der haeufigere Fehlgriff ist.
-    if (v.id === HANDLAGER_ID) {
-      return { ok: false, fehler: "Das Handlager ist der feste Bezugspunkt jeder Buchung und kann nicht stillgelegt werden." };
+    if (istLagerId(v.id)) {
+      const name = v.id === HANDLAGER_ID ? "Das Handlager" : `Das ${lagerAus(db, v.id)?.name ?? "Lager"}`;
+      return { ok: false, fehler: `${name} ist der feste Bezugspunkt jeder Buchung und kann nicht stillgelegt werden.` };
     }
     if (!findeSchrank(db, v.id)) return { ok: false, fehler: "Schrank nicht gefunden." };
 

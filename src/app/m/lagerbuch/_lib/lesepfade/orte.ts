@@ -9,7 +9,9 @@
 import { lagerorte } from "../../_db/schema";
 import { teilbaum, type Lagerbereich, type OrtZeile } from "../domain/orte";
 import { ZAEHLORT_WURZEL_LABEL, ZAEHLORT_WURZEL_LABEL_ALT, eindeutigeLabels, zaehlOrtLabel } from "../inventurOrt";
-import { HANDLAGER_ID, istEntnahmebox, type Einheitenart } from "../konstanten";
+import {
+  BUNDLAGER_ID, HANDLAGER_ID, LAGER_IDS, istEntnahmebox, type Einheitenart, type LagerId,
+} from "../konstanten";
 import type { Leser } from "./bestand";
 
 export type OrtStammZeile = {
@@ -44,7 +46,25 @@ function alleOrte(db: Leser): OrtStammZeile[] {
  * mehr auf.
  */
 export function handlagerOrte(db: Leser): Lagerbereich {
-  return teilbaum(baumZeilen(db), HANDLAGER_ID);
+  return lagerOrte(db, HANDLAGER_ID);
+}
+
+/**
+ * IDA-450 — EIN LAGER UND SEINE SCHRÄNKE: der Handlager oder das Bund-Lager. Dieselbe Regel wie
+ * `handlagerOrte` (stillgelegte Schränke sind dabei), nur mit der Wurzel als Angabe. Beide Lager
+ * hängen nebeneinander (`parent_id IS NULL`), der Bereich des einen enthält also nie das andere.
+ */
+export function lagerOrte(db: Leser, lagerId: LagerId): Lagerbereich {
+  return teilbaum(baumZeilen(db), lagerId);
+}
+
+/** IDA-450 — die Schränke eines Lagers ohne die Wurzel; `handlagerSchraenke` für jedes Lager. */
+export function lagerSchraenke(db: Leser, lagerId: LagerId, nurAktive = false): OrtStammZeile[] {
+  const stamm = ortStamm(db);
+  return lagerOrte(db, lagerId)
+    .filter((id) => id !== lagerId)
+    .map((id) => stamm.get(id))
+    .filter((o): o is OrtStammZeile => o !== undefined && (!nurAktive || o.aktiv));
 }
 
 /**
@@ -77,11 +97,7 @@ function baumZeilen(db: Leser): OrtZeile[] {
 
 /** Die Schraenke OHNE die Wurzel — fuer Auswahllisten und die Verwaltung. */
 export function handlagerSchraenke(db: Leser, nurAktive = false): OrtStammZeile[] {
-  const stamm = ortStamm(db);
-  return handlagerOrte(db)
-    .filter((id) => id !== HANDLAGER_ID)
-    .map((id) => stamm.get(id))
-    .filter((o): o is OrtStammZeile => o !== undefined && (!nurAktive || o.aktiv));
+  return lagerSchraenke(db, HANDLAGER_ID, nurAktive);
 }
 
 /**
@@ -251,6 +267,49 @@ export function zugangsZiele(
    */
   // `schluessel` ist die rohe Kennung, wie im Verlauf und in der Verfallsliste
   // (DRK-371) — nicht der Auswahlwert der Inventur.
+  const eindeutig = eindeutigeLabels(roh.map((o) => ({ schluessel: o.id, label: o.name })));
+  return roh.map((o, i) => ({ ...o, name: eindeutig[i]!.label }));
+}
+
+/**
+ * IDA-450 — IN WELCHEM LAGER LIEGT DIESER ORT (Wurzel oder Schrank, auch stillgelegt)? `null`,
+ * wenn in keinem: eine Einheit, die Entnahmebox, eine fremde Wurzel, eine unbekannte Id.
+ */
+export function lagerVonOrt(db: Leser, ortId: string): LagerId | null {
+  const zeilen = baumZeilen(db);
+  for (const lagerId of LAGER_IDS) {
+    if (teilbaum(zeilen, lagerId).includes(ortId)) return lagerId;
+  }
+  return null;
+}
+
+/**
+ * IDA-450 — DIE ZIELE EINES WARENEINGANGS: die des Handlagers (`zugangsZiele`) und dahinter die
+ * des Bund-Lagers, jeweils Wurzel plus aktive Schränke. Nur für den Wareneingang (Verwaltung und
+ * Auffüllansicht) — Rücklauf, Box und Umlagerung bleiben bei `zugangsZiele`, sonst wanderte
+ * Material ohne Begründung zwischen den Lagern (Entscheidung 05.12.2026).
+ *
+ * Die Schränke des Bund-Lagers tragen seinen Namen davor („Bund-Lager · Regal 1"): an der Wahl
+ * entscheidet sich, wessen Bestand die Lieferung wird.
+ */
+export function wareneingangsZiele(
+  db: Leser,
+): { id: string; name: string; zugangshinweis: string | null }[] {
+  const stamm = ortStamm(db);
+  const bund = stamm.get(BUNDLAGER_ID);
+  if (!bund) return zugangsZiele(db);
+  const schraenke = lagerSchraenke(db, BUNDLAGER_ID, true);
+  const roh = [
+    ...zugangsZiele(db),
+    {
+      id: BUNDLAGER_ID,
+      name: schraenke.length > 0 ? `${bund.name} ohne Schrank` : bund.name,
+      zugangshinweis: bund.zugangshinweis,
+    },
+    ...schraenke.map((o) => ({
+      id: o.id, name: `${bund.name} · ${o.name}`, zugangshinweis: o.zugangshinweis,
+    })),
+  ];
   const eindeutig = eindeutigeLabels(roh.map((o) => ({ schluessel: o.id, label: o.name })));
   return roh.map((o, i) => ({ ...o, name: eindeutig[i]!.label }));
 }

@@ -228,6 +228,7 @@ describe("createFahrzeug", () => {
       einheitenart: "fahrzeug",
       stammId: null,
       fachplanId: null,
+      versorgungslagerId: null,
     });
     expect(revalidiert).toEqual([FAHRZEUGE_PFAD]);
   });

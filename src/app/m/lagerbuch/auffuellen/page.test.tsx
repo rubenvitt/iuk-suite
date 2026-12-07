@@ -50,7 +50,7 @@ vi.mock("../_lib/lesepfade/artikel", () => ({
 }));
 
 const ziele = vi.fn(() => [{ id: "handlager", name: "Handlager (ohne Schrank)", zugangshinweis: null }]);
-vi.mock("../_lib/lesepfade/orte", () => ({ zugangsZiele: () => ziele() }));
+vi.mock("../_lib/lesepfade/orte", () => ({ zugangsZiele: () => ziele(), wareneingangsZiele: () => ziele() }));
 
 /*
  * DIE KISTE — DRK-381, und die Attrappe liefert bewusst „es gibt sie, sie ist

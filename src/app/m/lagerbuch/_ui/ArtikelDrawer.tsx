@@ -624,7 +624,9 @@ export function ArtikelDrawer({
     ]
     : [];
 
-  const zielOrtOptionen = (detail?.zielOrte ?? []).map((ort) => ({
+  // IDA-450: der Wareneingang darf auch ins Bund-Lager; ältere Antworten ohne das Feld nehmen `zielOrte`.
+  const zugangsZiele = detail?.zugangsZielOrte ?? detail?.zielOrte ?? [];
+  const zielOrtOptionen = zugangsZiele.map((ort) => ({
     value: ort.id,
     label: ort.name,
   }));
@@ -710,8 +712,8 @@ export function ArtikelDrawer({
           menge: 1,
           chargeId: NEUE_CHARGE,
           ohneVerfall: false,
-          ...(artikel.zielOrte.length === 1
-            ? { zielLagerortId: artikel.zielOrte[0]!.id }
+          ...(zugangsZiele.length === 1
+            ? { zielLagerortId: zugangsZiele[0]!.id }
             : {}),
         }}
         onFinish={(werte) => { void zugangBuchen(werte); }}

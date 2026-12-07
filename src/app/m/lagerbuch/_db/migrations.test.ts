@@ -92,6 +92,17 @@ const TABELLEN: Record<
     { name: "stamm_id", typ: "text", notnull: 0, dflt: null, pk: 0 },
     /* 0031, IDA-441: der Fachplan der Einheit; `null` = keiner zugewiesen. */
     { name: "fachplan_id", typ: "text", notnull: 0, dflt: null, pk: 0 },
+    /* 0035, IDA-450: das Lager, aus dem die Einheit nachgefüllt wird; `null` = Handlager. */
+    { name: "versorgungslager_id", typ: "text", notnull: 0, dflt: null, pk: 0 },
+  ],
+  // 0035, IDA-450 — Fach, Mindestmenge und „bestellt" je Lager außer dem Handlager.
+  lager_artikel: [
+    { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
+    { name: "lager_id", typ: "text", notnull: 1, dflt: null, pk: 0 },
+    { name: "artikel_id", typ: "text", notnull: 1, dflt: null, pk: 0 },
+    { name: "fach", typ: "text", notnull: 1, dflt: "''", pk: 0 },
+    { name: "mindestbestand", typ: "integer", notnull: 1, dflt: "0", pk: 0 },
+    { name: "bestellt_at", typ: "integer", notnull: 0, dflt: null, pk: 0 },
   ],
   // 0031, IDA-441 — Fachplan je Fahrzeugtyp und seine Fächer mit Lage.
   fachplaene: [
@@ -408,6 +419,7 @@ const INDIZES: Record<string, string[]> = {
   fach_verfall: ["idx_fach_verfall_position"],   // 0028, IDA-412
   fachplaene: ["idx_fachplaene_name"],   // 0031, IDA-441
   faecher: ["idx_faecher_name_je_plan"],   // 0031, IDA-441
+  lager_artikel: ["idx_lager_artikel_lager_artikel"],   // 0035, IDA-450
   bz_geraete: ["bz_geraete_barcode_unique", "idx_bz_geraete_lagerort"],
   bz_kontrollen: ["idx_bz_kontrollen_geraet_ts"],
   o2_flaschen: ["idx_o2_flaschen_lagerort"],
@@ -520,9 +532,9 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
     entries: { idx: number; when: number; tag: string }[];
   };
 
-  it("fuehrt fuenfunddreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
+  it("fuehrt sechsunddreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
     expect(journal.entries.map((e) => e.idx))
-      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]);
+      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]);
   });
 
   it("`when` ist STRENG monoton", () => {
@@ -578,6 +590,7 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
         "0032_geraet_immer_pruefen",
         "0033_o2_verfall",
         "0034_artikel_packung",
+        "0035_bundlager",
       ]);
   });
 

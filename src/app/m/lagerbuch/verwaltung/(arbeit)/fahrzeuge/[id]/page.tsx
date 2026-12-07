@@ -42,6 +42,8 @@ import { fmtDatumZeit, fmtTs } from "../../../../_lib/zeit";
 import { lagerorteFuerFlaschen, o2FlaschenUebersicht } from "../../../../_lib/lesepfade/o2";
 import { SauerstoffAmFahrzeug } from "./SauerstoffAmFahrzeug";
 import { FachplanWahl } from "./FachplanWahl";
+import { VersorgungsWahl } from "./VersorgungsWahl";
+import { lagerListe, versorgungslager } from "../../../../_lib/lesepfade/lager";
 import {
   fachAuswahlFuerEinheit, fachplanOptionen, fachplanVorschlag, faecherVonPlan, lagenFuerEinheit, lageWarnungen,
   typFuerEinheit,
@@ -288,6 +290,9 @@ export function fahrzeugInhalt(
   const lageStand = lageWarnungen(db, id);
   const planFaecher = fahrzeug.fachplanId ? faecherVonPlan(db, fahrzeug.fachplanId) : [];
   const lageHinweise = lageStand.ohneLage.length + lageStand.ohneFach.length;
+  // IDA-450: aus welchem Lager der Check nachfüllt. Nur zu wählen, wo es mehr als eins gibt.
+  const lager = lagerListe(db);
+  const versorgung = versorgungslager(db, id);
 
   return (
     <>
@@ -551,6 +556,17 @@ export function fahrzeugInhalt(
                     </div>
                   ) : null}
                 </Card>
+
+                {lager.length > 1 ? (
+                  <>
+                    <h2 style={{ ...SCHRIFT.abschnitt, marginBlockStart: SPACE.lg, marginBlockEnd: SPACE.sm }}>
+                      Versorgt aus
+                    </h2>
+                    <Card>
+                      <VersorgungsWahl einheitId={fahrzeug.id} aktuell={versorgung.id} lager={lager} />
+                    </Card>
+                  </>
+                ) : null}
 
                 <h2 style={{ ...SCHRIFT.abschnitt, marginBlockStart: SPACE.lg, marginBlockEnd: SPACE.sm }}>
                   Status

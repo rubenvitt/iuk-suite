@@ -2,7 +2,7 @@ import { requireLagerbuchAdmin } from "../../_lib/zugang";
 import { kontoZugangAus } from "../../_lib/helferZugang";
 import { sitzungsEtikett } from "../../_lib/zugangHerkunft";
 import { artikelDetailAuffuellen } from "../../_lib/lesepfade/artikel";
-import { zugangsZiele } from "../../_lib/lesepfade/orte";
+import { wareneingangsZiele } from "../../_lib/lesepfade/orte";
 import { getDb } from "../../_db/client";
 import { AuffuellRahmen } from "../../_ui/AuffuellRahmen";
 import { Auffuellen } from "../../_ui/Auffuellen";
@@ -84,7 +84,8 @@ export default async function AuffuellenArtikelSeite({
            * Schrank stilllegen. Die Action prueft dieselbe Liste noch einmal —
            * die Seite zeigt damit nichts an, was die Buchung danach verwirft.
            */
-          ziele={zugangsZiele(db)}
+          // IDA-450: auch ins Bund-Lager — derselbe Riegel steht in `bucheAuffuellung`.
+          ziele={wareneingangsZiele(db)}
         />
       ) : (
         /*

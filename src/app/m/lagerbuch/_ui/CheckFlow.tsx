@@ -236,6 +236,7 @@ export function CheckFlow({
   kontoZugang,
   letzterCheckText,
   entnahmebox,
+  lager = { name: "Handlager", ueberschussBleibtAnBord: false },
   fahrzeugPruefung = null,
 }: {
   /**
@@ -402,6 +403,13 @@ export function CheckFlow({
    */
   entnahmebox: { name: string } | null;
   /**
+   * IDA-450: das Lager, aus dem diese Einheit nachgefüllt wird — sein Name steht überall, wo bis
+   * dahin „Handlager" stand. `ueberschussBleibtAnBord` gilt für das Bund-Lager: Überschuss wird
+   * nur angezeigt, nicht in die Box gelegt und nicht auf dem Gerät gemerkt (es gibt nichts zu tun).
+   * Ohne Angabe der Handlager, das Verhalten vor IDA-450.
+   */
+  lager?: { name: string; ueberschussBleibtAnBord: boolean };
+  /**
    * IDA-449 — DER SCHRITT „FAHRZEUG" (WOLKE), `null` = diese Einheit hat ihn nicht (Tasche, noch
    * nicht zugeordnet). Die Seite entscheidet es mit derselben Regel wie der Abschluss
    * (`_lib/lesepfade/fahrzeugpruefung.ts`); `kmAkte` ist der Stand der Fahrzeugakte für die Rückfrage
@@ -553,6 +561,8 @@ export function CheckFlow({
   function merkeUeberbestand(positionen: readonly {
     sollPositionId: string; ist: unknown; nachfuellMenge: unknown; boxMenge?: unknown;
   }[]) {
+    // IDA-450: aus dem Bund-Lager versorgt, bleibt der Überschuss an Bord — nichts zu erinnern.
+    if (lager.ueberschussBleibtAnBord) return;
     const jeId = new Map(sollAlle.map((p) => [p.id, p]));
     merkeNachCheck({
       fahrzeug: { id: fahrzeug.id, name: fahrzeug.name, einheitenart: fahrzeug.einheitenart },
@@ -1231,7 +1241,7 @@ export function CheckFlow({
           {ergebnis.nachgefuellt < ergebnis.nachfuellBestaetigt && (
             <p className={s.fussnote}>
               Nur {ergebnis.nachgefuellt} von {ergebnis.nachfuellBestaetigt} Teilen gebucht, das
-              Handlager war inzwischen leer. Sag der Verwaltung Bescheid.
+              {" "}{lager.name} war inzwischen leer. Sag der Verwaltung Bescheid.
               
             </p>
           )}
@@ -1248,11 +1258,11 @@ export function CheckFlow({
               {ursache.handlagerLeer === 0 && ursache.nichtGeholt > 0
                 ? `${grossAmAnfang(inEinheit)} fehlen noch ${ergebnis.offen} Teile. Es wurde nicht aufgefüllt.`
                 : ursache.nichtGeholt === 0 && ursache.handlagerLeer > 0
-                  ? `${grossAmAnfang(inEinheit)} fehlen noch ${ergebnis.offen} Teile. Das Handlager hatte nicht`
+                  ? `${grossAmAnfang(inEinheit)} fehlen noch ${ergebnis.offen} Teile. Das ${lager.name} hatte nicht`
                     + " genug. Sag der Verwaltung Bescheid."
                   : ursache.nichtGeholt > 0
                     ? `${grossAmAnfang(inEinheit)} fehlen noch ${ergebnis.offen} Teile: ${ursache.nichtGeholt} nicht `
-                      + `aufgefüllt, ${ursache.handlagerLeer} nicht im Handlager.`
+                      + `aufgefüllt, ${ursache.handlagerLeer} nicht im ${lager.name}.`
                     : `${grossAmAnfang(inEinheit)} fehlen noch ${ergebnis.offen} Teile.`}
             </p>
           )}
@@ -1571,19 +1581,19 @@ export function CheckFlow({
         <>
           <div className={s.nfWoher} data-rolle="nf-woher">
             {nehmen === 0 ? (
-              <HelferChip ton="rot">Im Handlager ist nichts da</HelferChip>
+              <HelferChip ton="rot">Im {lager.name} ist nichts da</HelferChip>
             ) : p.handlagerFach ? (
               <>
                 <span>Holen aus</span>
-                <span className={s.fach} data-rolle="nf-handlagerfach">Handlager-Fach {p.handlagerFach}</span>
+                <span className={s.fach} data-rolle="nf-handlagerfach">{lager.name}-Fach {p.handlagerFach}</span>
               </>
             ) : (
-              <span>Aus dem Handlager holen</span>
+              <span>Aus dem {lager.name} holen</span>
             )}
           </div>
           {nehmen > 0 && nehmen < luecke(p) && (
             <div className={s.nfWoher} data-rolle="nf-knapp">
-              <HelferChip ton="gelb">Im Handlager sind nur {nehmen}</HelferChip>
+              <HelferChip ton="gelb">Im {lager.name} sind nur {nehmen}</HelferChip>
             </div>
           )}
         </>
@@ -1636,7 +1646,10 @@ export function CheckFlow({
                   <b className={s.nfZahl}>{mehr}</b> zu viel
                 </div>
                 <div className={s.nfWoher}>
-                  {entnahmebox
+                  {lager.ueberschussBleibtAnBord
+                    // IDA-450: aus dem Bund-Lager versorgt — der Überschuss bleibt, wo er ist.
+                    ? <span data-rolle="bleibt-an-bord">Bleibt an Bord</span>
+                    : entnahmebox
                     ? <span><b>{mehr}</b> in die {entnahmebox.name} legen</span>
                     : (
                       <span className={s.gateFehler} data-rolle="box-hinweis" role="status">
@@ -1763,7 +1776,7 @@ export function CheckFlow({
         <div className={`${s.karte} ${s.kartePad}`}>
           <div className={s.zeileName}>
             Zähl Fach für Fach, was wirklich {inDerEinheit(fahrzeug.einheitenart)} liegt. Danach
-            siehst du, was fehlt – das holst du aus dem Handlager und legst es{" "}
+            siehst du, was fehlt – das holst du aus dem {lager.name} und legst es{" "}
             {inDieEinheit(fahrzeug.einheitenart)}.
           </div>
           {art === "kurz" && (
@@ -2386,14 +2399,14 @@ export function CheckFlow({
             <h2 className={s.abschnittKopf} data-rolle="holliste-titel">Holliste</h2>
             <div className={`${s.karte} ${s.kartePad}`}>
               <div className={s.zeileName}>
-                Hol alles in einem Gang aus dem Handlager und räum es ins angegebene Fach.
+                Hol alles in einem Gang aus dem {lager.name} und räum es ins angegebene Fach.
               </div>
             </div>
             <div className={s.fachraster} data-rolle="holliste">
               {holGruppen.map(({ handlagerFach, positionen }) => (
                 <div key={handlagerFach} data-rolle="hol-fach">
                   <div className={s.fachKopf}>
-                    {handlagerFach ? `Handlager-Fach ${handlagerFach}` : "Handlager"}
+                    {handlagerFach ? `${lager.name}-Fach ${handlagerFach}` : lager.name}
                   </div>
                   <div className={s.karte}>
                     {positionen.map((p) => (
@@ -2404,11 +2417,11 @@ export function CheckFlow({
                             <b className={s.nfZahl}>{luecke(p)}</b> {luecke(p) === 1 ? "fehlt" : "fehlen"}
                           </div>
                           {Math.min(luecke(p), p.handlagerBestand) === 0 && (
-                            <div className={s.nfWoher}><HelferChip ton="rot">Im Handlager ist nichts da</HelferChip></div>
+                            <div className={s.nfWoher}><HelferChip ton="rot">Im {lager.name} ist nichts da</HelferChip></div>
                           )}
                           {p.handlagerBestand > 0 && p.handlagerBestand < luecke(p) && (
                             <div className={s.nfWoher} data-rolle="nf-knapp">
-                              <HelferChip ton="gelb">Im Handlager sind nur {p.handlagerBestand}</HelferChip>
+                              <HelferChip ton="gelb">Im {lager.name} sind nur {p.handlagerBestand}</HelferChip>
                             </div>
                           )}
                           <div className={s.nfWoher} data-rolle="hol-ziel">
@@ -2439,7 +2452,7 @@ export function CheckFlow({
         {knapp && (
           <div className={`${s.karte} ${s.kartePad}`} data-rolle="nf-knappheit">
             <span className={`${s.chip} ${s.gelb} ${s.warnhinweis}`} data-rolle="helfer-chip">
-              Mehr eingetragen, als im Handlager liegt. Gebucht wird nur, was da ist.
+              Mehr eingetragen, als im {lager.name} liegt. Gebucht wird nur, was da ist.
             </span>
           </div>
         )}

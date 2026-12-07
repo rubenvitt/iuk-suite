@@ -3507,6 +3507,37 @@ describe("IDA-247 — zu viel an Bord", () => {
     ]);
   });
 
+  it("IDA-450: am Bund-KTW bleibt der Überschuss an Bord — keine Box, kein Hinweis an die Verwaltung", async () => {
+    await mount(
+      <CheckFlow
+        kontoZugang={false} {...VOLL}
+        entnahmebox={null}
+        lager={{ name: "Bund-Lager", ueberschussBleibtAnBord: true }}
+        fahrzeug={FZ}
+        soll={[POS({ soll: 2 })]}
+        geraete={[]}
+        flaschen={[]}
+        verfall={{}}
+        warn={WARN}
+        andereEinheitErreichbar
+        letzterCheckText={null}
+      />,
+    );
+    await zaehle(5);
+    await click(FACH_GEZAEHLT);
+
+    expect(query("[data-rolle='box-zuviel']").textContent).toContain("3 zu viel");
+    expect(query("[data-rolle='bleibt-an-bord']").textContent).toBe("Bleibt an Bord");
+    expect(exists("button[aria-label^='in die Box']")).toBe(false);
+    expect(exists("[data-rolle='box-hinweis']")).toBe(false);
+    await click(FACH_FERTIG);
+    await click(ABSCHLIESSEN);
+
+    expect(abschluss.mock.calls[0]![0].positionen).toEqual([
+      { sollPositionId: "sp-1", ist: 5, nachfuellMenge: 0, boxMenge: 0 },
+    ]);
+  });
+
   it("behält, was schon in der Box ist, wenn die Zählung sich ändert — gekappt am Überschuss", async () => {
     await flow([POS({ soll: 2 })], BOX);
     await zaehle(5);

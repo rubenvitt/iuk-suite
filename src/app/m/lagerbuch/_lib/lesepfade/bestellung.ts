@@ -25,7 +25,9 @@ import { eq } from "drizzle-orm";
 import { artikel } from "../../_db/schema";
 import { braucht, vorschlagsmenge } from "../domain/vorschlag";
 import { bestandJeArtikelImBereich, type Leser } from "./bestand";
-import { handlagerOrte } from "./orte";
+import { lagerOrte } from "./orte";
+import { lagerArtikelDaten, lagerArtikelVon } from "./lager";
+import { HANDLAGER_ID, type LagerId } from "../konstanten";
 
 export type BestellZeile = {
   id: string; name: string; einheit: string; fach: string;
@@ -44,8 +46,11 @@ export type BestellZeile = {
   wareOffenbarDa: boolean;
 };
 
-export function bestellvorschlag(db: Leser): BestellZeile[] {
-  const bestand = bestandJeArtikelImBereich(db, handlagerOrte(db));
+export function bestellvorschlag(db: Leser, lagerId: LagerId = HANDLAGER_ID): BestellZeile[] {
+  // IDA-450: je Lager — Bestand über seinen Bereich, Fach, Mindestmenge und „bestellt" aus
+  // `lagerArtikelDaten` (für den Handlager dieselben Spalten an `artikel` wie bisher).
+  const bestand = bestandJeArtikelImBereich(db, lagerOrte(db, lagerId));
+  const daten = lagerArtikelDaten(db, lagerId);
   return db
     .select()
     .from(artikel)
@@ -53,14 +58,15 @@ export function bestellvorschlag(db: Leser): BestellZeile[] {
     .all()
     .map((a) => {
       const b = bestand.get(a.id) ?? 0;
-      const unterMindest = braucht(b, a.mindestbestand);
+      const l = lagerArtikelVon(daten, a.id);
+      const unterMindest = braucht(b, l.mindestbestand);
       return {
-        id: a.id, name: a.name, einheit: a.einheit, fach: a.fach,
-        bestand: b, mindestbestand: a.mindestbestand,
-        vorschlag: vorschlagsmenge(b, a.mindestbestand),
-        bestellt: Boolean(a.bestelltAt),
-        bestelltSeit: a.bestelltAt ?? null,
-        wareOffenbarDa: Boolean(a.bestelltAt) && !unterMindest,
+        id: a.id, name: a.name, einheit: a.einheit, fach: l.fach,
+        bestand: b, mindestbestand: l.mindestbestand,
+        vorschlag: vorschlagsmenge(b, l.mindestbestand),
+        bestellt: Boolean(l.bestelltAt),
+        bestelltSeit: l.bestelltAt ?? null,
+        wareOffenbarDa: Boolean(l.bestelltAt) && !unterMindest,
       };
     })
     .filter((z) => braucht(z.bestand, z.mindestbestand) || z.wareOffenbarDa)

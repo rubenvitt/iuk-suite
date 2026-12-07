@@ -16,6 +16,7 @@ import {
 } from "@/core/tabelle";
 import { SPACE } from "@/core/theme/tokens";
 import { markiereBestellt } from "../../../_actions/bestellung";
+import type { LagerId } from "../../../_lib/konstanten";
 import { blatt } from "@/core/export";
 import { xlsxHerunterladen } from "@/core/export/client";
 import {
@@ -85,7 +86,14 @@ export function sucheTrifft(z: BestellAnzeigeZeile, begriff: string): boolean {
   return suche === "" || falte(`${z.name} ${z.fach}`).includes(suche);
 }
 
-export function BestellListe({ zeilen }: { zeilen: BestellAnzeigeZeile[] }) {
+export function BestellListe({
+  zeilen,
+  lagerId,
+}: {
+  zeilen: BestellAnzeigeZeile[];
+  /** IDA-450: das Lager dieser Liste; „bestellt" gilt je Lager. Ohne Angabe der Handlager. */
+  lagerId?: LagerId;
+}) {
   const [laeuft, start] = useTransition();
   const [fehler, setFehler] = useState<string | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
@@ -190,6 +198,7 @@ export function BestellListe({ zeilen }: { zeilen: BestellAnzeigeZeile[] }) {
         const ergebnis = await markiereBestellt({
           artikelIds: ziele.map((z) => z.id),
           bestellt,
+          ...(lagerId ? { lagerId } : {}),
         });
         if (!ergebnis.ok) {
           setFehler(ergebnis.fehler);

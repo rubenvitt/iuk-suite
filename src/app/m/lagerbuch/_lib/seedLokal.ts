@@ -11,6 +11,7 @@ import {
   faecher,
   fahrzeugTemplates,
   geraete,
+  lagerArtikel,
   lagerorte,
   o2Flaschen,
   o2Messungen,
@@ -22,7 +23,7 @@ import {
 } from "../_db/schema";
 import {
   CHARGE_OHNE_VERFALL, CHECK_ABGLEICH, CHECK_MESSUNG, CHECK_NACHFUELLUNG,
-  ENTNAHMEBOX_ID, ENTNAHMEBOX_KOMMENTAR, HANDLAGER_ID, PSEUDO_VERFALL,
+  BUNDLAGER_ID, ENTNAHMEBOX_ID, ENTNAHMEBOX_KOMMENTAR, HANDLAGER_ID, PSEUDO_VERFALL,
 } from "./konstanten";
 import { normalisiereSchrankName } from "./schrankName";
 import { AUSSONDERN_PRAEFIX, ENTNAHMEBOX_PRAEFIX } from "./vorgang";
@@ -32,7 +33,7 @@ import { fefoAbbuchungImBereich, type Quelle } from "./schreibpfade/abbuchung";
 import { korrekturAufLagerort } from "./schreibpfade/korrektur";
 import { umlagerungAusBereich, umlagerungVonOrt } from "./schreibpfade/umlagerung";
 import { bestandJeArtikelAnOrt } from "./lesepfade/bestand";
-import { handlagerOrte } from "./lesepfade/orte";
+import { handlagerOrte, lagerOrte } from "./lesepfade/orte";
 import { verfallFuerLagerort } from "./lesepfade/verfall";
 import { setzeVerfall, uebernimmVerfall } from "./schreibpfade/lagerortVerfall";
 import { syncFahrzeugTemplate } from "./schreibpfade/templateSync";
@@ -130,6 +131,8 @@ const QUELLE_OIDC: Quelle = { quelleTyp: "oidc", quelleId: SEED_SUB };
 const LAGER_KELLER = "lo-lager-keller";
 const RTW = "fz-rtw-1";
 const KTW = "fz-ktw-1";
+/** IDA-450: der KTW aus Bundesbeständen, versorgt aus dem Bund-Lager. */
+const KTW_BUND = "fz-ktw-bund";
 const MTW = "fz-mtw-1";
 /** DRK-309 — eine Tasche, damit die zweite Einheitenart lokal sichtbar ist. */
 const TASCHE_SAN = "ta-san-1";
@@ -1322,6 +1325,50 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
           artikelId: A.pflaster, chargeId: CH_PFLASTER_DRAUSSEN, menge,
           vonOrt: HANDLAGER_ID, nachLagerortId: nach, quelle: QUELLE_OIDC,
           kommentar: "Einheiten bestückt", referenz: REF_PFLASTER_DRAUSSEN,
+        });
+      }
+    });
+  }
+
+  /* 16d ── IDA-450: DAS BUND-LAGER. Ein KTW aus Bundesbeständen, der aus dem Bund-Lager
+   *        nachgefüllt wird, dazu Fach und Mindestmenge dreier Artikel im Bund-Lager und ein
+   *        Wareneingang dorthin. Die Mullbinden liegen absichtlich unter der Mindestmenge, damit
+   *        die Bestellung im Bund-Lager etwas vorschlägt. Die Wurzel legt die Migration an. */
+  if (!ortDa.has(KTW_BUND)) {
+    db.insert(lagerorte).values({
+      id: KTW_BUND, name: "KTW Bund", typ: "fahrzeug", kennung: "HN-DRK-1202", aktiv: true,
+      templateId: TPL_KTW, einheitenart: "fahrzeug", fachplanId: FP_KTW, versorgungslagerId: BUNDLAGER_ID,
+    }).run();
+    syncFahrzeugTemplate(db, KTW_BUND);
+  }
+  const laDa = vorhandeneIds(db.select({ id: lagerArtikel.id }).from(lagerArtikel).all());
+  for (const z of [
+    { id: "la-bund-kompresse", artikelId: A.kompresse, fach: "B-01", mindestbestand: 20 },
+    { id: "la-bund-mullbinde", artikelId: A.mullbinde, fach: "B-02", mindestbestand: 30 },
+    { id: "la-bund-handschuh", artikelId: A.handschuh, fach: "B-03", mindestbestand: 10 },
+  ].filter((z) => !laDa.has(z.id))) {
+    db.insert(lagerArtikel).values({ ...z, lagerId: BUNDLAGER_ID, bestelltAt: null }).run();
+  }
+  const buBundDa = vorhandeneIds(db.select({ id: buchungen.id }).from(buchungen).all());
+  for (const z of [
+    { id: "bu-zg-bund-kompresse", chargeId: "ch-kompresse-gut", artikelId: A.kompresse, menge: 40 },
+    { id: "bu-zg-bund-mullbinde", chargeId: "ch-mullbinde-gut", artikelId: A.mullbinde, menge: 12 },
+    { id: "bu-zg-bund-handschuh", chargeId: "ch-handschuh-gut", artikelId: A.handschuh, menge: 25 },
+  ].filter((z) => !buBundDa.has(z.id))) {
+    db.insert(buchungen).values({
+      id: z.id, ts: vor(jetzt, 8), typ: "zugang", artikelId: z.artikelId, chargeId: z.chargeId,
+      lagerortId: BUNDLAGER_ID, menge: z.menge, quelleTyp: "oidc", quelleId: SEED_SUB,
+      referenz: null, kommentar: "Wareneingang Bund-Lager (Demodaten)",
+    }).run();
+  }
+  // Bestückt aus dem Bund-Lager — derselbe Weg, den der Check beim Nachfüllen geht.
+  const REF_KTW_BUND = "seed:bestueckung-ktw-bund";
+  if (!journalGebucht(db, REF_KTW_BUND)) {
+    db.transaction((tx) => {
+      for (const [artikelId, menge] of [[A.kompresse, 6], [A.mullbinde, 8], [A.handschuh, 3]] as const) {
+        umlagerungAusBereich(tx, {
+          artikelId, menge, vonBereich: lagerOrte(tx, BUNDLAGER_ID), nachLagerortId: KTW_BUND,
+          quelle: QUELLE_OIDC, kommentar: "Erstbestückung KTW Bund", referenz: REF_KTW_BUND,
         });
       }
     });

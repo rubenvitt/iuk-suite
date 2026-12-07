@@ -8,7 +8,7 @@ import { chargeText } from "../_lib/format";
 import { artikelDetail } from "../_lib/lesepfade/artikel";
 import { verteilungJeCharge, type OrtVerteilungEintrag } from "../_lib/lesepfade/bestand";
 import { ortZeile } from "../_lib/konstanten";
-import { handlagerOrte, ortStamm, zugangsZiele } from "../_lib/lesepfade/orte";
+import { handlagerOrte, ortStamm, wareneingangsZiele, zugangsZiele } from "../_lib/lesepfade/orte";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 
 /** Typ-Exporte verschwinden beim Kompilieren und sind keine Server Actions. */
@@ -74,6 +74,12 @@ export type ArtikelDetailResult = {
    * greifen.
    */
   zielOrte: { id: string; name: string; zugangshinweis: string | null }[];
+  /**
+   * IDA-450 — die Ziele des WARENEINGANGS: `zielOrte` plus Bund-Lager und seine aktiven Schränke
+   * (`wareneingangsZiele`). Nur das Zugangsformular liest sie; die Umlagerung bleibt in
+   * `zielOrte`, sonst wanderte Material ohne Begründung zwischen den Lagern.
+   */
+  zugangsZielOrte?: { id: string; name: string; zugangshinweis: string | null }[];
   /**
    * DRK-338 — DIE ORTE DES HANDLAGER-BEREICHS (Wurzel plus Schraenke), als
    * KENNUNGEN. Sie beantworten die eine Frage, die der Drawer sonst nicht
@@ -182,6 +188,7 @@ export async function getDetail(
       // Schreibweisen haetten den beiden Flaechen verschiedene Orte gezeigt,
       // sobald eine von beiden `nurAktive` vergisst.
       zielOrte: zugangsZiele(db),
+      zugangsZielOrte: wareneingangsZiele(db),
       // DRK-354 — HIER ENDET DER BEREICH als Typ: die Liste geht als Prop in
       // eine Client-Insel, und die stellt nur die Frage „liegt dieser Ort im
       // Handlager?" (`new Set(...)`). Ein `Lagerbereich` ueberquert die

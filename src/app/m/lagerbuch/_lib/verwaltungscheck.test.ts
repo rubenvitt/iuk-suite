@@ -45,6 +45,7 @@ function daten(extra: Partial<VerwaltungscheckDaten> = {}): VerwaltungscheckDate
     flaschenWoanders: [],
     ruecklaufZiele: [{ id: "sch-1", name: "Schrank 1" }],
     entnahmeboxAktiv: true,
+    versorgungslagerName: "Handlager",
     lagerorte: [],
     schwellen: { rotTage: 28, gelbTage: 90 },
     ...extra,
