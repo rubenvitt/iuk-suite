@@ -175,7 +175,7 @@
 .streifen { height: 5px; background: var(--lb-rot); flex: none }
 .kopf {
   flex: none; display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; padding: 11px 14px 9px;
+  gap: 8px; padding: 4px 14px;
   background: var(--lb-karte); border-bottom: 1px solid var(--lb-linie);
 }
 /*
@@ -193,6 +193,23 @@
 .etikett { font-size: 12px; color: var(--lb-stahl); margin-top: 1px }
 .restzeit { font-size: 12px; color: var(--lb-stahl) }
 .restzeitWarnt { color: var(--lb-ampel-gelb-text); font-weight: 600 }
+/*
+ * IDA-446 — DER KOPF HAT ZWEI SCHMALE ZEILEN, auch am Telefon (Entscheidung 05.12.2026, abweichend
+ * von der Empfehlung „nur auf dem Tablet"). Darunter Sitzungskennung und Restzeit in EINER Zeile;
+ * die Kennung gibt mit Auslassung nach, die Restzeit nie. Die Warnung („Dein Zugang läuft um …
+ * ab") ist ein Satz und bekommt ihre eigene Zeile — ohne `:has()` bleibt sie in der Zeile und
+ * drückt die Kennung zusammen, lesbar bleibt sie beides Mal.
+ *
+ * Gemessen (Chromium, 390×844, Kärtchen-Sitzung): Kopf 94 → 65 px. Die Höhe trägt jetzt der
+ * Ausstieg mit seinen 56 px (DRK-378), nicht mehr der Text; das Polster ist deshalb auf 4 px
+ * geschrumpft. Weiter schmal wird der Kopf beim Scrollen (IDA-377, `KopfVerdichter`).
+ */
+.kopfZeile { display: flex; align-items: baseline; column-gap: 5px; min-width: 0; margin-top: 1px }
+.kopfZeile:has(.restzeitWarnt) { flex-wrap: wrap }
+.kopfZeile > .etikett { margin-top: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.kopfZeile > .restzeit { flex: none; white-space: nowrap }
+.kopfZeile > .etikett + .restzeit:not(.restzeitWarnt)::before { content: "· " }
+.kopfZeile > .restzeit.restzeitWarnt { flex: 1 1 100%; white-space: normal }
 /*
  * DER AUSSTIEG — 56px, NICHT 44 (DRK-378).
  *
@@ -972,6 +989,53 @@
 .zaehlStandSpur > div { height: 100%; background: var(--lb-ampel-ok-text) }
 .zaehlStandNotiz { margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--lb-stahl) }
 .zaehlStand .knopf { flex: none; padding-inline: 14px }
+/*
+ * IDA-446 — DIE BÜHNE DES ZÄHLSCHRITTS: Fachleiste, Fächer, Zählstand (`CheckFlow.tsx`).
+ *
+ * Unter 768 px ändert sich nichts: die Fachleiste ist unsichtbar, ihr Kasten (`display: contents`)
+ * gibt den Zählstand an die Bühne ab, und `order` stellt ihn hinter die Fächer, wo er wie bisher
+ * unten klebt. ⚠️ `position: sticky` braucht dafür die BÜHNE als Containing Block: in einem Kasten,
+ * der nur ihn hielte, könnte er nirgendwohin kleben. Darum steht er im DOM in der Fachleiste und
+ * nicht in einer zweiten Fassung — ein Knopf „Weiterzählen", nicht zwei.
+ */
+.zaehlBuehne { display: flex; flex-direction: column }
+.zaehlSpalte { min-width: 0 }
+.fachleiste { display: contents }
+.fachleiste > .zaehlStand { order: 1 }
+.fachleisteNav { display: none }
+/* Die Gestalt der Fachleiste steht in der Basis (sichtbar wird sie erst ab 768 px, Dateiende). */
+.fachleisteTitel {
+  font-family: var(--lb-display); font-weight: 600; font-size: 14px; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--lb-stahl); padding: 0 2px 8px;
+}
+.fachleisteListe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px }
+/*
+ * Ein Fach der Leiste: ein Knopf, 56 px hoch (Handschuhe, DRK-378). Name und Lage links, der Stand
+ * rechts — derselbe Text wie im Fachkopf („2 von 4", „fertig", „später holen"), die Farbe der
+ * linken Kante ist nur die letzte Schicht. Das offene Fach trägt eine Kante in Tinte und den
+ * Schleier der gewählten Zeile (IDA-431), kein Rot (Falle 3).
+ */
+.fachleisteFach {
+  width: 100%; min-height: 56px; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px; align-items: center; padding: 6px 10px; text-align: left; cursor: pointer;
+  font: inherit; color: var(--lb-tinte); background: var(--lb-karte);
+  border: 1px solid var(--lb-linie); border-left: 5px solid var(--lb-tinte); border-radius: 0 10px 10px 0;
+}
+.fachleisteName {
+  grid-column: 1; font-family: var(--lb-display); font-weight: 700; font-size: 15px; line-height: 1.2;
+  letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere;
+}
+.fachleisteLage { grid-column: 1; font-size: 12px; line-height: 1.3; color: var(--lb-stahl) }
+.fachleisteStand {
+  grid-column: 2; grid-row: 1 / span 2; font-size: 13px; font-weight: 600; color: var(--lb-stahl);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.fachleisteFach[data-stand="fertig"] { border-left-color: var(--lb-ampel-ok-text); color: var(--lb-stahl) }
+.fachleisteFach[data-stand="spaeter"] { border-left-color: var(--lb-ampel-gelb-text); color: var(--lb-stahl) }
+.fachleisteFach[aria-current="true"] {
+  border-color: var(--lb-tinte); color: var(--lb-tinte);
+  background: color-mix(in srgb, var(--lb-tinte) 6%, var(--lb-karte));
+}
 .nfZeile { display: flex; align-items: center; gap: 11px; padding: 12px 14px; border-top: 1px solid var(--lb-linie) }
 .nfZeile:first-child { border-top: none }
 .nfGeholt { text-align: center; flex: none }
@@ -1454,6 +1518,70 @@
    * statt heller, aber ebenso sichtbar).
    */
   .stepTaste:hover { background: var(--lb-papier) }
+
+  /*
+   * IDA-446 — DER ZÄHLSCHRITT AUF DEM TABLET. Die Fächer stehen UNTEREINANDER statt im Raster
+   * (Entscheidung 05.12.2026): als Klappliste ist immer nur eins offen, und im Raster stand es in
+   * einer Spalte von dreien — gemessen bei 1180×820 eine 370 px schmale Karte neben zwei leeren
+   * Fachköpfen. Links steht die Fachleiste mit allen Fächern im Laufweg.
+   *
+   * ⚠️ FLEX, NICHT GRID. Ein Grid-Element hat seinen Rasterbereich als Containing Block, und
+   * `position: sticky` klebt nur darin: ein Zählstand in einer eigenen Rasterzeile könnte nicht
+   * mehr am unteren Rand mitlaufen. Ein Flex-Element klebt im ganzen Container. Der Zählstand
+   * bricht mit seiner 100 %-Basis in eine zweite Flexzeile, über die volle Breite.
+   *
+   * Die Bühne trägt den Abstand zur Karte darüber, damit Fachleiste und erster Fachkopf auf
+   * derselben Höhe beginnen und beide an derselben Kante kleben.
+   */
+  .zaehlBuehne { flex-direction: row; flex-wrap: wrap; align-items: flex-start; column-gap: 18px; margin-top: 20px }
+  .zaehlSpalte { flex: 1 1 0%; order: 1 }
+  .zaehlSpalte .fachraster { grid-template-columns: minmax(0, 1fr) }
+  .zaehlSpalte > .fachraster > :first-child > .fachKopf { margin-top: 0 }
+  .fachleisteNav { display: block; flex: 0 0 192px; position: sticky; top: 0; z-index: 1 }
+  .fachleiste > .zaehlStand { order: 2; flex: 1 0 100% }
+
+  /*
+   * DIE ZÄHLZEILE IST EINZEILIG (Entscheidung 05.12.2026): Kreis, Name, Verfallsknopf und Stepper
+   * nebeneinander statt Name oben und Bedienband darunter. Das Band gibt seine 100 %-Basis ab; reicht
+   * die Breite nicht (sehr langer Artikelname), bricht es wie am Telefon unter den Namen, statt den
+   * Stepper zu quetschen. Der Grund der Stichprobe (Kurzcheck) und alles Weitere — Rückfrage,
+   * Verfallsfeld, aufgedeckte Bilanz — stehen darunter (`order`), damit die Zählung EINE Zeile ist.
+   */
+  .zeile.zaehlZeile > .zeileHaupt { flex: 1 1 140px }
+  .zeile.zaehlZeile > .zaehlBand, .wahlReihe.bzBand { flex: 0 1 auto; margin-left: auto }
+  .zeile.zaehlZeile > .pruefKreis, .zeile.zaehlZeile > .zeileHaupt { align-self: center }
+  .zeile.zaehlZeile:has(> .zaehlBand) > * { order: 2 }
+  .zeile.zaehlZeile:has(> .zaehlBand) > .pruefKreis,
+  .zeile.zaehlZeile:has(> .zaehlBand) > .zeileHaupt,
+  .zeile.zaehlZeile:has(> .zaehlBand) > .zaehlBand { order: 0 }
+  /* Unter dem Namen, nicht unter dem Kreis: 30 px Kreis + 11 px Abstand der Zeile. */
+  .zeile.zaehlZeile:has(> .zaehlBand) > .grundZeile { order: 1; padding-left: 41px }
+
+  /*
+   * QUER GEHALTEN — meist so (Entscheidung 05.12.2026). Der Zählstand mit „Weiterzählen" wandert in
+   * die Fachleiste; unten steht dann keine Leiste mehr, und die knappe Höhe gehört den Zeilen.
+   * Hochkant bleibt er die Leiste unten. `orientation` ist kein zweiter Breiten-Breakpoint: die
+   * Breite schaltet weiter nur bei 768 px, hier entscheidet das Seitenverhältnis.
+   *
+   * Die Leiste ist dann ein eigener Kasten, der als Ganzes klebt und höchstens so hoch ist wie der
+   * Scrollkasten (`100cqh` gegen `.inhalt`, Inhaltskante); eine lange Fachliste scrollt in sich.
+   * Der Zählstand steht OBEN in der Leiste (`order: -1`): unten lag er bei 1180×820 vor dem ersten
+   * Scrollen 120 px unter der Kante, weil Schrittleiste und Anleitung die Bühne nach unten schieben. Ohne Containerabfrage fällt `cqh` auf die Fensterhöhe
+   * zurück — die Leiste ist dann etwas zu hoch, aber nicht kaputt.
+   */
+  @media (orientation: landscape) {
+    .inhalt:has(.zaehlBuehne) { container-type: size }
+    .zaehlBuehne { flex-wrap: nowrap }
+    .fachleiste {
+      display: flex; flex-direction: column; gap: 12px; flex: 0 0 248px;
+      position: sticky; top: 0; z-index: 1; max-height: 100cqh;
+    }
+    .fachleisteNav { position: static; flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-right: 2px }
+    .fachleiste > .zaehlStand {
+      order: -1; flex: none; position: static; margin-top: 0; box-shadow: none;
+      flex-direction: column; align-items: stretch; padding: 12px;
+    }
+  }
 }
 
 /*
