@@ -31,7 +31,7 @@
  *
  * ── WELCHES PRAEFIX EINEN EIGENEN VORGANGSTEXT BEKOMMT ────────────────────
  *
- * Neun Praefixe stehen in den Daten. Die Probe ist NICHT „gibt es ein
+ * Zehn Praefixe stehen in den Daten. Die Probe ist NICHT „gibt es ein
  * Praefix?", sondern: *steht auf dem Schirm schon, was passiert ist?*
  *
  * | Praefix            | Typ                | eigener Text? | warum |
@@ -45,6 +45,7 @@
  * | `einraeumen:`      | umlagerung         | nein          | DRK-381, der Weg ZURUECK: aus der Kiste in einen Schrank des Handlagers. Dieselbe Antwort und derselbe Grund wie die vier Zeilen darueber — „Umlagerung" ist bereits wahr und vollstaendig, und wohin steht in der Spalte „Ort". Auch hier ist der Kommentar festgenagelt (`ENTNAHMEBOX_EINRAEUMEN_KOMMENTAR`, `konstanten.ts`). |
  * | `ruecklauf:`       | umlagerung         | nein          | DRK-366, vom Fahrzeug oder aus der Tasche direkt in einen Schrank des Handlagers. Dieselbe Antwort wie bei `entnahme-ziel:`, nur in der Gegenrichtung: „Umlagerung" ist wahr, die beiden Orte stehen in der Spalte „Ort", und der Kommentar ist festgenagelt (`RUECKLAUF_KOMMENTAR`, `konstanten.ts`). Dass die Handlager-Summe dabei steigt, unterscheidet ihn vom Umraeumen, aber nicht von `entnahme-ziel:` — und das traegt auch kein eigenes Etikett. |
  * | `aufladen:`        | umlagerung         | nein          | DRK-485, von einem beliebigen Ort (Schrank, andere Einheit, Entnahmebox) auf eine Einheit, ausgeloest auf ihrem Blatt. Dieselbe Antwort wie bei `entnahme-ziel:`: „Umlagerung" ist wahr, die beiden Orte stehen in der Spalte „Ort", und der Kommentar ist festgenagelt (`AUFLADEN_KOMMENTAR`, `konstanten.ts`). Das Praefix nennt das ZIEL — die Einheit, deren Blatt den Vorgang ausloest. |
+ * | `umstellung:`      | korrektur          | nein          | IDA-445, die Umstellung eines Artikels von Packung auf Stück: je Charge und Ort der Bestand mal Faktor. Der Kommentar ist im Quelltext festgenagelt („Umstellung auf Stk. (1 Dose = 50 Stk.)", `umstellungsKommentar` in `packung.ts`) und steht damit wie bei `check:` bereits in der Spalte. Das Praefix nennt den ARTIKEL; alle Zeilen einer Umstellung teilen den Wert. |
  *
  * ⚠️ `entnahmebox:` NENNT ALS ERSTES DIESER PRAEFIXE DIE QUELLE, NICHT DAS ZIEL,
  * und das ist kein Versehen: das Ziel ist hier eine KONSTANTE (es gibt genau
@@ -181,6 +182,17 @@ export const AUFLADEN_PRAEFIX = "aufladen:";
  * ⚠️ NICHT IN `VORGANG_ARTEN` (Tabelle oben): die Buchung IST eine Umlagerung.
  */
 export const LAGERWECHSEL_PRAEFIX = "lagerwechsel:";
+
+/**
+ * IDA-445 — DIE UMSTELLUNG EINES ARTIKELS VON PACKUNG AUF STÜCK, als `umstellung:<artikelId>`. Je
+ * Charge und Ort eine Korrektur um Bestand × (Faktor − 1) (`_actions/packung.ts`).
+ *
+ * ⚠️ NICHT IN `VORGANG_ARTEN` (Tabelle oben): der feste Kommentar sagt, was passiert ist. Nicht
+ * gegenbuchbar (`zeileGegenbuchbar`): eine einzelne Zeile zurückzunehmen ließe den Artikel halb in
+ * Stück, halb in Packungen stehen. Und KEIN Verbrauch in der Statistik — die Zeile ändert die
+ * Zählweise, nicht die Menge.
+ */
+export const UMSTELLUNG_PRAEFIX = "umstellung:";
 
 /**
  * IDA-378 — DIE GEGENBUCHUNG. Ihre Zeilen heissen `storno:<originalId>` und

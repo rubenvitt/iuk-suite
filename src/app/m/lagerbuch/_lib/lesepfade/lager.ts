@@ -24,7 +24,7 @@ export type LagerArtikelDaten = { fach: string; mindestbestand: number; bestellt
 
 const OHNE_DATEN: LagerArtikelDaten = { fach: "", mindestbestand: 0, bestelltAt: null };
 
-/** Die Rückfallnamen, wenn die Zeile fehlt (eine Datenbank vor 0034 hat kein Bund-Lager). */
+/** Die Rückfallnamen, wenn die Zeile fehlt (eine Datenbank vor 0035 hat kein Bund-Lager). */
 function rueckfallName(id: LagerId): string {
   return id === HANDLAGER_ID ? HANDLAGER_NAME : BUNDLAGER_NAME;
 }

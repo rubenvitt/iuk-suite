@@ -588,7 +588,8 @@ describe("_actions/ — jede exportierte Action ist bewacht", () => {
  * IDA-429 (`plomben.ts`: `pruefePlombeLoeschbar`, `plombeLoeschen`, admin): 80 = 77 + 3, 77 = 72 + 5, in 30 Dateien.
  * IDA-441 (`fachplaene.ts`: Pläne, Fächer und Zuweisung, sechs, admin): 86 = 83 + 3, 83 = 78 + 5, in 31 Dateien.
  * IDA-447 (`check.ts`: `checkGeraetZuCode`, der Gerätescan im Check, Helfer-Riegel): 87 = 84 + 3, 84 = 78 + 6, in 31 Dateien.
- * IDA-450 (`lager.ts`: Versorgungslager, Fach/Mindestmenge, Umbuchen, drei, admin): 90 = 87 + 3, 87 = 81 + 6, in 32 Dateien.
+ * IDA-445 (`packung.ts`: `stelleAufStueckUm`, admin): 88 = 85 + 3, 85 = 79 + 6, in 32 Dateien.
+ * IDA-450 (`lager.ts`: Versorgungslager, Fach/Mindestmenge, Umbuchen, drei, admin): 91 = 88 + 3, 88 = 82 + 6, in 33 Dateien.
  *
  * ⚠️ Teil 5 §6 nennt „14 Dateien mit 32 Actions" und Teil 4 E10 „4 Dateien mit
  * 5 Exporten" — BEIDE RECHNEN FALSCH, und eine Zahl, die auf einem der beiden
@@ -648,6 +649,7 @@ describe("Zaehlung (§2.1 a)", () => {
     "lagerorte.ts": 3,   // DRK-297, nach Teil 6 dazugekommen
     "lagerortVerfall.ts": 1,
     "maengel.ts": 2,   // IDA-298, Mängel erledigen und wieder öffnen
+    "packung.ts": 1,   // IDA-445, Artikel von Packung auf Stück umstellen
     // DRK-406: das Zuruecksetzen eines Ortscodes — die EINZIGE Action, die
     // seither noch einen Zugangs-Code in die Welt bringt.
     "ortCodes.ts": 2,
@@ -676,7 +678,7 @@ describe("Zaehlung (§2.1 a)", () => {
     // auch die Testdateien. Gezaehlt werden die ACTION-Dateien; `guards.test.ts`
     // wird separat nachgewiesen, weil `actionDateien()` sie ausfiltert.
     const dateien = actionDateien();
-    expect(Object.keys(SOLL), "Die Sollliste selbst nennt 32 Dateien.").toHaveLength(32);
+    expect(Object.keys(SOLL), "Die Sollliste selbst nennt 33 Dateien.").toHaveLength(33);
     expect(dateien, "32 Action-Dateien, namentlich").toEqual(Object.keys(SOLL).sort());
     expect(existsSync(join(ORDNER, SELBST)), `${SELBST} liegt daneben.`).toBe(true);
   });
@@ -698,10 +700,10 @@ describe("Zaehlung (§2.1 a)", () => {
    * Die dritte Zusicherung nennt die Dubletten NAMENTLICH: „47 gegen 44" allein
    * waere auch dann gruen, wenn es drei ganz andere Dubletten gaebe.
    */
-  it("zaehlt 90 Deklarationen, obwohl es nur 87 verschiedene Namen gibt", () => {
+  it("zaehlt 91 Deklarationen, obwohl es nur 88 verschiedene Namen gibt", () => {
     const namen = exportierteActions().map((f) => f.name);
-    expect(namen, "90 Deklarationen").toHaveLength(90);
-    expect(new Set(namen).size, "87 verschiedene Namen").toBe(87);
+    expect(namen, "91 Deklarationen").toHaveLength(91);
+    expect(new Set(namen).size, "88 verschiedene Namen").toBe(88);
 
     const doppelt = [...new Set(namen)]
       .filter((n) => namen.filter((x) => x === n).length > 1)
@@ -713,7 +715,7 @@ describe("Zaehlung (§2.1 a)", () => {
     ]);
   });
 
-  it("bewacht 87 und listet genau 3 Ausnahmen", () => {
+  it("bewacht 88 und listet genau 3 Ausnahmen", () => {
     const funde = exportierteActions();
     const ausnahmen = funde.filter((f) => AUSNAHMEN.has(f.name));
     // Das ist NICHT dieselbe Aussage wie „die Ausnahmeliste hat GENAU DREI
@@ -722,7 +724,7 @@ describe("Zaehlung (§2.1 a)", () => {
     // Namen einer echten Action faerbt beide rot; ein Eintrag mit einem Namen,
     // den es nicht gibt, nur den oberen.
     expect(ausnahmen.map((f) => `${f.datei}#${f.name}`), "genau 3 Ausnahmen").toHaveLength(3);
-    expect(funde.length - ausnahmen.length, "87 bewacht").toBe(87);
+    expect(funde.length - ausnahmen.length, "88 bewacht").toBe(88);
   });
 
   it("nennt die drei Ausnahmen namentlich und in ihren Dateien", () => {
@@ -789,7 +791,7 @@ describe("Zaehlung (§2.1 a)", () => {
    * Zeichenkettenliteral mit dem Riegelnamen als Beleg (Stripper-Regel, positive
    * Zusicherung).
    */
-  it("verteilt die 87 Riegel auf 81 requireLagerbuchAdmin und 6 requireHelferSchreibend", () => {
+  it("verteilt die 88 Riegel auf 82 requireLagerbuchAdmin und 6 requireHelferSchreibend", () => {
     const bewacht = exportierteActions().filter((f) => !AUSNAHMEN.has(f.name));
     const bereinigt = (f: Fund) => ohneKommentareUndZeichenketten(f.erste);
 
@@ -823,6 +825,6 @@ describe("Zaehlung (§2.1 a)", () => {
       // macht den Rueckweg fuer jedes Kaertchen auf.
       "entnahmebox.ts#bucheInEntnahmebox",
     ]);
-    expect(admin, "alle uebrigen tragen requireLagerbuchAdmin").toHaveLength(81);
+    expect(admin, "alle uebrigen tragen requireLagerbuchAdmin").toHaveLength(82);
   });
 });

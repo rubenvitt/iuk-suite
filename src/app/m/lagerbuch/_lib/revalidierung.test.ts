@@ -224,6 +224,7 @@ describe("_actions/ — jeder Bestandsschreiber benutzt die eine Liste", () => {
       "entnahmebox.ts",
       "inventur.ts",
       "lager.ts",
+      "packung.ts",
       "ruecklauf.ts",
       "verwaltungscheck.ts",
     ]);

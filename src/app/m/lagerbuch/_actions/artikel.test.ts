@@ -492,3 +492,52 @@ describe("sammelAendereArtikel (DRK-293)", () => {
     expect(artikelMitId("a")?.fach).toBe("A-01");
   });
 });
+
+describe("IDA-445 — die Packung am Artikel", () => {
+  it("legt einen Artikel mit Packung an", async () => {
+    const erg = await createArtikel({
+      name: "BZ-Teststreifen", einheit: "Stk.", fach: "D1", mindestbestand: 0,
+      packungEinheit: " Dose ", packungMenge: 50,
+    }, t.db);
+    expect(erg.ok).toBe(true);
+    const id = erg.ok ? erg.wert.id : "";
+    expect(artikelMitId(id)).toMatchObject({ packungEinheit: "Dose", packungMenge: 50 });
+  });
+
+  it("legt ohne Packung mit `null` an", async () => {
+    const erg = await createArtikel({
+      name: "Mullbinde", einheit: "Stk.", fach: "A1", mindestbestand: 0, packungEinheit: "", packungMenge: null,
+    }, t.db);
+    const id = erg.ok ? erg.wert.id : "";
+    expect(artikelMitId(id)).toMatchObject({ packungEinheit: null, packungMenge: null });
+  });
+
+  it.each([
+    [{ packungEinheit: "Dose" }, "packungMenge"],
+    [{ packungMenge: 50 }, "packungEinheit"],
+    [{ packungEinheit: "Dose", packungMenge: 1 }, "packungMenge"],
+    [{ packungEinheit: "Dose", packungMenge: 1001 }, "packungMenge"],
+    [{ packungEinheit: "stk", packungMenge: 10 }, "packungEinheit"],
+  ])("weist eine halbe oder unpassende Packung %o am Feld ab", async (packung, feld) => {
+    const erg = await createArtikel({ name: "X", einheit: "Stk.", fach: "A1", mindestbestand: 0, ...packung }, t.db);
+    expect(erg).toMatchObject({ ok: false, feldFehler: { [feld]: expect.any(String) } });
+    expect(t.db.select().from(artikel).all()).toHaveLength(0);
+  });
+
+  it("setzt, ändert und entfernt die Packung beim Bearbeiten, ohne etwas umzurechnen", async () => {
+    artikelAnlegen({ einheit: "Stk." });
+    expect(await updateArtikel("art-1", { packungEinheit: "Box", packungMenge: 100 }, t.db)).toEqual({ ok: true });
+    expect(artikelMitId("art-1")).toMatchObject({ einheit: "Stk.", mindestbestand: 7, packungEinheit: "Box", packungMenge: 100 });
+    expect(await updateArtikel("art-1", { packungMenge: 50 }, t.db)).toEqual({ ok: true });
+    expect(artikelMitId("art-1")).toMatchObject({ packungEinheit: "Box", packungMenge: 50 });
+    expect(await updateArtikel("art-1", { packungEinheit: null, packungMenge: null }, t.db)).toEqual({ ok: true });
+    expect(artikelMitId("art-1")).toMatchObject({ packungEinheit: null, packungMenge: null });
+  });
+
+  it("lässt die Einheit nicht zum Namen der Packung werden", async () => {
+    artikelAnlegen({ einheit: "Stk.", packungEinheit: "Dose", packungMenge: 50 });
+    const erg = await updateArtikel("art-1", { einheit: "Dose" }, t.db);
+    expect(erg).toMatchObject({ ok: false, feldFehler: { packungEinheit: expect.any(String) } });
+    expect(artikelMitId("art-1")?.einheit).toBe("Stk.");
+  });
+});

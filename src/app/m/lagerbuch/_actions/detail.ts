@@ -59,6 +59,9 @@ export type ArtikelDetailResult = {
     aktiv: boolean;
     bestand: number;
     kategorie: string | null;
+    /** IDA-445 — „Dose" zu 50; beide `null` = keine Packung. */
+    packungEinheit: string | null;
+    packungMenge: number | null;
   };
   chargen: ArtikelDetailCharge[];
   historie: ArtikelDetailBuchung[];
@@ -154,6 +157,8 @@ export async function getDetail(
         aktiv: detail.artikel.aktiv,
         bestand: detail.bestand,
         kategorie: detail.artikel.kategorie,
+        packungEinheit: detail.artikel.packungEinheit,
+        packungMenge: detail.artikel.packungMenge,
       },
       chargen: chargenErgebnis,
       historie: detail.buchungen.map((buchung) => ({

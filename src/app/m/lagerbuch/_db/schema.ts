@@ -114,7 +114,7 @@ export const lagerorte = sqliteTable(
     fachplanId: text("fachplan_id").references((): AnySQLiteColumn => fachplaene.id),
     /**
      * IDA-450 — AUS WELCHEM LAGER DIESE EINHEIT NACHGEFÜLLT WIRD. `null` heißt Handlager, das
-     * Verhalten vor 0034. Gesetzt ist es heute nur das Bund-Lager (`BUNDLAGER_ID`); gelesen wird es
+     * Verhalten vor 0035. Gesetzt ist es heute nur das Bund-Lager (`BUNDLAGER_ID`); gelesen wird es
      * allein über `versorgungslager` (`_lib/lesepfade/lager.ts`), das jeden anderen Wert auf den
      * Handlager zurückführt. Nur bei `typ = "fahrzeug"` (Fahrzeug oder Tasche).
      */
@@ -230,6 +230,13 @@ export const artikel = sqliteTable("artikel", {
   // Kategorienfilter ausblendbar. Nicht mit `fach` verwechseln: das ist der
   // Lagerplatz im Handlager.
   kategorie: text("kategorie"),
+  /**
+   * IDA-445 — DIE PACKUNG, in der der Artikel kommt: „Dose" zu `packungMenge` × `einheit`. Beide
+   * `null` oder beide gesetzt, `packungMenge` ≥ 2 (`_lib/packung.ts`). Gebucht und gezählt wird
+   * weiter in `einheit`; die Packung ist nur die Rechenhilfe „+1 Dose" beim Zählen.
+   */
+  packungEinheit: text("packung_einheit"),
+  packungMenge: integer("packung_menge"),
 });
 
 /**

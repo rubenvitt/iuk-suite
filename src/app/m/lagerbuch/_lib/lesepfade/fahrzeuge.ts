@@ -27,6 +27,7 @@ import { laufwegPositionsFolge, positionsFolge } from "../positionen";
 import { lagenFuerEinheit } from "./fachplaene";
 import type { Einheitenart } from "../konstanten";
 import { sollMaxNorm } from "../domain/sollBereich";
+import { packungVon, type Packung } from "../packung";
 import { bestandJeArtikelUndLagerort, type Leser } from "./bestand";
 import { lagerOrte } from "./orte";
 import { lagerArtikelDaten, lagerArtikelVon, versorgungslager } from "./lager";
@@ -221,6 +222,8 @@ export type SollZeile = {
    * älter als das Bund-Lager und bleibt, weil Check, Checkliste und Vorlagen ihn lesen.
    */
   einheit: string; handlagerFach: string; soll: number;
+  /** IDA-445 — die Packung des Artikels („+1 Dose" beim Zählen), `null` = keine. */
+  packung: Packung | null;
   /** recorded Bestand AUF dem Fahrzeug — Ausgangspunkt des Abgleichs. */
   fahrzeugBestand: number;
   /** IDA-450: im Versorgungslager der Einheit verfuegbar zum Nachfuellen (Name wie `handlagerFach`). */
@@ -277,6 +280,7 @@ export function sollFuerFahrzeug(db: Leser, fahrzeugId: string): SollZeile[] {
         // Tolerant gegen Waisen: `ergebnis`-JSONs und Importe koennen auf
         // geloeschte Zeilen zeigen, und eine Seite darf daran nicht abstuerzen.
         artikelName: a?.name ?? "–", einheit: a?.einheit ?? "",
+        packung: a ? packungVon(a) : null,
         handlagerFach: lagerArtikelVon(lagerDaten, p.artikelId).fach, soll: p.soll,
         fahrzeugBestand: imFahrzeug?.get(p.artikelId) ?? 0,
         handlagerBestand: lagerBestandJeArtikel.get(p.artikelId) ?? 0,

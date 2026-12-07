@@ -8,6 +8,7 @@ import { getDb, type DB } from "../_db/client";
 import { artikel, newId } from "../_db/schema";
 import { type ActionErgebnis, zodFehler } from "../_lib/actionErgebnis";
 import { KATEGORIE_MAX_LAENGE, kategorieNormalisieren } from "../_lib/kategorie";
+import { pruefePackung } from "../_lib/packung";
 import {
   idBloecke,
   SAMMEL_MAX_ARTIKEL,
@@ -32,6 +33,17 @@ const KategorieFeld = z
     `Kategorie darf höchstens ${KATEGORIE_MAX_LAENGE} Zeichen haben`,
   );
 
+/**
+ * IDA-445 — DIE PACKUNG („Dose" zu 50). `undefined` heißt „nicht gesendet", `null` oder leer heißt
+ * „keine Packung". Ob die Angabe zusammenpasst (beide Felder, Menge ab 2, anders als die Einheit),
+ * prüft `pruefePackung` gegen die Einheit, die NACH dem Speichern gilt.
+ */
+const PackungEinheitFeld = z.union([z.string(), z.null()]).optional()
+  .transform((w) => (w === undefined ? undefined : (w?.trim() || null)));
+// ⚠️ `z.null()` ZUERST: `z.coerce.number()` machte aus `null` still eine 0.
+const PackungMengeFeld = z.preprocess(
+  (w) => (w === "" ? null : w), z.union([z.null(), z.coerce.number()]).optional());
+
 const CreateSchema = z.object({
   name: z.string().trim().min(1, "Name darf nicht leer sein"),
   einheit: z.string().trim().min(1, "Einheit darf nicht leer sein"),
@@ -41,6 +53,8 @@ const CreateSchema = z.object({
     .int()
     .min(0, "Mindestbestand darf nicht negativ sein"),
   kategorie: KategorieFeld,
+  packungEinheit: PackungEinheitFeld,
+  packungMenge: PackungMengeFeld,
   /** IDA-378 — die Warnung „gibt es schon" ist mit „Trotzdem anlegen" beantwortet. */
   dublettBestaetigt: z.literal(true).optional(),
 });
@@ -75,6 +89,8 @@ const UpdateSchema = z.object({
   fach: z.string().trim().min(1, "Fach darf nicht leer sein").optional(),
   einheit: z.string().trim().min(1, "Einheit darf nicht leer sein").optional(),
   kategorie: KategorieFeld,
+  packungEinheit: PackungEinheitFeld,
+  packungMenge: PackungMengeFeld,
 });
 
 const AktivSchema = z.object({
@@ -91,6 +107,12 @@ function validierungsFehler(
     fehler: "Bitte die markierten Felder prüfen.",
     ...(feldFehler ? { feldFehler } : {}),
   };
+}
+
+function packungsFehler(
+  f: { feld: "packungEinheit" | "packungMenge"; fehler: string },
+): Extract<ActionErgebnis, { ok: false }> {
+  return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { [f.feld]: f.fehler } };
 }
 
 /**
@@ -116,6 +138,9 @@ export async function createArtikel(
       return validierungsFehler(e);
     }
 
+    const packung = pruefePackung(v, v.einheit);
+    if (!packung.ok) return packungsFehler(packung);
+
     if (!v.dublettBestaetigt) {
       const treffer = gleichnamige(db, v.name);
       if (treffer.length > 0) {
@@ -131,6 +156,8 @@ export async function createArtikel(
       fach: v.fach,
       mindestbestand: v.mindestbestand,
       kategorie: v.kategorie ?? null,
+      packungEinheit: packung.packung?.einheit ?? null,
+      packungMenge: packung.packung?.menge ?? null,
       aktiv: true,
       createdAt: new Date(),
     }).run();
@@ -163,6 +190,26 @@ export async function updateArtikel(
     if (v.fach !== undefined) aenderung.fach = v.fach;
     if (v.einheit !== undefined) aenderung.einheit = v.einheit;
     if (v.kategorie !== undefined) aenderung.kategorie = v.kategorie;
+
+    /*
+     * IDA-445: geprüft wird der Stand NACH dem Speichern — wer nur die Einheit ändert, darf sie
+     * nicht zum Namen der Packung machen, und wer nur die Packung schickt, braucht die Einheit.
+     * ⚠️ EINE GEÄNDERTE EINHEIT RECHNET NICHTS UM. Von Packung auf Stück geht es über
+     * `stelleAufStueckUm` (`_actions/packung.ts`); hier ändert sich nur die Beschriftung.
+     */
+    if (v.einheit !== undefined || v.packungEinheit !== undefined || v.packungMenge !== undefined) {
+      const bisher = db.select().from(artikel).where(eq(artikel.id, id)).get();
+      if (!bisher) return { ok: false, fehler: "Den Artikel gibt es nicht mehr." };
+      const packung = pruefePackung({
+        packungEinheit: v.packungEinheit !== undefined ? v.packungEinheit : bisher.packungEinheit,
+        packungMenge: v.packungMenge !== undefined ? v.packungMenge : bisher.packungMenge,
+      }, v.einheit ?? bisher.einheit);
+      if (!packung.ok) return packungsFehler(packung);
+      if (v.packungEinheit !== undefined || v.packungMenge !== undefined) {
+        aenderung.packungEinheit = packung.packung?.einheit ?? null;
+        aenderung.packungMenge = packung.packung?.menge ?? null;
+      }
+    }
 
     if (Object.keys(aenderung).length === 0) return { ok: true };
 

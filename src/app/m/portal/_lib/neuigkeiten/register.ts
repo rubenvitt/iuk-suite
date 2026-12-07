@@ -184,6 +184,7 @@ import lagerbuchRueckfrageHoheZahl from "@/app/m/portal/_lib/neuigkeiten/notizen
 import lagerbuchZaehlenUndAuffuellen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-06-zaehlen-und-auffuellen";
 import lagerbuchUeberbestandErinnern from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-ueberbestand-erinnern";
 import lagerbuchBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-bund-lager";
+import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
 import lagerbuchSauerstoffVerfall from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-sauerstoff-verfall";
 import lagerbuchGeraeteImKurzcheck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-geraete-im-kurzcheck";
 import lagerbuchCheckAufDemTablet from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-check-auf-dem-tablet";
@@ -383,6 +384,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchRueckfrageHoheZahl,
   lagerbuchZaehlenUndAuffuellen,
   lagerbuchUeberbestandErinnern,
+  lagerbuchPackungUndStueck,
   lagerbuchSauerstoffVerfall,
   lagerbuchCheckAufDemTablet,
   lagerbuchFahrzeugImCheck,

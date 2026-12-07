@@ -194,7 +194,7 @@ describe("lagerorteFuerFlaschen", () => {
      * wie das Fahrzeug — sie ist der Fall, um den es geht, und sie trägt die
      * Art WEDER im Namen NOCH in einer Kennung.
      */
-    // IDA-450: das Bund-Lager ist wie der Handlager eine Migrationszeile (0034) — auch dort darf
+    // IDA-450: das Bund-Lager ist wie der Handlager eine Migrationszeile (0035) — auch dort darf
     // eine Reserveflasche stehen. „Bund-Lager" < „Handlager" alphabetisch.
     expect(lagerorteFuerFlaschen(t.db)).toEqual([
       { id: "bundlager", name: "Bund-Lager", typ: "lager",

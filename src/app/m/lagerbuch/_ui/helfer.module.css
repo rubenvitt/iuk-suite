@@ -1800,3 +1800,20 @@
 .o2EtikettGetauscht { border-left: 3px solid var(--lb-tinte); padding: 4px 0 4px 11px }
 .o2EtikettText { flex: 1 1 180px; min-width: 0; font-size: 15px; line-height: 1.35; color: var(--lb-tinte) }
 .o2Etikett input[aria-invalid="true"] { border-color: var(--lb-ampel-rot-text) }
+
+/*
+ * IDA-445 — „+1 DOSE" IM BEDIENBAND, links vom Stepper (`.zaehlGruppe`). 56px hoch wie jedes
+ * Tippziel (Falle 4), schmal gepolstert.
+ * `flex: none`: wie der Stepper gibt er nicht nach — er ist der Grund, warum die Zeile ihn hat.
+ * Zusammengesetzt (0,2,0), damit nicht die Reihenfolge im Stylesheet gegen `.knopf` entscheidet
+ * (Falle 5).
+ */
+.knopf.packungKnopf { flex: none; padding: 0 12px; white-space: nowrap }
+/*
+ * IDA-445 — „+1 Packung" und Stepper als Gruppe rechts im Band. Das Band bricht nur in Zeilen mit
+ * Packung um (`:has`): passt die Gruppe nicht neben den Verfallsknopf, rutscht sie in eine eigene
+ * Zeile, rechtsbündig unter dem Daumen. Gemessen bei 390px: ohne Umbruch schrumpfte der
+ * Verfallsknopf auf 66 von 131px und schnitt seinen Text ab. (0,2,0) gegen `.zaehlBand` (Falle 5).
+ */
+.zaehlBand:has(> .zaehlGruppe) { flex-wrap: wrap; row-gap: 8px }
+.zaehlGruppe { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none }

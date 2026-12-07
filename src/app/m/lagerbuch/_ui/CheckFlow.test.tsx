@@ -3637,6 +3637,76 @@ describe("CheckFlow — Rückfrage bei auffällig hoher Zahl (IDA-443)", () => {
   });
 });
 
+describe("CheckFlow — Packung und Stück (IDA-445)", () => {
+  const PLUS_DOSE = "[data-rolle='packung-plus']";
+  const fluss = (soll: CheckPos[]) => (
+    <CheckFlow kontoZugang={false} {...VOLL} fahrzeug={FZ} soll={soll} geraete={[]}
+      flaschen={[]} verfall={{}} warn={WARN} andereEinheitErreichbar letzterCheckText={null} />
+  );
+  const STREIFEN = POS({
+    id: "sp-bz", artikelId: "art-bz", artikelName: "BZ-Teststreifen", einheit: "Stk.", soll: 100,
+    packung: { einheit: "Dose", menge: 50 },
+  });
+
+  it("zeigt „+1 Dose“ und die Angabe nur an einem Artikel mit Packung", async () => {
+    await mount(fluss([STREIFEN, POS({ id: "sp-2", artikelId: "art-2", fachLabel: "Fach 1" })]));
+    expect(queryAll(PLUS_DOSE)).toHaveLength(1);
+    expect(query(PLUS_DOSE).textContent).toBe("+1 Dose");
+    expect(query(PLUS_DOSE).getAttribute("aria-label")).toBe("BZ-Teststreifen: eine Dose dazu, 50 Stk.");
+    expect(query("[data-rolle='packung-angabe']").textContent).toBe("1 Dose = 50 Stk.");
+  });
+
+  it("„+1 Dose“ legt eine Packung in Stück auf den Zähler und macht die Zeile zur Zählung", async () => {
+    await mount(fluss([STREIFEN]));
+    expect(zahlfelder()[0].value).toBe("");
+    await click(PLUS_DOSE);
+    expect(zahlfelder()[0].value).toBe("50");
+    expect(query("[data-rolle='zaehlliste']").textContent).not.toContain("nicht gezählt");
+    await click(PLUS_DOSE);
+    await plus(0);
+    await plus(0);
+    expect(zahlfelder()[0].value).toBe("102");
+    await click(FACH_GEZAEHLT);
+    expect(query("[data-rolle='box-zuviel']").textContent).toContain("2");
+  });
+
+  it("rechnet auf eine getippte Zahl weiter", async () => {
+    await mount(fluss([STREIFEN]));
+    await fillElement(zahlfelder()[0], "7");
+    await click(PLUS_DOSE);
+    expect(zahlfelder()[0].value).toBe("57");
+  });
+
+  it("verwirft eine Zählung aus dem Entwurf, deren Einheit sich inzwischen geändert hat", async () => {
+    const vorher = POS({ id: "sp-bz", artikelId: "art-bz", artikelName: "BZ-Teststreifen", einheit: "Dose", soll: 2 });
+    const andere = POS({ id: "sp-2", artikelId: "art-2", artikelName: "Mullbinde", fachLabel: "Fach 1" });
+    await mount(fluss([vorher, andere]));
+    await fillElement(zahlfelder()[0], "2");
+    await fillElement(zahlfelder()[1], "4");
+    await unmount();
+
+    // Die Verwaltung hat umgestellt: 1 Dose = 50 Stk., das Soll ist jetzt 100.
+    await mount(fluss([{ ...STREIFEN, soll: 100 }, andere]));
+    expect(zahlfelder()[0].value).toBe("");
+    expect(zahlfelder()[1].value).toBe("4");
+  });
+
+  it("ein Entwurf ohne Einheiten (von vorher) bleibt, wie er ist", async () => {
+    const p = POS();
+    await mount(fluss([p]));
+    await fillElement(zahlfelder()[0], "3");
+    await unmount();
+    for (const k of Object.keys(localStorage).filter((x) => x.startsWith("iuk-entwurf:"))) {
+      const roh = JSON.parse(localStorage.getItem(k)!);
+      expect(roh.stand.einheiten).toEqual({ "sp-1": "Stk" });
+      delete roh.stand.einheiten;
+      localStorage.setItem(k, JSON.stringify(roh));
+    }
+    await mount(fluss([p]));
+    expect(zahlfelder()[0].value).toBe("3");
+  });
+});
+
 describe("CheckFlow — Verfall und Tausch der O2-Flasche (IDA-448)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });

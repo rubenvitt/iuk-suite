@@ -8,6 +8,7 @@ import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { KategorieEingabe } from "../../../_ui/KategorieEingabe";
+import { EinheitEingabe } from "../../../_ui/EinheitEingabe";
 
 type ArtikelWerte = {
   name: string;
@@ -15,6 +16,9 @@ type ArtikelWerte = {
   einheit: string;
   mindestbestand: number;
   kategorie?: string;
+  /** IDA-445 — optional: „Dose" zu 50. */
+  packungEinheit?: string;
+  packungMenge?: number | null;
 };
 
 const FORM_FELDER = new Set<keyof ArtikelWerte>([
@@ -23,6 +27,8 @@ const FORM_FELDER = new Set<keyof ArtikelWerte>([
   "einheit",
   "mindestbestand",
   "kategorie",
+  "packungEinheit",
+  "packungMenge",
 ]);
 
 function istFormFeld(name: string): name is keyof ArtikelWerte {
@@ -165,7 +171,18 @@ export function NeuArtikel({
             label="Einheit"
             rules={[{ required: true, whitespace: true, message: "Einheit angeben" }]}
           >
-            <Input aria-label="Einheit" autoComplete="off" />
+            <EinheitEingabe aria-label="Einheit" />
+          </Form.Item>
+          {/* IDA-445 — optional; die Regeln prüft der Server (`pruefePackung`) und meldet am Feld. */}
+          <Form.Item
+            name="packungEinheit"
+            label="Packung"
+            extra="Beim Zählen steht dann „+1 Packung“ neben dem Zähler."
+          >
+            <EinheitEingabe aria-label="Packung" placeholder="keine" />
+          </Form.Item>
+          <Form.Item name="packungMenge" label="Menge je Packung">
+            <InputNumber aria-label="Menge je Packung" min={1} precision={0} style={{ width: "100%" }} />
           </Form.Item>
           <Form.Item name="mindestbestand" label="Mindestbestand">
             <InputNumber
