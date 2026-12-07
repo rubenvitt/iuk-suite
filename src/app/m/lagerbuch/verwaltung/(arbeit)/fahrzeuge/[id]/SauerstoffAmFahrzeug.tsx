@@ -22,6 +22,7 @@ import { Chip } from "../../../../_ui/Chip";
 import { NeuFlasche } from "../../sauerstoff/NeuFlasche";
 import {
   FuellstandZelle,
+  VerfallZelle,
   type SauerstoffAnzeigeZeile,
 } from "../../sauerstoff/SauerstoffListe";
 
@@ -64,6 +65,13 @@ const SPALTEN: NonNullable<TableProps<SauerstoffAnzeigeZeile>["columns"]> = [
     render: (_: unknown, zeile) => <FuellstandZelle status={zeile.status} />,
   },
   {
+    // IDA-448: abgelaufen rot, kurz vorher gelb — dieselbe Zelle wie in der Gesamtliste.
+    title: "Verfall",
+    dataIndex: "verfallStatus",
+    sorter: nachText<SauerstoffAnzeigeZeile>((zeile) => zeile.verfall ?? ""),
+    render: (_: unknown, zeile) => <VerfallZelle zeile={zeile} />,
+  },
+  {
     title: "Gemessen",
     dataIndex: "letzteMessungText",
     render: (wert: string | null, zeile) => wert === null ? (
@@ -103,7 +111,7 @@ export function SauerstoffAmFahrzeug({
         }}
         // Füllstand und Wechselhinweis unter dem Namen, über die volle Kartenbreite —
         // in der Merkmalsspalte wurde „Wechsel fällig – ab 50 bar" bei 320px abgeschnitten.
-        karte={{ unterTitel: ["status"] }}
+        karte={{ unterTitel: ["status", "verfallStatus"] }}
         columns={SPALTEN}
       />
     </>

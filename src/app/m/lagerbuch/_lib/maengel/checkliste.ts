@@ -71,6 +71,14 @@ export function bereinigePunkte(eingabe: readonly unknown[], art: Ortsart): stri
 }
 
 /**
+ * IDA-448 — der Punkt, unter dem der Fahrzeug-Check eine abgelaufene, nicht getauschte
+ * Sauerstoffflasche meldet. BEWUSST NICHT IN `PUNKTE`: zum Anhaken von Hand gibt es ihn nicht, der
+ * Check legt ihn selbst an. Gespeichert wird ohnehin der Text (`maengel.punkte`), und so steht unter
+ * „Was steht an" eine Zeile, die sagt, worum es geht, statt „Etwas anderes".
+ */
+export const PUNKT_O2_ABGELAUFEN = "Sauerstoffflasche abgelaufen";
+
+/**
  * IDA-377 — der Punkt, unter dem der Fahrzeug-Check ein Gerät meldet: „Ausrüstung fehlt" bzw. der
  * Geräte-Punkt dieser Ortsart („Gerät im Fahrzeug defekt"). Ein Ort ohne passenden Punkt bekommt
  * „Etwas anderes" — der Gerätename steht ohnehin an der Meldung.

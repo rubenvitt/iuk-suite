@@ -467,3 +467,27 @@ describe("IDA-441 — das Fach einer Flasche auf ihrer Einheit", () => {
     expect(flasche()?.fachLabel).toBeNull();
   });
 });
+
+describe("IDA-448 — der Verfall der Flasche am Platz", () => {
+  it("lässt ihn ohne Feld stehen, setzt, korrigiert und löscht ihn", async () => {
+    flascheVorbelegen();
+    t.db.update(o2Flaschen).set({ fachLabel: "O2 links", verfall: "2027-03" }).run();
+    const basis = { id: FLASCHE_ID, name: "O2 Bestand", lagerortId: AKTIVER_ORT_ID };
+    expect(await flascheSpeichern(basis, t.db)).toMatchObject({ ok: true });
+    expect(flasche()?.verfall).toBe("2027-03");
+    expect(await flascheSpeichern({ ...basis, verfall: "2028-01" }, t.db)).toMatchObject({ ok: true });
+    expect(flasche()?.verfall).toBe("2028-01");
+    expect(await flascheSpeichern({ ...basis, verfall: null }, t.db)).toMatchObject({ ok: true });
+    expect(flasche()?.verfall).toBeNull();
+  });
+
+  it("weist einen Wert ab, der kein Monat ist, und schreibt nichts", async () => {
+    flascheVorbelegen();
+    t.db.update(o2Flaschen).set({ verfall: "2027-03" }).run();
+    const erg = await flascheSpeichern(
+      { id: FLASCHE_ID, name: "O2 Bestand", lagerortId: AKTIVER_ORT_ID, verfall: "03/2028" }, t.db,
+    );
+    expect(erg).toMatchObject({ ok: false, feldFehler: { verfall: expect.any(String) } });
+    expect(flasche()?.verfall).toBe("2027-03");
+  });
+});

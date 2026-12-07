@@ -12,7 +12,9 @@
  *     („MTK fällig/bald", „MTK überfällig", „Objekte ablaufend"). Ein Gerät ohne Datum ist eine
  *     Pflegelücke und keine Frist.
  *   * Sauerstoff: aktiv und `status?.wechseln` — wie „Wechsel fällig" auf `/verwaltung/sauerstoff`.
- *     Eine Flasche ohne Messung zählt nicht.
+ *     Eine Flasche ohne Messung zählt nicht. IDA-448: dazu der Verfall vom Etikett — abgelaufen rot
+ *     (zu tauschen, egal wie voll), kurz vorher gelb; wie der Filter „Verfall" dort. Eine Zeile je
+ *     Flasche, die dringendere Aussage gewinnt.
  *   * Checks: abgeschlossen in den letzten `CHECK_BEFUND_TAGE` Tagen, mit einem der Befunde, die die
  *     Check-Historie als Warnung färbt (fehlt weiterhin, Gerät auffällig, Flasche wechseln, Plombe
  *     offen) oder unlesbar. Ein Nachfüllen oder eine Korrektur ist Arbeit, kein Befund.
@@ -22,7 +24,7 @@
  */
 import type { DB } from "../_db/client";
 import { mangelKurz } from "./faelligkeiten";
-import type { AmpelTon } from "./format";
+import { o2VerfallText, type AmpelTon } from "./format";
 import { checkHistorie } from "./lesepfade/checks";
 import { geraeteUebersicht } from "./lesepfade/geraete";
 import { o2FlaschenUebersicht } from "./lesepfade/o2";
@@ -51,6 +53,7 @@ export type Anstehend = {
   geraeteUeberfaellig: number;
   /** Fällig oder bald fällig, ohne die überfälligen. */
   geraeteBald: number;
+  /** Zu tauschen: Druck am Wechselwert oder (IDA-448) Verfall abgelaufen. */
   flaschenWechseln: number;
   checksMitBefund: number;
 };
@@ -79,22 +82,28 @@ export function anstehend(db: DB, jetzt: Date): Anstehend {
       ueberfaellig: g.faelligkeit.ueberfaellig,
     }));
 
-  const flaschen = o2FlaschenUebersicht(db)
-    .filter((f) => f.aktiv && f.status?.wechseln)
-    .map((f): AnstehendZeile => ({
+  const flaschen = o2FlaschenUebersicht(db, { jetzt }).filter((f) => f.aktiv).flatMap((f): AnstehendZeile[] => {
+    const zeile = (zustand: string, ton: AmpelTon): AnstehendZeile[] => [{
       id: `o2:${f.id}`,
       art: "Sauerstoff",
       titel: `Flasche ${f.name}`,
       wo: f.lagerortName,
-      zustand: `noch ${f.status!.prozent} %, wechseln`,
-      ton: "rot",
+      zustand,
+      ton,
       href: verwaltungDetailPfad("sauerstoff", f.id),
-    }));
+    }];
+    const v = f.verfallStatus;
+    if (v?.abgelaufen && f.verfall) return zeile(`${o2VerfallText(v, f.verfall)}, tauschen`, "rot");
+    if (f.status?.wechseln) return zeile(`noch ${f.status.prozent} %, wechseln`, "rot");
+    if (v?.ampel === "gelb" && f.verfall) return zeile(o2VerfallText(v, f.verfall), "gelb");
+    return [];
+  });
 
   const seit = new Date(jetzt.getTime() - CHECK_BEFUND_TAGE * 86_400_000);
   const checksMitBefund = checkHistorie(db, { von: seit }).zeilen.filter((c) =>
     c.completedAt !== null
-    && (c.unlesbar || c.offen > 0 || c.geraeteAuffaellig > 0 || c.flaschenAuffaellig > 0 || c.plombenOffen > 0),
+    && (c.unlesbar || c.offen > 0 || c.geraeteAuffaellig > 0 || c.flaschenAuffaellig > 0 || c.flaschenAbgelaufen > 0
+      || c.plombenOffen > 0),
   ).length;
 
   const rang = (z: AnstehendZeile) => (z.ton === "rot" ? 0 : 1);
@@ -110,7 +119,7 @@ export function anstehend(db: DB, jetzt: Date): Anstehend {
     maengel: maengel.length,
     geraeteUeberfaellig: geraete.filter((g) => g.ueberfaellig).length,
     geraeteBald: geraete.filter((g) => !g.ueberfaellig).length,
-    flaschenWechseln: flaschen.length,
+    flaschenWechseln: flaschen.filter((f) => f.ton === "rot").length,
     checksMitBefund,
   };
 }

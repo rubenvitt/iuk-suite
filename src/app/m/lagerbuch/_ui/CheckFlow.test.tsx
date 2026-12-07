@@ -3675,3 +3675,111 @@ describe("CheckFlow — Packung und Stück (IDA-445)", () => {
     expect(zahlfelder()[0].value).toBe("3");
   });
 });
+
+describe("CheckFlow — Verfall und Tausch der O2-Flasche (IDA-448)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-07T10:00:00Z"));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** Nur Flaschen: der Sauerstoff-Schritt ist der einzige und schließt ab. */
+  const nurFlasche = (f: Partial<CheckFlasche> = {}) => mount(
+    <CheckFlow
+      kontoZugang={false} {...VOLL}
+      fahrzeug={FZ}
+      soll={[]}
+      geraete={[]}
+      flaschen={[{ ...FLASCHE, ...f }]}
+      verfall={{}}
+      warn={WARN}
+      andereEinheitErreichbar
+      letzterCheckText={null}
+    />,
+  );
+  const verfallChip = () => query("[data-rolle='o2-verfall'] [data-rolle='helfer-chip']");
+  const etikett = () => query("[data-rolle='o2-etikett']");
+  const monat = () => document.querySelector<HTMLInputElement>("[data-rolle='o2-etikett'] input[type='month']");
+  const leiste = () => query("[data-rolle='abschlussleiste'] b").textContent;
+
+  it("abgelaufen: roter Chip, Hinweis aufs Handlager — und ohne Tausch geht der Check trotzdem zu", async () => {
+    await nurFlasche({ verfall: "2026-10" });
+    expect(verfallChip().textContent).toBe("abgelaufen 10/26");
+    expect(verfallChip().className).toMatch(/rot/);
+    expect(etikett().className).toMatch(/o2EtikettAbgelaufen/);
+    expect(etikett().textContent).toMatch(/Reserveflasche aus dem Handlager/);
+    // Ein erfasstes Datum wird ohne Tausch nicht noch einmal abgefragt.
+    expect(monat()).toBeNull();
+    await druckAblesen(190);
+    expect(leiste()).toBe("1 abgelaufen");
+    await click(ABSCHLIESSEN);
+    expect(abschluss.mock.calls[0][0].flaschen).toStrictEqual([{ flascheId: "o-1", druckBar: 190 }]);
+  });
+
+  it("bald fällig: gelber Chip, kein Hinweis", async () => {
+    await nurFlasche({ verfall: "2027-01" });
+    expect(verfallChip().textContent).toBe("läuft 01/27 ab");
+    expect(verfallChip().className).toMatch(/gelb/);
+    expect(etikett().className).not.toMatch(/o2EtikettAbgelaufen/);
+  });
+
+  it("ohne erfasstes Datum: freiwilliges Monatsfeld, das Datum geht mit", async () => {
+    await nurFlasche({ verfall: null });
+    expect(verfallChip().textContent).toBe("Verfall nicht erfasst");
+    expect(monat()!.getAttribute("aria-label")).toBe("Verfall vom Etikett O2 klein");
+    await druckAblesen(190);
+    // Leer gelassen sperrt es nichts.
+    expect(query<HTMLButtonElement>(ABSCHLIESSEN).disabled).toBe(false);
+    await fill("[data-rolle='o2-etikett'] input[type='month']", "2028-03");
+    expect(verfallChip().textContent).toBe("Verfall 03/28");
+    await click(ABSCHLIESSEN);
+    expect(abschluss.mock.calls[0][0].flaschen).toStrictEqual([
+      { flascheId: "o-1", druckBar: 190, verfall: "2028-03" },
+    ]);
+  });
+
+  it("„Flasche getauscht“: Druck neu ablesen, Verfall der neuen Flasche ist Pflicht", async () => {
+    await nurFlasche({ verfall: "2026-10" });
+    await druckAblesen(30);
+    await click("[data-rolle='o2-tausch']");
+    expect(query("[data-rolle='o2-tausch']").getAttribute("aria-pressed")).toBe("true");
+    expect(etikett().className).toMatch(/o2EtikettGetauscht/);
+    // Abgelesen war die alte Flasche.
+    expect(queryAll<HTMLInputElement>("[data-rolle='o2-liste'] input[type='text']")[0].value).toBe("");
+    expect(query("[data-rolle='o2-liste'] input[type='text']").getAttribute("aria-label"))
+      .toBe("Druck der neuen Flasche O2 klein");
+    await druckAblesen(200);
+    expect(monat()!.getAttribute("aria-invalid")).toBe("true");
+    expect(query<HTMLButtonElement>(ABSCHLIESSEN).disabled).toBe(true);
+    expect(leiste()).toBe("Verfall der neuen Flasche fehlt");
+    await fill("[data-rolle='o2-etikett'] input[type='month']", "2031-04");
+    expect(verfallChip().textContent).toBe("Verfall 04/31");
+    await click(ABSCHLIESSEN);
+    expect(abschluss.mock.calls[0][0].flaschen).toStrictEqual([
+      { flascheId: "o-1", druckBar: 200, getauscht: true, verfall: "2031-04" },
+    ]);
+  });
+
+  it("„Tausch zurücknehmen“ stellt die Flasche am Platz wieder her", async () => {
+    await nurFlasche({ verfall: "2026-10" });
+    await click("[data-rolle='o2-tausch']");
+    await click("[data-rolle='o2-tausch']");
+    expect(query("[data-rolle='o2-tausch']").textContent).toBe("Flasche getauscht");
+    expect(verfallChip().textContent).toBe("abgelaufen 10/26");
+    expect(monat()).toBeNull();
+  });
+
+  it("der Fertig-Schirm sagt, was gemeldet und was getauscht wurde", async () => {
+    abschluss.mockResolvedValue({
+      ok: true, wert: { ...WERT_NULL, flaschenAbgelaufen: 1, flaschenGetauscht: 2 },
+    });
+    await nurFlasche({ verfall: "2026-10" });
+    await druckAblesen(190);
+    await click(ABSCHLIESSEN);
+    const chips = queryAll("[data-rolle='check-ergebnis'] [data-rolle='helfer-chip']").map((c) => c.textContent);
+    expect(chips).toContain("1 Flasche abgelaufen");
+    expect(chips).toContain("2 Flaschen getauscht");
+    expect(chips).not.toContain("Alles in Ordnung");
+    expect(query("[data-rolle='o2-abgelaufen-gemeldet']").textContent).toMatch(/an die Verwaltung gemeldet/);
+  });
+});

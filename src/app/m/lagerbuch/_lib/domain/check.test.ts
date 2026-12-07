@@ -36,7 +36,7 @@ describe("summiereCheckErgebnis — das ALTE Format", () => {
     expect(summiereCheckErgebnis(roh)).toEqual({
       positionen: 3, nachgefuellt: 8, korrigiert: 0,
       offen: 2,   // 2 + 0 + 0 — NICHT −2
-      geraeteAuffaellig: 0, flaschenAuffaellig: 0, nichtBewertbar: 0, altFormat: true,
+      geraeteAuffaellig: 0, flaschenAuffaellig: 0, nichtBewertbar: 0, flaschenAbgelaufen: 0, altFormat: true,
       unlesbar: false,
     });
   });
@@ -92,7 +92,7 @@ describe("summiereCheckErgebnis — das HEUTIGE Format", () => {
       positionen: 2, nachgefuellt: 1,
       korrigiert: 2,   // BETRAG von −2
       offen: 0,        // max(0, 6 − 5 − 1)
-      geraeteAuffaellig: 2, flaschenAuffaellig: 1, nichtBewertbar: 0, altFormat: false,
+      geraeteAuffaellig: 2, flaschenAuffaellig: 1, nichtBewertbar: 0, flaschenAbgelaufen: 0, altFormat: false,
       unlesbar: false,
     });
   });
@@ -251,7 +251,7 @@ describe("summiereCheckErgebnis — kaputte Eingaben", () => {
     // NICHT verlorengeht.
     expect(summiereCheckErgebnis("{kaputt")).toEqual({
       positionen: 0, nachgefuellt: 0, korrigiert: 0, offen: 0,
-      geraeteAuffaellig: 0, flaschenAuffaellig: 0, nichtBewertbar: 0, altFormat: false,
+      geraeteAuffaellig: 0, flaschenAuffaellig: 0, nichtBewertbar: 0, flaschenAbgelaufen: 0, altFormat: false,
       unlesbar: true,
     });
   });

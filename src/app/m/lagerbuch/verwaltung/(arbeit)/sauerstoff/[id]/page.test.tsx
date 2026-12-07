@@ -198,6 +198,8 @@ beforeEach(() => {
       nennfuelldruckBar: 200,
       aktiv: true,
       createdAt: NOW,
+      // IDA-448: Ende Juli 2026 abgelaufen, gemessen am 07.08.2026.
+      verfall: "2026-07",
     },
     {
       id: "flasche-ohne",
@@ -238,17 +240,17 @@ afterEach(async () => {
 });
 
 describe("Flaschenblatt als Server Component", () => {
-  it("zeigt vier KPIs, Ampel-Rot-Warnung, Rueckweg und die Client-Inseln", () => {
+  it("zeigt fünf KPIs, Ampel-Rot-Warnung, Rueckweg und die Client-Inseln", () => {
     const seite = o2FlascheInhalt(t.db, "flasche-1");
     const kacheln = elementeVomTyp(seite, Kachel);
-    expect(kacheln).toHaveLength(4);
+    expect(kacheln).toHaveLength(5);
     expect(kacheln.map((kachel) => (kachel.props as { beschriftung: ReactNode }).beschriftung))
-      .toEqual(["Aktueller Druck", "Füllstand", "Nennfülldruck", "Status / Standort"]);
+      .toEqual(["Aktueller Druck", "Füllstand", "Nennfülldruck", "Verfall", "Status / Standort"]);
     expect(kacheln.map((kachel) => textVon(
       (kachel.props as { zahl: ReactNode }).zahl,
-    ))).toEqual(["20 bar", "10 %", "200 bar", "AktivRTW 1 · Fahrzeug · UE-RK 1234"]);
+    ))).toEqual(["20 bar", "10 %", "200 bar", "07/2026", "AktivRTW 1 · Fahrzeug · UE-RK 1234"]);
     expect(kacheln.map((kachel) => (kachel.props as { ton?: string }).ton))
-      .toEqual([undefined, "rot", undefined, "ok"]);
+      .toEqual([undefined, "rot", undefined, "rot", "ok"]);
 
     const kopf = elementeVomTyp(seite, SeitenKopf)[0];
     expect((kopf.props as {
@@ -266,6 +268,7 @@ describe("Flaschenblatt als Server Component", () => {
       wechselAbProzent: 25,
       // IDA-441: Altdaten ohne Fach; die Flasche steht auf einer Einheit ohne Fächer.
       fachLabel: null,
+      verfall: "2026-07",
       faecher: [],
     });
     // IDA-239 — Status und Löschen stehen bei den Stammdaten, nicht im Kopf.
@@ -277,8 +280,11 @@ describe("Flaschenblatt als Server Component", () => {
       aktiv: true,
     });
 
-    const warnung = elementeVomTyp(seite, "div")
-      .find((element) => (element.props as { className?: string }).className === s.warnbox);
+    const [abgelaufen, warnung] = elementeVomTyp(seite, "div")
+      .filter((element) => (element.props as { className?: string }).className === s.warnbox);
+    // IDA-448: die abgelaufene Flasche steht vor dem Druck — sie ist zu tauschen, egal wie voll.
+    expect(textVon(abgelaufen)).toContain("abgelaufen 07/26");
+    expect(textVon(abgelaufen)).toContain("Reserveflasche aus dem Handlager");
     // Die Warnung NENNT ihren Grenzwert (DRK-308): er ist je Flasche
     // einstellbar, und ohne die Zahl bliebe offen, ab wann sie erscheint.
     expect(textVon(warnung)).toContain("Wechsel fällig");
@@ -373,6 +379,7 @@ describe("ReferenzFelder", () => {
         nennfuelldruckBar={200}
         wechselAbProzent={25}
         fachLabel={null}
+        verfall="2027-05"
       />,
     );
   }
@@ -431,6 +438,8 @@ describe("ReferenzFelder", () => {
       groesseLiter: undefined,
       nennfuelldruckBar: 300,
       wechselAbProzent: 25,
+      // IDA-448: der Verfall reist mit wie der Grenzwert, sonst löschte jedes Speichern ihn.
+      verfall: "2027-05",
     });
     expect(document.querySelector("input[aria-label='Name']")).toBeNull();
   });

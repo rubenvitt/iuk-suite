@@ -70,6 +70,33 @@ describe("checkNutzlast — die vier Vorbelegungen (§5.8.1)", () => {
     expect(checkNutzlast({ ...BASIS, z: { ...LEER, druck: { f1: 0 } } }).flaschen)
       .toEqual([{ flascheId: "f1", druckBar: 0 }]);
   });
+
+  it("IDA-448: sendet den Verfall nur beim Tausch oder solange keiner erfasst ist", () => {
+    const flaschen = [
+      { id: "f1", nennfuelldruckBar: 200, verfallErfasst: true },
+      { id: "f2", nennfuelldruckBar: 300 },
+      { id: "f3", nennfuelldruckBar: 200, verfallErfasst: true },
+    ];
+    const n = checkNutzlast({
+      ...BASIS, flaschen,
+      z: {
+        ...LEER,
+        druck: { f1: 190, f2: 280, f3: 200 },
+        tausch: { f3: true },
+        o2Verfall: { f1: "2030-01", f2: "2028-04", f3: "2029-11" },
+      },
+    });
+    expect(n.flaschen).toEqual([
+      { flascheId: "f1", druckBar: 190 },
+      { flascheId: "f2", druckBar: 280, verfall: "2028-04" },
+      { flascheId: "f3", druckBar: 200, getauscht: true, verfall: "2029-11" },
+    ]);
+  });
+
+  it("IDA-448: ein unvollständiger Monat wird ausgelassen, nicht gesendet", () => {
+    const n = checkNutzlast({ ...BASIS, z: { ...LEER, druck: { f1: 190 }, o2Verfall: { f1: "2028-" } } });
+    expect(n.flaschen).toEqual([{ flascheId: "f1", druckBar: 190 }]);
+  });
 });
 
 describe("geraetBeantwortet — IDA-377", () => {

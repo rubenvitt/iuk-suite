@@ -9,6 +9,7 @@ import {
   O2_AMPEL_GELB_PROZENT,
   druckZuHoch,
   druckHoechstBar,
+  o2VerfallStatus,
 } from "./o2";
 
 describe("fuellstandProzent", () => {
@@ -214,5 +215,34 @@ describe("druckZuHoch — IDA-377", () => {
   it("ohne Nennfülldruck gibt es keine Grenze", () => {
     expect(druckZuHoch(950, 0)).toBe(false);
     expect(druckHoechstBar(0)).toBeNull();
+  });
+});
+
+describe("o2VerfallStatus — IDA-448: rot heißt abgelaufen, gelb kurz vorher", () => {
+  // 07.12.2026 mittags Berliner Zeit; die Gelb-Schwelle wie beim Material (56 Tage).
+  const jetzt = new Date("2026-12-07T11:00:00Z");
+
+  it("ein vergangener Monat ist abgelaufen und rot", () => {
+    expect(o2VerfallStatus("2026-11", 56, jetzt)).toMatchObject({ ampel: "rot", abgelaufen: true });
+  });
+
+  it("der laufende Monat ist NICHT abgelaufen — das Etikett gilt bis zum Monatsende", () => {
+    expect(o2VerfallStatus("2026-12", 56, jetzt)).toMatchObject({ ampel: "gelb", abgelaufen: false });
+  });
+
+  it("gelb bis zur Schwelle, danach grün", () => {
+    expect(o2VerfallStatus("2027-01", 56, jetzt).ampel).toBe("gelb");   // 31.01. = 56 Tage
+    expect(o2VerfallStatus("2027-02", 56, jetzt).ampel).toBe("gruen");
+  });
+
+  it("anders als beim Material ist ein Monat vorher noch nicht rot", () => {
+    // `verfallStatus` mit rotTage 31 wäre hier rot.
+    expect(o2VerfallStatus("2026-12", 56, jetzt).ampel).not.toBe("rot");
+  });
+
+  it("die letzte Millisekunde des Monats gilt noch, die nächste nicht", () => {
+    const ende = new Date("2026-12-31T22:59:59.999Z");   // 23:59:59,999 Berliner Zeit
+    expect(o2VerfallStatus("2026-12", 56, ende).abgelaufen).toBe(false);
+    expect(o2VerfallStatus("2026-12", 56, new Date(ende.getTime() + 1)).abgelaufen).toBe(true);
   });
 });

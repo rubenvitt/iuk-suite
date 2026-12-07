@@ -582,7 +582,8 @@ describe("/helfer/check — der Schnitt aufs Fahrzeug (Falle 15)", () => {
       // gegen DIESEN Wert; als Import aus einem Servermodul kaeme in der
       // Client-Insel eine Referenz statt der Zahl an (Falle 6).
       // IDA-441: `fachLabel` — die Zeile nennt, wo die Flasche liegt.
-      .toBe("fachLabel,id,letzterDruck,name,nennfuelldruckBar,wechselAbProzent");
+      // IDA-448: `verfall` — der Verfall vom Etikett, `null` = nicht erfasst.
+      .toBe("fachLabel,id,letzterDruck,name,nennfuelldruckBar,verfall,wechselAbProzent");
   });
 
   it("reduziert die Verfallslage auf die Monatszeichenkette je Artikel", async () => {
