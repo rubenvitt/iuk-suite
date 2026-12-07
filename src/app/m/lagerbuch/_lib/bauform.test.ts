@@ -1874,3 +1874,76 @@ describe("die Schriftstapel des Helfer-Wegs kommen wirklich von auszerhalb", () 
       .toMatch(/<html[^>]*className=/);
   });
 });
+
+// ————————————————————————————————————————————————————————————————————————
+// IDA-446 — der Zählschritt auf dem Tablet. jsdom wertet keine Media Query aus;
+// diese Scans besitzen die REGEL, `e2e/lagerbuch-check-tablet.spec.ts` das Ergebnis.
+// ————————————————————————————————————————————————————————————————————————
+
+/** Der Körper des ersten `@media`-Blocks, dessen Präludium `muster` trifft — Klammern gezählt. */
+function mediaKoerper(css: string, muster: RegExp): string {
+  const treffer = muster.exec(css);
+  if (!treffer) return "";
+  const auf = css.indexOf("{", treffer.index);
+  let tiefe = 0;
+  for (let i = auf; i < css.length; i++) {
+    if (css[i] === "{") tiefe++;
+    else if (css[i] === "}" && --tiefe === 0) return css.slice(auf + 1, i);
+  }
+  return "";
+}
+
+describe("IDA-446 — Fachleiste, einzeilige Zählzeile und Zählstand quer", () => {
+  const css = () => ohneKommentare(readFileSync(HELFER_CSS, "utf8"));
+  const zweig = () => mediaKoerper(css(), /@media[^{]*min-width:\s*768px/);
+  const quer = () => mediaKoerper(zweig(), /@media\s*\(orientation:\s*landscape\)/);
+
+  it("quer/hochkant ist eine Abfrage IM 768er-Zweig, kein zweiter Breiten-Breakpoint", () => {
+    // Stuende sie draussen, gaelte die Quer-Fassung auch am Telefon im Querformat (844x390).
+    expect(quer(), "kein `(orientation: landscape)` im 768er-Zweig").not.toBe("");
+    const ausserhalb = css().replace(zweig(), "");
+    expect(ausserhalb).not.toMatch(/orientation/);
+  });
+
+  it("unter 768px ist die Fachleiste weg und der Zählstand steht hinter den Fächern", () => {
+    const basis = css().slice(0, css().search(/@media[^{]*min-width/));
+    expect(basis).toMatch(/\.fachleisteNav\s*\{[^}]*display:\s*none/);
+    // `display: contents`: der Stand gehoert dann der Buehne und klebt in ihr am unteren Rand.
+    expect(basis).toMatch(/\.fachleiste\s*\{[^}]*display:\s*contents/);
+    expect(basis).toMatch(/\.fachleiste\s*>\s*\.zaehlStand\s*\{[^}]*order:\s*1/);
+  });
+
+  it("ab 768px: Fächer untereinander, Fachleiste klebt, die Bühne ist FLEX und kein Grid", () => {
+    // ⚠️ Ein Grid-Element klebt nur in seinem Rasterbereich: der Zaehlstand haette hochkant
+    // nicht mehr unten mitlaufen koennen (Begruendung am Media-Block).
+    expect(css()).not.toMatch(/\.zaehlBuehne\s*\{[^}]*display:\s*grid/);
+    expect(zweig()).toMatch(/\.zaehlBuehne\s*\{[^}]*flex-direction:\s*row/);
+    expect(zweig()).toMatch(/\.zaehlSpalte\s+\.fachraster\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(zweig()).toMatch(/\.fachleisteNav\s*\{[^}]*display:\s*block[^}]*position:\s*sticky/);
+    expect(zweig(), "hochkant: der Stand bricht in eine eigene, volle Zeile").toMatch(
+      /\.fachleiste\s*>\s*\.zaehlStand\s*\{[^}]*flex:\s*1 0 100%/,
+    );
+  });
+
+  it("ab 768px ist die Zählzeile einzeilig: das Bedienband gibt seine 100 %-Basis ab", () => {
+    expect(css().slice(0, css().search(/@media[^{]*min-width/))).toMatch(/\.zaehlBand\s*\{[^}]*flex:\s*1 0 100%/);
+    expect(zweig()).toMatch(/\.zeile\.zaehlZeile\s*>\s*\.zaehlBand[^{]*\{[^}]*flex:\s*0 1 auto/);
+    // Der Grund der Stichprobe faellt UNTER die Zeile, nicht zwischen Name und Stepper.
+    expect(zweig()).toMatch(/\.zeile\.zaehlZeile:has\(>\s*\.zaehlBand\)\s*>\s*\.grundZeile\s*\{[^}]*order:\s*1/);
+  });
+
+  it("quer: der Zählstand steht OBEN in der klebenden Fachleiste, nicht als Leiste unten", () => {
+    expect(quer()).toMatch(/\.fachleiste\s*\{[^}]*display:\s*flex[^}]*position:\s*sticky[^}]*max-height:\s*100cqh/);
+    expect(quer()).toMatch(/\.fachleiste\s*>\s*\.zaehlStand\s*\{[^}]*order:\s*-1[^}]*position:\s*static/);
+    // `cqh` braucht den Scrollkasten als Container — nur dort, wo die Buehne steht.
+    expect(quer()).toMatch(/\.inhalt:has\(\.zaehlBuehne\)\s*\{[^}]*container-type:\s*size/);
+  });
+
+  it("der Kopf hat zwei schmale Zeilen: Kennung und Restzeit teilen sich eine", () => {
+    expect(css()).toMatch(/\.kopf\s*\{[^}]*padding:\s*4px 14px/);
+    expect(css()).toMatch(/\.kopfZeile\s*>\s*\.etikett\s*\{[^}]*text-overflow:\s*ellipsis/);
+    // Die Warnung ist ein Satz und darf umbrechen; die ruhige Restzeit nie.
+    expect(css()).toMatch(/\.kopfZeile:has\(\.restzeitWarnt\)\s*\{[^}]*flex-wrap:\s*wrap/);
+    expect(css()).toMatch(/\.kopfZeile\s*>\s*\.restzeit\s*\{[^}]*white-space:\s*nowrap/);
+  });
+});

@@ -1603,6 +1603,15 @@ export function CheckFlow({
       lage: lageJeFach.get(fach) ?? null,
       ...fachInhalt(fach),
     }));
+    /** Der Stand eines Fachs — rechts im Fachkopf und in der Fachleiste derselbe Text (IDA-446). */
+    const standText = (fach: string) => {
+      const f = fachInhalt(fach);
+      const zeilen = f.ablesenImFach.length + f.imFach.length + f.bzImFach.length;
+      if (fachErledigt(fach)) return fachStand[fach] === "spaeter" ? "später holen" : "fertig";
+      return fachAufgedeckt(fach) ? "auffüllen" : `${zeilen - fachRest(fach)} von ${zeilen}`;
+    };
+    const standWert = (fach: string) =>
+      fachErledigt(fach) ? fachStand[fach] : fachAufgedeckt(fach) ? "aufgedeckt" : "zaehlen";
 
     /*
      * DIE HOLLISTE — Entscheidung 05.12.2026: was in „Später holen"-Fächern fehlt, in EINEM Gang
@@ -1644,17 +1653,77 @@ export function CheckFlow({
           )}
         </div>
 
+        {/*
+          IDA-446 — DIE BÜHNE DES ZÄHLSCHRITTS. Ab 768 px stehen die Fächer untereinander, links die
+          Fachleiste mit allen Fächern im Laufweg und ihrem Stand; ein Tipp darauf klappt das Fach auf
+          und springt hin. Der Zählstand („Weiterzählen") steht im selben Kasten wie die Leiste:
+          quer gehalten bleibt er dort, hochkant und am Telefon fällt er per CSS als Leiste nach
+          unten (`order`, `display: contents` — EIN Knoten, keine zweite Fassung im DOM, damit
+          Greifer und Vorlesehilfe genau einen „Weiterzählen"-Knopf finden). Unter 768 px ist die
+          Fachleiste ausgeblendet; dort führen die Fachköpfe selbst.
+        */}
+        <div className={s.zaehlBuehne} data-rolle="zaehl-buehne">
+        <div className={s.fachleiste}>
+          <nav className={s.fachleisteNav} aria-label="Fächer" data-rolle="fachleiste">
+            <div className={s.fachleisteTitel}>Fächer</div>
+            <ol className={s.fachleisteListe}>
+              {nachFach.map(({ fach, lage }) => (
+                <li key={fach}>
+                  <button
+                    type="button"
+                    className={s.fachleisteFach}
+                    data-stand={standWert(fach)}
+                    aria-current={aktivesFach === fach ? "true" : undefined}
+                    onClick={() => oeffne(fach)}
+                    data-rolle="fachleiste-fach"
+                  >
+                    <span className={s.fachleisteName}>{fach}</span>
+                    {lage && <span className={s.fachleisteLage}>{lage}</span>}
+                    <span className={s.fachleisteStand}>{standText(fach)}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          {/*
+            EINE LEISTE, NICHT ZWEI (Ruben, 2026-12-03): solange ein Fach offen ist, steht NUR der Stand
+            da, mit der einen Handlung, die dran ist („Weiterzählen"); ist alles erledigt, steht NUR die
+            Weiter-Leiste da. Der Stand klebt am unteren Rand (IDA-233), er trägt KEIN „Weiter"
+            (DRK-304) und keine Live-Region (eine Ansage je Tipp wäre Lärm). Quer auf dem Tablet steht
+            er in der Fachleiste (IDA-446).
+          */}
+          {faecherOffen.length > 0 ? (
+            <div className={s.zaehlStand} data-rolle="zaehl-stand">
+              <div className={s.zaehlStandText} data-rolle="zaehl-summe">
+                <b>
+                  Noch {faecherOffen.length} von {mehrzahl(faecher.length, "Fach", "Fächern")} offen
+                </b>
+                <div className={s.zaehlStandSpur} aria-hidden="true">
+                  <div style={{ width: `${(erledigtAnzahl / faecher.length) * 100}%` }} />
+                </div>
+                {ablaufend > 0 && <div className={s.zaehlStandNotiz}>{ablaufend} laufen bald ab</div>}
+              </div>
+              <button
+                className={`${s.knopf} ${s.knopfTinte}`}
+                type="button"
+                onClick={weiterzaehlen}
+                data-rolle="naechste-offene"
+              >
+                Weiterzählen
+              </button>
+            </div>
+          ) : null}
+        </div>
+        <div className={s.zaehlSpalte}>
         <div className={s.fachraster} data-rolle="zaehlliste">
           {nachFach.map(({ fach, lage, ablesenImFach: plombenImFach, imFach, bzImFach, setzenImFach }) => {
             const auf = aktivesFach === fach;
             const stand = fachStand[fach];
             const rest = fachRest(fach);
             const aufgedecktHier = fachAufgedeckt(fach);
-            const erledigt = fachErledigt(fach);
-            const zeilen = plombenImFach.length + imFach.length + bzImFach.length;
             const fehltHier = aufgedecktHier && imFach.some((p) => luecke(p) > 0);
             return (
-              <div key={fach} data-rolle="fach" data-fach={fach} data-stand={erledigt ? stand : aufgedecktHier ? "aufgedeckt" : "zaehlen"}>
+              <div key={fach} data-rolle="fach" data-fach={fach} data-stand={standWert(fach)}>
                 {/*
                   KLEBT BEIM SCROLLEN (IDA-233), innerhalb seines Fachs. Seit IDA-442 ein Knopf: Fächer
                   sind frei wählbar, ein Tipp klappt auf oder zu. Rechts der Stand — gezählt, fertig
@@ -1673,9 +1742,7 @@ export function CheckFlow({
                     {lage && <span className={s.fachLage} data-rolle="fach-lage"> · {lage}</span>}
                   </span>
                   <span className={s.fachStand} data-rolle="fach-stand">
-                    {erledigt
-                      ? (stand === "spaeter" ? "später holen" : "fertig")
-                      : aufgedecktHier ? "auffüllen" : `${zeilen - rest} von ${zeilen}`}
+                    {standText(fach)}
                   </span>
                 </button>
                 {auf && (
@@ -2215,34 +2282,8 @@ export function CheckFlow({
             </span>
           </div>
         )}
-
-        {/*
-          EINE LEISTE, NICHT ZWEI (Ruben, 2026-12-03): solange ein Fach offen ist, steht NUR der Stand
-          da, mit der einen Handlung, die dran ist („Weiterzählen"); ist alles erledigt, steht NUR die
-          Weiter-Leiste da. Der Stand klebt am unteren Rand (IDA-233), er trägt KEIN „Weiter"
-          (DRK-304) und keine Live-Region (eine Ansage je Tipp wäre Lärm).
-        */}
-        {faecherOffen.length > 0 ? (
-          <div className={s.zaehlStand} data-rolle="zaehl-stand">
-            <div className={s.zaehlStandText} data-rolle="zaehl-summe">
-              <b>
-                Noch {faecherOffen.length} von {mehrzahl(faecher.length, "Fach", "Fächern")} offen
-              </b>
-              <div className={s.zaehlStandSpur} aria-hidden="true">
-                <div style={{ width: `${(erledigtAnzahl / faecher.length) * 100}%` }} />
-              </div>
-              {ablaufend > 0 && <div className={s.zaehlStandNotiz}>{ablaufend} laufen bald ab</div>}
-            </div>
-            <button
-              className={`${s.knopf} ${s.knopfTinte}`}
-              type="button"
-              onClick={weiterzaehlen}
-              data-rolle="naechste-offene"
-            >
-              Weiterzählen
-            </button>
-          </div>
-        ) : null}
+        </div>
+        </div>
 
         {fehlerBereich}
 
