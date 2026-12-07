@@ -555,3 +555,23 @@ describe("IDA-441 — das Fach eines Geräts auf seiner Einheit", () => {
     expect(geraeteZeilen()[0]?.fachLabel).toBe("G1");
   });
 });
+
+describe("IDA-447 — Pflichtgerät im Kurzcheck", () => {
+  const speichere = (extra: Record<string, unknown>) =>
+    geraetSpeichern({ typ: "medizin", name: "AED", lagerortId: "ort-aktiv", ...extra }, t.db);
+
+  it("ist ein neues Gerät nur, wenn der Schalter gesetzt ist", async () => {
+    const ohne = wertVon<{ id: string }>(await speichere({})).id;
+    const mit = wertVon<{ id: string }>(await speichere({ name: "C3", immerPruefen: true })).id;
+    expect(geraeteZeilen().find((g) => g.id === ohne)?.immerPruefen).toBe(false);
+    expect(geraeteZeilen().find((g) => g.id === mit)?.immerPruefen).toBe(true);
+  });
+
+  it("nimmt den Schalter beim Bearbeiten ohne Feld (altes Formular) nicht still zurück", async () => {
+    const id = wertVon<{ id: string }>(await speichere({ immerPruefen: true })).id;
+    expect(await speichere({ id, name: "AED 2" })).toMatchObject({ ok: true });
+    expect(geraeteZeilen()[0]?.immerPruefen).toBe(true);
+    expect(await speichere({ id, immerPruefen: false })).toMatchObject({ ok: true });
+    expect(geraeteZeilen()[0]?.immerPruefen).toBe(false);
+  });
+});

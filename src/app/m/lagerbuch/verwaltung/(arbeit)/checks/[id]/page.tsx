@@ -145,6 +145,16 @@ export function checkDetailInhalt(
       bemerkungText: "—",
     });
   }
+  // IDA-447: ein gescanntes Gerät einer anderen Einheit — gemeldet als Mangel, nicht umgebucht.
+  for (const f of check.fremdeGeraete) {
+    geraeteZeilen.push({
+      id: `fremd:${f.geraetId}`,
+      name: f.name,
+      vorhandenChip: chip("falsches Gerät", "rot", "warnung"),
+      zustandChip: chip(`gehört zu ${f.ort}`, "grau"),
+      bemerkungText: "—",
+    });
+  }
   const flaschenZeilen: FlascheAnzeigeZeile[] = check.flaschen.map((flasche) => {
     const nichtGemessen = flasche.druckBar === null;
     const fuellstandChip = nichtGemessen

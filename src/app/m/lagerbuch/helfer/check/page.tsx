@@ -15,7 +15,7 @@ import { faecherImLaufweg, lageText, lageVon } from "../../_lib/domain/laufweg";
 import { boxOrt } from "../../_lib/lesepfade/entnahmebox";
 import { fahrzeugpruefungFuerEinheit } from "../../_lib/lesepfade/fahrzeugpruefung";
 import { plombenNummerNorm } from "../../_lib/plombe";
-import { grundText } from "../../_lib/domain/stichprobe";
+import { geraeteGrundText, grundText } from "../../_lib/domain/stichprobe";
 import { fmtDatumZeit } from "../../_lib/zeit";
 import { verfallSchwellen } from "../../_lib/domain/verfall";
 import { einWert } from "../../_lib/suchparameter";
@@ -374,7 +374,8 @@ export default async function CheckSeite({
   const box = boxOrt(db);
   // IDA-433: BZ-Geräte stehen wie Material in ihrem Fach; geprüft wird nur „da".
   const bz = bzGeraeteFuerCheck(db, gewaehlt.id);
-  const geraete = geraeteFuerLagerort(db, gewaehlt.id).map((g) => ({
+  const geraeteZeilen = geraeteFuerLagerort(db, gewaehlt.id);
+  const geraeteAlle = geraeteZeilen.map((g) => ({
     id: g.id, typ: g.typ, name: g.name, selbsttest: g.selbsttest, fachLabel: g.fachLabel,
   }));
   // ⚠️ `letzterDruck` geht UNVERAENDERT weiter, `null` eingeschlossen. Ein
@@ -426,18 +427,36 @@ export default async function CheckSeite({
    * dieselbe Stichprobe, man kann sich keine leichtere erladen.
    */
   const plombenListe = plombenFuerLagerort(db, gewaehlt.id);
-  const vorlage = soll.length + bz.length > 0
+  /*
+   * IDA-447: auch eine Einheit, die NUR Geräte trägt, bekommt die Wahl — der Kurzcheck prüft dort die
+   * Pflichtgeräte und vier im Wechsel. Gibt es gar nichts zu ziehen (keine Bestückung, kein BZ-Gerät
+   * und nicht mehr Geräte, als der Kurzcheck ohnehin nähme), ist jeder Check ein Vollcheck.
+   */
+  const vorlage = soll.length + bz.length + geraeteAlle.length > 0
     ? kurzcheckVorlage(db, {
         fahrzeugId: gewaehlt.id,
         soll: soll.map((p) => ({ ...p, immerZaehlen: immerZaehlen.has(p.id) })),
         bz,
+        geraete: geraeteZeilen.map((g) => ({ id: g.id, fachLabel: g.fachLabel, immerPruefen: g.immerPruefen })),
         plomben: plombenListe,
         letzterCheckId: letzteCheckId(db, gewaehlt.id),
       })
     : null;
+  const nurGeraeteOhneAuswahl = vorlage !== null && soll.length + bz.length === 0
+    && vorlage.geraete.length === geraeteAlle.length;
+  /*
+   * IDA-447 — DIE GERÄTE DIESES CHECKS. Im Vollcheck alle; im Kurzcheck die gezogenen, in der Folge
+   * des Laufwegs (wie sie aus dem Lesepfad kommen), mit ihrem Grund als Satz.
+   */
+  const geraeteGrund = artWahl === "kurz" && vorlage
+    ? new Map(vorlage.geraete.map((t) => [t.id, geraeteGrundText(t)]))
+    : null;
+  const geraete = geraeteGrund
+    ? geraeteAlle.filter((g) => geraeteGrund.has(g.id)).map((g) => ({ ...g, grund: geraeteGrund.get(g.id)! }))
+    : geraeteAlle;
   const art: "kurz" | "voll" | null = artWahl === "kurz" || artWahl === "voll"
     ? artWahl
-    : vorlage ? null : "voll";
+    : vorlage && !nurGeraeteOhneAuswahl ? null : "voll";
 
   if (art === null && vorlage) {
     return (
@@ -454,7 +473,10 @@ export default async function CheckSeite({
             plomben: plombenListe.length,
             abgedeckt: vorlage.abgedeckt,
             gesamt: vorlage.gesamt,
+            geraete: vorlage.geraete.length,
           }}
+          geraeteGesamt={vorlage.geraeteGesamt}
+          sauerstoff={flaschen.length > 0}
           plombenGesamt={plombenListe.length}
           letzterCheckText={letzterCheckText}
         />
@@ -551,6 +573,8 @@ export default async function CheckSeite({
         versiegelt={art === "kurz" && vorlage ? vorlage.versiegelt : {}}
         plomben={plombenFuerFlow}
         geraete={geraete}
+        // IDA-447: wie viele Geräte der Einheit heute NICHT dran sind — der Geräteschritt nennt es.
+        geraeteUebrig={geraeteAlle.length - geraete.length}
         bz={bz}
         flaschen={flaschen}
         verfall={verfall}

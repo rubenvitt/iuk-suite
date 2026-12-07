@@ -55,6 +55,8 @@ export type GeraetZeile = {
   selbsttest: boolean;
   /** IDA-441: das Fach auf der Einheit; `null` nur bei Altdaten. */
   fachLabel: string | null;
+  /** IDA-447: im Kurzcheck jedes Mal dran (Pflichtgerät). */
+  immerPruefen: boolean;
   faelligkeit: DatumFaelligkeit;
   /** ⚠️ `null` bei typ='objekt' ohne Ablaufdatum — dann gibt es KEINEN Chip. */
   chip: FaelligChip | null;
@@ -69,7 +71,8 @@ function toZeile(
     lagerortId: g.lagerortId, lagerortName: standort.name,
     lagerortStandort: standort, anmerkung: g.anmerkung,
     mtkFaellig: g.mtkFaellig, beschreibung: g.beschreibung, ablaufdatum: g.ablaufdatum,
-    aktiv: g.aktiv, selbsttest: g.selbsttest, fachLabel: g.fachLabel, faelligkeit: f, chip: geraetFaelligChip(g.typ, f),
+    aktiv: g.aktiv, selbsttest: g.selbsttest, fachLabel: g.fachLabel,
+    immerPruefen: g.immerPruefen, faelligkeit: f, chip: geraetFaelligChip(g.typ, f),
   };
 }
 

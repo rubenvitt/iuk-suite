@@ -23,6 +23,8 @@ export function CheckArtWahl({
   gescannt,
   kurz,
   plombenGesamt,
+  geraeteGesamt = 0,
+  sauerstoff = true,
   letzterCheckText,
 }: {
   fahrzeug: { id: string; name: string; kennung: string | null; einheitenart: Einheitenart | null };
@@ -34,8 +36,14 @@ export function CheckArtWahl({
     plomben: number;
     abgedeckt: number;
     gesamt: number;
+    /** IDA-447: Geräte des heutigen Kurzchecks (Pflichtgeräte und vier im Wechsel). */
+    geraete?: number;
   };
   plombenGesamt: number;
+  /** IDA-447: alle aktiven Geräte der Einheit. */
+  geraeteGesamt?: number;
+  /** Hat die Einheit Sauerstoffflaschen? */
+  sauerstoff?: boolean;
   letzterCheckText: string | null;
 }) {
   const ziel = (art: "kurz" | "voll") => {
@@ -43,10 +51,21 @@ export function CheckArtWahl({
     if (gescannt) q.set("gescannt", gescannt);
     return `/helfer/check?${q.toString()}`;
   };
+  /*
+   * IDA-447: die Geräte mit ihrer Zahl — „3 von 9 Geräten prüfen“ sagt, dass der Kurzcheck auch hier
+   * nur einen Teil nimmt. Eine Zahl, die fehlt (Aufruf von vorher), fällt auf den alten Satz zurück.
+   */
+  const geraeteKurz = kurz.geraete ?? geraeteGesamt;
+  const geraeteTeil = geraeteGesamt === 0
+    ? null
+    : geraeteKurz === geraeteGesamt
+      ? `${geraeteGesamt === 1 ? "1 Gerät" : `alle ${geraeteGesamt} Geräte`} prüfen`
+      : `${geraeteKurz} von ${geraeteGesamt} Geräten prüfen`;
   const teile = [
     kurz.plomben > 0 && `${kurz.plomben} ${kurz.plomben === 1 ? "Plombe" : "Plomben"} ablesen`,
-    `${kurz.positionen} ${kurz.positionen === 1 ? "Position" : "Positionen"} zählen`,
-    "Geräte und Sauerstoff",
+    (kurz.positionen > 0 || kurz.gesamt > 0)
+      && `${kurz.positionen} ${kurz.positionen === 1 ? "Position" : "Positionen"} zählen`,
+    ...(kurz.geraete === undefined ? ["Geräte und Sauerstoff"] : [geraeteTeil, sauerstoff && "Sauerstoff"]),
   ].filter(Boolean);
 
   return (
@@ -74,7 +93,7 @@ export function CheckArtWahl({
           <div className={s.zeileHaupt}>
             <div className={s.zeileName}>Vollcheck</div>
             <p className={s.fussnote} style={{ margin: "4px 0 0" }}>
-              Alle {kurz.gesamt} Positionen zählen
+              {kurz.gesamt > 0 ? `Alle ${kurz.gesamt} Positionen zählen` : `Alle ${geraeteGesamt} Geräte prüfen`}
               {plombenGesamt > 0 && " · Plomben neu setzen"}
             </p>
           </div>
