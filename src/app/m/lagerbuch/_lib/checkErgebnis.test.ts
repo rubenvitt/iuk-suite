@@ -317,6 +317,23 @@ describe("Check-Art „verwaltung\" und ihre Bewegungen", () => {
   });
 });
 
+describe("IDA-447 — gescannte Geräte anderer Einheiten", () => {
+  const rumpf = { version: 2, positionen: [], geraete: [], flaschen: [], verfall: [], artikel: [] };
+
+  it("liest die Liste, wo es sie gibt", () => {
+    const e = parseCheckErgebnis(JSON.stringify({
+      ...rumpf, fremdeGeraete: [{ geraetId: "g-1", name: "AED", ort: "KTW 2" }],
+    }));
+    if (e.version !== 2) throw new Error("V2 erwartet");
+    expect(e.fremdeGeraete).toEqual([{ geraetId: "g-1", name: "AED", ort: "KTW 2" }]);
+  });
+
+  it("ein Check ohne fremde Geräte — oder von vorher — trägt das Feld nicht; Müll statt Liste auch nicht", () => {
+    expect(parseCheckErgebnis(JSON.stringify(rumpf))).not.toHaveProperty("fremdeGeraete");
+    expect(parseCheckErgebnis(JSON.stringify({ ...rumpf, fremdeGeraete: "g-1" }))).not.toHaveProperty("fremdeGeraete");
+  });
+});
+
 describe("IDA-449 — der Schritt „Fahrzeug“ im Ergebnis", () => {
   const v2 = (o: Record<string, unknown>) => {
     const e = parseCheckErgebnis(JSON.stringify({ positionen: [], ...o }));

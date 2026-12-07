@@ -491,6 +491,7 @@ describe("NeuGeraet", () => {
       fachLabel: "Heck",
       anmerkung: "bereit",
       selbsttest: false,
+      immerPruefen: false,
       mtkFaellig: undefined,
     });
     await warteAuf(
@@ -522,6 +523,7 @@ describe("NeuGeraet", () => {
       fachLabel: "Heck",
       anmerkung: undefined,
       selbsttest: false,
+      immerPruefen: false,
       beschreibung: "Spineboard mit Gurtspinne",
       ablaufdatum: undefined,
     });

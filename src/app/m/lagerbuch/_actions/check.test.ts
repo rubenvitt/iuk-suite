@@ -101,7 +101,7 @@ vi.mock("../_db/client", () => ({
   getDb: () => { throw new Error("getDb() im Test — jeder Aufruf uebergibt t.db"); },
 }));
 
-import { checkAbschluss } from "./check";
+import { checkAbschluss, checkGeraetZuCode } from "./check";
 import { VOLLE_REICHWEITE } from "../_lib/helferBereich";
 
 let t: TestDb;
@@ -671,6 +671,90 @@ describe("checkAbschluss — IDA-377: ein auffaelliges Geraet wird ein Mangel", 
   });
 });
 
+describe("checkAbschluss — IDA-447: ein gescanntes Gerät einer anderen Einheit", () => {
+  it("wird ein Mangel „falsches Gerät“ an der prüfenden Einheit, am Gerät — und nicht umgebucht", async () => {
+    const r = await checkAbschluss({
+      fahrzeugId: "fz-1", ...leer, fremdeGeraete: [{ geraetId: "g-fremd" }],
+    }, t.db);
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.wert.geraeteAuffaellig).toBe(1);
+    expect(r.ok && r.wert.geraeteGemeldet).toBe(1);
+    const m = t.db.select().from(maengel).all();
+    expect(m.map((x) => ({ ort: x.lagerortId, geraet: x.geraetId, punkte: x.punkte, text: x.beschreibung })))
+      .toEqual([{ ort: "fz-1", geraet: "g-fremd", punkte: ["Etwas anderes"], text: "Falsches Gerät: Fremd gehört zu MTW" }]);
+    // Kein Umbuchen: das Gerät steht weiter, wo die Verwaltung es führt.
+    expect(t.db.select().from(geraete).where(eq(geraete.id, "g-fremd")).get()?.lagerortId).toBe("fz-2");
+    const roh = JSON.parse(t.db.select().from(checks).all()[0]!.ergebnis!);
+    expect(roh.fremdeGeraete).toEqual([{ geraetId: "g-fremd", name: "Fremd", ort: "MTW" }]);
+  });
+
+  it("legt keinen zweiten Mangel an, solange derselbe offen ist", async () => {
+    const nutzlast = { fahrzeugId: "fz-1", ...leer, fremdeGeraete: [{ geraetId: "g-fremd" }] };
+    await checkAbschluss(nutzlast, t.db);
+    const r = await checkAbschluss(nutzlast, t.db);
+    expect(r.ok && r.wert.geraeteGemeldet).toBe(1);
+    expect(t.db.select().from(maengel).all()).toHaveLength(1);
+  });
+
+  it("ein eigenes Gerät in der Liste wird übergangen, ohne Ergebnisfeld", async () => {
+    const r = await checkAbschluss({
+      fahrzeugId: "fz-1", ...leer, fremdeGeraete: [{ geraetId: "g-1" }],
+    }, t.db);
+    expect(r.ok && r.wert.geraeteGemeldet).toBe(0);
+    expect(t.db.select().from(maengel).all()).toEqual([]);
+    expect(JSON.parse(t.db.select().from(checks).all()[0]!.ergebnis!)).not.toHaveProperty("fremdeGeraete");
+  });
+
+  it("ein unbekanntes oder stillgelegtes Gerät wirft — und nichts ist geschrieben", async () => {
+    t.db.update(geraete).set({ aktiv: false }).where(eq(geraete.id, "g-fremd")).run();
+    for (const geraetId of ["g-fremd", "gibt-es-nicht"]) {
+      await expect(checkAbschluss({ fahrzeugId: "fz-1", ...leer, fremdeGeraete: [{ geraetId }] }, t.db))
+        .rejects.toThrow();
+    }
+    expect(t.db.select().from(checks).all()).toEqual([]);
+    expect(t.db.select().from(maengel).all()).toEqual([]);
+  });
+});
+
+describe("checkGeraetZuCode — IDA-447: der Gerätescan im Check", () => {
+  beforeEach(() => {
+    t.db.update(geraete).set({ barcode: "SN-1", fachLabel: "Heck" }).where(eq(geraete.id, "g-1")).run();
+    t.db.update(geraete).set({ barcode: "SN-2" }).where(eq(geraete.id, "g-fremd")).run();
+  });
+
+  it("findet ein Gerät dieser Einheit als „hier“, auch über den /g/-Link", async () => {
+    const erwartet = {
+      ok: true,
+      wert: { art: "hier", geraet: { id: "g-1", typ: "medizin", name: "Absaugpumpe", selbsttest: false, fachLabel: "Heck" } },
+    };
+    expect(await checkGeraetZuCode({ fahrzeugId: "fz-1", code: " SN-1 " }, t.db)).toEqual(erwartet);
+    expect(await checkGeraetZuCode({ fahrzeugId: "fz-1", code: "https://x.example/g/SN-1" }, t.db)).toEqual(erwartet);
+  });
+
+  it("nennt ein Gerät einer anderen Einheit „fremd“, mit deren Namen", async () => {
+    expect(await checkGeraetZuCode({ fahrzeugId: "fz-1", code: "SN-2" }, t.db)).toEqual({
+      ok: true, wert: { art: "fremd", geraet: { id: "g-fremd", name: "Fremd", ort: "MTW" } },
+    });
+  });
+
+  it("antwortet mit null für unbekannt, stillgelegt oder leer — und schreibt nichts", async () => {
+    t.db.update(geraete).set({ aktiv: false }).where(eq(geraete.id, "g-fremd")).run();
+    for (const code of ["SN-9", "SN-2", "   "]) {
+      expect(await checkGeraetZuCode({ fahrzeugId: "fz-1", code }, t.db)).toEqual({ ok: true, wert: null });
+    }
+    expect(t.db.select().from(checks).all()).toEqual([]);
+  });
+
+  it("trägt denselben Riegel wie der Abschluss — auch die Absage für den Regal-Code", async () => {
+    riegel.mockResolvedValue({ ok: false, grund: "sitzung" });
+    expect(await checkGeraetZuCode({ fahrzeugId: "fz-1", code: "SN-1" }, t.db))
+      .toEqual({ ok: false, grund: "sitzung", text: RIEGEL_TEXTE.sitzung });
+    riegel.mockResolvedValue({ ...ZUGANG_OK, zugang: { ...ZUGANG_OK.zugang, reichweite: ["entnahme"] as const } });
+    expect(await checkGeraetZuCode({ fahrzeugId: "fz-1", code: "SN-1" }, t.db))
+      .toMatchObject({ ok: false, grund: "bereich" });
+  });
+});
+
 describe("checkAbschluss — IDA-433: BZ-Geräte, nur „vorhanden“", () => {
   const bz = (id: string, lagerortId: string, fachLabel: string | null = null, aktiv = true) =>
     t.db.insert(bzGeraete).values({
@@ -1086,11 +1170,11 @@ describe("checkAbschluss — revalidatePath, INNERE Pfade (§7.9.5)", () => {
 });
 
 describe("Bauform", () => {
-  it("traegt \"use server\" und exportiert GENAU EINE Action", () => {
+  it("traegt \"use server\" und exportiert genau den Abschluss und den Gerätescan (IDA-447)", () => {
     const q = ohneKommentare(readFileSync(QUELLE, "utf8"));
     expect(q).toMatch(/^"use server";/m);
     expect([...q.matchAll(/^export async function (\w+)/gm)].map((m) => m[1]))
-      .toEqual(["checkAbschluss"]);
+      .toEqual(["checkAbschluss", "checkGeraetZuCode"]);
   });
 
   it("ruft `requireLagerbuchHost` NICHT — der Riegel ruft ihn intern", () => {

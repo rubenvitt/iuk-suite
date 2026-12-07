@@ -23,6 +23,7 @@ type Werte = {
   beschreibung?: string;
   ablaufdatum?: Dayjs | null;
   selbsttest?: boolean;
+  immerPruefen?: boolean;
   fachLabel?: string;
 };
 
@@ -120,6 +121,7 @@ export function NeuGeraet({
           lagerortId: werte.lagerortId,
           anmerkung: werte.anmerkung?.trim() || undefined,
           selbsttest: werte.selbsttest === true,
+          immerPruefen: werte.immerPruefen === true,
           // IDA-441: Pflicht auf einer Einheit; im Lager gibt es das Feld nicht.
           fachLabel: werte.fachLabel?.trim() || undefined,
         };
@@ -263,6 +265,10 @@ export function NeuGeraet({
           {/* IDA-411: z. B. corpuls C3 oder AED — der Check fragt dann „Selbsttest bestanden?“. */}
           <Form.Item name="selbsttest" valuePropName="checked">
             <Checkbox>Im Check nach dem Selbsttest fragen</Checkbox>
+          </Form.Item>
+          {/* IDA-447: sonst ist das Gerät im Kurzcheck im Wechsel dran, vier je Check. */}
+          <Form.Item name="immerPruefen" valuePropName="checked">
+            <Checkbox>Im Kurzcheck jedes Mal prüfen</Checkbox>
           </Form.Item>
         </Form>
         {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}

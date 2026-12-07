@@ -18,9 +18,11 @@ import { CHECK_MESSUNG, ZUSTAND_DEFEKT, type Zustand } from "../konstanten";
 import { o2Status } from "../domain/o2";
 import { istAbgelaufen } from "../domain/verfall";
 import { fmtVerfallLang } from "../format";
-import { ortsartAus, PUNKT_O2_ABGELAUFEN, punktFuerGeraet } from "../maengel/checkliste";
+import { SONSTIGES, ortsartAus, PUNKT_O2_ABGELAUFEN, punktFuerGeraet } from "../maengel/checkliste";
 import { legeMangelAn, offenerMangelZuGeraet, type NeuerMangel } from "../maengel/daten";
-import type { CheckBzRoh, CheckFlascheRoh, CheckGeraetRoh, CheckPlombeRoh } from "../checkErgebnis";
+import type {
+  CheckBzRoh, CheckFlascheRoh, CheckFremdesGeraetRoh, CheckGeraetRoh, CheckPlombeRoh,
+} from "../checkErgebnis";
 import type { Quelle, Tx } from "./abbuchung";
 
 /** Eine Soll-Position der Einheit, OHNE Grabsteine (`entfernt`) — die filtert der Aufrufer. */
@@ -148,6 +150,59 @@ export function bucheGeraeteAntworten(
     };
   });
   return { ergebnis, auffaellig, gemeldet };
+}
+
+/** IDA-447: der Satz, mit dem ein falsches Gerät unter Mängel steht. */
+export const falschesGeraetText = (name: string, ort: string) => `Falsches Gerät: ${name} gehört zu ${ort}`;
+
+/**
+ * IDA-447 — EIN GERÄT EINER ANDEREN EINHEIT, im Check gescannt. Es wird NICHT umgebucht
+ * (Entscheidung 05.12.2026): wo es hingehört, entscheidet die Verwaltung. Gemeldet wird es als Mangel
+ * an DIESER Einheit — dort liegt es — mit dem Gerät verknüpft, damit es auch an seiner Seite steht.
+ * Steht dieselbe Meldung schon offen, kommt keine zweite dazu.
+ *
+ * ⚠️ NUR EIN AKTIVES GERÄT, DAS NICHT HIER STEHT. Ein Gerät dieser Einheit ist kein falsches (es
+ * wurde inzwischen umgesetzt, oder die Nutzlast ist gebaut): es wird still übergangen. Ein
+ * unbekanntes wirft und rollt den Check zurück wie jede fremde Kennung.
+ */
+export function bucheFremdeGeraete(
+  tx: Tx,
+  a: {
+    fahrzeug: Pick<typeof lagerorte.$inferSelect, "id" | "typ" | "einheitenart">;
+    geraetIds: string[];
+    quelle: NeuerMangel["quelle"];
+    checkId: string;
+  },
+): { ergebnis: CheckFremdesGeraetRoh[]; gemeldet: number } {
+  const ergebnis: CheckFremdesGeraetRoh[] = [];
+  for (const geraetId of new Set(a.geraetIds)) {
+    const g = tx.select({ id: geraete.id, name: geraete.name, lagerortId: geraete.lagerortId, aktiv: geraete.aktiv })
+      .from(geraete).where(eq(geraete.id, geraetId)).get();
+    if (!g || !g.aktiv) throw new Error("Gerät nicht gefunden");
+    if (g.lagerortId === a.fahrzeug.id) continue;
+    const ort = tx.select({ name: lagerorte.name }).from(lagerorte).where(eq(lagerorte.id, g.lagerortId)).get()?.name
+      ?? "einem anderen Ort";
+    const beschreibung = falschesGeraetText(g.name, ort);
+    const offen = tx.select({ id: maengel.id }).from(maengel)
+      .where(and(eq(maengel.lagerortId, a.fahrzeug.id), eq(maengel.geraetId, g.id),
+        eq(maengel.beschreibung, beschreibung), isNull(maengel.erledigtAt)))
+      .get();
+    if (!offen) {
+      legeMangelAn(tx, {
+        lagerortId: a.fahrzeug.id,
+        punkte: [SONSTIGES],
+        beschreibung,
+        melderName: null,
+        quelle: a.quelle,
+        fotos: 0,
+        jetzt: new Date(),
+        geraetId: g.id,
+        checkId: a.checkId,
+      });
+    }
+    ergebnis.push({ geraetId: g.id, name: g.name, ort });
+  }
+  return { ergebnis, gemeldet: ergebnis.length };
 }
 
 /**

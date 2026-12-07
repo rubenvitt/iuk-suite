@@ -1075,10 +1075,21 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
    *        gruen und GRAU (kein Datum gepflegt → `keinDatum`, kein Fehlalarm). */
   const gerDa = vorhandeneIds(db.select({ id: geraete.id }).from(geraete).all());
   const geraeteListe = [
-    { id: "ger-defi-rtw1", typ: "medizin" as const, barcode: "4012345678901", name: "AED LIFEPAK CR2", lagerortId: RTW, fachLabel: "Notfallrucksack", anmerkung: null, mtkFaellig: tagIso(jetzt, 18), beschreibung: null, ablaufdatum: null },
+    { id: "ger-defi-rtw1", typ: "medizin" as const, barcode: "4012345678901", name: "AED LIFEPAK CR2", lagerortId: RTW, fachLabel: "Notfallrucksack", anmerkung: null, mtkFaellig: tagIso(jetzt, 18), beschreibung: null, ablaufdatum: null, immerPruefen: true },
     { id: "ger-absaug-rtw1", typ: "medizin" as const, barcode: "4012345678918", name: "Absaugpumpe ACCUVAC Rescue", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: "Saugleistung beim letzten Check auffällig", mtkFaellig: tagIso(jetzt, -12), beschreibung: null, ablaufdatum: null },
     { id: "ger-beatmung-ktw1", typ: "medizin" as const, barcode: "4012345678925", name: "Beatmungsbeutel-Set Erwachsene", lagerortId: KTW, fachLabel: "Fach 3 – Sonstiges", anmerkung: null, mtkFaellig: tagIso(jetzt, 210), beschreibung: null, ablaufdatum: null },
-    { id: "ger-funk-mtw1", typ: "objekt" as const, barcode: "4012345678932", name: "Handfunkgerät HRT", lagerortId: MTW, anmerkung: null, mtkFaellig: null, beschreibung: "Digitalfunk, Akku im Ladeschacht", ablaufdatum: null },
+    { id: "ger-funk-mtw1", typ: "objekt" as const, barcode: "4012345678932", name: "Handfunkgerät", lagerortId: MTW, anmerkung: null, mtkFaellig: null, beschreibung: "Digitalfunk, Akku im Ladeschacht", ablaufdatum: null },
+    /*
+     * IDA-447: genug Geräte am RTW, damit der Kurzcheck im Wechsel zieht — AED und corpuls C3 jedes
+     * Mal (die Entscheidung vom 05.12.2026), von den übrigen sechs vier je Check. Die Handlampen sind
+     * Geräte mit eigener Nummer; als Material bleiben sie über die Soll-Bestückung möglich.
+     */
+    { id: "ger-c3-rtw1", typ: "medizin" as const, barcode: "4012345678949", name: "corpuls C3", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: tagIso(jetzt, 140), beschreibung: null, ablaufdatum: null, immerPruefen: true },
+    { id: "ger-lampe1-rtw1", typ: "objekt" as const, barcode: "4012345678956", name: "Handlampe 1", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: "Akkulampe, Ladeschale links", ablaufdatum: null },
+    { id: "ger-lampe2-rtw1", typ: "objekt" as const, barcode: "4012345678963", name: "Handlampe 2", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: "Akkulampe, Ladeschale rechts", ablaufdatum: null },
+    { id: "ger-spineboard-rtw1", typ: "objekt" as const, barcode: "4012345678970", name: "Spineboard", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: "Mit Kopffixierung und Gurtspinne", ablaufdatum: null },
+    { id: "ger-funk-rtw1", typ: "objekt" as const, barcode: "4012345678987", name: "Handfunkgerät", lagerortId: RTW, fachLabel: "Notfallrucksack", anmerkung: null, mtkFaellig: null, beschreibung: "Digitalfunk", ablaufdatum: null },
+    { id: "ger-tragestuhl-rtw1", typ: "objekt" as const, barcode: "4012345678994", name: "Tragestuhl", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: null, ablaufdatum: null },
     { id: "ger-warnwesten-lager", typ: "objekt" as const, barcode: null, name: "Warnwesten-Satz (6 Stk.)", lagerortId: LAGER_KELLER, anmerkung: null, mtkFaellig: null, beschreibung: "EN ISO 20471, Klasse 2", ablaufdatum: tagIso(jetzt, 25) },
   ].filter((g) => !gerDa.has(g.id));
   for (const g of geraeteListe) {

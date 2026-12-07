@@ -101,6 +101,16 @@ export type CheckBzRoh = {
   vorhanden?: boolean;
 };
 
+/**
+ * IDA-447: ein Gerät einer ANDEREN Einheit, im Check gescannt und als „falsches Gerät“ gemeldet.
+ * Name und Ort sind der Stand beim Check — das Gerät kann danach umgesetzt werden.
+ */
+export type CheckFremdesGeraetRoh = {
+  geraetId: string;
+  name?: string;
+  ort?: string;
+};
+
 export type CheckFlascheRoh = {
   flascheId: string;
   druckBar?: number;
@@ -167,6 +177,8 @@ export type CheckErgebnisV2 = {
   plomben?: CheckPlombeRoh[];
   /** IDA-433: die geprüften BZ-Geräte; fehlt in jedem älteren Check. */
   bzGeraete?: CheckBzRoh[];
+  /** IDA-447: gescannte Geräte anderer Einheiten; fehlt, wo es keine gab. */
+  fremdeGeraete?: CheckFremdesGeraetRoh[];
   /**
    * IDA-449: der Schritt „Fahrzeug" (WOLKE). Fehlt in jedem älteren Check, in jeder Tasche und im
    * Verwaltungscheck. Beim Anzeigen tolerant wie `zustand` an den Geräten: nur `art` und `punkte` müssen
@@ -303,6 +315,7 @@ export function parseCheckErgebnis(roh: string | null): CheckErgebnis {
     ...(typeof o.kommentar === "string" && o.kommentar !== "" ? { kommentar: o.kommentar } : {}),
     ...(Array.isArray(o.plomben) ? { plomben: o.plomben as CheckPlombeRoh[] } : {}),
     ...(Array.isArray(o.bzGeraete) ? { bzGeraete: o.bzGeraete as CheckBzRoh[] } : {}),
+    ...(Array.isArray(o.fremdeGeraete) ? { fremdeGeraete: o.fremdeGeraete as CheckFremdesGeraetRoh[] } : {}),
     ...(fahrzeugAus(o.fahrzeug) ? { fahrzeug: o.fahrzeug as FahrzeugRoh } : {}),
   };
 }
