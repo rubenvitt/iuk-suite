@@ -108,6 +108,7 @@ export default async function HelferSeite({
       sitzungsetikett={sitzungsEtikett(zugang)}
       laeuftAb={zugang.laeuftAb}
       mangelOrt={schrank?.id ?? null}
+      ueberbestand
     >
       <div className={s.schirmKopf} data-rolle="helfer-kopf">
         {schrank ? `${schrank.name} — Artikel wählen` : "Artikel wählen"}

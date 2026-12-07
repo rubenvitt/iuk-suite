@@ -83,9 +83,10 @@ const CheckSchema = z.object({
   positionen: z.array(z.object({
     sollPositionId: z.string().min(1),
     ist: z.coerce.number().int().min(0),
-    // Vom Helfer im Nachfuell-Schritt bestaetigte Menge. Serverseitig pro
-    // Position auf max(0, Soll − Ist) geklemmt und ueber die Umlagerung an der
-    // Handlager-Verfuegbarkeit gekappt.
+    // Vom Helfer im Nachfuell-Schritt bestaetigte Menge. Serverseitig nur
+    // angenommen, wo an der Position etwas fehlt (IDA-444: dann auch ueber die
+    // Luecke hinaus), und ueber die Umlagerung an der Handlager-Verfuegbarkeit
+    // gekappt.
     nachfuellMenge: z.coerce.number().int().min(0),
     /*
      * IDA-247: vom Helfer bestaetigte Menge, die von DIESER Position in die
@@ -393,7 +394,12 @@ export async function checkAbschluss(
         sollMax?: number; box?: number; istAufgedeckt?: number;
       }[] = v.positionen.map((p) => {
         const row = byId.get(p.sollPositionId)!;   // `gruppiereZaehlung` hat die Zugehoerigkeit geprueft
-        const nachfuellWunsch = Math.min(p.nachfuellMenge, Math.max(0, row.soll - p.ist));
+        /*
+         * IDA-444: NICHT MEHR AUF DIE LUECKE GEKLEMMT (Entscheidung 05.12.2026). Wer eine ganze
+         * Packung hineinlegt, wo drei fehlten, hat sie im Fach; gebucht wird, was dort liegt. Wo
+         * nichts fehlt, gibt es weiter nichts aufzufuellen — die Oberflaeche zeigt dort keinen Zaehler.
+         */
+        const nachfuellWunsch = p.ist < row.soll ? p.nachfuellMenge : 0;
         const boxWunsch = Math.min(p.boxMenge, ueberschuss(p.ist, row.soll, row.sollMax));
         const w = wunsch.get(row.artikelId) ?? { nachfuell: 0, box: 0 };
         w.nachfuell += nachfuellWunsch;

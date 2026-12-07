@@ -501,9 +501,9 @@ describe("checkAbschluss — Abgleich und Nachfuellen, pro ARTIKEL", () => {
     expect(r.ok && r.wert.nachgefuellt).not.toBe(r.ok && r.wert.nachfuellBestaetigt);
   });
 
-  it("klemmt die Nachfuellmenge serverseitig auf max(0, Soll − Ist)", async () => {
-    // Der Client klemmt schon (`max={luecke}`), aber die Nutzlast ist
-    // Nutzereingabe. Ohne die Klemmung laegen hier 5 statt 0 im Fahrzeug —
+  it("nimmt keine Nachfuellmenge an, wo nichts fehlt", async () => {
+    // Der Client zeigt dort keinen Zaehler, aber die Nutzlast ist
+    // Nutzereingabe. Ohne die Klemmung laegen hier 99 bzw. 10 im Fahrzeug —
     // das Handlager hat 10.
     const r = await checkAbschluss({
       fahrzeugId: "fz-1", ...leer,
@@ -515,6 +515,21 @@ describe("checkAbschluss — Abgleich und Nachfuellen, pro ARTIKEL", () => {
       .filter((b) => b.lagerortId === HANDLAGER_ID)
       .reduce((s, b) => s + b.menge, 0);
     expect(imHandlager).toBe(10);
+  });
+
+  it("IDA-444: bucht aufgefuellt auch ueber die Luecke hinaus", async () => {
+    // Soll 5, gezaehlt 2, eine ganze Packung mit 8 hineingelegt: im Fach liegen 10.
+    const r = await checkAbschluss({
+      fahrzeugId: "fz-1", ...leer,
+      positionen: [{ sollPositionId: "sp-1", ist: 2, nachfuellMenge: 8 }],
+    }, t.db);
+    expect(r.ok && r.wert.nachfuellBestaetigt).toBe(8);
+    expect(r.ok && r.wert.nachgefuellt).toBe(8);
+    expect(r.ok && r.wert.offen).toBe(0);
+    const imFahrzeug = t.db.select().from(buchungen).all()
+      .filter((b) => b.lagerortId === "fz-1" && b.artikelId === "art-1")
+      .reduce((s, b) => s + b.menge, 0);
+    expect(imFahrzeug).toBe(10);
   });
 
   it("meldet `offen` = Soll − Ist − nachgefuellt", async () => {
