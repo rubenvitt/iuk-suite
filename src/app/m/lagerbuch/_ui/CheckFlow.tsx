@@ -6,7 +6,8 @@ import { Stepper } from "./Stepper";
 import { HelferChip } from "./HelferChip";
 import { LeerZustand } from "./LeerZustand";
 import { Ikone } from "./ikonen";
-import { checkAbschluss, type CheckAbschlussWert } from "../_actions/check";
+import { CheckGeraetScan } from "./CheckGeraetScan";
+import { checkAbschluss, type CheckAbschlussWert, type CheckScanTreffer } from "../_actions/check";
 import { erneuereSitzung } from "../_actions/sitzung";
 import { CODEFELD_LAENGE, CODEFELD_MUSTER, CODEFELD_PLATZHALTER } from "../_lib/tokenForm";
 import {
@@ -86,7 +87,11 @@ export type CheckGeraet = {
   id: string; typ: "medizin" | "objekt"; name: string; selbsttest?: boolean;
   /** IDA-441: das Fach auf der Einheit; die Liste kommt schon im Laufweg sortiert. */
   fachLabel?: string | null;
+  /** IDA-447: im Kurzcheck der Satz, warum das Gerät heute dran ist; im Vollcheck fehlt er. */
+  grund?: string;
 };
+/** IDA-447: ein gescanntes Gerät einer anderen Einheit — es wird als „falsches Gerät“ gemeldet. */
+type FremdesGeraet = { id: string; name: string; ort: string };
 /** IDA-433: ein BZ-Gerät der Einheit; `fachLabel` `null` = kein Fach gepflegt. */
 export type CheckBz = { id: string; name: string; fachLabel: string | null };
 export type CheckFlasche = {
@@ -211,7 +216,8 @@ export function CheckFlow({
   stichprobe,
   versiegelt,
   plomben,
-  geraete: geraeteAlle,
+  geraete: geraeteVorgabe,
+  geraeteUebrig = 0,
   bz = [],
   flaschen,
   verfall,
@@ -249,7 +255,10 @@ export function CheckFlow({
   /** IDA-222: je stehender Plombe die Positionen, die sie bezeugt. */
   versiegelt: Record<string, string[]>;
   plomben: CheckPlombe[];
+  /** Im Vollcheck alle Geräte der Einheit, im Kurzcheck die heute gezogenen (IDA-447). */
   geraete: CheckGeraet[];
+  /** IDA-447: wie viele Geräte der Einheit heute NICHT dran sind (nur im Kurzcheck größer 0). */
+  geraeteUebrig?: number;
   /** IDA-433: die aktiven BZ-Geräte; sie stehen im Zählschritt in ihrem Fach. */
   bz?: CheckBz[];
   flaschen: CheckFlasche[];
@@ -403,12 +412,6 @@ export function CheckFlow({
    */
   fahrzeugPruefung?: { art: FahrzeugArt; kmAkte: number | null } | null;
 }) {
-  /*
-   * IDA-449: ein Erste-Hilfe-Kasten als Gerät steht im Schritt „Fahrzeug" unter dem Punkt
-   * „Erste Hilfe" statt im Schritt „Geräte". Seine Antwort bleibt eine Geräteantwort.
-   */
-  const ehGeraete = fahrzeugPruefung ? geraeteAlle.filter((g) => istErsteHilfeKasten(g.name)) : [];
-  const geraete = geraeteAlle.filter((g) => !ehGeraete.includes(g));
   // DIE SECHS CLIENT-ZUSTAENDE (1:1, `:62-71`). Sie bleiben bei JEDEM Fehler
   // stehen — das ist die tragende Zusage von §7.4.4 und §7.10.3.
   /*
@@ -497,6 +500,26 @@ export function CheckFlow({
   // IDA-247: was je Position in die Entnahmebox wandert.
   const [box, setBox] = useState<Record<string, number>>({});
   const [geraeteState, setGeraeteState] = useState<Record<string, CheckGeraetAntwort>>({});
+  /*
+   * IDA-447 — WAS DER SCAN IM GERÄTESCHRITT HINZUFÜGT. Ein Gerät dieser Einheit, das heute nicht dran
+   * ist, kommt dazu (`geraeteDazu`) und wird geprüft wie die übrigen. Ein Gerät einer anderen Einheit
+   * wird beim Abschluss als „falsches Gerät“ gemeldet (`fremdeGeraete`). `gescannt` sind die Geräte,
+   * deren Nummer gepasst hat — nur Anzeige, aber im Entwurf, damit ein Neuladen sie nicht vergisst.
+   */
+  const [geraeteDazu, setGeraeteDazu] = useState<CheckGeraet[]>([]);
+  const [fremdeGeraete, setFremdeGeraete] = useState<FremdesGeraet[]>([]);
+  const [gescannt, setGescannt] = useState<string[]>([]);
+  /** Die Geräte dieses Checks: die von der Seite (im Kurzcheck die gezogenen) und was der Scan dazugab. */
+  const geraeteAlle: CheckGeraet[] = [
+    ...geraeteVorgabe,
+    ...geraeteDazu.filter((g) => !geraeteVorgabe.some((v) => v.id === g.id)),
+  ];
+  /*
+   * IDA-449: ein Erste-Hilfe-Kasten als Gerät steht im Schritt „Fahrzeug" unter dem Punkt
+   * „Erste Hilfe" statt im Schritt „Geräte". Seine Antwort bleibt eine Geräteantwort.
+   */
+  const ehGeraete = fahrzeugPruefung ? geraeteAlle.filter((g) => istErsteHilfeKasten(g.name)) : [];
+  const geraete = geraeteAlle.filter((g) => !ehGeraete.includes(g));
   /** IDA-433: je BZ-Gerät `true` = da, `false` = fehlt; fehlt der Eintrag, ist es nicht geprüft. */
   const [bzDa, setBzDa] = useState<Record<string, boolean>>({});
   const [druck, setDruck] = useState<Record<string, number>>({});
@@ -573,6 +596,8 @@ export function CheckFlow({
       fach?: typeof fachStand; aufgedeckt?: typeof aufgedeckt;
       /** IDA-443: fehlt in jedem Entwurf von vorher. */
       hoch?: typeof hochBestaetigt;
+      /** IDA-447: fehlen in jedem Entwurf von vorher. */
+      geraeteDazu?: typeof geraeteDazu; fremdeGeraete?: typeof fremdeGeraete; gescannt?: typeof gescannt;
       /** IDA-449: fehlt in jedem Entwurf von vorher. */
       fahrzeug?: FahrzeugStand;
     },
@@ -583,6 +608,7 @@ export function CheckFlow({
     stand: {
       phase, ist, nachfuell, box, geraete: geraeteState, druck, verfall: verfallState,
       plombenWert, plombeFehlt, bz: bzDa, fach: fachStand, aufgedeckt, hoch: hochBestaetigt,
+      geraeteDazu, fremdeGeraete, gescannt,
       fahrzeug: fahrzeugStand,
     },
     wiederherstellen: (w) => {
@@ -590,6 +616,7 @@ export function CheckFlow({
       setGeraeteState(w.geraete); setDruck(w.druck); setVerfallState(verfallJeFach(w.verfall));
       setPlombenWert(w.plombenWert); setPlombeFehlt(w.plombeFehlt); setBzDa(w.bz ?? {});
       setFachStand(w.fach ?? {}); setAufgedeckt(w.aufgedeckt ?? {}); setHochBestaetigt(w.hoch ?? {});
+      setGeraeteDazu(w.geraeteDazu ?? []); setFremdeGeraete(w.fremdeGeraete ?? []); setGescannt(w.gescannt ?? []);
       setFahrzeugStand(w.fahrzeug ?? LEERER_FAHRZEUGSTAND);
     },
     /*
@@ -845,6 +872,31 @@ export function CheckFlow({
   const geraeteOffen = geraete
     .filter((g) => !geraetBeantwortet(geraeteState[g.id], g.selbsttest === true)).length;
 
+  /*
+   * IDA-447 — EIN SCAN IM GERÄTESCHRITT. Passt die Nummer zu einem Gerät der Liste, bekommt es den
+   * Haken „Nummer passt“ und rückt ins Bild. Ein Gerät dieser Einheit, das heute nicht dran ist, kommt
+   * dazu. Ein Gerät einer anderen Einheit steht als „falsches Gerät“ über der Liste und wird beim
+   * Abschluss gemeldet. Reine Anzeige ist nur die Meldung darunter, nicht im Entwurf.
+   */
+  const [scanMeldung, setScanMeldung] = useState<string | null>(null);
+  function geraetGescannt(t: CheckScanTreffer) {
+    if (t.art === "fremd") {
+      setFremdeGeraete((v) => (v.some((x) => x.id === t.geraet.id) ? v : [...v, t.geraet]));
+      setScanMeldung(null);
+      return;
+    }
+    const g = t.geraet;
+    const schonDa = geraete.some((x) => x.id === g.id);
+    if (!schonDa) {
+      setGeraeteDazu((v) => [...v, {
+        id: g.id, typ: g.typ, name: g.name, selbsttest: g.selbsttest, fachLabel: g.fachLabel,
+        grund: "Gescannt, heute nicht dran",
+      }]);
+    }
+    setGescannt((v) => (v.includes(g.id) ? v : [...v, g.id]));
+    setScanMeldung(schonDa ? `Nummer passt: ${g.name}.` : `${g.name} ist dazugekommen. Prüf es mit.`);
+  }
+
   /** `undefined` = noch nicht abgelesen. */
   const druckWert = (f: CheckFlasche): number | undefined => druck[f.id];
   const druckFalsch = (f: CheckFlasche) => {
@@ -871,7 +923,8 @@ export function CheckFlow({
    */
   const etwasEingegeben = [ist, nachfuell, geraeteState, druck, verfallState, plombenWert, plombeFehlt, bzDa, fachStand,
     fahrzeugStand.punkte]
-    .some((z) => Object.keys(z).length > 0) || fahrzeugStand.km !== undefined;
+    .some((z) => Object.keys(z).length > 0) || fahrzeugStand.km !== undefined
+    || geraeteDazu.length > 0 || fremdeGeraete.length > 0;
   useOffenerVorgang(etwasEingegeben && !ergebnis);
 
   const zaehlung = (): CheckZaehlung => ({
@@ -936,6 +989,8 @@ export function CheckFlow({
         : plomben
             .filter((p) => plombeEingabe(p.id) !== "")
             .map((p) => ({ plombeId: p.id, nummer: plombeEingabe(p.id) })),
+      // IDA-447: gescannte Geräte anderer Einheiten — der Server meldet sie als „falsches Gerät“.
+      ...(fremdeGeraete.length > 0 ? { fremdeGeraete: fremdeGeraete.map((f) => ({ geraetId: f.id })) } : {}),
       // IDA-449: nur, wenn die Einheit den Schritt hat — eine Tasche sendet ihn nie.
       ...(fahrzeugPruefung ? { fahrzeugPruefung: fahrzeugNutzlast(fahrzeugPruefung.art, fahrzeugStand) } : {}),
     });
@@ -1054,6 +1109,7 @@ export function CheckFlow({
       ...geraeteAlle.filter((g) => geraetAuffaellig(geraeteState[g.id]))
         .map((g) => `${g.name} (${geraeteState[g.id]?.vorhanden === false ? "fehlt" : "defekt"})`),
       ...bzImCheck.filter((b) => bzDa[b.id] === false).map((b) => `${b.name} (fehlt)`),
+      ...fremdeGeraete.map((f) => `${f.name} (falsches Gerät)`),
     ];
     return (
       <>
@@ -2353,7 +2409,40 @@ export function CheckFlow({
         )}
         <div className={`${s.karte} ${s.kartePad}`}>
           <div className={s.zeileName}>Sind die Geräte da und in Ordnung?</div>
+          {/* IDA-447: im Kurzcheck nur die heute gezogenen — und sagen, dass der Rest nicht vergessen ist. */}
+          {geraeteUebrig > 0 && (
+            <p className={s.fussnote} style={{ margin: "4px 0 0" }} data-rolle="geraete-uebrig">
+              Heute {geraeteVorgabe.length === 1 ? "ist 1 Gerät" : `sind ${geraeteVorgabe.length} Geräte`} dran.
+              {" "}{geraeteUebrig === 1 ? "Das übrige kommt" : `Die übrigen ${geraeteUebrig} kommen`} bei den
+              nächsten Kurzchecks an die Reihe.
+            </p>
+          )}
         </div>
+        <CheckGeraetScan fahrzeugId={fahrzeug.id} onTreffer={geraetGescannt} />
+        {scanMeldung && (
+          <p className={s.fussnote} role="status" data-rolle="geraet-scan-meldung">{scanMeldung}</p>
+        )}
+        {/* IDA-447: ein Gerät einer anderen Einheit — gemeldet wird es erst mit dem Abschluss. */}
+        {fremdeGeraete.map((f) => (
+          // Dieselbe Bauform wie der Hinweis „Dein Scan gilt hier nicht" (DRK-373): gelbe Kante, Tinte im Text.
+          <div className={`${s.karte} ${s.scanHinweis}`} key={f.id} data-rolle="geraet-fremd">
+            <div className={s.scanHinweisKopf}>
+              <span className={s.scanHinweisZeichen}><Ikone name="warnung" /></span>
+              {f.name} gehört zu {f.ort}
+            </div>
+            <p className={s.fussnote} style={{ margin: "0 0 8px" }}>
+              Falsches Gerät. Der Check meldet es der Verwaltung, umgebucht wird es nicht.
+            </p>
+            <button
+              type="button"
+              className={`${s.knopf} ${s.knopfGeist}`}
+              data-rolle="geraet-fremd-entfernen"
+              onClick={() => setFremdeGeraete((v) => v.filter((x) => x.id !== f.id))}
+            >
+              Nicht melden
+            </button>
+          </div>
+        ))}
         <div className={s.karte}>
           {geraete.map((g) => {
             const e = geraetE(g.id);
@@ -2365,8 +2454,14 @@ export function CheckFlow({
               <div className={s.zeile} key={g.id} style={{ alignItems: "flex-start" }} data-rolle="geraet">
                 <div className={`${s.pruefKreis} ${kreis}`} />
                 <div className={s.zeileHaupt}>
-                  <div className={s.zeileName}>{g.name}</div>
+                  <div className={s.zeileName}>
+                    {g.name}
+                    {gescannt.includes(g.id) && (
+                      <>{" "}<HelferChip ton="ok"><Ikone name="haken" groesse={13} />Nummer passt</HelferChip></>
+                    )}
+                  </div>
                   {fachAngabe(g.fachLabel)}
+                  {g.grund && <div className={s.grundZeile} data-rolle="geraet-grund">{g.grund}</div>}
                   <div className={s.wahlReihe}>
                     {/* ⚠️ `aria-pressed` UND der Haken sind die Zusage, dass die
                         Auswahl nicht allein auf der Farbe steht: der Chiptext ist

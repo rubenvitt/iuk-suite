@@ -6,8 +6,9 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb, type DB } from "../_db/client";
 import {
-  bzGeraete, checks, sollPositionen, o2Flaschen, lagerorte, plomben, newId,
+  bzGeraete, checks, geraete, sollPositionen, o2Flaschen, lagerorte, plomben, newId,
 } from "../_db/schema";
+import { normalisiereBarcode } from "../_lib/barcode";
 import { bereichsAbweisung } from "../_lib/helferBereich";
 import { requireHelferSchreibend } from "../_lib/helferZugang";
 import { journalQuelle, zugangsAkteur } from "../_lib/zugangHerkunft";
@@ -27,7 +28,8 @@ import { setzeFachVerfaelle } from "../_lib/schreibpfade/fachVerfall";
 import { verfallFuerLagerort } from "../_lib/lesepfade/verfall";
 import { druckZuHoch } from "../_lib/domain/o2";
 import {
-  bucheBzAntworten, bucheFlaschenMessungen, bucheGeraeteAntworten, gruppiereZaehlung, schreibeCheckZeile,
+  bucheBzAntworten, bucheFlaschenMessungen, bucheFremdeGeraete, bucheGeraeteAntworten, gruppiereZaehlung,
+  schreibeCheckZeile,
   setzePlombenNummern,
 } from "../_lib/schreibpfade/check";
 import { offenJeArtikel } from "../_lib/domain/check";
@@ -135,6 +137,8 @@ const CheckSchema = z.object({
     bzGeraetId: z.string().min(1),
     vorhanden: z.boolean(),
   })).default([]),
+  /** IDA-447: gescannte Geräte anderer Einheiten — sie werden als „falsches Gerät“ gemeldet. */
+  fremdeGeraete: z.array(z.object({ geraetId: z.string().min(1) })).max(50).default([]),
   // Im Fahrzeug abgelesener Verfall je Artikel („YYYY-MM", fruehestes Datum im
   // Fahrzeug). Durchgehend optional: null/"" loescht eine fruehere Angabe, ein
   // FEHLENDER Eintrag laesst sie unangetastet.
@@ -624,8 +628,12 @@ export async function checkAbschluss(
       const bzGebucht = bucheBzAntworten(tx, {
         fahrzeug: fz, antworten: v.bzGeraete, quelle, checkId,
       });
-      geraeteAuffaellig = geraeteGebucht.auffaellig + bzGebucht.fehlen;
-      geraeteGemeldet = geraeteGebucht.gemeldet + bzGebucht.gemeldet;
+      // IDA-447: ein falsches Gerät zählt und meldet wie ein auffälliges.
+      const fremdGebucht = bucheFremdeGeraete(tx, {
+        fahrzeug: fz, geraetIds: v.fremdeGeraete.map((f) => f.geraetId), quelle, checkId,
+      });
+      geraeteAuffaellig = geraeteGebucht.auffaellig + bzGebucht.fehlen + fremdGebucht.ergebnis.length;
+      geraeteGemeldet = geraeteGebucht.gemeldet + bzGebucht.gemeldet + fremdGebucht.gemeldet;
 
       // IDA-449: nach den Geräten — ein Erste-Hilfe-Kasten als Gerät läuft dort mit.
       let fahrzeugErgebnis: FahrzeugRoh | undefined;
@@ -719,6 +727,7 @@ export async function checkAbschluss(
           art: v.art,
           plomben: plombenErgebnis,
           ...(bzGebucht.ergebnis.length > 0 ? { bzGeraete: bzGebucht.ergebnis } : {}),
+          ...(fremdGebucht.ergebnis.length > 0 ? { fremdeGeraete: fremdGebucht.ergebnis } : {}),
           ...(fahrzeugErgebnis ? { fahrzeug: fahrzeugErgebnis } : {}),
           // IDA-358: die Rückmeldung an das Gerät, für eine Wiederholung derselben Sendung.
           abschluss: {
@@ -767,6 +776,47 @@ export async function checkAbschluss(
       },
     };
   });
+}
+
+/**
+ * IDA-447 — WAS EIN GESCANNTES GERÄT IM CHECK IST. Scannen geht, muss aber nicht: im Geräteschritt
+ * bestätigt eine passende Nummer das Gerät, ein Gerät DIESER Einheit, das heute nicht dran ist, kommt
+ * dazu, und ein Gerät einer ANDEREN Einheit wird als „falsches Gerät“ gemeldet — erst mit dem
+ * Abschluss, und ohne es umzubuchen (Entscheidung 05.12.2026).
+ *
+ * `hier` trägt dieselben Felder wie ein Gerät im Check (`CheckGeraet`), nicht mehr: die Antwort
+ * reist auf ein privates Telefon (Falle 15). `fremd` nennt nur Name und Ort des anderen Geräts.
+ */
+export type CheckScanTreffer =
+  | { art: "hier"; geraet: { id: string; typ: "medizin" | "objekt"; name: string; selbsttest: boolean; fachLabel: string | null } }
+  | { art: "fremd"; geraet: { id: string; name: string; ort: string } };
+
+export async function checkGeraetZuCode(
+  eingabe: { fahrzeugId: string; code: string },
+  db: DB = getDb(),
+): Promise<HelferErgebnis<CheckScanTreffer | null>> {
+  // Derselbe Riegel wie beim Abschluss: wer den Check nicht abschließen darf, sucht auch kein Gerät.
+  const riegel = await requireHelferSchreibend(db);
+  if (!riegel.ok) return { ok: false, grund: riegel.grund, text: RIEGEL_TEXTE[riegel.grund] };
+  const bereich = bereichsAbweisung(riegel.zugang, "check");
+  if (bereich) return bereich;
+
+  const code = normalisiereBarcode(typeof eingabe?.code === "string" ? eingabe.code : "");
+  const fahrzeugId = typeof eingabe?.fahrzeugId === "string" ? eingabe.fahrzeugId : "";
+  if (!code || !fahrzeugId) return { ok: true, wert: null };
+  const g = db.select().from(geraete).where(eq(geraete.barcode, code)).get();
+  if (!g || !g.aktiv) return { ok: true, wert: null };
+  if (g.lagerortId === fahrzeugId) {
+    return {
+      ok: true,
+      wert: {
+        art: "hier",
+        geraet: { id: g.id, typ: g.typ, name: g.name, selbsttest: g.selbsttest, fachLabel: g.fachLabel },
+      },
+    };
+  }
+  const ort = db.select({ name: lagerorte.name }).from(lagerorte).where(eq(lagerorte.id, g.lagerortId)).get();
+  return { ok: true, wert: { art: "fremd", geraet: { id: g.id, name: g.name, ort: ort?.name ?? "einem anderen Ort" } } };
 }
 
 /** IDA-358: das gespeicherte Ergebnis eines Checks als Rückmeldung — `null`, wenn es fehlt. */

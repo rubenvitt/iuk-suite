@@ -46,6 +46,11 @@ const GeraetSchema = z.object({
    */
   selbsttest: z.boolean().optional(),
   /*
+   * IDA-447: Pflichtgerät im Kurzcheck — jedes Mal dabei statt im Wechsel. Optional aus demselben
+   * Grund wie `selbsttest`: ein Formular oder Entwurf von vorher nimmt den Schalter nicht still zurück.
+   */
+  immerPruefen: z.boolean().optional(),
+  /*
    * IDA-441: das Fach auf der Einheit. PFLICHT, sobald das Gerät auf einem Fahrzeug oder in einer
    * Tasche steht — für neue Geräte immer, für bearbeitete, wenn das Formular das Feld schickt. Ein
    * Formular oder Entwurf von vorher kennt es nicht; dann bleibt das Fach, wie es ist (Altdaten
@@ -167,6 +172,7 @@ export async function geraetSpeichern(
         beschreibung: istMedizin ? null : orNull(v.beschreibung),
         ablaufdatum: istMedizin ? null : orNull(v.ablaufdatum),
         ...(v.selbsttest !== undefined ? { selbsttest: v.selbsttest } : {}),
+        ...(v.immerPruefen !== undefined ? { immerPruefen: v.immerPruefen } : {}),
         ...fach,
       };
 

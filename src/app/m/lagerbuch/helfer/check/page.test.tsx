@@ -173,10 +173,13 @@ vi.mock("../../_ui/CheckFlow", () => ({
     art: string;
     stichprobe: Record<string, string> | null;
     plomben: Record<string, unknown>[];
+    geraeteUebrig?: number;
     fahrzeugPruefung?: unknown;
   }) => (
     <div
       data-rolle="flow"
+      data-geraete-uebrig={String(p.geraeteUebrig ?? 0)}
+      data-geraete-gruende={JSON.stringify(p.geraete.map((g) => g.grund ?? null))}
       data-fahrzeug-pruefung={JSON.stringify(p.fahrzeugPruefung ?? null)}
       data-art={p.art}
       data-stichprobe={JSON.stringify(p.stichprobe)}
@@ -233,10 +236,12 @@ vi.mock("../../_ui/ScanHinweis", () => ({
 vi.mock("../../_ui/CheckArtWahl", () => ({
   CheckArtWahl: (p: {
     fahrzeug: { id: string }; gescannt: string | undefined;
-    kurz: Record<string, number>; plombenGesamt: number;
+    kurz: Record<string, number>; plombenGesamt: number; geraeteGesamt?: number; sauerstoff?: boolean;
   }) => (
     <div
       data-rolle="art-wahl"
+      data-geraete-gesamt={String(p.geraeteGesamt)}
+      data-sauerstoff={String(p.sauerstoff)}
       data-fz={p.fahrzeug.id}
       data-gescannt={String(p.gescannt)}
       data-kurz={JSON.stringify(p.kurz)}
@@ -316,6 +321,7 @@ const GERAET = (id: string) => ({
   id, typ: "medizin" as const, name: "AED", barcode: "1234",
   lagerortId: "fz-1", lagerortName: "FZ-1", anmerkung: null,
   mtkFaellig: "2027-01-01", beschreibung: null, ablaufdatum: null, aktiv: true, selbsttest: false,
+  fachLabel: null, immerPruefen: false,
   faelligkeit: { tage: 500, text: "in 500 Tagen" }, chip: null,
 });
 
@@ -1351,7 +1357,7 @@ describe("/helfer/check — Kurzcheck oder Vollcheck (IDA-222)", () => {
     const wahl = query("[data-rolle='art-wahl']");
     expect(wahl.getAttribute("data-fz")).toBe("fz-1");
     expect(JSON.parse(wahl.getAttribute("data-kurz")!)).toEqual({
-      positionen: 2, plomben: 0, abgedeckt: 0, gesamt: 2,
+      positionen: 2, plomben: 0, abgedeckt: 0, gesamt: 2, geraete: 0,
     });
   });
 
@@ -1384,6 +1390,47 @@ describe("/helfer/check — Kurzcheck oder Vollcheck (IDA-222)", () => {
     // IDA-432: jede Plombe wird abgelesen, auch eine ohne Fach
     expect(pl.map((p) => [p.id, p.erwartet]))
       .toEqual([["pl-nie", null], ["pl-ohne-fach", "777"], ["pl-steht", "12345"]]);
+  });
+
+  /*
+   * IDA-447 — sechs Geräte, eines davon Pflicht: der Kurzcheck nimmt das Pflichtgerät und vier im
+   * Wechsel, eines bleibt für den nächsten. Nie geprüft sind sie alle; der Grund sagt es.
+   */
+  const SECHS = () => ["g-1", "g-2", "g-3", "g-4", "g-5", "g-6"]
+    .map((id) => ({ ...GERAET(id), immerPruefen: id === "g-1" }));
+
+  it("eine Einheit NUR mit Geräten bekommt die Wahl, sobald der Kurzcheck nicht alle nimmt (IDA-447)", async () => {
+    fahrzeuge.mockReturnValue([FZ("fz-1")]);
+    geraeteFuer.mockReturnValue(SECHS());
+    await mount(await CheckSeite(sp()));
+    const wahl = query("[data-rolle='art-wahl']");
+    expect(JSON.parse(wahl.getAttribute("data-kurz")!)).toMatchObject({ positionen: 0, geraete: 5 });
+    expect(wahl.getAttribute("data-geraete-gesamt")).toBe("6");
+    expect(wahl.getAttribute("data-sauerstoff")).toBe("false");
+  });
+
+  it("der Kurzcheck bekommt das Pflichtgerät und vier im Wechsel, je mit Grund (IDA-447)", async () => {
+    fahrzeuge.mockReturnValue([FZ("fz-1")]);
+    geraeteFuer.mockReturnValue(SECHS());
+    await mount(await CheckSeite(sp({ art: "kurz" })));
+    const flow = query("[data-rolle='flow']");
+    const ids = flow.getAttribute("data-geraete-ids")!.split(",");
+    expect(ids).toHaveLength(5);
+    expect(ids).toContain("g-1");
+    const gruende = JSON.parse(flow.getAttribute("data-geraete-gruende")!) as string[];
+    expect(gruende[ids.indexOf("g-1")]).toBe("Wird jedes Mal geprüft");
+    expect(gruende.filter((g) => g === "Noch nie geprüft")).toHaveLength(4);
+    expect(flow.getAttribute("data-geraete-uebrig")).toBe("1");
+  });
+
+  it("der Vollcheck bekommt alle Geräte, ohne Grund und ohne Rest (IDA-447)", async () => {
+    fahrzeuge.mockReturnValue([FZ("fz-1")]);
+    geraeteFuer.mockReturnValue(SECHS());
+    await mount(await CheckSeite(sp({ art: "voll" })));
+    const flow = query("[data-rolle='flow']");
+    expect(flow.getAttribute("data-geraete-ids")).toBe("g-1,g-2,g-3,g-4,g-5,g-6");
+    expect(JSON.parse(flow.getAttribute("data-geraete-gruende")!)).toEqual(Array(6).fill(null));
+    expect(flow.getAttribute("data-geraete-uebrig")).toBe("0");
   });
 
   it("der Vollcheck bekommt alle Plomben, aber keine Nummer und keine Stichprobe", async () => {

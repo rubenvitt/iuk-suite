@@ -192,3 +192,58 @@ describe("kurzcheckVorlage mit BZ-Geräten (IDA-433)", () => {
     expect(v.auswahl.map((x) => x.id)).toContain("bz:g2");
   });
 });
+
+describe("kurzcheckVorlage — Geräte (IDA-447)", () => {
+  const geraeteCheck = (id: string, am: Date, geraetIds: string[]) =>
+    t.db.insert(checks).values({
+      id, fahrzeugId: "fz", quelleTyp: "system", quelleId: "t", startedAt: am, completedAt: am,
+      ergebnis: JSON.stringify({
+        version: 2, art: "kurz", positionen: [], artikel: [], flaschen: [], verfall: [],
+        geraete: geraetIds.map((geraetId) => ({ geraetId, vorhanden: true, zustand: "In Ordnung" })),
+      }),
+    }).run();
+  const geraet = (id: string, immerPruefen = false, fachLabel: string | null = "Heck") =>
+    ({ id, fachLabel, immerPruefen });
+
+  it("nimmt die Pflichtgeräte und die vier, die am längsten nicht geprüft wurden", () => {
+    geraeteCheck("g1", vor(30), ["aed", "a", "b", "c", "d", "e", "f"]);
+    geraeteCheck("g2", vor(3), ["aed", "a", "b"]);
+    const v = kurzcheckVorlage(t.db, {
+      fahrzeugId: "fz", soll: [], plomben: [], letzterCheckId: "g2", now: jetzt,
+      geraete: [geraet("aed", true), ...["a", "b", "c", "d", "e", "f", "neu"].map((id) => geraet(id))],
+    });
+    expect(v.geraete.find((g) => g.id === "aed")).toEqual({ id: "aed", grund: "pflicht", tage: 3 });
+    const wechsel = v.geraete.filter((g) => g.grund !== "pflicht");
+    expect(wechsel).toHaveLength(4);
+    // „neu“ war nie dran, c–f seit 30 Tagen; a und b sind gerade geprüft und warten.
+    expect(wechsel[0]).toEqual({ id: "neu", grund: "nie", tage: null });
+    expect(wechsel.some((g) => g.id === "a" || g.id === "b")).toBe(false);
+    expect(v.geraeteGesamt).toBe(8);
+  });
+
+  it("zieht kein Gerät aus einem Fach, dessen Plombe steht — auch kein Pflichtgerät", () => {
+    t.db.insert(plomben).values({
+      id: "pl", lagerortId: "fz", bezeichnung: "Rucksack", fachLabel: "Rucksack",
+      nummer: "1", gesetztAt: vor(2), createdAt: jetzt,
+    }).run();
+    const v = kurzcheckVorlage(t.db, {
+      fahrzeugId: "fz", soll: [], plomben: plombenFuerLagerort(t.db, "fz"), letzterCheckId: null, now: jetzt,
+      geraete: [geraet("aed", true, "Rucksack"), geraet("lampe", false, "Rucksack"), geraet("c3", true, "Heck")],
+    });
+    expect(v.geraete.map((g) => g.id)).toEqual(["c3"]);
+    expect(v.geraeteGesamt).toBe(3);
+  });
+
+  it("zählt nur Prüfungen an DIESER Einheit", () => {
+    t.db.insert(lagerorte).values({ id: "fz2", name: "RTW", typ: "fahrzeug", aktiv: true, einheitenart: "fahrzeug" }).run();
+    t.db.insert(checks).values({
+      id: "fremd", fahrzeugId: "fz2", quelleTyp: "system", quelleId: "t", startedAt: vor(1), completedAt: vor(1),
+      ergebnis: JSON.stringify({ version: 2, positionen: [], artikel: [], flaschen: [], verfall: [],
+        geraete: [{ geraetId: "a", vorhanden: true, zustand: "In Ordnung" }] }),
+    }).run();
+    const v = kurzcheckVorlage(t.db, {
+      fahrzeugId: "fz", soll: [], plomben: [], letzterCheckId: null, now: jetzt, geraete: [geraet("a")],
+    });
+    expect(v.geraete).toEqual([{ id: "a", grund: "nie", tage: null }]);
+  });
+});

@@ -185,3 +185,60 @@ export function grundText(t: { grund: StichprobenGrund; tage: number | null }): 
     case "zufall": return "Zufällig gezogen";
   }
 }
+
+/*
+ * ——— IDA-447: DIE GERÄTE DES KURZCHECKS ———
+ *
+ * Geräte haben eine EIGENE Stichprobe, getrennt von der Bestückung: die Pflichtgeräte jedes Mal
+ * (AED, C3 — die Verwaltung setzt „jedes Mal prüfen“ am Gerät), dazu `GERAETE_IM_WECHSEL` weitere.
+ *
+ * „IM WECHSEL“ HEISST REIHUM, NICHT GEWICHTET: dran sind die Geräte, die an dieser Einheit am
+ * längsten nicht geprüft wurden, „noch nie“ zuerst. So kommt jedes Gerät nach spätestens
+ * ⌈Geräte / 4⌉ Kurzchecks wieder dran, und wer am Fahrzeug steht, kann das nachvollziehen. Ein
+ * Gewicht wie bei der Bestückung hätte nichts, woran es hängt: ein Gerät wird nicht entnommen und
+ * verfällt nicht. Gleichstände (beim ersten Kurzcheck alle „noch nie“) löst der Seed — ein Neuladen
+ * zieht dieselben.
+ */
+export const GERAETE_IM_WECHSEL = 4;
+
+export type GeraeteKandidat = {
+  id: string;
+  /** Tage seit der letzten Prüfung an dieser Einheit; `null` = noch nie. */
+  tageSeitPruefung: number | null;
+  /** Pflichtgerät: jedes Mal dran, zählt nicht in die vier. */
+  immerPruefen: boolean;
+};
+
+export type GeraeteGrund = "pflicht" | "nie" | "wechsel";
+export type GeraeteTreffer = { id: string; grund: GeraeteGrund; tage: number | null };
+
+export function waehleGeraete(
+  kandidaten: GeraeteKandidat[],
+  opt: { seed: string; umfang?: number },
+): GeraeteTreffer[] {
+  const umfang = opt.umfang ?? GERAETE_IM_WECHSEL;
+  const zufall = zufallAus(`geraete|${opt.seed}`);
+  const pflicht = kandidaten.filter((k) => k.immerPruefen)
+    .map((k): GeraeteTreffer => ({ id: k.id, grund: "pflicht", tage: k.tageSeitPruefung }));
+  const wechsel = kandidaten.filter((k) => !k.immerPruefen)
+    .map((k) => ({ k, r: zufall() }))
+    // „nie“ vor jeder Zahl, sonst die ältesten zuerst; Gleichstand nach Seed.
+    .sort((x, y) => (y.k.tageSeitPruefung ?? Infinity) - (x.k.tageSeitPruefung ?? Infinity) || x.r - y.r)
+    .slice(0, umfang)
+    .map(({ k }): GeraeteTreffer => ({
+      id: k.id, grund: k.tageSeitPruefung === null ? "nie" : "wechsel", tage: k.tageSeitPruefung,
+    }));
+  return [...pflicht, ...wechsel];
+}
+
+/** Der Satz unter dem Gerät im Geräteschritt. */
+export function geraeteGrundText(t: { grund: GeraeteGrund; tage: number | null }): string {
+  switch (t.grund) {
+    case "pflicht": return "Wird jedes Mal geprüft";
+    case "nie": return "Noch nie geprüft";
+    case "wechsel":
+      return t.tage === 0 ? "Im Wechsel dran, zuletzt heute geprüft"
+        : t.tage === 1 ? "Im Wechsel dran, zuletzt gestern geprüft"
+          : `Im Wechsel dran, zuletzt vor ${t.tage} Tagen geprüft`;
+  }
+}

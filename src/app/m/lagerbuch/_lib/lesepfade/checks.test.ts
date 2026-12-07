@@ -748,3 +748,29 @@ describe("letzterCheckZeitpunkt — DRK-306", () => {
     expect(letzterCheckZeitpunkt(t.db, "rtw-1")?.toISOString()).toBe(NOW.toISOString());
   });
 });
+
+describe("checkDetail — gescannte Geräte anderer Einheiten (IDA-447)", () => {
+  const mitFremden = (fremdeGeraete: unknown[]) => t.db.insert(checks).values({
+    id: "chk-fremd", fahrzeugId: "rtw-1", quelleTyp: "token", quelleId: "1",
+    startedAt: NOW, completedAt: NOW, ergebnis: JSON.stringify({ ...V2, fremdeGeraete }),
+  }).run();
+
+  it("nennt Name und Ort, wie sie beim Check waren — auch nach einem Umsetzen", () => {
+    mitFremden([{ geraetId: "g1", name: "AED", ort: "KTW 2" }]);
+    const d = checkDetail(t.db, "chk-fremd", NOW)!;
+    expect(d.fremdeGeraete).toEqual([{ geraetId: "g1", name: "AED", ort: "KTW 2" }]);
+  });
+
+  it("fällt bei einem handgebauten Eintrag ohne Namen auf den Stamm zurück, sonst auf einen Platzhalter", () => {
+    mitFremden([{ geraetId: "g1" }, { geraetId: "g-weg" }]);
+    const d = checkDetail(t.db, "chk-fremd", NOW)!;
+    expect(d.fremdeGeraete).toEqual([
+      { geraetId: "g1", name: "Spineboard", ort: "einem anderen Ort" },
+      { geraetId: "g-weg", name: "(gelöschtes Gerät)", ort: "einem anderen Ort" },
+    ]);
+  });
+
+  it("ein Check ohne fremde Geräte hat eine leere Liste", () => {
+    expect(checkDetail(t.db, "chk-1", NOW)!.fremdeGeraete).toEqual([]);
+  });
+});

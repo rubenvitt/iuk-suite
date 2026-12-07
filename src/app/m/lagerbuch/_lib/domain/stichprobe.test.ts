@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  grundText, waehleStichprobe, zufallAus, type StichprobenKandidat,
+  GERAETE_IM_WECHSEL, geraeteGrundText, grundText, waehleGeraete, waehleStichprobe, zufallAus,
+  type GeraeteKandidat, type StichprobenKandidat,
 } from "./stichprobe";
 
 const k = (
@@ -148,5 +149,59 @@ describe("grundText", () => {
   it("spricht in ganzen Saetzen", () => {
     expect(grundText({ grund: "ueberfaellig", tage: 31 })).toBe("Seit 31 Tagen nicht gezählt");
     expect(grundText({ grund: "nie", tage: null })).toBe("Noch nie gezählt");
+  });
+});
+
+describe("waehleGeraete — IDA-447", () => {
+  const g = (id: string, tage: number | null, immerPruefen = false): GeraeteKandidat =>
+    ({ id, tageSeitPruefung: tage, immerPruefen });
+
+  it("nimmt jedes Pflichtgerät und dazu vier im Wechsel", () => {
+    expect(GERAETE_IM_WECHSEL).toBe(4);
+    const t = waehleGeraete([
+      g("aed", 2, true), g("c3", 2, true),
+      g("a", 1), g("b", 5), g("c", 9), g("d", 3), g("e", 7), g("f", 0),
+    ], { seed: "s" });
+    expect(t.filter((x) => x.grund === "pflicht").map((x) => x.id)).toEqual(["aed", "c3"]);
+    // Die vier, die am längsten nicht geprüft wurden — die übrigen kommen beim nächsten Mal dran.
+    expect(t.filter((x) => x.grund !== "pflicht").map((x) => x.id)).toEqual(["c", "e", "b", "d"]);
+  });
+
+  it("zieht „noch nie geprüft“ vor jeder Zahl", () => {
+    const t = waehleGeraete([g("alt", 400), g("neu", null)], { seed: "s", umfang: 1 });
+    expect(t).toEqual([{ id: "neu", grund: "nie", tage: null }]);
+  });
+
+  it("geht reihum: wer gerade geprüft wurde, rückt nach hinten", () => {
+    const geraete = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const zuletzt = new Map<string, number>(geraete.map((id, i) => [id, 100 + i]));
+    const gesehen = new Set<string>();
+    for (let runde = 0; runde < 2; runde++) {
+      const t = waehleGeraete(geraete.map((id) => g(id, zuletzt.get(id)!)), { seed: `r${runde}` });
+      expect(t).toHaveLength(4);
+      for (const x of t) { gesehen.add(x.id); zuletzt.set(x.id, 0); }
+      for (const id of geraete) if (!t.some((x) => x.id === id)) zuletzt.set(id, zuletzt.get(id)! + 1);
+    }
+    // Acht Geräte, zwei Kurzchecks: jedes war einmal dran.
+    expect(gesehen.size).toBe(8);
+  });
+
+  it("löst Gleichstand über den Seed: gleicher Seed, gleiche Wahl", () => {
+    const kandidaten = ["a", "b", "c", "d", "e", "f"].map((id) => g(id, null));
+    const eins = waehleGeraete(kandidaten, { seed: "rtw|2026-12-07|x" }).map((x) => x.id);
+    expect(waehleGeraete(kandidaten, { seed: "rtw|2026-12-07|x" }).map((x) => x.id)).toEqual(eins);
+    expect(eins).toHaveLength(4);
+  });
+
+  it("nimmt alle, wenn es weniger als vier im Wechsel gibt", () => {
+    expect(waehleGeraete([g("a", 3), g("p", 3, true)], { seed: "s" }).map((x) => x.id)).toEqual(["p", "a"]);
+    expect(waehleGeraete([], { seed: "s" })).toEqual([]);
+  });
+
+  it("sagt, warum ein Gerät dran ist", () => {
+    expect(geraeteGrundText({ grund: "pflicht", tage: 3 })).toBe("Wird jedes Mal geprüft");
+    expect(geraeteGrundText({ grund: "nie", tage: null })).toBe("Noch nie geprüft");
+    expect(geraeteGrundText({ grund: "wechsel", tage: 12 })).toBe("Im Wechsel dran, zuletzt vor 12 Tagen geprüft");
+    expect(geraeteGrundText({ grund: "wechsel", tage: 1 })).toBe("Im Wechsel dran, zuletzt gestern geprüft");
   });
 });

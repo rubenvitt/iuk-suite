@@ -114,7 +114,7 @@ export const lagerorte = sqliteTable(
     fachplanId: text("fachplan_id").references((): AnySQLiteColumn => fachplaene.id),
     /**
      * IDA-450 — AUS WELCHEM LAGER DIESE EINHEIT NACHGEFÜLLT WIRD. `null` heißt Handlager, das
-     * Verhalten vor 0032. Gesetzt ist es heute nur das Bund-Lager (`BUNDLAGER_ID`); gelesen wird es
+     * Verhalten vor 0033. Gesetzt ist es heute nur das Bund-Lager (`BUNDLAGER_ID`); gelesen wird es
      * allein über `versorgungslager` (`_lib/lesepfade/lager.ts`), das jeden anderen Wert auf den
      * Handlager zurückführt. Nur bei `typ = "fahrzeug"` (Fahrzeug oder Tasche).
      */
@@ -337,6 +337,8 @@ export const geraete = sqliteTable(
     /** IDA-441: das Fach auf der Einheit — Label wie `soll_positionen.fach_label`. Pflicht für neue
      *  und bearbeitete Geräte; `null` nur bei Altdaten, die Verwaltung warnt dann. */
     fachLabel: text("fach_label"),
+    /** IDA-447: im Kurzcheck jedes Mal dran (Pflichtgerät), außerhalb der vier im Wechsel. */
+    immerPruefen: integer("immer_pruefen", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [index("idx_geraete_lagerort").on(t.lagerortId)],
 );

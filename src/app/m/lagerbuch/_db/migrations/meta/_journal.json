@@ -230,7 +230,14 @@
       "idx": 32,
       "version": "6",
       "when": 1794816000000,
-      "tag": "0032_bundlager",
+      "tag": "0032_geraet_immer_pruefen",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1794819600000,
+      "tag": "0033_bundlager",
       "breakpoints": true
     }
   ]
