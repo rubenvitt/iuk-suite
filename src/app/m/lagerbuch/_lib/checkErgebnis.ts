@@ -101,6 +101,16 @@ export type CheckBzRoh = {
   vorhanden?: boolean;
 };
 
+/**
+ * IDA-447: ein Gerät einer ANDEREN Einheit, im Check gescannt und als „falsches Gerät“ gemeldet.
+ * Name und Ort sind der Stand beim Check — das Gerät kann danach umgesetzt werden.
+ */
+export type CheckFremdesGeraetRoh = {
+  geraetId: string;
+  name?: string;
+  ort?: string;
+};
+
 export type CheckFlascheRoh = {
   flascheId: string;
   druckBar?: number;
@@ -158,6 +168,8 @@ export type CheckErgebnisV2 = {
   plomben?: CheckPlombeRoh[];
   /** IDA-433: die geprüften BZ-Geräte; fehlt in jedem älteren Check. */
   bzGeraete?: CheckBzRoh[];
+  /** IDA-447: gescannte Geräte anderer Einheiten; fehlt, wo es keine gab. */
+  fremdeGeraete?: CheckFremdesGeraetRoh[];
   /**
    * §11.5, Zustand 27: der Rohwert war NICHT lesbar — kein JSON, oder JSON in
    * einer Form, die kein Ergebnis sein kann. Die Listen sind dann leer, aber
@@ -288,6 +300,7 @@ export function parseCheckErgebnis(roh: string | null): CheckErgebnis {
     ...(typeof o.kommentar === "string" && o.kommentar !== "" ? { kommentar: o.kommentar } : {}),
     ...(Array.isArray(o.plomben) ? { plomben: o.plomben as CheckPlombeRoh[] } : {}),
     ...(Array.isArray(o.bzGeraete) ? { bzGeraete: o.bzGeraete as CheckBzRoh[] } : {}),
+    ...(Array.isArray(o.fremdeGeraete) ? { fremdeGeraete: o.fremdeGeraete as CheckFremdesGeraetRoh[] } : {}),
   };
 }
 

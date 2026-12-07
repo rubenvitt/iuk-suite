@@ -97,6 +97,7 @@ export function geraetSeitenInhalt(db: DB, id: string, jetzt: Date): ReactNode {
           beschreibung: geraet.beschreibung,
           ablaufdatum: geraet.ablaufdatum,
           selbsttest: geraet.selbsttest,
+          immerPruefen: geraet.immerPruefen,
           fachLabel: geraet.fachLabel,
         }}
         lagerorte={lagerortOptionen(db)}

@@ -26,6 +26,7 @@ const BASIS: CheckDetail = {
   positionen: [],
   artikel: [],
   geraete: [],
+  fremdeGeraete: [],
   bzGeraete: [],
   flaschen: [],
   verfall: [],
@@ -457,6 +458,23 @@ describe("Check-Detailseite", () => {
       .toEqual({ ton: "rot", zeichen: "warnung", text: "fehlt" });
     expect(zeilen[0].bemerkungText).toBe("—");
     expect(zeilen[1].bemerkungText).toBe("Werkstatt informieren");
+  });
+
+  it("zeigt ein gescanntes Gerät einer anderen Einheit als falsches Gerät mit seinem Ort (IDA-447)", () => {
+    const check: CheckDetail = {
+      ...BASIS,
+      fremdeGeraete: [{ geraetId: "g-aed", name: "AED", ort: "KTW 2" }],
+    };
+
+    const zeilen = tabellenAus(checkDetailInhalt(check)).geraeteZeilen;
+
+    expect(zeilen).toEqual([{
+      id: "fremd:g-aed",
+      name: "AED",
+      vorhandenChip: { ton: "rot", zeichen: "warnung", text: "falsches Gerät" },
+      zustandChip: { ton: "grau", zeichen: null, text: "gehört zu KTW 2" },
+      bemerkungText: "—",
+    }]);
   });
 
   it("stellt die drei Sauerstoff-Nullzweige ohne erfundene Messwerte dar", () => {

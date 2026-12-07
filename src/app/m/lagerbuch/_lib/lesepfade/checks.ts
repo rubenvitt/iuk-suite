@@ -238,6 +238,8 @@ export type CheckGeraetDetail = {
 };
 /** IDA-433: ein BZ-Gerät im Check — geprüft wurde nur, ob es da ist. */
 export type CheckBzDetail = { bzGeraetId: string; name: string; vorhanden: boolean };
+/** IDA-447: ein gescanntes Gerät einer anderen Einheit, als „falsches Gerät“ gemeldet. */
+export type CheckFremdDetail = { geraetId: string; name: string; ort: string };
 export type CheckFlascheDetail = {
   flascheId: string; name: string;
   /** ⚠️ `null` = NICHT GEMESSEN. KEIN `?? 0` — das behauptete eine leere Flasche,
@@ -274,6 +276,8 @@ export type CheckDetail = {
   geraete: CheckGeraetDetail[]; flaschen: CheckFlascheDetail[]; verfall: CheckVerfallDetail[];
   /** IDA-433: leer in jedem Check ohne BZ-Geräte und in jedem älteren. */
   bzGeraete: CheckBzDetail[];
+  /** IDA-447: leer, wo kein fremdes Gerät gescannt wurde. */
+  fremdeGeraete: CheckFremdDetail[];
   /** ⚠️ Bleibt ein Feld der Antwort, und die Detailseite SAGT es (§4.10, §11.5
    *  Zustand 26) — alles andere ist eine leere Tabelle, die wie ein Fehler
    *  aussieht. */
@@ -427,6 +431,12 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
     vorhanden: b.vorhanden !== false,
   }));
 
+  // IDA-447: Name und Ort, wie sie beim Check waren; ein Rückfall nur für Handgebautes.
+  const fremdD: CheckFremdDetail[] = leer ? [] : (e.fremdeGeraete ?? []).map((f) => ({
+    geraetId: f.geraetId, name: f.name ?? gerStamm.get(f.geraetId)?.name ?? "(gelöschtes Gerät)",
+    ort: f.ort ?? "einem anderen Ort",
+  }));
+
   // DIE VOLLE KETTE — und sie endet auf `null`, nicht auf 200 (§5.12).
   let flaschenAuffaellig = 0;
   let nichtBewertbar = 0;
@@ -498,6 +508,7 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
     wer: quelleAufloeser(db)(c.quelleTyp, c.quelleId),
     positionen, artikel: artikelD, geraete: geraeteD, flaschen: flaschenD, verfall: verfallD,
     bzGeraete: bzD,
+    fremdeGeraete: fremdD,
     altFormat: summe.altFormat,
     ...(({ art, plomben }) => ({ art, plomben }))(checkArtUndPlomben(c.ergebnis)),
     kommentar: (e.version === 2 ? e.kommentar : undefined) ?? null,
@@ -520,6 +531,7 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
       || artikelD.length > 0
       || geraeteD.length > 0
       || bzD.length > 0
+      || fremdD.length > 0
       || flaschenD.length > 0
       || verfallD.length > 0
       || summe.positionen > 0
