@@ -27,6 +27,7 @@ import { laufwegPositionsFolge, positionsFolge } from "../positionen";
 import { lagenFuerEinheit } from "./fachplaene";
 import type { Einheitenart } from "../konstanten";
 import { sollMaxNorm } from "../domain/sollBereich";
+import { packungVon, type Packung } from "../packung";
 import { bestandJeArtikelUndLagerort, type Leser } from "./bestand";
 import { handlagerOrte } from "./orte";
 import { lagerortVerfallListe } from "./verfall";
@@ -216,6 +217,8 @@ export type SollHerkunft = "manuell" | "vorlage" | "ueberschrieben";
 export type SollZeile = {
   id: string; fachLabel: string; sort: number; artikelId: string; artikelName: string;
   einheit: string; handlagerFach: string; soll: number;
+  /** IDA-445 — die Packung des Artikels („+1 Dose" beim Zählen), `null` = keine. */
+  packung: Packung | null;
   /** recorded Bestand AUF dem Fahrzeug — Ausgangspunkt des Abgleichs. */
   fahrzeugBestand: number;
   /** im Handlager verfuegbar zum Nachfuellen. */
@@ -267,6 +270,7 @@ export function sollFuerFahrzeug(db: Leser, fahrzeugId: string): SollZeile[] {
         // Tolerant gegen Waisen: `ergebnis`-JSONs und Importe koennen auf
         // geloeschte Zeilen zeigen, und eine Seite darf daran nicht abstuerzen.
         artikelName: a?.name ?? "–", einheit: a?.einheit ?? "",
+        packung: a ? packungVon(a) : null,
         handlagerFach: a?.fach ?? "", soll: p.soll,
         fahrzeugBestand: imFahrzeug?.get(p.artikelId) ?? 0,
         handlagerBestand: handlagerBestandJeArtikel.get(p.artikelId) ?? 0,

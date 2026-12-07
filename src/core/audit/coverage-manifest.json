@@ -989,6 +989,10 @@
     "kind": "context",
     "via": "fachplanZuweisen"
   },
+  "src/app/m/lagerbuch/_actions/packung.ts#stelleAufStueckUm": {
+    "kind": "context",
+    "via": "stelleAufStueckUm"
+  },
   "src/app/m/lagerbuch/_actions/templates.ts#createTemplate": {
     "kind": "context",
     "via": "createTemplate"

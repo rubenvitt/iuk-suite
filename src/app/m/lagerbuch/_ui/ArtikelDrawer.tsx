@@ -55,6 +55,9 @@ import { fmtTs } from "../_lib/zeit";
 import { Chip } from "./Chip";
 import { Ikone } from "./ikonen";
 import { KategorieEingabe } from "./KategorieEingabe";
+import { EinheitEingabe } from "./EinheitEingabe";
+import { AufStueckUmstellen } from "./AufStueckUmstellen";
+import { packungText, packungVon, pruefePackung } from "../_lib/packung";
 import { LoeschButton } from "./LoeschButton";
 import { keinMonat, monatAusPicker } from "./monat";
 import { MonatsFeld } from "./MonatsFeld";
@@ -212,6 +215,9 @@ type StammdatenWerte = {
   kategorie?: string;
   einheit: string;
   aktiv: boolean;
+  /** IDA-445 — leer heißt „keine Packung". */
+  packungEinheit?: string;
+  packungMenge?: number | null;
 };
 
 type ArtikelPatch = Partial<{
@@ -221,7 +227,26 @@ type ArtikelPatch = Partial<{
   einheit: string;
   /** `null` heisst „ohne Kategorie" (DRK-294). */
   kategorie: string | null;
+  /** IDA-445 — beide `null` heißt „keine Packung"; gesendet werden immer beide. */
+  packungEinheit: string | null;
+  packungMenge: number | null;
 }>;
+
+/**
+ * IDA-445 — eine Formularregel für eines der beiden Packungsfelder. Gemeldet wird nur am Feld,
+ * das `pruefePackung` nennt; das andere bleibt still, damit nicht beide rot stehen.
+ */
+function packungsRegel(feld: "packungEinheit" | "packungMenge") {
+  return ({ getFieldValue }: { getFieldValue: (name: string) => unknown }) => ({
+    validator: async () => {
+      const r = pruefePackung({
+        packungEinheit: (getFieldValue("packungEinheit") as string | undefined) ?? null,
+        packungMenge: (getFieldValue("packungMenge") as number | null | undefined) ?? null,
+      }, String(getFieldValue("einheit") ?? "").trim());
+      if (!r.ok && r.feld === feld) throw new Error(r.fehler);
+    },
+  });
+}
 
 export function ArtikelDrawer({
   id, onSchliessen, fahrzeuge, kategorien = [], startReiter = "uebersicht",
@@ -386,6 +411,12 @@ export function ArtikelDrawer({
     if (einheit !== bisher.einheit) aenderung.einheit = einheit;
     const kategorie = kategorieNormalisieren(werte.kategorie);
     if (kategorie !== (bisher.kategorie ?? null)) aenderung.kategorie = kategorie;
+    const packungEinheit = werte.packungEinheit?.trim() || null;
+    const packungMenge = werte.packungMenge ?? null;
+    if (packungEinheit !== (bisher.packungEinheit ?? null) || packungMenge !== (bisher.packungMenge ?? null)) {
+      aenderung.packungEinheit = packungEinheit;
+      aenderung.packungMenge = packungMenge;
+    }
     const aktivGeaendert = werte.aktiv !== bisher.aktiv;
 
     if (Object.keys(aenderung).length === 0 && !aktivGeaendert) {
@@ -399,7 +430,10 @@ export function ArtikelDrawer({
         if (Object.keys(aenderung).length > 0) {
           const ergebnis = await updateArtikel(id, aenderung);
           if (!ergebnis.ok) {
-            setFehler(ergebnis.fehler, "stammdaten");
+            // IDA-445: die Packungsregeln prüft das Formular schon; was der Server anders sieht,
+            // steht mit seinem Satz da, nicht nur als „Bitte die markierten Felder prüfen".
+            const feld = Object.values(ergebnis.feldFehler ?? {})[0];
+            setFehler(feld ?? ergebnis.fehler, "stammdaten");
             return;
           }
         }
@@ -1044,6 +1078,7 @@ export function ArtikelDrawer({
 
   function stammdatenReiter(artikel: ArtikelDetailResult): ReactNode {
     const a = artikel.artikel;
+    const packung = packungVon(a);
     if (!bearbeiten) {
       return (
         <Abschnitt
@@ -1064,8 +1099,18 @@ export function ArtikelDrawer({
             <Feld name="Fach im Handlager" wert={a.fach} />
             <Feld name="Kategorie" wert={a.kategorie ?? "–"} />
             <Feld name="Einheit" wert={a.einheit} />
+            <Feld name="Packung" wert={packung ? packungText(packung, a.einheit) : "–"} />
             <Feld name="Status" wert={a.aktiv ? "aktiv" : "deaktiviert"} />
           </dl>
+          {/*
+            IDA-445 — von Packung auf Stück, je Artikel (Fragebogen 05.12.2026). Nur ohne Packung:
+            ein Artikel mit Packung ist schon umgestellt, ein zweiter Lauf multiplizierte noch einmal.
+          */}
+          {!packung && (
+            <div className={styles.stammdatenAktionen}>
+              <AufStueckUmstellen artikel={a} onFertig={laden} />
+            </div>
+          )}
         </Abschnitt>
       );
     }
@@ -1081,6 +1126,8 @@ export function ArtikelDrawer({
             kategorie: a.kategorie ?? "",
             einheit: a.einheit,
             aktiv: a.aktiv,
+            packungEinheit: a.packungEinheit ?? "",
+            packungMenge: a.packungMenge,
           }}
           onFinish={(werte) => { void stammdatenSpeichern(werte); }}
           data-rolle="stammdaten-form"
@@ -1120,8 +1167,35 @@ export function ArtikelDrawer({
               name="einheit"
               label="Einheit"
               rules={[{ required: true, whitespace: true, message: "Bitte eine Einheit eingeben." }]}
+              extra="Ändern rechnet nichts um. Von Packung auf Stück geht es über „Auf Stück umstellen“."
             >
-              <Input aria-label="Einheit" autoComplete="off" />
+              <EinheitEingabe aria-label="Einheit" />
+            </Form.Item>
+            {/*
+              IDA-445 — DIE PACKUNG, optional. Beide leer heißt „keine Packung"; die Regeln sind
+              dieselben wie am Server (`pruefePackung`), geprüft gegen die Einheit im Formular.
+            */}
+            <Form.Item
+              name="packungEinheit"
+              label="Packung"
+              dependencies={["einheit", "packungMenge"]}
+              extra="Beim Zählen steht dann „+1 Packung“ neben dem Zähler."
+              rules={[packungsRegel("packungEinheit")]}
+            >
+              <EinheitEingabe aria-label="Packung" placeholder="keine" />
+            </Form.Item>
+            <Form.Item
+              name="packungMenge"
+              label="Menge je Packung"
+              dependencies={["einheit", "packungEinheit"]}
+              rules={[packungsRegel("packungMenge")]}
+            >
+              <InputNumber
+                min={1}
+                precision={0}
+                aria-label="Menge je Packung"
+                style={{ width: "100%" }}
+              />
             </Form.Item>
             <Form.Item
               name="aktiv"

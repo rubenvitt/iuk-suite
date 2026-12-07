@@ -557,6 +557,43 @@ test.describe("Der Helfer-Zweig laeuft bei keiner Breite ueber", () => {
         await expect(frage).toHaveCount(0);
         await expect(feld).toHaveValue("999");
       });
+
+      /*
+       * IDA-445: „+1 Pkg." steht im Bedienband links vom Stepper. Am Telefon bricht die Gruppe in
+       * eine eigene Zeile um — der Knopf darf nicht über den Rand schieben, der Verfallsknopf nicht
+       * abgeschnitten werden, und alles bleibt ein 56er-Tippziel (Falle 4).
+       */
+      test("„+1 Packung“ passt ins Bedienband und zählt", async ({ page }) => {
+        expect((await page.goto(lagerbuchUrl(`/t/${E2E_TOKEN_HELFER}`)))?.status()).toBe(200);
+        expect((await page.goto(lagerbuchUrl("/helfer/check?fz=e2e-fahrzeug&art=voll")))?.status()).toBe(200);
+        const zeile = page.locator("[data-rolle='zaehlzeile']").first();
+        const plusPackung = zeile.locator("[data-rolle='packung-plus']");
+        await expect(plusPackung).toHaveText("+1 Pkg.");
+        await expect(zeile.locator("[data-rolle='packung-angabe']")).toHaveText("1 Pkg. = 10 Stk.");
+
+        const knopf = (await plusPackung.boundingBox())!;
+        const karte = (await zeile.boundingBox())!;
+        const minus = (await zeile.getByRole("button", { name: /verringern$/ }).boundingBox())!;
+        const plus = (await zeile.getByRole("button", { name: /erhöhen$/ }).boundingBox())!;
+        const verfall = (await zeile.locator("[data-rolle='verfall-knopf']").boundingBox())!;
+        expect(knopf.height).toBeGreaterThanOrEqual(56);
+        expect(minus.width).toBeGreaterThanOrEqual(56);
+        expect(plus.x + plus.width, "Stepper ragt aus der Zeile").toBeLessThanOrEqual(karte.x + karte.width + 0.5);
+        expect(knopf.x, "„+1“ liegt links vom Stepper").toBeLessThan(minus.x);
+        // Nebeneinander (breit) oder die Gruppe in eigener Zeile darunter (Telefon) — nie übereinander.
+        const nebeneinander = verfall.x + verfall.width <= knopf.x;
+        const darunter = verfall.y + verfall.height <= knopf.y;
+        expect(nebeneinander || darunter, "Verfallsknopf und „+1“ überlappen").toBe(true);
+        expect(verfall.width, "der Verfallsknopf bleibt antippbar").toBeGreaterThanOrEqual(44);
+
+        const mass = await ueberlauf(page);
+        expect(mass.doc, mass.schuldige.join(" | ")).toBeLessThanOrEqual(mass.vw);
+        expect(mass.innen, mass.schuldige.join(" | ")).toEqual([]);
+
+        await plusPackung.click();
+        await plusPackung.click();
+        await expect(zeile.locator("input[type='text']")).toHaveValue("20");
+      });
     });
   }
 

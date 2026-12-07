@@ -33,6 +33,11 @@ const mocks = vi.hoisted(() => ({
   pruefeLoeschbar: vi.fn(),
   loescheElement: vi.fn(),
   deaktiviereElement: vi.fn(),
+  stelleAufStueckUm: vi.fn(),
+}));
+
+vi.mock("../_actions/packung", () => ({
+  stelleAufStueckUm: (...args: unknown[]) => mocks.stelleAufStueckUm(...args),
 }));
 
 vi.mock("../_actions/detail", () => ({
@@ -1600,5 +1605,69 @@ describe("ArtikelDrawer: Umlagern im Handlager (DRK-338)", () => {
     expect(chips.some((text) => text.includes("GF-Schrank") && text.endsWith(": 5 Stk"))).toBe(true);
     expect(chips.some((text) => text.includes("Schrank 1") && text.endsWith(": 4 Stk"))).toBe(true);
     expect(chips.some((text) => text.includes("RTW 1") && text.endsWith(": 5 Stk"))).toBe(true);
+  });
+});
+
+describe("ArtikelDrawer: Packung und Stück (IDA-445)", () => {
+  const MIT_PACKUNG = {
+    ...DETAIL,
+    artikel: { ...DETAIL.artikel, einheit: "Stk.", packungEinheit: "Dose", packungMenge: 50 },
+  };
+
+  it("zeigt die Packung und bietet „Auf Stück umstellen“ dann nicht mehr an", async () => {
+    mocks.getDetail.mockResolvedValue({ ok: true, wert: MIT_PACKUNG });
+    await drawerMounten();
+    await reiter("Stammdaten");
+    expect(queryPortal("[data-rolle='stammdaten-liste']").textContent).toContain("1 Dose = 50 Stk.");
+    expect(existsPortal("[data-rolle='auf-stueck-oeffnen']")).toBe(false);
+  });
+
+  it("ohne Packung: „–“ und der Knopf „Auf Stück umstellen“", async () => {
+    await drawerMounten();
+    await reiter("Stammdaten");
+    expect(queryPortal("[data-rolle='stammdaten-liste']").textContent).toContain("Packung–");
+    expect(existsPortal("[data-rolle='auf-stueck-oeffnen']")).toBe(true);
+  });
+
+  it("speichert eine geänderte Packungsmenge mit beiden Feldern", async () => {
+    mocks.getDetail.mockResolvedValue({ ok: true, wert: MIT_PACKUNG });
+    mocks.updateArtikel.mockResolvedValue({ ok: true });
+    await drawerMounten();
+    await bearbeiten();
+    await fillPortal("[aria-label='Menge je Packung']", "100");
+    await submitPortalForm("[data-rolle='stammdaten-form']");
+    await warteAuf(() => mocks.updateArtikel.mock.calls.length === 1, "gespeicherte Packung");
+    expect(mocks.updateArtikel).toHaveBeenCalledWith("a1", { packungEinheit: "Dose", packungMenge: 100 });
+  });
+
+  it("hält eine halbe Packung im Formular an, ohne zu speichern", async () => {
+    await drawerMounten();
+    await bearbeiten();
+    await fillPortal("[aria-label='Menge je Packung']", "50");
+    await submitPortalForm("[data-rolle='stammdaten-form']");
+    await warteAuf(
+      () => (queryPortal("[data-rolle='stammdaten-form']").textContent ?? "").includes("wie die Packung heißt"),
+      "Fehler am Feld Packung",
+    );
+    expect(mocks.updateArtikel).not.toHaveBeenCalled();
+  });
+
+  it("der Dialog nennt die Folgen mit den Zahlen des Artikels und stellt um", async () => {
+    mocks.stelleAufStueckUm.mockResolvedValue({ ok: true, wert: { umgebucht: 2, soll: 3 } });
+    await drawerMounten();
+    await reiter("Stammdaten");
+    await clickPortal("[data-rolle='auf-stueck-oeffnen']");
+    await warteAuf(() => existsPortal("[data-rolle='auf-stueck-form']"), "Dialog offen");
+    await fillPortal("[aria-label='Stück je Packung']", "10");
+    await warteAuf(
+      () => (queryPortal("[data-rolle='auf-stueck-folgen']").textContent ?? "").includes("7 Stk werden 70 Stk."),
+      "Folgen mit Zahlen",
+    );
+    expect(queryPortal("[data-rolle='auf-stueck-folgen']").textContent)
+      .toContain("Mindestbestand: 20 Stk werden 200 Stk.");
+    // Gleiche Einheit wie bisher („Stk" gegen „Stk.") weist der Server ab — hier nur der Aufruf.
+    await submitPortalForm("[data-rolle='auf-stueck-form']");
+    await warteAuf(() => mocks.stelleAufStueckUm.mock.calls.length === 1, "Umstellung gesendet");
+    expect(mocks.stelleAufStueckUm).toHaveBeenCalledWith({ artikelId: "a1", faktor: 10, einheit: "Stk." });
   });
 });
