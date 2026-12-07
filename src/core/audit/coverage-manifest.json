@@ -827,6 +827,10 @@
     "kind": "context",
     "via": "checkAbschluss"
   },
+  "src/app/m/lagerbuch/_actions/check.ts#checkGeraetZuCode": {
+    "kind": "excluded",
+    "reason": "Read/search/revalidation only; the existing authorization guard still logs denial."
+  },
   "src/app/m/lagerbuch/_actions/verwaltungscheck.ts#verwaltungscheckAbschluss": {
     "kind": "context",
     "via": "verwaltungscheckAbschluss"

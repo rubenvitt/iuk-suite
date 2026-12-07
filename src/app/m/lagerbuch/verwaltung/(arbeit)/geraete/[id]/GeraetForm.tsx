@@ -28,6 +28,8 @@ export type GeraetInitial = {
   beschreibung: string | null;
   ablaufdatum: string | null;
   selbsttest: boolean;
+  /** IDA-447: Pflichtgerät im Kurzcheck. */
+  immerPruefen: boolean;
   /** IDA-441: das Fach auf der Einheit, `null` bei Altdaten. */
   fachLabel: string | null;
 };
@@ -42,6 +44,7 @@ type Werte = {
   beschreibung?: string;
   ablaufdatum?: Dayjs | null;
   selbsttest?: boolean;
+  immerPruefen?: boolean;
   fachLabel?: string;
 };
 
@@ -155,6 +158,7 @@ export function GeraetForm({
         : undefined,
       ablaufdatum: werte.typ === "objekt" ? tag(werte.ablaufdatum) : undefined,
       selbsttest: werte.selbsttest === true,
+      immerPruefen: werte.immerPruefen === true,
       // IDA-441: auf einer Einheit immer gesendet (Pflicht), sonst nicht — der Server setzt `null`.
       fachLabel: aufEinheit ? werte.fachLabel?.trim() ?? "" : undefined,
     });
@@ -175,6 +179,7 @@ export function GeraetForm({
         beschreibung: initial.beschreibung ?? "",
         ablaufdatum: initial.ablaufdatum ? dayjs(initial.ablaufdatum) : null,
         selbsttest: initial.selbsttest,
+        immerPruefen: initial.immerPruefen,
         fachLabel: initial.fachLabel ?? "",
       }}
       onFinish={speichern}
@@ -246,6 +251,10 @@ export function GeraetForm({
         {/* IDA-411: z. B. corpuls C3 oder AED — der Check fragt dann „Selbsttest bestanden?“. */}
         <Form.Item name="selbsttest" valuePropName="checked">
           <Checkbox>Im Check nach dem Selbsttest fragen</Checkbox>
+        </Form.Item>
+        {/* IDA-447: sonst ist das Gerät im Kurzcheck im Wechsel dran, vier je Check. */}
+        <Form.Item name="immerPruefen" valuePropName="checked">
+          <Checkbox>Im Kurzcheck jedes Mal prüfen</Checkbox>
         </Form.Item>
       </Felder>
       <Button type="primary" htmlType="submit" loading={entwurf.zustand === "sendet"}>

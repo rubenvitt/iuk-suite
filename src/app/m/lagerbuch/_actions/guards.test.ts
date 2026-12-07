@@ -587,7 +587,8 @@ describe("_actions/ — jede exportierte Action ist bewacht", () => {
  * Verwaltungscheck, Umsetzen (`geraetUmsetzen`, `flascheUmsetzen`, admin): 78 = 75 + 3, 75 = 70 + 5, in 30 Dateien.
  * IDA-429 (`plomben.ts`: `pruefePlombeLoeschbar`, `plombeLoeschen`, admin): 80 = 77 + 3, 77 = 72 + 5, in 30 Dateien.
  * IDA-441 (`fachplaene.ts`: Pläne, Fächer und Zuweisung, sechs, admin): 86 = 83 + 3, 83 = 78 + 5, in 31 Dateien.
- * IDA-445 (`packung.ts`: `stelleAufStueckUm`, admin): 87 = 84 + 3, 84 = 79 + 5, in 32 Dateien.
+ * IDA-447 (`check.ts`: `checkGeraetZuCode`, der Gerätescan im Check, Helfer-Riegel): 87 = 84 + 3, 84 = 78 + 6, in 31 Dateien.
+ * IDA-445 (`packung.ts`: `stelleAufStueckUm`, admin): 88 = 85 + 3, 85 = 79 + 6, in 32 Dateien.
  *
  * ⚠️ Teil 5 §6 nennt „14 Dateien mit 32 Actions" und Teil 4 E10 „4 Dateien mit
  * 5 Exporten" — BEIDE RECHNEN FALSCH, und eine Zahl, die auf einem der beiden
@@ -629,7 +630,7 @@ describe("Zaehlung (§2.1 a)", () => {
     "bestellung.ts": 1,
     "buchung.ts": 6,   // DRK-338: bucheUmlagerung, DRK-313: bucheAuffuellung, IDA-378: Rückgängig
     "bz.ts": 6,   // IDA-379: kontrolleStornieren
-    "check.ts": 1,
+    "check.ts": 2,   // IDA-447: dazu der Gerätescan im Check
     "csv.ts": 1,
     "detail.ts": 1,
     // DRK-314 die Umlagerung IN die Kiste, DRK-381 der Weg zurueck heraus,
@@ -699,8 +700,8 @@ describe("Zaehlung (§2.1 a)", () => {
    */
   it("zaehlt 87 Deklarationen, obwohl es nur 84 verschiedene Namen gibt", () => {
     const namen = exportierteActions().map((f) => f.name);
-    expect(namen, "87 Deklarationen").toHaveLength(87);
-    expect(new Set(namen).size, "84 verschiedene Namen").toBe(84);
+    expect(namen, "88 Deklarationen").toHaveLength(88);
+    expect(new Set(namen).size, "85 verschiedene Namen").toBe(85);
 
     const doppelt = [...new Set(namen)]
       .filter((n) => namen.filter((x) => x === n).length > 1)
@@ -721,7 +722,7 @@ describe("Zaehlung (§2.1 a)", () => {
     // Namen einer echten Action faerbt beide rot; ein Eintrag mit einem Namen,
     // den es nicht gibt, nur den oberen.
     expect(ausnahmen.map((f) => `${f.datei}#${f.name}`), "genau 3 Ausnahmen").toHaveLength(3);
-    expect(funde.length - ausnahmen.length, "84 bewacht").toBe(84);
+    expect(funde.length - ausnahmen.length, "85 bewacht").toBe(85);
   });
 
   it("nennt die drei Ausnahmen namentlich und in ihren Dateien", () => {
@@ -788,7 +789,7 @@ describe("Zaehlung (§2.1 a)", () => {
    * Zeichenkettenliteral mit dem Riegelnamen als Beleg (Stripper-Regel, positive
    * Zusicherung).
    */
-  it("verteilt die 84 Riegel auf 79 requireLagerbuchAdmin und 5 requireHelferSchreibend", () => {
+  it("verteilt die 85 Riegel auf 79 requireLagerbuchAdmin und 6 requireHelferSchreibend", () => {
     const bewacht = exportierteActions().filter((f) => !AUSNAHMEN.has(f.name));
     const bereinigt = (f: Fund) => ohneKommentareUndZeichenketten(f.erste);
 
@@ -800,6 +801,8 @@ describe("Zaehlung (§2.1 a)", () => {
       // IDA-378 — Rückgängig am Telefon, derselbe Zugang wie beim Buchen.
       "buchung.ts#macheEntnahmeRueckgaengig",
       "check.ts#checkAbschluss",
+      // IDA-447 — der Gerätescan im Check liest nur, hängt aber am selben Zugang wie der Abschluss.
+      "check.ts#checkGeraetZuCode",
       // DRK-300 — die Zielwahl am Regal. Sie bucht nichts, haengt aber am
       // selben Kaertchen und ist von aussen genauso aufrufbar.
       "entnahmeZiel.ts#waehleEntnahmeZiel",

@@ -317,6 +317,8 @@ export const geraete = sqliteTable(
     /** IDA-441: das Fach auf der Einheit — Label wie `soll_positionen.fach_label`. Pflicht für neue
      *  und bearbeitete Geräte; `null` nur bei Altdaten, die Verwaltung warnt dann. */
     fachLabel: text("fach_label"),
+    /** IDA-447: im Kurzcheck jedes Mal dran (Pflichtgerät), außerhalb der vier im Wechsel. */
+    immerPruefen: integer("immer_pruefen", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [index("idx_geraete_lagerort").on(t.lagerortId)],
 );

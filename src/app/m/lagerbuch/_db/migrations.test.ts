@@ -132,8 +132,8 @@ const TABELLEN: Record<
     { name: "bestellt_at", typ: "integer", notnull: 0, dflt: null, pk: 0 },
     { name: "created_at", typ: "integer", notnull: 1, dflt: null, pk: 0 },
     { name: "kategorie", typ: "text", notnull: 0, dflt: null, pk: 0 },   // 0005, DRK-294
-    { name: "packung_einheit", typ: "text", notnull: 0, dflt: null, pk: 0 },   // 0032, IDA-445
-    { name: "packung_menge", typ: "integer", notnull: 0, dflt: null, pk: 0 },   // 0032, IDA-445
+    { name: "packung_einheit", typ: "text", notnull: 0, dflt: null, pk: 0 },   // 0033, IDA-445
+    { name: "packung_menge", typ: "integer", notnull: 0, dflt: null, pk: 0 },   // 0033, IDA-445
   ],
   chargen: [
     { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
@@ -281,6 +281,7 @@ const TABELLEN: Record<
     { name: "created_at", typ: "integer", notnull: 1, dflt: null, pk: 0 },
     { name: "selbsttest", typ: "integer", notnull: 1, dflt: "false", pk: 0 },   // 0027, IDA-411
     { name: "fach_label", typ: "text", notnull: 0, dflt: null, pk: 0 },   // 0031, IDA-441
+    { name: "immer_pruefen", typ: "integer", notnull: 1, dflt: "false", pk: 0 },   // 0032, IDA-447
   ],
   tokens: [
     { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
@@ -518,9 +519,9 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
     entries: { idx: number; when: number; tag: string }[];
   };
 
-  it("fuehrt dreiunddreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
+  it("fuehrt vierunddreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
     expect(journal.entries.map((e) => e.idx))
-      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
+      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]);
   });
 
   it("`when` ist STRENG monoton", () => {
@@ -573,7 +574,8 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
         "0029_fach_verfall_audit_gebuendelt",
         "0030_bz_fach",
         "0031_fachplaene",
-        "0032_artikel_packung",
+        "0032_geraet_immer_pruefen",
+        "0033_artikel_packung",
       ]);
   });
 

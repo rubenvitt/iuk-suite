@@ -10,7 +10,8 @@ import { and, desc, eq, isNotNull, max } from "drizzle-orm";
 import { buchungen, checks } from "../../_db/schema";
 import { parseCheckErgebnis } from "../checkErgebnis";
 import {
-  STICHPROBE_GARANTIE_TAGE, waehleStichprobe, type StichprobenGrund,
+  STICHPROBE_GARANTIE_TAGE, waehleGeraete, waehleStichprobe,
+  type GeraeteTreffer, type StichprobenGrund,
 } from "../domain/stichprobe";
 import { heuteIso } from "../zeit";
 import type { Leser } from "./bestand";
@@ -37,13 +38,17 @@ const CHECKS_ZURUECK = 120;
  * `ergebnis.positionen` — seit DRK-304 sendet der Check ausschliesslich
  * gezaehlte Positionen, im Kurzcheck eben nur die gezogenen.
  */
-export function letzteZaehlungJePosition(db: Leser, fahrzeugId: string): Map<string, Date> {
-  const zeilen = db.select({ completedAt: checks.completedAt, ergebnis: checks.ergebnis })
+function letzteChecks(db: Leser, fahrzeugId: string) {
+  return db.select({ completedAt: checks.completedAt, ergebnis: checks.ergebnis })
     .from(checks)
     .where(and(eq(checks.fahrzeugId, fahrzeugId), isNotNull(checks.completedAt)))
     .orderBy(desc(checks.completedAt), desc(checks.id))
     .limit(CHECKS_ZURUECK)
     .all();
+}
+
+export function letzteZaehlungJePosition(db: Leser, fahrzeugId: string): Map<string, Date> {
+  const zeilen = letzteChecks(db, fahrzeugId);
   const stand = new Map<string, Date>();
   for (const z of zeilen) {
     const e = parseCheckErgebnis(z.ergebnis);
@@ -55,6 +60,23 @@ export function letzteZaehlungJePosition(db: Leser, fahrzeugId: string): Map<str
     for (const b of e.bzGeraete ?? []) {
       const k = bzSchluessel(b.bzGeraetId);
       if (!stand.has(k)) stand.set(k, z.completedAt);
+    }
+  }
+  return stand;
+}
+
+/**
+ * IDA-447: die letzte Prüfung je Gerät AN DIESER EINHEIT — aus jedem Check, der das Gerät beantwortet
+ * hat (Kurz-, Voll- und Verwaltungscheck). Ein Gerät, das umgesetzt wurde, gilt hier als „noch nie“
+ * geprüft, bis es an der neuen Einheit dran war: dort weiß niemand, ob es vollständig ankam.
+ */
+export function letztePruefungJeGeraet(db: Leser, fahrzeugId: string): Map<string, Date> {
+  const stand = new Map<string, Date>();
+  for (const z of letzteChecks(db, fahrzeugId)) {
+    const e = parseCheckErgebnis(z.ergebnis);
+    if (e.version !== 2 || !z.completedAt) continue;
+    for (const g of e.geraete) {
+      if (g.geraetId && !stand.has(g.geraetId)) stand.set(g.geraetId, z.completedAt);
     }
   }
   return stand;
@@ -79,6 +101,9 @@ export type KurzcheckPosition = {
 /** IDA-433: ein BZ-Gerät der Einheit, wie die Stichprobe es sieht. */
 export type KurzcheckBz = { id: string; fachLabel: string | null };
 
+/** IDA-447: ein Gerät der Einheit, wie die Gerätestichprobe es sieht. */
+export type KurzcheckGeraet = { id: string; fachLabel: string | null; immerPruefen: boolean };
+
 export type KurzcheckVorlage = {
   /** Die heute gezogenen Positionen mit ihrem Grund. */
   auswahl: { id: string; grund: StichprobenGrund; tage: number | null }[];
@@ -87,6 +112,13 @@ export type KurzcheckVorlage = {
   /** Positionen, die innerhalb der Garantiefrist gezaehlt oder versiegelt sind. */
   abgedeckt: number;
   gesamt: number;
+  /**
+   * IDA-447: die Geräte des heutigen Kurzchecks — Pflichtgeräte und vier im Wechsel. Ein Gerät in
+   * einem Fach, dessen Plombe steht, ist nicht dabei: die Plombe bezeugt es wie das Material daneben.
+   */
+  geraete: GeraeteTreffer[];
+  /** IDA-447: alle aktiven Geräte der Einheit, auch die heute nicht gezogenen. */
+  geraeteGesamt: number;
 };
 
 export function kurzcheckVorlage(
@@ -97,6 +129,8 @@ export function kurzcheckVorlage(
     plomben: PlombeZeile[];
     /** IDA-433: die aktiven BZ-Geräte der Einheit. */
     bz?: KurzcheckBz[];
+    /** IDA-447: die aktiven Geräte der Einheit. */
+    geraete?: KurzcheckGeraet[];
     /** Ist Teil des Seeds: ein zweiter Kurzcheck am selben Tag zieht neu. */
     letzterCheckId: string | null;
     now?: Date;
@@ -169,7 +203,26 @@ export function kurzcheckVorlage(
     return am !== undefined && am.getTime() >= grenze;
   }).length;
 
-  return { auswahl, versiegelt, abgedeckt, gesamt: alle.length };
+  /*
+   * IDA-447 — DIE GERÄTE, mit demselben Seed wie die Bestückung (ein Neuladen zieht dieselben).
+   * Dieselbe Regel wie beim Material: was in einem Fach mit stehender Plombe liegt, bezeugt die
+   * Plombe, Pflichtgerät oder nicht — wer es prüfen will, müsste sie aufbrechen.
+   */
+  const versiegelteFaecher = new Set(args.plomben.filter(plombeDecktAb).map((pl) => pl.fachLabel));
+  const geraeteFrei = (args.geraete ?? []).filter((g) => g.fachLabel === null || !versiegelteFaecher.has(g.fachLabel));
+  const geprueft = letztePruefungJeGeraet(db, args.fahrzeugId);
+  const geraete = waehleGeraete(geraeteFrei.map((g) => {
+    const am = geprueft.get(g.id) ?? null;
+    return {
+      id: g.id, immerPruefen: g.immerPruefen,
+      tageSeitPruefung: am === null ? null : Math.max(0, Math.floor((now.getTime() - am.getTime()) / TAG_MS)),
+    };
+  }), { seed: `${args.fahrzeugId}|${heuteIso(now)}|${args.letzterCheckId ?? ""}` });
+
+  return {
+    auswahl, versiegelt, abgedeckt, gesamt: alle.length,
+    geraete, geraeteGesamt: (args.geraete ?? []).length,
+  };
 }
 
 /** Die Id des letzten abgeschlossenen Checks — Teil des Stichproben-Seeds. */
