@@ -6,6 +6,7 @@ import { getDb } from "../../../../_db/client";
 import { ampelTon, fmtVerfall } from "../../../../_lib/format";
 import { einheitMeta } from "../../../../_lib/konstanten";
 import { sollText, ueberschuss } from "../../../../_lib/domain/sollBereich";
+import { kmAkteText, punktErgebnisText, punktTitel } from "../../../../_lib/domain/fahrzeugpruefung";
 import { checkDetail, type CheckDetail } from "../../../../_lib/lesepfade/checks";
 import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 import { Kachel } from "../../../../_ui/Kachel";
@@ -455,6 +456,32 @@ export function checkDetailInhalt(
           </ul>
         </Card>
       )}
+
+      {/* IDA-449: der Schritt „Fahrzeug" (WOLKE) — jeder Punkt, die Tankstufe, der Kilometerstand. */}
+      {check.fahrzeugPruefung ? (
+        <Card
+          title={check.fahrzeugPruefung.art === "anhaenger" ? "Anhänger" : "Fahrzeug"}
+          style={{ marginBlockEnd: SPACE.lg }}
+          data-rolle="check-fahrzeug"
+        >
+          <ul style={{ margin: 0, paddingInlineStart: SPACE.lg }}>
+            {check.fahrzeugPruefung.punkte.map((p) => (
+              <li key={p.punkt} data-punkt={p.punkt}>
+                <strong>{punktTitel(p.punkt)}</strong>
+                {": "}
+                {punktErgebnisText(p)}
+              </li>
+            ))}
+            {kmAkteText(check.fahrzeugPruefung.km, check.fahrzeugPruefung.kmAkte) ? (
+              <li data-punkt="km">
+                <strong>Kilometerstand</strong>
+                {": "}
+                {kmAkteText(check.fahrzeugPruefung.km, check.fahrzeugPruefung.kmAkte)}
+              </li>
+            ) : null}
+          </ul>
+        </Card>
+      ) : null}
 
       <CheckDetailTabellen
         abgleichZeilen={abgleichZeilen}

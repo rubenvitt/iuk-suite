@@ -17,7 +17,7 @@
  * zeigen alte Checks leere Detaillisten statt der Zusammenfassung — und das ist
  * die einzige Auswertung, die es fuer sie je gab.
  */
-
+import type { FahrzeugRoh } from "./domain/fahrzeugpruefung";
 /**
  * Die Art einer Pruefung. `verwaltung` ist der Check der Verwaltung (kein
  * Helfer-Ablauf): er traegt zusaetzlich Bewegungen je Artikel und einen
@@ -168,6 +168,12 @@ export type CheckErgebnisV2 = {
   /** IDA-433: die geprüften BZ-Geräte; fehlt in jedem älteren Check. */
   bzGeraete?: CheckBzRoh[];
   /**
+   * IDA-449: der Schritt „Fahrzeug" (WOLKE). Fehlt in jedem älteren Check, in jeder Tasche und im
+   * Verwaltungscheck. Beim Anzeigen tolerant wie `zustand` an den Geräten: nur `art` und `punkte` müssen
+   * die Form haben.
+   */
+  fahrzeug?: FahrzeugRoh;
+  /**
    * §11.5, Zustand 27: der Rohwert war NICHT lesbar — kein JSON, oder JSON in
    * einer Form, die kein Ergebnis sein kann. Die Listen sind dann leer, aber
    * NICHT WEIL nichts zu melden war.
@@ -297,7 +303,14 @@ export function parseCheckErgebnis(roh: string | null): CheckErgebnis {
     ...(typeof o.kommentar === "string" && o.kommentar !== "" ? { kommentar: o.kommentar } : {}),
     ...(Array.isArray(o.plomben) ? { plomben: o.plomben as CheckPlombeRoh[] } : {}),
     ...(Array.isArray(o.bzGeraete) ? { bzGeraete: o.bzGeraete as CheckBzRoh[] } : {}),
+    ...(fahrzeugAus(o.fahrzeug) ? { fahrzeug: o.fahrzeug as FahrzeugRoh } : {}),
   };
+}
+
+function fahrzeugAus(wert: unknown): boolean {
+  if (wert === null || typeof wert !== "object") return false;
+  const f = wert as Record<string, unknown>;
+  return (f.art === "fahrzeug" || f.art === "anhaenger") && Array.isArray(f.punkte);
 }
 
 /**

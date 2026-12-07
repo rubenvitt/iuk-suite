@@ -90,3 +90,19 @@ export function punktFuerGeraet(art: Ortsart, fehlt: boolean): string {
     : liste.find((p) => p.startsWith("Gerät") && p.endsWith("defekt"));
   return treffer ?? SONSTIGES;
 }
+
+/**
+ * IDA-449 — der Punkt, unter dem der Schritt „Fahrzeug" einen Mangel meldet. Was keinen eigenen Punkt
+ * hat (Wasser, Öl, Kraftstoff, Kupplung), steht unter „Etwas anderes"; was gemeint ist, sagt die
+ * Beschreibung („Fahrzeug-Check, Öl: …").
+ */
+export function punktFuerFahrzeugpruefung(art: Ortsart, punkt: string): string {
+  const gesucht: Record<string, string> = {
+    licht: "Licht, Blaulicht oder Signal defekt",
+    elektrik: "Warnleuchte im Armaturenbrett",
+    reifen: "Reifen oder Fahrwerk auffällig",
+    erstehilfe: "Ausrüstung fehlt",
+  };
+  const treffer = gesucht[punkt];
+  return treffer && PUNKTE[art].includes(treffer) ? treffer : SONSTIGES;
+}
