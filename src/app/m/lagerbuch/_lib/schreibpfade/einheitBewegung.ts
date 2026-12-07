@@ -15,13 +15,14 @@ import { eq } from "drizzle-orm";
 import { artikel, chargen, lagerorte } from "../../_db/schema";
 import { BuchungAbgewiesen } from "../buchungAbgewiesen";
 import {
-  AUFLADEN_KOMMENTAR, CHECK_NACHFUELLUNG, ENTNAHMEBOX_ID, ENTNAHMEBOX_KOMMENTAR, ENTNAHMEBOX_NAME,
+  AUFLADEN_KOMMENTAR, CHECK_NACHFUELLUNG, ENTNAHMEBOX_ID, ENTNAHMEBOX_KOMMENTAR, ENTNAHMEBOX_NAME, HANDLAGER_ID,
   RUECKLAUF_KOMMENTAR, ausDieserEinheit, ortZeile,
 } from "../konstanten";
 import {
   restJeChargeFuerArtikelAnOrt, restJeChargeFuerArtikelImBereich,
 } from "../lesepfade/bestand";
-import { handlagerOrte, zugangsZiele } from "../lesepfade/orte";
+import { lagerOrte, zugangsZiele } from "../lesepfade/orte";
+import { versorgungslager } from "../lesepfade/lager";
 import {
   AUFLADEN_PRAEFIX, AUSSONDERN_PRAEFIX, ENTNAHMEBOX_PRAEFIX, RUECKLAUF_PRAEFIX,
 } from "../vorgang";
@@ -161,6 +162,17 @@ export function inEntnahmeboxTx(
   if (!box.aktiv) {
     throw new BuchungAbgewiesen(`Die ${ENTNAHMEBOX_NAME} ist stillgelegt und nimmt nichts mehr auf.`);
   }
+  /*
+   * IDA-450 — DIE KISTE GEHÖRT ZUM HANDLAGER. Eine Einheit aus dem Bund-Lager behält ihren
+   * Überschuss an Bord (Entscheidung 05.12.2026); in die Box gelegt, landete Bund-Material beim
+   * Einräumen im Handlager. Ein Riegel für jeden Weg: Helfer-Box, Check der Verwaltung.
+   */
+  const lager = versorgungslager(tx, a.fahrzeugId);
+  if (lager.id !== HANDLAGER_ID) {
+    throw new BuchungAbgewiesen(
+      `Diese Einheit wird aus dem ${lager.name} versorgt. Was zu viel ist, bleibt an Bord.`,
+    );
+  }
   if (a.chargeId) pruefeCharge(tx, a.artikelId, a.chargeId);
 
   const ergebnis = umlagerungVonOrt(tx, {
@@ -212,21 +224,23 @@ export function aussondernAnEinheitTx(
 }
 
 /**
- * Nachfuellen aus dem Handlager (Schraenke eingeschlossen), FEFO. Die Referenz
- * gibt der Aufrufer (`check:<id>`). Deckung wird VOR der Buchung geprueft.
+ * Nachfuellen aus dem Versorgungslager der Einheit (Schraenke eingeschlossen), FEFO — seit IDA-450
+ * Handlager oder Bund-Lager; der Name ist älter. Die Referenz gibt der Aufrufer (`check:<id>`).
+ * Deckung wird VOR der Buchung geprueft.
  */
 export function auffuellenAusHandlagerTx(
   tx: Tx,
   a: { artikelId: string; menge: number; fahrzeugId: string; quelle: Quelle; referenz: string },
 ): number {
-  const bereich = handlagerOrte(tx);
+  const lager = versorgungslager(tx, a.fahrzeugId);
+  const bereich = lagerOrte(tx, lager.id);
   let summe = 0;
   for (const r of restJeChargeFuerArtikelImBereich(tx, a.artikelId, bereich).values()) {
     if (r > 0) summe += r;
   }
   if (summe < a.menge) {
     throw new BuchungAbgewiesen(
-      `Im Handlager liegen von ${artikelZeile(tx, a.artikelId).name} nur ${summe}`,
+      `Im ${lager.name} liegen von ${artikelZeile(tx, a.artikelId).name} nur ${summe}`,
     );
   }
   const { umgelagert } = umlagerungAusBereich(tx, {
@@ -240,7 +254,7 @@ export function auffuellenAusHandlagerTx(
   });
   if (umgelagert < a.menge) {
     throw new BuchungAbgewiesen(
-      `Im Handlager liegen von ${artikelZeile(tx, a.artikelId).name} nur ${umgelagert}`,
+      `Im ${lager.name} liegen von ${artikelZeile(tx, a.artikelId).name} nur ${umgelagert}`,
     );
   }
   return umgelagert;

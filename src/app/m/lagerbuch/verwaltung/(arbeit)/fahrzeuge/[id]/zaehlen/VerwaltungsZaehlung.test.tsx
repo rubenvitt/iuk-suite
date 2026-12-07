@@ -45,6 +45,7 @@ const DATEN: VerwaltungscheckDaten = {
   flaschenWoanders: [],
   ruecklaufZiele: [],
   entnahmeboxAktiv: false,
+  versorgungslagerName: "Handlager",
   lagerorte: [],
   korrekturPlusCharge: {},
   schwellen: { rotTage: 30, gelbTage: 90 },

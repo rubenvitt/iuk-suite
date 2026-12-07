@@ -225,6 +225,13 @@
       "when": 1794812400000,
       "tag": "0031_fachplaene",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1794816000000,
+      "tag": "0032_bundlager",
+      "breakpoints": true
     }
   ]
 }

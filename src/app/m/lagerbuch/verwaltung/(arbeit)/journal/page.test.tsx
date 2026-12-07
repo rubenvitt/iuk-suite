@@ -206,6 +206,8 @@ describe("Journalseite — Regime B und Deckel", () => {
       ort: "",
       artikel: "",
       orte: [
+        // IDA-450: das Bund-Lager ist ein Ort wie jeder andere — die Migration legt es an.
+        { value: "bundlager", label: "Bund-Lager" },
         { value: "entnahmebox", label: "Entnahmebox" },
         { value: HANDLAGER_ID, label: "Handlager" },
       ],

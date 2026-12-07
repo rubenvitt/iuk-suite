@@ -74,6 +74,7 @@ const SOLL = [
   "/m/lagerbuch/verwaltung/inventur",
   "/m/lagerbuch/verwaltung/fahrzeuge",
   "/m/lagerbuch/verwaltung/entnahmebox",
+  "/m/lagerbuch/verwaltung/bundlager",
   "/m/lagerbuch/auffuellen",
   "/m/lagerbuch/helfer",
   "/m/lagerbuch/helfer/box",
@@ -222,6 +223,7 @@ describe("_actions/ — jeder Bestandsschreiber benutzt die eine Liste", () => {
       "csv.ts",
       "entnahmebox.ts",
       "inventur.ts",
+      "lager.ts",
       "ruecklauf.ts",
       "verwaltungscheck.ts",
     ]);
@@ -293,6 +295,7 @@ const SEITEN: Record<string, "bestand" | "kein-bestand"> = {
   "/verwaltung/fahrzeuge/[id]": "bestand",
   "/verwaltung/fahrzeuge/[id]/zaehlen": "bestand",  // Buchstand je Artikel an der Einheit
   "/verwaltung/entnahmebox": "bestand",
+  "/verwaltung/bundlager": "bestand",   // IDA-450: Bestand im Bund-Lager und im Handlager
   "/auffuellen": "bestand",
   "/auffuellen/box": "bestand",          // `einraeumPosten` — die Posten IN der Kiste
   "/auffuellen/[artikelId]": "bestand",

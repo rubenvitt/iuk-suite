@@ -13,14 +13,15 @@ import { requireHelferSchreibend } from "../_lib/helferZugang";
 import { journalQuelle, zugangsAkteur } from "../_lib/zugangHerkunft";
 import {
   CHECK_ABGLEICH, CHECK_NACHFUELLUNG,
-  ENTNAHMEBOX_ID, ENTNAHMEBOX_KOMMENTAR, ENTNAHMEBOX_NAME,
+  ENTNAHMEBOX_ID, ENTNAHMEBOX_KOMMENTAR, ENTNAHMEBOX_NAME, HANDLAGER_ID,
   MONAT_REGEX, ZUSTAENDE,
   dieseEinheit, grossAmAnfang,
 } from "../_lib/konstanten";
 import { korrekturAufLagerort } from "../_lib/schreibpfade/korrektur";
 import { revalidiereBestand } from "../_lib/revalidierung";
 import { umlagerungAusBereich, umlagerungVonOrt } from "../_lib/schreibpfade/umlagerung";
-import { handlagerOrte } from "../_lib/lesepfade/orte";
+import { lagerOrte } from "../_lib/lesepfade/orte";
+import { versorgungslager } from "../_lib/lesepfade/lager";
 import { setzeVerfall, verfallFolgtDemMaterial } from "../_lib/schreibpfade/lagerortVerfall";
 import { setzeFachVerfaelle } from "../_lib/schreibpfade/fachVerfall";
 import { verfallFuerLagerort } from "../_lib/lesepfade/verfall";
@@ -324,6 +325,21 @@ export async function checkAbschluss(
      * wenn sie aufnimmt; dieser Zweig faengt die Stilllegung waehrend des
      * Checks.
      */
+    /*
+     * IDA-450 — EINE EINHEIT AUS DEM BUND-LAGER HAT KEINE KISTE. Ihr Überschuss bleibt an Bord und
+     * wird nur angezeigt (Entscheidung 05.12.2026); die Seite bietet den Zähler gar nicht an. Ein
+     * Wert hier kommt also von einem alten Stand oder einem anderen Weg und wird abgewiesen, statt
+     * Bund-Material in die Box des Handlagers zu legen.
+     */
+    const lager = versorgungslager(db, v.fahrzeugId);
+    if (lager.id !== HANDLAGER_ID && v.positionen.some((p) => p.boxMenge > 0)) {
+      return {
+        ok: false,
+        grund: "eingabe",
+        text: `Was hier zu viel ist, bleibt an Bord – ${dieseEinheit(fz.einheitenart)} wird aus dem `
+          + `${lager.name} versorgt. Bitte die Seite neu laden.`,
+      };
+    }
     if (v.positionen.some((p) => p.boxMenge > 0)) {
       const box = db.select({ typ: lagerorte.typ, aktiv: lagerorte.aktiv })
         .from(lagerorte).where(eq(lagerorte.id, ENTNAHMEBOX_ID)).get();
@@ -495,7 +511,8 @@ export async function checkAbschluss(
       // geladen, nicht einmal je Artikelgruppe: `handlagerOrte` haengt an
       // keinem Artikel, ein Fahrzeug-Check mit vielen Positionen laedt sie
       // sonst unnoetig oft neu.
-      const handlagerBereich = handlagerOrte(tx);
+      // IDA-450: aus dem Versorgungslager der Einheit — Handlager oder Bund-Lager.
+      const handlagerBereich = lagerOrte(tx, lager.id);
       const artikelErgebnis = gruppen.map((g) => {
         // I4: nach `korrekturAufLagerort(…, istMenge)` gilt
         // `bestandProLagerort(…, fahrzeugId) === istMenge`.

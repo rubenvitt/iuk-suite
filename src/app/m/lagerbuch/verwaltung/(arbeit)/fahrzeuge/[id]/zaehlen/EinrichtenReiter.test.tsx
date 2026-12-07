@@ -69,6 +69,7 @@ const DATEN: VerwaltungscheckDaten = {
   flaschenWoanders: [{ id: "f9", name: "O2 Nr. 9", ortLabel: "Lager" }],
   ruecklaufZiele: [],
   entnahmeboxAktiv: false,
+  versorgungslagerName: "Handlager",
   lagerorte: [
     { id: "fz-1", name: "RTW 1", typ: "fahrzeug", kennung: "MS-1", einheitenart: "fahrzeug" },
     { id: "sch-1", name: "Schrank 1", typ: "lager", kennung: null, einheitenart: null },

@@ -81,7 +81,7 @@ afterEach(() => t.schliessen());
 
 describe("lagerortOptionen", () => {
   it("liefert nur AKTIVE Lagerorte, sortiert nach Typ und Name", () => {
-    expect(lagerortOptionen(t.db).map((o) => o.id)).toEqual(["rtw-1", "handlager"]);
+    expect(lagerortOptionen(t.db).map((o) => o.id)).toEqual(["rtw-1", "bundlager", "handlager"]);
   });
 });
 
@@ -560,7 +560,7 @@ describe("Leser — die vier quelleAufloeser-freien Leser laufen INNERHALB einer
      * wird — nicht, dass `.all()`/`.get()` darin zur Laufzeit funktionieren.
      */
     t.db.transaction((tx) => {
-      expect(lagerortOptionen(tx).map((o) => o.id)).toEqual(["rtw-1", "handlager"]);
+      expect(lagerortOptionen(tx).map((o) => o.id)).toEqual(["rtw-1", "bundlager", "handlager"]);
       expect(bzGeraeteUebersicht(tx, NOW).find((x) => x.id === "bz-1")!.letztesBestanden)
         .toBe(true);
       expect(bzGeraetByBarcode(tx, "1234567890128")).toEqual({ id: "bz-1" });

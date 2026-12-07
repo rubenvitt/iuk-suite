@@ -100,6 +100,7 @@ export function HerkunftFelder({
   fahrzeugId,
   verfallPruefung,
   mitHandlager = false,
+  lagerName = "Handlager",
 }: {
   /** Der Artikel mit seinen Chargen und Orten (`getDetail`); `null`, solange keiner gewählt/geladen ist. */
   detail: ArtikelDetailResult | null;
@@ -107,6 +108,8 @@ export function HerkunftFelder({
   fahrzeugId: string;
   verfallPruefung: ReturnType<typeof useMonatsPruefung>;
   mitHandlager?: boolean;
+  /** IDA-450: das Versorgungslager der Einheit, aus dem „zuerst ablaufende" nachfüllt. */
+  lagerName?: string;
 }) {
   const form = Form.useFormInstance<HerkunftWerte>();
   const herkunft = Form.useWatch("herkunft", form);
@@ -133,7 +136,7 @@ export function HerkunftFelder({
 
   // Das Handlager braucht keine Verteilung: als Vorgabe steht es schon da, während `getDetail` lädt.
   const herkunftOptionen = [
-    ...(mitHandlager ? [{ value: HANDLAGER_ZUERST, label: "Aus dem Handlager (zuerst ablaufende)" }] : []),
+    ...(mitHandlager ? [{ value: HANDLAGER_ZUERST, label: `Aus dem ${lagerName} (zuerst ablaufende)` }] : []),
     ...(detail
       ? [
         { value: NEU, label: "Neu angeliefert (Wareneingang)" },
@@ -167,7 +170,7 @@ export function HerkunftFelder({
         name="herkunft"
         label="Woher"
         rules={[{ required: true, message: "Herkunft wählen" }]}
-        extra={herkunft === HANDLAGER_ZUERST ? "Die zuerst ablaufenden Chargen aus dem Handlager." : undefined}
+        extra={herkunft === HANDLAGER_ZUERST ? `Die zuerst ablaufenden Chargen aus dem ${lagerName}.` : undefined}
       >
         <Select
           aria-label="Woher"

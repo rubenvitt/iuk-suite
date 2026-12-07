@@ -16,7 +16,7 @@ import { fefoAbbuchungAnOrt, fefoAbbuchungImBereich } from "../_lib/schreibpfade
 import { zugangBuchen } from "../_lib/schreibpfade/zugang";
 import { umlagerungAusBereich, umlagerungVonOrt } from "../_lib/schreibpfade/umlagerung";
 import { abgangDerSendung, sendungsIds, zeilenDerSendung } from "../_lib/schreibpfade/sendung";
-import { aktiverSchrank, handlagerOrte, ortStamm, zugangsZiele } from "../_lib/lesepfade/orte";
+import { aktiverSchrank, handlagerOrte, ortStamm, wareneingangsZiele } from "../_lib/lesepfade/orte";
 import { istAktivesFahrzeug } from "../_lib/lesepfade/fahrzeuge";
 import { revalidiereBestand } from "../_lib/revalidierung";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
@@ -915,7 +915,7 @@ export async function bucheAuffuellung(
           if (frueher.artikelId !== v.artikelId) {
             return { ok: false, grund: "eingabe", text: "Diese Buchung passt nicht zu diesem Artikel." };
           }
-          const name = zugangsZiele(db).find((o) => o.id === frueher.lagerortId)?.name
+          const name = wareneingangsZiele(db).find((o) => o.id === frueher.lagerortId)?.name
             ?? ortStamm(db).get(frueher.lagerortId)?.name ?? "";
           return { ok: true, wert: { gebucht: frueher.menge, ziel: name, chargeId: frueher.chargeId } };
         }
@@ -993,7 +993,8 @@ export async function bucheAuffuellung(
         };
       }
 
-      const ziel = zugangsZiele(db).find((o) => o.id === v.zielLagerortId);
+      // IDA-450: Handlager oder Bund-Lager, dieselbe Liste wie die Auswahl der Seite.
+      const ziel = wareneingangsZiele(db).find((o) => o.id === v.zielLagerortId);
       if (!ziel) {
         return {
           ok: false,

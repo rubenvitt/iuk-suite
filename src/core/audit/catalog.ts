@@ -255,6 +255,12 @@ export const AUDIT_TABLES = {
         "id"
       ]
     },
+    "lager_artikel": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
     "lagerort_verfall": {
       "mode": "audited",
       "primaryKey": [

@@ -200,6 +200,7 @@ export function AuffuellenDialog({ zeile, daten, vorher, onUebernehmen, onSchlie
           fahrzeugId={daten.fahrzeug.id}
           verfallPruefung={verfallPruefung}
           mitHandlager
+          lagerName={daten.versorgungslagerName}
         />
         <Form.Item
           name="mitgezaehlt"

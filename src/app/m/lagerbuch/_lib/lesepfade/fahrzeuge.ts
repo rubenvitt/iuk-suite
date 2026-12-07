@@ -28,7 +28,8 @@ import { lagenFuerEinheit } from "./fachplaene";
 import type { Einheitenart } from "../konstanten";
 import { sollMaxNorm } from "../domain/sollBereich";
 import { bestandJeArtikelUndLagerort, type Leser } from "./bestand";
-import { handlagerOrte } from "./orte";
+import { lagerOrte } from "./orte";
+import { lagerArtikelDaten, lagerArtikelVon, versorgungslager } from "./lager";
 import { lagerortVerfallListe } from "./verfall";
 
 /**
@@ -215,10 +216,14 @@ export type SollHerkunft = "manuell" | "vorlage" | "ueberschrieben";
 
 export type SollZeile = {
   id: string; fachLabel: string; sort: number; artikelId: string; artikelName: string;
+  /**
+   * IDA-450: das Fach im VERSORGUNGSLAGER der Einheit — Handlager oder Bund-Lager. Der Name ist
+   * älter als das Bund-Lager und bleibt, weil Check, Checkliste und Vorlagen ihn lesen.
+   */
   einheit: string; handlagerFach: string; soll: number;
   /** recorded Bestand AUF dem Fahrzeug — Ausgangspunkt des Abgleichs. */
   fahrzeugBestand: number;
-  /** im Handlager verfuegbar zum Nachfuellen. */
+  /** IDA-450: im Versorgungslager der Einheit verfuegbar zum Nachfuellen (Name wie `handlagerFach`). */
   handlagerBestand: number;
   herkunft: SollHerkunft;
   /** GRABSTEIN: zaehlt nicht als Soll. Diese Funktion filtert ihn NICHT heraus. */
@@ -242,16 +247,21 @@ export function sollFuerFahrzeug(db: Leser, fahrzeugId: string): SollZeile[] {
   // Schrank gebucht haette (greedy Vorschlag, Knappheitswarnung und Anzeige
   // haengen alle an dieser einen Zahl).
   //
+  // IDA-450: derselbe Bereich heißt seither „das Versorgungslager der Einheit" — der Check bucht
+  // aus `lagerOrte(tx, versorgungslager(…))`, und genau darüber summiert diese Zahl.
+  //
   // ⚠️ NICHT mit `imFahrzeug` verwechseln: ein Fahrzeug ist ein einzelner
   // Ort, kein Bereich — dort bleibt `bestand.get(fahrzeugId)` richtig.
-  const handlagerBereich = handlagerOrte(db);
-  const handlagerBestandJeArtikel = new Map<string, number>();
-  for (const ortId of handlagerBereich) {
+  const lager = versorgungslager(db, fahrzeugId);
+  const lagerDaten = lagerArtikelDaten(db, lager.id);
+  const lagerBereich = lagerOrte(db, lager.id);
+  const lagerBestandJeArtikel = new Map<string, number>();
+  for (const ortId of lagerBereich) {
     const imOrt = bestand.get(ortId);
     if (!imOrt) continue;
     for (const [artikelId, menge] of imOrt) {
-      handlagerBestandJeArtikel.set(
-        artikelId, (handlagerBestandJeArtikel.get(artikelId) ?? 0) + menge);
+      lagerBestandJeArtikel.set(
+        artikelId, (lagerBestandJeArtikel.get(artikelId) ?? 0) + menge);
     }
   }
   return db.select().from(sollPositionen)
@@ -267,9 +277,9 @@ export function sollFuerFahrzeug(db: Leser, fahrzeugId: string): SollZeile[] {
         // Tolerant gegen Waisen: `ergebnis`-JSONs und Importe koennen auf
         // geloeschte Zeilen zeigen, und eine Seite darf daran nicht abstuerzen.
         artikelName: a?.name ?? "–", einheit: a?.einheit ?? "",
-        handlagerFach: a?.fach ?? "", soll: p.soll,
+        handlagerFach: lagerArtikelVon(lagerDaten, p.artikelId).fach, soll: p.soll,
         fahrzeugBestand: imFahrzeug?.get(p.artikelId) ?? 0,
-        handlagerBestand: handlagerBestandJeArtikel.get(p.artikelId) ?? 0,
+        handlagerBestand: lagerBestandJeArtikel.get(p.artikelId) ?? 0,
         herkunft, entfernt: p.entfernt, immerZaehlen: p.immerZaehlen,
         sollMax: sollMaxNorm(p.soll, p.sollMax),
       };

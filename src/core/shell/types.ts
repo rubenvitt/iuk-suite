@@ -116,7 +116,11 @@ export type NavIkonName =
   // IDA-441: die Fachpläne des Lagerbuchs (welches Fach wo am Fahrzeug liegt). KEIN geliehener
   // Name — `vorlagen` (layout) meint die Soll-Bestückung, `lagerorte` (lockers) die Schränke des
   // Handlagers, und beide stehen in derselben Seitenleiste. Die Spalten tragen Fächer nebeneinander.
-  | "fachplaene";
+  | "fachplaene"
+  // IDA-450: das Bund-Lager — ein zweites Lager neben dem Handlager, aus dem die Bund-KTWs versorgt
+  // werden. KEIN geliehener Name — `lagerorte` (lockers) meint die Schränke, `entnahmebox` (inbox) die
+  // Kiste, und alle drei stehen im selben Abschnitt „Bestand". Die Halle trägt das ganze Lager.
+  | "bundlager";
 
 /**
  * Ein Eintrag der EINEN Einstiegsliste — Suite-Modul oder externer Dienst.

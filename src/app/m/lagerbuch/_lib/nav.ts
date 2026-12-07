@@ -119,6 +119,9 @@ export const LAGERBUCH_NAV: SuiteNavItem[] = [
    * Kiste liegt und woher es kam; das Ablegen selbst passiert am Fahrzeug, auf
    * `/helfer/box`, und die Seite verlinkt es.
    */
+  /* IDA-450 — das zweite Lager, aus dem die Bund-KTWs nachgefüllt werden. Direkt unter den
+   * Lagerorten: dort stehen die Schränke, hier Fach, Mindestmenge und Bestand des Bund-Lagers. */
+  { key: "bundlager", title: "Bund-Lager", href: "/verwaltung/bundlager", ikon: "bundlager", abschnitt: "Bestand", stichworte: ["Bund", "KTW", "Katastrophenschutz", "umbuchen"] },
   { key: "entnahmebox", title: "Entnahmebox", href: "/verwaltung/entnahmebox", ikon: "entnahmebox", abschnitt: "Bestand", stichworte: ["Box", "Kiste"] },
 
   /* DRK-309: Die Beschriftung nennt beide Arten, der `href` bleibt — wer eine

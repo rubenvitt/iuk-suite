@@ -13,6 +13,8 @@ import { plombenFuerLagerort } from "../../_lib/lesepfade/plomben";
 import { lagenFuerEinheit } from "../../_lib/lesepfade/fachplaene";
 import { faecherImLaufweg, lageText, lageVon } from "../../_lib/domain/laufweg";
 import { boxOrt } from "../../_lib/lesepfade/entnahmebox";
+import { versorgungslager } from "../../_lib/lesepfade/lager";
+import { HANDLAGER_ID } from "../../_lib/konstanten";
 import { plombenNummerNorm } from "../../_lib/plombe";
 import { grundText } from "../../_lib/domain/stichprobe";
 import { fmtDatumZeit } from "../../_lib/zeit";
@@ -371,6 +373,9 @@ export default async function CheckSeite({
   // davon nur den Grund an der gezogenen Position.
   const immerZaehlen = new Set(sollZeilen.filter((p) => p.immerZaehlen).map((p) => p.id));
   const box = boxOrt(db);
+  // IDA-450: das Lager, aus dem diese Einheit nachgefüllt wird. Nur der Handlager hat eine Kiste.
+  const lager = versorgungslager(db, gewaehlt.id);
+  const ausHandlager = lager.id === HANDLAGER_ID;
   // IDA-433: BZ-Geräte stehen wie Material in ihrem Fach; geprüft wird nur „da".
   const bz = bzGeraeteFuerCheck(db, gewaehlt.id);
   const geraete = geraeteFuerLagerort(db, gewaehlt.id).map((g) => ({
@@ -552,7 +557,8 @@ export default async function CheckSeite({
         letzterCheckText={letzterCheckText}
         // IDA-247: nur eine Kiste, die aufnimmt, wird angeboten. Der Abschluss
         // prueft dasselbe noch einmal, falls sie waehrend des Checks wegfaellt.
-        entnahmebox={box?.aktiv ? { name: box.name } : null}
+        entnahmebox={ausHandlager && box?.aktiv ? { name: box.name } : null}
+        lager={{ name: lager.name, ueberschussBleibtAnBord: !ausHandlager }}
         // Die Schwellen kommen vom SERVER; die Ampel im Zaehlschritt rechnet
         // der Client damit ueber `verfallStatus`, und das ist seit
         // Entscheidung 26 (b) zonenexplizit — Chip und Abschlusszahl koennen

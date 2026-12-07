@@ -985,6 +985,18 @@
     "kind": "context",
     "via": "fachplanZuweisen"
   },
+  "src/app/m/lagerbuch/_actions/lager.ts#versorgungslagerSetzen": {
+    "kind": "context",
+    "via": "versorgungslagerSetzen"
+  },
+  "src/app/m/lagerbuch/_actions/lager.ts#lagerArtikelSpeichern": {
+    "kind": "context",
+    "via": "lagerArtikelSpeichern"
+  },
+  "src/app/m/lagerbuch/_actions/lager.ts#zwischenLagernUmbuchen": {
+    "kind": "context",
+    "via": "zwischenLagernUmbuchen"
+  },
   "src/app/m/lagerbuch/_actions/templates.ts#createTemplate": {
     "kind": "context",
     "via": "createTemplate"

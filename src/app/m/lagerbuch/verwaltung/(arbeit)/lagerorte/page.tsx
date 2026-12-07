@@ -1,5 +1,8 @@
 import { getDb, type DB } from "../../../_db/client";
-import { handlagerSchraenke } from "../../../_lib/lesepfade/orte";
+import { lagerSchraenke } from "../../../_lib/lesepfade/orte";
+import { lagerAus, lagerListe } from "../../../_lib/lesepfade/lager";
+import { einWert } from "../../../_lib/suchparameter";
+import { LagerWahl } from "../LagerWahl";
 import { sql } from "drizzle-orm";
 import { buchungen } from "../../../_db/schema";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
@@ -7,8 +10,11 @@ import { LagerorteListe, type LagerortZeile } from "./LagerorteListe";
 
 export const dynamic = "force-dynamic";
 
-export function lagerorteSeitenInhalt(db: DB) {
-  const schraenke = handlagerSchraenke(db);
+export function lagerorteSeitenInhalt(db: DB, lagerParam?: string) {
+  // IDA-450: die Schränke EINES Lagers; ohne Parameter der Handlager wie bisher.
+  const alle = lagerListe(db);
+  const lager = lagerAus(db, lagerParam) ?? alle[0]!;
+  const schraenke = lagerSchraenke(db, lager.id, false);
   /*
    * Ein Posten = eine Charge mit Rest > 0 an diesem Ort. Die Zahl beantwortet
    * die einzige Frage, die beim Stilllegen zaehlt: „liegt da noch etwas?"
@@ -42,14 +48,22 @@ export function lagerorteSeitenInhalt(db: DB) {
     <>
       <SeitenKopf
         titel="Lagerorte"
+        {...(alle.length > 1 ? {
+          beschreibung: lager.name,
+          aktionen: <LagerWahl lager={alle} aktiv={lager.id} />,
+        } : {})}
       />
-      <LagerorteListe zeilen={zeilen} />
+      <LagerorteListe key={lager.id} zeilen={zeilen} lagerId={lager.id} />
     </>
   );
 }
 
-export default function LagerorteSeite() {
-  return lagerorteSeitenInhalt(getDb());
+export default async function LagerorteSeite({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return lagerorteSeitenInhalt(getDb(), einWert((await searchParams).lager));
 }
 
 export const metadata = { title: "Lagerorte" };

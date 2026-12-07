@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { aktiverEintrag } from "@/core/shell/SuiteNav";
 import { LAGERBUCH_NAV } from "./nav";
 
-describe("LAGERBUCH_NAV: die vierundzwanzig Ziele", () => {
-  it("führt genau die 24 Einträge in Abschnitten, in dieser Reihenfolge", () => {
+describe("LAGERBUCH_NAV: die fünfundzwanzig Ziele", () => {
+  it("führt genau die 25 Einträge in Abschnitten, in dieser Reihenfolge", () => {
     // Die Stichworte stehen im eigenen Fall unten — hier geht es um das, was SICHTBAR ist.
     expect(LAGERBUCH_NAV.map((e) => {
       const sichtbar = { ...e };
@@ -32,6 +32,8 @@ describe("LAGERBUCH_NAV: die vierundzwanzig Ziele", () => {
       // DRK-314: die Kiste in der Halle. Sie steht bei „Bestand", weil sie ein
       // LAGERORT ist und kein Traeger — und sie fuehrt in die VERWALTUNG, anders
       // als die Helfer-Eintraege unter „Am Regal / am Fahrzeug".
+      // IDA-450: das Bund-Lager, direkt unter den Schränken.
+      { key: "bundlager", title: "Bund-Lager", href: "/verwaltung/bundlager", ikon: "bundlager", abschnitt: "Bestand" },
       { key: "entnahmebox", title: "Entnahmebox", href: "/verwaltung/entnahmebox", ikon: "entnahmebox", abschnitt: "Bestand" },
       { key: "fahrzeuge", title: "Fahrzeuge & Taschen", href: "/verwaltung/fahrzeuge", ikon: "fahrzeuge", abschnitt: "Einheiten & Geräte" },
       { key: "vorlagen", title: "Vorlagen", href: "/verwaltung/vorlagen", ikon: "vorlagen", abschnitt: "Einheiten & Geräte" },
@@ -90,8 +92,8 @@ describe("LAGERBUCH_NAV: die vierundzwanzig Ziele", () => {
   });
 
   it("hat eindeutige Schluessel und eindeutige Ziele", () => {
-    expect(new Set(LAGERBUCH_NAV.map((e) => e.key)).size).toBe(24);
-    expect(new Set(LAGERBUCH_NAV.map((e) => e.href)).size).toBe(24);
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.key)).size).toBe(25);
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.href)).size).toBe(25);
   });
 
   it("fuehrt weder kein-zugriff noch identitaeten", () => {

@@ -24,7 +24,7 @@ import { chargen, lagerorte, o2Flaschen } from "../../_db/schema";
 import type { GeraetTyp } from "../domain/geraet";
 import { verfallSchwellen, type VerfallSchwellen } from "../domain/verfall";
 import { fmtVerfall } from "../format";
-import { standortZeile, type Einheitenart } from "../konstanten";
+import { HANDLAGER_ID, standortZeile, type Einheitenart } from "../konstanten";
 import { fmtDatumZeit } from "../zeit";
 import { chargenJeArtikelAmLagerort } from "./artikel";
 import { bestandJeArtikelAnOrt, type Leser } from "./bestand";
@@ -32,6 +32,7 @@ import { lagerortOptionen, type LagerortOption } from "./bz";
 import { boxOrt } from "./entnahmebox";
 import { sollFuerFahrzeug } from "./fahrzeuge";
 import { geraeteFuerLagerort, geraeteUebersicht } from "./geraete";
+import { versorgungslager } from "./lager";
 import { o2FlaschenFuerLagerort } from "./o2";
 import { zugangsZiele } from "./orte";
 import { plombenFuerLagerort } from "./plomben";
@@ -75,6 +76,8 @@ export type VerwaltungscheckDaten = {
   flaschenWoanders: { id: string; name: string; ortLabel: string }[];
   ruecklaufZiele: { id: string; name: string }[];
   entnahmeboxAktiv: boolean;
+  /** IDA-450: das Lager, aus dem „zuerst ablaufende" nachfüllt — Handlager oder Bund-Lager. */
+  versorgungslagerName: string;
   lagerorte: LagerortOption[];
   schwellen: VerfallSchwellen;
 };
@@ -82,6 +85,7 @@ export type VerwaltungscheckDaten = {
 export function verwaltungscheckDaten(db: Leser, fahrzeugId: string): VerwaltungscheckDaten | null {
   const ort = db.select().from(lagerorte).where(eq(lagerorte.id, fahrzeugId)).get();
   if (!ort || ort.typ !== "fahrzeug") return null;
+  const versorgung = versorgungslager(db, fahrzeugId);
 
   // Grabsteine (`entfernt`) sind kein Soll und werden nicht gezählt.
   const positionen = sollFuerFahrzeug(db, fahrzeugId).filter((p) => !p.entfernt).map((p) => ({
@@ -164,7 +168,10 @@ export function verwaltungscheckDaten(db: Leser, fahrzeugId: string): Verwaltung
         return { id: f.id, name: f.name, ortLabel: standort ? standortZeile(standort) : "–" };
       }),
     ruecklaufZiele: zugangsZiele(db).map(({ id, name }) => ({ id, name })),
-    entnahmeboxAktiv: boxOrt(db)?.aktiv ?? false,
+    // IDA-450: eine Einheit aus einem anderen Lager gibt nichts in die Box (der Schreibpfad weist
+    // es ab); die Wahl steht dann gar nicht erst da.
+    entnahmeboxAktiv: versorgung.id === HANDLAGER_ID && (boxOrt(db)?.aktiv ?? false),
+    versorgungslagerName: versorgung.name,
     lagerorte: lagerortOptionen(db),
     schwellen: verfallSchwellen(),
   };

@@ -54,6 +54,8 @@ export const NAV_IKONEN: Record<NavIkonName, Icons8Name> = {
   // DRK-314 — Begruendung an der Union in `types.ts`. Der Pfeil nach unten in
   // die Schale ist die Bewegung, die die Box beschreibt: sie NIMMT AUF.
   entnahmebox: "inbox",
+  // IDA-450: das Bund-Lager — die Halle, nicht der Schrank (`lagerorte`).
+  bundlager: "warehouse",
   // DRK-471 — Begründung an der Union in `types.ts`.
   stammdaten: "address-book",
   einstellungen: "settings",

@@ -4,7 +4,8 @@ import { requireHelferSitzung } from "../../_lib/helferZugang";
 import { sitzungsEtikett } from "../../_lib/zugangHerkunft";
 import { fahrzeugListe } from "../../_lib/lesepfade/fahrzeuge";
 import { boxOrt, postenAmOrt } from "../../_lib/lesepfade/entnahmebox";
-import { ENTNAHMEBOX_NAME, inDerEinheit } from "../../_lib/konstanten";
+import { ENTNAHMEBOX_NAME, HANDLAGER_ID, inDerEinheit } from "../../_lib/konstanten";
+import { versorgungslager } from "../../_lib/lesepfade/lager";
 import { getDb } from "../../_db/client";
 import { HelferRahmen } from "../../_ui/HelferRahmen";
 import { FahrzeugWahl } from "../../_ui/FahrzeugWahl";
@@ -227,6 +228,27 @@ export default async function BoxSeite({
    * Betreiberfrage 5 zu beantworten. Geaendert wird der WEG, nicht die Wahl.
    */
   const andereEinheitErreichbar = gebunden === undefined && fahrzeuge.length > 1;
+
+  /*
+   * IDA-450 — EINE EINHEIT AUS EINEM ANDEREN LAGER GIBT NICHTS IN DIE BOX. Die Box steht am
+   * Handlager; was auf einem Bund-KTW zu viel ist, bleibt an Bord (Entscheidung 05.12.2026). Der
+   * Schreibpfad weist es ohnehin ab; hier steht es, bevor jemand etwas antippt.
+   */
+  const lager = versorgungslager(db, gewaehlt.id);
+  if (lager.id !== HANDLAGER_ID) {
+    return (
+      <HelferRahmen aktiv="box" reichweite={zugang.reichweite} sitzungsetikett={etikett} laeuftAb={zugang.laeuftAb}>
+        <LeerZustand
+          titel="Bleibt an Bord"
+          text={`Diese Einheit wird aus dem ${lager.name} versorgt. Was zu viel ist, bleibt an Bord `
+              + "und wird beim nächsten Mal verbraucht."}
+          weg={andereEinheitErreichbar
+            ? { href: "/helfer/box", text: "Andere Einheit" }
+            : rueckweg}
+        />
+      </HelferRahmen>
+    );
+  }
 
   if (posten.length === 0) {
     return (

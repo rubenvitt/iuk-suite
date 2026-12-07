@@ -46,12 +46,12 @@
  * stattdessen den naechsten Griff.
  */
 import { and, asc, eq } from "drizzle-orm";
-import { artikel, buchungen, chargen, newId } from "../../_db/schema";
+import { artikel, buchungen, chargen, lagerArtikel, newId } from "../../_db/schema";
 import { BuchungAbgewiesen } from "../buchungAbgewiesen";
 import {
   CHARGE_OHNE_NUMMER, CHARGE_OHNE_VERFALL, HANDLAGER_ID, istOhneVerfall,
 } from "../konstanten";
-import { handlagerOrte, ortStamm } from "../lesepfade/orte";
+import { lagerVonOrt, ortStamm } from "../lesepfade/orte";
 import { findeFahrzeug } from "./fahrzeug";
 import type { Quelle, Tx } from "./abbuchung";
 
@@ -109,9 +109,10 @@ export function zugangBuchen(
    * Die Bauform ist die von `bucheUmlagerung`, die dieselbe Frage schon so
    * stellt: Mengenlehre ueber `handlagerOrte`, kein Elternteil-Vergleich.
    */
-  const bereich = new Set(handlagerOrte(tx));
-  if (!bereich.has(lagerortId)) {
-    throw new BuchungAbgewiesen("Ziel ist kein Ort im Handlager");
+  // IDA-450: Handlager ODER Bund-Lager — dieselbe Mengenlehre je Lager (`lagerVonOrt`).
+  const lager = lagerVonOrt(tx, lagerortId);
+  if (!lager) {
+    throw new BuchungAbgewiesen("Ziel ist kein Ort im Handlager oder Bund-Lager");
   }
   /*
    * ⚠️ DIE WURZEL BLEIBT VON DER AKTIV-PROBE AUSGENOMMEN, wie bisher: sie ist
@@ -119,8 +120,8 @@ export function zugangBuchen(
    * Handlagers. Waere sie einbezogen, haenge der Altbestands-Weg an einem Feld,
    * das keine Oberflaeche setzt.
    */
-  if (lagerortId !== HANDLAGER_ID && !ortStamm(tx).get(lagerortId)?.aktiv) {
-    throw new BuchungAbgewiesen("Ziel ist kein gültiger, aktiver Schrank im Handlager");
+  if (lagerortId !== lager && !ortStamm(tx).get(lagerortId)?.aktiv) {
+    throw new BuchungAbgewiesen("Ziel ist kein gültiger, aktiver Schrank im Lager");
   }
 
   tx.insert(buchungen)
@@ -139,8 +140,14 @@ export function zugangBuchen(
     })
     .run();
 
-  // §5.5 — siehe Punkt 3 im Kopf dieser Datei.
-  tx.update(artikel).set({ bestelltAt: null }).where(eq(artikel.id, artikelId)).run();
+  // §5.5 — siehe Punkt 3 im Kopf dieser Datei. IDA-450: „bestellt" gilt je Lager — ein Eingang
+  // ins Bund-Lager löscht dessen Markierung, nicht die des Handlagers.
+  if (lager === HANDLAGER_ID) {
+    tx.update(artikel).set({ bestelltAt: null }).where(eq(artikel.id, artikelId)).run();
+  } else {
+    tx.update(lagerArtikel).set({ bestelltAt: null })
+      .where(and(eq(lagerArtikel.lagerId, lager), eq(lagerArtikel.artikelId, artikelId))).run();
+  }
 
   return { chargeId };
 }

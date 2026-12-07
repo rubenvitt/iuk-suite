@@ -112,6 +112,13 @@ export const lagerorte = sqliteTable(
      * Namen des Fachs. Nur bei `typ = "fahrzeug"` (Fahrzeug oder Tasche).
      */
     fachplanId: text("fachplan_id").references((): AnySQLiteColumn => fachplaene.id),
+    /**
+     * IDA-450 — AUS WELCHEM LAGER DIESE EINHEIT NACHGEFÜLLT WIRD. `null` heißt Handlager, das
+     * Verhalten vor 0032. Gesetzt ist es heute nur das Bund-Lager (`BUNDLAGER_ID`); gelesen wird es
+     * allein über `versorgungslager` (`_lib/lesepfade/lager.ts`), das jeden anderen Wert auf den
+     * Handlager zurückführt. Nur bei `typ = "fahrzeug"` (Fahrzeug oder Tasche).
+     */
+    versorgungslagerId: text("versorgungslager_id").references((): AnySQLiteColumn => lagerorte.id),
   },
   (t) => [
     index("idx_lagerorte_parent").on(t.parentId),
@@ -224,6 +231,26 @@ export const artikel = sqliteTable("artikel", {
   // Lagerplatz im Handlager.
   kategorie: text("kategorie"),
 });
+
+/**
+ * IDA-450 — LAGERFACH, MINDESTMENGE UND „BESTELLT" EINES ARTIKELS IN EINEM LAGER, DAS NICHT DER
+ * HANDLAGER IST (heute das Bund-Lager). Für den Handlager stehen dieselben Angaben weiter an
+ * `artikel` (`fach`, `mindestbestand`, `bestellt_at`); dort bleiben sie, weil an ihnen jede
+ * Fläche des Handlagers hängt. Eine fehlende Zeile heißt „kein Fach, Mindestmenge 0, nicht
+ * bestellt“ — gelesen wird immer über `lagerArtikelDaten` (`_lib/lesepfade/lager.ts`).
+ */
+export const lagerArtikel = sqliteTable(
+  "lager_artikel",
+  {
+    id: text("id").primaryKey(),
+    lagerId: text("lager_id").notNull().references(() => lagerorte.id),
+    artikelId: text("artikel_id").notNull().references(() => artikel.id),
+    fach: text("fach").notNull().default(""),
+    mindestbestand: integer("mindestbestand").notNull().default(0),
+    bestelltAt: integer("bestellt_at", { mode: "timestamp" }),
+  },
+  (t) => [uniqueIndex("idx_lager_artikel_lager_artikel").on(t.lagerId, t.artikelId)],
+);
 
 export const chargen = sqliteTable(
   "chargen",

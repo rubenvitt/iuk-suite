@@ -20,6 +20,7 @@ import { SCHRIFT as KICKER_SCHRIFT } from "@/core/theme/schrift";
 import { SPACE } from "@/core/theme/tokens";
 import { setSchrankAktiv, updateSchrank } from "../../../_actions/lagerorte";
 import { loescheElement, pruefeLoeschbar } from "../../../_actions/loeschen";
+import type { LagerId } from "../../../_lib/konstanten";
 import { SCHRIFT } from "../../../_lib/schrift";
 import { Chip } from "../../../_ui/Chip";
 import { LoeschDialog } from "../../../_ui/LoeschDialog";
@@ -336,13 +337,17 @@ function spalten(): NonNullable<TableProps<LagerortZeile>["columns"]> {
   ];
 }
 
-export function LagerorteListe({ zeilen }: { zeilen: LagerortZeile[] }) {
+export function LagerorteListe({ zeilen, lagerId }: {
+  zeilen: LagerortZeile[];
+  /** IDA-450: das Lager dieser Liste; neue Schränke kommen dorthin. */
+  lagerId?: LagerId;
+}) {
   const spaltenliste = useMemo(() => spalten(), []);
 
   return (
     <>
       <Flex gap={SPACE.md} wrap align="center" style={{ marginBlockEnd: SPACE.md }}>
-        <NeuSchrank />
+        <NeuSchrank {...(lagerId ? { lagerId } : {})} />
       </Flex>
 
       <Kartentabelle<LagerortZeile>

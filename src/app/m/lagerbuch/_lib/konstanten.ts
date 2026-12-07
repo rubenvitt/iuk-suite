@@ -16,6 +16,24 @@
 export const HANDLAGER_ID = "handlager";
 
 /**
+ * IDA-450 — DAS BUND-LAGER: ein zweites Lager neben dem Handlager, aus dem die Bund-KTWs (und was
+ * die Verwaltung sonst zuordnet) nachgefüllt werden. Die Zeile legt Migration 0032 an, `parent_id
+ * IS NULL` wie Handlager und Entnahmebox — darunter dürfen Schränke hängen.
+ *
+ * ⚠️ WER EIN DRITTES LAGER WILL, ERWEITERT `LAGER_IDS`, nicht einen Vergleich: jede Stelle, die
+ * „ist das ein Lager?" fragt, läuft über `istLagerId`.
+ */
+export const BUNDLAGER_ID = "bundlager";
+/** Der Name aus der Migration — für Sätze ohne geladene Zeile (vgl. `ENTNAHMEBOX_NAME`). */
+export const BUNDLAGER_NAME = "Bund-Lager";
+export const HANDLAGER_NAME = "Handlager";
+/** Die Lager, aus denen eine Einheit versorgt werden kann — der Handlager zuerst. */
+export const LAGER_IDS = [HANDLAGER_ID, BUNDLAGER_ID] as const;
+export type LagerId = (typeof LAGER_IDS)[number];
+export const istLagerId = (id: string | null | undefined): id is LagerId =>
+  (LAGER_IDS as readonly string[]).includes(id ?? "");
+
+/**
  * DIE ENTNAHMEBOX — die Kiste in der Halle, DRK-314.
  *
  * Sie nimmt auf, was aus einer Einheit HERAUSgenommen wurde und noch nicht
