@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { obergrenze, sollMaxNorm, sollText, ueberschuss } from "./sollBereich";
+import { auffaelligHoch, obergrenze, sollMaxNorm, sollText, ueberschuss } from "./sollBereich";
 
 describe("Soll mit „OK bis“ (IDA-247)", () => {
   it("ohne Bereich ist das Soll die Obergrenze", () => {
@@ -29,5 +29,31 @@ describe("Soll mit „OK bis“ (IDA-247)", () => {
     expect(sollText(2, null)).toBe("2");
     expect(sollText(2, 4)).toBe("2–4");
     expect(sollText(4, 4)).toBe("4");
+  });
+});
+
+describe("Rückfrage bei auffällig hoher Zählung (IDA-443)", () => {
+  it("fragt erst über dem Doppelten der Obergrenze nach", () => {
+    expect(auffaelligHoch(10, 5, null)).toBe(false);
+    expect(auffaelligHoch(11, 5, null)).toBe(true);
+    expect(auffaelligHoch(50, 2, null)).toBe(true);
+  });
+
+  it("verlangt mindestens 3 über der Obergrenze", () => {
+    // Soll 1: 3 ist mehr als doppelt so viel, aber nur 2 drüber
+    expect(auffaelligHoch(3, 1, null)).toBe(false);
+    expect(auffaelligHoch(4, 1, null)).toBe(true);
+    // Soll 0: jedes Stück ist „mehr als doppelt", gefragt wird ab 3
+    expect(auffaelligHoch(2, 0, null)).toBe(false);
+    expect(auffaelligHoch(3, 0, null)).toBe(true);
+  });
+
+  it("misst an „OK bis“, nicht am Soll", () => {
+    expect(auffaelligHoch(8, 2, 4)).toBe(false);
+    expect(auffaelligHoch(9, 2, 4)).toBe(true);
+  });
+
+  it("eine Lücke ist nie auffällig hoch", () => {
+    expect(auffaelligHoch(0, 2, null)).toBe(false);
   });
 });

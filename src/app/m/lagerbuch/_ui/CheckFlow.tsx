@@ -21,7 +21,7 @@ import {
 } from "../_lib/checkNutzlast";
 import { verfallStatus, type VerfallSchwellen } from "../_lib/domain/verfall";
 import { druckHoechstBar, druckZuHoch, o2Status } from "../_lib/domain/o2";
-import { obergrenze, ueberschuss } from "../_lib/domain/sollBereich";
+import { auffaelligHoch, obergrenze, ueberschuss } from "../_lib/domain/sollBereich";
 import { chargeText, ampelTon } from "../_lib/format";
 import {
   dieseEinheit, einheitMeta, grossAmAnfang, inDerEinheit, inDieEinheit, ZUSTAENDE,
@@ -477,6 +477,11 @@ export function CheckFlow({
    * beim Abschluss davon ab, geht sie mit und die Verwaltung sieht einen Vermerk.
    */
   const [aufgedeckt, setAufgedeckt] = useState<Record<string, number>>({});
+  /**
+   * IDA-443: je Position die auffällig hohe Zahl, zu der die Helferin „Stimmt so" gesagt hat.
+   * Eine andere Zahl fragt neu. Im Entwurf, damit ein Neuladen nicht noch einmal fragt.
+   */
+  const [hochBestaetigt, setHochBestaetigt] = useState<Record<string, number>>({});
 
   /*
    * IDA-444 — ÜBERBESTAND, DEN DIESES GERÄT SICH MERKT (`_lib/ueberbestand.ts`). Gelesen für den
@@ -531,6 +536,8 @@ export function CheckFlow({
       bz?: typeof bzDa;
       /** IDA-442: fehlen in jedem Entwurf von vorher. */
       fach?: typeof fachStand; aufgedeckt?: typeof aufgedeckt;
+      /** IDA-443: fehlt in jedem Entwurf von vorher. */
+      hoch?: typeof hochBestaetigt;
     },
     Parameters<typeof checkAbschluss>[0] & object,
     Awaited<ReturnType<typeof checkAbschluss>>
@@ -538,13 +545,13 @@ export function CheckFlow({
     schluessel: `lagerbuch:check:${fahrzeug.id}:${art}`,
     stand: {
       phase, ist, nachfuell, box, geraete: geraeteState, druck, verfall: verfallState,
-      plombenWert, plombeFehlt, bz: bzDa, fach: fachStand, aufgedeckt,
+      plombenWert, plombeFehlt, bz: bzDa, fach: fachStand, aufgedeckt, hoch: hochBestaetigt,
     },
     wiederherstellen: (w) => {
       setPhase(w.phase === "geraete" || w.phase === "sauerstoff" ? w.phase : "zaehlen"); setIst(w.ist); setNachfuell(w.nachfuell); setBox(w.box);
       setGeraeteState(w.geraete); setDruck(w.druck); setVerfallState(verfallJeFach(w.verfall));
       setPlombenWert(w.plombenWert); setPlombeFehlt(w.plombeFehlt); setBzDa(w.bz ?? {});
-      setFachStand(w.fach ?? {}); setAufgedeckt(w.aufgedeckt ?? {});
+      setFachStand(w.fach ?? {}); setAufgedeckt(w.aufgedeckt ?? {}); setHochBestaetigt(w.hoch ?? {});
     },
     /*
      * IDA-444: erst NACH der Bestätigung des Servers merkt sich das Gerät, was zu viel an Bord
@@ -1808,6 +1815,35 @@ export function CheckFlow({
                             }}
                           />
                         </div>
+                        {/*
+                          IDA-443 — DIE RÜCKFRAGE BEI GROB FALSCHER ZAHL, sofort beim Tippen und
+                          direkt unter dem Feld: „50 Dosen?" statt „5" fällt hier auf, nicht erst
+                          als Überschuss nach „Fach gezählt". Der Satz nennt kein Soll (IDA-219).
+                          Nach dem Aufdecken nicht mehr: dann sagt die Bilanz es mit Zahl.
+                          Sie hält nichts auf; „Stimmt so" nimmt sie für diese Zahl zurück.
+                          Gelbe Kante, keine gelbe Fläche: gelb gefüllt ist die Verfalls-Ampel.
+                        */}
+                        {!offen && !aufgedecktHier && auffaelligHoch(wert, p.soll, p.sollMax)
+                          && hochBestaetigt[p.id] !== wert && (
+                          <div className={s.zaehlRueckfrage} role="status" data-rolle="zaehl-rueckfrage">
+                            <span className={s.zaehlRueckfrageText}>
+                              <b>{wert}{p.einheit ? ` ${p.einheit}` : ""}?</b> Das ist viel mehr als erwartet.
+                              {" "}Zähl lieber noch einmal nach.
+                            </span>
+                            <button
+                              type="button"
+                              className={`${s.knopf} ${s.knopfGeist}`}
+                              data-rolle="zaehl-stimmt-so"
+                              aria-label={`${benannt}: ${wert} stimmt so`}
+                              onClick={() => {
+                                setHochBestaetigt((b) => ({ ...b, [p.id]: wert }));
+                                nachZeile(p.id);
+                              }}
+                            >
+                              Stimmt so
+                            </button>
+                          </div>
+                        )}
                         {/*
                           GESCHWISTER VON KREIS, TEXT UND BAND. §7.7.2 Punkt 2
                           gibt dem Verfallsfeld „eine eigene, volle Zeile"; mit
