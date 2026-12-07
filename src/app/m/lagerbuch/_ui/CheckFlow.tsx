@@ -36,6 +36,11 @@ import { useEntwurfMeldung } from "@/core/entwurf/useEntwurfMeldung";
 import { useOffenerVorgang } from "./offenerVorgang";
 import { useUeberbestand } from "./useUeberbestand";
 import { fachSatz, merkeNachCheck } from "../_lib/ueberbestand";
+import { FahrzeugSchritt } from "./FahrzeugSchritt";
+import {
+  LEERER_FAHRZEUGSTAND, fahrzeugNutzlast, fahrzeugOffen, istErsteHilfeKasten, kmText,
+  type FahrzeugArt, type FahrzeugStand,
+} from "../_lib/domain/fahrzeugpruefung";
 import s from "./helfer.module.css";
 
 /**
@@ -133,7 +138,7 @@ export type CheckPlombe = {
  * aufgefüllt und verplombt wird je Fach im Schritt „Zählen und Auffüllen". Ein Entwurf von vorher
  * (IDA-358) kann noch auf „nachfuellen" oder „plomben" stehen; er beginnt dann beim Zählen.
  */
-type Phase = "zaehlen" | "geraete" | "sauerstoff";
+type Phase = "zaehlen" | "geraete" | "sauerstoff" | "fahrzeug";
 /**
  * IDA-442 — DER STAND EINES FACHS. Fehlt der Eintrag, wird im Fach (noch) blind gezählt.
  * `aufgedeckt`: „Fach gezählt" ist getippt, Fehlmenge und Überschuss stehen da.
@@ -149,6 +154,7 @@ const PHASE_LABEL: Record<Phase, string> = {
   zaehlen: "Zählen und Auffüllen",
   geraete: "Geräte",
   sauerstoff: "Sauerstoff",
+  fahrzeug: "Fahrzeug",
 };
 
 /** Der Schritt-Kopf zeigt NUR die Schritte, die dieses Fahrzeug wirklich hat (1:1, `:28-39`). */
@@ -205,7 +211,7 @@ export function CheckFlow({
   stichprobe,
   versiegelt,
   plomben,
-  geraete,
+  geraete: geraeteAlle,
   bz = [],
   flaschen,
   verfall,
@@ -216,6 +222,7 @@ export function CheckFlow({
   kontoZugang,
   letzterCheckText,
   entnahmebox,
+  fahrzeugPruefung = null,
 }: {
   /**
    * ⚠️ `einheitenart` GEHOERT HIER HER UND NICHT NUR IN DIE VERWALTUNG
@@ -377,7 +384,23 @@ export function CheckFlow({
    * „keine Box", und der Vorschlag verschwaende ohne Spur.
    */
   entnahmebox: { name: string } | null;
+  /**
+   * IDA-449 — DER SCHRITT „FAHRZEUG" (WOLKE), `null` = diese Einheit hat ihn nicht (Tasche, noch
+   * nicht zugeordnet). Die Seite entscheidet es mit derselben Regel wie der Abschluss
+   * (`_lib/lesepfade/fahrzeugpruefung.ts`); `kmAkte` ist der Stand der Fahrzeugakte für die Rückfrage
+   * bei einer kleineren Zahl.
+   *
+   * Optional, und dann `null`: die Insel-Tests prüfen Zählen, Geräte und Sauerstoff ohne ihn. Die
+   * einzige Aufrufstelle reicht ihn immer (`helfer/check/page.test.tsx`).
+   */
+  fahrzeugPruefung?: { art: FahrzeugArt; kmAkte: number | null } | null;
 }) {
+  /*
+   * IDA-449: ein Erste-Hilfe-Kasten als Gerät steht im Schritt „Fahrzeug" unter dem Punkt
+   * „Erste Hilfe" statt im Schritt „Geräte". Seine Antwort bleibt eine Geräteantwort.
+   */
+  const ehGeraete = fahrzeugPruefung ? geraeteAlle.filter((g) => istErsteHilfeKasten(g.name)) : [];
+  const geraete = geraeteAlle.filter((g) => !ehGeraete.includes(g));
   // DIE SECHS CLIENT-ZUSTAENDE (1:1, `:62-71`). Sie bleiben bei JEDEM Fehler
   // stehen — das ist die tragende Zusage von §7.4.4 und §7.10.3.
   /*
@@ -482,6 +505,8 @@ export function CheckFlow({
    * Eine andere Zahl fragt neu. Im Entwurf, damit ein Neuladen nicht noch einmal fragt.
    */
   const [hochBestaetigt, setHochBestaetigt] = useState<Record<string, number>>({});
+  /** IDA-449: der Schritt „Fahrzeug" — Antworten je Punkt und der Kilometerstand. */
+  const [fahrzeugStand, setFahrzeugStand] = useState<FahrzeugStand>(LEERER_FAHRZEUGSTAND);
 
   /*
    * IDA-444 — ÜBERBESTAND, DEN DIESES GERÄT SICH MERKT (`_lib/ueberbestand.ts`). Gelesen für den
@@ -538,6 +563,8 @@ export function CheckFlow({
       fach?: typeof fachStand; aufgedeckt?: typeof aufgedeckt;
       /** IDA-443: fehlt in jedem Entwurf von vorher. */
       hoch?: typeof hochBestaetigt;
+      /** IDA-449: fehlt in jedem Entwurf von vorher. */
+      fahrzeug?: FahrzeugStand;
     },
     Parameters<typeof checkAbschluss>[0] & object,
     Awaited<ReturnType<typeof checkAbschluss>>
@@ -546,12 +573,14 @@ export function CheckFlow({
     stand: {
       phase, ist, nachfuell, box, geraete: geraeteState, druck, verfall: verfallState,
       plombenWert, plombeFehlt, bz: bzDa, fach: fachStand, aufgedeckt, hoch: hochBestaetigt,
+      fahrzeug: fahrzeugStand,
     },
     wiederherstellen: (w) => {
-      setPhase(w.phase === "geraete" || w.phase === "sauerstoff" ? w.phase : "zaehlen"); setIst(w.ist); setNachfuell(w.nachfuell); setBox(w.box);
+      setPhase(w.phase === "geraete" || w.phase === "sauerstoff" || w.phase === "fahrzeug" ? w.phase : "zaehlen"); setIst(w.ist); setNachfuell(w.nachfuell); setBox(w.box);
       setGeraeteState(w.geraete); setDruck(w.druck); setVerfallState(verfallJeFach(w.verfall));
       setPlombenWert(w.plombenWert); setPlombeFehlt(w.plombeFehlt); setBzDa(w.bz ?? {});
       setFachStand(w.fach ?? {}); setAufgedeckt(w.aufgedeckt ?? {}); setHochBestaetigt(w.hoch ?? {});
+      setFahrzeugStand(w.fahrzeug ?? LEERER_FAHRZEUGSTAND);
     },
     /*
      * IDA-444: erst NACH der Bestätigung des Servers merkt sich das Gerät, was zu viel an Bord
@@ -774,6 +803,8 @@ export function CheckFlow({
       ? (["zaehlen"] as const) : []),
     ...(geraete.length > 0 ? (["geraete"] as const) : []),
     ...(flaschen.length > 0 ? (["sauerstoff"] as const) : []),
+    // IDA-449: als letzter Schritt (Entscheidung 05.12.2026), im Kurz- wie im Vollcheck.
+    ...(fahrzeugPruefung ? (["fahrzeug"] as const) : []),
   ];
   const aktivePhase: Phase = schrittFolge.includes(phase) ? phase : (schrittFolge[0] ?? "zaehlen");
   const idx = schrittFolge.indexOf(aktivePhase);
@@ -811,6 +842,11 @@ export function CheckFlow({
     return d !== undefined && druckZuHoch(d, f.nennfuelldruckBar);
   };
   const flaschenOffen = flaschen.filter((f) => druckWert(f) === undefined).length;
+  /** IDA-449: offene Punkte, Kilometerstand und ein unbeantworteter Erste-Hilfe-Kasten. */
+  const fahrzeugOffenZahl = fahrzeugPruefung
+    ? fahrzeugOffen(fahrzeugPruefung.art, fahrzeugStand, fahrzeugPruefung.kmAkte)
+      + ehGeraete.filter((g) => !geraetBeantwortet(geraeteState[g.id], g.selbsttest === true)).length
+    : 0;
   const flaschenFalsch = flaschen.filter(druckFalsch).length;
 
   /*
@@ -823,8 +859,9 @@ export function CheckFlow({
    * IDA-377 — EIN OFFENER CHECK HAELT „ABMELDEN" AUF. Offen ist er, sobald etwas eingegeben ist und
    * solange er nicht abgeschlossen ist; der Knopf im Kopf fragt dann nach (`AbmeldenKnopf`).
    */
-  const etwasEingegeben = [ist, nachfuell, geraeteState, druck, verfallState, plombenWert, plombeFehlt, bzDa, fachStand]
-    .some((z) => Object.keys(z).length > 0);
+  const etwasEingegeben = [ist, nachfuell, geraeteState, druck, verfallState, plombenWert, plombeFehlt, bzDa, fachStand,
+    fahrzeugStand.punkte]
+    .some((z) => Object.keys(z).length > 0) || fahrzeugStand.km !== undefined;
   useOffenerVorgang(etwasEingegeben && !ergebnis);
 
   const zaehlung = (): CheckZaehlung => ({
@@ -833,7 +870,7 @@ export function CheckFlow({
     box: Object.fromEntries(soll.map((p) => [p.id, boxWert(p)])),
     // IDA-442: `checkNutzlast` sendet davon nur, was von `ist` abweicht.
     aufgedeckt: Object.fromEntries(soll.map((p) => [p.id, aufgedeckt[p.id]])),
-    geraete: Object.fromEntries(geraete.map((g) => [g.id, geraetE(g.id)])),
+    geraete: Object.fromEntries(geraeteAlle.map((g) => [g.id, geraetE(g.id)])),
     druck: Object.fromEntries(flaschen.map((f) => [f.id, druckWert(f)])),
     bz: Object.fromEntries(bzImCheck.map((b) => [b.id, bzDa[b.id]])),
     /*
@@ -862,11 +899,12 @@ export function CheckFlow({
     if (faecherOffen.length > 0) { setPhase("zaehlen"); return; }
     if (geraeteOffen > 0) { setPhase("geraete"); return; }
     if (flaschenOffen > 0 || flaschenFalsch > 0) { setPhase("sauerstoff"); return; }
+    if (fahrzeugOffenZahl > 0) { setPhase("fahrzeug"); return; }
     setFehler(null);
     const nutzlast = checkNutzlast({
       fahrzeugId: fahrzeug.id,
       positionen: soll.map((p) => ({ id: p.id, artikelId: p.artikelId, soll: p.soll })),
-      geraete: geraete.map((g) => ({ id: g.id, selbsttest: g.selbsttest === true })),
+      geraete: geraeteAlle.map((g) => ({ id: g.id, selbsttest: g.selbsttest === true })),
       flaschen: flaschen.map((f) => ({ id: f.id, nennfuelldruckBar: f.nennfuelldruckBar })),
       bz: bzImCheck,
       z: zaehlung(),
@@ -888,6 +926,8 @@ export function CheckFlow({
         : plomben
             .filter((p) => plombeEingabe(p.id) !== "")
             .map((p) => ({ plombeId: p.id, nummer: plombeEingabe(p.id) })),
+      // IDA-449: nur, wenn die Einheit den Schritt hat — eine Tasche sendet ihn nie.
+      ...(fahrzeugPruefung ? { fahrzeugPruefung: fahrzeugNutzlast(fahrzeugPruefung.art, fahrzeugStand) } : {}),
     });
   }
 
@@ -982,7 +1022,8 @@ export function CheckFlow({
       ergebnis.flaschenAuffaellig === 0 &&
       ergebnis.verfallAuffaellig === 0 &&
       ergebnis.flaschenNichtBewertbar === 0 &&
-      ergebnis.plombenOffen === 0;
+      ergebnis.plombenOffen === 0 &&
+      (ergebnis.fahrzeug?.maengel ?? 0) === 0;
     /*
      * IDA-377 — WARUM ETWAS FEHLT. Bis hier hiess es immer „Das Handlager hatte nicht genug", auch
      * wenn bewusst nichts geholt wurde und das Handlager voll war. Je Artikel getrennt: was das
@@ -1000,7 +1041,7 @@ export function CheckFlow({
     const inEinheit = inDerEinheit(fahrzeug.einheitenart);
     const zuVielHier = merkliste.filter((e) => e.fahrzeugId === fahrzeug.id && soll.some((p) => p.id === e.sollPositionId));
     const gemeldet = [
-      ...geraete.filter((g) => geraetAuffaellig(geraeteState[g.id]))
+      ...geraeteAlle.filter((g) => geraetAuffaellig(geraeteState[g.id]))
         .map((g) => `${g.name} (${geraeteState[g.id]?.vorhanden === false ? "fehlt" : "defekt"})`),
       ...bzImCheck.filter((b) => bzDa[b.id] === false).map((b) => `${b.name} (fehlt)`),
     ];
@@ -1041,6 +1082,16 @@ export function CheckFlow({
             )}
             {ergebnis.plombenGesetzt > 0 && (
               <HelferChip ton="ok">{mehrzahl(ergebnis.plombenGesetzt, "Plombe", "Plomben")} gesetzt</HelferChip>
+            )}
+            {/* IDA-449: der Schritt „Fahrzeug". */}
+            {ergebnis.fahrzeug?.nachgefuellt.map((t) => (
+              <HelferChip key={t} ton="ok">{t}</HelferChip>
+            ))}
+            {ergebnis.fahrzeug?.tankGelb && <HelferChip ton="gelb">Tank halb voll</HelferChip>}
+            {(ergebnis.fahrzeug?.maengel ?? 0) > 0 && (
+              <HelferChip ton="rot">
+                {mehrzahl(ergebnis.fahrzeug!.maengel, "Mangel", "Mängel")} am Fahrzeug
+              </HelferChip>
             )}
             {alles && <HelferChip ton="ok">Alles in Ordnung</HelferChip>}
           </div>
@@ -1086,6 +1137,21 @@ export function CheckFlow({
                 : gemeldet.length === 0
                   ? "An die Verwaltung gemeldet."
                   : `An die Verwaltung gemeldet: ${gemeldet.join(", ")}.`}
+            </p>
+          )}
+          {(ergebnis.fahrzeug?.maengel ?? 0) > 0 && (
+            <p className={s.fussnote} data-rolle="fahrzeug-gemeldet">
+              Die Mängel am Fahrzeug sind an die Verwaltung gemeldet.
+            </p>
+          )}
+          {ergebnis.fahrzeug?.km != null && (
+            <p className={s.fussnote} data-rolle="fahrzeug-km-ergebnis">
+              {ergebnis.fahrzeug.kmAkte === "uebernommen"
+                ? `Kilometerstand ${kmText(ergebnis.fahrzeug.km)} steht jetzt in der Fahrzeugakte.`
+                : ergebnis.fahrzeug.kmAkte === "niedriger"
+                  ? `Kilometerstand ${kmText(ergebnis.fahrzeug.km)} ist im Check gespeichert. Die Fahrzeugakte `
+                    + "behält ihren höheren Stand."
+                  : `Kilometerstand ${kmText(ergebnis.fahrzeug.km)} ist im Check gespeichert.`}
             </p>
           )}
           {ergebnis.flaschenAuffaellig > 0 && (
@@ -2563,6 +2629,45 @@ export function CheckFlow({
           )}
         </div>
       </>
+    );
+  }
+
+  // ——— Schritt: Fahrzeug (IDA-449, WOLKE) ———
+  if (aktivePhase === "fahrzeug" && fahrzeugPruefung) {
+    return (
+      <FahrzeugSchritt
+        art={fahrzeugPruefung.art}
+        kmAkte={fahrzeugPruefung.kmAkte}
+        stand={fahrzeugStand}
+        setStand={setFahrzeugStand}
+        ehGeraete={ehGeraete}
+        geraetAntwort={geraetE}
+        setGeraet={setGeraet}
+        vorspann={(
+          <>
+            <div className={s.schirmKopf} ref={kopf} data-rolle="check-einheit">{kopfEinheit} · Fahrzeug</div>
+            <Schritte folge={schrittFolge} aktiv={aktivePhase} />
+            {letzterCheckZeile}
+            {idx > 0 && (
+              <button
+                className={`${s.knopf} ${s.knopfGeist} ${s.zurueckKnopf}`}
+                type="button"
+                onClick={() => setPhase(schrittFolge[idx - 1])}
+                data-rolle="zurueck-zaehlen"
+              >
+                ← Zurück
+              </button>
+            )}
+          </>
+        )}
+        fehlerBereich={fehlerBereich}
+        offen={fahrzeugOffenZahl}
+        istLetzter={istLetzter}
+        danach={naechste ? PHASE_LABEL[naechste] : null}
+        laeuft={laeuft}
+        weiter={() => setPhase(naechste)}
+        abschliessen={abschliessen}
+      />
     );
   }
 

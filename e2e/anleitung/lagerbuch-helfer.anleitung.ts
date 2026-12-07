@@ -305,14 +305,31 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   await weiter.click();
   await expect(page.getByText("Welchen Druck zeigt das Manometer?")).toBeVisible();
   const druck = page.getByRole("textbox", { name: /^Druck O₂/ }).first();
-  const abschliessen = page.locator("[data-rolle='abschliessen']");
   // IDA-377: der Druck startet leer.
   for (const feld of await page.locator("[data-rolle='o2-liste'] input[type='text']").all()) await feld.fill("180");
-  await bild(page, bilder, "c7-sauerstoff", [druck, abschliessen], schritt("Sauerstoff"));
+  await bild(page, bilder, "c7-sauerstoff", [druck, weiter], schritt("Sauerstoff"));
+
+  /*
+   * IDA-449: zum Schluss das Fahrzeug (WOLKE). Öl ist nachgefüllt und der Tank halb voll, damit das
+   * Bild beides zeigt, was es hier zu antworten gibt; der Rest ist in Ordnung.
+   */
+  await weiter.click();
+  const punkt = (p: string) => page.locator(`[data-rolle='fahrzeug-punkt'][data-punkt='${p}']`);
+  await expect(punkt("wasser")).toBeVisible();
+  for (const ok of await page.locator("[data-rolle='fahrzeug-antwort'][data-antwort='ok']").all()) await ok.click();
+  const oel = punkt("oel").locator("[data-antwort='nachgefuellt']");
+  await oel.click();
+  const tank = punkt("kraftstoff").locator("[data-stufe='halb']");
+  await tank.click();
+  const km = page.locator("[data-rolle='fahrzeug-km']");
+  await km.fill("84210");
+  const abschliessen = page.locator("[data-rolle='abschliessen']");
+  await expect(abschliessen).toBeEnabled();
+  await bild(page, bilder, "c8-fahrzeug", [oel, tank], punkt("licht"));
 
   await abschliessen.click();
   await expect(page.getByText("Kurzcheck abgeschlossen")).toBeVisible();
-  await bild(page, bilder, "c8-zusammenfassung");
+  await bild(page, bilder, "c9-zusammenfassung");
 
 
   /* ── Druck ───────────────────────────────────────────────────────────── */
