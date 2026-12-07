@@ -140,7 +140,13 @@ export function HelferRahmen({
           <div className={s.marke}>
             LAGER<span className={s.markeAkzent}>BUCH</span>
           </div>
-          <div className={s.etikett}>{sitzungsetikett}</div>
+          {/*
+            IDA-446 — ZWEI SCHMALE ZEILEN STATT DREI, auch am Telefon: Marke oben, darunter
+            Sitzungskennung und Restzeit in EINER Zeile. Die Kennung gibt nach (Auslassung), die
+            Restzeit nicht; erst die Warnung bekommt eine eigene Zeile.
+          */}
+          <div className={s.kopfZeile}>
+          <span className={s.etikett}>{sitzungsetikett}</span>
           {/*
             DIE EINE AUFRUFFORM. Uhrzeit und Schwelle rechnet der SERVER, die
             Insel zeigt und aktualisiert nur (§3.4.3 Punkt 1). `uhrzeit()` ist
@@ -161,6 +167,7 @@ export function HelferRahmen({
               warntInitial={laeuftAb.getTime() - jetzt.getTime() <= 30 * 60_000}
             />
           )}
+          </div>
         </div>
 
         {laeuftAb === null ? (

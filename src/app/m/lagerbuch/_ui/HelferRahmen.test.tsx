@@ -199,6 +199,20 @@ describe("HelferRahmen — der Kopf", () => {
     expect(query("header [class*='etikett']").textContent).toBe("Zugangscode · RTW 1");
   });
 
+  it("IDA-446: zwei Zeilen — Marke oben, Sitzungskennung und Restzeit in EINER Zeile darunter", async () => {
+    await mount(
+      <HelferRahmen aktiv="entnahme" reichweite={VOLLE_REICHWEITE} sitzungsetikett="Zugangscode · RTW 1" laeuftAb={LAEUFT_AB}>
+        <p />
+      </HelferRahmen>,
+    );
+    const text = query("header > div");
+    // Zwei Kinder, zwei Zeilen. Vorher waren es drei: Marke, Kennung, Restzeit je für sich.
+    expect([...text.children].map((k) => k.className.match(/_(marke|kopfZeile)_/)?.[1])).toEqual(["marke", "kopfZeile"]);
+    const zeile = text.children[1];
+    expect(zeile.querySelector("[class*='etikett']")!.textContent).toBe("Zugangscode · RTW 1");
+    expect(zeile.querySelector("[data-rolle='restzeit']")).not.toBeNull();
+  });
+
   it("rendert die Restzeit-Insel mit der SERVER-Uhrzeit", async () => {
     await mount(
       <HelferRahmen aktiv="entnahme" reichweite={VOLLE_REICHWEITE} sitzungsetikett="X" laeuftAb={LAEUFT_AB}><p /></HelferRahmen>,
