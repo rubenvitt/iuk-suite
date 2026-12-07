@@ -125,6 +125,15 @@ function ergebnisChips(zeile: CheckHistorieZeile): CheckErgebnisChip[] {
       zeichen: "sauerstoff",
     });
   }
+  if (zeile.flaschenAbgelaufen > 0) {
+    chips.push({
+      // IDA-448: abgelaufen an Bord geblieben und als Mangel gemeldet.
+      schluessel: "flaschen-abgelaufen",
+      text: `${zeile.flaschenAbgelaufen} Flasche(n) abgelaufen`,
+      ton: "rot",
+      zeichen: "sauerstoff",
+    });
+  }
   if (chips.every((c) => c.schluessel === "kurz" || c.schluessel === "verwaltung")) {
     chips.push({
       schluessel: "vollstaendig",

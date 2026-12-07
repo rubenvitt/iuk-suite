@@ -102,6 +102,8 @@ export type FlascheAnzeigeZeile = {
   /** Der Druck als Zahl — allein fuer die Sortierung, `null` heisst ungemessen. */
   druckZahl: number | null;
   fuellstandChip: DetailChipAnzeige;
+  /** IDA-448: getauscht, abgelaufen gemeldet oder nur der Verfall; `null` in älteren Checks. */
+  etikettChip?: DetailChipAnzeige | null;
 };
 
 export type VerfallAnzeigeZeile = {
@@ -399,6 +401,14 @@ const FLASCHEN_SPALTEN: TableProps<FlascheAnzeigeZeile>["columns"] = [
     render: (fuellstandChip: DetailChipAnzeige) => (
       <AnzeigeChip chip={fuellstandChip} />
     ),
+  },
+  {
+    title: "Etikett",
+    dataIndex: "etikettChip",
+    key: "etikett",
+    render: (etikettChip: DetailChipAnzeige | null | undefined) => etikettChip
+      ? <AnzeigeChip chip={etikettChip} />
+      : <span style={SCHRIFT.neben}>—</span>,
   },
 ];
 

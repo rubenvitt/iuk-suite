@@ -35,7 +35,11 @@ export const BZ_OHNE_FACH = "Ohne Fach";
 export type CheckPositionEingabe = { id: string; artikelId: string; soll: number };
 /** IDA-411: `selbsttest` = das Gerät wird nach seinem Selbsttest gefragt. */
 export type CheckGeraetEingabe = { id: string; selbsttest?: boolean };
-export type CheckFlascheEingabe = { id: string; nennfuelldruckBar: number };
+/**
+ * IDA-448: `verfallErfasst` = die Flasche am Platz hat schon ein Datum. Dann wird ohne Tausch keins
+ * gesendet (der Server verwürfe es ohnehin).
+ */
+export type CheckFlascheEingabe = { id: string; nennfuelldruckBar: number; verfallErfasst?: boolean };
 
 /**
  * Die Antwort zu einem Gerät, wie die Helferin sie gibt. IDA-377: KEINE VORBELEGUNG mehr — bis hier
@@ -79,6 +83,10 @@ export type CheckZaehlung = {
   aufgedeckt?: Record<string, number | undefined>;
   geraete: Record<string, CheckGeraetAntwort | undefined>;
   druck: Record<string, number | undefined>;
+  /** IDA-448: je Flasche `true` = gegen eine Reserveflasche getauscht. */
+  tausch?: Record<string, boolean | undefined>;
+  /** IDA-448: je Flasche der Verfall vom Etikett („YYYY-MM"), beim Tausch der neuen Flasche. */
+  o2Verfall?: Record<string, string | undefined>;
   /** IDA-433: je BZ-Gerät `true` = da, `false` = fehlt; fehlt der Eintrag, ist es nicht geprüft. */
   bz?: Record<string, boolean | undefined>;
   /** ⚠️ NUR die GEAENDERTEN. Ein fehlender Eintrag laesst die Angabe
@@ -96,7 +104,7 @@ export type CheckNutzlast = {
   geraete: {
     geraetId: string; vorhanden: boolean; zustand?: Zustand; bemerkung?: string; selbsttest?: boolean;
   }[];
-  flaschen: { flascheId: string; druckBar: number }[];
+  flaschen: { flascheId: string; druckBar: number; getauscht?: true; verfall?: string }[];
   /** IDA-433: nur die geprüften BZ-Geräte. */
   bzGeraete: { bzGeraetId: string; vorhanden: boolean }[];
   /** IDA-412: je Fach. Der Server nimmt weiter auch `{ artikelId }` (Entwürfe von vorher). */
@@ -175,7 +183,17 @@ export function checkNutzlast(args: {
     }),
     flaschen: flaschen.flatMap((f) => {
       const d = z.druck[f.id];
-      return d === undefined ? [] : [{ flascheId: f.id, druckBar: d }];
+      if (d === undefined) return [];
+      // IDA-448: beim Tausch Pflicht (die Oberfläche sperrt vorher), sonst nur, solange keins erfasst
+      // ist. Ein Tippfehler im Monat wird ausgelassen statt gesendet — wie beim Materialverfall.
+      const getauscht = z.tausch?.[f.id] === true;
+      const v = z.o2Verfall?.[f.id];
+      const verfall = v && MONAT_REGEX.test(v) && (getauscht || !f.verfallErfasst) ? v : undefined;
+      return [{
+        flascheId: f.id, druckBar: d,
+        ...(getauscht ? { getauscht: true as const } : {}),
+        ...(verfall ? { verfall } : {}),
+      }];
     }),
     // Wie bei den Geräten: was nicht beantwortet ist, wird nicht gesendet.
     bzGeraete: (args.bz ?? []).flatMap((b) => {

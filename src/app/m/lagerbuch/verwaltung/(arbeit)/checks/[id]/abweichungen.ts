@@ -58,9 +58,12 @@ export function geraetWeichtAb(zeile: GeraetAnzeigeZeile): boolean {
   return zeile.vorhandenChip.ton !== "ok" || zeile.zustandChip.ton !== "ok";
 }
 
-/** Sauerstoff: unter der Wechselschwelle, knapp darüber, ungemessen oder unbewertbar. */
+/**
+ * Sauerstoff: unter der Wechselschwelle, knapp darüber, ungemessen oder unbewertbar — oder
+ * (IDA-448) abgelaufen an Bord geblieben.
+ */
 export function flascheWeichtAb(zeile: FlascheAnzeigeZeile): boolean {
-  return zeile.fuellstandChip.ton !== "ok";
+  return zeile.fuellstandChip.ton !== "ok" || zeile.etikettChip?.ton === "rot";
 }
 
 /** Verfall: abgelaufen, läuft bald ab oder ist fällig — gegen heute gerechnet. */

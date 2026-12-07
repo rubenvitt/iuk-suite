@@ -592,6 +592,12 @@ export const o2Flaschen = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
     /** IDA-441: das Fach auf der Einheit („O2 links“), Regel wie `geraete.fach_label`. */
     fachLabel: text("fach_label"),
+    /**
+     * IDA-448: Verfall der Flasche, die GERADE an diesem Platz steht („YYYY-MM“, vom Etikett).
+     * `null` = noch nicht erfasst. Der Check trägt es ein, solange es fehlt, und ersetzt es beim
+     * Tausch; die Verwaltung kann es im Formular korrigieren.
+     */
+    verfall: text("verfall"),
   },
   (t) => [index("idx_o2_flaschen_lagerort").on(t.lagerortId)],
 );

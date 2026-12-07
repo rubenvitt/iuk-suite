@@ -44,7 +44,8 @@ import { desc, eq } from "drizzle-orm";
 import { lagerorte, o2Flaschen, o2Messungen } from "../../_db/schema";
 import { istEntnahmebox, type Einheitenart, type StandortAngabe } from "../konstanten";
 import { quelleAufloeser } from "../../_db/quelle";
-import { o2Status, type O2Status } from "../domain/o2";
+import { o2Status, o2VerfallStatus, type O2Status, type O2VerfallStatus } from "../domain/o2";
+import { verfallSchwellen } from "../domain/verfall";
 import type { DB } from "../../_db/client";
 import type { Leser } from "./bestand";
 import { laufwegFolgeMitPlan } from "../domain/laufweg";
@@ -78,6 +79,10 @@ export type O2FlascheZeile = {
   herkunft: "check" | "manuell" | null;
   /** ⚠️ `null` = KEINE Messung. Nicht 0 %. */
   status: O2Status | null;
+  /** IDA-448: Verfall der Flasche am Platz („YYYY-MM“); `null` = noch nicht erfasst. */
+  verfall: string | null;
+  /** IDA-448: rot = abgelaufen, gelb = kurz vorher; `null` ohne Datum. */
+  verfallStatus: O2VerfallStatus | null;
 };
 
 /** Juengste Messung je Flasche — EINE Abfrage, dann in JS verdichtet.
@@ -122,9 +127,10 @@ export function wechselGrenzeNachschlag(db: Leser): (flascheId: string) => numbe
  */
 export function o2FlaschenUebersicht(
   db: Leser,
-  { lagerortId }: { lagerortId?: string } = {},
+  { lagerortId, jetzt = new Date() }: { lagerortId?: string; jetzt?: Date } = {},
 ): O2FlascheZeile[] {
   const stamm = standorte(db);
+  const gelbTage = verfallSchwellen().gelbTage;
   const letzte = letzteJeFlasche(db);
   const flaschen = lagerortId === undefined
     ? db.select().from(o2Flaschen).all()
@@ -151,6 +157,8 @@ export function o2FlaschenUebersicht(
         status: letzterDruck !== null
           ? o2Status(letzterDruck, f.nennfuelldruckBar, f.wechselAbProzent)
           : null,
+        verfall: f.verfall,
+        verfallStatus: f.verfall ? o2VerfallStatus(f.verfall, gelbTage, jetzt) : null,
       };
     })
     .sort((a, b) => Number(b.aktiv) - Number(a.aktiv) || a.name.localeCompare(b.name));
@@ -169,11 +177,13 @@ export type O2FlascheDetail = {
   lagerortStandort: StandortAngabe;
 
   status: O2Status | null;
+  /** IDA-448: rot = abgelaufen, gelb = kurz vorher; `null` ohne Datum. */
+  verfallStatus: O2VerfallStatus | null;
   /** chronologisch ABSTEIGEND */
   verlauf: O2MessungZeile[];
 };
 
-export function o2FlascheDetail(db: DB, id: string): O2FlascheDetail | null {
+export function o2FlascheDetail(db: DB, id: string, jetzt: Date = new Date()): O2FlascheDetail | null {
   const f = db.select().from(o2Flaschen).where(eq(o2Flaschen.id, id)).get();
   if (!f) return null;
   const lo = db.select().from(lagerorte).where(eq(lagerorte.id, f.lagerortId)).get();
@@ -199,6 +209,7 @@ export function o2FlascheDetail(db: DB, id: string): O2FlascheDetail | null {
     status: letzterDruck !== null
       ? o2Status(letzterDruck, f.nennfuelldruckBar, f.wechselAbProzent)
       : null,
+    verfallStatus: f.verfall ? o2VerfallStatus(f.verfall, verfallSchwellen().gelbTage, jetzt) : null,
     verlauf,
   };
 }
@@ -212,6 +223,8 @@ export type O2FlascheCheckZeile = {
   wechselAbProzent: number;
   /** IDA-441: das Fach auf der Einheit; `null` nur bei Altdaten. */
   fachLabel: string | null;
+  /** IDA-448: Verfall der Flasche am Platz („YYYY-MM“); `null` = noch nicht erfasst. */
+  verfall: string | null;
 };
 
 /** Aktive Flaschen an einem Standort — fuer den Fahrzeug-Check und die
@@ -228,6 +241,7 @@ export function o2FlaschenFuerLagerort(db: Leser, lagerortId: string): O2Flasche
       wechselAbProzent: f.wechselAbProzent,
       letzterDruck: letzte.get(f.id)?.druckBar ?? null,
       fachLabel: f.fachLabel,
+      verfall: f.verfall,
     }))
     // IDA-441: im Laufweg; im Fach und ohne Fachplan nach Namen.
     .sort((a, b) => laufweg(a.fachLabel, b.fachLabel) || a.name.localeCompare(b.name));

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { SPACE } from "@/core/theme/tokens";
 import { getDb } from "../../../../_db/client";
-import { ampelTon } from "../../../../_lib/format";
+import { ampelTon, fmtVerfall } from "../../../../_lib/format";
 import { einheitMeta } from "../../../../_lib/konstanten";
 import { sollText, ueberschuss } from "../../../../_lib/domain/sollBereich";
 import { checkDetail, type CheckDetail } from "../../../../_lib/lesepfade/checks";
@@ -162,6 +162,14 @@ export function checkDetailInhalt(
       // Der Druck als Zahl — „120 bar" sortierte als Zeichenkette vor „80 bar".
       druckZahl: flasche.druckBar,
       fuellstandChip,
+      // IDA-448: der Stand vom Etikett, wie ihn der Check hinterlassen hat (Snapshot).
+      etikettChip: flasche.abgelaufen && flasche.verfall
+        ? chip(`abgelaufen ${fmtVerfall(flasche.verfall)}, gemeldet`, "rot", "warnung")
+        : flasche.getauscht && flasche.verfall
+          ? chip(`getauscht, Verfall ${fmtVerfall(flasche.verfall)}`, "ok")
+          : flasche.verfall
+            ? chip(`Verfall ${fmtVerfall(flasche.verfall)}`, "grau")
+            : null,
     };
   });
   const verfallZeilen: VerfallAnzeigeZeile[] = check.verfall.map((eintrag) => ({

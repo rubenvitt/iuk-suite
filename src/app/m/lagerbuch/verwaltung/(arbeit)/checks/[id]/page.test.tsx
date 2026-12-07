@@ -44,6 +44,7 @@ const BASIS: CheckDetail = {
     geraeteAuffaellig: 0,
     flaschenAuffaellig: 0,
     nichtBewertbar: 0,
+    flaschenAbgelaufen: 0,
     altFormat: false,
     unlesbar: false,
     verfallAuffaellig: 0,
@@ -180,7 +181,7 @@ function gefuellterCheck(): CheckDetail {
     }],
     flaschen: [{
       flascheId: "f1", name: "O2", druckBar: 180,
-      nennfuelldruckBar: 200, prozent: 90, ampel: "gruen", niedrig: false,
+      nennfuelldruckBar: 200, prozent: 90, ampel: "gruen", niedrig: false, verfall: null, getauscht: false, abgelaufen: false,
     }],
     verfall: [{
       artikelId: "a1", artikelName: "Verband", verfall: "2027-12",
@@ -225,7 +226,7 @@ describe("Check-Detailseite", () => {
         "sollZahl", "istZahl", "lueckeZahl", "zuVielZahl", "lueckeChip", "vermerkText",
       ],
       ["id", "name", "vorhandenChip", "zustandChip", "bemerkungText"],
-      ["id", "name", "druck", "druckZahl", "fuellstandChip"],
+      ["id", "name", "druck", "druckZahl", "fuellstandChip", "etikettChip"],
       ["id", "artikel", "verfallText", "statusChip"],
     ]);
   });
@@ -466,17 +467,17 @@ describe("Check-Detailseite", () => {
         {
           flascheId: "f-ohne-druck", name: "O2 ungemessen",
           druckBar: null, nennfuelldruckBar: 300,
-          prozent: null, ampel: null, niedrig: false,
+          prozent: null, ampel: null, niedrig: false, verfall: null, getauscht: false, abgelaufen: false,
         },
         {
           flascheId: "f-ohne-nenn", name: "O2 ohne Nennwert",
           druckBar: 150, nennfuelldruckBar: null,
-          prozent: null, ampel: null, niedrig: false,
+          prozent: null, ampel: null, niedrig: false, verfall: null, getauscht: false, abgelaufen: false,
         },
         {
           flascheId: "f-bewertet", name: "O2 bewertet",
           druckBar: 150, nennfuelldruckBar: 300,
-          prozent: 50, ampel: "gruen", niedrig: false,
+          prozent: 50, ampel: "gruen", niedrig: false, verfall: null, getauscht: false, abgelaufen: false,
         },
       ],
     };
@@ -492,6 +493,7 @@ describe("Check-Detailseite", () => {
         // sortiert Fehlendes ans Ende statt an den Anfang der Skala.
         druckZahl: null,
         fuellstandChip: { ton: "grau", zeichen: null, text: "nicht gemessen" },
+        etikettChip: null,
       },
       {
         id: "f-ohne-nenn",
@@ -501,6 +503,7 @@ describe("Check-Detailseite", () => {
         fuellstandChip: {
           ton: "grau", zeichen: null, text: "Nennfülldruck unbekannt",
         },
+        etikettChip: null,
       },
       {
         id: "f-bewertet",
@@ -508,6 +511,7 @@ describe("Check-Detailseite", () => {
         druck: { darstellung: "mono", text: "150 bar", ton: null },
         druckZahl: 150,
         fuellstandChip: { ton: "ok", zeichen: null, text: "50 %" },
+        etikettChip: null,
       },
     ]);
   });

@@ -19,7 +19,7 @@ import {
 import { SPACE } from "@/core/theme/tokens";
 import { standortZeile } from "../../../_lib/konstanten";
 import type { LagerortOption as Lagerort } from "../../../_lib/lesepfade/bz";
-import { ampelTon } from "../../../_lib/format";
+import { ampelTon, o2VerfallText } from "../../../_lib/format";
 import { SCHRIFT } from "../../../_lib/schrift";
 import { falte } from "../../../_lib/suche";
 import type { O2FlascheZeile } from "../../../_lib/lesepfade/o2";
@@ -62,6 +62,33 @@ const FUELLSTAND_FILTER = zustandsFilter<SauerstoffAnzeigeZeile>([
     trifft: (zeile) => zeile.status === null,
   },
 ]);
+
+/** IDA-448: Verfall der Flasche am Platz — abgelaufen, bald, oder noch gar nicht erfasst. */
+const VERFALL_FILTER = zustandsFilter<SauerstoffAnzeigeZeile>([
+  { wert: "abgelaufen", text: "abgelaufen", trifft: (zeile) => zeile.verfallStatus?.abgelaufen === true },
+  { wert: "bald", text: "läuft bald ab", trifft: (zeile) => zeile.verfallStatus?.ampel === "gelb" },
+  { wert: "ohne", text: "nicht erfasst", trifft: (zeile) => zeile.verfall === null },
+]);
+
+/**
+ * IDA-448 — der Verfall der Flasche, die gerade am Platz steht. Geteilt mit dem Reiter „Sauerstoff"
+ * am Fahrzeugblatt. Ohne Datum ein grauer Chip: der nächste Check fragt danach.
+ */
+export function VerfallZelle({ zeile }: {
+  zeile: Pick<SauerstoffAnzeigeZeile, "verfall" | "verfallStatus">;
+}) {
+  if (zeile.verfall === null || zeile.verfallStatus === null) {
+    return <Chip ton="grau">Verfall nicht erfasst</Chip>;
+  }
+  return (
+    <Chip
+      ton={ampelTon(zeile.verfallStatus.ampel)}
+      zeichen={zeile.verfallStatus.abgelaufen ? "warnung" : undefined}
+    >
+      {o2VerfallText(zeile.verfallStatus, zeile.verfall)}
+    </Chip>
+  );
+}
 
 const STATUS_FILTER = zustandsFilter<SauerstoffAnzeigeZeile>([
   { wert: "aktiv", text: "aktiv", trifft: (zeile) => zeile.aktiv },
@@ -144,6 +171,14 @@ const SPALTEN: NonNullable<TableProps<SauerstoffAnzeigeZeile>["columns"]> = [
     filters: FUELLSTAND_FILTER.filters,
     onFilter: FUELLSTAND_FILTER.onFilter,
     render: (_: unknown, zeile) => <FuellstandZelle status={zeile.status} />,
+  },
+  {
+    title: "Verfall",
+    dataIndex: "verfallStatus",
+    sorter: nachText<SauerstoffAnzeigeZeile>((zeile) => zeile.verfall ?? ""),
+    filters: VERFALL_FILTER.filters,
+    onFilter: VERFALL_FILTER.onFilter,
+    render: (_: unknown, zeile) => <VerfallZelle zeile={zeile} />,
   },
   {
     title: "Herkunft",

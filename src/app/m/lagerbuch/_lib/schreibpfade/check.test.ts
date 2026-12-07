@@ -160,11 +160,12 @@ describe("bucheGeraeteAntworten", () => {
 describe("bucheFlaschenMessungen", () => {
   it("schreibt eine Messung mit Quelle und Check-Referenz im Kommentar", () => {
     const r = t.db.transaction((tx) => bucheFlaschenMessungen(tx, {
-      fahrzeugId: "fz-1", flaschen: [{ flascheId: "o-1", druckBar: 30 }], quelle: QUELLE, referenz: "check:x",
+      fahrzeug: { id: "fz-1" }, flaschen: [{ flascheId: "o-1", druckBar: 30 }], quelle: QUELLE,
+      referenz: "check:x", checkId: "x",
     }));
     expect(r).toEqual({
       ergebnis: [{ flascheId: "o-1", druckBar: 30, nennfuelldruckBar: 200 }],
-      auffaellig: 1, nichtBewertbar: 0,
+      auffaellig: 1, nichtBewertbar: 0, abgelaufen: 0, getauscht: 0,
     });
     const m = t.db.select().from(o2Messungen).all();
     expect(m).toHaveLength(1);
@@ -176,8 +177,62 @@ describe("bucheFlaschenMessungen", () => {
 
   it("wirft bei einer Flasche einer anderen Einheit", () => {
     expect(() => t.db.transaction((tx) => bucheFlaschenMessungen(tx, {
-      fahrzeugId: "fz-2", flaschen: [{ flascheId: "o-1", druckBar: 30 }], quelle: QUELLE, referenz: "check:x",
+      fahrzeug: { id: "fz-2" }, flaschen: [{ flascheId: "o-1", druckBar: 30 }], quelle: QUELLE,
+      referenz: "check:x", checkId: "x",
     }))).toThrow("Flasche gehört nicht zu diesem Fahrzeug");
+  });
+});
+
+describe("bucheFlaschenMessungen — IDA-448: Verfall und Tausch", () => {
+  const JETZT = new Date("2026-12-07T11:00:00Z");
+  const buche = (flaschen: Parameters<typeof bucheFlaschenMessungen>[1]["flaschen"], checkId = "c-1") =>
+    t.db.transaction((tx) => bucheFlaschenMessungen(tx, {
+      fahrzeug: { id: "fz-1" }, flaschen, quelle: QUELLE, referenz: `check:${checkId}`, checkId, jetzt: JETZT,
+    }));
+  const verfall = () => t.db.select().from(o2Flaschen).where(eq(o2Flaschen.id, "o-1")).get()!.verfall;
+
+  it("trägt das Datum ein, solange keins erfasst ist", () => {
+    const r = buche([{ flascheId: "o-1", druckBar: 190, verfall: "2028-04" }]);
+    expect(verfall()).toBe("2028-04");
+    expect(r.ergebnis[0]).toEqual({ flascheId: "o-1", druckBar: 190, nennfuelldruckBar: 200, verfall: "2028-04" });
+  });
+
+  it("überschreibt ein erfasstes Datum nur beim Tausch", () => {
+    t.db.update(o2Flaschen).set({ verfall: "2028-04" }).run();
+    buche([{ flascheId: "o-1", druckBar: 190, verfall: "2030-01" }]);
+    expect(verfall()).toBe("2028-04");
+    const r = buche([{ flascheId: "o-1", druckBar: 195, getauscht: true, verfall: "2030-01" }], "c-2");
+    expect(verfall()).toBe("2030-01");
+    expect(r).toMatchObject({ getauscht: 1, abgelaufen: 0 });
+    expect(r.ergebnis[0]).toMatchObject({ getauscht: true, verfall: "2030-01" });
+  });
+
+  it("wirft bei einem Tausch ohne Datum", () => {
+    expect(() => buche([{ flascheId: "o-1", druckBar: 195, getauscht: true }]))
+      .toThrow("Getauschte Flasche ohne Verfall");
+  });
+
+  it("meldet eine abgelaufene, nicht getauschte Flasche als Mangel, aber nur einmal", () => {
+    t.db.update(o2Flaschen).set({ verfall: "2026-10" }).run();
+    const r1 = buche([{ flascheId: "o-1", druckBar: 190 }]);
+    expect(r1).toMatchObject({ abgelaufen: 1, auffaellig: 0 });
+    expect(r1.ergebnis[0]).toMatchObject({ verfall: "2026-10", abgelaufen: true });
+    buche([{ flascheId: "o-1", druckBar: 190 }], "c-2");
+    const m = t.db.select().from(maengel).all();
+    expect(m).toHaveLength(1);
+    expect(m[0]).toMatchObject({
+      lagerortId: "fz-1", checkId: "c-1", punkte: ["Sauerstoffflasche abgelaufen"],
+      beschreibung: "O2 klein: Verfall 10/2026, nicht getauscht",
+    });
+  });
+
+  it("der laufende Monat ist nicht abgelaufen, und ein Tausch meldet nichts", () => {
+    t.db.update(o2Flaschen).set({ verfall: "2026-12" }).run();
+    expect(buche([{ flascheId: "o-1", druckBar: 190 }]).abgelaufen).toBe(0);
+    t.db.update(o2Flaschen).set({ verfall: "2026-10" }).run();
+    expect(buche([{ flascheId: "o-1", druckBar: 190, getauscht: true, verfall: "2029-06" }], "c-2").abgelaufen)
+      .toBe(0);
+    expect(t.db.select().from(maengel).all()).toEqual([]);
   });
 });
 

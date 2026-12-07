@@ -180,6 +180,18 @@ function letzterCheck(
   }
 }
 
+/** IDA-448: der Verfall einer Flasche, wie der Check ihn geschrieben hat. */
+function o2Verfall(flascheId: string): string | null | undefined {
+  const db = new Database(DB_PFAD, { readonly: true });
+  try {
+    const z = db.prepare("select verfall from o2_flaschen where id = ?").get(flascheId) as
+      { verfall: string | null } | undefined;
+    return z?.verfall;
+  } finally {
+    db.close();
+  }
+}
+
 test.beforeEach(() => {
   const t = leseToken(E2E_TOKEN_HELFER);
   if (!t.aktiv) sperre(t.id, true);
@@ -690,11 +702,20 @@ test.describe("§12.1 Punkt 1 — der gemeldete Verfall ueberlebt bis in die Dat
     const abschliessen = page.getByRole("button", { name: "Abschließen" });
     await expect(abschliessen, "ohne abgelesenen Druck kein Abschluss").toBeDisabled();
     const druck = page.locator("[data-rolle='o2-liste'] input[type='text']");
-    await druck.fill("180");
+    /*
+     * IDA-448: getauscht wird gegen eine volle Flasche aus dem Handlager. Danach ist der Verfall
+     * vom Etikett der neuen Flasche Pflicht — mit Druck allein bleibt „Abschließen" gesperrt.
+     */
+    await page.getByRole("button", { name: "Flasche getauscht" }).click();
+    await druck.fill("280");
+    await expect(abschliessen, "ohne Verfall der neuen Flasche kein Abschluss").toBeDisabled();
+    await page.getByLabel("Verfall der neuen Flasche E2E O2 300").fill("2031-04");
     await expect(abschliessen).toBeEnabled();
     await abschliessen.click();
 
     await expect(page.getByText("Check abgeschlossen")).toBeVisible();
+    await expect(page.getByText("1 Flasche getauscht")).toBeVisible();
+    expect(o2Verfall("e2e-o2"), "der Tausch muss den neuen Verfall schreiben").toBe("2031-04");
 
     const nachher = letzterCheck("e2e-fahrzeug");
     expect(nachher, "der Abschluss muss eine Check-Zeile schreiben").toBeTruthy();

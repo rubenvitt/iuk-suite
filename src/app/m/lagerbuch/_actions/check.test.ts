@@ -1338,3 +1338,39 @@ describe("IDA-247 — der Überschuss über „OK bis“ wandert in die Entnahme
     expect(bestandAn("fz-1")).toBe(0);
   });
 });
+
+describe("IDA-448 — Verfall und Tausch der O2-Flasche", () => {
+  it("ein Tausch ohne Verfall ist eine `eingabe` und schreibt nichts", async () => {
+    const r = await checkAbschluss({
+      fahrzeugId: "fz-1", ...leer, flaschen: [{ flascheId: "o-1", druckBar: 200, getauscht: true }],
+    }, t.db);
+    expect(!r.ok && r.grund).toBe("eingabe");
+    expect(t.db.select().from(o2Messungen).all()).toHaveLength(0);
+    expect(t.db.select().from(checks).all()).toHaveLength(0);
+  });
+
+  it("ein Tausch schreibt den neuen Verfall und zählt ihn", async () => {
+    t.db.update(o2Flaschen).set({ verfall: "2026-01" }).where(eq(o2Flaschen.id, "o-1")).run();
+    const r = await checkAbschluss({
+      fahrzeugId: "fz-1", ...leer,
+      flaschen: [{ flascheId: "o-1", druckBar: 200, getauscht: true, verfall: "2031-04" }],
+    }, t.db);
+    expect(r.ok && r.wert.flaschenGetauscht).toBe(1);
+    expect(r.ok && r.wert.flaschenAbgelaufen).toBe(0);
+    expect(t.db.select().from(o2Flaschen).where(eq(o2Flaschen.id, "o-1")).get()?.verfall).toBe("2031-04");
+    expect(t.db.select().from(maengel).all()).toHaveLength(0);
+  });
+
+  it("abgelaufen und nicht getauscht: ein Mangel, und die Mängelliste wird neu gerendert", async () => {
+    t.db.update(o2Flaschen).set({ verfall: "2020-01" }).where(eq(o2Flaschen.id, "o-1")).run();
+    const r = await checkAbschluss({
+      fahrzeugId: "fz-1", ...leer, flaschen: [{ flascheId: "o-1", druckBar: 190 }],
+    }, t.db);
+    expect(r.ok && r.wert.flaschenAbgelaufen).toBe(1);
+    const m = t.db.select().from(maengel).all();
+    expect(m).toHaveLength(1);
+    expect(m[0].punkte).toEqual(["Sauerstoffflasche abgelaufen"]);
+    expect(m[0].lagerortId).toBe("fz-1");
+    expect(revalidiert).toContain("/m/lagerbuch/verwaltung/maengel");
+  });
+});

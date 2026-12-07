@@ -20,11 +20,11 @@ import {
   type CheckGeraetAntwort,
 } from "../_lib/checkNutzlast";
 import { verfallStatus, type VerfallSchwellen } from "../_lib/domain/verfall";
-import { druckHoechstBar, druckZuHoch, o2Status } from "../_lib/domain/o2";
+import { druckHoechstBar, druckZuHoch, o2Status, o2VerfallStatus } from "../_lib/domain/o2";
 import { auffaelligHoch, obergrenze, ueberschuss } from "../_lib/domain/sollBereich";
-import { chargeText, ampelTon } from "../_lib/format";
+import { chargeText, ampelTon, fmtVerfallLang, o2VerfallText } from "../_lib/format";
 import {
-  dieseEinheit, einheitMeta, grossAmAnfang, inDerEinheit, inDieEinheit, ZUSTAENDE,
+  dieseEinheit, einheitMeta, grossAmAnfang, inDerEinheit, inDieEinheit, MONAT_REGEX, ZUSTAENDE,
   type Einheitenart, type Zustand,
 } from "../_lib/konstanten";
 import {
@@ -111,6 +111,11 @@ export type CheckFlasche = {
    * Sollwert), und die eine ersetzt die andere nicht.
    */
   letzterDruck: number | null;
+  /**
+   * IDA-448: der Verfall der Flasche am Platz („YYYY-MM", vom Etikett), `null` = nicht erfasst.
+   * Optional, damit ein Aufrufer von vorher ohne ihn auskommt: fehlt er, fragt der Schritt danach.
+   */
+  verfall?: string | null;
 };
 
 /**
@@ -469,6 +474,10 @@ export function CheckFlow({
   /** IDA-433: je BZ-Gerät `true` = da, `false` = fehlt; fehlt der Eintrag, ist es nicht geprüft. */
   const [bzDa, setBzDa] = useState<Record<string, boolean>>({});
   const [druck, setDruck] = useState<Record<string, number>>({});
+  /** IDA-448: je Flasche `true` = gegen eine volle Reserveflasche aus dem Handlager getauscht. */
+  const [tausch, setTausch] = useState<Record<string, boolean>>({});
+  /** IDA-448: Verfall vom Etikett je Flasche („YYYY-MM"); nur ohne erfasstes Datum oder nach dem Tausch. */
+  const [o2Verfall, setO2Verfall] = useState<Record<string, string>>({});
   const [verfallState, setVerfallState] = useState<Record<string, string>>({});
   /** IDA-442: je Fach, wie weit es ist (`FachStand`). */
   const [fachStand, setFachStand] = useState<Record<string, FachStand>>({});
@@ -538,6 +547,8 @@ export function CheckFlow({
       fach?: typeof fachStand; aufgedeckt?: typeof aufgedeckt;
       /** IDA-443: fehlt in jedem Entwurf von vorher. */
       hoch?: typeof hochBestaetigt;
+      /** IDA-448: fehlen in jedem Entwurf von vorher. */
+      tausch?: typeof tausch; o2Verfall?: typeof o2Verfall;
     },
     Parameters<typeof checkAbschluss>[0] & object,
     Awaited<ReturnType<typeof checkAbschluss>>
@@ -546,12 +557,14 @@ export function CheckFlow({
     stand: {
       phase, ist, nachfuell, box, geraete: geraeteState, druck, verfall: verfallState,
       plombenWert, plombeFehlt, bz: bzDa, fach: fachStand, aufgedeckt, hoch: hochBestaetigt,
+      tausch, o2Verfall,
     },
     wiederherstellen: (w) => {
       setPhase(w.phase === "geraete" || w.phase === "sauerstoff" ? w.phase : "zaehlen"); setIst(w.ist); setNachfuell(w.nachfuell); setBox(w.box);
       setGeraeteState(w.geraete); setDruck(w.druck); setVerfallState(verfallJeFach(w.verfall));
       setPlombenWert(w.plombenWert); setPlombeFehlt(w.plombeFehlt); setBzDa(w.bz ?? {});
       setFachStand(w.fach ?? {}); setAufgedeckt(w.aufgedeckt ?? {}); setHochBestaetigt(w.hoch ?? {});
+      setTausch(w.tausch ?? {}); setO2Verfall(w.o2Verfall ?? {});
     },
     /*
      * IDA-444: erst NACH der Bestätigung des Servers merkt sich das Gerät, was zu viel an Bord
@@ -814,6 +827,28 @@ export function CheckFlow({
   const flaschenFalsch = flaschen.filter(druckFalsch).length;
 
   /*
+   * IDA-448 — DER VERFALL, DER FÜR DIESE FLASCHE GILT. Nach dem Tausch zählt nur das Etikett der
+   * neuen Flasche (das gespeicherte Datum gehörte der alten); ohne Tausch das gespeicherte, und erst
+   * wenn keins erfasst ist, das eingetragene. Dieselbe Regel wendet der Server beim Buchen an.
+   */
+  const o2VerfallGilt = (f: CheckFlasche): string | null => {
+    const eingetragen = o2Verfall[f.id] && MONAT_REGEX.test(o2Verfall[f.id]) ? o2Verfall[f.id] : null;
+    return tausch[f.id] ? eingetragen : (f.verfall ?? eingetragen);
+  };
+  const o2VerfallSt = (f: CheckFlasche) => {
+    const v = o2VerfallGilt(f);
+    return v ? o2VerfallStatus(v, warn.gelbTage, new Date()) : null;
+  };
+  /** Getauscht, aber das Etikett der neuen Flasche fehlt — der Server nähme es nicht an. */
+  const tauschOhneVerfall = flaschen.filter((f) => tausch[f.id] && o2VerfallGilt(f) === null).length;
+  const flascheTauschen = (f: CheckFlasche, an: boolean) => {
+    setTausch((z) => ({ ...z, [f.id]: an }));
+    // Der abgelesene Druck und ein eingetragenes Datum gehören zur Flasche von vorher.
+    setDruck((z) => { const n = { ...z }; delete n[f.id]; return n; });
+    setO2Verfall((z) => ({ ...z, [f.id]: "" }));
+  };
+
+  /*
    * IDA-377 — „GEHOLT" STARTET BEI 0 und ist keine Vorbelegung: „36 Teile aufs Fahrzeug" war sonst
    * bestaetigt, bevor jemand im Handlager war. IDA-426: auch der Sammelknopf „Alles geholt" ist weg;
    * jede Zeile bekommt ihren eigenen Tipp.
@@ -823,7 +858,9 @@ export function CheckFlow({
    * IDA-377 — EIN OFFENER CHECK HAELT „ABMELDEN" AUF. Offen ist er, sobald etwas eingegeben ist und
    * solange er nicht abgeschlossen ist; der Knopf im Kopf fragt dann nach (`AbmeldenKnopf`).
    */
-  const etwasEingegeben = [ist, nachfuell, geraeteState, druck, verfallState, plombenWert, plombeFehlt, bzDa, fachStand]
+  const etwasEingegeben = [
+    ist, nachfuell, geraeteState, druck, verfallState, plombenWert, plombeFehlt, bzDa, fachStand, tausch, o2Verfall,
+  ]
     .some((z) => Object.keys(z).length > 0);
   useOffenerVorgang(etwasEingegeben && !ergebnis);
 
@@ -835,6 +872,8 @@ export function CheckFlow({
     aufgedeckt: Object.fromEntries(soll.map((p) => [p.id, aufgedeckt[p.id]])),
     geraete: Object.fromEntries(geraete.map((g) => [g.id, geraetE(g.id)])),
     druck: Object.fromEntries(flaschen.map((f) => [f.id, druckWert(f)])),
+    tausch,
+    o2Verfall,
     bz: Object.fromEntries(bzImCheck.map((b) => [b.id, bzDa[b.id]])),
     /*
      * NUR die Artikel mit einer ÄNDERUNG — ein fehlender Eintrag lässt die Angabe unangetastet.
@@ -861,13 +900,15 @@ export function CheckFlow({
     // IDA-442: jedes Fach muss erledigt sein — gezählt und „fertig" oder „später holen".
     if (faecherOffen.length > 0) { setPhase("zaehlen"); return; }
     if (geraeteOffen > 0) { setPhase("geraete"); return; }
-    if (flaschenOffen > 0 || flaschenFalsch > 0) { setPhase("sauerstoff"); return; }
+    if (flaschenOffen > 0 || flaschenFalsch > 0 || tauschOhneVerfall > 0) { setPhase("sauerstoff"); return; }
     setFehler(null);
     const nutzlast = checkNutzlast({
       fahrzeugId: fahrzeug.id,
       positionen: soll.map((p) => ({ id: p.id, artikelId: p.artikelId, soll: p.soll })),
       geraete: geraete.map((g) => ({ id: g.id, selbsttest: g.selbsttest === true })),
-      flaschen: flaschen.map((f) => ({ id: f.id, nennfuelldruckBar: f.nennfuelldruckBar })),
+      flaschen: flaschen.map((f) => ({
+        id: f.id, nennfuelldruckBar: f.nennfuelldruckBar, verfallErfasst: f.verfall != null,
+      })),
       bz: bzImCheck,
       z: zaehlung(),
     });
@@ -982,6 +1023,7 @@ export function CheckFlow({
       ergebnis.flaschenAuffaellig === 0 &&
       ergebnis.verfallAuffaellig === 0 &&
       ergebnis.flaschenNichtBewertbar === 0 &&
+      (ergebnis.flaschenAbgelaufen ?? 0) === 0 &&
       ergebnis.plombenOffen === 0;
     /*
      * IDA-377 — WARUM ETWAS FEHLT. Bis hier hiess es immer „Das Handlager hatte nicht genug", auch
@@ -1027,6 +1069,17 @@ export function CheckFlow({
             )}
             {ergebnis.flaschenAuffaellig > 0 && (
               <HelferChip ton="rot">{mehrzahl(ergebnis.flaschenAuffaellig, "Flasche", "Flaschen")} wechseln</HelferChip>
+            )}
+            {/* IDA-448: ein Server von vor IDA-448 kennt beide Zahlen nicht. */}
+            {(ergebnis.flaschenAbgelaufen ?? 0) > 0 && (
+              <HelferChip ton="rot">
+                {mehrzahl(ergebnis.flaschenAbgelaufen, "Flasche", "Flaschen")} abgelaufen
+              </HelferChip>
+            )}
+            {(ergebnis.flaschenGetauscht ?? 0) > 0 && (
+              <HelferChip ton="ok">
+                {mehrzahl(ergebnis.flaschenGetauscht, "Flasche", "Flaschen")} getauscht
+              </HelferChip>
             )}
             {ergebnis.flaschenNichtBewertbar > 0 && (
               <HelferChip ton="grau">
@@ -1091,6 +1144,12 @@ export function CheckFlow({
           {ergebnis.flaschenAuffaellig > 0 && (
             <p className={s.fussnote}>
               Tausch die Flaschen oder sag der Verwaltung Bescheid.
+            </p>
+          )}
+          {(ergebnis.flaschenAbgelaufen ?? 0) > 0 && (
+            <p className={s.fussnote} data-rolle="o2-abgelaufen-gemeldet">
+              Abgelaufene Flaschen sind an die Verwaltung gemeldet. Tausch sie gegen volle
+              Reserveflaschen aus dem Handlager.
             </p>
           )}
           {ergebnis.flaschenNichtBewertbar > 0 && (
@@ -2366,7 +2425,9 @@ export function CheckFlow({
       return d !== undefined && f.nennfuelldruckBar > 0 && !druckFalsch(f)
         && o2Status(d, f.nennfuelldruckBar, f.wechselAbProzent).wechseln;
     }).length;
-    const gesperrt = flaschenOffen > 0 || flaschenFalsch > 0;
+    // IDA-448: eine abgelaufene Flasche, die nicht getauscht wurde, meldet der Abschluss als Mangel.
+    const abgelaufenOhneTausch = flaschen.filter((f) => !tausch[f.id] && o2VerfallSt(f)?.abgelaufen).length;
+    const gesperrt = flaschenOffen > 0 || flaschenFalsch > 0 || tauschOhneVerfall > 0;
     return (
       <>
         <div className={s.schirmKopf} ref={kopf} data-rolle="check-einheit">{kopfEinheit} · Sauerstoff</div>
@@ -2396,6 +2457,13 @@ export function CheckFlow({
             const st = f.nennfuelldruckBar > 0 && wert !== undefined && !zuHoch
               ? o2Status(wert, f.nennfuelldruckBar, f.wechselAbProzent)
               : null;
+            // IDA-448: Verfall vom Etikett. `getauscht` — die Zeile spricht ab jetzt von der neuen Flasche.
+            const getauscht = tausch[f.id] === true;
+            const verfallGilt = o2VerfallGilt(f);
+            const vst = o2VerfallSt(f);
+            const abgelaufen = !getauscht && vst?.abgelaufen === true;
+            const etikettFeld = getauscht || f.verfall == null;
+            const etikettWert = o2Verfall[f.id] ?? "";
             return (
               <div className={`${s.zeile} ${s.zaehlZeile}`} key={f.id}>
                 {/*
@@ -2420,7 +2488,8 @@ export function CheckFlow({
                 */}
                 <div
                   className={`${s.pruefKreis} ${
-                    zuHoch ? s.pruefKreisFehl : st === null ? "" : st.wechseln ? s.pruefKreisFehl : s.pruefKreisOk
+                    zuHoch || abgelaufen ? s.pruefKreisFehl
+                      : st === null ? "" : st.wechseln ? s.pruefKreisFehl : s.pruefKreisOk
                   }`}
                 />
                 <div className={s.zeileHaupt}>
@@ -2460,6 +2529,16 @@ export function CheckFlow({
                         wechseln – ab {st.wechselAbBar} bar ({st.wechselAbProzent} %)
                       </HelferChip>
                     )}
+                    {/* IDA-448: rot abgelaufen, gelb bald; grau, solange kein Datum erfasst ist. */}
+                    {vst && verfallGilt ? (
+                      <span data-rolle="o2-verfall">
+                        <HelferChip ton={ampelTon(vst.ampel)}>{o2VerfallText(vst, verfallGilt)}</HelferChip>
+                      </span>
+                    ) : !getauscht && (
+                      <span data-rolle="o2-verfall">
+                        <HelferChip ton="grau">Verfall nicht erfasst</HelferChip>
+                      </span>
+                    )}
                   </div>
                 </div>
                 {/* max grosszuegig ueber Nennfuelldruck: eine ueberfuellte
@@ -2473,9 +2552,68 @@ export function CheckFlow({
                     leer={wert === undefined}
                     min={0}
                     max={9999}
-                    beschriftung={`Druck ${f.name}`}
+                    beschriftung={getauscht ? `Druck der neuen Flasche ${f.name}` : `Druck ${f.name}`}
                     setWert={(v) => setDruck((z) => ({ ...z, [f.id]: v }))}
                   />
+                </div>
+                {/*
+                  IDA-448 — DAS ETIKETT. Ein Datum wird nur beim Tausch eingetragen (dann Pflicht) und
+                  solange keins erfasst ist (dann freiwillig); ein erfasstes steht nur als Chip oben.
+                  „Flasche getauscht" gibt es in jeder Zeile: getauscht wird auch bei zu wenig Druck.
+                  Der Tausch leert den Druck — abgelesen war die alte Flasche.
+                */}
+                <div
+                  className={`${s.o2Etikett} ${
+                    getauscht ? s.o2EtikettGetauscht : abgelaufen ? s.o2EtikettAbgelaufen : ""
+                  }`}
+                  data-rolle="o2-etikett"
+                >
+                  {abgelaufen && (
+                    <span className={s.o2EtikettText} role="status">
+                      <b>Abgelaufen.</b> Gegen eine volle Reserveflasche aus dem Handlager tauschen.
+                      {" "}Ohne Tausch meldet der Check sie als Mangel.
+                    </span>
+                  )}
+                  {getauscht && (
+                    <span className={s.o2EtikettText}>
+                      <b>Getauscht.</b> Trag den Verfall vom Etikett der neuen Flasche ein und lies ihren
+                      Druck ab.
+                    </span>
+                  )}
+                  {etikettFeld && (
+                    <div className={s.verfallZeile}>
+                      <input
+                        type="month"
+                        inputMode="numeric"
+                        pattern="\d{4}-\d{2}"
+                        aria-label={getauscht ? `Verfall der neuen Flasche ${f.name}` : `Verfall vom Etikett ${f.name}`}
+                        aria-invalid={getauscht && verfallGilt === null ? true : undefined}
+                        required={getauscht}
+                        value={etikettWert}
+                        onChange={(e) => setO2Verfall((z) => ({ ...z, [f.id]: e.target.value }))}
+                      />
+                      {/* DRK-306: am Telefon hat das Monatsfeld keinen Weg zurück. */}
+                      {!getauscht && etikettWert !== "" && (
+                        <button
+                          type="button"
+                          className={s.verfallLeeren}
+                          aria-label={`${f.name}: Verfall entfernen`}
+                          onClick={() => setO2Verfall((z) => ({ ...z, [f.id]: "" }))}
+                        >
+                          <Ikone name="kreuz" groesse={20} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    className={`${s.knopf} ${s.knopfGeist}`}
+                    data-rolle="o2-tausch"
+                    aria-pressed={getauscht}
+                    onClick={() => flascheTauschen(f, !getauscht)}
+                  >
+                    {getauscht ? "Tausch zurücknehmen" : "Flasche getauscht"}
+                  </button>
                 </div>
               </div>
             );
@@ -2491,9 +2629,13 @@ export function CheckFlow({
                 ? `Noch ${flaschenOffen} von ${flaschen.length} abzulesen`
                 : flaschenFalsch > 0
                   ? `${flaschenFalsch} Druck zu hoch`
-                  : zuWechseln === 0
-                    ? mehrzahl(flaschen.length, "Flasche", "Flaschen")
-                    : `${zuWechseln} wechseln`}
+                  : tauschOhneVerfall > 0
+                    ? `Verfall der neuen ${tauschOhneVerfall === 1 ? "Flasche" : "Flaschen"} fehlt`
+                    : abgelaufenOhneTausch > 0
+                      ? `${abgelaufenOhneTausch} abgelaufen`
+                      : zuWechseln === 0
+                        ? mehrzahl(flaschen.length, "Flasche", "Flaschen")
+                        : `${zuWechseln} wechseln`}
             </b>
             <div>
               {istLetzter ? "Bestätigen schließt den Check ab" : `Danach: ${PHASE_LABEL[naechste]}`}

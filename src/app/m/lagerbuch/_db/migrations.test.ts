@@ -255,6 +255,7 @@ const TABELLEN: Record<
     // Ampel fiele fuer den gesamten Bestand aus.
     { name: "wechsel_ab_prozent", typ: "integer", notnull: 1, dflt: "25", pk: 0 },
     { name: "fach_label", typ: "text", notnull: 0, dflt: null, pk: 0 },   // 0031, IDA-441
+    { name: "verfall", typ: "text", notnull: 0, dflt: null, pk: 0 },   // 0032, IDA-448
   ],
   o2_messungen: [
     { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
@@ -516,9 +517,9 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
     entries: { idx: number; when: number; tag: string }[];
   };
 
-  it("fuehrt zweiunddreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
+  it("fuehrt dreiunddreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
     expect(journal.entries.map((e) => e.idx))
-      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]);
+      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
   });
 
   it("`when` ist STRENG monoton", () => {
@@ -571,6 +572,7 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
         "0029_fach_verfall_audit_gebuendelt",
         "0030_bz_fach",
         "0031_fachplaene",
+        "0032_o2_verfall",
       ]);
   });
 

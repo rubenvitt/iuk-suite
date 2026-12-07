@@ -105,6 +105,15 @@ export type CheckFlascheRoh = {
   flascheId: string;
   druckBar?: number;
   nennfuelldruckBar?: number | null;
+  /**
+   * IDA-448 — der Verfall der Flasche am Platz NACH diesem Check („YYYY-MM“), `getauscht` beim
+   * Tausch gegen eine Reserveflasche, `abgelaufen` als Snapshot: die Flasche blieb abgelaufen an
+   * Bord, und der Check hat sie als Mangel gemeldet. Alle drei fehlen in jedem älteren Check;
+   * `getauscht` und `abgelaufen` stehen nur, wenn sie wahr sind.
+   */
+  verfall?: string;
+  getauscht?: true;
+  abgelaufen?: true;
 };
 
 /** V2: der im Fahrzeug gemeldete Verfall. `ampel`/`abgelaufen` sind der Snapshot

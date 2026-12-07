@@ -1207,15 +1207,28 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
    *        Ihre Messung ist bewusst gruen: die drei Ampelfarben oben bleiben so
    *        erhalten. */
   const flDa = vorhandeneIds(db.select({ id: o2Flaschen.id }).from(o2Flaschen).all());
+  /*
+   * IDA-448: der Verfall vom Etikett — am RTW eine abgelaufene und eine, die diesen Monat abläuft
+   * (das Monatsende liegt immer innerhalb der 56 Tage), am KTW keiner („nicht erfasst").
+   */
   const flaschenListe = [
-    { id: "o2-rtw1-a", name: "O₂ 2 l (RTW 1, Tragetasche)", lagerortId: RTW, groesseLiter: 2, fachLabel: "Notfallrucksack" },
-    { id: "o2-rtw1-b", name: "O₂ 10 l (RTW 1, Halterung)", lagerortId: RTW, groesseLiter: 10, fachLabel: "Innen – O₂-Halterung" },
+    {
+      id: "o2-rtw1-a", name: "O₂ 2 l (RTW 1, Tragetasche)", lagerortId: RTW, groesseLiter: 2,
+      fachLabel: "Notfallrucksack", verfall: monat(jetzt, -2),
+    },
+    {
+      id: "o2-rtw1-b", name: "O₂ 10 l (RTW 1, Halterung)", lagerortId: RTW, groesseLiter: 10,
+      fachLabel: "Innen – O₂-Halterung", verfall: monat(jetzt, 0),
+    },
     // IDA-441: ohne Fach — so ist die Warnung „ohne Fach" am KTW lokal zu sehen.
     { id: "o2-ktw1-a", name: "O₂ 2 l (KTW 1)", lagerortId: KTW, groesseLiter: 2 },
-    { id: "o2-lager-01", name: "O₂ 10 l (Reserve Keller)", lagerortId: LAGER_KELLER, groesseLiter: 10 },
+    {
+      id: "o2-lager-01", name: "O₂ 10 l (Reserve Keller)", lagerortId: LAGER_KELLER, groesseLiter: 10,
+      verfall: monat(jetzt, 36),
+    },
     {
       id: "o2-lager-02", name: "O₂ 10 l (Reserve Keller, 300 bar)", lagerortId: LAGER_KELLER,
-      groesseLiter: 10, nennfuelldruckBar: 300, wechselAbProzent: 17,
+      groesseLiter: 10, nennfuelldruckBar: 300, wechselAbProzent: 17, verfall: monat(jetzt, 48),
     },
   ].filter((f) => !flDa.has(f.id));
   for (const f of flaschenListe) {

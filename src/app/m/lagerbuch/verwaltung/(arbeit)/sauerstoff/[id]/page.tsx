@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { SPACE } from "@/core/theme/tokens";
 import { getDb, type DB } from "../../../../_db/client";
-import { ampelTon } from "../../../../_lib/format";
+import { ampelTon, fmtVerfallLang, o2VerfallText } from "../../../../_lib/format";
 import { standortZeile } from "../../../../_lib/konstanten";
 import { lagerorteFuerFlaschen, o2FlascheDetail, type O2MessungZeile } from "../../../../_lib/lesepfade/o2";
 import { SCHRIFT } from "../../../../_lib/schrift";
@@ -40,7 +40,7 @@ export function o2FlascheInhalt(db: DB, id: string): ReactNode {
   const detail = o2FlascheDetail(db, id);
   if (!detail) notFound();
 
-  const { flasche, status, verlauf } = detail;
+  const { flasche, status, verfallStatus, verlauf } = detail;
   const juengste = verlauf[0] ?? null;
   const zeilen = verlaufAnzeigeZeilen(verlauf);
   // IDA-441: der Standort mit seinen Fächern — ein Fach gibt es nur auf einer Einheit.
@@ -73,6 +73,12 @@ export function o2FlascheInhalt(db: DB, id: string): ReactNode {
           zahl={`${flasche.nennfuelldruckBar} bar`}
           beschriftung="Nennfülldruck"
         />
+        {/* IDA-448: der Verfall der Flasche, die gerade am Platz steht. */}
+        <Kachel
+          zahl={flasche.verfall ? fmtVerfallLang(flasche.verfall) : "nicht erfasst"}
+          beschriftung="Verfall"
+          ton={verfallStatus === null ? "grau" : ampelTon(verfallStatus.ampel)}
+        />
         <Kachel
           zahl={(
             // 2 liegt nicht auf der SPACE-Skala (4/8/12/16/24/32) — enger
@@ -87,6 +93,13 @@ export function o2FlascheInhalt(db: DB, id: string): ReactNode {
           ton={flasche.aktiv ? "ok" : "grau"}
         />
       </Kennzahlen>
+
+      {verfallStatus?.abgelaufen && flasche.verfall ? (
+        <div className={s.warnbox} style={{ ...SCHRIFT.text, marginBlockEnd: SPACE.lg }}>
+          Die Flasche am Platz ist {o2VerfallText(verfallStatus, flasche.verfall)} — gegen eine volle
+          Reserveflasche aus dem Handlager tauschen. Beim Tausch trägt der Check den neuen Verfall ein.
+        </div>
+      ) : null}
 
       {status?.wechseln ? (
         <div className={s.warnbox} style={{ ...SCHRIFT.text, marginBlockEnd: SPACE.lg }}>
@@ -118,6 +131,7 @@ export function o2FlascheInhalt(db: DB, id: string): ReactNode {
         nennfuelldruckBar={flasche.nennfuelldruckBar}
         wechselAbProzent={flasche.wechselAbProzent}
         fachLabel={flasche.fachLabel}
+        verfall={flasche.verfall}
         faecher={ort?.typ === "fahrzeug" ? ort.faecher ?? [] : null}
         zusatz={(
           <FlascheAktivToggle

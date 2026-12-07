@@ -52,6 +52,8 @@ const ZEILEN: SauerstoffAnzeigeZeile[] = [
       prozent: 35, ampel: "rot", niedrig: true, wechseln: true,
       wechselAbProzent: 40, wechselAbBar: 80,
     },
+    // IDA-448: die Flasche am Platz ist abgelaufen.
+    verfall: "2026-03", verfallStatus: { ampel: "rot", abgelaufen: true, tage: -250 },
   },
   {
     id: "o2", name: "O2 Reserve", lagerortName: "Lager Beta", aktiv: true,
@@ -65,6 +67,7 @@ const ZEILEN: SauerstoffAnzeigeZeile[] = [
       prozent: 80, ampel: "gruen", niedrig: false, wechseln: false,
       wechselAbProzent: 25, wechselAbBar: 75,
     },
+    verfall: "2029-05", verfallStatus: { ampel: "gruen", abgelaufen: false, tage: 900 },
   },
   {
     id: "o3", name: "O2 ohne", lagerortName: "Handlager", aktiv: true,
@@ -74,6 +77,7 @@ const ZEILEN: SauerstoffAnzeigeZeile[] = [
     },
     groesseLiter: null, nennfuelldruckBar: 200, letzterDruck: null, wechselAbProzent: 25,
     letzteMessungText: null, herkunft: null, status: null,
+    verfall: null, verfallStatus: null,
   },
   {
     id: "o4", name: "O2 alt", lagerortName: "Altbestand", aktiv: false,
@@ -87,6 +91,7 @@ const ZEILEN: SauerstoffAnzeigeZeile[] = [
       prozent: 20, ampel: "rot", niedrig: true, wechseln: true,
       wechselAbProzent: 25, wechselAbBar: 50,
     },
+    verfall: null, verfallStatus: null,
   },
 ];
 
@@ -244,10 +249,20 @@ afterEach(async () => {
 });
 
 describe("SauerstoffListe", () => {
-  it("traegt exakt die sechs vereinbarten Spalten", async () => {
+  it("traegt exakt die sieben vereinbarten Spalten", async () => {
     await mount(<SauerstoffListe zeilen={ZEILEN} lagerorte={LAGERORTE} />);
     expect(queryAll("thead th").map((th) => th.textContent))
-      .toEqual(["Flasche", "Status", "Druck", "Füllstand", "Herkunft", "Größe"]);
+      .toEqual(["Flasche", "Status", "Druck", "Füllstand", "Verfall", "Herkunft", "Größe"]);
+  });
+
+  it("IDA-448: zeigt den Verfall der Flasche am Platz, abgelaufen rot, fehlend grau", async () => {
+    await mount(<SauerstoffListe zeilen={ZEILEN} lagerorte={LAGERORTE} />);
+    const abgelaufen = query("tr[data-row-key='o1']");
+    expect(abgelaufen.textContent).toContain("abgelaufen 03/26");
+    expect(query("tr[data-row-key='o2']").textContent).toContain("Verfall 05/29");
+    expect(query("tr[data-row-key='o3']").textContent).toContain("Verfall nicht erfasst");
+    await spaltenFilter("Verfall", "abgelaufen");
+    expect(zeilenIds()).toEqual(["o1"]);
   });
 
   it("zeigt Herkunft, Detail-Link und die druckbezogenen Werte", async () => {

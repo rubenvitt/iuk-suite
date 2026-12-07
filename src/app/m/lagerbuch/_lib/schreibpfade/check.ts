@@ -16,7 +16,9 @@ import {
 } from "../../_db/schema";
 import { CHECK_MESSUNG, ZUSTAND_DEFEKT, type Zustand } from "../konstanten";
 import { o2Status } from "../domain/o2";
-import { ortsartAus, punktFuerGeraet } from "../maengel/checkliste";
+import { istAbgelaufen } from "../domain/verfall";
+import { fmtVerfallLang } from "../format";
+import { ortsartAus, PUNKT_O2_ABGELAUFEN, punktFuerGeraet } from "../maengel/checkliste";
 import { legeMangelAn, offenerMangelZuGeraet, type NeuerMangel } from "../maengel/daten";
 import type { CheckBzRoh, CheckFlascheRoh, CheckGeraetRoh, CheckPlombeRoh } from "../checkErgebnis";
 import type { Quelle, Tx } from "./abbuchung";
@@ -202,25 +204,66 @@ export function bucheBzAntworten(
   return { ergebnis, fehlen, gemeldet };
 }
 
+/** Eine Flasche aus dem Check. `getauscht`/`verfall` seit IDA-448, beide optional (Entwürfe von vorher). */
+export type FlascheAntwort = {
+  flascheId: string;
+  druckBar: number;
+  /** Gegen eine volle Reserveflasche aus dem Handlager getauscht; der Druck ist der der neuen. */
+  getauscht?: boolean;
+  /** Vom Etikett („YYYY-MM“): beim Tausch der neuen Flasche, sonst nur, solange keins erfasst ist. */
+  verfall?: string | null;
+};
+
 /**
  * Sauerstoff: je Flasche eine Messung in `o2Messungen` (Kommentar
  * `<CHECK_MESSUNG> <referenz>`) und der Snapshot fürs Ergebnis-JSON.
+ *
+ * IDA-448 — DER VERFALL VOM ETIKETT. Eine Flasche ist ein fester Platz; ihr Datum gehört zu der
+ * Flasche, die gerade dort steht. Geschrieben wird es nur in zwei Fällen: beim TAUSCH (dann Pflicht,
+ * die neue Flasche hat ein neues Etikett) und solange KEINS erfasst ist. Ein mitgesendetes Datum zu
+ * einer Flasche, die schon eins hat und nicht getauscht wurde, wird verworfen — die Oberfläche fragt
+ * dann gar nicht, und ein alter Entwurf soll kein richtiges Datum überschreiben.
+ *
+ * Bleibt eine ABGELAUFENE Flasche an Bord, wird das ein MANGEL an der Einheit, wie ein fehlendes
+ * Gerät (IDA-377): unter Mängel und im Sofort-Push. Steht derselbe Satz dort schon offen, kommt kein
+ * zweiter dazu.
  */
 export function bucheFlaschenMessungen(
   tx: Tx,
-  a: { fahrzeugId: string; flaschen: { flascheId: string; druckBar: number }[]; quelle: Quelle; referenz: string },
-): { ergebnis: CheckFlascheRoh[]; auffaellig: number; nichtBewertbar: number } {
+  a: {
+    fahrzeug: Pick<typeof lagerorte.$inferSelect, "id">;
+    flaschen: FlascheAntwort[];
+    quelle: NeuerMangel["quelle"];
+    referenz: string;
+    checkId: string;
+    jetzt?: Date;
+  },
+): {
+  ergebnis: CheckFlascheRoh[]; auffaellig: number; nichtBewertbar: number;
+  /** IDA-448: abgelaufen an Bord geblieben (und gemeldet). */
+  abgelaufen: number;
+  /** IDA-448: getauscht. */
+  getauscht: number;
+} {
+  const jetzt = a.jetzt ?? new Date();
   let auffaellig = 0;
   let nichtBewertbar = 0;
+  let abgelaufen = 0;
+  let getauscht = 0;
   const flaschenHier = new Map(
-    tx.select().from(o2Flaschen).where(eq(o2Flaschen.lagerortId, a.fahrzeugId)).all()
+    tx.select().from(o2Flaschen).where(eq(o2Flaschen.lagerortId, a.fahrzeug.id)).all()
       .map((f) => [f.id, f]),
   );
+  const gesehen = new Set<string>();
   const ergebnis = a.flaschen.map((e): CheckFlascheRoh => {
     const f = flaschenHier.get(e.flascheId);
     if (!f) throw new Error("Flasche gehört nicht zu diesem Fahrzeug");   // WURF 3
+    // Derselbe Riegelfall wie bei den Positionen: doppelt gesendet hieße zwei Tausche einer Flasche.
+    if (gesehen.has(f.id)) throw new Error("Flasche wurde doppelt gesendet");
+    gesehen.add(f.id);
+    if (e.getauscht && !e.verfall) throw new Error("Getauschte Flasche ohne Verfall");
     tx.insert(o2Messungen).values({
-      id: newId(), flascheId: e.flascheId, ts: new Date(), druckBar: e.druckBar,
+      id: newId(), flascheId: e.flascheId, ts: jetzt, druckBar: e.druckBar,
       ...a.quelle, kommentar: `${CHECK_MESSUNG} ${a.referenz}`,
     }).run();
 
@@ -240,6 +283,35 @@ export function bucheFlaschenMessungen(
     // eingestellte Vorgabe zaehlt: zwei Zahlen fuer dieselbe Frage.
     else if (o2Status(e.druckBar, f.nennfuelldruckBar, f.wechselAbProzent).niedrig) {
       auffaellig++;
+    }
+
+    // IDA-448: Tausch oder Ersterfassung schreiben das Datum, sonst bleibt es.
+    const neuesDatum = e.getauscht ? e.verfall! : f.verfall === null && e.verfall ? e.verfall : null;
+    if (neuesDatum !== null && neuesDatum !== f.verfall) {
+      tx.update(o2Flaschen).set({ verfall: neuesDatum }).where(eq(o2Flaschen.id, f.id)).run();
+    }
+    if (e.getauscht) getauscht++;
+    const verfall = neuesDatum ?? f.verfall;
+    const istAb = verfall !== null && istAbgelaufen(verfall, jetzt);
+    if (istAb) {
+      abgelaufen++;
+      const beschreibung = `${f.name}: Verfall ${fmtVerfallLang(verfall)}, nicht getauscht`;
+      const offen = tx.select({ id: maengel.id }).from(maengel)
+        .where(and(eq(maengel.lagerortId, a.fahrzeug.id), eq(maengel.beschreibung, beschreibung),
+          isNull(maengel.erledigtAt)))
+        .get();
+      if (!offen) {
+        legeMangelAn(tx, {
+          lagerortId: a.fahrzeug.id,
+          punkte: [PUNKT_O2_ABGELAUFEN],
+          beschreibung,
+          melderName: null,
+          quelle: a.quelle,
+          fotos: 0,
+          jetzt,
+          checkId: a.checkId,
+        });
+      }
     }
 
     // Nennfuelldruck als Snapshot mitschreiben, damit der Fuellstand spaeter
@@ -262,9 +334,12 @@ export function bucheFlaschenMessungen(
       flascheId: e.flascheId,
       druckBar: e.druckBar,
       nennfuelldruckBar: f.nennfuelldruckBar > 0 ? f.nennfuelldruckBar : null,
+      ...(verfall !== null ? { verfall } : {}),
+      ...(e.getauscht ? { getauscht: true as const } : {}),
+      ...(istAb ? { abgelaufen: true as const } : {}),
     };
   });
-  return { ergebnis, auffaellig, nichtBewertbar };
+  return { ergebnis, auffaellig, nichtBewertbar, abgelaufen, getauscht };
 }
 
 /**

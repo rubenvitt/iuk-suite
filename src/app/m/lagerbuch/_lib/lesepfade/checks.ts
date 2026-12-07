@@ -248,6 +248,14 @@ export type CheckFlascheDetail = {
   prozent: number | null;
   ampel: Ampel | null;
   niedrig: boolean;
+  /**
+   * IDA-448: der Verfall der Flasche nach dem Check, ob sie getauscht wurde, und ob sie abgelaufen
+   * an Bord blieb — der SNAPSHOT aus dem Check, nicht gegen heute gerechnet. Ältere Checks: `null`
+   * bzw. `false`.
+   */
+  verfall: string | null;
+  getauscht: boolean;
+  abgelaufen: boolean;
 };
 export type CheckVerfallDetail = {
   artikelId: string; artikelName: string; verfall: string;
@@ -434,6 +442,9 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
     const f = flStamm.get(x.flascheId);
     const druckBar = x.druckBar ?? null;
     const nenn = x.nennfuelldruckBar ?? f?.nennfuelldruckBar ?? null;
+    const etikett = {
+      verfall: x.verfall ?? null, getauscht: x.getauscht === true, abgelaufen: x.abgelaufen === true,
+    };
     // ⚠️ BEIDE Seiten muessen bekannt sein. Ein fehlender DRUCK ist genauso
     // unbewertbar wie ein fehlender NENNdruck — `?? 0` machte daraus still
     // „0 bar → 0 % → rot → niedrig" und behauptete auf einem Nachweis eine leere
@@ -443,7 +454,7 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
       nichtBewertbar += 1;
       return {
         flascheId: x.flascheId, name: f?.name ?? "(gelöschte Flasche)", druckBar,
-        nennfuelldruckBar: nenn, prozent: null, ampel: null, niedrig: false,
+        nennfuelldruckBar: nenn, prozent: null, ampel: null, niedrig: false, ...etikett,
       };
     }
     // ⚠️ DER GRENZWERT KOMMT AUS DEM HEUTIGEN STAMM, nicht aus dem Check. Er ist
@@ -454,7 +465,7 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
     if (s.niedrig) flaschenAuffaellig += 1;
     return {
       flascheId: x.flascheId, name: f?.name ?? "(gelöschte Flasche)", druckBar,
-      nennfuelldruckBar: nenn, prozent: s.prozent, ampel: s.ampel, niedrig: s.niedrig,
+      nennfuelldruckBar: nenn, prozent: s.prozent, ampel: s.ampel, niedrig: s.niedrig, ...etikett,
     };
   });
 
