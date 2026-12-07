@@ -60,6 +60,10 @@
   .vier { --spalten: 4; --handy-breite: 37mm; column-gap: 4mm; }
   .vier .schritt h2 { font-size: 11.5pt; }
   .vier .schritt p { margin-left: 0; font-size: 8.6pt; }
+  /* Der Fahrzeugcheck hat seit IDA-449 neun Schritte: fünf und vier in zwei Reihen. */
+  .fuenf { --spalten: 5; --handy-breite: 32mm; column-gap: 3.5mm; }
+  .fuenf .schritt h2 { font-size: 10.5pt; }
+  .fuenf .schritt p { margin-left: 0; font-size: 8.2pt; }
 </style>
 </head>
 <body>
@@ -164,7 +168,7 @@
     <p class="einleitung">Du zählst, was im Fahrzeug ist, und siehst sofort, was fehlt und was bald abläuft.</p>
     <div class="notfall"><b>QR-Code geht nicht?</b> Dann im Browser <b>lagerbuch.iuk-ue.de</b> aufrufen und den Code von der Karte eintippen.</div>
   </div>
-  <div class="schritte vier">
+  <div class="schritte fuenf">
     <div class="schritt">
       <div class="handy"><div class="schirm">
         <div class="sucher"><div class="qr gross" data-qr></div></div>
@@ -201,11 +205,16 @@
     <div class="schritt">
       <div class="handy"><img data-bild="c7-sauerstoff" alt=""></div>
       <h2><span class="nr">7</span>SAUERSTOFF</h2>
-      <p>Manometer ablesen und den Druck eintragen. Zum Schluss <b>Abschließen</b>.</p>
+      <p>Manometer ablesen und den Druck eintragen. Dann <b>Weiter</b>.</p>
     </div>
     <div class="schritt">
-      <div class="handy"><img data-bild="c8-zusammenfassung" alt=""></div>
-      <h2><span class="nr">8</span>ZUSAMMENFASSUNG</h2>
+      <div class="handy"><img data-bild="c8-fahrzeug" alt=""></div>
+      <h2><span class="nr">8</span>FAHRZEUG</h2>
+      <p>Wasser, Öl, Licht, Elektrik, Erste Hilfe, Reifen: je Punkt <b>in Ordnung</b> oder <b>Mangel</b>; hast du etwas aufgefüllt, tippst du das an. Dazu Tankanzeige und Kilometerstand. Zum Schluss <b>Abschließen</b>.</p>
+    </div>
+    <div class="schritt">
+      <div class="handy"><img data-bild="c9-zusammenfassung" alt=""></div>
+      <h2><span class="nr">9</span>ZUSAMMENFASSUNG</h2>
       <p>Hier steht, was du aufgefüllt und in die Box gelegt hast. Was bald abläuft, bitte tauschen oder der Verwaltung melden.</p>
     </div>
   </div>

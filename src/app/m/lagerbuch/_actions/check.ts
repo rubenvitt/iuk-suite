@@ -35,6 +35,12 @@ import { ENTNAHMEBOX_PRAEFIX } from "../_lib/vorgang";
 import { RIEGEL_TEXTE, type HelferErgebnis } from "../_lib/actionTypen";
 import { plombeDecktAb, plombenNummerNorm } from "../_lib/plombe";
 import type { CheckPlombeRoh } from "../_lib/checkErgebnis";
+import { kilometerAusCheck } from "@/app/m/fahrzeuge/_lib/bereitstellung";
+import {
+  ANTWORTEN, KM_MAX, STUFEN, fahrzeugEingabeFehler, nachgefuelltText, type FahrzeugRoh, type KmAkte,
+} from "../_lib/domain/fahrzeugpruefung";
+import { fahrzeugpruefungFuer } from "../_lib/lesepfade/fahrzeugpruefung";
+import { bucheFahrzeugpruefung } from "../_lib/schreibpfade/fahrzeugpruefung";
 
 /**
  * DER FAHRZEUG-CHECK-ABSCHLUSS — §5.8, §7.9.4. EINE Transaktion.
@@ -147,7 +153,36 @@ const CheckSchema = z.object({
         .nullable().transform((v) => v || null),
     }),
   ])).default([]),
+  /*
+   * IDA-449: der Schritt „Fahrzeug" (WOLKE). OPTIONAL: ein Entwurf von vorher (IDA-358, er liegt auf
+   * dem Gerät) kennt ihn nicht und soll trotzdem ankommen; eine Tasche hat ihn nie. Wird er gesendet,
+   * dann ganz (`fahrzeugEingabeFehler`).
+   */
+  fahrzeugPruefung: z.object({
+    punkte: z.array(z.object({
+      punkt: z.string().min(1),
+      antwort: z.enum(ANTWORTEN).optional(),
+      stufe: z.enum(STUFEN).optional(),
+      bemerkung: z.string().trim().max(500).optional(),
+    })),
+    km: z.coerce.number().int().min(0).max(KM_MAX).nullable().optional(),
+  }).optional(),
 });
+
+/**
+ * IDA-449 — die Rückmeldung zum Schritt „Fahrzeug". Fehlt, wenn er nicht gesendet wurde (Tasche,
+ * Entwurf von vorher).
+ */
+export type FahrzeugAbschluss = {
+  /** Punkte mit der Antwort „Mangel" — jeder steht danach unter „Mängel". */
+  maengel: number;
+  /** „Öl nachgefüllt", „getankt" … */
+  nachgefuellt: string[];
+  /** Tank halb voll: gelb, kein Mangel. */
+  tankGelb: boolean;
+  km: number | null;
+  kmAkte: KmAkte | null;
+};
 
 export type CheckAbschlussWert = {
   checkId: string;
@@ -172,6 +207,8 @@ export type CheckAbschlussWert = {
    * vor IDA-377 hat das Feld nicht und meldet 0 — er hat auch nichts gemeldet.
    */
   geraeteGemeldet: number;
+  /** IDA-449: nur, wenn der Schritt „Fahrzeug" gesendet wurde. */
+  fahrzeug?: FahrzeugAbschluss;
 };
 
 export async function checkAbschluss(
@@ -353,6 +390,39 @@ export async function checkAbschluss(
         };
       }
     }
+
+    /*
+     * IDA-449 — DER SCHRITT „FAHRZEUG". Geprüft vor allem anderen, was schreibt: eine Tasche hat ihn
+     * nicht, und ein halber Schritt ist kein Nachweis. Beides erzeugt die Oberfläche nie.
+     */
+    const pruefung = v.fahrzeugPruefung ? fahrzeugpruefungFuer(fz) : null;
+    if (v.fahrzeugPruefung && (!pruefung || fahrzeugEingabeFehler(pruefung.art, v.fahrzeugPruefung))) {
+      return {
+        ok: false,
+        grund: "eingabe",
+        text: "Der Schritt „Fahrzeug“ ist unvollständig. Bitte die Seite neu laden und erneut abschließen.",
+      };
+    }
+    /*
+     * DER KILOMETERSTAND IN DIE FAHRZEUGAKTE — VOR DER TRANSAKTION, weil die Akte in einer anderen
+     * Datenbank liegt und diese Transaktion sie nicht mitnimmt. Der Stand stimmt auch dann, wenn der
+     * Check danach scheitert; ein erneuter Versuch schreibt dieselbe Zahl noch einmal (kein Rückwärts).
+     * Wirft die Fahrzeugverwaltung, verliert der Check nichts: `kmAkte: "fehler"` steht im Ergebnis.
+     */
+    let kmAkte: KmAkte | null = null;
+    const km = pruefung?.art === "fahrzeug" ? v.fahrzeugPruefung?.km ?? null : null;
+    if (pruefung && km !== null) {
+      if (!pruefung.stammId) kmAkte = "ohneVerknuepfung";
+      else {
+        try {
+          const r = kilometerAusCheck(pruefung.stammId, km);
+          kmAkte = r === "uebernommen" ? "uebernommen" : r === "niedriger" ? "niedriger" : "ohneVerknuepfung";
+        } catch {
+          kmAkte = "fehler";
+        }
+      }
+    }
+    let fahrzeug: FahrzeugAbschluss | undefined;
 
     const quelle = journalQuelle(riegel.zugang);
     const checkId = v.sendungId ?? newId();
@@ -540,6 +610,22 @@ export async function checkAbschluss(
       geraeteAuffaellig = geraeteGebucht.auffaellig + bzGebucht.fehlen;
       geraeteGemeldet = geraeteGebucht.gemeldet + bzGebucht.gemeldet;
 
+      // IDA-449: nach den Geräten — ein Erste-Hilfe-Kasten als Gerät läuft dort mit.
+      let fahrzeugErgebnis: FahrzeugRoh | undefined;
+      if (pruefung && v.fahrzeugPruefung) {
+        const f = bucheFahrzeugpruefung(tx, {
+          fahrzeug: fz, art: pruefung.art, eingabe: v.fahrzeugPruefung, quelle, checkId,
+        });
+        fahrzeugErgebnis = { ...f.ergebnis, ...(kmAkte ? { kmAkte } : {}) };
+        fahrzeug = {
+          maengel: f.maengel,
+          nachgefuellt: f.ergebnis.punkte.filter((p) => p.antwort === "nachgefuellt").map(nachgefuelltText),
+          tankGelb: f.tankGelb,
+          km: f.ergebnis.km ?? null,
+          kmAkte,
+        };
+      }
+
       const flaschenGebucht = bucheFlaschenMessungen(tx, {
         fahrzeugId: v.fahrzeugId, flaschen: v.flaschen, quelle, referenz,
       });
@@ -616,11 +702,13 @@ export async function checkAbschluss(
           art: v.art,
           plomben: plombenErgebnis,
           ...(bzGebucht.ergebnis.length > 0 ? { bzGeraete: bzGebucht.ergebnis } : {}),
+          ...(fahrzeugErgebnis ? { fahrzeug: fahrzeugErgebnis } : {}),
           // IDA-358: die Rückmeldung an das Gerät, für eine Wiederholung derselben Sendung.
           abschluss: {
             nachgefuellt, nachfuellBestaetigt, inBox, offen,
             geraeteAuffaellig, flaschenAuffaellig, flaschenNichtBewertbar, verfallAuffaellig,
             plombenOffen, plombenGesetzt, geraeteGemeldet,
+            ...(fahrzeug ? { fahrzeug } : {}),
           },
         },
       });
@@ -647,7 +735,7 @@ export async function checkAbschluss(
     revalidatePath("/m/lagerbuch/verwaltung/checks");
     revalidatePath("/m/lagerbuch/verwaltung/sauerstoff");
     // IDA-377: ein gemeldetes Gerät steht danach unter „Mängel" und an seiner Seite.
-    if (geraeteGemeldet > 0) {
+    if (geraeteGemeldet > 0 || (fahrzeug?.maengel ?? 0) > 0) {
       revalidatePath("/m/lagerbuch/verwaltung/maengel");
       revalidatePath("/m/lagerbuch/verwaltung/geraete", "layout");
     }
@@ -658,6 +746,7 @@ export async function checkAbschluss(
         checkId, nachgefuellt, nachfuellBestaetigt, inBox, offen,
         geraeteAuffaellig, flaschenAuffaellig, flaschenNichtBewertbar, verfallAuffaellig,
         plombenOffen, plombenGesetzt, geraeteGemeldet,
+        ...(fahrzeug ? { fahrzeug } : {}),
       },
     };
   });
@@ -682,8 +771,24 @@ function frueherAbschluss(checkId: string, ergebnis: string | null): CheckAbschl
       plombenOffen: zahl("plombenOffen"),
       plombenGesetzt: zahl("plombenGesetzt"),
       geraeteGemeldet: zahl("geraeteGemeldet"),
+      ...(fahrzeugAusAbschluss(a.fahrzeug) ?? {}),
     };
   } catch {
     return null;
   }
+}
+
+/** IDA-449: der Schritt „Fahrzeug" aus einem gespeicherten Abschluss — tolerant, fehlt er, fehlt er. */
+function fahrzeugAusAbschluss(roh: unknown): { fahrzeug: FahrzeugAbschluss } | null {
+  if (!roh || typeof roh !== "object") return null;
+  const f = roh as Partial<FahrzeugAbschluss>;
+  return {
+    fahrzeug: {
+      maengel: typeof f.maengel === "number" ? f.maengel : 0,
+      nachgefuellt: Array.isArray(f.nachgefuellt) ? f.nachgefuellt.filter((x) => typeof x === "string") : [],
+      tankGelb: f.tankGelb === true,
+      km: typeof f.km === "number" ? f.km : null,
+      kmAkte: typeof f.kmAkte === "string" ? f.kmAkte : null,
+    },
+  };
 }
