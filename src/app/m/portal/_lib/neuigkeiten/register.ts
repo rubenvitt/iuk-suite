@@ -183,6 +183,7 @@ import lagerbuchPlombenUmbenennenLoeschen from "@/app/m/portal/_lib/neuigkeiten/
 import lagerbuchRueckfrageHoheZahl from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-rueckfrage-hohe-zahl";
 import lagerbuchZaehlenUndAuffuellen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-06-zaehlen-und-auffuellen";
 import lagerbuchUeberbestandErinnern from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-ueberbestand-erinnern";
+import lagerbuchCheckAufDemTablet from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-check-auf-dem-tablet";
 import lagerbuchFahrzeugImCheck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-fahrzeug-im-check";
 import lagerbuchFaecherMitLage from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-06-faecher-mit-lage";
 import lagerbuchZaehlstandEineLeiste from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-03-zaehlstand-eine-leiste";
@@ -377,6 +378,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchRueckfrageHoheZahl,
   lagerbuchZaehlenUndAuffuellen,
   lagerbuchUeberbestandErinnern,
+  lagerbuchCheckAufDemTablet,
   lagerbuchFahrzeugImCheck,
   lagerbuchFaecherMitLage,
   lagerbuchZaehlstandEineLeiste,
