@@ -221,6 +221,9 @@ describe("getDetail", () => {
       aktiv: true,
       bestand: 12,
       kategorie: null,
+      // IDA-445: ohne Packung.
+      packungEinheit: null,
+      packungMenge: null,
     });
     const nurHandlager = (menge: number) =>
       [{

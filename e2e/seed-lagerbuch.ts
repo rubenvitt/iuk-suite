@@ -134,11 +134,13 @@ function verfallFixtures(): void {
 function artikelMitBestand(
   artikelId: string, name: string, fach: string,
   chargeId: string, chargenNr: string, menge: number,
+  packung: { einheit: string; menge: number } | null = null,
 ): void {
   const db = getDb();
   db.insert(artikel).values({
     id: artikelId, name, einheit: "Stk.", fach,
     mindestbestand: 0, aktiv: true, createdAt: JETZT,
+    packungEinheit: packung?.einheit ?? null, packungMenge: packung?.menge ?? null,
   }).onConflictDoNothing().run();
 
   db.insert(chargen).values({
@@ -180,9 +182,11 @@ function checkFixtures(): void {
   // draengt (§8.4, 8-I Punkt 2). Ohne diese Verlaengerung ist die Zusicherung
   // ein No-op — der laengste Seed-Name hatte nur 20 Zeichen. Rein kosmetisch
   // (steril/Groesse angehaengt), keine Bedeutung fuer den Check-Flow selbst.
+  // IDA-445: mit Packung, damit „+1 Pkg." im Zählschritt im Browser gemessen wird
+  // (`lagerbuch-mobil.spec.ts`). Der Knopf zählt nur, wenn man ihn drückt.
   artikelMitBestand(
     "e2e-check-artikel", "E2E Check Kompressen steril 10x10cm", "A2",
-    "e2e-check-charge", "E2E-CHK", 20);
+    "e2e-check-charge", "E2E-CHK", 20, { einheit: "Pkg.", menge: 10 });
 
   db.insert(sollPositionen).values({
     id: "e2e-soll", fahrzeugId: "e2e-fahrzeug", fachLabel: "E2E Fach", sort: 0,

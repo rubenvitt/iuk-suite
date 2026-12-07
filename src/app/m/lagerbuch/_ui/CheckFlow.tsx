@@ -36,6 +36,7 @@ import { useEntwurfMeldung } from "@/core/entwurf/useEntwurfMeldung";
 import { useOffenerVorgang } from "./offenerVorgang";
 import { useUeberbestand } from "./useUeberbestand";
 import { fachSatz, merkeNachCheck } from "../_lib/ueberbestand";
+import { packungText } from "../_lib/packung";
 import s from "./helfer.module.css";
 
 /**
@@ -75,6 +76,8 @@ export type CheckPos = {
   sollMax: number | null;
   fahrzeugBestand: number;
   handlagerBestand: number;
+  /** IDA-445: „Dose" zu 50 — im Zählschritt steht dann „+1 Dose" neben dem Zähler. */
+  packung?: { einheit: string; menge: number };
 };
 /** IDA-411: `selbsttest` = der Check fragt „Selbsttest bestanden?" (C3, AED). */
 export type CheckGeraet = {
@@ -538,6 +541,8 @@ export function CheckFlow({
       fach?: typeof fachStand; aufgedeckt?: typeof aufgedeckt;
       /** IDA-443: fehlt in jedem Entwurf von vorher. */
       hoch?: typeof hochBestaetigt;
+      /** IDA-445: die Zähleinheit je Position beim Ablegen; fehlt in jedem Entwurf von vorher. */
+      einheiten?: Record<string, string>;
     },
     Parameters<typeof checkAbschluss>[0] & object,
     Awaited<ReturnType<typeof checkAbschluss>>
@@ -546,12 +551,27 @@ export function CheckFlow({
     stand: {
       phase, ist, nachfuell, box, geraete: geraeteState, druck, verfall: verfallState,
       plombenWert, plombeFehlt, bz: bzDa, fach: fachStand, aufgedeckt, hoch: hochBestaetigt,
+      einheiten: Object.fromEntries(soll.map((p) => [p.id, p.einheit])),
     },
     wiederherstellen: (w) => {
-      setPhase(w.phase === "geraete" || w.phase === "sauerstoff" ? w.phase : "zaehlen"); setIst(w.ist); setNachfuell(w.nachfuell); setBox(w.box);
+      /*
+       * IDA-445 — EINE ZÄHLUNG IN DER ALTEN EINHEIT FÄLLT WEG. Hat die Verwaltung einen Artikel
+       * zwischendurch von Packung auf Stück umgestellt, hieße die gemerkte „2" jetzt 2 Stück statt
+       * 2 Dosen, und der Abschluss buchte 98 Stück als fehlend. Solche Positionen sind wieder
+       * „nicht gezählt"; ein Entwurf von vorher trägt keine Einheiten und bleibt, wie er ist.
+       */
+      const alt = new Set(soll.filter((p) => w.einheiten?.[p.id] !== undefined && w.einheiten[p.id] !== p.einheit)
+        .map((p) => p.id));
+      const ohne = <T,>(z: Record<string, T>): Record<string, T> => (alt.size === 0 ? z
+        : Object.fromEntries(Object.entries(z).filter(([id]) => !alt.has(id))));
+      setPhase(w.phase === "geraete" || w.phase === "sauerstoff" ? w.phase : "zaehlen");
+      setIst(ohne(w.ist)); setNachfuell(ohne(w.nachfuell)); setBox(ohne(w.box));
       setGeraeteState(w.geraete); setDruck(w.druck); setVerfallState(verfallJeFach(w.verfall));
       setPlombenWert(w.plombenWert); setPlombeFehlt(w.plombeFehlt); setBzDa(w.bz ?? {});
-      setFachStand(w.fach ?? {}); setAufgedeckt(w.aufgedeckt ?? {}); setHochBestaetigt(w.hoch ?? {});
+      // Ein Fach mit einer verworfenen Zählung ist wieder offen — sonst stünde es als fertig da.
+      const offeneFaecher = new Set(soll.filter((p) => alt.has(p.id)).map((p) => p.fachLabel));
+      setFachStand(Object.fromEntries(Object.entries(w.fach ?? {}).filter(([f]) => !offeneFaecher.has(f))));
+      setAufgedeckt(ohne(w.aufgedeckt ?? {})); setHochBestaetigt(ohne(w.hoch ?? {}));
     },
     /*
      * IDA-444: erst NACH der Bestätigung des Servers merkt sich das Gerät, was zu viel an Bord
@@ -1685,6 +1705,37 @@ export function CheckFlow({
                     const mehrfach = (zeilenJeArtikel.get(p.artikelId) ?? 0) > 1;
                     const benannt = mehrfach ? `${p.artikelName} (${p.fachLabel})` : p.artikelName;
                     const aufgeklappt = verfallAuf[p.id] === true;
+                    const zaehler = (
+                      <Stepper
+                        wert={wert}
+                        leer={offen}
+                        min={0}
+                        max={9999}
+                        beschriftung={p.artikelName}
+                        einheit={p.einheit || undefined}
+                        setWert={(v) => setIst((z) => ({ ...z, [p.id]: v }))}
+                        beiEnter={() => nachZeile(p.id)}
+                        ref={(el) => {
+                          if (el) zaehlFelder.current.set(p.id, el);
+                          else zaehlFelder.current.delete(p.id);
+                        }}
+                      />
+                    );
+                    const packung = p.packung;
+                    const packungPlus = packung && (
+                      // IDA-445: legt eine ganze Packung auf den Zähler, gedeckelt wie der Stepper.
+                      <button
+                        type="button"
+                        className={`${s.knopf} ${s.knopfGeist} ${s.packungKnopf}`}
+                        data-rolle="packung-plus"
+                        aria-label={`${benannt}: eine ${packung.einheit} dazu, ${packung.menge} ${p.einheit}`}
+                        onClick={() => {
+                          setIst((z) => ({ ...z, [p.id]: Math.min(9999, (z[p.id] ?? 0) + packung.menge) }));
+                        }}
+                      >
+                        +1 {packung.einheit}
+                      </button>
+                    );
                     return (
                       <div
                         className={`${s.zeile} ${s.zaehlZeile}`}
@@ -1729,6 +1780,12 @@ export function CheckFlow({
                                 Band darunter und der Text hat die volle Breite;
                                 der kurze Text bleibt trotzdem der richtige. */}
                             {offen && <HelferChip ton="grau">nicht gezählt</HelferChip>}
+                            {/* IDA-445: sagt, was „+1 Dose" auf den Zähler legt. Kein Soll. */}
+                            {p.packung && (
+                              <span data-rolle="packung-angabe">
+                                {packungText(p.packung, p.einheit)}
+                              </span>
+                            )}
                             {/* Der Chip steht in JEDER Zeile desselben Artikels —
                                 deshalb faellt die Hinweiszeile bei Wiederholzeilen
                                 ersatzlos weg (§7.7.2 Punkt 3). Getragen wird er
@@ -1800,20 +1857,24 @@ export function CheckFlow({
                               „0") oder `−`/`+` macht die Zeile zur Zaehlung, ein
                               ohne Ziffer verlassenes Feld bleibt ungezaehlt
                               (`Stepper.tsx`, Prop `leer`). */}
-                          <Stepper
-                            wert={wert}
-                            leer={offen}
-                            min={0}
-                            max={9999}
-                            beschriftung={p.artikelName}
-                            einheit={p.einheit || undefined}
-                            setWert={(v) => setIst((z) => ({ ...z, [p.id]: v }))}
-                            beiEnter={() => nachZeile(p.id)}
-                            ref={(el) => {
-                              if (el) zaehlFelder.current.set(p.id, el);
-                              else zaehlFelder.current.delete(p.id);
-                            }}
-                          />
+                          {/*
+                            IDA-445 — „+1 DOSE" NEBEN DEM ZÄHLER (Fragebogen 05.12.2026). Volle
+                            Packungen zählt man als Packung, angebrochene in Stück; der Knopf legt
+                            eine Packung in Stück auf den Zähler. Er macht die Zeile zur Zählung wie
+                            `+` am Stepper, auch aus „nicht gezählt" heraus.
+                          */}
+                          {/*
+                            IDA-445 — mit Packung stehen „+1" und Stepper als Gruppe. Am Telefon passt
+                            die Gruppe nicht neben den Verfallsknopf und bricht als eigene Zeile
+                            rechtsbündig um (gemessen bei 390px: sonst blieben dem Knopf 66 von 131px).
+                            Ohne Packung bleibt der Stepper direktes Kind des Bands (`.pruefKreisOk ~`).
+                          */}
+                          {p.packung ? (
+                            <div className={s.zaehlGruppe}>
+                              {packungPlus}
+                              {zaehler}
+                            </div>
+                          ) : zaehler}
                         </div>
                         {/*
                           IDA-443 — DIE RÜCKFRAGE BEI GROB FALSCHER ZAHL, sofort beim Tippen und

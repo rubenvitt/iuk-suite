@@ -366,6 +366,8 @@ export default async function CheckSeite({
     id: p.id, fachLabel: p.fachLabel, artikelId: p.artikelId, artikelName: p.artikelName,
     einheit: p.einheit, handlagerFach: p.handlagerFach, soll: p.soll, sollMax: p.sollMax,
     fahrzeugBestand: p.fahrzeugBestand, handlagerBestand: p.handlagerBestand,
+    // IDA-445: nur wo es eine gibt — die meisten Artikel haben keine Packung.
+    ...(p.packung ? { packung: p.packung } : {}),
   }));
   // IDA-223: nur fuer die Stichprobe hier auf dem Server — der Flow bekommt
   // davon nur den Grund an der gezogenen Position.

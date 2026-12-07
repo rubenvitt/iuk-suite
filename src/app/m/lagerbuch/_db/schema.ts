@@ -223,6 +223,13 @@ export const artikel = sqliteTable("artikel", {
   // Kategorienfilter ausblendbar. Nicht mit `fach` verwechseln: das ist der
   // Lagerplatz im Handlager.
   kategorie: text("kategorie"),
+  /**
+   * IDA-445 — DIE PACKUNG, in der der Artikel kommt: „Dose" zu `packungMenge` × `einheit`. Beide
+   * `null` oder beide gesetzt, `packungMenge` ≥ 2 (`_lib/packung.ts`). Gebucht und gezählt wird
+   * weiter in `einheit`; die Packung ist nur die Rechenhilfe „+1 Dose" beim Zählen.
+   */
+  packungEinheit: text("packung_einheit"),
+  packungMenge: integer("packung_menge"),
 });
 
 export const chargen = sqliteTable(
