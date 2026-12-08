@@ -44,7 +44,7 @@ export const anzeige = sqliteTable("lagemonitor_anzeige", {
   verkehrFluss: integer("verkehr_fluss", { mode: "boolean" }).notNull().default(false),
   /** Baustellen und Sperrungen von TomTom; braucht den Schlüssel. */
   verkehrBaustellen: integer("verkehr_baustellen", { mode: "boolean" }).notNull().default(false),
-  /** Feste Blitzer aus OpenStreetMap; zeigt nur der Online-Monitor, nie der im FüKw. */
+  /** Früher feste Blitzer aus OpenStreetMap; seit IDA-464 ungenutzt, die Spalte bleibt stehen. */
   verkehrBlitzer: integer("verkehr_blitzer", { mode: "boolean" }).notNull().default(false),
   aktualisiertAm: integer("aktualisiert_am", { mode: "timestamp" }).notNull(),
   aktualisiertVon: text("aktualisiert_von").notNull(),

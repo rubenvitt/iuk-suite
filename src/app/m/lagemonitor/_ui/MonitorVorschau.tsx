@@ -146,14 +146,6 @@ export function MonitorVorschau({
                 <circle className={s.sperrung} cx="330" cy="65" r="4" />
               </g>
             ) : null}
-            {v.karte.blitzer ? (
-              <g data-testid="vorschau-blitzer">
-                <circle className={s.blitzer} cx="95" cy="125" r="5" />
-                <text className={s.blitzerTempo} x="95" y="140">50</text>
-                <circle className={s.blitzer} cx="300" cy="81" r="5" />
-                <text className={s.blitzerTempo} x="300" y="96">70</text>
-              </g>
-            ) : null}
             {v.karte.radar ? (
               szenario === "unwetter" ? (
                 <g data-rolle="vorschau-radar">

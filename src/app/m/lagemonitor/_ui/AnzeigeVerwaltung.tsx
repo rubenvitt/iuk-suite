@@ -83,7 +83,6 @@ const MODUL_TEXT: { feld: keyof Omit<Module, "suchlage">; titel: string }[] = [
 const VERKEHR_TEXT: { feld: keyof Verkehr; titel: string }[] = [
   { feld: "fluss", titel: "Verkehrsfluss" },
   { feld: "baustellen", titel: "Baustellen und Sperrungen" },
-  { feld: "blitzer", titel: "Feste Blitzer" },
 ];
 
 const TEIL_TEXT: { feld: keyof SuchlageTeile; titel: string }[] = [

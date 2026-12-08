@@ -92,7 +92,6 @@ export interface Vorschau {
     drohne: boolean;
     verkehr: boolean;
     baustellen: boolean;
-    blitzer: boolean;
   };
   wetter: boolean;
   seitenspalte: boolean;
@@ -157,9 +156,6 @@ export function vorschau(e: VorschauEingabe, szenario: Szenario, meldungen: Vors
   if ((e.verkehr.fluss || e.verkehr.baustellen) && !e.tomtom) {
     sichtbar.push("Kein Verkehr von TomTom: ohne Schlüssel holt der Monitor weder Verkehrsfluss noch Baustellen.");
   }
-  if (e.verkehr.blitzer) {
-    sichtbar.push("Feste Blitzer aus OpenStreetMap als Ring auf der Karte, nur am Online-Monitor. Der Bildschirm im FüKw zeigt sie nie.");
-  }
   if (seitenspalte) {
     const teile = [m.wetter && `Wetter in ${e.standortName || "Standort"}`, liste.length > 0 && `${anzahl(liste.length, "Warnung", "Warnungen")} unter der Schwelle`].filter(Boolean);
     sichtbar.push(`Rechte Spalte: ${teile.join(" und ")}.`);
@@ -193,7 +189,6 @@ export function vorschau(e: VorschauEingabe, szenario: Szenario, meldungen: Vors
     !e.mitmachen.an && "QR-Code fürs Ehrenamt",
     !e.verkehr.fluss && "Verkehrsfluss",
     !e.verkehr.baustellen && "Baustellen",
-    !e.verkehr.blitzer && "Blitzer",
   ].filter((t): t is string => typeof t === "string");
 
   return {
@@ -208,7 +203,6 @@ export function vorschau(e: VorschauEingabe, szenario: Szenario, meldungen: Vors
       drohne: einsatz,
       verkehr,
       baustellen,
-      blitzer: e.verkehr.blitzer,
     },
     wetter: m.wetter,
     seitenspalte,
