@@ -42,7 +42,6 @@ const zaehlen = () => mount(
     fahrzeug={FZ}
     soll={[POS("sp-a", "a", "Fach 1"), POS("sp-b", "b", "Fach 1"), POS("sp-c", "c", "Heck")]}
     stichprobe={null}
-    versiegelt={{}}
     plomben={[]}
     geraete={[]}
     flaschen={[]}
@@ -89,6 +88,8 @@ describe("IDA-446 — die Fachleiste im Zählschritt", () => {
 
   it("zieht den Stand nach — gezählt, auffüllen, fertig", async () => {
     await zaehlen();
+    // Soll 2: zweimal „+", damit nichts fehlt.
+    await clickElement(query<HTMLElement>("button[aria-label='Artikel c erhöhen']"));
     await clickElement(query<HTMLElement>("button[aria-label='Artikel c erhöhen']"));
     expect(leisteTexte()[0]).toBe("HeckHeck, 1. Fach1 von 1");
     await click("[data-rolle='fach-gezaehlt']");
@@ -113,7 +114,8 @@ describe("IDA-446 — die Fachleiste im Zählschritt", () => {
     expect(kasten.parentElement!.contains(query("[data-rolle='zaehlliste']"))).toBe(true);
   });
 
-  it("ist alles erledigt, steht die Leiste mit „fertig\" da und der Stand ist weg", async () => {
+  // IDA-458: ein fertiges Fach, in dem noch etwas fehlt, sagt es auch in der Leiste.
+  it("ist alles erledigt, steht die Leiste mit dem Rest da und der Stand ist weg", async () => {
     await zaehlen();
     for (let runde = 0; exists("[data-rolle='zaehl-stand']"); runde++) {
       if (runde > 10) throw new Error("ein Fach wird nicht fertig");
@@ -123,7 +125,10 @@ describe("IDA-446 — die Fachleiste im Zählschritt", () => {
       await click("[data-rolle='fach-gezaehlt']");
       await click("[data-rolle='fach-fertig']");
     }
-    expect(leiste().map((b) => b.getAttribute("data-stand"))).toEqual(["fertig", "fertig"]);
+    // Je Zeile einmal „+" bei Soll 2: je 1 fehlt, und das steht auf der Holliste.
+    expect(leiste().map((b) => b.getAttribute("data-stand"))).toEqual(["fehlt", "fehlt"]);
+    expect(leisteTexte()[0]).toBe("HeckHeck, 1. Fach1 fehlt noch");
     expect(exists("[data-rolle='abschlussleiste']")).toBe(true);
+    expect(query("[data-rolle='abschlussleiste'] [data-rolle='holen']").textContent).toBe("Holen · 3 Teile");
   });
 });

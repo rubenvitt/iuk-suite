@@ -18,9 +18,17 @@ export type Punkt = (typeof PUNKTE)[number];
 export const ANTWORTEN = ["ok", "nachgefuellt", "mangel"] as const;
 export type Antwort = (typeof ANTWORTEN)[number];
 
-/** Die Tankanzeige. `viertel` heißt „¼ oder weniger". `getankt` zählt als nachgefüllt. */
+/**
+ * Die Tankanzeige. `viertel` heißt „¼ oder weniger".
+ *
+ * ⚠️ `getankt` WIRD NICHT MEHR ANGEBOTEN (IDA-460: beim Rundgang wird nicht getankt), bleibt aber
+ * lesbar: der Schlüssel steht in gespeicherten Checks, und ein Entwurf von vorher (IDA-358) kann ihn
+ * noch senden. Was der Schritt zur Wahl stellt, ist `STUFEN_WAHL`.
+ */
 export const STUFEN = ["voll", "dreiviertel", "halb", "viertel", "getankt"] as const;
 export type Stufe = (typeof STUFEN)[number];
+/** Die Stufen, die der Schritt „Fahrzeug" anbietet — was die Tankanzeige zeigen kann. */
+export const STUFEN_WAHL = ["voll", "dreiviertel", "halb", "viertel"] as const satisfies readonly Stufe[];
 
 export type PunktInfo = {
   titel: string;

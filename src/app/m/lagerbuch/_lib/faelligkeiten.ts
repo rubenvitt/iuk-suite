@@ -17,7 +17,7 @@
  *   * BZ-Geräte, deren Kontrolle überfällig ist oder nie stattfand → überfällig; heute fällig → fällig;
  *     im Warnfenster → bald.
  *     Die Frist läuft nur von einer bestandenen, nicht stornierten Kontrolle (IDA-379).
- *   * Plomben, die angelegt, aber nicht gesetzt sind (Fach offen) → bald.
+ *   * Plomben, die angelegt, aber nicht gesetzt oder offen gemeldet sind → bald.
  *   * Gemeldete Mängel, die noch offen sind → überfällig (IDA-298). Neue Mängel gehen außerdem sofort
  *     als Push hinaus (`lagerbuchSofortmeldungen`), nicht erst am Montag.
  * Ausgemusterte Flaschen, Geräte und Einheiten (`aktiv = false`) zählen nicht.

@@ -15,11 +15,13 @@ export function plombenNummerNorm(nummer: string): string {
 }
 
 /**
- * Steht diese Plombe — deckt sie also im Kurzcheck ihr Fach ab?
+ * Steht diese Plombe — hat sie also eine Nummer, gegen die der Kurzcheck abliest?
  *
- * Nur wenn sie eine gesetzte Nummer UND ein Fach hat. Eine nie gesetzte Plombe
- * bezeugt nichts, und eine Plombe ohne Fach spart kein Zaehlen.
+ * IDA-457: EINE PLOMBE DECKT NICHTS AB. Bis dahin bezeugte sie ihr ganzes Fach
+ * (`plombeDecktAb`): kein Stichprobenzug, solange sie stand. Ein verplombter
+ * Behaelter liegt aber neben unverplombtem Material im selben Fach. Das Fach
+ * sagt seitdem nur, WO sie sitzt; gezaehlt wird, als gaebe es sie nicht.
  */
-export function plombeDecktAb(p: { aktiv: boolean; nummer: string | null; fachLabel: string | null }): boolean {
-  return p.aktiv && p.nummer !== null && p.fachLabel !== null;
+export function plombeSteht(p: { aktiv: boolean; nummer: string | null }): boolean {
+  return p.aktiv && p.nummer !== null;
 }

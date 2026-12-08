@@ -16,6 +16,7 @@ import { boxOrt } from "../../_lib/lesepfade/entnahmebox";
 import { versorgungslager } from "../../_lib/lesepfade/lager";
 import { HANDLAGER_ID } from "../../_lib/konstanten";
 import { fahrzeugpruefungFuerEinheit } from "../../_lib/lesepfade/fahrzeugpruefung";
+import { istErsteHilfeKasten } from "../../_lib/domain/fahrzeugpruefung";
 import { plombenNummerNorm } from "../../_lib/plombe";
 import { geraeteGrundText, grundText } from "../../_lib/domain/stichprobe";
 import { fmtDatumZeit } from "../../_lib/zeit";
@@ -384,6 +385,8 @@ export default async function CheckSeite({
   const geraeteZeilen = geraeteFuerLagerort(db, gewaehlt.id);
   const geraeteAlle = geraeteZeilen.map((g) => ({
     id: g.id, typ: g.typ, name: g.name, selbsttest: g.selbsttest, fachLabel: g.fachLabel,
+    // IDA-461: der Check zeigt es am Erste-Hilfe-Kasten und fragt danach.
+    ablaufdatum: g.typ === "objekt" ? g.ablaufdatum : null,
   }));
   // ⚠️ `letzterDruck` geht UNVERAENDERT weiter, `null` eingeschlossen. Ein
   // `?? 0` hier stellte den Fehlalarm wieder her, gegen den Teil 3 den Typ
@@ -435,6 +438,20 @@ export default async function CheckSeite({
    */
   const plombenListe = plombenFuerLagerort(db, gewaehlt.id);
   /*
+   * IDA-449 — DER SCHRITT „FAHRZEUG". Nur die Art (Fahrzeug oder Anhänger) und der Stand der Akte reisen
+   * zur Insel; die Verknüpfung zur Fahrzeugverwaltung bleibt hier (Falle 15).
+   *
+   * IDA-461: der Erste-Hilfe-Kasten gehört zu diesem Schritt und damit zu JEDEM Check eines Fahrzeugs.
+   * Er wird nicht gezogen und belegt keinen Platz im Wechsel der Geräte — sein Ablaufdatum soll bei
+   * jedem Check vor Augen stehen, nicht nur, wenn er gerade dran ist. Ein Anhänger hat den Punkt
+   * „Erste Hilfe" nicht; dort bleibt der Kasten ein Gerät wie jedes andere.
+   */
+  const pruefung = fahrzeugpruefungFuerEinheit(db, gewaehlt.id);
+  const kastenIds = new Set(pruefung?.art === "fahrzeug"
+    ? geraeteZeilen.filter((g) => istErsteHilfeKasten(g.name)).map((g) => g.id)
+    : []);
+  const geraeteImWechsel = geraeteZeilen.filter((g) => !kastenIds.has(g.id));
+  /*
    * IDA-447: auch eine Einheit, die NUR Geräte trägt, bekommt die Wahl — der Kurzcheck prüft dort die
    * Pflichtgeräte und vier im Wechsel. Gibt es gar nichts zu ziehen (keine Bestückung, kein BZ-Gerät
    * und nicht mehr Geräte, als der Kurzcheck ohnehin nähme), ist jeder Check ein Vollcheck.
@@ -444,13 +461,12 @@ export default async function CheckSeite({
         fahrzeugId: gewaehlt.id,
         soll: soll.map((p) => ({ ...p, immerZaehlen: immerZaehlen.has(p.id) })),
         bz,
-        geraete: geraeteZeilen.map((g) => ({ id: g.id, fachLabel: g.fachLabel, immerPruefen: g.immerPruefen })),
-        plomben: plombenListe,
+        geraete: geraeteImWechsel.map((g) => ({ id: g.id, fachLabel: g.fachLabel, immerPruefen: g.immerPruefen })),
         letzterCheckId: letzteCheckId(db, gewaehlt.id),
       })
     : null;
   const nurGeraeteOhneAuswahl = vorlage !== null && soll.length + bz.length === 0
-    && vorlage.geraete.length === geraeteAlle.length;
+    && vorlage.geraete.length === geraeteImWechsel.length;
   /*
    * IDA-447 — DIE GERÄTE DIESES CHECKS. Im Vollcheck alle; im Kurzcheck die gezogenen, in der Folge
    * des Laufwegs (wie sie aus dem Lesepfad kommen), mit ihrem Grund als Satz.
@@ -459,7 +475,8 @@ export default async function CheckSeite({
     ? new Map(vorlage.geraete.map((t) => [t.id, geraeteGrundText(t)]))
     : null;
   const geraete = geraeteGrund
-    ? geraeteAlle.filter((g) => geraeteGrund.has(g.id)).map((g) => ({ ...g, grund: geraeteGrund.get(g.id)! }))
+    ? geraeteAlle.filter((g) => geraeteGrund.has(g.id) || kastenIds.has(g.id))
+        .map((g) => (geraeteGrund.has(g.id) ? { ...g, grund: geraeteGrund.get(g.id)! } : g))
     : geraeteAlle;
   const art: "kurz" | "voll" | null = artWahl === "kurz" || artWahl === "voll"
     ? artWahl
@@ -493,8 +510,8 @@ export default async function CheckSeite({
 
   /*
    * ⚠️ DIE ERWARTETE NUMMER REIST MIT, NORMALISIERT, UND WIRD NIE ANGEZEIGT.
-   * Die Insel vergleicht sofort, damit ein geoeffnetes Fach noch VOR dem Zaehlen
-   * in die Liste kommt; der Abschluss vergleicht noch einmal selbst. Wer den
+   * Die Insel vergleicht sofort und sagt „passt" oder „offen", bevor weitergezaehlt
+   * wird; der Abschluss vergleicht noch einmal selbst. Wer den
    * Payload liest, kann sie finden — das ist hingenommen: eine Plombe ist
    * Nachweis gegen Versehen im Dienstalltag, keine Sicherung gegen Vorsatz.
    *
@@ -518,12 +535,6 @@ export default async function CheckSeite({
     const lage = lageVon(lagen, fach);
     return { fach, lage: lage ? lageText(lage) : null };
   });
-
-  /*
-   * IDA-449 — DER SCHRITT „FAHRZEUG". Nur die Art (Fahrzeug oder Anhänger) und der Stand der Akte reisen
-   * zur Insel; die Verknüpfung zur Fahrzeugverwaltung bleibt hier (Falle 15).
-   */
-  const pruefung = fahrzeugpruefungFuerEinheit(db, gewaehlt.id);
 
   const plombenFuerFlow = plombenListe.map((p) => ({
     id: p.id, bezeichnung: p.bezeichnung, fachLabel: p.fachLabel,
@@ -577,7 +588,6 @@ export default async function CheckSeite({
         stichprobe={art === "kurz" && vorlage
           ? Object.fromEntries(vorlage.auswahl.map((t) => [t.id, grundText(t)]))
           : null}
-        versiegelt={art === "kurz" && vorlage ? vorlage.versiegelt : {}}
         plomben={plombenFuerFlow}
         geraete={geraete}
         // IDA-447: wie viele Geräte der Einheit heute NICHT dran sind — der Geräteschritt nennt es.

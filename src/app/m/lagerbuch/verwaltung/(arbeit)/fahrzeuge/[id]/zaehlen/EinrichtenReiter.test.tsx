@@ -162,12 +162,12 @@ afterEach(async () => {
 describe("PlombenReiter", () => {
   const nummer = (bezeichnung: string) => query<HTMLInputElement>(`input[aria-label="Neue Nummer ${bezeichnung}"]`);
 
-  it("sperrt die neue Nummer, solange das Fach der Plombe nicht ganz gezählt ist", async () => {
+  // IDA-457: eine Plombe deckt nichts ab — die neue Nummer hängt an keiner Zählung mehr.
+  it("lässt die neue Nummer frei, auch wenn das Fach der Plombe nicht ganz gezählt ist", async () => {
     await mount(<Huelle Reiter={PlombenReiter} start={{ ...leererZustand(), ist: { p1: 4 } }} />);
-    expect(nummer("Medikamente").disabled).toBe(true);
-    expect(query('[data-plombe="pl1"]').textContent).toContain("Erst Fach 1 ganz zählen.");
+    expect(nummer("Medikamente").disabled).toBe(false);
+    expect(query('[data-plombe="pl1"]').textContent).not.toContain("ganz zählen");
     expect(query('[data-plombe="pl1"]').textContent).toContain("A-1 · gesetzt 01.11.2026, 10:00");
-    // Ohne Fach deckt die Plombe nichts ab und ist frei (Spec 6.12.3).
     expect(nummer("Koffer").disabled).toBe(false);
   });
 

@@ -189,6 +189,9 @@ import lagerbuchSauerstoffVerfall from "@/app/m/portal/_lib/neuigkeiten/notizen/
 import lagerbuchGeraeteImKurzcheck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-geraete-im-kurzcheck";
 import lagerbuchCheckAufDemTablet from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-check-auf-dem-tablet";
 import lagerbuchFahrzeugImCheck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-fahrzeug-im-check";
+import lagerbuchHolenJederzeit from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-08-holen-jederzeit";
+import lagerbuchPlombeDecktNichtsAb from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-08-plombe-deckt-nichts-ab";
+import lagerbuchAblaufdatumErsteHilfeKasten from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-08-ablaufdatum-erste-hilfe-kasten";
 import lagerbuchFaecherMitLage from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-06-faecher-mit-lage";
 import lagerbuchZaehlstandEineLeiste from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-03-zaehlstand-eine-leiste";
 import lagerbuchKurzcheckAllePlomben from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-02-kurzcheck-alle-plomben";
@@ -388,6 +391,9 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchSauerstoffVerfall,
   lagerbuchCheckAufDemTablet,
   lagerbuchFahrzeugImCheck,
+  lagerbuchHolenJederzeit,
+  lagerbuchPlombeDecktNichtsAb,
+  lagerbuchAblaufdatumErsteHilfeKasten,
   lagerbuchFaecherMitLage,
   lagerbuchZaehlstandEineLeiste,
   lagerbuchKurzcheckAllePlomben,

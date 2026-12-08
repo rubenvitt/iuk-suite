@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb, type DB } from "../_db/client";
 import {
-  bzGeraete, checks, geraete, sollPositionen, o2Flaschen, lagerorte, plomben, newId,
+  checks, geraete, sollPositionen, o2Flaschen, lagerorte, plomben, newId,
 } from "../_db/schema";
 import { normalisiereBarcode } from "../_lib/barcode";
 import { bereichsAbweisung } from "../_lib/helferBereich";
@@ -36,7 +36,7 @@ import { offenJeArtikel } from "../_lib/domain/check";
 import { ueberschuss } from "../_lib/domain/sollBereich";
 import { ENTNAHMEBOX_PRAEFIX } from "../_lib/vorgang";
 import { RIEGEL_TEXTE, type HelferErgebnis } from "../_lib/actionTypen";
-import { plombeDecktAb, plombenNummerNorm } from "../_lib/plombe";
+import { plombeSteht, plombenNummerNorm } from "../_lib/plombe";
 import type { CheckPlombeRoh } from "../_lib/checkErgebnis";
 import { kilometerAusCheck } from "@/app/m/fahrzeuge/_lib/bereitstellung";
 import {
@@ -127,6 +127,8 @@ const CheckSchema = z.object({
      * Bei einem Gerät OHNE die Frage wird ein mitgesendeter Wert verworfen, nicht gespeichert.
      */
     selbsttest: z.boolean().optional(),
+    // IDA-461: das Ablaufdatum vom Erste-Hilfe-Kasten. OPTIONAL wie der Selbsttest (Entwürfe von vorher).
+    ablauf: z.string().regex(MONAT_REGEX).optional(),
   })).default([]),
   flaschen: z.array(z.object({
     flascheId: z.string().min(1),
@@ -532,9 +534,9 @@ export async function checkAbschluss(
       /*
        * IDA-222 — PLOMBEN. Im Kurzcheck wird jede stehende Plombe abgelesen;
        * passt die Nummer nicht oder fehlt sie, steht die Plombe nicht mehr
-       * (`nummer` wird geleert, der naechste Vollcheck setzt sie neu), und ihr
-       * Fach MUSS in dieser Nutzlast gezaehlt sein. Im Vollcheck wird gesetzt
-       * (`setzePlombenNummern`, gemeinsam mit dem Verwaltungscheck).
+       * (`nummer` wird geleert, der naechste Check setzt sie neu). IDA-457: ihr
+       * Fach muss dafuer NICHT gezaehlt sein — eine Plombe deckt nichts ab
+       * (`_lib/plombe.ts`). Im Vollcheck wird gesetzt (`setzePlombenNummern`).
        */
       let plombenErgebnis: CheckPlombeRoh[] = [];
       if (v.art === "kurz") {
@@ -543,30 +545,16 @@ export async function checkAbschluss(
             .filter((p) => p.aktiv)
             .map((p) => [p.id, p]),
         );
-        const gezaehltIds = new Set(v.positionen.map((p) => p.sollPositionId));
-        // IDA-433: ein BZ-Gerät im Fach einer offenen oder neuen Plombe muss mitgeprüft sein.
-        const geprueftBz = new Set(v.bzGeraete.map((b) => b.bzGeraetId));
-        const bzHier = tx.select({ id: bzGeraete.id, fachLabel: bzGeraete.fachLabel, aktiv: bzGeraete.aktiv })
-          .from(bzGeraete).where(eq(bzGeraete.lagerortId, v.fahrzeugId)).all().filter((b) => b.aktiv);
-        const bzUngeprueft = (fachLabel: string) =>
-          bzHier.some((b) => b.fachLabel === fachLabel && !geprueftBz.has(b.id));
         for (const e of v.plomben) {
           const pl = plombenHier.get(e.plombeId);
           if (!pl) throw new Error("Plombe gehört nicht zu diesem Fahrzeug");
           /*
            * IDA-432: eine Plombe ohne Nummer wird im Kurzcheck mit abgefragt.
            * Ohne Eingabe („Keine Plombe") bleibt alles, wie es war. Mit Eingabe
-           * wird sie gesetzt — und ihr Fach MUSS gezaehlt sein, denn ab jetzt
-           * bezeugt sie es im naechsten Kurzcheck.
+           * wird sie gesetzt; der naechste Kurzcheck liest gegen diese Nummer ab.
            */
           if (pl.nummer === null) {
             if (e.nummer === null || e.nummer === "") continue;
-            if (pl.fachLabel !== null) {
-              const fach = sollRows.filter((r) => r.fachLabel === pl.fachLabel);
-              if (fach.some((r) => !gezaehltIds.has(r.id)) || bzUngeprueft(pl.fachLabel)) {
-                throw new Error("Das Fach einer neuen Plombe wurde nicht gezählt");
-              }
-            }
             tx.update(plomben).set({ nummer: e.nummer, gesetztAt: new Date() }).where(eq(plomben.id, pl.id)).run();
             plombenGesetzt++;
             plombenErgebnis.push({ plombeId: pl.id, bezeichnung: pl.bezeichnung, gesetzt: e.nummer });
@@ -576,12 +564,6 @@ export async function checkAbschluss(
             && plombenNummerNorm(e.nummer) === plombenNummerNorm(pl.nummer);
           if (!intakt) {
             plombenOffen++;
-            if (pl.fachLabel !== null) {
-              const fach = sollRows.filter((r) => r.fachLabel === pl.fachLabel);
-              if (fach.some((r) => !gezaehltIds.has(r.id)) || bzUngeprueft(pl.fachLabel)) {
-                throw new Error("Das Fach einer offenen Plombe wurde nicht gezählt");
-              }
-            }
             tx.update(plomben).set({ nummer: null, gesetztAt: null }).where(eq(plomben.id, pl.id)).run();
           }
           plombenErgebnis.push({
@@ -590,7 +572,7 @@ export async function checkAbschluss(
           });
         }
         for (const pl of plombenHier.values()) {
-          if (plombeDecktAb(pl) && !v.plomben.some((e) => e.plombeId === pl.id)) {
+          if (plombeSteht(pl) && !v.plomben.some((e) => e.plombeId === pl.id)) {
             throw new Error("Eine stehende Plombe wurde nicht abgelesen");
           }
         }

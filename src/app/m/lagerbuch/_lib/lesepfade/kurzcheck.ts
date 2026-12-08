@@ -3,8 +3,8 @@
  *
  * Sammelt je Soll-Position, wann sie zuletzt WIRKLICH gezaehlt wurde, ob seit
  * dem entnommen wurde und ob ihr Verfall naht — und laesst
- * `waehleStichprobe` daraus ziehen. Positionen in einem Fach, dessen Plombe
- * steht, sind keine Kandidaten: die Plombe bezeugt sie.
+ * `waehleStichprobe` daraus ziehen. IDA-457: jede Position ist Kandidat; eine
+ * Plombe im selben Fach nimmt keine mehr aus (`_lib/plombe.ts`).
  */
 import { and, desc, eq, isNotNull, max } from "drizzle-orm";
 import { buchungen, checks } from "../../_db/schema";
@@ -16,8 +16,6 @@ import {
 import { heuteIso } from "../zeit";
 import type { Leser } from "./bestand";
 import { verfallFuerLagerort } from "./verfall";
-import { plombeDecktAb } from "../plombe";
-import type { PlombeZeile } from "./plomben";
 import { bzSchluessel } from "../checkNutzlast";
 
 const TAG_MS = 86_400_000;
@@ -94,7 +92,7 @@ export function letzteEntnahmeJeArtikel(db: Leser, fahrzeugId: string): Map<stri
 
 export type KurzcheckPosition = {
   id: string; artikelId: string; fachLabel: string;
-  /** IDA-223: jedes Mal dran, solange keine Plombe das Fach bezeugt. */
+  /** IDA-223: jedes Mal dran. */
   immerZaehlen?: boolean;
 };
 
@@ -107,14 +105,11 @@ export type KurzcheckGeraet = { id: string; fachLabel: string | null; immerPruef
 export type KurzcheckVorlage = {
   /** Die heute gezogenen Positionen mit ihrem Grund. */
   auswahl: { id: string; grund: StichprobenGrund; tage: number | null }[];
-  /** Je stehender Plombe die Positionen, die sie bezeugt. */
-  versiegelt: Record<string, string[]>;
-  /** Positionen, die innerhalb der Garantiefrist gezaehlt oder versiegelt sind. */
+  /** Positionen, die innerhalb der Garantiefrist gezaehlt sind. */
   abgedeckt: number;
   gesamt: number;
   /**
-   * IDA-447: die Geräte des heutigen Kurzchecks — Pflichtgeräte und vier im Wechsel. Ein Gerät in
-   * einem Fach, dessen Plombe steht, ist nicht dabei: die Plombe bezeugt es wie das Material daneben.
+   * IDA-447: die Geräte des heutigen Kurzchecks — Pflichtgeräte und vier im Wechsel.
    */
   geraete: GeraeteTreffer[];
   /** IDA-447: alle aktiven Geräte der Einheit, auch die heute nicht gezogenen. */
@@ -126,7 +121,6 @@ export function kurzcheckVorlage(
   args: {
     fahrzeugId: string;
     soll: KurzcheckPosition[];
-    plomben: PlombeZeile[];
     /** IDA-433: die aktiven BZ-Geräte der Einheit. */
     bz?: KurzcheckBz[];
     /** IDA-447: die aktiven Geräte der Einheit. */
@@ -143,7 +137,7 @@ export function kurzcheckVorlage(
 
   /*
    * IDA-433 — BZ-GERÄTE LAUFEN ALS EIGENE „ARTIKEL" MIT. Jedes Gerät ist eine Position mit eigenem
-   * Schlüssel, liegt in seinem Fach (Plombe bezeugt es), wird nach Tagen seit der letzten Prüfung
+   * Schlüssel, liegt in seinem Fach, wird nach Tagen seit der letzten Prüfung
    * gewichtet und von der Garantiefrist gezogen. Entnommen wird ein Gerät nicht, ein Verfall hat es
    * nicht — beide Gewichte bleiben aus.
    */
@@ -153,17 +147,7 @@ export function kurzcheckVorlage(
   const alle: KurzcheckPosition[] = [...args.soll, ...bzPositionen];
   const istBz = new Set(bzPositionen.map((p) => p.id));
 
-  const versiegelt: Record<string, string[]> = {};
-  const versiegeltIds = new Set<string>();
-  for (const pl of args.plomben) {
-    if (!plombeDecktAb(pl)) continue;
-    const ids = alle.filter((p) => p.fachLabel === pl.fachLabel).map((p) => p.id);
-    versiegelt[pl.id] = ids;
-    for (const id of ids) versiegeltIds.add(id);
-  }
-
   const kandidaten = alle
-    .filter((p) => !versiegeltIds.has(p.id))
     .map((p) => {
       const am = gezaehlt.get(p.id) ?? null;
       const entnahme = istBz.has(p.id) ? null : entnommen.get(p.artikelId) ?? null;
@@ -178,9 +162,8 @@ export function kurzcheckVorlage(
       };
     });
 
-  // ⚠️ Ein Artikel, der in einem versiegelten UND einem offenen Fach liegt, wird
-  // im offenen Fach gezogen — dann muss auch das versiegelte mitgezaehlt werden,
-  // sonst gleicht der Abschluss den Bestand gegen eine Teilsumme ab
+  // ⚠️ Gezogen wird je Artikel, nie je Position: der Abschluss gleicht den
+  // Bestand je Artikel ab, eine Teilsumme buchte das ungezaehlte Fach auf null
   // (`_lib/domain/stichprobe.ts`, Kopf). Deshalb erweitert diese Zeile die
   // Auswahl um jede Position desselben Artikels.
   const gezogen = waehleStichprobe(kandidaten, {
@@ -198,20 +181,15 @@ export function kurzcheckVorlage(
 
   const grenze = now.getTime() - STICHPROBE_GARANTIE_TAGE * TAG_MS;
   const abgedeckt = alle.filter((p) => {
-    if (versiegeltIds.has(p.id)) return true;
     const am = gezaehlt.get(p.id);
     return am !== undefined && am.getTime() >= grenze;
   }).length;
 
   /*
    * IDA-447 — DIE GERÄTE, mit demselben Seed wie die Bestückung (ein Neuladen zieht dieselben).
-   * Dieselbe Regel wie beim Material: was in einem Fach mit stehender Plombe liegt, bezeugt die
-   * Plombe, Pflichtgerät oder nicht — wer es prüfen will, müsste sie aufbrechen.
    */
-  const versiegelteFaecher = new Set(args.plomben.filter(plombeDecktAb).map((pl) => pl.fachLabel));
-  const geraeteFrei = (args.geraete ?? []).filter((g) => g.fachLabel === null || !versiegelteFaecher.has(g.fachLabel));
   const geprueft = letztePruefungJeGeraet(db, args.fahrzeugId);
-  const geraete = waehleGeraete(geraeteFrei.map((g) => {
+  const geraete = waehleGeraete((args.geraete ?? []).map((g) => {
     const am = geprueft.get(g.id) ?? null;
     return {
       id: g.id, immerPruefen: g.immerPruefen,
@@ -220,7 +198,7 @@ export function kurzcheckVorlage(
   }), { seed: `${args.fahrzeugId}|${heuteIso(now)}|${args.letzterCheckId ?? ""}` });
 
   return {
-    auswahl, versiegelt, abgedeckt, gesamt: alle.length,
+    auswahl, abgedeckt, gesamt: alle.length,
     geraete, geraeteGesamt: (args.geraete ?? []).length,
   };
 }

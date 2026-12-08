@@ -34,7 +34,7 @@ describe("plombeAnlegen", () => {
     expect(p).toMatchObject({ bezeichnung: "Medizinkoffer", fachLabel: "Koffer", nummer: null, aktiv: true });
   });
 
-  it("ein leeres Fach heisst „deckt kein Fach ab“", async () => {
+  it("ein leeres Fach heisst „kein Fach“", async () => {
     const r = await plombeAnlegen({ lagerortId: "fz-1", bezeichnung: "Tasche", fachLabel: "" }, t.db);
     expect(zeile(r.ok ? r.wert.id : "").fachLabel).toBeNull();
   });
@@ -58,9 +58,11 @@ describe("plombeAendern", () => {
     }).run();
   });
 
-  it("ein anderes Fach oeffnet die Plombe — sie bezeugte das alte", async () => {
+  // IDA-457: das Fach sagt nur, wo die Plombe sitzt — sie bezeugt es nicht, also bleibt sie stehen.
+  it("ein anderes Fach laesst Nummer und Setzdatum stehen", async () => {
     expect((await plombeAendern({ id: "pl", lagerortId: "fz-1", fachLabel: "Fach 2" }, t.db)).ok).toBe(true);
-    expect(zeile("pl")).toMatchObject({ fachLabel: "Fach 2", nummer: null, gesetztAt: null });
+    expect(zeile("pl")).toMatchObject({ fachLabel: "Fach 2", nummer: "123" });
+    expect(zeile("pl").gesetztAt).not.toBeNull();
   });
 
   it("stilllegen laesst die Nummer stehen, reaktivieren oeffnet sie", async () => {

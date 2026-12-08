@@ -200,12 +200,11 @@ describe("sperrGruende", () => {
     ]);
   });
 
-  it("sperrt eine neue Plombennummer, solange ihr Fach nicht ganz gezählt ist", () => {
+  // IDA-457: eine Plombe deckt nichts ab — ihre Nummer hängt an keiner Zählung.
+  it("sperrt eine neue Plombennummer nicht, auch wenn ihr Fach nicht ganz gezählt ist", () => {
     // Fach 2 trägt Kompresse UND Wärmedecke — nur die Wärmedecke ist gezählt.
     const z = zustand({ ist: { "sp-3": 4 }, plomben: { "pl-2": "12345" } });
-    expect(sperrGruende(daten(), z, JETZT)).toEqual([
-      { art: "plombe", text: "Plombe „Siegel Fach 2“: erst das ganze Fach 2 zählen." },
-    ]);
+    expect(sperrGruende(daten(), z, JETZT).filter((g) => g.text.includes("Plombe"))).toEqual([]);
   });
 
   it("lässt eine Plombe ohne Fach frei und eine mit ganz gezähltem Fach zu", () => {

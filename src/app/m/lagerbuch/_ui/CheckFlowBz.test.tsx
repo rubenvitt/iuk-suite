@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { vergissFluechtig } from "@/core/entwurf/ablage";
 import {
-  mount, unmount, query, queryAll, click, clickElement, fill,
+  mount, unmount, query, queryAll, exists, click, clickElement, fill,
 } from "@/app/m/qr/_lib/test-dom";
 
 const abschluss = vi.fn();
@@ -40,7 +40,7 @@ afterEach(async () => { await unmount(); });
 
 const flow = (p: {
   art?: "kurz" | "voll"; soll?: CheckPos[]; bz?: CheckBz[];
-  stichprobe?: Record<string, string> | null; plomben?: CheckPlombe[]; versiegelt?: Record<string, string[]>;
+  stichprobe?: Record<string, string> | null; plomben?: CheckPlombe[];
 } = {}) => mount(
   <CheckFlow
     kontoZugang={false}
@@ -49,7 +49,6 @@ const flow = (p: {
     fahrzeug={FZ}
     soll={p.soll ?? SOLL}
     stichprobe={p.stichprobe ?? null}
-    versiegelt={p.versiegelt ?? {}}
     plomben={p.plomben ?? []}
     geraete={[]}
     bz={p.bz ?? BZ}
@@ -134,16 +133,12 @@ describe("Kurzcheck — BZ-Geräte aus Stichprobe und Plombe", () => {
     expect(query("[data-rolle='bz-zeile'] [data-rolle='stichprobe-grund']").textContent).toBe("Noch nie gezählt");
   });
 
-  it("eine offene Plombe holt das BZ-Gerät in ihrem Fach dazu", async () => {
-    await flow({
-      art: "kurz", stichprobe: { "sp-a": "Zufällig gezogen" },
-      plomben: [KOFFER], versiegelt: { "pl-k": ["sp-k", "bz:g1"] },
-    });
-    // IDA-441: die Plombe steht im Zählschritt; das Gerät erscheint ohne Schrittwechsel darunter.
+  // IDA-457: eine Plombe deckt nichts ab — also zieht eine offene auch kein BZ-Gerät nach.
+  it("eine offene Plombe holt das BZ-Gerät in ihrem Fach NICHT dazu", async () => {
+    await flow({ art: "kurz", stichprobe: { "sp-a": "Zufällig gezogen" }, plomben: [KOFFER] });
     await fachOeffnen("Medizinkoffer");
     await fill("[data-rolle='plombe-nummer']", "9");
-    const zeile = query("[data-rolle='bz-zeile']");
-    expect(zeile.textContent).toContain("BZ-Gerät Koffer");
-    expect(zeile.textContent).toContain("Plombe offen: Medizinkoffer");
+    expect(query("[data-rolle='plombe']").textContent).toContain("offen");
+    expect(exists("[data-rolle='bz-zeile']")).toBe(false);
   });
 });

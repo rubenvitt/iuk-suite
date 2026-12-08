@@ -4,11 +4,9 @@
  * DER REITER „Plomben" (Spec 6.5, 6.12.3) — die aktiven Plomben der Einheit,
  * je eine Eingabe für die neue Nummer; „Plombe anlegen" wirkt sofort.
  *
- * ⚠️ DIE NEUE NUMMER IST GESPERRT, SOLANGE DAS FACH DER PLOMBE NICHT GANZ
- * GEZÄHLT IST: wer neu verplombt, bestätigt damit den Inhalt (`plombeDecktAb`).
- * Der Server weist dasselbe ab; die Leiste nennt es als Sperrgrund, falls eine
- * Nummer schon steht und danach eine Zählung zurückgenommen wurde. Eine Plombe
- * ohne Fach deckt nichts ab und ist frei.
+ * IDA-457: die neue Nummer ist immer frei. Bis dahin war sie gesperrt, solange
+ * das Fach der Plombe nicht ganz gezählt war — die Plombe bezeugte ihr Fach.
+ * Seitdem deckt sie nichts ab (`_lib/plombe.ts`); das Fach sagt nur, wo sie sitzt.
  */
 
 import { useState } from "react";
@@ -21,12 +19,6 @@ import { Ikone } from "../../../../../_ui/ikonen";
 import type { ReiterProps } from "./reiter";
 import { useSofort } from "./useSofort";
 import k from "./zaehlen.module.css";
-
-/** Ein Fach mit mindestens einer ungezählten Position — dort darf keine neue Nummer hin. */
-function fachOffen(daten: VerwaltungscheckDaten, z: ZaehlZustand, fachLabel: string | null): boolean {
-  return fachLabel !== null
-    && daten.positionen.some((p) => p.fachLabel === fachLabel && typeof z.ist[p.id] !== "number");
-}
 
 function mitNummer(z: ZaehlZustand, plombeId: string, nummer: string): ZaehlZustand {
   const plomben = { ...z.plomben };
@@ -45,29 +37,25 @@ export function PlombenReiter({ daten, zustand, aendere, gesperrt }: ReiterProps
       {daten.plomben.length === 0 ? (
         <p className={k.hinweis} data-rolle="plomben-leer">Noch keine Plombe angelegt.</p>
       ) : daten.plomben.map((pl) => {
-        const offen = fachOffen(daten, zustand, pl.fachLabel);
         return (
           <div key={pl.id} className={k.karte} data-rolle="plombe" data-plombe={pl.id}>
             <div className={k.name}>{pl.bezeichnung}</div>
             <p className={k.merkmale}>
-              <span>{pl.fachLabel === null ? "deckt kein Fach ab" : `Fach ${pl.fachLabel}`}</span>
+              <span>{pl.fachLabel === null ? "kein Fach" : `Fach ${pl.fachLabel}`}</span>
               {pl.gesetzt ? <Chip ton="ok">{pl.gesetzt}</Chip> : <Chip ton="gelb">steht nicht</Chip>}
             </p>
             <Input
               aria-label={`Neue Nummer ${pl.bezeichnung}`}
-              placeholder={offen ? "erst das Fach zählen" : "Neue Nummer"}
+              placeholder="Neue Nummer"
               maxLength={64}
               autoComplete="off"
-              disabled={gesperrt || offen}
+              disabled={gesperrt}
               value={zustand.plomben[pl.id] ?? ""}
               onChange={(e) => {
                 const nummer = e.target.value;
                 aendere((z) => mitNummer(z, pl.id, nummer));
               }}
             />
-            {offen ? (
-              <p className={k.hinweis} data-rolle="plombe-gesperrt">Erst Fach {pl.fachLabel} ganz zählen.</p>
-            ) : null}
           </div>
         );
       })}
@@ -79,8 +67,8 @@ type AnlegenWerte = { bezeichnung?: string; fachLabel?: string };
 
 /**
  * „Plombe anlegen" — sofort über `plombeAnlegen` (Stammdaten, Spec 6.5).
- * Das Fach kommt aus den Fächern des Solls: nur dort kann eine Plombe etwas
- * abdecken (wie im `PlombenEditor` des Fahrzeugblatts).
+ * Das Fach kommt aus den Fächern des Solls und sagt, wo die Plombe sitzt
+ * (wie im `PlombenEditor` des Fahrzeugblatts).
  */
 function PlombeAnlegen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; gesperrt: boolean }) {
   const [form] = Form.useForm<AnlegenWerte>();
@@ -127,7 +115,7 @@ function PlombeAnlegen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; gesp
           >
             <Input aria-label="Bezeichnung" placeholder="Behälter, z. B. Medizinkoffer" maxLength={120} />
           </Form.Item>
-          <Form.Item name="fachLabel" label="Fach, das sie abdeckt">
+          <Form.Item name="fachLabel" label="Fach">
             <Select
               aria-label="Fach"
               showSearch={{ optionFilterProp: "label" }}

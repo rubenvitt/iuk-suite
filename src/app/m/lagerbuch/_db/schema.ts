@@ -307,8 +307,8 @@ export const sollPositionen = sqliteTable(
     // naechsten Sync wieder an (§5.7).
     entfernt: integer("entfernt", { mode: "boolean" }).notNull().default(false),
     // IDA-223: kommt in jeden Kurzcheck, ausserhalb des Stichprobenumfangs
-    // (`_lib/domain/stichprobe.ts`). Eine stehende Plombe ueber dem Fach
-    // bezeugt die Position trotzdem.
+    // (`_lib/domain/stichprobe.ts`). IDA-457: auch neben einer stehenden
+    // Plombe im selben Fach — eine Plombe erspart kein Zaehlen.
     immerZaehlen: integer("immer_zaehlen", { mode: "boolean" }).notNull().default(false),
     // IDA-247: „OK bis". `null` = kein Bereich, das Soll ist die Obergrenze.
     // Nachgefuellt wird weiter auf `soll`; erst ueber `sollMax` schlaegt der
@@ -669,8 +669,8 @@ export const o2Messungen = sqliteTable(
  * IDA-222 — die Plomben einer Einheit (Medizinkoffer, Notfallrucksack …).
  *
  * Eine Plombe bezeugt, dass ein Behaelter seit dem letzten Vollcheck nicht
- * geoeffnet wurde. Der Kurzcheck liest sie ab, statt den Inhalt zu zaehlen; der
- * Vollcheck setzt sie neu.
+ * geoeffnet wurde. Der Kurzcheck liest sie ab und meldet eine offene; der
+ * Vollcheck setzt sie neu. IDA-457: sie erspart KEIN Zaehlen (`_lib/plombe.ts`).
  *
  * STAMMDATEN MIT IST-ZUSTAND, KEIN NACHWEIS: `nummer` und `gesetzt_at` tragen
  * die ZULETZT gesetzte Plombe und werden ueberschrieben. Was bei welchem Check
@@ -678,14 +678,14 @@ export const o2Messungen = sqliteTable(
  * ist es eine Momentaufnahme und bleibt.
  *
  * ⚠️ `fach_label` IST TEXT, KEIN FREMDSCHLUESSEL. Die Soll-Bestueckung kennt
- * Faecher nur als `soll_positionen.fach_label` derselben Einheit; die Plombe
- * deckt alle Positionen mit genau diesem Label ab. Benennt die Verwaltung das
- * Fach um, deckt die Plombe nichts mehr ab — das ist der sichere Ausgang: der
- * Kurzcheck zaehlt dann mehr, nie weniger. `null` heisst „deckt kein Fach ab"
- * (die Plombe wird abgelesen, spart aber kein Zaehlen).
+ * Faecher nur als `soll_positionen.fach_label` derselben Einheit. Seit IDA-457
+ * sagt das Label NUR, wo der Behaelter liegt (im Check steht die Plombe als
+ * erste Zeile dieses Fachs); was daneben im Fach liegt, ist nicht verplombt.
+ * Benennt die Verwaltung das Fach um, steht die Plombe im Check unter ihrem
+ * alten Label als eigenes Fach. `null` heisst „kein Fach".
  *
- * `nummer` `null` heisst „noch nie gesetzt". Solange das so ist, gilt das Fach
- * als offen und wird im Kurzcheck wie jedes andere gezogen.
+ * `nummer` `null` heisst „noch nie gesetzt" oder „offen gemeldet"; die
+ * Verwaltung sieht sie dann unter den Faelligkeiten.
  */
 export const plomben = sqliteTable(
   "plomben",

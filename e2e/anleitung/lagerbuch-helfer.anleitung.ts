@@ -317,6 +317,9 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   const punkt = (p: string) => page.locator(`[data-rolle='fahrzeug-punkt'][data-punkt='${p}']`);
   await expect(punkt("wasser")).toBeVisible();
   for (const ok of await page.locator("[data-rolle='fahrzeug-antwort'][data-antwort='ok']").all()) await ok.click();
+  // IDA-461: der Erste-Hilfe-Kasten ist ein Gerät und steht hier; sein Ablaufdatum ist schon erfasst.
+  await page.locator("[data-rolle='geraet']").filter({ hasText: "Verbandkasten" })
+    .getByRole("button", { name: "In Ordnung", exact: true }).click();
   const oel = punkt("oel").locator("[data-antwort='nachgefuellt']");
   await oel.click();
   const tank = punkt("kraftstoff").locator("[data-stufe='halb']");

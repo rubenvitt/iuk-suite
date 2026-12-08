@@ -794,7 +794,8 @@ describe("checkAbschluss — IDA-433: BZ-Geräte, nur „vorhanden“", () => {
     expect(t.db.select().from(checks).all()).toHaveLength(0);
   });
 
-  it("Kurzcheck: das BZ-Gerät im Fach einer offenen Plombe muss mitgeprüft sein", async () => {
+  // IDA-457: eine Plombe deckt nichts ab — also zieht eine offene auch kein BZ-Gerät nach.
+  it("Kurzcheck: eine offene Plombe verlangt das BZ-Gerät in ihrem Fach nicht", async () => {
     bz("bz-1", "fz-1", "Fach 1");
     t.db.insert(plomben).values({
       id: "pl", lagerortId: "fz-1", bezeichnung: "Koffer", fachLabel: "Fach 1",
@@ -805,9 +806,8 @@ describe("checkAbschluss — IDA-433: BZ-Geräte, nur „vorhanden“", () => {
       plomben: [{ plombeId: "pl", nummer: null }],
       positionen: [{ sollPositionId: "sp-1", ist: 5, nachfuellMenge: 0 }],
     };
-    await expect(checkAbschluss(basis, t.db)).rejects.toThrow("Das Fach einer offenen Plombe wurde nicht gezählt");
-    const r = await checkAbschluss({ ...basis, bzGeraete: [{ bzGeraetId: "bz-1", vorhanden: true }] }, t.db);
-    expect(r.ok).toBe(true);
+    const r = await checkAbschluss(basis, t.db);
+    expect(r.ok && r.wert.plombenOffen).toBe(1);
   });
 });
 
@@ -864,6 +864,103 @@ describe("checkAbschluss — IDA-411: der Selbsttest", () => {
     }, t.db);
     expect(r.ok && r.wert.geraeteAuffaellig).toBe(0);
     expect(geraetImNachweis(r.ok ? r.wert.checkId : "")[0]).not.toHaveProperty("selbsttest");
+  });
+});
+
+/**
+ * IDA-461 — DER ERSTE-HILFE-KASTEN HAT EIN ABLAUFDATUM. Der Check liest den Monat vom Kasten ab; der
+ * Abschluss schreibt ihn an das Gerät, und ein abgelaufener Kasten wird ein Mangel.
+ */
+describe("checkAbschluss — IDA-461: das Ablaufdatum des Erste-Hilfe-Kastens", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-08T10:00:00Z"));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const kasten = (ablaufdatum: string | null, mehr: Partial<typeof geraete.$inferInsert> = {}) =>
+    t.db.insert(geraete).values({
+      id: "g-eh", typ: "objekt", name: "KFZ-Verbandkasten", lagerortId: "fz-1", aktiv: true,
+      createdAt: new Date(), ablaufdatum, ...mehr,
+    }).run();
+  const gespeichert = () => t.db.select().from(geraete).where(eq(geraete.id, "g-eh")).get()!.ablaufdatum;
+  const nachweis = (checkId: string) =>
+    (JSON.parse(t.db.select().from(checks).where(eq(checks.id, checkId)).get()!.ergebnis!) as {
+      geraete: Record<string, unknown>[];
+    }).geraete[0];
+  const pruefe = (ablauf?: string, mehr: Record<string, unknown> = {}) => checkAbschluss({
+    fahrzeugId: "fz-1", ...leer,
+    geraete: [{ geraetId: "g-eh", vorhanden: true, zustand: "In Ordnung", ...(ablauf ? { ablauf } : {}), ...mehr }],
+  }, t.db);
+
+  it("schreibt den abgelesenen Monat als letzten Tag des Monats an das Geraet", async () => {
+    kasten(null);
+    const r = await pruefe("2028-02");
+    expect(r.ok && r.wert.geraeteAuffaellig).toBe(0);
+    expect(gespeichert()).toBe("2028-02-29");
+    expect(nachweis(r.ok ? r.wert.checkId : "")).toMatchObject({ ablaufGesetzt: "2028-02-29" });
+    expect(t.db.select().from(maengel).all()).toHaveLength(0);
+  });
+
+  it("derselbe Monat laesst ein tagesgenau gepflegtes Datum stehen", async () => {
+    kasten("2028-02-10");
+    const r = await pruefe("2028-02");
+    expect(gespeichert()).toBe("2028-02-10");
+    expect(nachweis(r.ok ? r.wert.checkId : "")).not.toHaveProperty("ablaufGesetzt");
+  });
+
+  it("ohne Angabe bleibt das Datum, wie es ist — der Check loescht keins", async () => {
+    kasten("2028-02-10");
+    await pruefe();
+    expect(gespeichert()).toBe("2028-02-10");
+  });
+
+  it("ein abgelaufener Kasten ist auffaellig und wird ein Mangel — auch ohne neue Angabe", async () => {
+    kasten("2026-10-31");
+    const r = await pruefe(undefined, { bemerkung: "Siegel ist noch zu" });
+    expect(r.ok && r.wert.geraeteAuffaellig).toBe(1);
+    expect(r.ok && r.wert.geraeteGemeldet).toBe(1);
+    expect(t.db.select().from(maengel).all().map((m) => ({ geraet: m.geraetId, text: m.beschreibung }))).toEqual([
+      { geraet: "g-eh", text: "Abgelaufen, galt bis 10/2026 — Siegel ist noch zu" },
+    ]);
+    expect(nachweis(r.ok ? r.wert.checkId : "")).toMatchObject({ abgelaufen: true });
+  });
+
+  it("der laufende Monat gilt noch: abgelaufen ist der Kasten erst danach", async () => {
+    kasten(null);
+    const r = await pruefe("2026-12");
+    expect(r.ok && r.wert.geraeteAuffaellig).toBe(0);
+    expect(gespeichert()).toBe("2026-12-31");
+  });
+
+  it("ein neuer Kasten mit neuem Datum raeumt den Befund aus: kein Mangel", async () => {
+    kasten("2026-10-31");
+    const r = await pruefe("2031-05");
+    expect(r.ok && r.wert.geraeteAuffaellig).toBe(0);
+    expect(gespeichert()).toBe("2031-05-31");
+    expect(t.db.select().from(maengel).all()).toHaveLength(0);
+  });
+
+  it("ein fehlender Kasten bekommt kein Datum", async () => {
+    kasten(null);
+    await checkAbschluss({
+      fahrzeugId: "fz-1", ...leer, geraete: [{ geraetId: "g-eh", vorhanden: false, ablauf: "2031-05" }],
+    }, t.db);
+    expect(gespeichert()).toBeNull();
+  });
+
+  it("andere Geraete bleiben, wie sie waren: kein Datum, kein Mangel aus dem Ablauf", async () => {
+    kasten("2026-10-31", { name: "Warnwesten-Satz" });
+    const r = await pruefe("2031-05");
+    expect(r.ok && r.wert.geraeteAuffaellig).toBe(0);
+    expect(gespeichert()).toBe("2026-10-31");
+  });
+
+  it("weist eine Angabe ab, die kein Monat ist", async () => {
+    kasten(null);
+    const r = await pruefe("2031-13");
+    expect(r.ok).toBe(false);
+    expect(gespeichert()).toBeNull();
   });
 });
 

@@ -19,8 +19,8 @@ import { LoeschDialog } from "../../../../_ui/LoeschDialog";
 /**
  * Plomben einer Einheit — IDA-222, als Liste seit IDA-429.
  *
- * Die Verwaltung legt fest, WELCHER Behaelter verplombt wird und welches Fach
- * er abdeckt. Die Nummer setzt der Vollcheck; hier steht nur, ob und wann.
+ * Die Verwaltung legt fest, WELCHER Behaelter verplombt wird und in welchem
+ * Fach er liegt (IDA-457). Die Nummer setzt der Check; hier steht nur, ob und wann.
  *
  * IDA-429: vorher stand je Plombe eine offene Fachwahl, ein Schalter und zwei
  * Marken untereinander, das Anlegeformular hing ohne Abstand darunter. Jetzt
@@ -60,10 +60,10 @@ type PlombeWerte = { bezeichnung?: string; fachLabel?: string };
 /**
  * Anlegen (`zeile` fehlt) und Bearbeiten in einem Dialog.
  *
- * ⚠️ WER DAS FACH AENDERT, OEFFNET DIE PLOMBE (`_actions/plomben.ts`). Der
- * Dialog nennt die Folge, sobald das Fach einer stehenden Plombe ein anderes
- * wird — vorher war es ein Klick in eine Auswahlliste, und die Nummer war weg.
- * Ein neuer Name laesst sie zu: der Behaelter ist derselbe.
+ * IDA-457: EIN ANDERES FACH LAESST DIE PLOMBE STEHEN. Bis dahin oeffnete der
+ * Fachwechsel sie, weil sie ihr Fach bezeugte, und der Dialog nannte die Folge.
+ * Seitdem sagt das Fach nur, wo der Behaelter liegt; die Nummer bleibt, wie bei
+ * einem neuen Namen: der Behaelter ist derselbe.
  */
 function PlombeDialog({
   lagerortId,
@@ -81,11 +81,8 @@ function PlombeDialog({
   const [laeuft, start] = useTransition();
   const laeuftRef = useRef(false);
   const router = useRouter();
-  const fach = Form.useWatch("fachLabel", form);
 
   const fachOptionen = faecher.map((f) => ({ value: f, label: f }));
-  const oeffnet = zeile !== undefined && zeile.aktiv && zeile.gesetzt !== null
-    && (fach ?? null) !== zeile.fachLabel;
 
   function schliessen(): void {
     if (laeuftRef.current) return;
@@ -160,24 +157,16 @@ function PlombeDialog({
             maxLength={120}
           />
         </Form.Item>
-        <Form.Item name="fachLabel" label="Fach, das sie abdeckt">
+        <Form.Item name="fachLabel" label="Fach">
           <Select<string>
             {...FACHWAHL}
             allowClear
-            aria-label="Fach, das sie abdeckt"
+            aria-label="Fach"
             placeholder="Kein Fach"
             options={fachOptionen}
           />
         </Form.Item>
       </Form>
-      {oeffnet ? (
-        <Alert
-          type="info"
-          showIcon={false}
-          title="Mit einem anderen Fach gilt die Plombe als nicht gesetzt."
-          data-rolle="plombe-oeffnet"
-        />
-      ) : null}
       {fehler ? (
         <div style={{ marginBlockStart: SPACE.sm }}>
           <Alert type="warning" showIcon={false} title={fehler} />
@@ -336,7 +325,7 @@ export function PlombenEditor({
 }: {
   lagerortId: string;
   plomben: PlombeVerwaltungZeile[];
-  /** Die Faecher der Soll-Bestueckung — nur sie kann eine Plombe abdecken. */
+  /** Die Faecher der Soll-Bestueckung — dort liegt der verplombte Behaelter. */
   faecher: string[];
 }) {
   const [anlegenOffen, setAnlegenOffen] = useState(false);

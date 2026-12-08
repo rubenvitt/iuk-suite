@@ -213,7 +213,6 @@ describe("verwaltungscheckAbschluss — Zählung", () => {
         { id: "sp-2", artikelId: "art-1", fachLabel: "2" },
         { id: "sp-3", artikelId: "art-2", fachLabel: "2" },
       ],
-      plomben: [],
       letzterCheckId: SENDUNG,
     });
     expect(vorlage.abgedeckt).toBe(2);
@@ -563,26 +562,17 @@ describe("verwaltungscheckAbschluss — Ausgleich", () => {
 });
 
 describe("verwaltungscheckAbschluss — Plomben", () => {
-  it("setzt eine Nummer nur, wenn das Fach der Plombe ganz gezählt ist", async () => {
+  // IDA-457: eine Plombe deckt nichts ab — ihre Nummer hängt an keiner Zählung mehr.
+  it("setzt eine Nummer, auch wenn das Fach der Plombe nicht ganz gezählt ist", async () => {
     buchen("fz-1", 5);
     buchen("fz-1", 4, "ch-2", "art-2");
 
-    const halb = await verwaltungscheckAbschluss(nutzlast({
+    const erg = await verwaltungscheckAbschluss(nutzlast({
       plomben: [{ plombeId: "pl-2", nummer: "A-123" }],
     }), t.db);
-    expect(halb).toEqual({ ok: false, fehler: "Plombe „Siegel Fach 2“: erst das ganze Fach 2 zählen." });
-    expect(t.db.select().from(plomben).where(eq(plomben.id, "pl-2")).get()!.nummer).toBeNull();
-
-    const ganz = await verwaltungscheckAbschluss(nutzlast({
-      positionen: [
-        { sollPositionId: "sp-1", ist: 3 }, { sollPositionId: "sp-2", ist: 2 },
-        { sollPositionId: "sp-3", ist: 4 },
-      ],
-      plomben: [{ plombeId: "pl-2", nummer: "A-123" }],
-    }), t.db);
-    expect(ganz.ok).toBe(true);
-    if (!ganz.ok) return;
-    expect(ganz.wert.plombenGesetzt).toBe(1);
+    expect(erg.ok).toBe(true);
+    if (!erg.ok) return;
+    expect(erg.wert.plombenGesetzt).toBe(1);
     const pl = t.db.select().from(plomben).where(eq(plomben.id, "pl-2")).get()!;
     expect(pl.nummer).toBe("A-123");
     expect(pl.gesetztAt).not.toBeNull();

@@ -550,15 +550,15 @@ describe("/helfer/check — der Schnitt aufs Fahrzeug (Falle 15)", () => {
       .toBe("artikelId,artikelName,einheit,fachLabel,fahrzeugBestand,handlagerBestand,handlagerFach,id,soll,sollMax");
   });
 
-  it("reicht von den Geraeten NUR id, typ, name, die Selbsttest-Frage und das Fach", async () => {
+  it("reicht von den Geraeten NUR id, typ, name, die Selbsttest-Frage, das Fach und das Ablaufdatum", async () => {
     // `GeraetZeile` traegt vierzehn Felder — darunter `barcode`, `anmerkung`,
-    // `beschreibung`, `mtkFaellig` und die gerechnete `faelligkeit`. Der Check
-    // braucht fuenf (IDA-411: `selbsttest`; IDA-441: `fachLabel` fuer den Laufweg).
+    // `beschreibung`, `mtkFaellig` und die gerechnete `faelligkeit`. Der Check braucht sechs
+    // (IDA-411: `selbsttest`; IDA-441: `fachLabel` fuer den Laufweg; IDA-461: `ablaufdatum`).
     fahrzeuge.mockReturnValue([FZ("fz-1")]);
     geraeteFuer.mockReturnValue([GERAET("g-1")]);
     await mount(await CheckSeite(sp()));
     expect(query("[data-rolle='flow']").getAttribute("data-geraete-felder"))
-      .toBe("fachLabel,id,name,selbsttest,typ");
+      .toBe("ablaufdatum,fachLabel,id,name,selbsttest,typ");
     expect(query("[data-rolle='flow']").getAttribute("data-geraete-ids")).toBe("g-1");
   });
 
@@ -1458,6 +1458,50 @@ describe("/helfer/check — Schritt „Fahrzeug“ (IDA-449)", () => {
     await mount(await CheckSeite(sp()));
     expect(JSON.parse(query("[data-rolle='flow']").getAttribute("data-fahrzeug-pruefung")!))
       .toEqual({ art: "fahrzeug", kmAkte: null });
+  });
+
+  /*
+   * IDA-461 — der Erste-Hilfe-Kasten gehört zum Schritt „Fahrzeug" und damit zu jedem Check: er wird
+   * nicht gezogen und nimmt keinem Gerät den Platz im Wechsel.
+   */
+  const MIT_KASTEN = () => [
+    ...["g-1", "g-2", "g-3", "g-4", "g-5", "g-6"].map((id) => ({ ...GERAET(id), immerPruefen: id === "g-1" })),
+    { ...GERAET("g-eh"), typ: "objekt" as const, name: "KFZ-Verbandkasten", mtkFaellig: null, ablaufdatum: "2031-05-31" },
+  ];
+
+  it("der Kurzcheck eines Fahrzeugs bekommt den Erste-Hilfe-Kasten immer, zusätzlich zu den gezogenen (IDA-461)", async () => {
+    einheit("fahrzeug");
+    fahrzeuge.mockReturnValue([FZ("fz-1")]);
+    geraeteFuer.mockReturnValue(MIT_KASTEN());
+    await mount(await CheckSeite(sp({ art: "kurz" })));
+    const flow = query("[data-rolle='flow']");
+    const ids = flow.getAttribute("data-geraete-ids")!.split(",");
+    expect(ids).toHaveLength(6);
+    expect(ids).toContain("g-eh");
+    const gruende = JSON.parse(flow.getAttribute("data-geraete-gruende")!) as (string | null)[];
+    expect(gruende[ids.indexOf("g-eh")]).toBeNull();
+    expect(gruende.filter((g) => g !== null)).toHaveLength(5);
+    expect(flow.getAttribute("data-geraete-uebrig")).toBe("1");
+  });
+
+  it("die Wahl zählt den Kasten nicht zu den Geräten im Wechsel (IDA-461)", async () => {
+    einheit("fahrzeug");
+    fahrzeuge.mockReturnValue([FZ("fz-1")]);
+    geraeteFuer.mockReturnValue(MIT_KASTEN());
+    await mount(await CheckSeite(sp()));
+    const wahl = query("[data-rolle='art-wahl']");
+    expect(JSON.parse(wahl.getAttribute("data-kurz")!)).toMatchObject({ geraete: 5 });
+    expect(wahl.getAttribute("data-geraete-gesamt")).toBe("6");
+  });
+
+  it("ohne Schritt „Fahrzeug“ ist der Kasten ein Gerät wie jedes andere und läuft im Wechsel mit (IDA-461)", async () => {
+    einheit("tasche");
+    fahrzeuge.mockReturnValue([FZ("fz-1")]);
+    geraeteFuer.mockReturnValue(MIT_KASTEN());
+    await mount(await CheckSeite(sp({ art: "kurz" })));
+    const flow = query("[data-rolle='flow']");
+    expect(flow.getAttribute("data-geraete-ids")!.split(",")).toHaveLength(5);
+    expect(flow.getAttribute("data-geraete-uebrig")).toBe("2");
   });
 
   it.each(["tasche", null] as const)("reicht einer Einheit der Art %s keinen Schritt", async (art) => {

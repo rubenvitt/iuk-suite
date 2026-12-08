@@ -1093,6 +1093,8 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
     { id: "ger-spineboard-rtw1", typ: "objekt" as const, barcode: "4012345678970", name: "Spineboard", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: "Mit Kopffixierung und Gurtspinne", ablaufdatum: null },
     { id: "ger-funk-rtw1", typ: "objekt" as const, barcode: "4012345678987", name: "Handfunkgerät", lagerortId: RTW, fachLabel: "Notfallrucksack", anmerkung: null, mtkFaellig: null, beschreibung: "Digitalfunk", ablaufdatum: null },
     { id: "ger-tragestuhl-rtw1", typ: "objekt" as const, barcode: "4012345678994", name: "Tragestuhl", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: null, ablaufdatum: null },
+    // IDA-461: der Kasten steht im Schritt „Fahrzeug"; sein Datum läuft in gut einem Jahr ab.
+    { id: "ger-verbandkasten-rtw1", typ: "objekt" as const, barcode: null, name: "KFZ-Verbandkasten", lagerortId: RTW, fachLabel: null, anmerkung: null, mtkFaellig: null, beschreibung: "DIN 13164, im Fahrerhaus", ablaufdatum: tagIso(jetzt, 400) },
     { id: "ger-warnwesten-lager", typ: "objekt" as const, barcode: null, name: "Warnwesten-Satz (6 Stk.)", lagerortId: LAGER_KELLER, anmerkung: null, mtkFaellig: null, beschreibung: "EN ISO 20471, Klasse 2", ablaufdatum: tagIso(jetzt, 25) },
   ].filter((g) => !gerDa.has(g.id));
   for (const g of geraeteListe) {

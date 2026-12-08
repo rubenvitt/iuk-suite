@@ -38,4 +38,4 @@ export function plombenFuerLagerort(
     .sort((a, b) => laufweg(a.fachLabel, b.fachLabel));
 }
 
-export { plombeDecktAb, plombenNummerNorm } from "../plombe";
+export { plombeSteht, plombenNummerNorm } from "../plombe";

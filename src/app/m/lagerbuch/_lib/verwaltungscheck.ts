@@ -235,7 +235,7 @@ export function ausgleichZeilen(daten: VerwaltungscheckDaten, z: ZaehlZustand, j
 }
 
 export type Sperrgrund = {
-  art: "teilartikel" | "plombe" | "abgelaufen" | "menge" | "druck" | "leer";
+  art: "teilartikel" | "abgelaufen" | "menge" | "druck" | "leer";
   text: string;
   /** Nur „teilartikel": der Artikelname — `sperrZeilenKurz` fasst danach zusammen. */
   artikel?: string;
@@ -285,13 +285,7 @@ export function sperrGruende(daten: VerwaltungscheckDaten, z: ZaehlZustand, jetz
     gruende.push({ art: "teilartikel", text: `${artikelName}: auch in ${faecher.join(", ")} zählen`, artikel: artikelName });
   }
 
-  // Spec 6.12.3: eine neue Nummer an einer Plombe mit Fach verlangt das ganze Fach. Ohne Fach frei.
-  for (const pl of daten.plomben) {
-    if (pl.fachLabel === null || !z.plomben[pl.id]?.trim()) continue;
-    if (daten.positionen.some((p) => p.fachLabel === pl.fachLabel && !gezaehlt(z, p.id))) {
-      gruende.push({ art: "plombe", text: `Plombe „${pl.bezeichnung}“: erst das ganze Fach ${pl.fachLabel} zählen.` });
-    }
-  }
+  // IDA-457: eine neue Plombennummer verlangt kein gezähltes Fach mehr — eine Plombe deckt nichts ab.
 
   // Spec 6.12.2: wer aussondert, trägt den Verfall danach nach oder leert ihn.
   for (const [artikelId, positionen] of artikel) {

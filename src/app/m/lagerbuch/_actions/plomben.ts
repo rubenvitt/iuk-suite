@@ -17,16 +17,15 @@ import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
 /**
  * Plomben einer Einheit pflegen (IDA-222).
  *
- * Die Verwaltung legt fest, WELCHE Behaelter verplombt werden und welches Fach
- * der Soll-Bestueckung sie abdecken. Die NUMMER setzt sie hier nicht — die
- * setzt der Vollcheck, wenn der Behaelter wirklich zu ist. Eine Nummer aus der
- * Verwaltung bezeugte einen Inhalt, den niemand gezaehlt hat.
+ * Die Verwaltung legt fest, WELCHE Behaelter verplombt werden und in welchem
+ * Fach der Soll-Bestueckung sie liegen. Die NUMMER setzt sie hier nicht — die
+ * setzt der Check, wenn der Behaelter wirklich zu ist. Eine Nummer aus der
+ * Verwaltung bezeugte einen Verschluss, den niemand gesehen hat.
  *
- * ⚠️ WER DAS FACH AENDERT, OEFFNET DIE PLOMBE. Sie bezeugt den Inhalt genau
- * des Fachs, das beim Setzen galt; deckt sie danach ein anderes ab, waere das
- * eine Zusage ueber Positionen, die beim Verplomben niemand angesehen hat.
- * Dasselbe beim Reaktivieren: was stillgelegt war, kann zwischendurch geoeffnet
- * worden sein.
+ * IDA-457: EIN ANDERES FACH LAESST DIE PLOMBE STEHEN. Das Fach sagt nur, wo sie
+ * sitzt; abgedeckt wird nichts (`_lib/plombe.ts`). Bis dahin oeffnete der
+ * Fachwechsel sie. ⚠️ Das REAKTIVIEREN oeffnet sie weiter: was stillgelegt war,
+ * kann zwischendurch geoeffnet worden sein.
  */
 
 const FEHLER = "Plombe konnte nicht gespeichert werden.";
@@ -102,14 +101,13 @@ export async function plombeAendern(
     try {
       const alt = db.select().from(plomben).where(wo).get();
       if (!alt) return { ok: false, fehler: "Plombe nicht gefunden." };
-      const fachGeaendert = v.fachLabel !== undefined && v.fachLabel !== alt.fachLabel;
       const reaktiviert = v.aktiv === true && !alt.aktiv;
       db.update(plomben).set({
         ...(v.bezeichnung !== undefined ? { bezeichnung: v.bezeichnung } : {}),
         ...(v.fachLabel !== undefined ? { fachLabel: v.fachLabel } : {}),
         ...(v.aktiv !== undefined ? { aktiv: v.aktiv } : {}),
-        // Kopf: ein neues Fach oder eine Rueckkehr aus der Stilllegung oeffnet die Plombe.
-        ...(fachGeaendert || reaktiviert ? { nummer: null, gesetztAt: null } : {}),
+        // Kopf: eine Rueckkehr aus der Stilllegung oeffnet die Plombe.
+        ...(reaktiviert ? { nummer: null, gesetztAt: null } : {}),
       }).where(wo).run();
     } catch {
       return { ok: false, fehler: FEHLER };

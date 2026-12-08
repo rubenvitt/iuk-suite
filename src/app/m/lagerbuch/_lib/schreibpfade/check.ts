@@ -15,6 +15,9 @@ import {
   bzGeraete, checks, geraete, lagerorte, maengel, newId, o2Flaschen, o2Messungen, plomben, sollPositionen,
 } from "../../_db/schema";
 import { CHECK_MESSUNG, ZUSTAND_DEFEKT, type Zustand } from "../konstanten";
+import { istErsteHilfeKasten } from "../domain/fahrzeugpruefung";
+import { objektAblauf } from "../domain/geraet";
+import { ablaufNachEingabe, monatText, monatVon } from "../domain/kastenAblauf";
 import { o2Status } from "../domain/o2";
 import { istAbgelaufen } from "../domain/verfall";
 import { fmtVerfallLang } from "../format";
@@ -92,6 +95,8 @@ export type GeraetAntwort = {
   zustand?: Zustand;
   bemerkung?: string;
   selbsttest?: boolean;
+  /** IDA-461: das Ablaufdatum vom Etikett („YYYY-MM"); geschrieben nur bei einem Gerät vom Typ „Objekt". */
+  ablauf?: string;
 };
 
 /**
@@ -102,6 +107,11 @@ export type GeraetAntwort = {
  * MANGEL, ohne weiteren Handgriff: am Gerät, unter Mängel und im Sofort-Push
  * wie jede andere Meldung. Ist zu diesem Gerät schon einer offen, bleibt es bei
  * dem einen.
+ *
+ * IDA-461 — DER ERSTE-HILFE-KASTEN HAT EIN ABLAUFDATUM. Ein abgelesener Monat wird an das Gerät
+ * geschrieben (letzter Tag des Monats), und ein abgelaufener Kasten ist ein Mangel wie ein defekter.
+ * Erkannt wird der Kasten am Namen (`istErsteHilfeKasten`), wie im Schritt „Fahrzeug"; andere
+ * Objekte mit Ablaufdatum bleiben, wie sie waren — der Check fragt sie nicht danach.
  */
 export function bucheGeraeteAntworten(
   tx: Tx,
@@ -115,15 +125,25 @@ export function bucheGeraeteAntworten(
   let auffaellig = 0;
   let gemeldet = 0;
   const geraeteHier = new Map(
-    tx.select({ id: geraete.id, selbsttest: geraete.selbsttest }).from(geraete)
-      .where(eq(geraete.lagerortId, a.fahrzeug.id)).all().map((g) => [g.id, g.selbsttest]),
+    tx.select({
+      id: geraete.id, selbsttest: geraete.selbsttest, typ: geraete.typ, name: geraete.name,
+      ablaufdatum: geraete.ablaufdatum,
+    }).from(geraete).where(eq(geraete.lagerortId, a.fahrzeug.id)).all().map((g) => [g.id, g]),
   );
   const ortsart = ortsartAus(a.fahrzeug);
+  const jetzt = new Date();
   const ergebnis = a.antworten.map((e): CheckGeraetRoh => {
-    if (!geraeteHier.has(e.geraetId)) throw new Error("Gerät gehört nicht zu diesem Fahrzeug");   // WURF 2
-    const selbsttest = e.vorhanden && geraeteHier.get(e.geraetId) === true ? e.selbsttest : undefined;
+    const g = geraeteHier.get(e.geraetId);
+    if (!g) throw new Error("Gerät gehört nicht zu diesem Fahrzeug");   // WURF 2
+    const selbsttest = e.vorhanden && g.selbsttest === true ? e.selbsttest : undefined;
     const selbsttestDurchgefallen = selbsttest === false;
-    if (!e.vorhanden || e.zustand === ZUSTAND_DEFEKT || selbsttestDurchgefallen) {
+    // IDA-461: nur am vorhandenen Objekt — ein Medizingerät führt MTK, kein Ablaufdatum.
+    const istKasten = g.typ === "objekt" && istErsteHilfeKasten(g.name);
+    const ablauf = e.vorhanden && istKasten ? ablaufNachEingabe(g.ablaufdatum, e.ablauf) : g.ablaufdatum;
+    const ablaufNeu = ablauf !== g.ablaufdatum && ablauf !== null;
+    if (ablaufNeu) tx.update(geraete).set({ ablaufdatum: ablauf }).where(eq(geraete.id, g.id)).run();
+    const abgelaufen = e.vorhanden && istKasten && objektAblauf(ablauf, jetzt).ueberfaellig;
+    if (!e.vorhanden || e.zustand === ZUSTAND_DEFEKT || selbsttestDurchgefallen || abgelaufen) {
       auffaellig++;
       if (!offenerMangelZuGeraet(tx, e.geraetId)) {
         legeMangelAn(tx, {
@@ -132,11 +152,13 @@ export function bucheGeraeteAntworten(
           // IDA-411: ein durchgefallener Selbsttest sagt es selbst, die Bemerkung steht dahinter.
           beschreibung: selbsttestDurchgefallen
             ? ["Selbsttest nicht bestanden", e.bemerkung].filter(Boolean).join(" — ")
-            : e.bemerkung || null,
+            : abgelaufen
+              ? [`Abgelaufen, galt bis ${monatText(monatVon(ablauf))}`, e.bemerkung].filter(Boolean).join(" — ")
+              : e.bemerkung || null,
           melderName: null,
           quelle: a.quelle,
           fotos: 0,
-          jetzt: new Date(),
+          jetzt,
           geraetId: e.geraetId,
           checkId: a.checkId,
         });
@@ -147,6 +169,8 @@ export function bucheGeraeteAntworten(
       geraetId: e.geraetId, vorhanden: e.vorhanden,
       zustand: e.zustand ?? null, bemerkung: e.bemerkung ?? null,
       ...(selbsttest !== undefined ? { selbsttest } : {}),
+      ...(ablaufNeu ? { ablaufGesetzt: ablauf } : {}),
+      ...(abgelaufen ? { abgelaufen: true } : {}),
     };
   });
   return { ergebnis, auffaellig, gemeldet };
