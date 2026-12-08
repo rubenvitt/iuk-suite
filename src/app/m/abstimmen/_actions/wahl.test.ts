@@ -316,9 +316,8 @@ describe("Verwaltung", () => {
     expect((await wahlAnlegen({ titel: "x", plaetze: 1, reihenfolge: "eingabe", kandidaten: namen(21) })).ok).toBe(false);
     expect((await wahlAnlegen({ titel: "x", plaetze: 0, reihenfolge: "eingabe", kandidaten: namen(2) })).ok).toBe(false);
     expect((await wahlAnlegen({ titel: "x", plaetze: 3, reihenfolge: "eingabe", kandidaten: namen(20) })).ok).toBe(true);
-    // 20 Personen einzeln (je Ja/Nein/Enthaltung) mit UUID-Kennungen sprengen die 1024 Byte der Urne.
-    expect(await wahlAnlegen({ titel: "x", plaetze: 20, reihenfolge: "eingabe", kandidaten: namen(20) }))
-      .toEqual({ ok: false, fehler: "Zu viele oder zu lange Einträge für einen Stimmzettel." });
+    // 20 Personen einzeln (je Ja/Nein/Enthaltung) passen dank kurzer Kandidaten-IDs in die 1024 Byte der Urne.
+    expect((await wahlAnlegen({ titel: "x", plaetze: 20, reihenfolge: "eingabe", kandidaten: namen(20) })).ok).toBe(true);
   });
 });
 
