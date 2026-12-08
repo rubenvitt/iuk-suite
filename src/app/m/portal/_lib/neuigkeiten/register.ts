@@ -67,6 +67,7 @@ import feedbackEhrlichGesagtAdresse from "@/app/m/portal/_lib/neuigkeiten/notize
 import feedbackUmfrageStarten from "@/app/m/portal/_lib/neuigkeiten/notizen/feedback/2026-11-10-umfrage-starten";
 import feedbackLiveQuiz from "@/app/m/portal/_lib/neuigkeiten/notizen/feedback/2026-11-26-live-quiz";
 import feedbackDienstabend from "@/app/m/portal/_lib/neuigkeiten/notizen/feedback/2026-11-26-dienstabend";
+import abstimmenWahlenUndUmfragen from "@/app/m/portal/_lib/neuigkeiten/notizen/abstimmen/2026-12-08-wahlen-und-umfragen";
 import wartungGeraetewartung from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2026-11-03-geraetewartung";
 import wartungMaterialkisten from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2026-11-04-materialkisten";
 import wartungUnterlagen from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2026-11-04-unterlagen";
@@ -269,6 +270,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   feedbackUmfrageStarten,
   feedbackLiveQuiz,
   feedbackDienstabend,
+  abstimmenWahlenUndUmfragen,
   wartungGeraetewartung,
   wartungMaterialkisten,
   wartungUnterlagen,

@@ -11,7 +11,8 @@ Neues benennt, das in einem zweiten Modul auftaucht, trägt es hier ein.
 ## Anrede
 
 - **„du"** auf allem, was Helferinnen und Helfer benutzen: Helferwege per Code oder QR, Telefonseiten,
-  Dienstabende (Feedback und Quiz), Kommunikationspläne, Drohnentraining, Gemeinschaft, Bar-Anfrage, Verwaltung.
+  Dienstabende (Feedback und Quiz), Abstimmen (Stimmzettel und Umfragen), Kommunikationspläne, Drohnentraining,
+  Gemeinschaft, Bar-Anfrage, Verwaltung.
 - **„Sie"** nur im Modul **Dateien** auf den öffentlichen Seiten (Freigabe- und Abgabelinks). Sie gehen
   auch an Außenstehende: Behörden, andere Organisationen, Veranstalter. Das ist eine bewusste Ausnahme.
 - Innerhalb einer Seite nie gemischt. Eine Meldung, die auf beiden Arten von Seiten erscheinen kann,
@@ -75,6 +76,7 @@ Je Modul höchstens **eine** Bedeutung. Wo etwas anderes passiert, steht das Ver
 | Modul | Wort |
 |---|---|
 | Dienstabend: einen Abend für Rückmeldungen öffnen | **Umfrage starten** |
+| Abstimmen: Wahl oder Umfrage für Stimmen und Antworten öffnen | **Wahl öffnen**, **Umfrage öffnen** (vor dem Öffnen lesen Teilnehmende „noch nicht freigegeben") |
 | Kummerkasten: Antwort an die meldende Person | **Antwort senden** |
 | Aufgaben: fertig gemeldete Arbeit abnehmen | **Freigeben** (die eine Bedeutung im Modul) |
 | Helfer: für das Einsatztagebuch | **Bereitstellen** / **nicht mehr bereitstellen** |
@@ -108,6 +110,35 @@ Im Modul stehen außerdem zwei Dinge, die nicht dasselbe Wort bekommen:
 
 Nicht: „Feedback" für das Modul, „Umfrage" für das Quiz, „Präsentation" oder „Leinwand" für den
 Beamer, „anonym" als Name der Quiz-Art (anonym ist eine Eigenschaft des Lagebilds, kein Name).
+
+## Abstimmen
+
+Die App **Abstimmen** hat zwei Werkzeuge: geheime **Wahlen** und anonyme **Umfragen**.
+
+| Wo | Wort |
+|---|---|
+| Die geheime Abstimmung über Personen | **Wahl** (Menüpunkt **Wahlen**; Aktionen **Wahl anlegen**, **Wahl öffnen**, **Wahl schließen**, **Auszählen**) |
+| Wer auf dem Stimmzettel steht | **Kandidierende**, je Person **Person** (Knopf **Person hinzufügen**) |
+| Was zu besetzen ist | **Plätze** („Zu vergebende Plätze") |
+| Die Karte oder der Link für genau eine Stimme | **Wahlcode**, im Zusammenhang kurz **Code** (Karte **Codes ausgeben**, Aktionen **Zettel drucken**, **Kopieren**, **Ungültig machen**, **Weitere Codes erzeugen**) |
+| Zustände eines Wahlcodes | **frei**, **benutzt**, **ungültig**; der lokale Merker heißt **Ausgegeben** |
+| Der private Schlüssel der Wahlleitung | **Auszählschlüssel** (Aktionen **Als Datei sichern**, **Drucken**); woran man ihn erkennt: **Fingerabdruck** |
+| Die Abgabe auf dem Stimmzettel | **Stimme abgeben**, danach **Ja, abgeben**; Rückmeldung **Deine Stimme ist gezählt.** |
+| Wer sich nicht für einen Namen entscheidet | **Enthaltung** |
+| Im Ergebnis | **gewählt**, **Stichwahl** (bei Gleichstand an der Grenze), **Beteiligung** („12 von 20") |
+| Die Ansicht für Leinwand oder Bildschirm im Raum | **Beamer** (**Beamer-Adresse**), wie im Dienstabend |
+| Die anonyme Befragung mit eigenem Link | **Umfrage** (Menüpunkt **Umfragen**; Aktionen **Umfrage anlegen**, **Umfrage öffnen**, **Umfrage schließen**, **Wieder öffnen**, **Duplizieren**, **Teilen**, **Aushang drucken**) |
+| Ein Baustein der Umfrage | **Frage** (Knopf **Frage hinzufügen**), gliedernd **Zwischenüberschrift**; verpflichtend: **Pflichtfrage**, im Formular **Pflicht** |
+| Was jemand einschickt | **Antwort** (Knopf **Antworten absenden**); die Zusammenfassung heißt **Auswertung** |
+
+**Umfrage** ist hier das eigenständige Werkzeug der App Abstimmen. Im Dienstabend heißt **Umfrage
+starten** dagegen das Öffnen des Feedback-Bogens eines Abends; dort ist „Umfrage" kein eigenes Ding.
+Ein Satz, der beides berühren kann, nennt die App: „eine Umfrage in der App Abstimmen".
+
+Nicht: „Zugangscode" für den Wahlcode (ein Zugangscode lässt hinein, ein Wahlcode gilt für genau eine
+Stimme), „Token" oder „Schlüssel" für den Wahlcode, „Passwort" oder „Privatschlüssel" für den
+Auszählschlüssel, „Kandidaten" ohne Genderung, „abstimmen" als Knopf auf dem Stimmzettel, „Formular"
+für die Umfrage.
 
 ## Technikwörter
 

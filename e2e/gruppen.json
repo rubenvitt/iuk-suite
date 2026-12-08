@@ -17,7 +17,7 @@
   },
   {
     "name": "eimer-5",
-    "specs": "e2e/aufgaben-anleitung.spec.ts e2e/feedback.spec.ts e2e/files-hosts.spec.ts e2e/konto-widerruf.spec.ts e2e/lagerbuch-helfer.spec.ts e2e/lagerbuch-kategorien.spec.ts e2e/lagerbuch-schraenke.spec.ts e2e/monatswaehler-schmal.spec.ts e2e/radio-verwaltung.spec.ts e2e/shell-mobil.spec.ts e2e/shell-spaltenaufteilung.spec.ts e2e/theme.spec.ts e2e/wartung.spec.ts"
+    "specs": "e2e/abstimmen.spec.ts e2e/aufgaben-anleitung.spec.ts e2e/feedback.spec.ts e2e/files-hosts.spec.ts e2e/konto-widerruf.spec.ts e2e/lagerbuch-helfer.spec.ts e2e/lagerbuch-kategorien.spec.ts e2e/lagerbuch-schraenke.spec.ts e2e/monatswaehler-schmal.spec.ts e2e/radio-verwaltung.spec.ts e2e/shell-mobil.spec.ts e2e/shell-spaltenaufteilung.spec.ts e2e/theme.spec.ts e2e/wartung.spec.ts"
   },
   {
     "name": "eimer-6",
