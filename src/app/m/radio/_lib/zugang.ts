@@ -424,10 +424,10 @@ export function verwaltungsZiel(headersEingang: Headers): string {
  * Verwaltung stumm mit 404, und die naechste Person sucht den Fehler im Modul statt in
  * der `.env`.
  *
- * ⚠️ FRISCHE: BIS ZU EINE STUNDE VERZUG. Gruppen im JWT sind nur so frisch wie der letzte
- * erfolgreiche Token-Refresh; der Takt ist die Access-Token-Lebensdauer von Pocket ID,
- * nicht die Sitzungsdauer von 30 Tagen (`CLAUDE.md`, Abschnitt „Zugriffsschutz“, von Spec:698 dafuer zitiert).
- * Der Verzug wird HINGENOMMEN.
+ * FRISCHE: BIS ZU EINE MINUTE VERZUG. Die Gruppen im JWT gleicht `core/auth/gruppenAbgleich.ts`
+ * mit Pocket ID ab; ohne API-Schluessel erst beim Token-Refresh (Access-Token-Lebensdauer),
+ * nicht nach der Sitzungsdauer von 30 Tagen (`CLAUDE.md`, Abschnitt „Zugriffsschutz“, von Spec:698 dafuer zitiert).
+ * Der Rest-Verzug wird HINGENOMMEN.
  *
  * ✅ `merkeNutzer` STEHT SEIT PLANTEIL 4 / V3 IM RIEGEL — und zwar NACH ihm (NS-Z7).
  * Kapitel 1 §1.5 (Spec:669-673) fuehrt den Riegel in FUENF Schritten ohne den Schreiber,

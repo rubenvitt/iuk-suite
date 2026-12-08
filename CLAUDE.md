@@ -122,8 +122,8 @@ Modul-Metadaten (Auth, Gruppen, Hosts) stehen in `src/core/registry.ts`, je Modu
   Moduls wird serverseitig aus der Datenbank aufgelöst, nie aus einem URL-Parameter (IDOR). Vorbild:
   `assertGroupAccess` in `feedback`.
 - Modul-Admin ist `isModuleAdmin` aus `core/groups`, **nicht** `session.user.isAdmin` (suiteweit).
-- Gruppen im JWT sind nur so frisch wie der letzte Token-Refresh (Takt ≈ 1 Stunde): ein Entzug wirkt
-  verzögert; wo das zu lang ist, aus der Datenbank auflösen.
+- Gruppen im JWT gleicht `core/auth/gruppenAbgleich.ts` je Person höchstens minütlich mit Pocket ID ab
+  (Rechte-Seite der Suite: sofort); ohne `POCKET_ID_API_KEY` gilt der Token-Refresh (Takt ≈ 1 Stunde).
 - Aufgefrischt wird nur in `src/proxy.ts` und auf `/api/auth/*`, nie bei `auth()` aus einer Server
   Component — Pocket ID rotiert ohne Gnadenfrist, ein verlorenes Refresh-Token kostet die Sitzung.
 - `src/proxy.ts` **ist** die Middleware (Next.js 16). Wer die Auth-Config zwischen Objekt- und

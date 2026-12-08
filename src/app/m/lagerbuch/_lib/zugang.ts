@@ -233,10 +233,10 @@ export function verwaltungsZiel(headers: Headers): string {
  * und einem Druckbogen mit Token-Codes im Klartext ist das mehr wert.
  * `/verwaltung/kein-zugriff` gibt es nicht mehr (§11.4).
  *
- * ⚠️ FRISCHE: BIS ZU EINE STUNDE VERZUG. Gruppen im JWT sind nur so frisch wie
- * der letzte erfolgreiche Token-Refresh; der Takt ist die
- * Access-Token-Lebensdauer von Pocket ID, nicht die Sitzungsdauer von 30 Tagen.
- * Der Verzug wird HINGENOMMEN: die Alternative braeuchte eine
+ * FRISCHE: BIS ZU EINE MINUTE VERZUG. Die Gruppen im JWT gleicht
+ * `core/auth/gruppenAbgleich.ts` mit Pocket ID ab (ohne API-Schluessel: erst
+ * beim Token-Refresh, Takt = Access-Token-Lebensdauer von Pocket ID).
+ * Ein Rest-Verzug wird HINGENOMMEN: die Alternative braeuchte eine
  * Objekt-Zugehoerigkeit, an der man sie aufloesen koennte, und lagerbuch hat
  * keine — es gibt EINE Rolle und keine Zuordnung von Verwaltenden zu Fahrzeugen.
  * Eine modul-eigene Sperrliste waere eine zweite Rechtequelle, die niemand
