@@ -379,6 +379,14 @@
       "reference": "String(evening.id)"
     }
   },
+  "src/app/m/abstimmen/(intern)/umfragen/[umfrageId]/export.xlsx/route.ts#GET": {
+    "kind": "context",
+    "via": "GET",
+    "delivery": {
+      "objectType": "umfrage_export",
+      "reference": "u.id"
+    }
+  },
   "src/app/m/feedback/(admin)/groups/[groupId]/export.xlsx/route.ts#GET": {
     "kind": "context",
     "via": "GET",

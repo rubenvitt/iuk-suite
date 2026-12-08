@@ -1,0 +1,35 @@
+/* Auswertung einer Umfrage. Eigene Variablen `--au-*` an `.wurzel`, nie `--ant-*` (Falle 2); Rot kommt nicht vor. */
+.wurzel {
+  --au-tinte: #16181a;
+  --au-gedaempft: #5e625f;
+  --au-linie: #ddd8ce;
+  --au-flaeche: #f5f2ea;
+  --au-braun: #7a4f12;
+  --au-braun-flaeche: #f5eee2;
+  display: flex; flex-direction: column; gap: 16px; color: var(--au-tinte);
+  font-variant-numeric: tabular-nums lining-nums; line-height: normal;
+}
+:root[data-theme="dark"] .wurzel {
+  --au-tinte: #ece9e2; --au-gedaempft: #9aa0a6; --au-linie: #2c3035; --au-flaeche: #23272c;
+  --au-braun: #d9a66b; --au-braun-flaeche: #2a231a;
+}
+.kopf { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+.gross { font-size: 28px; font-weight: 600; line-height: 1.2; }
+.hinweis { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--au-braun-flaeche); color: var(--au-braun); font-size: 14px; line-height: 1.5; }
+.leer { margin: 0; padding: 24px 0; text-align: center; color: var(--au-gedaempft); line-height: 1.5; }
+.abschnitt { margin: 12px 0 0; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--au-gedaempft); }
+.frage { margin: 0 0 4px; font-size: 16px; font-weight: 600; line-height: 1.4; }
+.meta { margin: 0 0 12px; font-size: 13px; color: var(--au-gedaempft); }
+.mittel { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; }
+.mittelWert { font-size: 28px; font-weight: 600; }
+.zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; margin: 0; }
+.zahlen > div { padding: 12px; border-radius: 8px; background: var(--au-flaeche); }
+.zahlen dt { font-size: 12px; color: var(--au-gedaempft); }
+.zahlen dd { margin: 2px 0 0; font-size: 24px; font-weight: 600; }
+.liste { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 4px 16px; font-size: 13px; color: var(--au-gedaempft); }
+.liste li { display: flex; justify-content: space-between; gap: 8px; border-block-end: 1px solid var(--au-linie); padding-block: 2px; }
+.texte { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow: auto; }
+.texte li { padding: 10px 12px; border-radius: 8px; background: var(--au-flaeche); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sonstiges { margin: 16px 0 6px; font-size: 13px; font-weight: 600; }
+.download { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 16px; border-radius: 8px; border: 1px solid var(--au-linie); color: var(--au-tinte); text-decoration: none; font-weight: 500; }
+.download:hover { background: var(--au-flaeche); }
