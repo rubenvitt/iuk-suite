@@ -990,7 +990,45 @@ export const AUDIT_TABLES = {
       }
     }
   },
-  "abstimmen": {},
+  "abstimmen": {
+    "wahlen": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "wahl_kandidaten": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "wahl_codes": {
+      "mode": "anonymous",
+      "primaryKey": [
+        "wahl_id",
+        "nummer"
+      ]
+    },
+    "wahl_urne": {
+      "mode": "anonymous",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "wahl_stimmzettel": {
+      "mode": "anonymous",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "wahl_ergebnis": {
+      "mode": "audited",
+      "primaryKey": [
+        "wahl_id"
+      ]
+    }
+  },
   "konto": {
     "sitzung_widerruf": {
       "mode": "audited",

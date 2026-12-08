@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pruefeStimmzettel, type Stimmzettel } from "../stimmzettel";
 import {
   erzeugeAuszaehlschluessel,
+  istOeffentlicherSchluessel,
   istUrnenChiffre,
   oeffneMitZettelSchluessel,
   passtInUrne,
@@ -165,6 +166,14 @@ describe("Urnen-Krypto", () => {
     const groesste = Object.fromEntries(ids.map((id) => [id, "enthaltung" as const]));
     expect(passtInUrne({ art: "einzeln", kandidatenIds: ids, plaetze: 40 })).toBe(false);
     await expect(verschluesseleStimmzettel({ art: "einzeln", je: groesste }, s.oeffentlich, "w")).rejects.toThrow();
+  });
+
+  it("istOeffentlicherSchluessel: echter Punkt ja, privater Schlüssel oder Unsinn nein", async () => {
+    const s = await erzeugeAuszaehlschluessel();
+    expect(await istOeffentlicherSchluessel(s.oeffentlich)).toBe(true);
+    expect(await istOeffentlicherSchluessel(s.privat)).toBe(false);
+    expect(await istOeffentlicherSchluessel("kaputt")).toBe(false);
+    expect(await istOeffentlicherSchluessel(b64u(new Uint8Array(65).fill(4)))).toBe(false);
   });
 
   it("passtSchluessel", async () => {

@@ -1681,5 +1681,14 @@
   "src/app/m/feedback/quiz-actions.ts#speichereQuizAction": {"kind": "context", "via": "speichereQuizAction"},
   "src/app/m/feedback/quiz-actions.ts#rotiereSecretAction": {"kind": "context", "via": "rotiereSecretAction"},
   "src/app/m/feedback/quiz-actions.ts#loescheQuizAction": {"kind": "context", "via": "loescheQuizAction"},
-  "src/app/m/feedback/quiz-actions.ts#beendeRundeAction": {"kind": "context", "via": "beendeRundeAction"}
+  "src/app/m/feedback/quiz-actions.ts#beendeRundeAction": {"kind": "context", "via": "beendeRundeAction"},
+  "src/app/m/abstimmen/_actions/wahl.ts#wahlAnlegen": {"kind": "context", "via": "wahlAnlegen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#wahlBearbeiten": {"kind": "context", "via": "wahlBearbeiten"},
+  "src/app/m/abstimmen/_actions/wahl.ts#wahlOeffnen": {"kind": "context", "via": "wahlOeffnen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#codesNachlegen": {"kind": "context", "via": "codesNachlegen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#codeUngueltig": {"kind": "context", "via": "codeUngueltig"},
+  "src/app/m/abstimmen/_actions/wahl.ts#wahlSchliessen": {"kind": "context", "via": "wahlSchliessen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#urneLaden": {"kind": "context", "via": "urneLaden"},
+  "src/app/m/abstimmen/_actions/wahl.ts#auszaehlen": {"kind": "context", "via": "auszaehlen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#stimmeAbgeben": {"kind": "context", "via": "stimmeAbgeben"}
 }

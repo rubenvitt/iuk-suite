@@ -118,6 +118,16 @@ export async function pruefeUrnenChiffre(chiffre: string): Promise<boolean> {
   }
 }
 
+/** Ist das ein gültiger öffentlicher Auszählschlüssel (roher P-256-Punkt, base64url)? Für das Öffnen der Wahl. Wirft nie. */
+export async function istOeffentlicherSchluessel(oeffentlich: string): Promise<boolean> {
+  try {
+    await importiereOeffentlich(oeffentlich);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Größe des aufgefüllten Klartexts (Länge + JSON) eines Zettels in Byte. */
 function zettelBytes(z: Stimmzettel): number {
   return LAENGE_BYTES + new TextEncoder().encode(JSON.stringify(z)).length;
