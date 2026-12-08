@@ -1,0 +1,282 @@
+/*
+ * DIE ERGEBNISKARTE (`ErgebnisKarte.tsx`) — Verwaltung, öffentlicher Ergebnislink und Beamer.
+ *
+ * Eigene Variablen `--eg-*` an der Wurzelklasse, nicht an `:root` (ein CSS-Modul scopt `:root` nicht);
+ * dunkel über `:root[data-theme="dark"] .karte` (Cookie-Schalter der Suite, nie die Systemabfrage). KEIN
+ * `--ant-*` (Falle 2). Rot kommt nicht vor (Falle 3): gewählt ist Tinte, der Gleichstand Braun mit Wort.
+ *
+ * Werte wie die öffentlichen Ansichten (`_ui/oeffentlich.css`) und der Beamer des Live-Quiz
+ * (`docs/design/feedback-live-quiz.md`): Tinte 16,5 : 1 auf Hell, Gedämpft ≥ 4,5 : 1 auf beiden Gründen.
+ */
+
+.karte {
+  --eg-tinte: #16181a;
+  --eg-graphit: #3a3f44;
+  --eg-gedaempft: #5e625f;
+  --eg-linie: #ddd8ce;
+  --eg-spur: #ebe7de;
+  --eg-balken: #8b8f8c;
+  --eg-nein: #c4beb2;
+  --eg-enthaltung: #ddd8ce;
+  --eg-braun: #7a4f12;
+  --eg-braun-flaeche: #f5eee2;
+  --eg-auf-tinte: #ffffff;
+
+  /* Skala der Seite; der Beamer überschreibt sie unten. */
+  --eg-name: 16px;
+  --eg-klein: 13px;
+  --eg-wert: 28px;
+  --eg-balken-hoehe: 10px;
+  --eg-abstand: 16px;
+
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--eg-abstand) * 1.25);
+  color: var(--eg-tinte);
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: normal;
+}
+
+:root[data-theme="dark"] .karte {
+  --eg-tinte: #ece9e2;
+  --eg-graphit: #c3c8cd;
+  --eg-gedaempft: #9aa0a6;
+  --eg-linie: #2c3035;
+  --eg-spur: #262a30;
+  --eg-balken: #7d838a;
+  --eg-nein: #4a4f56;
+  --eg-enthaltung: #33383e;
+  --eg-braun: #d9a66b;
+  --eg-braun-flaeche: #2a231a;
+  --eg-auf-tinte: #101214;
+}
+
+.karte[data-variante="beamer"] {
+  --eg-name: clamp(20px, 2.4vw, 40px);
+  --eg-klein: clamp(14px, 1.4vw, 24px);
+  --eg-wert: clamp(32px, 4vw, 72px);
+  --eg-balken-hoehe: clamp(12px, 1.6vh, 22px);
+  --eg-abstand: clamp(14px, 2vh, 28px);
+}
+
+/* ---------- Zahlen oben ---------- */
+
+.zahlen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 0;
+}
+
+.zahl {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding-inline: 0 calc(var(--eg-abstand) * 1.5);
+  margin-inline-end: calc(var(--eg-abstand) * 1.5);
+  border-inline-end: 1px solid var(--eg-linie);
+}
+
+.zahl:last-child {
+  border-inline-end: 0;
+  margin-inline-end: 0;
+}
+
+.zahl dt {
+  font-size: var(--eg-klein);
+  color: var(--eg-gedaempft);
+}
+
+.zahl dd {
+  margin: 0;
+}
+
+.wert {
+  font-size: var(--eg-wert);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.karte[data-variante="beamer"] .wert {
+  font-family: var(--font-barlow-condensed), var(--font-display), sans-serif;
+  font-weight: 700;
+}
+
+/* ---------- Gleichstand: Text plus Kante, kein Rot ---------- */
+
+.gleichstand {
+  padding: calc(var(--eg-abstand) * 0.75) var(--eg-abstand);
+  border-inline-start: 3px solid var(--eg-braun);
+  background: var(--eg-braun-flaeche);
+  border-radius: 0 8px 8px 0;
+}
+
+.gleichstandTitel {
+  margin: 0;
+  font-size: var(--eg-name);
+  font-weight: 600;
+  color: var(--eg-braun);
+}
+
+.gleichstandText {
+  margin: 4px 0 0;
+  font-size: var(--eg-klein);
+  line-height: 1.5;
+  color: var(--eg-graphit);
+}
+
+/* ---------- Zeilen ---------- */
+
+.zeilen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--eg-abstand);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zeile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.name {
+  font-size: var(--eg-name);
+  font-weight: 500;
+  color: var(--eg-graphit);
+}
+
+.zeile[data-gewaehlt] .name {
+  font-weight: 700;
+  color: var(--eg-tinte);
+}
+
+.zusatz {
+  font-size: var(--eg-klein);
+  color: var(--eg-gedaempft);
+}
+
+.marke,
+.stichwahl {
+  align-self: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: calc(var(--eg-klein) * 0.92);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.marke {
+  background: var(--eg-tinte);
+  color: var(--eg-auf-tinte);
+}
+
+.stichwahl {
+  border: 1px solid var(--eg-braun);
+  color: var(--eg-braun);
+}
+
+.stimmen {
+  margin-inline-start: auto;
+  font-size: var(--eg-klein);
+  color: var(--eg-gedaempft);
+  white-space: nowrap;
+}
+
+.zeile[data-gewaehlt] .stimmen {
+  color: var(--eg-tinte);
+  font-weight: 600;
+}
+
+.spur {
+  display: flex;
+  height: var(--eg-balken-hoehe);
+  border-radius: 999px;
+  background: var(--eg-spur);
+  overflow: hidden;
+}
+
+.balken,
+.balkenNein,
+.balkenEnthaltung {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+}
+
+.balken {
+  background: var(--eg-balken);
+}
+
+.zeile[data-gewaehlt] .balken {
+  background: var(--eg-tinte);
+}
+
+.balkenNein {
+  background: var(--eg-nein);
+}
+
+.balkenEnthaltung {
+  background: var(--eg-enthaltung);
+}
+
+/* Beamer: die Balken wachsen ein, eine Zeile nach der anderen (die Enthüllung). */
+.karte[data-variante="beamer"] .balken,
+.karte[data-variante="beamer"] .balkenNein,
+.karte[data-variante="beamer"] .balkenEnthaltung {
+  animation: einwachsen 900ms var(--iuk-feder, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+  animation-delay: calc(300ms + var(--i, 0) * 140ms);
+}
+
+.karte[data-variante="beamer"] .kopf {
+  animation: auftauchen 420ms ease-out both;
+  animation-delay: calc(200ms + var(--i, 0) * 140ms);
+}
+
+@keyframes einwachsen {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes auftauchen {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .karte[data-variante="beamer"] .balken,
+  .karte[data-variante="beamer"] .balkenNein,
+  .karte[data-variante="beamer"] .balkenEnthaltung,
+  .karte[data-variante="beamer"] .kopf {
+    animation: none;
+  }
+}
+
+.leer,
+.legende {
+  margin: 0;
+  font-size: var(--eg-klein);
+  line-height: 1.5;
+  color: var(--eg-gedaempft);
+}

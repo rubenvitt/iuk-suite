@@ -294,6 +294,24 @@ export async function auszaehlen(id: string, zettel: { urneId: string; zettelSch
   });
 }
 
+/**
+ * Der öffentliche Ergebnislink (`/ergebnis/<beamer-geheimnis>`, Spec Teil 1, standardmäßig aus) — erst nach
+ * der Auszählung: davor gibt es kein Ergebnis, das er zeigen könnte.
+ */
+export async function ergebnisOeffentlichSetzen(id: string, an: boolean): Promise<ActionErgebnis<null>> {
+  const akteur = await requireAbstimmenAktion();
+  return withAuditContext({ actor: auditActor(akteur) }, async (): Promise<ActionErgebnis<null>> => {
+    const db = getDb();
+    const w = verwaltbar(db, akteur, id);
+    if (!w) return fehler(NICHT_GEFUNDEN);
+    if (typeof an !== "boolean") return fehler("Bitte an oder aus wählen.");
+    if (w.status !== "ausgezaehlt") return fehler("Das Ergebnis lässt sich erst nach der Auszählung teilen.");
+    db.update(wahlen).set({ ergebnisOeffentlich: an }).where(and(eq(wahlen.id, w.id), eq(wahlen.status, "ausgezaehlt"))).run();
+    revalidatePath(PFAD, "layout");
+    return { ok: true, daten: null };
+  });
+}
+
 // ---- Abgabe (öffentlich) ----
 
 /**

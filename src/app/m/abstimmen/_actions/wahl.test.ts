@@ -19,8 +19,10 @@ vi.mock("@/core/auth", () => ({ auth: h.auth }));
 vi.mock("../_db/client", () => ({ getDb: () => h.db }));
 
 import {
-  auszaehlen, codesNachlegen, codeUngueltig, stimmeAbgeben, urneLaden, wahlAnlegen, wahlBearbeiten, wahlOeffnen, wahlSchliessen,
+  auszaehlen, codesNachlegen, codeUngueltig, ergebnisOeffentlichSetzen, stimmeAbgeben, urneLaden, wahlAnlegen, wahlBearbeiten, wahlOeffnen,
+  wahlSchliessen,
 } from "./wahl";
+import { offeneTestWahl, zaehleTestWahl } from "../_lib/wahl/testWahl";
 
 const LEITUNG = { user: { id: "sub-leitung", name: "Wahl Leitung", email: "l@example.org", groups: ["abstimmen-nutzer"] } };
 const FREMD = { user: { id: "sub-fremd", name: "Fremde Person", email: "f@example.org", groups: ["abstimmen-nutzer"] } };
@@ -298,5 +300,28 @@ describe("Verwaltung", () => {
     // 20 Personen einzeln (je Ja/Nein/Enthaltung) mit UUID-Kennungen sprengen die 1024 Byte der Urne.
     expect(await wahlAnlegen({ titel: "x", plaetze: 20, reihenfolge: "eingabe", kandidaten: namen(20) }))
       .toEqual({ ok: false, fehler: "Zu viele oder zu lange Einträge für einen Stimmzettel." });
+  });
+});
+
+describe("ergebnisOeffentlichSetzen", () => {
+  it("erst nach der Auszählung; an und wieder aus", async () => {
+    const w = await offeneTestWahl(h.db);
+    expect(await ergebnisOeffentlichSetzen(w.id, true)).toEqual({ ok: false, fehler: "Das Ergebnis lässt sich erst nach der Auszählung teilen." });
+    expect(ladeWahl(h.db, w.id)!.ergebnisOeffentlich).toBe(false);
+    zaehleTestWahl(h.db, w);
+    expect(await ergebnisOeffentlichSetzen(w.id, true)).toEqual({ ok: true, daten: null });
+    expect(ladeWahl(h.db, w.id)!.ergebnisOeffentlich).toBe(true);
+    expect(await ergebnisOeffentlichSetzen(w.id, false)).toEqual({ ok: true, daten: null });
+    expect(ladeWahl(h.db, w.id)!.ergebnisOeffentlich).toBe(false);
+  });
+
+  it("fremde Person → Forbidden, nichts ändert sich; unbekannte Wahl → Fehler", async () => {
+    const w = await offeneTestWahl(h.db);
+    zaehleTestWahl(h.db, w);
+    h.auth.mockResolvedValue(FREMD);
+    await expect(ergebnisOeffentlichSetzen(w.id, true)).rejects.toThrow("Forbidden");
+    expect(ladeWahl(h.db, w.id)!.ergebnisOeffentlich).toBe(false);
+    h.auth.mockResolvedValue(LEITUNG);
+    expect(await ergebnisOeffentlichSetzen("gibt-es-nicht", true)).toEqual({ ok: false, fehler: "Diese Wahl gibt es nicht." });
   });
 });

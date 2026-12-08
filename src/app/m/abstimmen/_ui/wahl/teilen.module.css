@@ -1,0 +1,192 @@
+/*
+ * „Teilen“ (`Teilen.tsx`) — ohne antd, in Verwaltung und öffentlichem Ergebnislink. Eigene Variablen `--tl-*`
+ * an der Wurzel, dunkel über `data-theme` (Falle 2). Primäraktion Tinte, nie Rot (Falle 3).
+ *
+ * BEDIENDICHTE (Falle 4): `verwaltung` 44px wie `ARBEITSDICHTE` unter `FullShell`, `oeffentlich` 56px wie die
+ * Knöpfe der Stimmabgabe.
+ */
+
+.teilen {
+  --tl-tinte: #16181a;
+  --tl-auf-tinte: #ffffff;
+  --tl-gedaempft: #5e625f;
+  --tl-linie: #c9c3b7;
+  --tl-flaeche: #ede9df;
+  --tl-hoehe: 44px;
+  --tl-schrift: 14px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--tl-tinte);
+}
+
+:root[data-theme="dark"] .teilen {
+  --tl-tinte: #ece9e2;
+  --tl-auf-tinte: #101214;
+  --tl-gedaempft: #9aa0a6;
+  --tl-linie: #3a3f45;
+  --tl-flaeche: #23272c;
+}
+
+.teilen[data-flaeche="oeffentlich"] {
+  --tl-hoehe: 56px;
+  --tl-schrift: 17px;
+}
+
+.formate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.legende {
+  padding: 0;
+  margin-block-end: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tl-gedaempft);
+}
+
+.format {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  flex: 1 1 200px;
+  min-height: var(--tl-hoehe);
+  padding: 8px 12px;
+  border: 1px solid var(--tl-linie);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.format:has(input:checked) {
+  border-color: var(--tl-tinte);
+  box-shadow: inset 0 0 0 1px var(--tl-tinte);
+  background: var(--tl-flaeche);
+}
+
+.format input {
+  grid-row: span 2;
+  margin: 0;
+  accent-color: var(--tl-tinte);
+}
+
+.format:has(input:focus-visible) {
+  outline: 2px solid var(--tl-tinte);
+  outline-offset: 2px;
+}
+
+.formatTitel {
+  font-size: var(--tl-schrift);
+  font-weight: 600;
+}
+
+.formatText {
+  font-size: 12px;
+  color: var(--tl-gedaempft);
+}
+
+/* Vorschau: klein, mit Haarlinie; das Seitenverhältnis reserviert die Fläche, bevor das Bild da ist. */
+.vorschau {
+  width: min(100%, 280px);
+  border: 1px solid var(--tl-linie);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--tl-flaeche);
+  aspect-ratio: 1080 / 1350;
+}
+
+.vorschau[data-format="quer"] {
+  width: min(100%, 420px);
+  aspect-ratio: 1200 / 630;
+}
+
+.vorschau img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.knopf,
+.zweitknopf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tl-hoehe);
+  padding: 0 20px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: var(--tl-schrift);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.teilen[data-flaeche="oeffentlich"] .knopf,
+.teilen[data-flaeche="oeffentlich"] .zweitknopf {
+  flex: 1 1 200px;
+}
+
+.knopf {
+  border: 1px solid var(--tl-tinte);
+  background: var(--tl-tinte);
+  color: var(--tl-auf-tinte);
+}
+
+.knopf[aria-busy="true"] {
+  opacity: 0.8;
+  cursor: progress;
+}
+
+.zweitknopf {
+  border: 1px solid var(--tl-linie);
+  background: transparent;
+  color: var(--tl-tinte);
+}
+
+.knopf:active:not(:disabled),
+.zweitknopf:active {
+  transform: scale(0.97);
+}
+
+.knopf:focus-visible,
+.zweitknopf:focus-visible {
+  outline: 2px solid var(--tl-tinte);
+  outline-offset: 2px;
+}
+
+.meldung,
+.hinweis {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--tl-gedaempft);
+}
+
+.hinweis {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--tl-linie);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knopf,
+  .zweitknopf {
+    transition: none;
+  }
+}

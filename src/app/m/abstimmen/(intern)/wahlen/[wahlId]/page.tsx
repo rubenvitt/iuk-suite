@@ -6,7 +6,8 @@ import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { Statuschip } from "@/core/status/Statuschip";
 import { getDb } from "../../../_db/client";
 import { requireAbstimmenHost } from "../../../_lib/host";
-import { beteiligung, ergebnisFuer, lesbareCodes, type WahlDaten } from "../../../_lib/wahl/abfragen";
+import { beteiligung, ergebnisFuer, ergebnisWahl, lesbareCodes, type WahlDaten } from "../../../_lib/wahl/abfragen";
+import { ergebnisAnzeige } from "../../../_lib/wahl/ergebnisAnzeige";
 import { datumZeit, STATUS_TITEL, STATUS_TON, uhrzeit } from "../../../_lib/wahl/oberflaeche";
 import { linkBasisAus, verwaltbareWahlOder404 } from "../../../_lib/wahl/seite";
 import { requireAbstimmenZugang } from "../../../_lib/zugang";
@@ -15,8 +16,10 @@ import s from "../../../_ui/abstimmen.module.css";
 import { Auszaehlen } from "../../../_ui/wahl/Auszaehlen";
 import { Beteiligung } from "../../../_ui/wahl/Beteiligung";
 import { CodeListe } from "../../../_ui/wahl/CodeListe";
-import { ErgebnisKurz, type ErgebnisAnzeige } from "../../../_ui/wahl/ErgebnisKurz";
+import { ErgebnisKarte } from "../../../_ui/wahl/ErgebnisKarte";
+import { ErgebnisOeffentlich } from "../../../_ui/wahl/ErgebnisOeffentlich";
 import { OeffnenDialog } from "../../../_ui/wahl/OeffnenDialog";
+import { Teilen } from "../../../_ui/wahl/Teilen";
 import { KopierZeile, SchliessenKnopf } from "../../../_ui/wahl/WahlAktionen";
 import { WahlFormular } from "../../../_ui/wahl/WahlFormular";
 
@@ -153,27 +156,21 @@ export default async function WahlSeite({ params }: { params: Promise<{ wahlId: 
   }
 
   const ergebnis = ergebnisFuer(db, w.id);
-  const namen = new Map(w.kandidaten.map((k) => [k.id, k]));
-  const anzeige: ErgebnisAnzeige | null = ergebnis
-    ? {
-        art: w.art,
-        abgegeben: ergebnis.abgegeben,
-        ungueltig: ergebnis.ungueltig,
-        enthaltungen: ergebnis.enthaltungen,
-        gleichstand: ergebnis.gleichstand,
-        zeilen: ergebnis.zeilen.map((z) => ({
-          ...z,
-          name: namen.get(z.kandidatId)?.name ?? "—",
-          zusatz: namen.get(z.kandidatId)?.zusatz ?? null,
-        })),
-      }
-    : null;
+  const anzeige = ergebnis ? ergebnisAnzeige(ergebnisWahl(db, w), ergebnis) : null;
   return (
     <Seite typ="uebersicht">
       <Seitenkopf titel={w.titel} zurueck={zurueck} beschreibung={kurzbeschreibung(w)} />
       <div className={s.spalte}>
         <Card title="Ergebnis">
-          {anzeige ? <ErgebnisKurz ergebnis={anzeige} /> : <p className={s.text}>Das Ergebnis fehlt.</p>}
+          {anzeige ? <ErgebnisKarte anzeige={anzeige} /> : <p className={s.text}>Das Ergebnis fehlt.</p>}
+        </Card>
+        {anzeige ? (
+          <Card title="Als Bild teilen">
+            <Teilen bild={`/wahlen/${w.id}/ergebnis.png`} titel={w.titel} abgegeben={anzeige.abgegeben} flaeche="verwaltung" />
+          </Card>
+        ) : null}
+        <Card title="Öffentlicher Ergebnislink">
+          <ErgebnisOeffentlich wahlId={w.id} an={w.ergebnisOeffentlich} adresse={`${basis}/ergebnis/${w.beamerGeheimnis}`} />
         </Card>
         <BeamerKarte basis={basis} geheimnis={w.beamerGeheimnis} />
       </div>

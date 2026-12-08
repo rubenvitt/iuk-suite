@@ -9,6 +9,7 @@ import { serverSchluessel } from "../geheimnis";
 import type { Akteur } from "../zugang";
 import { wahlArt, type WahlArt } from "./art";
 import type { Ergebnis } from "./auszaehlung";
+import type { ErgebnisWahl } from "./ergebnisAnzeige";
 import { hashWahlcode, normalisiereWahlcode, oeffneCode } from "./codes";
 import type { WahlRahmen } from "./stimmzettel";
 import { effektiverStatus, type Reihenfolge, type Status } from "./zustand";
@@ -176,11 +177,15 @@ export type BeamerAnsicht = {
   ergebnis: Ergebnis | null;
 };
 
-/** Beamer per geheimem Link: bis „Ausgezählt" nur die Beteiligung. */
-export function wahlPerBeamer(db: AbstimmenDb, geheimnis: string, jetzt = Date.now()): BeamerAnsicht | null {
+function wahlPerGeheimnis(db: AbstimmenDb, geheimnis: string, jetzt: number): WahlDaten | null {
   if (typeof geheimnis !== "string" || geheimnis.length !== BEAMER_GEHEIMNIS_ZEICHEN) return null;
   const zeile = db.select({ id: wahlen.id }).from(wahlen).where(eq(wahlen.beamerGeheimnis, geheimnis)).get();
-  const w = zeile ? ladeWahl(db, zeile.id, jetzt) : null;
+  return zeile ? ladeWahl(db, zeile.id, jetzt) : null;
+}
+
+/** Beamer per geheimem Link: bis „Ausgezählt" nur die Beteiligung. */
+export function wahlPerBeamer(db: AbstimmenDb, geheimnis: string, jetzt = Date.now()): BeamerAnsicht | null {
+  const w = wahlPerGeheimnis(db, geheimnis, jetzt);
   if (!w) return null;
   return {
     titel: w.titel,
@@ -203,4 +208,27 @@ export function ergebnisFuer(db: AbstimmenDb, id: string): Ergebnis | null {
     .get();
   if (!zeile || zeile.status !== "ausgezaehlt") return null;
   return JSON.parse(zeile.inhalt) as Ergebnis;
+}
+
+/** Was Ergebnisseite und Ergebnisbild über die Wahl brauchen (`ergebnisAnzeige.ts`). */
+export function ergebnisWahl(db: AbstimmenDb, w: Pick<WahlDaten, "id" | "titel" | "art" | "plaetze" | "kandidaten">): ErgebnisWahl {
+  return { titel: w.titel, art: w.art, plaetze: w.plaetze, kandidaten: w.kandidaten, ausgegeben: beteiligung(db, w.id).ausgegeben };
+}
+
+/**
+ * Der öffentliche Ergebnislink `/ergebnis/<geheimnis>`: nur wenn ausgezählt UND der Schalter an ist.
+ *
+ * KEIN NEUES GEHEIMNIS: der Link trägt das Beamer-Geheimnis. Wer ihn hat, kann `/beamer/<geheimnis>` bilden —
+ * der Beamer zeigt aber nach der Auszählung genau dieses Ergebnis, und davor ist der Schalter nicht zu setzen
+ * (`ergebnisOeffentlichSetzen`). Der geteilte Link verrät also nichts, was er nicht ohnehin zeigt.
+ */
+export function oeffentlichesErgebnis(
+  db: AbstimmenDb,
+  geheimnis: string,
+  jetzt = Date.now(),
+): { wahl: ErgebnisWahl; ergebnis: Ergebnis } | null {
+  const w = wahlPerGeheimnis(db, geheimnis, jetzt);
+  if (!w || !w.ergebnisOeffentlich || w.status !== "ausgezaehlt") return null;
+  const ergebnis = ergebnisFuer(db, w.id);
+  return ergebnis ? { wahl: ergebnisWahl(db, w), ergebnis } : null;
 }
