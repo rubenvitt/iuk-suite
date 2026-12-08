@@ -1,0 +1,215 @@
+/*
+ * DER BEAMER EINER WAHL (`Beamer.tsx`) — Richtung „Schilderwald“ aus `docs/design/feedback-live-quiz.md`:
+ * liest sich wie Beschilderung, Barlow aus `app/layout.tsx` (`--font-barlow`, `--font-barlow-condensed`, kein
+ * eigener Request), Ziffern in Barlow Condensed. Ein Blickfang je Bild: offen der Ring, ausgezählt die Balken.
+ *
+ * Werte und Variablen wie `--qz-*` dort, hier als `--bm-*` an der Wurzelklasse (ein CSS-Modul scopt `:root`
+ * nicht); dunkel über `:root[data-theme="dark"] .seite`, nie die Systemabfrage. Öffentlich: kein antd, kein
+ * `--ant-*` (Falle 2). Suite-Rot nur in der 3px-Fahne und im Wortzeichen (Falle 3).
+ *
+ * NIE ABSCHNEIDEN: die Seite wächst mit dem Inhalt (20 Personen passen nicht auf jede Leinwand) und
+ * scrollt dann, statt Namen zu kürzen. Maße in `vw`/`vh` mit `clamp`, damit ein Laptop und ein 4K-Beamer
+ * dieselbe Komposition zeigen.
+ */
+
+.seite {
+  --bm-grund: #f5f6f8;
+  --bm-tinte: #16181a;
+  --bm-gedaempft: #5c6168;
+  --bm-spur: #e2e5ea;
+  --bm-wortzeichen: #c8000f;
+
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bm-grund);
+  color: var(--bm-tinte);
+  font-family: var(--font-barlow), var(--font-body), sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+  line-height: normal;
+}
+
+:root[data-theme="dark"] .seite {
+  --bm-grund: #101214;
+  --bm-tinte: #ece9e2;
+  --bm-gedaempft: #9aa0a6;
+  --bm-spur: #262a30;
+  --bm-wortzeichen: #e45a66;
+}
+
+.seite *,
+.seite *::before,
+.seite *::after {
+  box-sizing: border-box;
+}
+
+.fahne {
+  flex: none;
+  height: 3px;
+  background: #c8000f;
+}
+
+.innen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 3vh, 40px);
+  padding: clamp(20px, 5vh, 64px) clamp(20px, 5vw, 96px) clamp(16px, 3vh, 40px);
+}
+
+.kopf {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1vh, 14px);
+}
+
+.kicker {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  font-size: clamp(13px, 1.5vw, 26px);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bm-gedaempft);
+}
+
+.wortzeichen {
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  color: var(--bm-wortzeichen);
+}
+
+.titel {
+  margin: 0;
+  font-size: clamp(28px, 4.2vw, 84px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Offen / geschlossen: der Ring ---------- */
+
+.mitte {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2.5vh, 32px);
+  text-align: center;
+}
+
+.ring {
+  position: relative;
+  width: min(52vh, 70vw);
+  aspect-ratio: 1;
+}
+
+.ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ringSpur,
+.ringWert {
+  fill: none;
+  stroke-width: 7;
+}
+
+.ringSpur {
+  stroke: var(--bm-spur);
+}
+
+.ringWert {
+  stroke: var(--bm-tinte);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 700ms var(--iuk-feder, ease-out);
+}
+
+.ringText {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+
+.ringZahl {
+  font-family: var(--font-barlow-condensed), var(--font-display), sans-serif;
+  font-size: min(20vh, 26vw);
+  font-weight: 700;
+  line-height: 0.95;
+}
+
+.ringVon {
+  font-family: var(--font-barlow-condensed), var(--font-display), sans-serif;
+  font-size: min(6vh, 8vw);
+  font-weight: 600;
+  color: var(--bm-gedaempft);
+}
+
+.unterRing,
+.gross {
+  margin: 0;
+  font-size: clamp(20px, 2.6vw, 48px);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.hinweis {
+  margin: 0;
+  font-size: clamp(14px, 1.6vw, 28px);
+  color: var(--bm-gedaempft);
+}
+
+.adresse {
+  font-weight: 700;
+  color: var(--bm-tinte);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Ausgezählt ---------- */
+
+.ergebnis {
+  flex: 1;
+  width: 100%;
+  max-width: 1600px;
+}
+
+.meldung {
+  flex: 1;
+  margin: 0;
+  font-size: clamp(20px, 2.4vw, 40px);
+  font-weight: 600;
+}
+
+/* ---------- Fuß ---------- */
+
+.fuss {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: clamp(12px, 1.2vw, 22px);
+  color: var(--bm-gedaempft);
+}
+
+.getrennt {
+  font-weight: 600;
+  color: var(--bm-tinte);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ringWert {
+    transition: none;
+  }
+}

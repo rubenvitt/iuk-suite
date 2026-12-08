@@ -1,0 +1,32 @@
+/* Verwaltung des Moduls `abstimmen`. Nur Suite-Variablen (`--iuk-*`) und Literale, nie `--ant-*`
+   (Falle 2: antd deklariert sie nur auf seiner eigenen Scope-Klasse). Rot nur als Fehlertext (Falle 3). */
+
+.spalte { display: flex; flex-direction: column; gap: 24px; }
+.reihe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.neben { font-size: 12px; line-height: 1.5; color: var(--iuk-gedaempft); margin: 0; }
+.text { margin: 0; line-height: 1.5; }
+
+.feld { display: flex; flex-direction: column; gap: 6px; margin-block-end: 16px; }
+.feldTitel { font-weight: 600; font-size: 14px; }
+.feldFehler { font-size: 12px; color: #8c0d16; }
+:root[data-theme="dark"] .feldFehler { color: #e8837c; }
+
+/* Kandidierende: Name und Zusatz nebeneinander, am Telefon untereinander (CSS, kein JS-Breakpoint). */
+.kandidat { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 8px; align-items: start; margin-block-end: 8px; }
+@media (max-width: 767px) {
+  .kandidat { grid-template-columns: minmax(0, 1fr) auto; }
+  .kandidat > :nth-child(2) { grid-column: 1; grid-row: 2; }
+}
+
+/* Der Auszählschlüssel: zum Lesen und Markieren, umbrechend, in der Codeschrift. */
+.schluessel {
+  font-family: var(--font-mono); font-size: 13px; line-height: 1.5; word-break: break-all; white-space: pre-wrap;
+  margin: 0; padding: 12px; border: 1px solid var(--iuk-linie); border-radius: 8px; user-select: all;
+}
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.linkzelle { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.link { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+
+.zahlZeile { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.grosseZahl { font-size: 30px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.gewaehlt { font-weight: 600; }

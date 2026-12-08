@@ -8,6 +8,7 @@ export const TURNSTILE_AKTIONEN = {
   ehrlich: "ehrlich_einwurf",
   bar: "bar_anfrage",
   mangel: "wartung_mangel",
+  umfrage: "abstimmen_umfrage",
 } as const;
 export type TurnstileAktion = (typeof TURNSTILE_AKTIONEN)[keyof typeof TURNSTILE_AKTIONEN];
 

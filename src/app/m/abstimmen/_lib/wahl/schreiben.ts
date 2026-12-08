@@ -1,0 +1,86 @@
+/**
+ * Schreibende Bausteine der Wahl, geteilt von den Server Actions (`_actions/wahl.ts`) und dem lokalen Seed.
+ * Zugangs- und Zustandsprüfungen machen die Aufrufer; hier stehen nur Eingabeform und Schreibweise.
+ */
+import { customAlphabet } from "nanoid";
+import { eq, max } from "drizzle-orm";
+import { z } from "zod";
+import { randomId } from "@/core/zufallsId";
+import type { AbstimmenDb } from "../../_db/client";
+import { wahlCodes, wahlen, wahlKandidaten } from "../../_db/schema";
+import { serverSchluessel } from "../geheimnis";
+import { BEAMER_GEHEIMNIS_ZEICHEN } from "./abfragen";
+import { wahlArt } from "./art";
+import { hashWahlcode, neuerWahlcode, verschliesseCode } from "./codes";
+import { passtInUrne } from "./urne/krypto";
+import { WAHL_REIHENFOLGE } from "./zustand";
+
+export const MAX_KANDIDIERENDE = 20;
+
+export const wahlEingabe = z.object({
+  titel: z.string().trim().min(1, "Bitte einen Titel angeben.").max(200),
+  beschreibung: z.string().trim().max(2000).optional(),
+  plaetze: z.number().int().min(1, "Es muss mindestens einen Platz geben.").max(100),
+  reihenfolge: z.enum(WAHL_REIHENFOLGE),
+  kandidaten: z
+    .array(z.object({ name: z.string().trim().min(1, "Jede Person braucht einen Namen.").max(120), zusatz: z.string().trim().max(200).nullish() }))
+    .max(MAX_KANDIDIERENDE, `Höchstens ${MAX_KANDIDIERENDE} Kandidierende.`),
+  frist: z.number().int().positive().nullish(),
+});
+export type WahlEingabe = z.infer<typeof wahlEingabe>;
+/** Was die Oberfläche schickt (vor `trim` und Prüfung). */
+export type WahlEingabeRoh = z.input<typeof wahlEingabe>;
+
+/** Die Transaktion von `db.transaction`. */
+export type Tx = Parameters<Parameters<AbstimmenDb["transaction"]>[0]>[0];
+
+export const ZU_GROSS = "Zu viele oder zu lange Einträge für einen Stimmzettel.";
+
+const beamerGeheimnis = customAlphabet("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", BEAMER_GEHEIMNIS_ZEICHEN);
+
+/** Kandidierende mit frischen IDs; `null`, wenn der größte Stimmzettel nicht in die Urne passt. */
+export function neueKandidaten(e: WahlEingabe): { id: string; name: string; zusatz: string | null; position: number }[] | null {
+  const liste = e.kandidaten.map((k, position) => ({ id: randomId(), name: k.name, zusatz: k.zusatz || null, position }));
+  const ids = liste.map((k) => k.id);
+  return passtInUrne({ art: wahlArt(ids.length, e.plaetze), kandidatenIds: ids, plaetze: e.plaetze }) ? liste : null;
+}
+
+/** Legt eine Wahl im Entwurf an (eine Transaktion). Wirft `ZU_GROSS`, wenn der Zettel nicht passt. */
+export function legeWahlAn(db: AbstimmenDb, besitzerSub: string, e: WahlEingabe, jetzt = Date.now()): string {
+  const kandidaten = neueKandidaten(e);
+  if (!kandidaten) throw new Error(ZU_GROSS);
+  const id = randomId();
+  db.transaction((tx) => {
+    tx.insert(wahlen).values({
+      id,
+      besitzerSub,
+      titel: e.titel,
+      beschreibung: e.beschreibung ?? "",
+      plaetze: e.plaetze,
+      reihenfolge: e.reihenfolge,
+      status: "entwurf",
+      frist: e.frist ?? null,
+      beamerGeheimnis: beamerGeheimnis(),
+      erstellt: jetzt,
+    }).run();
+    if (kandidaten.length) tx.insert(wahlKandidaten).values(kandidaten.map((k) => ({ ...k, wahlId: id }))).run();
+  });
+  return id;
+}
+
+/**
+ * Neue Codes (Hash + serverseitig verschlüsselter Klartext), laufend nummeriert. Das Ableiten der Schlüssel ist
+ * asynchron; zurück kommt der synchrone Schreibschritt für die Transaktion des Aufrufers.
+ */
+export async function neueCodes(wahlId: string, anzahl: number): Promise<(tx: Tx) => void> {
+  const [hashSchluessel, lesbarSchluessel] = await Promise.all([serverSchluessel("code-hash"), serverSchluessel("code-lesbar")]);
+  const codes = new Set<string>();
+  while (codes.size < anzahl) codes.add(neuerWahlcode());
+  const zeilen = [...codes].map((code) => ({ hash: hashWahlcode(code, hashSchluessel), lesbar: verschliesseCode(code, lesbarSchluessel) }));
+  return (tx) => {
+    const bisher = tx.select({ n: max(wahlCodes.nummer) }).from(wahlCodes).where(eq(wahlCodes.wahlId, wahlId)).get()?.n ?? 0;
+    for (let i = 0; i < zeilen.length; i += 100) {
+      tx.insert(wahlCodes).values(zeilen.slice(i, i + 100).map((z, j) => ({ wahlId, nummer: bisher + i + j + 1, ...z }))).run();
+    }
+  };
+}

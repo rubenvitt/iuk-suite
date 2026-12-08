@@ -59,6 +59,8 @@ import * as fahrzeugeSchema from "@/app/m/fahrzeuge/_db/schema";
 import { seedLokalFahrzeuge } from "@/app/m/fahrzeuge/_lib/seedLokal";
 import { getDb as getVeranstaltungenDb } from "@/app/m/veranstaltungen/_db/client";
 import { seedLokalVeranstaltungen } from "@/app/m/veranstaltungen/_lib/seedLokal";
+import { getDb as getAbstimmenDb } from "@/app/m/abstimmen/_db/client";
+import { seedLokalAbstimmen } from "@/app/m/abstimmen/_lib/seedLokal";
 import * as schichtplanSchema from "@/app/m/schichtplan/_db/schema";
 import { seedLokalSchichtplan } from "@/app/m/schichtplan/_lib/seedLokal";
 import * as gemeinschaftSchema from "@/app/m/gemeinschaft/_db/schema";
@@ -96,6 +98,7 @@ export const SEED_MODULE: SeedModul[] = [
   { key: "lagemonitor", lauf: () => seedLokalLagemonitor(getModuleDb("lagemonitor", lagemonitorSchema)) },
   { key: "wartung", lauf: () => seedLokalWartung(getWartungDb()) },
   { key: "verpflegung", lauf: () => seedLokalVerpflegung(getVerpflegungDb()) },
+  { key: "abstimmen", lauf: () => seedLokalAbstimmen(getAbstimmenDb()) },
 ];
 
 /**

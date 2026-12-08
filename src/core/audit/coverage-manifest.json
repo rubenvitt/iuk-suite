@@ -379,6 +379,14 @@
       "reference": "String(evening.id)"
     }
   },
+  "src/app/m/abstimmen/(intern)/umfragen/[umfrageId]/export.xlsx/route.ts#GET": {
+    "kind": "context",
+    "via": "GET",
+    "delivery": {
+      "objectType": "umfrage_export",
+      "reference": "u.id"
+    }
+  },
   "src/app/m/feedback/(admin)/groups/[groupId]/export.xlsx/route.ts#GET": {
     "kind": "context",
     "via": "GET",
@@ -1681,5 +1689,29 @@
   "src/app/m/feedback/quiz-actions.ts#speichereQuizAction": {"kind": "context", "via": "speichereQuizAction"},
   "src/app/m/feedback/quiz-actions.ts#rotiereSecretAction": {"kind": "context", "via": "rotiereSecretAction"},
   "src/app/m/feedback/quiz-actions.ts#loescheQuizAction": {"kind": "context", "via": "loescheQuizAction"},
-  "src/app/m/feedback/quiz-actions.ts#beendeRundeAction": {"kind": "context", "via": "beendeRundeAction"}
+  "src/app/m/feedback/quiz-actions.ts#beendeRundeAction": {"kind": "context", "via": "beendeRundeAction"},
+  "src/app/m/abstimmen/_actions/wahl.ts#wahlAnlegen": {"kind": "context", "via": "wahlAnlegen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#wahlBearbeiten": {"kind": "context", "via": "wahlBearbeiten"},
+  "src/app/m/abstimmen/_actions/wahl.ts#wahlOeffnen": {"kind": "context", "via": "wahlOeffnen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#codesNachlegen": {"kind": "context", "via": "codesNachlegen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#codeUngueltig": {"kind": "context", "via": "codeUngueltig"},
+  "src/app/m/abstimmen/_actions/wahl.ts#wahlSchliessen": {"kind": "context", "via": "wahlSchliessen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#urneLaden": {"kind": "context", "via": "urneLaden"},
+  "src/app/m/abstimmen/_actions/wahl.ts#auszaehlen": {"kind": "context", "via": "auszaehlen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#stimmeAbgeben": {"kind": "context", "via": "stimmeAbgeben"},
+  "src/app/m/abstimmen/_actions/wahl.ts#ergebnisOeffentlichSetzen": {"kind": "context", "via": "ergebnisOeffentlichSetzen"},
+  "src/app/m/abstimmen/beamer/[geheimnis]/stand/route.ts#GET": {"kind": "excluded", "reason": "Öffentlicher Beamer-Stand einer Wahl: liest Zustand und Beteiligung (nach der Auszählung das Ergebnis), schreibt nichts; das Geheimnis im Pfad ist der Zugang."},
+  "src/app/m/abstimmen/(intern)/wahlen/[wahlId]/ergebnis.png/route.ts#GET": {"kind": "excluded", "reason": "Gezeichnetes Ergebnisbild der Wahlleitung (kein Datenexport, keine Personendaten außer den Namen der Kandidierenden); eine fremde Wahl schreibt eine Abweisung mit Akteur und endet im 404."},
+  "src/app/m/abstimmen/ergebnis/[geheimnis]/bild.png/route.ts#GET": {"kind": "excluded", "reason": "Öffentliches Ergebnisbild hinter dem freigeschalteten Ergebnislink; liest nur, das Geheimnis im Pfad ist der Zugang."},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageAnlegen": {"kind": "context", "via": "umfrageAnlegen"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageSpeichern": {"kind": "context", "via": "umfrageSpeichern"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageOeffnen": {"kind": "context", "via": "umfrageOeffnen"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageSchliessen": {"kind": "context", "via": "umfrageSchliessen"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageDuplizieren": {"kind": "context", "via": "umfrageDuplizieren"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageLoeschen": {"kind": "context", "via": "umfrageLoeschen"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#antwortAbgeben": {"kind": "context", "via": "antwortAbgeben"},
+  "src/app/m/abstimmen/u/[geheimnis]/qr.png/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Technical generated asset, not a business export."
+  }
 }

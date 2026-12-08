@@ -1,0 +1,161 @@
+/*
+ * DIE OPTIK DER ÖFFENTLICHEN ANSICHTEN DES MODULS `abstimmen` — heute `/w` (Wahlcode eingeben) und
+ * `/w/<code>` (Stimmzettel). Gestaltungsklasse „öffentlich" nach `docs/design/README.md`: eigenes CSS,
+ * KEIN antd, mobile-first, oft auf einem fremden Handy.
+ *
+ * DIE WERTE sind die des Abendzettels (`docs/design/feedback-oeffentliche-ansicht.md` §3.4, dort mit
+ * Kontrastrechnung) und stimmen mit `gemeinschaft/_ui/offen/gemeinschaft-offen.css` überein — nur mit
+ * eigenem Präfix `--ab-*`/`.ab-*`: zwei globale Stylesheets mit denselben Namen überschrieben sich je nach
+ * Chunk-Reihenfolge.
+ *
+ * DUNKELMODUS über `:root[data-theme="dark"]`, nicht über die Systemabfrage (Cookie-Umschalter der Suite;
+ * `data-theme` trägt immer den aufgelösten Wert). KEIN `--ant-*` (Falle 2): antds Variablen hängen an
+ * seiner Scope-Klasse und wären hier still leer. Die Hellwerte stehen zusätzlich auf dem nackten `:root`,
+ * damit ein Kontext ohne Attribut nicht farblos dasteht.
+ */
+
+:root,
+:root[data-theme="light"] {
+  --ab-grund: #f4f1ea;
+  --ab-blatt: #fbfaf7;
+  --ab-tinte: #16181a;
+  --ab-graphit: #3a3f44;
+  --ab-gedaempft: #5e625f;
+  --ab-linie: #ddd8ce;
+  --ab-linie-stark: #c9c3b7;
+  --ab-tint: #ede9df;
+
+  /* Primäraktion und gewählte Tippfläche: Graphit-Tinte, NICHT Suite-Rot (Falle 3), 14,8:1. */
+  --ab-knopf-grund: #24282c;
+  --ab-knopf-schrift: #ffffff;
+
+  /* Das Bestätigungsblatt liegt über einem abgedunkelten Stimmzettel. */
+  --ab-schleier: rgba(22, 24, 26, 0.42);
+  --ab-schatten: 0 1px 0 rgba(22, 24, 26, 0.04), 0 18px 40px -20px rgba(22, 24, 26, 0.18);
+
+  /* Das Wortzeichen ist TEXT (13px/700 ist kein großer Text nach WCAG 1.4.3) — hell Suite-Rot (5,81:1). */
+  --ab-wortzeichen: #c8000f;
+}
+
+:root[data-theme="dark"] {
+  --ab-grund: #101214;
+  --ab-blatt: #1b1e22;
+  --ab-tinte: #ece9e2;
+  --ab-graphit: #c3c8cd;
+  --ab-gedaempft: #9aa0a6;
+  --ab-linie: #2c3035;
+  --ab-linie-stark: #3a3f45;
+  --ab-tint: #23272c;
+
+  --ab-knopf-grund: #ece9e2;
+  --ab-knopf-schrift: #101214;
+
+  --ab-schleier: rgba(0, 0, 0, 0.6);
+  --ab-schatten: 0 18px 40px -20px rgba(0, 0, 0, 0.7);
+
+  /* Aufgehelltes Suite-Rot, 5,46:1 auf Blatt — #c8000f trüge dort nur 2,76:1. */
+  --ab-wortzeichen: #f4655a;
+}
+
+/* ---------- Hülle: Fahne, Blatt, Kopf ---------- */
+
+.ab-seite {
+  background: var(--ab-grund);
+  color: var(--ab-tinte);
+  /* `100dvh`, nicht `100%`: darüber liegt antds `<App>`-Hülle ohne Höhe (siehe gemeinschaft-offen.css). */
+  min-height: 100dvh;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums lining-nums;
+  /* Falle 8 trifft hier nicht, aber eine fremde Zeilenhöhe von oben soll es auch nicht. */
+  line-height: normal;
+}
+
+/* Eine von genau ZWEI Stellen mit Suite-Rot: 3px, randlos. Nie Fläche, nie Knopf, nie Fehlerfarbe. */
+.ab-fahne {
+  height: 3px;
+  background: #c8000f;
+}
+
+.ab-blatt {
+  background: var(--ab-blatt);
+  max-width: 40rem;
+  margin: 0 auto;
+  padding-inline: 20px;
+  padding-bottom: 32px;
+  min-height: calc(100dvh - 3px);
+}
+
+@media (min-width: 768px) {
+  .ab-blatt {
+    margin: 40px auto 64px;
+    min-height: 0;
+    padding-inline: 32px;
+    border: 1px solid var(--ab-linie);
+    border-radius: 14px;
+    box-shadow: var(--ab-schatten);
+  }
+}
+
+.ab-kopf {
+  padding-top: 28px;
+  padding-bottom: 20px;
+}
+
+.ab-kicker {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ab-gedaempft);
+}
+
+/* Die zweite Stelle mit Rot: das Wortzeichen, als Text über die Variable. */
+.ab-wortzeichen {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ab-wortzeichen);
+}
+
+.ab-titel {
+  margin: 12px 0 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+@media (min-width: 768px) {
+  .ab-titel {
+    font-size: 32px;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+}
+
+.ab-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.ab-meta {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ab-gedaempft);
+}
+
+/* Fokus immer sichtbar, immer Tinte — nie Rot. */
+.ab-seite :focus-visible {
+  outline: 2px solid var(--ab-tinte);
+  outline-offset: 2px;
+}

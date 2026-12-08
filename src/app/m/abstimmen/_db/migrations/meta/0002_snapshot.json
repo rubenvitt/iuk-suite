@@ -1,0 +1,706 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "2807557e-d192-4fa4-b3df-6845780f49b4",
+  "prevId": "071498ca-6b6d-42e3-9629-d67d5601a575",
+  "tables": {
+    "audit_outbox": {
+      "name": "audit_outbox",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "module": {
+          "name": "module",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "object_type": {
+          "name": "object_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "object_ref": {
+          "name": "object_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "correlation_id": {
+          "name": "correlation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "audit_outbox_occurred_idx": {
+          "name": "audit_outbox_occurred_idx",
+          "columns": [
+            "occurred_at",
+            "id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "audit_outbox_actor_json": {
+          "name": "audit_outbox_actor_json",
+          "value": "json_valid(\"audit_outbox\".\"actor\")"
+        }
+      }
+    },
+    "umfrage_antworten": {
+      "name": "umfrage_antworten",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "umfrage_id": {
+          "name": "umfrage_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "antworten": {
+          "name": "antworten",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "umfrage_antworten_umfrage_idx": {
+          "name": "umfrage_antworten_umfrage_idx",
+          "columns": [
+            "umfrage_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "umfrage_antworten_umfrage_id_umfragen_id_fk": {
+          "name": "umfrage_antworten_umfrage_id_umfragen_id_fk",
+          "tableFrom": "umfrage_antworten",
+          "tableTo": "umfragen",
+          "columnsFrom": [
+            "umfrage_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "umfragen": {
+      "name": "umfragen",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "besitzer_sub": {
+          "name": "besitzer_sub",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "titel": {
+          "name": "titel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "einleitung": {
+          "name": "einleitung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "abschluss": {
+          "name": "abschluss",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "fragen": {
+          "name": "fragen",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "geheimnis": {
+          "name": "geheimnis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "frist": {
+          "name": "frist",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "erstellt": {
+          "name": "erstellt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "umfragen_geheimnis_idx": {
+          "name": "umfragen_geheimnis_idx",
+          "columns": [
+            "geheimnis"
+          ],
+          "isUnique": true
+        },
+        "umfragen_besitzer_idx": {
+          "name": "umfragen_besitzer_idx",
+          "columns": [
+            "besitzer_sub"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "umfragen_status": {
+          "name": "umfragen_status",
+          "value": "status IN ('entwurf','offen','geschlossen')"
+        }
+      }
+    },
+    "wahl_codes": {
+      "name": "wahl_codes",
+      "columns": {
+        "wahl_id": {
+          "name": "wahl_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nummer": {
+          "name": "nummer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hash": {
+          "name": "hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "lesbar": {
+          "name": "lesbar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "verbraucht": {
+          "name": "verbraucht",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "ungueltig": {
+          "name": "ungueltig",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {
+        "wahl_codes_hash_idx": {
+          "name": "wahl_codes_hash_idx",
+          "columns": [
+            "hash"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "wahl_codes_wahl_id_wahlen_id_fk": {
+          "name": "wahl_codes_wahl_id_wahlen_id_fk",
+          "tableFrom": "wahl_codes",
+          "tableTo": "wahlen",
+          "columnsFrom": [
+            "wahl_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "wahl_codes_wahl_id_nummer_pk": {
+          "columns": [
+            "wahl_id",
+            "nummer"
+          ],
+          "name": "wahl_codes_wahl_id_nummer_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "wahl_codes_lesbar": {
+          "name": "wahl_codes_lesbar",
+          "value": "lesbar IS NULL OR (verbraucht = 0 AND ungueltig = 0)"
+        }
+      }
+    },
+    "wahl_ergebnis": {
+      "name": "wahl_ergebnis",
+      "columns": {
+        "wahl_id": {
+          "name": "wahl_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "inhalt": {
+          "name": "inhalt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ausgezaehlt_am": {
+          "name": "ausgezaehlt_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wahl_ergebnis_wahl_id_wahlen_id_fk": {
+          "name": "wahl_ergebnis_wahl_id_wahlen_id_fk",
+          "tableFrom": "wahl_ergebnis",
+          "tableTo": "wahlen",
+          "columnsFrom": [
+            "wahl_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "wahl_kandidaten": {
+      "name": "wahl_kandidaten",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "wahl_id": {
+          "name": "wahl_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "zusatz": {
+          "name": "zusatz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "wahl_kandidaten_wahl_idx": {
+          "name": "wahl_kandidaten_wahl_idx",
+          "columns": [
+            "wahl_id",
+            "position"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "wahl_kandidaten_wahl_id_wahlen_id_fk": {
+          "name": "wahl_kandidaten_wahl_id_wahlen_id_fk",
+          "tableFrom": "wahl_kandidaten",
+          "tableTo": "wahlen",
+          "columnsFrom": [
+            "wahl_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "wahl_stimmzettel": {
+      "name": "wahl_stimmzettel",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "wahl_id": {
+          "name": "wahl_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "inhalt": {
+          "name": "inhalt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "wahl_stimmzettel_wahl_idx": {
+          "name": "wahl_stimmzettel_wahl_idx",
+          "columns": [
+            "wahl_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "wahl_stimmzettel_wahl_id_wahlen_id_fk": {
+          "name": "wahl_stimmzettel_wahl_id_wahlen_id_fk",
+          "tableFrom": "wahl_stimmzettel",
+          "tableTo": "wahlen",
+          "columnsFrom": [
+            "wahl_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "wahl_urne": {
+      "name": "wahl_urne",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "wahl_id": {
+          "name": "wahl_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "chiffre": {
+          "name": "chiffre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "wahl_urne_wahl_idx": {
+          "name": "wahl_urne_wahl_idx",
+          "columns": [
+            "wahl_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "wahl_urne_wahl_id_wahlen_id_fk": {
+          "name": "wahl_urne_wahl_id_wahlen_id_fk",
+          "tableFrom": "wahl_urne",
+          "tableTo": "wahlen",
+          "columnsFrom": [
+            "wahl_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "wahlen": {
+      "name": "wahlen",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "besitzer_sub": {
+          "name": "besitzer_sub",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "titel": {
+          "name": "titel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "beschreibung": {
+          "name": "beschreibung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "plaetze": {
+          "name": "plaetze",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reihenfolge": {
+          "name": "reihenfolge",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "frist": {
+          "name": "frist",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "oeffentlicher_schluessel": {
+          "name": "oeffentlicher_schluessel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "beamer_geheimnis": {
+          "name": "beamer_geheimnis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ergebnis_oeffentlich": {
+          "name": "ergebnis_oeffentlich",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "erstellt": {
+          "name": "erstellt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "wahlen_beamer_idx": {
+          "name": "wahlen_beamer_idx",
+          "columns": [
+            "beamer_geheimnis"
+          ],
+          "isUnique": true
+        },
+        "wahlen_besitzer_idx": {
+          "name": "wahlen_besitzer_idx",
+          "columns": [
+            "besitzer_sub"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "wahlen_status": {
+          "name": "wahlen_status",
+          "value": "status IN ('entwurf','offen','geschlossen','ausgezaehlt')"
+        },
+        "wahlen_reihenfolge": {
+          "name": "wahlen_reihenfolge",
+          "value": "reihenfolge IN ('alphabetisch','eingabe')"
+        },
+        "wahlen_plaetze": {
+          "name": "wahlen_plaetze",
+          "value": "plaetze >= 1"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

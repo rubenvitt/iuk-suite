@@ -143,7 +143,7 @@ export const OHNE_ENDUNG = /^(Dockerfile|Makefile|CODEOWNERS|LICENSE)$/;
  * gebündelte Tauri-Anwendungssymbol der Desktop-App (binär, siehe Spec Einsatzbuch §2.2).
  */
 export const NICHT_GELESEN =
-  /(\.(ttf|woff2?|png|jpe?g|webp|gif|ico|svg|pdf|xlsx|zip|db|sqlite3?|lock|tsbuildinfo|icns)|(^|\/)\.gitkeep)$/;
+  /(\.(ttf|otf|woff2?|png|jpe?g|webp|gif|ico|svg|pdf|xlsx|zip|db|sqlite3?|lock|tsbuildinfo|icns)|(^|\/)\.gitkeep)$/;
 
 /**
  * Ein Pfad, wie er in einem Kommentar steht, gefolgt von `:zeile` oder
