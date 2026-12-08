@@ -57,7 +57,7 @@
   "devDependencies": {
     "@einsatzzeichen/conformance": "7.0.0",
     "@eslint/eslintrc": "^3.3.7",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/archiver": "^8.0.0",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
