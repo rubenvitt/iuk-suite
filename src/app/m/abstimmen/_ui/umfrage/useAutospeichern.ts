@@ -120,7 +120,10 @@ export function useAutospeichern<T, P>({
     return ok;
   }, []);
 
-  const schluessel = JSON.stringify(wert);
+  // Der Schlüssel hat zwei Teile: den Wert UND was `vorbereite` daraus macht. Ändert sich nur Letzteres — der
+  // Statuswechsel einer Umfrage per Router-Refresh, die neue Basis —, bliebe der Wert gleich und der Effekt stünde still.
+  const vorbereitet = signatur(vorbereite(wert));
+  const schluessel = `${JSON.stringify(wert)}|${typeof vorbereitet === "string" ? vorbereitet : "wartet"}`;
   useEffect(() => {
     anhalten();
     if (signatur(vorbereiteRef.current(wertRef.current)) === gespeichert.current) {
