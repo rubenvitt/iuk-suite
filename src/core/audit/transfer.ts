@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { existsSync } from "node:fs";
+import { imHintergrund } from "@/core/telemetrie/spur";
 import { moduleDbPath, openModuleDatabase } from "@/core/db";
 import { AUDIT_SOURCES } from "./catalog";
 import { auditCutoff, purgeAuditEvents } from "./retention";
@@ -54,6 +55,6 @@ export function startAuditBackgroundWork(): void {
       purgeAuditEvents();
     } catch { console.error("[audit] Wartung fehlgeschlagen."); }
   };
-  root.__suiteAuditTimer = setInterval(work, 30_000);
+  root.__suiteAuditTimer = setInterval(() => imHintergrund("audit uebernahme", work), 30_000);
   root.__suiteAuditTimer.unref();
 }

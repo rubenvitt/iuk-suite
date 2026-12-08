@@ -47,6 +47,8 @@
  */
 import net from "node:net";
 
+import { imClientSpan } from "@/core/telemetrie/spur";
+
 export type AvErgebnis =
   | { art: "clean" }
   | { art: "infected"; signatur: string }
@@ -182,6 +184,18 @@ export async function scanne(pfad: string, konfig: AvKonfig): Promise<AvErgebnis
 
   const { host, port, timeoutMs } = konfig;
 
+  // Ein Client-Span je Scan (`core/telemetrie`, ohne aktive Telemetrie ein No-op). Er sieht nur
+  // Ziel und Ergebnisart, nie Pfad oder Antworttext; der Vertrag oben bleibt unberuehrt, weil die
+  // Huelle das Promise unveraendert durchreicht.
+  return imClientSpan(
+    "clamd SCAN",
+    { "server.address": host, "server.port": port },
+    () => scanneUeberSocket(pfad, host, port, timeoutMs),
+    (ergebnis) => ({ fehler: ergebnis.art === "error", attribute: { "clamd.ergebnis": ergebnis.art } }),
+  );
+}
+
+function scanneUeberSocket(pfad: string, host: string, port: number, timeoutMs: number): Promise<AvErgebnis> {
   return new Promise<AvErgebnis>((erfuelle) => {
     let bereits = false;
     let puffer = "";

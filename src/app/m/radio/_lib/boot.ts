@@ -25,7 +25,7 @@ import { getDb, type DB } from "../_db/client";
 import { devices, loans } from "../_db/schema";
 import { altTokenFehler } from "./altToken";
 import { grenzenFehler } from "./grenzen";
-
+import { imHintergrund } from "@/core/telemetrie/spur";
 type EnvLike = Record<string, string | undefined>;
 
 /** Vorbelegung von `RADIO_HISTORIE_MONATE` (§7.4.1). Die Umgebungsvariable liest
@@ -668,10 +668,10 @@ function registriereTakt(env: EnvLike): void {
     () => {
       erstlaufUhr = undefined;
       purgeUhr = setInterval(() => {
-        purgeLauf(env);
+        imHintergrund("radio historie-purge", () => purgeLauf(env));
       }, RADIO_HISTORIE_TAKT_MS);
       purgeUhr.unref?.();
-      purgeLauf(env);
+      imHintergrund("radio historie-purge", () => purgeLauf(env));
     },
     erstlaufMinuten(env) * 60_000,
   );

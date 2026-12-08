@@ -15,6 +15,7 @@
  * ausdrücklich als benannte Ausnahme von seiner `_lib/boot.ts`-Ableitung führt.
  */
 import { lt } from "drizzle-orm";
+import { imHintergrund } from "@/core/telemetrie/spur";
 import { getDb } from "../../_db/client";
 import { einmalcode, sitzung } from "../../_db/schema";
 import type { Db } from "../stammdaten/daten";
@@ -53,7 +54,7 @@ function lauf(): void {
  */
 export function starteEinsatzbuchHintergrund(): void {
   if (taktUhr !== undefined) return;
-  taktUhr = setInterval(lauf, TAKT_MS);
+  taktUhr = setInterval(() => imHintergrund("einsatzbuch aufraeumen", lauf), TAKT_MS);
   taktUhr.unref?.();
 }
 

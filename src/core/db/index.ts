@@ -2,8 +2,8 @@ import { registerAuditFunctions } from "@/core/audit/context";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import Database from "better-sqlite3";
 import { existsSync, mkdirSync } from "node:fs";
-import { dirname, sep } from "node:path";
-
+import { basename, dirname, sep } from "node:path";
+import { spureDatenbank } from "@/core/telemetrie/spur";
 const DATA_DIR = () => process.env.DATA_DIR ?? "./.data";
 
 export function moduleDbPath(key: string): string {
@@ -21,7 +21,7 @@ export function openModuleDatabase(path: string): Database.Database {
   sqlite.pragma("busy_timeout = 5000");
   sqlite.pragma("synchronous = NORMAL");
   registerAuditFunctions(sqlite);
-  return sqlite;
+  return spureDatenbank(sqlite, basename(path, ".db")); // Spans nur mit aktiver Telemetrie
 }
 
 const g = globalThis as unknown as { __suiteDb?: Record<string, unknown> };

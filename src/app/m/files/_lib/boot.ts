@@ -25,7 +25,7 @@ import { resolve } from "node:path";
 import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { getModule, prodHostsFor } from "@/core/registry";
-
+import { imHintergrund } from "@/core/telemetrie/spur";
 import { getDb } from "../_db/client";
 import {
   aufraeumLaeufe,
@@ -181,7 +181,7 @@ let aufraeumLaeuft = false;
 function starteAufraeumTimer(): void {
   if (aufraeumUhr !== undefined) return;
   aufraeumUhr = setInterval(() => {
-    void taktLauf();
+    void imHintergrund("files aufraeumen", taktLauf);
   }, grenzen().aufraeumenTaktMinuten * MS_PRO_MINUTE);
   // `unref`, damit ein Skript, das die Suite nur laedt, nicht am Timer haengt.
   aufraeumUhr.unref?.();
