@@ -1,0 +1,122 @@
+import { z } from "zod";
+
+export const FRAGE_ARTEN = [
+  "einfach",
+  "mehrfach",
+  "liste",
+  "janein",
+  "skala",
+  "kurztext",
+  "langtext",
+  "zahl",
+  "datum",
+  "abschnitt",
+] as const;
+
+export type FrageArt = (typeof FRAGE_ARTEN)[number];
+
+export type Frage = {
+  id: string;
+  art: FrageArt;
+  titel: string;
+  hilfe?: string;
+  pflicht: boolean;
+  optionen?: { id: string; text: string }[];
+  sonstiges?: boolean;
+  min?: number;
+  max?: number;
+  skala?: { bis: 5 | 10; links?: string; rechts?: string };
+};
+
+export const MAX_FRAGEN = 100;
+export const MAX_OPTIONEN = 50;
+export const MAX_TEXT = 500;
+
+const text = z.string().max(MAX_TEXT);
+const kennung = z.string().min(1).max(64);
+
+export const frageSchema = z.object({
+  id: kennung,
+  art: z.enum(FRAGE_ARTEN),
+  titel: text,
+  hilfe: text.optional(),
+  pflicht: z.boolean(),
+  optionen: z
+    .array(z.object({ id: kennung, text }))
+    .max(MAX_OPTIONEN)
+    .optional(),
+  sonstiges: z.boolean().optional(),
+  min: z.number().finite().optional(),
+  max: z.number().finite().optional(),
+  skala: z
+    .object({
+      bis: z.union([z.literal(5), z.literal(10)]),
+      links: text.optional(),
+      rechts: text.optional(),
+    })
+    .optional(),
+});
+
+export const fragenSchema = z
+  .array(frageSchema)
+  .max(MAX_FRAGEN)
+  .superRefine((fragen, ctx) => {
+    const ids = new Set<string>();
+    fragen.forEach((f, i) => {
+      if (ids.has(f.id)) {
+        ctx.addIssue({ code: "custom", message: "Doppelte Frage-ID", path: [i, "id"] });
+      }
+      ids.add(f.id);
+      const optIds = new Set<string>();
+      for (const [j, o] of (f.optionen ?? []).entries()) {
+        if (optIds.has(o.id)) {
+          ctx.addIssue({ code: "custom", message: "Doppelte Options-ID", path: [i, "optionen", j, "id"] });
+        }
+        optIds.add(o.id);
+      }
+      const braucht = f.art === "einfach" || f.art === "mehrfach" || f.art === "liste";
+      if (braucht && (f.optionen?.length ?? 0) === 0) {
+        ctx.addIssue({ code: "custom", message: "Optionen fehlen", path: [i, "optionen"] });
+      }
+      if (f.art === "skala" && !f.skala) {
+        ctx.addIssue({ code: "custom", message: "Skala fehlt", path: [i, "skala"] });
+      }
+      if (f.min !== undefined && f.max !== undefined && f.min > f.max) {
+        ctx.addIssue({ code: "custom", message: "min ist größer als max", path: [i, "min"] });
+      }
+    });
+  });
+
+/** FNV-1a (32 Bit) mit wählbarem Startwert. */
+function hash(s: string, start: number): number {
+  let h = start;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Struktur-Signatur der Fragen: `id`, `art`, Options-IDs, `skala.bis`, `min`,
+ * `max`, `sonstiges` — nicht die Texte. Gleich bei reiner Textänderung,
+ * anders bei jeder Änderung, die vorhandene Antworten entwerten würde.
+ * Zwei FNV-Läufe mit verschiedenem Startwert → 16 Hexzeichen.
+ */
+export function strukturSignatur(fragen: Frage[]): string {
+  const kanon = JSON.stringify(
+    fragen.map((f) => [
+      f.id,
+      f.art,
+      (f.optionen ?? []).map((o) => o.id),
+      f.skala?.bis ?? null,
+      f.min ?? null,
+      f.max ?? null,
+      f.sonstiges ?? false,
+    ]),
+  );
+  return (
+    hash(kanon, 0x811c9dc5).toString(16).padStart(8, "0") +
+    hash(kanon, 0x9747b28c).toString(16).padStart(8, "0")
+  );
+}
