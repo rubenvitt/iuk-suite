@@ -215,7 +215,19 @@ test("Umfrage: bauen, öffnen, am Telefon beantworten, Auswertung zeigt die Antw
   await handy.close();
 
   // 5. Auswertung.
-  expect((await page.goto(url(`/umfragen/${umfrageId}/auswertung`)))?.status()).toBe(200);
+  //    Erst per Klick aus der Umfrage-Seite (nach dem Neuladen steht die Antwortzahl im Knopf) …
+  expect((await page.goto(url(`/umfragen/${umfrageId}`)))?.status()).toBe(200);
+  await warteAufGestreamteInhalte(page);
+  const zugang = page.locator("[data-rolle='auswertung']");
+  await expect(zugang).toHaveText("Auswertung (1 Antwort)");
+  await klickeWennRuhig(zugang);
+  await page.waitForURL(/\/umfragen\/[^/]+\/auswertung$/);
+  await warteAufGestreamteInhalte(page);
+  //    … und einmal aus der Liste über die Antwortzahl.
+  expect((await page.goto(url("/umfragen")))?.status()).toBe(200);
+  await warteAufGestreamteInhalte(page);
+  await klickeWennRuhig(page.locator(`[data-rolle='auswertung-link'][href$='/umfragen/${umfrageId}/auswertung']`).locator('visible=true'));
+  await page.waitForURL(new RegExp(`/umfragen/${umfrageId}/auswertung$`));
   await warteAufGestreamteInhalte(page);
   await expect(page.getByText("1 Antwort", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("note")).toContainText("Bei so wenigen Antworten");

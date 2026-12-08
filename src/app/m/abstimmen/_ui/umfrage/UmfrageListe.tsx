@@ -8,7 +8,7 @@ import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { Statuschip } from "@/core/status/Statuschip";
 import { Kartentabelle, nachText } from "@/core/tabelle";
 import { umfrageAnlegen } from "../../_actions/umfrage";
-import { NEUE_UMFRAGE_TITEL, UMFRAGE_STATUS_TITEL, UMFRAGE_STATUS_TON } from "../../_lib/umfrage/oberflaeche";
+import { antwortenText, NEUE_UMFRAGE_TITEL, UMFRAGE_STATUS_TITEL, UMFRAGE_STATUS_TON } from "../../_lib/umfrage/oberflaeche";
 import type { UmfrageStatus } from "../../_lib/umfrage/zustand";
 
 /** Eine Zeile der Umfrageliste, fertig formatiert auf dem Server (Zeiten über `core/zeit`). */
@@ -28,7 +28,16 @@ const SPALTEN: TableColumnsType<UmfrageListenZeile> = [
     dataIndex: "status",
     render: (st: UmfrageStatus) => <Statuschip ton={UMFRAGE_STATUS_TON[st]}>{UMFRAGE_STATUS_TITEL[st]}</Statuschip>,
   },
-  { key: "antworten", title: "Antworten", dataIndex: "antworten", align: "right" },
+  {
+    key: "antworten",
+    title: "Antworten",
+    dataIndex: "antworten",
+    align: "right",
+    // Die Zahl ist der Weg zur Auswertung; ohne Antworten gibt es nichts zu sehen, dort bleibt sie Text.
+    render: (n: number, z) => n === 0 ? n : (
+      <Link href={`/umfragen/${z.id}/auswertung`} data-rolle="auswertung-link" aria-label={`Auswertung: ${antwortenText(n)}`}>{n}</Link>
+    ),
+  },
   { key: "frist", title: "Endet", dataIndex: "frist" },
   { key: "erstellt", title: "Angelegt", dataIndex: "erstellt" },
 ];

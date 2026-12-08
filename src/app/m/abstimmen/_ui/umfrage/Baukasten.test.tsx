@@ -137,6 +137,19 @@ describe("Baukasten", () => {
     expect(titelDerKarten()).toEqual(["Was fehlt?", "Wie war der Abend?"]);
   });
 
+  it("Auswertung: Link mit Antwortzahl, bei null Antworten leise, aber erreichbar", async () => {
+    await mount(baukasten({ antworten: 1, status: "offen", id: "u9" }));
+    const eins = query<HTMLAnchorElement>("[data-rolle='auswertung']");
+    expect(eins.textContent?.trim()).toBe("Auswertung (1 Antwort)");
+    expect(eins.getAttribute("href")).toBe("/umfragen/u9/auswertung");
+    await rerender(baukasten({ antworten: 12, status: "offen", id: "u9" }));
+    expect(query("[data-rolle='auswertung']").textContent?.trim()).toBe("Auswertung (12 Antworten)");
+    await rerender(baukasten({ antworten: 0, id: "u9" }));
+    const keine = query<HTMLAnchorElement>("[data-rolle='auswertung']");
+    expect(keine.textContent?.trim()).toBe("Auswertung");
+    expect(keine.getAttribute("href")).toBe("/umfragen/u9/auswertung");
+  });
+
   it("mit Antworten: Art wechseln und Struktur gesperrt, mit sichtbarem Grund", async () => {
     await mount(baukasten({ antworten: 3, status: "offen" }));
     const karte = karten()[0];
