@@ -40,6 +40,15 @@ export async function requireAbstimmenZugang(): Promise<Viewer> {
   return viewer;
 }
 
+/** Die angemeldete Person als `Akteur` — dasselbe Prädikat für Seiten und Actions (`isModuleAdmin`). */
+export function akteurAus(viewer: Viewer): Akteur {
+  return {
+    sub: viewer.id,
+    name: viewer.name?.trim() || null,
+    istAdmin: isModuleAdmin(getModule("abstimmen"), viewer.groups ? [...viewer.groups] : null),
+  };
+}
+
 /** Riegel für Server Actions: Host, Sitzung, Zugang. Wurf statt Umleitung. */
 export async function requireAbstimmenAktion(): Promise<Akteur> {
   const kopf = await headers();
@@ -47,9 +56,5 @@ export async function requireAbstimmenAktion(): Promise<Akteur> {
   if (!istAbstimmenHost(kopf)) { auditDenied("abstimmen", auditActor(viewer)); throw new Error("Forbidden"); }
   if (!viewer) throw new Error("Forbidden");
   if (!hatAbstimmenZugang(viewer.groups)) { auditDenied("abstimmen", auditActor(viewer)); throw new Error("Forbidden"); }
-  return {
-    sub: viewer.id,
-    name: viewer.name?.trim() || null,
-    istAdmin: isModuleAdmin(getModule("abstimmen"), viewer.groups ? [...viewer.groups] : null),
-  };
+  return akteurAus(viewer);
 }
