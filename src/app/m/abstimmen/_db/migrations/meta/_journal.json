@@ -15,6 +15,13 @@
       "when": 1796732073235,
       "tag": "0001_wahlen",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796736723749,
+      "tag": "0002_umfragen",
+      "breakpoints": true
     }
   ]
 }

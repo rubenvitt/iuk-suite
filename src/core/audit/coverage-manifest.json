@@ -1690,5 +1690,12 @@
   "src/app/m/abstimmen/_actions/wahl.ts#wahlSchliessen": {"kind": "context", "via": "wahlSchliessen"},
   "src/app/m/abstimmen/_actions/wahl.ts#urneLaden": {"kind": "context", "via": "urneLaden"},
   "src/app/m/abstimmen/_actions/wahl.ts#auszaehlen": {"kind": "context", "via": "auszaehlen"},
-  "src/app/m/abstimmen/_actions/wahl.ts#stimmeAbgeben": {"kind": "context", "via": "stimmeAbgeben"}
+  "src/app/m/abstimmen/_actions/wahl.ts#stimmeAbgeben": {"kind": "context", "via": "stimmeAbgeben"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageAnlegen": {"kind": "context", "via": "umfrageAnlegen"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageSpeichern": {"kind": "context", "via": "umfrageSpeichern"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageOeffnen": {"kind": "context", "via": "umfrageOeffnen"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageSchliessen": {"kind": "context", "via": "umfrageSchliessen"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageDuplizieren": {"kind": "context", "via": "umfrageDuplizieren"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#umfrageLoeschen": {"kind": "context", "via": "umfrageLoeschen"},
+  "src/app/m/abstimmen/_actions/umfrage.ts#antwortAbgeben": {"kind": "context", "via": "antwortAbgeben"}
 }

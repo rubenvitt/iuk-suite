@@ -1027,6 +1027,18 @@ export const AUDIT_TABLES = {
       "primaryKey": [
         "wahl_id"
       ]
+    },
+    "umfragen": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "umfrage_antworten": {
+      "mode": "anonymous",
+      "primaryKey": [
+        "id"
+      ]
     }
   },
   "konto": {
