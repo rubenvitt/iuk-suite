@@ -51,6 +51,8 @@ export const ECHT_BINAER = [
   // Das macOS-Icon der Desktop-App (`apps/einsatzbuch/src-tauri/icons/icon.icns`).
   ".icns",
   ".ttf",
+  // Inter fürs Ergebnisbild der Wahl (`abstimmen/_lib/wahl/schrift/`).
+  ".otf",
   ".woff",
   ".woff2",
   // Die Helfer-Anleitung des Lagerbuchs (`public/m/lagerbuch/helfer-anleitung.pdf`).
