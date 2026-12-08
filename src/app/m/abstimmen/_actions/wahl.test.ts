@@ -20,7 +20,7 @@ vi.mock("../_db/client", () => ({ getDb: () => h.db }));
 
 import {
   auszaehlen, codesNachlegen, codeUngueltig, ergebnisOeffentlichSetzen, stimmeAbgeben, urneLaden, wahlAnlegen, wahlBearbeiten, wahlOeffnen,
-  wahlSchliessen,
+  wahlLoeschen, wahlSchliessen,
 } from "./wahl";
 import { offeneTestWahl, zaehleTestWahl } from "../_lib/wahl/testWahl";
 
@@ -342,5 +342,62 @@ describe("ergebnisOeffentlichSetzen", () => {
     expect(ladeWahl(h.db, w.id)!.ergebnisOeffentlich).toBe(false);
     h.auth.mockResolvedValue(LEITUNG);
     expect(await ergebnisOeffentlichSetzen("gibt-es-nicht", true)).toEqual({ ok: false, fehler: "Diese Wahl gibt es nicht." });
+  });
+});
+
+describe("wahlLoeschen", () => {
+  const ADMIN = { user: { id: "sub-admin", name: "Admin", email: "a@example.org", groups: ["abstimmen-admin"] } };
+  const NICHT_JETZT = "Eine Wahl lässt sich nur als Entwurf oder nach der Auszählung löschen.";
+
+  it("Entwurf: gelöscht; die Zeile „gelöscht“ im Audit-Ausgang überlebt und nennt nur die handelnde Person", async () => {
+    const { id } = daten(await wahlAnlegen({ titel: "Testentwurf", plaetze: 1, reihenfolge: "eingabe", kandidaten: [{ name: "Anna" }] }));
+    expect(await wahlLoeschen(id)).toEqual({ ok: true, daten: null });
+    expect(ladeWahl(h.db, id)).toBeNull();
+    const zeile = roh().prepare("SELECT * FROM audit_outbox WHERE action = 'delete' AND object_type = 'wahlen'").get() as Record<string, unknown>;
+    expect(zeile).toBeDefined();
+    expect(JSON.parse(zeile.actor as string)).toEqual({ kind: "user", id: "sub-leitung", name: "Wahl Leitung" });
+  });
+
+  it("ausgezählt: alles weg, auch das Ergebnis; Audit von Codes und Zetteln bleibt anonym; der alte Code ist unbekannt", async () => {
+    const { id, schluessel, codes, wahl } = await offeneWahl();
+    await stimmeAbgeben(codes[0], await chiffre({ art: "auswahl", gewaehlt: [wahl.kandidaten[0].id] }, schluessel.oeffentlich, id));
+    daten(await wahlSchliessen(id));
+    daten(await auszaehlen(id, await zettelSchluesselFuer(id, schluessel.privat)));
+    const bis = (roh().prepare("SELECT max(rowid) AS r FROM audit_outbox").get() as { r: number }).r;
+
+    expect(await wahlLoeschen(id)).toEqual({ ok: true, daten: null });
+
+    for (const t of ["wahl_codes", "wahl_urne", "wahl_stimmzettel", "wahl_ergebnis", "wahl_kandidaten"]) {
+      expect(roh().prepare(`SELECT count(*) AS n FROM ${t} WHERE wahl_id = ?`).get(id)).toEqual({ n: 0 });
+    }
+    expect(ergebnisFuer(h.db, id)).toBeNull();
+    const anonym = roh().prepare("SELECT * FROM audit_outbox WHERE rowid > ? AND object_type IN ('wahl_codes','wahl_urne','wahl_stimmzettel')").all(bis) as Record<string, unknown>[];
+    expect(anonym.length).toBeGreaterThan(0);
+    for (const z of anonym) {
+      expect(JSON.parse(z.actor as string)).toEqual({ kind: "anonymous" });
+      expect(z.object_ref).toBeNull();
+    }
+    expect(await stimmeAbgeben(codes[1], await chiffre({ art: "auswahl", enthaltung: true }, schluessel.oeffentlich, id)))
+      .toEqual({ ok: false, fehler: "Diesen Code kennen wir nicht." });
+  });
+
+  it("solange die Wahl offen oder geschlossen und nicht ausgezählt ist: abgelehnt, nichts gelöscht", async () => {
+    const { id } = await offeneWahl();
+    expect(await wahlLoeschen(id)).toEqual({ ok: false, fehler: NICHT_JETZT });
+    daten(await wahlSchliessen(id));
+    expect(await wahlLoeschen(id)).toEqual({ ok: false, fehler: NICHT_JETZT });
+    expect(status(id)).toBe("geschlossen");
+    expect(roh().prepare("SELECT count(*) AS n FROM wahl_codes WHERE wahl_id = ?").get(id)).toEqual({ n: 5 });
+  });
+
+  it("fremde Person → Forbidden, nichts gelöscht; Modul-Admin darf; unbekannte Wahl → Fehler", async () => {
+    const w = await offeneTestWahl(h.db);
+    zaehleTestWahl(h.db, w);
+    h.auth.mockResolvedValue(FREMD);
+    await expect(wahlLoeschen(w.id)).rejects.toThrow("Forbidden");
+    expect(ladeWahl(h.db, w.id)).not.toBeNull();
+    h.auth.mockResolvedValue(ADMIN);
+    expect(await wahlLoeschen(w.id)).toEqual({ ok: true, daten: null });
+    expect(await wahlLoeschen("gibt-es-nicht")).toEqual({ ok: false, fehler: "Diese Wahl gibt es nicht." });
   });
 });

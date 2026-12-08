@@ -223,3 +223,27 @@ test("Umfrage: bauen, öffnen, am Telefon beantworten, Auswertung zeigt die Antw
   const mappe = await page.request.get(url(`/umfragen/${umfrageId}/export.xlsx`));
   expect(mappe.status()).toBe(200);
 });
+
+test("Wahl löschen: Entwurf anlegen, löschen, nicht mehr in der Liste", async ({ page }) => {
+  const titel = `Testentwurf e2e ${Date.now()}`;
+  await devLogin(page, { host: HOST, groups: "abstimmen-nutzer", callbackPath: "/wahlen/neu" });
+  expect((await page.goto(url("/wahlen/neu")))?.status()).toBe(200);
+  await warteAufGestreamteInhalte(page);
+  await page.getByLabel("Titel").fill(titel);
+  await page.getByLabel("Name 1").fill("Anna Albers");
+  await page.getByRole("button", { name: "Wahl anlegen" }).click();
+  await page.waitForURL(/\/wahlen\/[0-9a-f-]{36}$/);
+  const wahlId = new URL(page.url()).pathname.split("/").pop()!;
+
+  await klickeWennRuhig(page.getByRole("button", { name: "Wahl löschen" }));
+  const rueckfrage = page.getByRole("dialog").filter({ hasText: "Wahl löschen?" });
+  await expect(rueckfrage).toContainText("unwiderruflich");
+  await rueckfrage.getByRole("button", { name: "Löschen", exact: true }).click();
+  // Die Meldung kommt vor dem Wechsel zur Liste (und hält 3 s — `next dev` übersetzt die Liste u. U. länger).
+  await expect(page.getByText("Wahl gelöscht.")).toBeVisible();
+
+  await page.waitForURL(/\/wahlen$/);
+  await warteAufGestreamteInhalte(page);
+  await expect(page.getByRole("link", { name: titel })).toHaveCount(0);
+  expect((await page.goto(url(`/wahlen/${wahlId}`)))?.status()).toBe(404);
+});

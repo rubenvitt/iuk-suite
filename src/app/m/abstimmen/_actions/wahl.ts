@@ -12,6 +12,7 @@ import type { ActionErgebnis } from "../_lib/ergebnis";
 import { codeHash, ladeWahl, leseWahlcode, urneFuerAuszaehlung, wahlRahmen, type WahlDaten } from "../_lib/wahl/abfragen";
 import { zaehle } from "../_lib/wahl/auszaehlung";
 import { MAX_CODES_GESAMT, MAX_CODES_JE_SCHRITT } from "../_lib/wahl/grenzen";
+import { istLoeschbar, loescheWahl } from "../_lib/wahl/loeschen";
 import {
   legeWahlAn, neueCodes, neueKandidaten, wahlEingabe, ZU_GROSS, type WahlEingabeRoh,
 } from "../_lib/wahl/schreiben";
@@ -41,6 +42,7 @@ const NICHT_BEGONNEN = "Die Wahl hat noch nicht begonnen.";
 const BEENDET = "Die Wahl ist beendet.";
 const SCHLUESSEL_PASST_NICHT = "Dieser Schlüssel passt nicht zu dieser Wahl.";
 const NUR_ENTWURF = "Die Wahl ist schon offen und lässt sich nicht mehr ändern.";
+const NICHT_LOESCHBAR = "Eine Wahl lässt sich nur als Entwurf oder nach der Auszählung löschen.";
 
 const MAX_ID = 64;
 const MAX_CHIFFRE = 2048;
@@ -313,6 +315,23 @@ export async function ergebnisOeffentlichSetzen(id: string, an: boolean): Promis
     if (typeof an !== "boolean") return fehler("Bitte an oder aus wählen.");
     if (w.status !== "ausgezaehlt") return fehler("Das Ergebnis lässt sich erst nach der Auszählung teilen.");
     db.update(wahlen).set({ ergebnisOeffentlich: an }).where(and(eq(wahlen.id, w.id), eq(wahlen.status, "ausgezaehlt"))).run();
+    revalidatePath(PFAD, "layout");
+    return { ok: true, daten: null };
+  });
+}
+
+/**
+ * Löscht die Wahl mit allem, auch dem Ergebnis (`loescheWahl`) — nur im Entwurf und nach der Auszählung.
+ * Die Zeile „gelöscht“ schreibt der Trigger im Audit-Kontext der Person; sie hängt nicht an der Wahl.
+ */
+export async function wahlLoeschen(id: string): Promise<ActionErgebnis<null>> {
+  const akteur = await requireAbstimmenAktion();
+  return withAuditContext({ actor: auditActor(akteur) }, async (): Promise<ActionErgebnis<null>> => {
+    const db = getDb();
+    const w = verwaltbar(db, akteur, id);
+    if (!w) return fehler(NICHT_GEFUNDEN);
+    schreibeStatusFest(db, w);
+    if (!istLoeschbar(w.status) || !loescheWahl(db, w.id)) return fehler(NICHT_LOESCHBAR);
     revalidatePath(PFAD, "layout");
     return { ok: true, daten: null };
   });
