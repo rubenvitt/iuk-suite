@@ -235,6 +235,8 @@ export type CheckGeraetDetail = {
   vorhanden: boolean; zustand: string | null; bemerkung: string | null;
   /** IDA-411: `null` = nicht gefragt (Gerät ohne Selbsttest-Frage oder Altcheck). */
   selbsttest: boolean | null;
+  /** IDA-461: der Erste-Hilfe-Kasten war bei diesem Check abgelaufen. */
+  abgelaufen: boolean;
 };
 /** IDA-433: ein BZ-Gerät im Check — geprüft wurde nur, ob es da ist. */
 export type CheckBzDetail = { bzGeraetId: string; name: string; vorhanden: boolean };
@@ -433,6 +435,7 @@ export function checkDetail(db: DB, id: string, now: Date = new Date()): CheckDe
       vorhanden: Boolean(x.vorhanden), zustand: x.zustand ?? null,
       bemerkung: x.bemerkung ?? null,
       selbsttest: typeof x.selbsttest === "boolean" ? x.selbsttest : null,
+      abgelaufen: x.abgelaufen === true,
     };
   });
 

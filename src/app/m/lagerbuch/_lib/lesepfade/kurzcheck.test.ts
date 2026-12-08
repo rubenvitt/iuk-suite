@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { migrierteTestDb, type TestDb } from "../../_db/testdb";
 import { artikel, buchungen, chargen, checks, lagerorte, plomben, sollPositionen } from "../../_db/schema";
 import { kurzcheckVorlage, letzteEntnahmeJeArtikel, letzteZaehlungJePosition } from "./kurzcheck";
-import { plombenFuerLagerort, plombenNummerNorm } from "./plomben";
+import { plombenNummerNorm } from "./plomben";
 
 let t: TestDb;
 const TAG = 86_400_000;
@@ -66,61 +66,50 @@ describe("kurzcheckVorlage", () => {
     { id: "p-d", artikelId: "d", fachLabel: "Koffer" },
   ];
 
-  it("zieht nichts aus einem Fach, dessen Plombe steht, und zaehlt es als abgedeckt", () => {
+  /*
+   * IDA-457: EINE PLOMBE DECKT NICHTS AB. Sie steht in einem Fach, aber was daneben liegt, ist nicht
+   * verplombt — die Stichprobe sieht Plomben deshalb gar nicht mehr.
+   */
+  it("zieht auch aus einem Fach, dessen Plombe steht, und zaehlt es nicht als abgedeckt", () => {
     t.db.insert(plomben).values({
       id: "pl", lagerortId: "fz", bezeichnung: "Medizinkoffer", fachLabel: "Koffer",
       nummer: "1", gesetztAt: vor(2), createdAt: jetzt,
     }).run();
     check("c1", vor(2), ["p-a"]);
-    const v = kurzcheckVorlage(t.db, {
-      fahrzeugId: "fz", soll, plomben: plombenFuerLagerort(t.db, "fz"), letzterCheckId: "c1", now: jetzt,
-    });
-    expect(v.auswahl.map((x) => x.id).sort()).toEqual(["p-a", "p-b"]);
-    expect(v.versiegelt).toEqual({ pl: ["p-c", "p-d"] });
-    // p-a frisch gezaehlt, p-c/p-d versiegelt; p-b nie gezaehlt
-    expect(v.abgedeckt).toBe(3);
+    const v = kurzcheckVorlage(t.db, { fahrzeugId: "fz", soll, letzterCheckId: "c1", now: jetzt });
+    // p-b, p-c und p-d wurden nie gezaehlt: alle drei sind dran, Plombe hin oder her.
+    expect(v.auswahl.map((x) => x.id)).toEqual(expect.arrayContaining(["p-b", "p-c", "p-d"]));
+    expect(v.auswahl.find((x) => x.id === "p-d")?.grund).toBe("nie");
+    expect(v.auswahl.find((x) => x.id === "p-c")?.grund).toBe("nie");
+    // Abgedeckt ist nur, was wirklich gezaehlt wurde (p-a).
+    expect(v.abgedeckt).toBe(1);
     expect(v.gesamt).toBe(4);
-    expect(v.auswahl.find((x) => x.id === "p-b")?.grund).toBe("nie");
+    expect("versiegelt" in v).toBe(false);
   });
 
-  it("eine nie gesetzte Plombe deckt nichts ab", () => {
-    t.db.insert(plomben).values({
-      id: "pl", lagerortId: "fz", bezeichnung: "Medizinkoffer", fachLabel: "Koffer",
-      nummer: null, createdAt: jetzt,
-    }).run();
-    const v = kurzcheckVorlage(t.db, {
-      fahrzeugId: "fz", soll, plomben: plombenFuerLagerort(t.db, "fz"), letzterCheckId: null, now: jetzt,
-    });
-    expect(v.versiegelt).toEqual({});
-    expect(v.auswahl).toHaveLength(4);
-  });
-
-  it("zieht ein versiegeltes Fach mit, wenn sein Artikel auch offen liegt", () => {
+  it("zieht jede Position eines gezogenen Artikels mit", () => {
     t.db.insert(sollPositionen).values(
       { id: "p-c2", fahrzeugId: "fz", fachLabel: "Fach 1", sort: 3, artikelId: "c", soll: 1, entfernt: false },
     ).run();
-    t.db.insert(plomben).values({
-      id: "pl", lagerortId: "fz", bezeichnung: "Medizinkoffer", fachLabel: "Koffer",
-      nummer: "1", gesetztAt: vor(2), createdAt: jetzt,
-    }).run();
+    check("c1", vor(1), ["p-a", "p-b", "p-d", "p-c2"]);
     const v = kurzcheckVorlage(t.db, {
       fahrzeugId: "fz", soll: [...soll, { id: "p-c2", artikelId: "c", fachLabel: "Fach 1" }],
-      plomben: plombenFuerLagerort(t.db, "fz"), letzterCheckId: null, now: jetzt,
+      letzterCheckId: "c1", now: jetzt,
     });
     const ids = v.auswahl.map((x) => x.id);
-    expect(ids).toContain("p-c2");
+    // p-c wurde nie gezaehlt und ist dran; p-c2 traegt denselben Artikel und kommt mit.
     expect(ids).toContain("p-c");
-    expect(ids).not.toContain("p-d");
+    expect(ids).toContain("p-c2");
   });
 });
 
 describe("kurzcheckVorlage — Pflichtkern (IDA-223)", () => {
-  it("nimmt „immer zaehlen“ auch frisch gezaehlt mit, eine stehende Plombe bezeugt es aber", () => {
+  it("nimmt „immer zaehlen“ auch frisch gezaehlt mit — auch neben einer stehenden Plombe (IDA-457)", () => {
     t.db.insert(plomben).values({
       id: "pl", lagerortId: "fz", bezeichnung: "Medizinkoffer", fachLabel: "Koffer",
       nummer: "1", gesetztAt: vor(2), createdAt: jetzt,
     }).run();
-    check("c1", vor(1), ["p-a", "p-b"]);
+    check("c1", vor(1), ["p-a", "p-b", "p-c", "p-d"]);
     const v = kurzcheckVorlage(t.db, {
       fahrzeugId: "fz",
       soll: [
@@ -129,10 +118,10 @@ describe("kurzcheckVorlage — Pflichtkern (IDA-223)", () => {
         { id: "p-c", artikelId: "c", fachLabel: "Koffer", immerZaehlen: true },
         { id: "p-d", artikelId: "d", fachLabel: "Koffer" },
       ],
-      plomben: plombenFuerLagerort(t.db, "fz"), letzterCheckId: "c1", now: jetzt,
+      letzterCheckId: "c1", now: jetzt,
     });
     expect(v.auswahl.find((x) => x.id === "p-a")?.grund).toBe("pflicht");
-    expect(v.auswahl.map((x) => x.id)).not.toContain("p-c");
+    expect(v.auswahl.find((x) => x.id === "p-c")?.grund).toBe("pflicht");
   });
 });
 
@@ -162,7 +151,7 @@ describe("kurzcheckVorlage mit BZ-Geräten (IDA-433)", () => {
 
   it("zieht ein nie geprüftes BZ-Gerät aus der Garantie und zählt es mit", () => {
     const v = kurzcheckVorlage(t.db, {
-      fahrzeugId: "fz", soll, bz, plomben: [], letzterCheckId: null, now: jetzt,
+      fahrzeugId: "fz", soll, bz, letzterCheckId: null, now: jetzt,
     });
     expect(v.gesamt).toBe(4);
     expect(v.auswahl.filter((x) => x.id.startsWith("bz:")).map((x) => [x.id, x.grund]).sort())
@@ -173,22 +162,19 @@ describe("kurzcheckVorlage mit BZ-Geräten (IDA-433)", () => {
     checkMitBz("c1", vor(3), ["g1"]);
     expect(letzteZaehlungJePosition(t.db, "fz").get("bz:g1")).toEqual(vor(3));
     const v = kurzcheckVorlage(t.db, {
-      fahrzeugId: "fz", soll, bz, plomben: [], letzterCheckId: "c1", now: jetzt,
+      fahrzeugId: "fz", soll, bz, letzterCheckId: "c1", now: jetzt,
     });
     // g1 ist frisch geprüft und zählt als abgedeckt; g2 nie.
     expect(v.abgedeckt).toBe(1);
   });
 
-  it("eine stehende Plombe bezeugt das BZ-Gerät in ihrem Fach", () => {
+  it("zieht ein BZ-Gerät auch aus einem Fach, dessen Plombe steht (IDA-457)", () => {
     t.db.insert(plomben).values({
       id: "pl", lagerortId: "fz", bezeichnung: "Medizinkoffer", fachLabel: "Koffer",
       nummer: "1", gesetztAt: vor(2), createdAt: jetzt,
     }).run();
-    const v = kurzcheckVorlage(t.db, {
-      fahrzeugId: "fz", soll, bz, plomben: plombenFuerLagerort(t.db, "fz"), letzterCheckId: null, now: jetzt,
-    });
-    expect(v.versiegelt).toEqual({ pl: ["p-c", "bz:g1"] });
-    expect(v.auswahl.map((x) => x.id)).not.toContain("bz:g1");
+    const v = kurzcheckVorlage(t.db, { fahrzeugId: "fz", soll, bz, letzterCheckId: null, now: jetzt });
+    expect(v.auswahl.map((x) => x.id)).toContain("bz:g1");
     expect(v.auswahl.map((x) => x.id)).toContain("bz:g2");
   });
 });
@@ -209,7 +195,7 @@ describe("kurzcheckVorlage — Geräte (IDA-447)", () => {
     geraeteCheck("g1", vor(30), ["aed", "a", "b", "c", "d", "e", "f"]);
     geraeteCheck("g2", vor(3), ["aed", "a", "b"]);
     const v = kurzcheckVorlage(t.db, {
-      fahrzeugId: "fz", soll: [], plomben: [], letzterCheckId: "g2", now: jetzt,
+      fahrzeugId: "fz", soll: [], letzterCheckId: "g2", now: jetzt,
       geraete: [geraet("aed", true), ...["a", "b", "c", "d", "e", "f", "neu"].map((id) => geraet(id))],
     });
     expect(v.geraete.find((g) => g.id === "aed")).toEqual({ id: "aed", grund: "pflicht", tage: 3 });
@@ -221,16 +207,16 @@ describe("kurzcheckVorlage — Geräte (IDA-447)", () => {
     expect(v.geraeteGesamt).toBe(8);
   });
 
-  it("zieht kein Gerät aus einem Fach, dessen Plombe steht — auch kein Pflichtgerät", () => {
+  it("zieht Geräte auch aus einem Fach, dessen Plombe steht (IDA-457)", () => {
     t.db.insert(plomben).values({
       id: "pl", lagerortId: "fz", bezeichnung: "Rucksack", fachLabel: "Rucksack",
       nummer: "1", gesetztAt: vor(2), createdAt: jetzt,
     }).run();
     const v = kurzcheckVorlage(t.db, {
-      fahrzeugId: "fz", soll: [], plomben: plombenFuerLagerort(t.db, "fz"), letzterCheckId: null, now: jetzt,
+      fahrzeugId: "fz", soll: [], letzterCheckId: null, now: jetzt,
       geraete: [geraet("aed", true, "Rucksack"), geraet("lampe", false, "Rucksack"), geraet("c3", true, "Heck")],
     });
-    expect(v.geraete.map((g) => g.id)).toEqual(["c3"]);
+    expect(v.geraete.map((g) => g.id).sort()).toEqual(["aed", "c3", "lampe"]);
     expect(v.geraeteGesamt).toBe(3);
   });
 
@@ -242,7 +228,7 @@ describe("kurzcheckVorlage — Geräte (IDA-447)", () => {
         geraete: [{ geraetId: "a", vorhanden: true, zustand: "In Ordnung" }] }),
     }).run();
     const v = kurzcheckVorlage(t.db, {
-      fahrzeugId: "fz", soll: [], plomben: [], letzterCheckId: null, now: jetzt, geraete: [geraet("a")],
+      fahrzeugId: "fz", soll: [], letzterCheckId: null, now: jetzt, geraete: [geraet("a")],
     });
     expect(v.geraete).toEqual([{ id: "a", grund: "nie", tage: null }]);
   });

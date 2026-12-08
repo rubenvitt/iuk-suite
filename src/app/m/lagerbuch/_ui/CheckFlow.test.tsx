@@ -154,7 +154,8 @@ const plus = (n: number) => clickElement(queryAll(`button[aria-label$='erhöhen'
 
 const FACH_GEZAEHLT = "[data-rolle='fach-gezaehlt']";
 const FACH_FERTIG = "[data-rolle='fach-fertig']";
-const FACH_SPAETER = "[data-rolle='fach-spaeter']";
+/** IDA-458: der eine Knopf zur Holliste — steht nur, wenn etwas zu holen ist. */
+const HOLEN = "[data-rolle='holen']";
 /** Klappt ein Fach per Kopf auf, wenn es zu ist (IDA-442: Faecher sind frei waehlbar). */
 const fachOeffnen = async (fach: string) => {
   const kopf = query(`[data-rolle='fach'][data-fach='${fach}'] [data-rolle='fach-kopf']`);
@@ -305,9 +306,9 @@ const WERT_NULL = {
 
 /** IDA-222: die Faelle hier sind Vollchecks ohne Plomben — wie jeder Check davor. */
 const VOLL: {
-  art: "voll"; stichprobe: null; versiegelt: Record<string, string[]>; plomben: CheckPlombe[];
+  art: "voll"; stichprobe: null; plomben: CheckPlombe[];
   entnahmebox: { name: string } | null;
-} = { art: "voll", stichprobe: null, versiegelt: {}, plomben: [], entnahmebox: null };
+} = { art: "voll", stichprobe: null, plomben: [], entnahmebox: null };
 
 beforeEach(() => {
   // IDA-358: der Check legt seinen Stand auf dem Geraet ab — jeder Fall beginnt leer.
@@ -775,7 +776,8 @@ describe("CheckFlow — der Zaehlschritt", () => {
     // Aufgedeckt: der Kopf sagt, was jetzt dran ist.
     expect(koepfe()).toEqual(["Fach 1auffüllen", "Fach 20 von 1"]);
     await click(FACH_FERTIG);
-    expect(koepfe()).toEqual(["Fach 1fertig", "Fach 20 von 1"]);
+    // IDA-458: fertig, aber nichts aufgefuellt — der Kopf sagt, was noch fehlt.
+    expect(koepfe()).toEqual(["Fach 18 fehlen noch", "Fach 20 von 1"]);
     expect(stand().textContent).toContain("Noch 1 von 2 Fächern offen");
   });
 
@@ -1497,10 +1499,9 @@ describe("CheckFlow — Auffuellen im Fach (IDA-442)", () => {
 
 /**
  * IDA-442 — ZAEHLEN UND AUFFUELLEN IN EINEM GANG. „Fach gezählt" deckt nur DIESES
- * Fach auf; danach „Fach fertig" (gleich aufgefuellt) oder „Später holen" (auf
- * die Holliste, nach Handlager-Fach sortiert). IDA-226 bleibt: jede Zeile der
- * Holliste nennt, wohin es gehoert — ein Artikel in zwei Faechern ergaebe ohne
- * Ziel zwei gleiche Zeilen.
+ * Fach auf; danach „Fach fertig". IDA-458: was dann noch fehlt, steht von selbst
+ * auf der Holliste (nach Handlager-Fach sortiert), und „Holen" oeffnet sie
+ * jederzeit. IDA-226 bleibt: jede Zeile der Holliste nennt, wohin es gehoert.
  */
 describe("CheckFlow — Fach fuer Fach aufdecken (IDA-442)", () => {
   const DREI = [
@@ -1539,13 +1540,14 @@ describe("CheckFlow — Fach fuer Fach aufdecken (IDA-442)", () => {
     expect(exists("[data-rolle='aufdeck']")).toBe(true);
   });
 
-  it("was stimmt, sagt „stimmt\" — und ohne Fehlmenge gibt es kein „Später holen\"", async () => {
+  it("was stimmt, sagt „stimmt\" — und ohne Fehlmenge gibt es kein „Holen\"", async () => {
     await zaehle([POS({ soll: 2 })]);
     await plus(0);
     await plus(0);
     await click(FACH_GEZAEHLT);
     expect(query("[data-rolle='aufdeck']").textContent).toContain("stimmt");
-    expect(exists(FACH_SPAETER)).toBe(false);
+    expect(exists(HOLEN)).toBe(false);
+    expect(exists("[data-rolle='fach-holhinweis']")).toBe(false);
     expect(exists(FACH_FERTIG)).toBe(true);
   });
 
@@ -1567,36 +1569,130 @@ describe("CheckFlow — Fach fuer Fach aufdecken (IDA-442)", () => {
     expect(exists(ABSCHLIESSEN)).toBe(true);
   });
 
-  it("„Später holen\" setzt die Fehlmenge auf die Holliste — nach Handlager-Fach sortiert, mit Ziel-Fach", async () => {
+  /*
+   * IDA-458 — DIE HOLLISTE JEDERZEIT. Niemand entscheidet je Fach, ob er gleich oder spaeter holt:
+   * „Fach fertig" ist der eine Knopf, und was offen bleibt, steht von selbst auf der Liste.
+   */
+  it("„Holen\" zeigt, was STAND JETZT fehlt — schon bevor alle Faecher gezaehlt sind", async () => {
+    await zaehle();
+    expect(exists(HOLEN)).toBe(false);          // noch nichts gezaehlt, also nichts bekannt
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+    // Aufgedeckt reicht: die Fehlmenge ist bekannt, auch ohne „Fach fertig".
+    expect(query(HOLEN).textContent).toBe("Holen · 3 Teile");
+    expect(query("[data-rolle='fach-holhinweis']").textContent).toBe("3 Teile fehlen noch – steht auf der Holliste");
+    await click(FACH_FERTIG); // → Fach 2, noch blind
+    expect(query("[data-rolle='fach'][data-fach='Fach 1']").getAttribute("data-stand")).toBe("fehlt");
+    expect(query("[data-rolle='fach'][data-fach='Fach 1'] [data-rolle='fach-stand']").textContent).toBe("3 fehlen noch");
+
+    await click(HOLEN);
+    expect(exists("[data-rolle='zaehlliste']")).toBe(false);
+    expect(query("[data-rolle='check-einheit']").textContent).toContain("Holliste");
+    expect(query("[data-rolle='holliste-stand']").textContent).toContain("Stand jetzt: 3 Teile für 1 Fach.");
+    // Fach 2 ist noch blind: die Liste verraet nichts daraus, sagt aber, dass es fehlt.
+    expect(query("[data-rolle='holliste-ungezaehlt']").textContent).toContain("1 Fach ist noch nicht gezählt");
+    const gruppen = queryAll("[data-rolle='hol-fach']").map((g) => g.textContent ?? "");
+    expect(gruppen).toHaveLength(1);
+    expect(gruppen[0]).toMatch(/^Handlager-Fach B-02Kompresse3 fehlenEinräumen inFach 1/);
+    expect(query("[data-rolle='holliste-rest']").textContent).toContain("Noch 3 Teile offen");
+
+    // Aufgefuellt: die Zeile bleibt stehen (Momentaufnahme), der Rest geht auf null.
+    await auffuellen();
+    expect(queryAll("[data-rolle='nf-zeile']")).toHaveLength(1);
+    expect(query("[data-rolle='holliste-rest']").textContent).toBe("Alles aufgefüllt");
+    await click("[data-rolle='holliste-fertig']");
+    expect(exists("[data-rolle='zaehlliste']")).toBe(true);
+    expect(exists(HOLEN)).toBe(false);
+    expect(query("[data-rolle='fach'][data-fach='Fach 1'] [data-rolle='fach-stand']").textContent).toBe("fertig");
+    // Dasselbe Feld wie im Fach: dort steht die 3 ebenfalls.
+    await fachOeffnen("Fach 1");
+    expect(geholt()).toEqual(["3"]);
+  });
+
+  it("sammelt alle Faecher auf einer Liste — nach Handlager-Fach sortiert, mit Ziel-Fach", async () => {
     await zaehle();
     await minus(0);
     await click(FACH_GEZAEHLT);
-    await click(FACH_SPAETER); // → Fach 2
+    await click(FACH_FERTIG); // → Fach 2
     await minus(0);
     await minus(1);
     await click(FACH_GEZAEHLT);
-    await click(FACH_SPAETER);
+    await click(FACH_FERTIG);
 
-    expect(query("[data-rolle='fach'][data-fach='Fach 1']").getAttribute("data-stand")).toBe("spaeter");
-    expect(query("[data-rolle='fach'][data-fach='Fach 1'] [data-rolle='fach-stand']").textContent).toBe("später holen");
+    // Alles gezaehlt: „Holen" steht neben „Abschließen".
+    expect(exists(ABSCHLIESSEN)).toBe(true);
+    expect(query(HOLEN).textContent).toBe("Holen · 7 Teile");
+    await click(HOLEN);
+    expect(query("[data-rolle='holliste-stand']").textContent).toContain("Stand jetzt: 7 Teile für 2 Fächer.");
+    expect(exists("[data-rolle='holliste-ungezaehlt']")).toBe(false);
     const gruppen = queryAll("[data-rolle='hol-fach']").map((g) => g.textContent ?? "");
     expect(gruppen).toHaveLength(2);
     expect(gruppen[0]).toMatch(/^Handlager-Fach A-01Mullbinde2 fehlenEinräumen inFach 2/);
     expect(gruppen[1]).toMatch(/^Handlager-Fach B-02Kompresse3 fehlenEinräumen inFach 1.*Kompresse2 fehlenEinräumen inFach 2/);
 
-    // Im Fach selbst steht nur noch der Verweis.
-    await fachOeffnen("Fach 1");
-    expect(query("[data-rolle='nf-spaeter']").textContent).toBe("Steht auf der Holliste");
-    expect(exists("[data-rolle='aufdeck'] input[aria-label^='aufgefüllt']")).toBe(false);
-
     // Aufgefuellt wird auf der Holliste — und kommt so an.
     await auffuellen();
+    await click("[data-rolle='holliste-zurueck']");
+    expect(exists(HOLEN)).toBe(false);
     await click(ABSCHLIESSEN);
     expect(abschluss.mock.calls[0][0].positionen).toStrictEqual([
       { sollPositionId: "sp-1", ist: 0, nachfuellMenge: 3, boxMenge: 0 },
       { sollPositionId: "sp-2", ist: 0, nachfuellMenge: 2, boxMenge: 0 },
       { sollPositionId: "sp-3", ist: 0, nachfuellMenge: 2, boxMenge: 0 },
     ]);
+  });
+
+  it("wer im Fach gleich auffuellt, hat nichts auf der Liste — und wer nichts holt, schliesst trotzdem ab", async () => {
+    await zaehle([POS({ soll: 3 }), POS({ id: "sp-2", fachLabel: "Fach 2", soll: 2 })]);
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+    await auffuellen();
+    expect(exists(HOLEN)).toBe(false);
+    await click(FACH_FERTIG);
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+    await click(FACH_FERTIG);
+    expect(query(HOLEN).textContent).toBe("Holen · 2 Teile");
+    // Holen ist ein Angebot, kein Riegel.
+    await click(ABSCHLIESSEN);
+    expect(abschluss.mock.calls[0][0].positionen).toStrictEqual([
+      { sollPositionId: "sp-1", ist: 0, nachfuellMenge: 3, boxMenge: 0 },
+      { sollPositionId: "sp-2", ist: 0, nachfuellMenge: 0, boxMenge: 0 },
+    ]);
+  });
+
+  it("„Holen\" steht auch in den Schritten danach und fuehrt dorthin zurueck", async () => {
+    await zaehle([POS({ soll: 1 })], [GERAET]);
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+    await click(FACH_FERTIG);
+    await click("[data-rolle='weiter']");
+    expect(query("[data-rolle='check-einheit']").textContent).toContain("Geräte");
+    expect(query(HOLEN).textContent).toBe("Holen · 1 Teil");
+    await click(HOLEN);
+    expect(query("[data-rolle='nf-zeile']").textContent).toContain("1 fehlt");
+    await auffuellen();
+    await click("[data-rolle='holliste-fertig']");
+    expect(query("[data-rolle='check-einheit']").textContent).toContain("Geräte");
+    expect(exists(HOLEN)).toBe(false);
+  });
+
+  it("ein Entwurf von vorher mit „Später holen\" ist ein fertiges Fach, dessen Fehlmenge auf der Liste steht", async () => {
+    await zaehle([POS({ soll: 2 })]);
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+    await click(FACH_FERTIG);
+    await unmount();
+    for (const k of Object.keys(localStorage).filter((x) => x.startsWith("iuk-entwurf:"))) {
+      const roh = JSON.parse(localStorage.getItem(k)!);
+      expect(roh.stand.fach).toEqual({ "Fach 1": "fertig" });
+      roh.stand.fach = { "Fach 1": "spaeter" };
+      localStorage.setItem(k, JSON.stringify(roh));
+    }
+    await zaehle([POS({ soll: 2 })]);
+    expect(query("[data-rolle='fach'][data-fach='Fach 1'] [data-rolle='fach-stand']").textContent).toBe("2 fehlen noch");
+    expect(exists(ABSCHLIESSEN)).toBe(true);
+    expect(query(HOLEN).textContent).toBe("Holen · 2 Teile");
   });
 
   it("eine nach dem Aufdecken geaenderte Zaehlung bleibt erlaubt — und geht als Vermerk mit", async () => {
@@ -1803,6 +1899,25 @@ describe("CheckFlow — die Nutzlast (§12.1 Punkt 1)", () => {
 });
 
 describe("CheckFlow — der Geraeteschritt (Befund 35)", () => {
+  /** Nur ein Geraet: der Geraeteschritt ist der einzige und schliesst ab. */
+  const geraeteSchritt = (g: CheckGeraet) => mount(
+    <CheckFlow
+      kontoZugang={false} {...VOLL}
+      fahrzeug={FZ}
+      soll={[]}
+      geraete={[g]}
+      flaschen={[]}
+      verfall={{}}
+      warn={WARN}
+      andereEinheitErreichbar
+      letzterCheckText={null}
+    />,
+  );
+  const fehltGedrueckt = () => query("[data-rolle='geraet-fehlt']").getAttribute("aria-pressed");
+  const zustandsChips = () =>
+    queryAll("[data-rolle='geraet-zustand']").map((e) => e.getAttribute("aria-pressed"));
+  const geraeteKreis = () => query("[data-rolle='geraet'] [class*='pruefKreis']");
+
   it("die Auswahl steht NICHT allein auf der Farbe — Haken UND `aria-pressed` tragen sie", async () => {
     // §2 Punkt 21 und T70: „Bedeutung nie allein ueber Farbe", „jeder Status
     // traegt zusaetzlich Text". Der Chiptext ist im gewaehlten wie im
@@ -1859,8 +1974,36 @@ describe("CheckFlow — der Geraeteschritt (Befund 35)", () => {
     // Der Haken wandert mit dem Zustand mit.
     expect(haken("geraet-fehlt")).toBe(1);
     expect(kreis().className).toMatch(/pruefKreisFehl/);
-    // Ein fehlendes Geraet hat keinen Zustand.
-    expect(queryAll("[data-rolle='geraet-zustand']").length).toBe(0);
+    // Ein fehlendes Geraet hat keinen Zustand — die Chips bleiben aber stehen (IDA-459).
+    expect(zustaende()).toEqual(["false", "false", "false"]);
+  });
+
+  /*
+   * IDA-459 — EIN FEHLTIPP AUF „FEHLT" IST VERZEIHBAR. Vorher verschwanden die Zustands-Chips, und
+   * ein zweiter Tipp setzte wieder „fehlt": aus dem Zustand kam niemand heraus.
+   */
+  it("„fehlt\" laesst sich zuruecknehmen: ein zweiter Tipp macht das Geraet wieder offen", async () => {
+    await geraeteSchritt(GERAET);
+    await click("[data-rolle='geraet-fehlt']");
+    expect(fehltGedrueckt()).toBe("true");
+    await click("[data-rolle='geraet-fehlt']");
+    expect(fehltGedrueckt()).toBe("false");
+    expect(geraeteKreis().className).not.toMatch(/pruefKreis(Ok|Fehl)/);
+    // Wieder unbeantwortet: der Schritt ist gesperrt wie am Anfang.
+    expect(query<HTMLButtonElement>(ABSCHLIESSEN).disabled).toBe(true);
+  });
+
+  it("nach „fehlt\" korrigiert ein Tipp auf einen Zustand — das Geraet ist dann da", async () => {
+    await geraeteSchritt(GERAET);
+    await click("[data-rolle='geraet-fehlt']");
+    await clickElement(queryAll("[data-rolle='geraet-zustand']")[0]);
+    expect(fehltGedrueckt()).toBe("false");
+    expect(zustandsChips()).toEqual(["true", "false", "false"]);
+    expect(geraeteKreis().className).toMatch(/pruefKreisOk/);
+    await click(ABSCHLIESSEN);
+    expect(abschluss.mock.calls[0][0].geraete).toEqual([
+      expect.objectContaining({ geraetId: "g-1", vorhanden: true, zustand: "In Ordnung" }),
+    ]);
   });
 
   /**

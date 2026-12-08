@@ -99,6 +99,35 @@ describe("checkNutzlast — die vier Vorbelegungen (§5.8.1)", () => {
   });
 });
 
+describe("checkNutzlast — IDA-461: das Ablaufdatum des Erste-Hilfe-Kastens", () => {
+  const mit = (ablaufMonat: string | undefined, antwort: Record<string, unknown>) => checkNutzlast({
+    ...BASIS, geraete: [{ id: "g1", ablaufMonat }],
+    z: { ...LEER, geraete: { g1: { vorhanden: true, zustand: "In Ordnung", ...antwort } } },
+  }).geraete[0];
+
+  it("sendet den abgelesenen Monat, wenn er vom gespeicherten abweicht", () => {
+    expect(mit("", { ablauf: "2031-05" })).toEqual({
+      geraetId: "g1", vorhanden: true, zustand: "In Ordnung", ablauf: "2031-05",
+    });
+    expect(mit("2026-10", { ablauf: "2031-05" }).ablauf).toBe("2031-05");
+  });
+
+  it("sendet nichts, wenn der Monat stimmt, fehlt oder halb getippt ist", () => {
+    expect(mit("2031-05", { ablauf: "2031-05" })).not.toHaveProperty("ablauf");
+    expect(mit("2031-05", {})).not.toHaveProperty("ablauf");
+    expect(mit("2031-05", { ablauf: "" })).not.toHaveProperty("ablauf");
+    expect(mit("", { ablauf: "2031-1" })).not.toHaveProperty("ablauf");
+  });
+
+  it("ein Gerät ohne Ablauffeld sendet nie einen Monat — auch nicht aus einem alten Entwurf", () => {
+    expect(mit(undefined, { ablauf: "2031-05" })).not.toHaveProperty("ablauf");
+  });
+
+  it("ein fehlender Kasten trägt kein Datum", () => {
+    expect(mit("", { vorhanden: false, ablauf: "2031-05" })).toEqual({ geraetId: "g1", vorhanden: false });
+  });
+});
+
 describe("geraetBeantwortet — IDA-377", () => {
   it("beantwortet ist „fehlt“ oder ein gewählter Zustand", () => {
     expect(geraetBeantwortet(undefined)).toBe(false);

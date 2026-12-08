@@ -39,6 +39,7 @@ import { useUeberbestand } from "./useUeberbestand";
 import { fachSatz, merkeNachCheck } from "../_lib/ueberbestand";
 import { packungText } from "../_lib/packung";
 import { FahrzeugSchritt } from "./FahrzeugSchritt";
+import { monatVon } from "../_lib/domain/kastenAblauf";
 import {
   LEERER_FAHRZEUGSTAND, fahrzeugNutzlast, fahrzeugOffen, istErsteHilfeKasten, kmText,
   type FahrzeugArt, type FahrzeugStand,
@@ -92,6 +93,8 @@ export type CheckGeraet = {
   fachLabel?: string | null;
   /** IDA-447: im Kurzcheck der Satz, warum das Gerät heute dran ist; im Vollcheck fehlt er. */
   grund?: string;
+  /** IDA-461: „YYYY-MM-DD", nur bei einem Objekt; der Schritt „Fahrzeug" zeigt es am Erste-Hilfe-Kasten. */
+  ablaufdatum?: string | null;
 };
 /** IDA-447: ein gescanntes Gerät einer anderen Einheit — es wird als „falsches Gerät“ gemeldet. */
 type FremdesGeraet = { id: string; name: string; ort: string };
@@ -155,9 +158,9 @@ type Phase = "zaehlen" | "geraete" | "sauerstoff" | "fahrzeug";
 /**
  * IDA-442 — DER STAND EINES FACHS. Fehlt der Eintrag, wird im Fach (noch) blind gezählt.
  * `aufgedeckt`: „Fach gezählt" ist getippt, Fehlmenge und Überschuss stehen da.
- * `fertig`: aufgefüllt, das Fach ist durch. `spaeter`: was fehlt, kommt auf die Holliste am Ende.
+ * `fertig`: das Fach ist durch. IDA-458: was dann noch fehlt, steht von selbst auf der Holliste.
  */
-type FachStand = "aufgedeckt" | "fertig" | "spaeter";
+type FachStand = "aufgedeckt" | "fertig";
 /** „1 Gerät" · „2 Geräte" — statt „Gerät(e)". */
 function mehrzahl(n: number, eins: string, viele: string): string {
   return `${n} ${n === 1 ? eins : viele}`;
@@ -222,7 +225,6 @@ export function CheckFlow({
   art,
   soll: sollAlle,
   stichprobe,
-  versiegelt,
   plomben,
   geraete: geraeteVorgabe,
   geraeteUebrig = 0,
@@ -260,8 +262,7 @@ export function CheckFlow({
    * im Vollcheck `null`.
    */
   stichprobe: Record<string, string> | null;
-  /** IDA-222: je stehender Plombe die Positionen, die sie bezeugt. */
-  versiegelt: Record<string, string[]>;
+  /** IDA-457: eine Plombe deckt nichts ab; `fachLabel` sagt nur, in welchem Fach sie abgelesen wird. */
   plomben: CheckPlombe[];
   /** Im Vollcheck alle Geräte der Einheit, im Kurzcheck die heute gezogenen (IDA-447). */
   geraete: CheckGeraet[];
@@ -423,17 +424,15 @@ export function CheckFlow({
   // DIE SECHS CLIENT-ZUSTAENDE (1:1, `:62-71`). Sie bleiben bei JEDEM Fehler
   // stehen — das ist die tragende Zusage von §7.4.4 und §7.10.3.
   /*
-   * IDA-222 — DIE PLOMBEN UND WAS SIE AN DIE ZAEHLLISTE GEBEN.
-   *
-   * Im Kurzcheck steht der Plombenschritt VORN: eine offene Plombe gibt ihr
-   * ganzes Fach in die Zaehlliste, und das muss feststehen, bevor gezaehlt
-   * wird. Im Vollcheck steht er HINTEN: gesetzt wird, wenn alles drin ist.
+   * IDA-222 — DIE PLOMBEN. IDA-457: SIE GEBEN NICHTS MEHR AN DIE ZAEHLLISTE.
+   * Bis dahin gab eine offene oder neue Plombe ihr ganzes Fach in die Liste,
+   * und eine stehende nahm es aus der Stichprobe. Ein verplombter Behaelter
+   * liegt aber neben unverplombtem Material; jetzt wird abgelesen und gemeldet,
+   * gezaehlt wird, was die Stichprobe zieht.
    */
   /*
-   * IDA-432: im Kurzcheck JEDE Plombe — Pflicht und erster Schritt. Eine Plombe
-   * ohne bekannte Nummer bekommt die, die jetzt dran ist; ihr Fach wird dann
-   * mitgezaehlt, denn eine gesetzte Plombe bezeugt beim naechsten Kurzcheck
-   * ihr Fach und darf nur bezeugen, was gezaehlt ist.
+   * IDA-432: im Kurzcheck JEDE Plombe — Pflicht, als erste Zeile ihres Fachs.
+   * Eine Plombe ohne bekannte Nummer bekommt die, die jetzt dran ist.
    */
   const ablesen = art === "kurz" ? plomben : [];
   /*
@@ -452,36 +451,22 @@ export function CheckFlow({
   /** IDA-432: eine Plombe ohne bekannte Nummer, für die jetzt eine eingetragen ist. */
   const plombeNeu = (p: CheckPlombe) =>
     p.erwartet === null && !plombeFehlt[p.id] && plombeEingabe(p.id) !== "";
-  const fachPositionen = (p: CheckPlombe): string[] =>
-    p.erwartet !== null
-      ? versiegelt[p.id] ?? []
-      : p.fachLabel === null ? [] : [
-        ...sollAlle.filter((x) => x.fachLabel === p.fachLabel).map((x) => x.id),
-        ...bz.filter((b) => b.fachLabel === p.fachLabel).map((b) => bzSchluessel(b.id)),
-      ];
 
   /*
    * DIE ZAEHLLISTE. Im Vollcheck die ganze Bestueckung. Im Kurzcheck die
-   * Stichprobe plus jedes Fach einer offenen Plombe — und dann JEDE Position
-   * jedes betroffenen Artikels: der Abschluss gleicht den Bestand je Artikel
-   * ab, eine Teilsumme buchte das ungezaehlte Fach auf null (der Server weist
-   * eine solche Nutzlast ab).
+   * Stichprobe — und dann JEDE Position jedes gezogenen Artikels: der Abschluss
+   * gleicht den Bestand je Artikel ab, eine Teilsumme buchte das ungezaehlte
+   * Fach auf null (der Server weist eine solche Nutzlast ab).
    */
-  const gezogenIds = (() => {
-    const ids = new Set(Object.keys(stichprobe ?? {}));
-    for (const p of ablesen) {
-      if (plombeOffen(p) || plombeNeu(p)) for (const id of fachPositionen(p)) ids.add(id);
-    }
-    return ids;
-  })();
+  const gezogenIds = new Set(Object.keys(stichprobe ?? {}));
   const soll = (() => {
     if (art === "voll") return sollAlle;
     const artikelIds = new Set(sollAlle.filter((p) => gezogenIds.has(p.id)).map((p) => p.artikelId));
     return sollAlle.filter((p) => artikelIds.has(p.artikelId));
   })();
   /*
-   * IDA-433 — DIE BZ-GERÄTE DIESES CHECKS. Im Vollcheck alle, im Kurzcheck die gezogenen und die im
-   * Fach einer offenen oder neuen Plombe. Sie stehen im Zählschritt in ihrem Fach; geprüft wird nur,
+   * IDA-433 — DIE BZ-GERÄTE DIESES CHECKS. Im Vollcheck alle, im Kurzcheck die gezogenen.
+   * Sie stehen im Zählschritt in ihrem Fach; geprüft wird nur,
    * ob das Gerät da ist.
    */
   const bzImCheck = art === "voll" ? bz : bz.filter((b) => gezogenIds.has(bzSchluessel(b.id)));
@@ -494,10 +479,6 @@ export function CheckFlow({
     if (art === "voll") return null;
     const g = stichprobe?.[id];
     if (g) return g;
-    const pl = ablesen.find((x) => (versiegelt[x.id] ?? []).includes(id) && plombeOffen(x));
-    if (pl) return `Plombe offen: ${pl.bezeichnung}`;
-    const neu = ablesen.find((x) => plombeNeu(x) && fachPositionen(x).includes(id));
-    if (neu) return `Neue Plombe: ${neu.bezeichnung}`;
     return gleicherArtikel ? "Gleicher Artikel wie eine gezogene Position" : null;
   };
   const grundFuer = (p: CheckPos): string | null => grundZu(p.id, true);
@@ -524,9 +505,10 @@ export function CheckFlow({
   ];
   /*
    * IDA-449: ein Erste-Hilfe-Kasten als Gerät steht im Schritt „Fahrzeug" unter dem Punkt
-   * „Erste Hilfe" statt im Schritt „Geräte". Seine Antwort bleibt eine Geräteantwort.
+   * „Erste Hilfe" statt im Schritt „Geräte". Seine Antwort bleibt eine Geräteantwort. Ein Anhänger
+   * hat den Punkt nicht (IDA-461): dort bleibt der Kasten im Schritt „Geräte", sonst stünde er nirgends.
    */
-  const ehGeraete = fahrzeugPruefung ? geraeteAlle.filter((g) => istErsteHilfeKasten(g.name)) : [];
+  const ehGeraete = fahrzeugPruefung?.art === "fahrzeug" ? geraeteAlle.filter((g) => istErsteHilfeKasten(g.name)) : [];
   const geraete = geraeteAlle.filter((g) => !ehGeraete.includes(g));
   /** IDA-433: je BZ-Gerät `true` = da, `false` = fehlt; fehlt der Eintrag, ist es nicht geprüft. */
   const [bzDa, setBzDa] = useState<Record<string, boolean>>({});
@@ -538,6 +520,12 @@ export function CheckFlow({
   const [verfallState, setVerfallState] = useState<Record<string, string>>({});
   /** IDA-442: je Fach, wie weit es ist (`FachStand`). */
   const [fachStand, setFachStand] = useState<Record<string, FachStand>>({});
+  /**
+   * IDA-458 — DIE HOLLISTE, „STAND JETZT". Offen, sobald hier etwas steht: die Positionen, an denen
+   * beim Öffnen etwas fehlte. Eine Momentaufnahme, damit keine Zeile verschwindet, während man sie
+   * auffüllt. Reine Anzeige, nicht im Entwurf.
+   */
+  const [holAnsicht, setHolAnsicht] = useState<{ ids: string[]; teile: number } | null>(null);
   /**
    * IDA-442: die Zählung je Position in dem Moment, in dem ihr Fach aufgedeckt wurde. Weicht `ist`
    * beim Abschluss davon ab, geht sie mit und die Verwaltung sieht einen Vermerk.
@@ -605,7 +593,7 @@ export function CheckFlow({
       /** IDA-433: fehlt in jedem Entwurf von vorher. */
       bz?: typeof bzDa;
       /** IDA-442: fehlen in jedem Entwurf von vorher. */
-      fach?: typeof fachStand; aufgedeckt?: typeof aufgedeckt;
+      fach?: Record<string, FachStand | "spaeter">; aufgedeckt?: typeof aufgedeckt;
       /** IDA-443: fehlt in jedem Entwurf von vorher. */
       hoch?: typeof hochBestaetigt;
       /** IDA-445: die Zähleinheit je Position beim Ablegen; fehlt in jedem Entwurf von vorher. */
@@ -646,7 +634,9 @@ export function CheckFlow({
       setPlombenWert(w.plombenWert); setPlombeFehlt(w.plombeFehlt); setBzDa(w.bz ?? {});
       // Ein Fach mit einer verworfenen Zählung ist wieder offen — sonst stünde es als fertig da.
       const offeneFaecher = new Set(soll.filter((p) => alt.has(p.id)).map((p) => p.fachLabel));
-      setFachStand(Object.fromEntries(Object.entries(w.fach ?? {}).filter(([f]) => !offeneFaecher.has(f))));
+      // IDA-458: „Später holen" gibt es nicht mehr; ein Entwurf von vorher trägt es als „fertig".
+      setFachStand(Object.fromEntries(Object.entries(w.fach ?? {}).filter(([f]) => !offeneFaecher.has(f))
+        .map(([f, stand]) => [f, stand === "aufgedeckt" ? "aufgedeckt" : "fertig"])));
       setAufgedeckt(ohne(w.aufgedeckt ?? {})); setHochBestaetigt(ohne(w.hoch ?? {}));
       setTausch(w.tausch ?? {}); setO2Verfall(w.o2Verfall ?? {});
       setGeraeteDazu(w.geraeteDazu ?? []); setFremdeGeraete(w.fremdeGeraete ?? []); setGescannt(w.gescannt ?? []);
@@ -824,12 +814,12 @@ export function CheckFlow({
   /*
    * IDA-442 — JE FACH ZÄHLEN, AUFDECKEN, AUFFÜLLEN. Ein Fach ist gezählt, wenn jede seiner Zeilen
    * eine Antwort hat (Plombe abgelesen, Menge gezählt, BZ-Gerät geprüft). Erst „Fach gezählt" deckt
-   * auf, was fehlt und was zu viel ist — und nur für dieses Fach. Erledigt ist es mit „Fach fertig"
-   * oder „Später holen".
+   * auf, was fehlt und was zu viel ist — und nur für dieses Fach. Erledigt ist es mit „Fach fertig";
+   * was dann noch fehlt, steht auf der Holliste (IDA-458).
    *
-   * ⚠️ DER STAND HÄNGT AN DER ZÄHLUNG, NICHT NUR AM KNOPF. Kommt im Kurzcheck durch eine offene
-   * Plombe eine ungezählte Position in ein schon erledigtes Fach, ist es wieder offen und blind —
-   * aufgedeckt wird nur, was gezählt ist.
+   * ⚠️ DER STAND HÄNGT AN DER ZÄHLUNG, NICHT NUR AM KNOPF. Steht in einem schon erledigten Fach
+   * wieder eine ungezählte Zeile (ein Entwurf mit verworfener Zählung, IDA-445), ist es offen und
+   * blind — aufgedeckt wird nur, was gezählt ist.
    */
   const fachInhalt = (fach: string) => ({
     ablesenImFach: ablesen.filter((p) => plombeFach(p) === fach),
@@ -844,16 +834,29 @@ export function CheckFlow({
       + f.bzImFach.filter((b) => bzDa[b.id] === undefined).length;
   };
   const fachAufgedeckt = (fach: string) => fachStand[fach] !== undefined && fachRest(fach) === 0;
-  const fachErledigt = (fach: string) =>
-    (fachStand[fach] === "fertig" || fachStand[fach] === "spaeter") && fachRest(fach) === 0;
+  const fachErledigt = (fach: string) => fachStand[fach] === "fertig" && fachRest(fach) === 0;
   const faecherOffen = faecher.filter((f) => !fachErledigt(f));
   const aktivesFach = offenesFach === undefined || (offenesFach !== null && !faecher.includes(offenesFach))
     ? (faecherOffen[0] ?? null)
     : offenesFach;
-  /** Die Positionen, die auf die Holliste gehören: im Fach „Später holen", und es fehlt etwas. */
-  const holPositionen = soll.filter((p) => fachStand[p.fachLabel] === "spaeter" && fachErledigt(p.fachLabel)
-    && luecke(p) > 0);
-  const holPlomben = setzen.filter((p) => fachStand[plombeFach(p)] === "spaeter" && fachErledigt(plombeFach(p)));
+  /*
+   * IDA-458 — WAS JETZT ZU HOLEN IST: jede Position in einem aufgedeckten Fach, an der noch etwas
+   * fehlt. Niemand entscheidet das je Fach; ein Fach, das noch blind gezählt wird, verrät nichts
+   * (IDA-219) und kommt dazu, sobald es gezählt ist.
+   */
+  const nochOffen = (p: CheckPos) => Math.max(0, luecke(p) - nfWert(p));
+  const holOffen = soll.filter((p) => fachAufgedeckt(p.fachLabel) && nochOffen(p) > 0);
+  const holTeile = holOffen.reduce((z, p) => z + nochOffen(p), 0);
+  const holOeffnen = () => {
+    setFehler(null);
+    setHolAnsicht({ ids: holOffen.map((p) => p.id), teile: holTeile });
+  };
+  /** Der eine Knopf zur Holliste — steht nur, wenn es etwas zu holen gibt. */
+  const holKnopf = (klasse: string) => holTeile > 0 && (
+    <button type="button" className={`${s.knopf} ${klasse}`} onClick={holOeffnen} data-rolle="holen">
+      Holen · {mehrzahl(holTeile, "Teil", "Teile")}
+    </button>
+  );
 
   const verfallChip = (wert: string) => {
     if (!wert) return null;
@@ -864,7 +867,7 @@ export function CheckFlow({
   const hatArtikel = soll.length > 0;
   /*
    * IDA-441: IM KURZCHECK GIBT ES KEINEN PLOMBENSCHRITT MEHR. Jede Plombe steht als erste Zeile in
-   * ihrem Fach im Zählschritt; eine offene klappt das Fach darunter auf.
+   * ihrem Fach im Zählschritt.
    * IDA-442: IM VOLLCHECK AUCH NICHT. Nachfüllen ist kein eigener Schritt mehr; aufgefüllt und
    * verplombt wird je Fach, gleich nach dem Aufdecken.
    */
@@ -884,11 +887,19 @@ export function CheckFlow({
   // Jeder Wechsel — Schritt vor, Schritt zurueck, Fertig-Schirm — beginnt oben
   // (`nachOben`). Nicht beim ersten Aufbau: da steht die Seite ohnehin oben,
   // und ein ScanHinweis darueber (`helfer/check/page.tsx`) bliebe im Bild.
-  const ansicht = ergebnis ? "fertig" : aktivePhase;
-  const ersteAnsicht = useRef(ansicht);
+  // IDA-458: die Holliste ist eine eigene Ansicht. Zurück im Zählschritt steht wieder das Fach im
+  // Bild, in dem man war — nicht der Seitenanfang.
+  const ansicht = ergebnis ? "fertig" : holAnsicht ? "holen" : aktivePhase;
+  const letzteAnsicht = useRef(ansicht);
+  const offenesFachEl = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (ersteAnsicht.current === ansicht) return;
-    ersteAnsicht.current = "";
+    const vorher = letzteAnsicht.current;
+    if (vorher === ansicht) return;
+    letzteAnsicht.current = ansicht;
+    if (vorher === "holen" && ansicht === "zaehlen" && offenesFachEl.current) {
+      offenesFachEl.current.scrollIntoView?.({ block: "start" });
+      return;
+    }
     nachOben(kopf.current);
   }, [ansicht]);
 
@@ -1015,7 +1026,7 @@ export function CheckFlow({
      * wiederhergestellter Entwurf kann auf einem spaeteren Schritt stehen als dem, der noch offen ist;
      * dann fuehrt der Tipp dorthin, statt Unbeantwortetes zu senden.
      */
-    // IDA-442: jedes Fach muss erledigt sein — gezählt und „fertig" oder „später holen".
+    // IDA-442: jedes Fach muss erledigt sein — gezählt und „Fach fertig".
     if (faecherOffen.length > 0) { setPhase("zaehlen"); return; }
     if (geraeteOffen > 0) { setPhase("geraete"); return; }
     if (flaschenOffen > 0 || flaschenFalsch > 0 || tauschOhneVerfall > 0) { setPhase("sauerstoff"); return; }
@@ -1024,7 +1035,11 @@ export function CheckFlow({
     const nutzlast = checkNutzlast({
       fahrzeugId: fahrzeug.id,
       positionen: soll.map((p) => ({ id: p.id, artikelId: p.artikelId, soll: p.soll })),
-      geraete: geraeteAlle.map((g) => ({ id: g.id, selbsttest: g.selbsttest === true })),
+      geraete: geraeteAlle.map((g) => ({
+        id: g.id, selbsttest: g.selbsttest === true,
+        // IDA-461: nur der Erste-Hilfe-Kasten im Schritt „Fahrzeug" wird nach seinem Datum gefragt.
+        ...(g.typ === "objekt" && ehGeraete.includes(g) ? { ablaufMonat: monatVon(g.ablaufdatum) } : {}),
+      })),
       flaschen: flaschen.map((f) => ({
         id: f.id, nennfuelldruckBar: f.nennfuelldruckBar, verfallErfasst: f.verfall != null,
       })),
@@ -1310,8 +1325,8 @@ export function CheckFlow({
           )}
           {ergebnis.plombenOffen > 0 && (
             <p className={s.fussnote}>
-              Offene Plomben gelten ab jetzt nicht mehr. Ihr Inhalt wurde heute gezählt; neu
-              gesetzt werden sie beim nächsten Vollcheck.
+              Offene Plomben gelten ab jetzt nicht mehr. Sag der Verwaltung Bescheid; der nächste
+              Check trägt die neue Nummer ein.
             </p>
           )}
           {ergebnis.verfallAuffaellig > 0 && (
@@ -1478,6 +1493,174 @@ export function CheckFlow({
     </div>
   );
 
+  /** Der Zähler „aufgefüllt" — im Fach oder auf der Holliste, derselbe Zustand. */
+  const auffuellZaehler = (p: CheckPos) => (
+    <div className={s.nfGeholt}>
+      {/* Eingetragen wird, was WIRKLICH aufgefüllt ist — die Buchung folgt der Wirklichkeit, nicht
+          dem Vorschlag. IDA-377: er beginnt bei 0. IDA-444: kein Deckel bei der Lücke mehr. */}
+      <Stepper
+        wert={nfWert(p)}
+        min={0}
+        beschriftung={`aufgefüllt ${p.artikelName}`}
+        setWert={(v) => setNachfuell((z) => ({ ...z, [p.id]: v }))}
+      />
+      <small>aufgefüllt</small>
+    </div>
+  );
+
+  /** IDA-442: die neue Plombe im Vollcheck — gesetzt, wenn das Fach voll ist. */
+  const plombeSetzenZeile = (p: CheckPlombe) => (
+    <div className={s.zeile} key={`setzen:${p.id}`} data-rolle="plombe-setzen">
+      <div className={`${s.pruefKreis} ${plombeEingabe(p.id) !== "" ? s.pruefKreisOk : ""}`} />
+      <div className={s.zeileHaupt}>
+        <div className={s.zeileName}>Plombe {p.bezeichnung}</div>
+        <div className={s.zeileMeta}><span>Neu verplomben, wenn alles drin ist</span></div>
+      </div>
+      <div className={s.verfallZeile}>
+        <input
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          aria-label={`Neue Plombennummer ${p.bezeichnung}`}
+          placeholder="Neue Plombennummer"
+          value={plombenWert[p.id] ?? ""}
+          onChange={(e) => setPlombenWert((v) => ({ ...v, [p.id]: e.target.value }))}
+          data-rolle="plombe-nummer"
+        />
+      </div>
+    </div>
+  );
+
+  // Die Warnung nur dort, wo jemand von Hand mehr einträgt, als das Handlager für den Artikel hergibt.
+  const knapp = (() => {
+    const je = new Map<string, { verfuegbar: number; gewuenscht: number }>();
+    for (const p of soll) {
+      const e = je.get(p.artikelId) ?? { verfuegbar: p.handlagerBestand, gewuenscht: 0 };
+      e.gewuenscht += nfWert(p);
+      je.set(p.artikelId, e);
+    }
+    return [...je.values()].some((e) => e.gewuenscht > e.verfuegbar);
+  })();
+  /*
+   * ⚠️ Diese Warnung erscheint erst, wenn jemand von Hand mehr einträgt, als das Handlager für
+   * diesen Artikel hergibt: dann kappt die Buchung serverseitig, und er soll es VORHER wissen.
+   */
+  const knappHinweis = knapp && (
+    <div className={`${s.karte} ${s.kartePad}`} data-rolle="nf-knappheit">
+      <span className={`${s.chip} ${s.gelb} ${s.warnhinweis}`} data-rolle="helfer-chip">
+        Mehr eingetragen, als im {lager.name} liegt. Gebucht wird nur, was da ist.
+      </span>
+    </div>
+  );
+
+  /*
+   * ——— DIE HOLLISTE (IDA-458) ———
+   * Entscheidung 08.12.2026: niemand entscheidet mehr je Fach, ob er gleich oder später holt. Was im
+   * Fach nicht aufgefüllt wird, steht von selbst hier; der Knopf „Holen · n Teile" öffnet die Liste
+   * aus jedem Schritt. Sie zeigt den Stand beim Öffnen: alles, was in den bis dahin gezählten Fächern
+   * fehlt, in EINEM Gang aus dem Handlager, sortiert nach Handlager-Fach. Jede Zeile nennt, wohin es
+   * gehört. Der Zähler „aufgefüllt" ist derselbe Zustand wie im Fach.
+   */
+  if (holAnsicht) {
+    const positionen = soll.filter((p) => holAnsicht.ids.includes(p.id));
+    const zielFaecher = new Set(positionen.map((p) => p.fachLabel));
+    const gruppen = (() => {
+      const je = new Map<string, CheckPos[]>();
+      for (const p of positionen) je.set(p.handlagerFach, [...(je.get(p.handlagerFach) ?? []), p]);
+      return [...je.entries()]
+        .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "de", { numeric: true })))
+        .map(([handlagerFach, zeilen]) => ({ handlagerFach, zeilen }));
+    })();
+    // IDA-442: im Vollcheck wird neu verplombt, wenn alles drin ist — also auch hier, nach dem Einräumen.
+    const plombenHier = setzen.filter((p) => zielFaecher.has(plombeFach(p)));
+    const uebrig = positionen.reduce((z, p) => z + nochOffen(p), 0);
+    const ungezaehlt = faecher.filter((f) => !fachAufgedeckt(f)).length;
+    const zurueck = () => setHolAnsicht(null);
+    return (
+      <>
+        <div className={s.schirmKopf} ref={kopf} data-rolle="check-einheit">{kopfEinheit} · Holliste</div>
+        <button
+          className={`${s.knopf} ${s.knopfGeist} ${s.zurueckKnopf}`}
+          type="button"
+          onClick={zurueck}
+          data-rolle="holliste-zurueck"
+        >
+          ← Zurück zum Check
+        </button>
+        <div className={`${s.karte} ${s.kartePad}`} data-rolle="holliste-stand">
+          <div className={s.zeileName}>
+            Stand jetzt: {mehrzahl(holAnsicht.teile, "Teil", "Teile")} für{" "}
+            {mehrzahl(zielFaecher.size, "Fach", "Fächer")}.
+          </div>
+          <p className={s.fussnote} style={{ margin: "4px 0 0" }}>
+            Hol alles in einem Gang aus dem {lager.name}, räum es ins angegebene Fach und trag ein, was du
+            aufgefüllt hast.
+            {ungezaehlt > 0 && (
+              <span data-rolle="holliste-ungezaehlt">
+                {" "}{ungezaehlt === 1 ? "1 Fach ist" : `${ungezaehlt} Fächer sind`} noch nicht gezählt – was dort
+                fehlt, steht hier, sobald du {ungezaehlt === 1 ? "es" : "sie"} gezählt hast.
+              </span>
+            )}
+          </p>
+        </div>
+        <div className={s.fachraster} data-rolle="holliste">
+          {gruppen.map(({ handlagerFach, zeilen }) => (
+            <div key={handlagerFach} data-rolle="hol-fach">
+              <div className={s.fachKopf}>
+                {handlagerFach ? `${lager.name}-Fach ${handlagerFach}` : lager.name}
+              </div>
+              <div className={s.karte}>
+                {zeilen.map((p) => (
+                  <div className={`${s.nfZeile} ${s.nfBand}`} key={p.id} data-rolle="nf-zeile">
+                    <div className={s.zeileHaupt}>
+                      <div className={s.zeileName}>{p.artikelName}</div>
+                      <div className={s.nfAuftrag} data-rolle="nf-fehlt">
+                        <b className={s.nfZahl}>{luecke(p)}</b> {luecke(p) === 1 ? "fehlt" : "fehlen"}
+                      </div>
+                      {Math.min(luecke(p), p.handlagerBestand) === 0 && (
+                        <div className={s.nfWoher}><HelferChip ton="rot">Im {lager.name} ist nichts da</HelferChip></div>
+                      )}
+                      {p.handlagerBestand > 0 && p.handlagerBestand < luecke(p) && (
+                        <div className={s.nfWoher} data-rolle="nf-knapp">
+                          <HelferChip ton="gelb">Im {lager.name} sind nur {p.handlagerBestand}</HelferChip>
+                        </div>
+                      )}
+                      <div className={s.nfWoher} data-rolle="hol-ziel">
+                        <span>Einräumen in</span>
+                        <span className={s.fach}>{p.fachLabel}</span>
+                        {lageJeFach.get(p.fachLabel) && <span>{lageJeFach.get(p.fachLabel)}</span>}
+                      </div>
+                    </div>
+                    {auffuellZaehler(p)}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        {plombenHier.length > 0 && (
+          <div className={s.karte} data-rolle="hol-plomben">
+            {plombenHier.map(plombeSetzenZeile)}
+          </div>
+        )}
+        {knappHinweis}
+        {/* Hell wie der Zählstand: die tintige Leiste heißt „Weiter/Abschließen", und das ist dies nicht. */}
+        <div className={s.zaehlStand} data-rolle="holliste-leiste">
+          <div className={s.zaehlStandText} data-rolle="holliste-rest">
+            <b>{uebrig === 0 ? "Alles aufgefüllt" : `Noch ${mehrzahl(uebrig, "Teil", "Teile")} offen`}</b>
+            {uebrig > 0 && <div className={s.zaehlStandNotiz}>Was offen bleibt, meldet der Check der Verwaltung</div>}
+          </div>
+          <button className={`${s.knopf} ${s.knopfTinte}`} type="button" onClick={zurueck} data-rolle="holliste-fertig">
+            Zurück zum Check
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  /** IDA-458: „Holen" auch in den Schritten nach dem Zählen — direkt über „Weiter/Abschließen". */
+  const holZeile = holTeile > 0 && <div className={s.holZeile}>{holKnopf(s.knopfGeist)}</div>;
+
   // ——— Schritt: Zählen und Auffüllen (IDA-442) ———
   if (aktivePhase === "zaehlen") {
     const ablaufend = zaehleAblaufende(
@@ -1559,13 +1742,13 @@ export function CheckFlow({
         return neu;
       });
       // Nichts aufzudecken (nur Plomben oder BZ-Geräte): das Fach ist damit fertig.
-      if (f.imFach.length === 0 && f.setzenImFach.length === 0) fachAbschliessen(fach, "fertig");
+      if (f.imFach.length === 0 && f.setzenImFach.length === 0) fachAbschliessen(fach);
       else setFachStand((v) => ({ ...v, [fach]: "aufgedeckt" }));
     };
-    /** „Fach fertig" bzw. „Später holen" — danach klappt das nächste offene Fach im Laufweg auf. */
-    const fachAbschliessen = (fach: string, stand: "fertig" | "spaeter") => {
+    /** „Fach fertig" — danach klappt das nächste offene Fach im Laufweg auf. */
+    const fachAbschliessen = (fach: string) => {
       setFehler(null);
-      setFachStand((v) => ({ ...v, [fach]: stand }));
+      setFachStand((v) => ({ ...v, [fach]: "fertig" }));
       const i = faecher.indexOf(fach);
       const reihum = [...faecher.slice(i + 1), ...faecher.slice(0, i)];
       const naechstes = reihum.find((f) => !fachErledigt(f));
@@ -1599,21 +1782,6 @@ export function CheckFlow({
         </>
       );
     };
-    /** Der Zähler „aufgefüllt" — im Fach oder auf der Holliste, derselbe Zustand. */
-    const auffuellZaehler = (p: CheckPos) => (
-      <div className={s.nfGeholt}>
-        {/* Eingetragen wird, was WIRKLICH aufgefüllt ist — die Buchung folgt der Wirklichkeit, nicht
-            dem Vorschlag. IDA-377: er beginnt bei 0. IDA-444: kein Deckel bei der Lücke mehr. */}
-        <Stepper
-          wert={nfWert(p)}
-          min={0}
-          beschriftung={`aufgefüllt ${p.artikelName}`}
-          setWert={(v) => setNachfuell((z) => ({ ...z, [p.id]: v }))}
-        />
-        <small>aufgefüllt</small>
-      </div>
-    );
-
     /*
      * WAS „FACH GEZÄHLT" AUFDECKT — je Position, unter ihrer Zählzeile. Fehlmenge mit Handlager-Fach
      * und Zähler „aufgefüllt", Überschuss mit Box-Zähler ab 0 (IDA-247, Entscheidung 02.12.2026),
@@ -1624,7 +1792,6 @@ export function CheckFlow({
       const fehlt = luecke(p);
       const mehr = zuViel(p);
       const vorher = aufgedeckt[p.id];
-      const spaeter = fachStand[p.fachLabel] === "spaeter";
       // IDA-444: aufgefüllt über die Lücke hinaus — bleibt zu viel im Fach, das Gerät merkt es sich.
       const drueber = fehlt > 0 ? ueberschuss(istWert(p) + nfWert(p), p.soll, p.sollMax) : 0;
       const gemerkt = gemerktFuer(p);
@@ -1636,9 +1803,7 @@ export function CheckFlow({
                 <div className={s.nfAuftrag} data-rolle="nf-fehlt">
                   <b className={s.nfZahl}>{fehlt}</b> {fehlt === 1 ? "fehlt" : "fehlen"}
                 </div>
-                {spaeter
-                  ? <div className={s.nfWoher} data-rolle="nf-spaeter"><span>Steht auf der Holliste</span></div>
-                  : woher(p)}
+                {woher(p)}
               </>
             ) : mehr > 0 ? (
               <>
@@ -1686,7 +1851,7 @@ export function CheckFlow({
               <div className={s.fachErinnerung} data-rolle="ueberbestand-fach">{fachSatz(gemerkt, merkJetzt)}</div>
             )}
           </div>
-          {fehlt > 0 && !spaeter && auffuellZaehler(p)}
+          {fehlt > 0 && auffuellZaehler(p)}
           {fehlt === 0 && mehr > 0 && entnahmebox && (
             <div className={s.nfGeholt}>
               <Stepper
@@ -1704,29 +1869,6 @@ export function CheckFlow({
       );
     };
 
-    /** IDA-442: die neue Plombe im Vollcheck — gesetzt, wenn das Fach voll ist. */
-    const plombeSetzenZeile = (p: CheckPlombe) => (
-      <div className={s.zeile} key={`setzen:${p.id}`} data-rolle="plombe-setzen">
-        <div className={`${s.pruefKreis} ${plombeEingabe(p.id) !== "" ? s.pruefKreisOk : ""}`} />
-        <div className={s.zeileHaupt}>
-          <div className={s.zeileName}>Plombe {p.bezeichnung}</div>
-          <div className={s.zeileMeta}><span>Neu verplomben, wenn alles drin ist</span></div>
-        </div>
-        <div className={s.verfallZeile}>
-          <input
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            aria-label={`Neue Plombennummer ${p.bezeichnung}`}
-            placeholder="Neue Plombennummer"
-            value={plombenWert[p.id] ?? ""}
-            onChange={(e) => setPlombenWert((v) => ({ ...v, [p.id]: e.target.value }))}
-            data-rolle="plombe-nummer"
-          />
-        </div>
-      </div>
-    );
-
     const erledigtAnzahl = faecher.length - faecherOffen.length;
     const boxSumme = soll.reduce((z, p) => z + boxWert(p), 0);
     const summeAufgefuellt = soll.reduce((z, p) => z + nfWert(p), 0);
@@ -1740,33 +1882,15 @@ export function CheckFlow({
     const standText = (fach: string) => {
       const f = fachInhalt(fach);
       const zeilen = f.ablesenImFach.length + f.imFach.length + f.bzImFach.length;
-      if (fachErledigt(fach)) return fachStand[fach] === "spaeter" ? "später holen" : "fertig";
+      // IDA-458: ein fertiges Fach, in dem noch etwas fehlt, sagt es — die Holliste nimmt es mit.
+      const fehlen = f.imFach.reduce((z, p) => z + nochOffen(p), 0);
+      if (fachErledigt(fach)) return fehlen > 0 ? `${fehlen} ${fehlen === 1 ? "fehlt" : "fehlen"} noch` : "fertig";
       return fachAufgedeckt(fach) ? "auffüllen" : `${zeilen - fachRest(fach)} von ${zeilen}`;
     };
     const standWert = (fach: string) =>
-      fachErledigt(fach) ? fachStand[fach] : fachAufgedeckt(fach) ? "aufgedeckt" : "zaehlen";
-
-    /*
-     * DIE HOLLISTE — Entscheidung 05.12.2026: was in „Später holen"-Fächern fehlt, in EINEM Gang
-     * aus dem Handlager, sortiert nach Handlager-Fach. Jede Zeile nennt, wohin es gehört.
-     */
-    const holGruppen = (() => {
-      const je = new Map<string, CheckPos[]>();
-      for (const p of holPositionen) je.set(p.handlagerFach, [...(je.get(p.handlagerFach) ?? []), p]);
-      return [...je.entries()]
-        .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "de", { numeric: true })))
-        .map(([handlagerFach, positionen]) => ({ handlagerFach, positionen }));
-    })();
-    // Die Warnung nur dort, wo jemand von Hand mehr einträgt, als das Handlager für den Artikel hergibt.
-    const knapp = (() => {
-      const je = new Map<string, { verfuegbar: number; gewuenscht: number }>();
-      for (const p of soll) {
-        const e = je.get(p.artikelId) ?? { verfuegbar: p.handlagerBestand, gewuenscht: 0 };
-        e.gewuenscht += nfWert(p);
-        je.set(p.artikelId, e);
-      }
-      return [...je.values()].some((e) => e.gewuenscht > e.verfuegbar);
-    })();
+      fachErledigt(fach)
+        ? (fachInhalt(fach).imFach.some((p) => nochOffen(p) > 0) ? "fehlt" : "fertig")
+        : fachAufgedeckt(fach) ? "aufgedeckt" : "zaehlen";
 
     return (
       <>
@@ -1777,11 +1901,11 @@ export function CheckFlow({
           <div className={s.zeileName}>
             Zähl Fach für Fach, was wirklich {inDerEinheit(fahrzeug.einheitenart)} liegt. Danach
             siehst du, was fehlt – das holst du aus dem {lager.name} und legst es{" "}
-            {inDieEinheit(fahrzeug.einheitenart)}.
+            {inDieEinheit(fahrzeug.einheitenart)}: gleich, oder gesammelt über „Holen“.
           </div>
           {art === "kurz" && (
             <p className={s.fussnote} data-rolle="stichprobe-hinweis">
-              <b>Heute {soll.length + bzImCheck.length + ablesen.length} von {sollAlle.length + bz.length} Positionen</b>
+              <b>Heute {soll.length + bzImCheck.length + ablesen.length} von {sollAlle.length + bz.length + ablesen.length} Positionen</b>
             </p>
           )}
         </div>
@@ -1836,14 +1960,18 @@ export function CheckFlow({
                 </div>
                 {ablaufend > 0 && <div className={s.zaehlStandNotiz}>{ablaufend} laufen bald ab</div>}
               </div>
-              <button
-                className={`${s.knopf} ${s.knopfTinte}`}
-                type="button"
-                onClick={weiterzaehlen}
-                data-rolle="naechste-offene"
-              >
-                Weiterzählen
-              </button>
+              {/* IDA-458: jederzeit zur Holliste — mit allem, was bis jetzt fehlt. */}
+              <div className={s.zaehlStandKnoepfe}>
+                {holKnopf(s.knopfGeist)}
+                <button
+                  className={`${s.knopf} ${s.knopfTinte}`}
+                  type="button"
+                  onClick={weiterzaehlen}
+                  data-rolle="naechste-offene"
+                >
+                  Weiterzählen
+                </button>
+              </div>
             </div>
           ) : null}
         </div>
@@ -1851,16 +1979,21 @@ export function CheckFlow({
         <div className={s.fachraster} data-rolle="zaehlliste">
           {nachFach.map(({ fach, lage, ablesenImFach: plombenImFach, imFach, bzImFach, setzenImFach }) => {
             const auf = aktivesFach === fach;
-            const stand = fachStand[fach];
             const rest = fachRest(fach);
             const aufgedecktHier = fachAufgedeckt(fach);
-            const fehltHier = aufgedecktHier && imFach.some((p) => luecke(p) > 0);
+            const offenHier = aufgedecktHier ? imFach.reduce((z, p) => z + nochOffen(p), 0) : 0;
             return (
-              <div key={fach} data-rolle="fach" data-fach={fach} data-stand={standWert(fach)}>
+              <div
+                key={fach}
+                data-rolle="fach"
+                data-fach={fach}
+                data-stand={standWert(fach)}
+                ref={auf ? offenesFachEl : undefined}
+              >
                 {/*
                   KLEBT BEIM SCROLLEN (IDA-233), innerhalb seines Fachs. Seit IDA-442 ein Knopf: Fächer
                   sind frei wählbar, ein Tipp klappt auf oder zu. Rechts der Stand — gezählt, fertig
-                  oder „später holen".
+                  oder „n fehlen noch" (IDA-458).
                 */}
                 <button
                   type="button"
@@ -1882,8 +2015,8 @@ export function CheckFlow({
                   <div className={s.karte}>
                     {/*
                       IDA-441 — DIE PLOMBE IST DIE ERSTE ZEILE IHRES FACHS (Kurzcheck). Wer vor dem
-                      Fach steht, liest sie ab, bevor er es öffnet. Passt sie, bleibt das Fach zu;
-                      ist sie offen oder neu, erscheinen seine Positionen darunter.
+                      Fach steht, liest sie ab. IDA-457: was darunter steht, hat die Stichprobe
+                      gezogen — die Plombe sagt nichts über diese Zeilen und zieht keine nach.
                     */}
                 {plombenImFach.map((p) => {
                   const eingabe = plombeEingabe(p.id);
@@ -1891,10 +2024,6 @@ export function CheckFlow({
                   const bekannt = p.erwartet !== null;
                   const passt = bekannt && !fehlt && eingabe !== "" && !plombeOffen(p);
                   const neu = plombeNeu(p);
-                  const anzahl = fachPositionen(p).length;
-                  const fachSatz = p.fachLabel !== null && anzahl > 0
-                    ? ` – zähl die ${anzahl === 1 ? "Position" : `${anzahl} Positionen`} darunter mit.`
-                    : "";
                   return (
                     <div
                       className={`${s.zeile} ${s.zaehlZeile}`}
@@ -1907,7 +2036,6 @@ export function CheckFlow({
                         <div className={s.zeileName}>Plombe {p.bezeichnung}</div>
                         <div className={s.zeileMeta}>
                           {passt && <HelferChip ton="ok">passt</HelferChip>}
-                          {passt && anzahl > 0 && <span>Fach bleibt zu</span>}
                           {plombeOffen(p) && <HelferChip ton="gelb">offen</HelferChip>}
                           {neu && <HelferChip ton="ok">neu</HelferChip>}
                           {!bekannt && fehlt && <HelferChip ton="grau">keine Plombe</HelferChip>}
@@ -1945,11 +2073,8 @@ export function CheckFlow({
                       </div>
                       {plombeOffen(p) && (
                         <div className={s.grundZeile} data-rolle="plombe-folge">
-                          {fehlt ? "Plombe fehlt" : "Andere Nummer als beim Vollcheck"}{fachSatz}
+                          {fehlt ? "Plombe fehlt" : "Andere Nummer als zuletzt eingetragen"}
                         </div>
-                      )}
-                      {neu && fachSatz !== "" && (
-                        <div className={s.grundZeile} data-rolle="plombe-folge">Neue Plombe{fachSatz}</div>
                       )}
                     </div>
                   );
@@ -2334,16 +2459,12 @@ export function CheckFlow({
                       </div>
                     );
                   })}
-                    {aufgedecktHier && stand !== "spaeter" && setzenImFach.map(plombeSetzenZeile)}
-                    {aufgedecktHier && stand === "spaeter" && setzenImFach.length > 0 && (
-                      <div className={`${s.kartePad} ${s.fussnote}`} data-rolle="plombe-spaeter">
-                        Verplomben nach dem Einräumen, auf der Holliste.
-                      </div>
-                    )}
+                    {aufgedecktHier && setzenImFach.map(plombeSetzenZeile)}
                     {/*
                       DER KNOPF AM FACHENDE. Solange gezählt wird, steht er erst da, wenn das Fach
                       gezählt ist (DRK-304: kein graues Weiter, das wie eine Aktion aussieht).
-                      Aufgedeckt: „Fach fertig", und wo etwas fehlt, „Später holen".
+                      Aufgedeckt: „Fach fertig" — EIN Knopf (IDA-458). Was dann noch fehlt, steht von
+                      selbst auf der Holliste; der Satz daneben sagt es, bevor man tippt.
                     */}
                     <div className={s.fachAktionen} data-rolle="fach-aktionen">
                       {!aufgedecktHier ? (
@@ -2364,22 +2485,17 @@ export function CheckFlow({
                         )
                       ) : (
                         <>
-                          {fehltHier && (
-                            <button
-                              type="button"
-                              className={`${s.knopf} ${s.knopfGeist}`}
-                              aria-pressed={stand === "spaeter"}
-                              onClick={() => fachAbschliessen(fach, "spaeter")}
-                              data-rolle="fach-spaeter"
-                            >
-                              Später holen
-                            </button>
+                          {offenHier > 0 && (
+                            <span className={s.fachRest} data-rolle="fach-holhinweis">
+                              {offenHier === 1 ? "1 Teil fehlt" : `${offenHier} Teile fehlen`} noch – steht auf der
+                              Holliste
+                            </span>
                           )}
                           <button
                             type="button"
                             className={`${s.knopf} ${s.knopfTinte}`}
                             ref={fachKnopfRef(fach)}
-                            onClick={() => fachAbschliessen(fach, "fertig")}
+                            onClick={() => fachAbschliessen(fach)}
                             data-rolle="fach-fertig"
                           >
                             Fach fertig
@@ -2394,68 +2510,7 @@ export function CheckFlow({
           })}
         </div>
 
-        {(holGruppen.length > 0 || holPlomben.length > 0) && (
-          <>
-            <h2 className={s.abschnittKopf} data-rolle="holliste-titel">Holliste</h2>
-            <div className={`${s.karte} ${s.kartePad}`}>
-              <div className={s.zeileName}>
-                Hol alles in einem Gang aus dem {lager.name} und räum es ins angegebene Fach.
-              </div>
-            </div>
-            <div className={s.fachraster} data-rolle="holliste">
-              {holGruppen.map(({ handlagerFach, positionen }) => (
-                <div key={handlagerFach} data-rolle="hol-fach">
-                  <div className={s.fachKopf}>
-                    {handlagerFach ? `${lager.name}-Fach ${handlagerFach}` : lager.name}
-                  </div>
-                  <div className={s.karte}>
-                    {positionen.map((p) => (
-                      <div className={`${s.nfZeile} ${s.nfBand}`} key={p.id} data-rolle="nf-zeile">
-                        <div className={s.zeileHaupt}>
-                          <div className={s.zeileName}>{p.artikelName}</div>
-                          <div className={s.nfAuftrag} data-rolle="nf-fehlt">
-                            <b className={s.nfZahl}>{luecke(p)}</b> {luecke(p) === 1 ? "fehlt" : "fehlen"}
-                          </div>
-                          {Math.min(luecke(p), p.handlagerBestand) === 0 && (
-                            <div className={s.nfWoher}><HelferChip ton="rot">Im {lager.name} ist nichts da</HelferChip></div>
-                          )}
-                          {p.handlagerBestand > 0 && p.handlagerBestand < luecke(p) && (
-                            <div className={s.nfWoher} data-rolle="nf-knapp">
-                              <HelferChip ton="gelb">Im {lager.name} sind nur {p.handlagerBestand}</HelferChip>
-                            </div>
-                          )}
-                          <div className={s.nfWoher} data-rolle="hol-ziel">
-                            <span>Einräumen in</span>
-                            <span className={s.fach}>{p.fachLabel}</span>
-                            {lageJeFach.get(p.fachLabel) && <span>{lageJeFach.get(p.fachLabel)}</span>}
-                          </div>
-                        </div>
-                        {auffuellZaehler(p)}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {holPlomben.length > 0 && (
-              <div className={s.karte} data-rolle="hol-plomben">
-                {holPlomben.map(plombeSetzenZeile)}
-              </div>
-            )}
-          </>
-        )}
-
-        {/*
-          ⚠️ Diese Warnung erscheint erst, wenn jemand von Hand mehr einträgt, als das Handlager für
-          diesen Artikel hergibt: dann kappt die Buchung serverseitig, und er soll es VORHER wissen.
-        */}
-        {knapp && (
-          <div className={`${s.karte} ${s.kartePad}`} data-rolle="nf-knappheit">
-            <span className={`${s.chip} ${s.gelb} ${s.warnhinweis}`} data-rolle="helfer-chip">
-              Mehr eingetragen, als im {lager.name} liegt. Gebucht wird nur, was da ist.
-            </span>
-          </div>
-        )}
+        {knappHinweis}
         </div>
         </div>
 
@@ -2483,6 +2538,7 @@ export function CheckFlow({
                     : `Danach: ${PHASE_LABEL[naechste]}`}
               </div>
             </div>
+            {holKnopf(s.knopfAufTinte)}
             <button
               className={s.abschlussGo}
               type="button"
@@ -2586,20 +2642,23 @@ export function CheckFlow({
                         im gewaehlten wie im ungewaehlten Fall derselbe.
                         IDA-434: kein Knopf „vorhanden" mehr — allein beantwortete er
                         nichts; ein Zustand sagt es mit. */}
+                    {/* IDA-459: ein Fehltipp ist zurücknehmbar — ein zweiter Tipp auf „fehlt" macht das
+                        Gerät wieder unbeantwortet, und die Zustände bleiben daneben stehen. */}
                     <button
                       type="button"
                       aria-pressed={e.vorhanden === false}
                       data-rolle="geraet-fehlt"
                       className={s.chipKnopf}
-                      onClick={() => setGeraet(g.id, { vorhanden: false, zustand: undefined, selbsttest: undefined })}
+                      onClick={() => setGeraet(g.id, {
+                        vorhanden: e.vorhanden === false ? undefined : false, zustand: undefined, selbsttest: undefined,
+                      })}
                     >
                       <HelferChip ton={e.vorhanden === false ? "rot" : "grau"}>
                         {e.vorhanden === false && <Ikone name="haken" groesse={13} />}fehlt
                       </HelferChip>
                     </button>
-                    {/* Ein Zustand sagt zugleich „vorhanden" — ein Tipp statt zwei. */}
-                    {e.vorhanden !== false &&
-                      ZUSTAENDE.map((z) => (
+                    {/* Ein Zustand sagt zugleich „vorhanden" — ein Tipp statt zwei, auch nach „fehlt". */}
+                    {ZUSTAENDE.map((z) => (
                         <button
                           key={z}
                           type="button"
@@ -2651,6 +2710,7 @@ export function CheckFlow({
         </div>
 
         {fehlerBereich}
+        {holZeile}
 
         <div className={s.abschluss} data-rolle="abschlussleiste">
           <div className={s.abschlussInfo}>
@@ -2895,6 +2955,7 @@ export function CheckFlow({
         </div>
 
         {fehlerBereich}
+        {holZeile}
 
         <div className={s.abschluss} data-rolle="abschlussleiste">
           <div className={s.abschlussInfo}>
@@ -2969,7 +3030,7 @@ export function CheckFlow({
             )}
           </>
         )}
-        fehlerBereich={fehlerBereich}
+        fehlerBereich={<>{fehlerBereich}{holZeile}</>}
         offen={fahrzeugOffenZahl}
         istLetzter={istLetzter}
         danach={naechste ? PHASE_LABEL[naechste] : null}

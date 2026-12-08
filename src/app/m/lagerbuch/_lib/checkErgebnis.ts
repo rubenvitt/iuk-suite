@@ -81,6 +81,10 @@ export type CheckGeraetRoh = {
   bemerkung?: string | null;
   /** IDA-411: nur bei Geräten mit Selbsttest-Frage. Fehlt = nicht gefragt (jeder Altcheck). */
   selbsttest?: boolean | null;
+  /** IDA-461: das Ablaufdatum („YYYY-MM-DD"), das dieser Check am Erste-Hilfe-Kasten eingetragen hat. */
+  ablaufGesetzt?: string | null;
+  /** IDA-461: der Kasten war bei diesem Check abgelaufen. Fehlt = nein oder nicht geprüft. */
+  abgelaufen?: boolean;
 };
 
 /**

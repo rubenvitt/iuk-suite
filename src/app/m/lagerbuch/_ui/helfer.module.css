@@ -841,7 +841,7 @@
 .fachKopf.fachKopfKnopf[aria-expanded="false"] { position: static; margin-bottom: 0 }
 /* Ein erledigtes Fach tritt zurück: grüner Balken, leiser Name. */
 [data-stand="fertig"] > .fachKopf.fachKopfKnopf { border-left-color: var(--lb-ampel-ok-text); color: var(--lb-stahl) }
-[data-stand="spaeter"] > .fachKopf.fachKopfKnopf { border-left-color: var(--lb-ampel-gelb-text); color: var(--lb-stahl) }
+[data-stand="fehlt"] > .fachKopf.fachKopfKnopf { border-left-color: var(--lb-ampel-gelb-text); color: var(--lb-stahl) }
 /*
  * Was „Fach gezählt" aufdeckt — unter der Zählzeile, über die volle Breite. Gestrichelt abgesetzt:
  * die Zählung darüber bleibt die Aussage der Zeile, das hier ist die Antwort darauf.
@@ -850,7 +850,7 @@
   flex: 1 0 100%; display: flex; align-items: center; gap: 11px;
   padding-top: 10px; border-top: 1px dashed var(--lb-linie);
 }
-/* Der Knopf am Fachende: „Fach gezählt" bzw. „Später holen" und „Fach fertig". */
+/* Der Knopf am Fachende: „Fach gezählt" bzw. „Fach fertig" (IDA-458: daneben, was noch fehlt). */
 .fachAktionen {
   display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end;
   padding: 12px 14px; border-top: 1px solid var(--lb-linie);
@@ -979,7 +979,7 @@
  */
 .zaehlStand {
   position: sticky; bottom: 6px; z-index: 2; margin-top: 14px;
-  display: flex; align-items: center; gap: 11px; padding: 8px 8px 8px 14px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 8px 8px 8px 14px;
   background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 14px;
   box-shadow: 0 6px 18px rgba(12, 18, 24, .18);
 }
@@ -989,6 +989,15 @@
 .zaehlStandSpur > div { height: 100%; background: var(--lb-ampel-ok-text) }
 .zaehlStandNotiz { margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--lb-stahl) }
 .zaehlStand .knopf { flex: none; padding-inline: 14px }
+/*
+ * IDA-458 — ZWEI KNÖPFE IN DER LEISTE: „Holen · n Teile" und „Weiterzählen". Am Telefon bräuchten
+ * Text und beide Knöpfe nebeneinander mehr als die 390 px; darum bricht die Leiste um (`flex-wrap`
+ * an `.zaehlStand`), und die Knöpfe teilen sich die zweite Zeile. Steht nur einer da (nichts zu holen), bleibt alles einzeilig:
+ * der Kasten ist dann so schmal wie der Knopf.
+ */
+.zaehlStandKnoepfe { display: flex; gap: 8px; flex: 0 1 auto }
+.zaehlStandKnoepfe:has(> :nth-child(2)) { flex: 1 0 100% }
+.zaehlStandKnoepfe:has(> :nth-child(2)) > .knopf { flex: 1 1 0% }
 /*
  * IDA-446 — DIE BÜHNE DES ZÄHLSCHRITTS: Fachleiste, Fächer, Zählstand (`CheckFlow.tsx`).
  *
@@ -1031,7 +1040,7 @@
   white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .fachleisteFach[data-stand="fertig"] { border-left-color: var(--lb-ampel-ok-text); color: var(--lb-stahl) }
-.fachleisteFach[data-stand="spaeter"] { border-left-color: var(--lb-ampel-gelb-text); color: var(--lb-stahl) }
+.fachleisteFach[data-stand="fehlt"] { border-left-color: var(--lb-ampel-gelb-text); color: var(--lb-stahl) }
 .fachleisteFach[aria-current="true"] {
   border-color: var(--lb-tinte); color: var(--lb-tinte);
   background: color-mix(in srgb, var(--lb-tinte) 6%, var(--lb-karte));
@@ -1164,6 +1173,10 @@
    Primaeraktion (Falle 3, IDA-395). Statusfarben kommen aus --lb-ampel-*. */
 .knopfTinte { background: var(--lb-tinte); color: var(--lb-papier) }
 .knopfGeist { background: var(--lb-karte); color: var(--lb-tinte); border-color: var(--lb-linie) }
+/* IDA-458: der Nebenknopf AUF der tintigen Leiste („Holen" neben „Weiter") — Kontur statt Fläche. */
+.knopfAufTinte { background: transparent; color: var(--lb-papier); border-color: var(--lb-papier); white-space: nowrap }
+/* Dieselbe Aufgabe über einer hellen Leiste: der Knopf steht rechts über „Weiter/Abschließen". */
+.holZeile { display: flex; justify-content: flex-end; margin-top: 14px }
 
 /* ——— Leerzustand: der Rueckweg ist PFLICHT (§11.7, E5) ——— */
 /* `margin-inline: auto` gehoert aus demselben Grund wie bei `.lesebahn` in
@@ -1659,6 +1672,12 @@
 .feldBeschriftung { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--lb-tinte) }
 .feldPflicht { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--lb-stahl) }
 .verfallZeile input:disabled { opacity: .45 }
+/*
+ * IDA-461 — der Stand zum Ablaufdatum des Erste-Hilfe-Kastens steht in einer eigenen Zeile unter dem
+ * Monatsfeld. Daneben drückte der Chip („abgelaufen, galt bis 10/2026") das Feld bei 390 px auf die
+ * Breite seines Kalenderzeichens zusammen (`.verfallZeile input` trägt `min-width: 0`).
+ */
+.kastenStand { flex: 1 0 100% }
 /* Der Ort im Handlager ist ein Wort zum Lesen, kein Code: Textschrift statt Mono. */
 .nfWoher .fach { font-family: inherit; font-size: 13px }
 /*

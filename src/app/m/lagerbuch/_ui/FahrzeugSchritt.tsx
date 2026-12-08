@@ -6,9 +6,10 @@ import { Ikone } from "./ikonen";
 import { ZUSTAENDE, type Zustand } from "../_lib/konstanten";
 import { geraetAuffaellig, geraetBeantwortet, type CheckGeraetAntwort } from "../_lib/checkNutzlast";
 import {
-  ERSTE_HILFE_OHNE_KASTEN, KM_MAX, STUFEN, kmFragtNach, kmText, punkteFuer, punktInfo, stufeGelb, stufeText,
+  ERSTE_HILFE_OHNE_KASTEN, KM_MAX, STUFEN_WAHL, kmFragtNach, kmText, punkteFuer, punktInfo, stufeGelb, stufeText,
   wirksameAntwort, type Antwort, type FahrzeugArt, type FahrzeugStand, type Punkt, type PunktAntwort, type Stufe,
 } from "../_lib/domain/fahrzeugpruefung";
+import { kastenAblauf, monatText, monatVon } from "../_lib/domain/kastenAblauf";
 import s from "./helfer.module.css";
 
 /**
@@ -28,7 +29,11 @@ import s from "./helfer.module.css";
  * Geräteknöpfen unter dem Punkt „Erste Hilfe" (Entscheidung 07.12.2026); seine Antwort gehört weiter
  * zu den Geräten. Die Knöpfe sind dieselben wie im Schritt „Geräte".
  */
-export type EhGeraet = { id: string; name: string; selbsttest?: boolean };
+export type EhGeraet = {
+  id: string; name: string; selbsttest?: boolean;
+  /** IDA-461: nur ein Objekt führt ein Ablaufdatum („YYYY-MM-DD"); ein Medizingerät hat seine MTK. */
+  typ?: "medizin" | "objekt"; ablaufdatum?: string | null;
+};
 
 const zustandTon = (z: Zustand) => (z === "In Ordnung" ? "ok" : z === "Gebrauchsspuren" ? "gelb" : "rot");
 const stufeTon = (st: Stufe) => (st === "viertel" ? "rot" : stufeGelb(st) ? "gelb" : "ok");
@@ -84,7 +89,17 @@ export function FahrzeugSchritt({
 
   const ehZeile = (g: EhGeraet) => {
     const e = geraetAntwort(g.id);
-    const kreis = geraetAuffaellig(e) ? s.pruefKreisFehl : geraetBeantwortet(e, g.selbsttest === true) ? s.pruefKreisOk : "";
+    /*
+     * IDA-461 — DER KASTEN LÄUFT AB. Das Datum steht auf dem Kasten als Monat; die Zeile zeigt, was
+     * gespeichert ist, und nimmt eine Korrektur an (Kasten getauscht, Datum nie gepflegt). Ein
+     * Angebot, kein Riegel: ohne lesbares Etikett geht der Check trotzdem zu Ende. Abgelaufen ist
+     * rot und wird beim Abschluss ein Mangel (`bucheGeraeteAntworten`).
+     */
+    const ablauf = g.typ === "objekt" && e.vorhanden !== false
+      ? kastenAblauf(g.ablaufdatum ?? null, e.ablauf, new Date()) : null;
+    const abgelaufen = ablauf?.stand.ueberfaellig === true;
+    const kreis = geraetAuffaellig(e) || (abgelaufen && geraetBeantwortet(e, g.selbsttest === true))
+      ? s.pruefKreisFehl : geraetBeantwortet(e, g.selbsttest === true) ? s.pruefKreisOk : "";
     return (
       <div className={s.zeile} key={g.id} style={{ alignItems: "flex-start" }} data-rolle="geraet">
         <div className={`${s.pruefKreis} ${kreis}`} />
@@ -96,13 +111,16 @@ export function FahrzeugSchritt({
               aria-pressed={e.vorhanden === false}
               data-rolle="geraet-fehlt"
               className={s.chipKnopf}
-              onClick={() => setGeraet(g.id, { vorhanden: false, zustand: undefined, selbsttest: undefined })}
+              // IDA-459: ein zweiter Tipp nimmt „fehlt" zurück; die Zustände bleiben daneben stehen.
+              onClick={() => setGeraet(g.id, {
+                vorhanden: e.vorhanden === false ? undefined : false, zustand: undefined, selbsttest: undefined,
+              })}
             >
               <HelferChip ton={e.vorhanden === false ? "rot" : "grau"}>
                 {e.vorhanden === false && <Ikone name="haken" groesse={13} />}fehlt
               </HelferChip>
             </button>
-            {e.vorhanden !== false && ZUSTAENDE.map((z) => (
+            {ZUSTAENDE.map((z) => (
               <button
                 key={z}
                 type="button"
@@ -136,6 +154,42 @@ export function FahrzeugSchritt({
                   </HelferChip>
                 </button>
               ))}
+            </div>
+          )}
+          {ablauf && (
+            <div className={s.verfallZeile} data-rolle="geraet-ablauf">
+              <span className={s.wahlLabel}>Läuft ab – steht auf dem Kasten</span>
+              <input
+                type="month"
+                inputMode="numeric"
+                pattern="\d{4}-\d{2}"
+                aria-label={`Ablaufdatum ${g.name}`}
+                value={e.ablauf ?? monatVon(g.ablaufdatum)}
+                onChange={(ev) => setGeraet(g.id, { ablauf: ev.target.value })}
+              />
+              {/* Fehltipp verzeihbar (IDA-459): zurück auf das, was gespeichert ist. */}
+              {e.ablauf !== undefined && e.ablauf !== monatVon(g.ablaufdatum) && (
+                <button
+                  type="button"
+                  className={s.verfallLeeren}
+                  aria-label={`${g.name}: Eingabe zum Ablaufdatum verwerfen`}
+                  data-rolle="geraet-ablauf-verwerfen"
+                  onClick={() => setGeraet(g.id, { ablauf: undefined })}
+                >
+                  <Ikone name="kreuz" groesse={20} />
+                </button>
+              )}
+              <span className={s.kastenStand} data-rolle="geraet-ablauf-stand">
+                {ablauf.stand.keinDatum ? (
+                  <HelferChip ton="grau">kein Datum erfasst</HelferChip>
+                ) : abgelaufen ? (
+                  <HelferChip ton="rot">abgelaufen, galt bis {monatText(ablauf.monat)}</HelferChip>
+                ) : (
+                  <HelferChip ton={ablauf.stand.ampel === "gelb" ? "gelb" : "ok"}>
+                    {ablauf.stand.ampel === "gelb" ? "läuft bald ab" : "gültig"} bis {monatText(ablauf.monat)}
+                  </HelferChip>
+                )}
+              </span>
             </div>
           )}
           <input
@@ -175,7 +229,7 @@ export function FahrzeugSchritt({
                   </div>
                   <div className={s.wahlReihe}>
                     {p === "kraftstoff"
-                      ? STUFEN.map((st) => {
+                      ? STUFEN_WAHL.map((st) => {
                           const gewaehlt = a?.stufe === st;
                           return (
                             <button

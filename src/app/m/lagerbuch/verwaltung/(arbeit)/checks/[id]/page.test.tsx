@@ -179,7 +179,7 @@ function gefuellterCheck(): CheckDetail {
     }],
     geraete: [{
       geraetId: "g1", name: "Monitor", typ: "medizin",
-      vorhanden: true, zustand: "In Ordnung", bemerkung: null, selbsttest: null,
+      vorhanden: true, zustand: "In Ordnung", bemerkung: null, selbsttest: null, abgelaufen: false,
     }],
     flaschen: [{
       flascheId: "f1", name: "O2", druckBar: 180,
@@ -428,19 +428,19 @@ describe("Check-Detailseite", () => {
       geraete: [
         {
           geraetId: "g-null", name: "Absaugpumpe", typ: "medizin",
-          vorhanden: true, zustand: null, bemerkung: null, selbsttest: null,
+          vorhanden: true, zustand: null, bemerkung: null, selbsttest: null, abgelaufen: false,
         },
         {
           geraetId: "g-fremd", name: "Monitor", typ: "medizin",
-          vorhanden: false, zustand: "Sonderprüfung", bemerkung: "Werkstatt informieren", selbsttest: null,
+          vorhanden: false, zustand: "Sonderprüfung", bemerkung: "Werkstatt informieren", selbsttest: null, abgelaufen: false,
         },
         {
           geraetId: "g-defekt", name: "Spineboard", typ: "objekt",
-          vorhanden: true, zustand: "Defekt", bemerkung: null, selbsttest: null,
+          vorhanden: true, zustand: "Defekt", bemerkung: null, selbsttest: null, abgelaufen: false,
         },
         {
           geraetId: "g-spuren", name: "Tragestuhl", typ: "objekt",
-          vorhanden: true, zustand: "Gebrauchsspuren", bemerkung: null, selbsttest: null,
+          vorhanden: true, zustand: "Gebrauchsspuren", bemerkung: null, selbsttest: null, abgelaufen: false,
         },
       ],
     };
@@ -460,6 +460,18 @@ describe("Check-Detailseite", () => {
       .toEqual({ ton: "rot", zeichen: "warnung", text: "fehlt" });
     expect(zeilen[0].bemerkungText).toBe("—");
     expect(zeilen[1].bemerkungText).toBe("Werkstatt informieren");
+  });
+
+  it("ein abgelaufener Erste-Hilfe-Kasten ist eine Abweichung, auch wenn er in Ordnung aussah (IDA-461)", () => {
+    const check: CheckDetail = {
+      ...BASIS,
+      geraete: [{
+        geraetId: "g-eh", name: "KFZ-Verbandkasten", typ: "objekt",
+        vorhanden: true, zustand: "In Ordnung", bemerkung: null, selbsttest: null, abgelaufen: true,
+      }],
+    };
+    expect(tabellenAus(checkDetailInhalt(check)).geraeteZeilen[0].zustandChip)
+      .toEqual({ ton: "rot", zeichen: "warnung", text: "In Ordnung · abgelaufen" });
   });
 
   it("zeigt ein gescanntes Gerät einer anderen Einheit als falsches Gerät mit seinem Ort (IDA-447)", () => {

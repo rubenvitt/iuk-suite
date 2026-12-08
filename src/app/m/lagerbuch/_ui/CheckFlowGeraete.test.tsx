@@ -64,7 +64,6 @@ const kurz = (geraeteUebrig = 3) => mount(
     fahrzeug={FZ}
     soll={[]}
     stichprobe={{}}
-    versiegelt={{}}
     plomben={[]}
     geraete={[AED, PUMPE]}
     geraeteUebrig={geraeteUebrig}

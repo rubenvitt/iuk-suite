@@ -127,7 +127,10 @@ export function checkDetailInhalt(
        * Geräte haben keinen, und eine Spalte voller „—" trüge nichts. Nicht bestanden färbt rot und
        * macht die Zeile damit zur Abweichung (`geraetWeichtAb`).
        */
-      zustandChip: geraet.selbsttest === null
+      // IDA-461: ein abgelaufener Erste-Hilfe-Kasten ist eine Abweichung, auch wenn er „In Ordnung" aussah.
+      zustandChip: geraet.abgelaufen
+        ? chip(`${geraet.zustand ?? "nicht erfasst"} · abgelaufen`, "rot", "warnung")
+        : geraet.selbsttest === null
         ? chip(geraet.zustand ?? "nicht erfasst", zustandTon)
         : geraet.selbsttest
           ? chip(`${geraet.zustand ?? "nicht erfasst"} · Selbsttest bestanden`, zustandTon)

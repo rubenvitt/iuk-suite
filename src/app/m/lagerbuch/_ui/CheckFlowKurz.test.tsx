@@ -52,7 +52,6 @@ const kurz = (plomben: CheckPlombe[] = [KOFFER, NIE]) => mount(
     fahrzeug={FZ}
     soll={SOLL}
     stichprobe={{ "sp-a": "Seit 30 Tagen nicht gezählt" }}
-    versiegelt={{ "pl-k": ["sp-k1", "sp-k2"] }}
     plomben={plomben}
     geraete={[]}
     flaschen={[]}
@@ -123,7 +122,8 @@ describe("Kurzcheck — die Plombe ist die erste Zeile ihres Fachs (IDA-441)", (
     expect(exists("[data-rolle='abschliessen']")).toBe(false);
     await fill("[data-rolle='plombe-nummer']", "123 45");
     expect(query("[data-rolle='plombe']").textContent).toContain("passt");
-    expect(query("[data-rolle='plombe']").textContent).toContain("Fach bleibt zu");
+    // IDA-457: die Plombe sagt nichts über das Fach — kein „Fach bleibt zu" mehr.
+    expect(query("[data-rolle='plombe']").textContent).not.toContain("Fach bleibt zu");
     expect(exists("[data-rolle='fach-gezaehlt']")).toBe(false);
     await clickElement(queryAll("[data-rolle='plombe-fehlt']")[1]);
     expect(queryAll("[data-rolle='plombe']")[1].textContent).toContain("keine Plombe");
@@ -150,17 +150,23 @@ describe("Kurzcheck — die Plombe ist die erste Zeile ihres Fachs (IDA-441)", (
     expect(query("[data-rolle='stichprobe-grund']").textContent).toBe("Seit 30 Tagen nicht gezählt");
   });
 
-  it("eine andere Nummer klappt das ganze Fach unter der Plombe auf — mit Grund", async () => {
+  // Die Plomben zählen auf beiden Seiten mit — sonst stünde da „3 von 4" neben fünf Zeilen, oder mehr als alle.
+  it("der Umfang nennt Plomben auf beiden Seiten: nie mehr als alle", async () => {
+    await kurz();
+    expect(query("[data-rolle='stichprobe-hinweis']").textContent).toBe("Heute 3 von 6 Positionen");
+  });
+
+  // IDA-457: was neben der Plombe im Fach liegt, ist nicht verplombt — eine offene Plombe wird
+  // gemeldet, zieht aber keine Position nach.
+  it("eine andere Nummer wird gemeldet und zieht nichts aus dem Fach nach", async () => {
     await kurz([KOFFER]);
     await fachOeffnen("Medizinkoffer");
     await fill("[data-rolle='plombe-nummer']", "99999");
-    expect(query("[data-rolle='plombe-folge']").textContent).toContain("2 Positionen");
-    const zeilen = fachZeilen("Medizinkoffer");
-    expect(zeilen[0].getAttribute("data-rolle")).toBe("plombe");
-    expect(zeilen).toHaveLength(3);
-    expect(queryAll("[data-rolle='stichprobe-grund']").map((e) => e.textContent))
-      .toContain("Plombe offen: Medizinkoffer");
-    expect(await gezaehlteIds()).toBe(3);
+    expect(query("[data-rolle='plombe']").textContent).toContain("offen");
+    expect(query("[data-rolle='plombe-folge']").textContent).toBe("Andere Nummer als zuletzt eingetragen");
+    expect(fachZeilen("Medizinkoffer").map((z) => z.getAttribute("data-rolle"))).toEqual(["plombe"]);
+    expect(document.body.textContent).not.toContain("Plombe offen:");
+    expect(await gezaehlteIds()).toBe(1);
   });
 
   it("sendet Kurzcheck, gezaehlte Positionen und die gemeldete Plombe", async () => {
@@ -174,7 +180,7 @@ describe("Kurzcheck — die Plombe ist die erste Zeile ihres Fachs (IDA-441)", (
     expect(n.art).toBe("kurz");
     expect(n.plomben).toEqual([{ plombeId: "pl-k", nummer: null }]);
     expect(n.positionen.map((p: { sollPositionId: string }) => p.sollPositionId).sort())
-      .toEqual(["sp-a", "sp-k1", "sp-k2"]);
+      .toEqual(["sp-a"]);
   });
 
   it("auch ohne bekannte Nummer steht die Plombe im Zählschritt und will abgelesen sein (IDA-432)", async () => {
@@ -185,15 +191,13 @@ describe("Kurzcheck — die Plombe ist die erste Zeile ihres Fachs (IDA-441)", (
     expect(query("[data-rolle='zaehl-summe']").textContent).toContain("Noch 1 von 2 Fächern offen");
   });
 
-  it("eine neu eingetragene Plombe gibt ihr Fach in die Zaehlliste und wird gesendet", async () => {
+  it("eine neu eingetragene Plombe wird gesendet und zieht nichts nach (IDA-457)", async () => {
     await kurz([NIE]);
     await fachOeffnen("Medizinkoffer");
     await fill("[data-rolle='plombe-nummer']", "4711");
     expect(query("[data-rolle='plombe']").textContent).toContain("neu");
-    expect(query("[data-rolle='plombe-folge']").textContent).toContain("2 Positionen");
-    expect(queryAll("[data-rolle='stichprobe-grund']").map((e) => e.textContent))
-      .toContain("Neue Plombe: Kindertasche");
-    expect(await gezaehlteIds()).toBe(3);
+    expect(exists("[data-rolle='plombe-folge']")).toBe(false);
+    expect(await gezaehlteIds()).toBe(1);
     await allesZaehlen();
     await click("[data-rolle='abschliessen']");
     expect(abschluss.mock.calls[0][0].plomben).toEqual([{ plombeId: "pl-n", nummer: "4711" }]);
@@ -218,7 +222,6 @@ describe("Kurzcheck — die Plombe ist die erste Zeile ihres Fachs (IDA-441)", (
         fahrzeug={FZ}
         soll={SOLL}
         stichprobe={null}
-        versiegelt={{}}
         plomben={[]}
         geraete={[]}
         flaschen={[]}
@@ -248,7 +251,6 @@ describe("Kurzcheck — ein Artikel wird ganz gezaehlt", () => {
         fahrzeug={FZ}
         soll={[POS("sp-a", "a", "Fach 1"), POS("sp-a2", "a", "Fach 2"), POS("sp-b", "b", "Fach 1")]}
         stichprobe={{ "sp-a": "Zufällig gezogen" }}
-        versiegelt={{}}
         plomben={[]}
         geraete={[]}
         flaschen={[]}
@@ -265,8 +267,8 @@ describe("Kurzcheck — ein Artikel wird ganz gezaehlt", () => {
 /**
  * IDA-442 — DIE NEUE PLOMBE IM FACH. Entscheidung 05.12.2026: kein eigener Schritt
  * „Behälter verplomben" mehr. Die neue Nummer ist die letzte Zeile des
- * aufgedeckten Fachs, vor „Fach fertig"; bei „Später holen" steht sie auf der
- * Holliste, nach dem Einraeumen.
+ * aufgedeckten Fachs, vor „Fach fertig". IDA-458: fehlt dort etwas, steht sie
+ * auch auf der Holliste, nach dem Einraeumen.
  */
 describe("Vollcheck — Plomben im Fach setzen (IDA-442)", () => {
   const voll = (soll: CheckPos[]) => mount(
@@ -277,7 +279,6 @@ describe("Vollcheck — Plomben im Fach setzen (IDA-442)", () => {
       fahrzeug={FZ}
       soll={soll}
       stichprobe={null}
-      versiegelt={{}}
       plomben={[{ ...KOFFER, erwartet: null }, NIE]}
       geraete={[]}
       flaschen={[]}
@@ -299,8 +300,9 @@ describe("Vollcheck — Plomben im Fach setzen (IDA-442)", () => {
     await click("[data-rolle='fach-gezaehlt']");
     const zeilen = [...query("[data-rolle='fach'][data-fach='Medizinkoffer']").querySelectorAll("[data-rolle='zaehlzeile'], [data-rolle='plombe-setzen']")];
     expect(zeilen.map((z) => z.getAttribute("data-rolle"))).toEqual(["zaehlzeile", "plombe-setzen", "plombe-setzen"]);
-    // Alles da: kein „Später holen".
-    expect(exists("[data-rolle='fach-spaeter']")).toBe(false);
+    // Hier ist alles da: der Hinweis auf die Holliste fehlt (Fach 1 steht mit seinen 2 darauf).
+    expect(exists("[data-rolle='fach-holhinweis']")).toBe(false);
+    expect(query("[data-rolle='holen']").textContent).toBe("Holen · 2 Teile");
     await fill("input[aria-label='Neue Plombennummer Medizinkoffer']", "777");
     await click("[data-rolle='fach-fertig']");
     await click("[data-rolle='abschliessen']");
@@ -309,19 +311,19 @@ describe("Vollcheck — Plomben im Fach setzen (IDA-442)", () => {
     expect(n.plomben).toEqual([{ plombeId: "pl-k", nummer: "777" }]);
   });
 
-  it("bei „Später holen“ wird nach dem Einräumen verplombt — auf der Holliste", async () => {
+  it("fehlt etwas, steht die Plombe im Fach UND auf der Holliste, nach dem Einräumen (IDA-458)", async () => {
     await voll([POS("sp-k1", "k1", "Medizinkoffer")]);
     await alleNullZaehlen(); // 2 fehlen
     await click("[data-rolle='fach-gezaehlt']");
-    await click("[data-rolle='fach-spaeter']");
-    expect(exists("[data-rolle='fach'] [data-rolle='plombe-setzen']")).toBe(false);
+    // Im Fach bleibt die Zeile stehen — wer gleich auffüllt, verplombt gleich.
+    expect(queryAll("[data-rolle='fach'] [data-rolle='plombe-setzen']")).toHaveLength(2);
+    await click("[data-rolle='fach-fertig']");
+    await click("[data-rolle='holen']");
     expect(query("[data-rolle='holliste']").textContent).toContain("Einräumen in");
     const hol = query("[data-rolle='hol-plomben']");
     expect(hol.querySelectorAll("[data-rolle='plombe-setzen']")).toHaveLength(2);
-    // Im Fach steht der Verweis auf die Holliste.
-    await fachOeffnen("Medizinkoffer");
-    expect(query("[data-rolle='plombe-spaeter']").textContent).toContain("auf der Holliste");
     await fill("[data-rolle='hol-plomben'] input[aria-label='Neue Plombennummer Kindertasche']", "4712");
+    await click("[data-rolle='holliste-fertig']");
     await click("[data-rolle='abschliessen']");
     expect(abschluss.mock.calls[0][0].plomben).toEqual([{ plombeId: "pl-n", nummer: "4712" }]);
   });

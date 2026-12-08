@@ -111,7 +111,7 @@ export function CheckArtWahl({
             <HelferChip ton={kurz.abgedeckt === kurz.gesamt ? "ok" : "grau"}>
               {kurz.abgedeckt} von {kurz.gesamt}
             </HelferChip>
-            <span>in den letzten {STICHPROBE_GARANTIE_TAGE} Tagen gezählt oder verplombt</span>
+            <span>in den letzten {STICHPROBE_GARANTIE_TAGE} Tagen gezählt</span>
           </div>
         </div>
       )}

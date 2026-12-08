@@ -5,7 +5,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb, type DB } from "../_db/client";
-import { artikel, chargen, checks, lagerorte, o2Flaschen, plomben, sollPositionen } from "../_db/schema";
+import { artikel, chargen, checks, lagerorte, o2Flaschen, sollPositionen } from "../_db/schema";
 import type { ActionErgebnis } from "../_lib/actionErgebnis";
 import { BuchungAbgewiesen } from "../_lib/buchungAbgewiesen";
 import { BUCHUNG_MENGE_MAX } from "../_lib/grenzen";
@@ -247,22 +247,9 @@ export async function verwaltungscheckAbschluss(
           }
 
           /*
-           * 2. PLOMBEN (Spec 6.12.3): eine neue Nummer an einer Plombe mit Fach
-           * verlangt, dass jede Position dieses Fachs in diesem Abschluss
-           * gezählt ist. Plomben ohne Fach decken nichts ab und sind frei.
+           * 2. PLOMBEN. IDA-457: eine neue Nummer verlangt kein gezähltes Fach mehr — eine Plombe
+           * deckt nichts ab (`_lib/plombe.ts`). Eine fremde Plombe weist `setzePlombenNummern` ab.
            */
-          const gezaehltIds = new Set(v.positionen.map((p) => p.sollPositionId));
-          const plombenHier = new Map(tx.select().from(plomben)
-            .where(eq(plomben.lagerortId, v.fahrzeugId)).all().filter((p) => p.aktiv).map((p) => [p.id, p]));
-          for (const e of v.plomben) {
-            const pl = plombenHier.get(e.plombeId);
-            if (!pl || pl.fachLabel === null) continue;   // fremde Plombe: `setzePlombenNummern` wirft
-            if (sollRows.some((r) => r.fachLabel === pl.fachLabel && !gezaehltIds.has(r.id))) {
-              throw new BuchungAbgewiesen(
-                `Plombe „${pl.bezeichnung}“: erst das ganze Fach ${pl.fachLabel} zählen.`,
-              );
-            }
-          }
           const plombenErgebnis = setzePlombenNummern(tx, { lagerortId: v.fahrzeugId, eintraege: v.plomben });
 
           // 3. AUSGLEICH je Artikel: aussondern → zurücklegen → auffüllen.
@@ -358,6 +345,7 @@ export async function verwaltungscheckAbschluss(
            * Alte zurücklegt und frische Ware einträgt, gäbe der Box sonst das
            * Datum der frischen.
            */
+          const gezaehltIds = new Set(v.positionen.map((p) => p.sollPositionId));
           for (const e of v.verfaelle) {
             if (!byId.has(e.sollPositionId)) throw new Error("Fach gehört nicht zu dieser Einheit");
             if (!gezaehltIds.has(e.sollPositionId)) {

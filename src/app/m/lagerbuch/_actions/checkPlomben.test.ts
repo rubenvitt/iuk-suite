@@ -100,15 +100,19 @@ describe("Kurzcheck — Plomben ablesen", () => {
     }]);
   });
 
-  it("eine andere Nummer oeffnet die Plombe — ihr Fach muss gezaehlt sein", async () => {
-    await expect(checkAbschluss({
+  // IDA-457: eine Plombe deckt nichts ab — eine offene verlangt keine Zaehlung ihres Fachs mehr.
+  it("eine andere Nummer oeffnet die Plombe — ohne dass ihr Fach gezaehlt sein muss", async () => {
+    const r = await checkAbschluss({
       ...basis, art: "kurz", positionen: [pos("sp-decke", 2)],
       plomben: [{ plombeId: "pl-koffer", nummer: "54321" }],
-    }, t.db)).rejects.toThrow(/offenen Plombe/);
-    expect(plombe("pl-koffer").nummer).toBe("12345");
+    }, t.db);
+    expect(r.ok && r.wert.plombenOffen).toBe(1);
+    expect(plombe("pl-koffer").nummer).toBeNull();
+    const e = ergebnis();
+    expect(e.version === 2 && e.plomben?.[0]).toMatchObject({ intakt: false, gelesen: "54321", erwartet: "12345" });
   });
 
-  it("ist das Fach gezaehlt, gilt die Plombe danach als offen", async () => {
+  it("eine fehlende Plombe gilt danach als offen", async () => {
     const r = await checkAbschluss({
       ...basis, art: "kurz",
       positionen: [pos("sp-mull-1", 4), pos("sp-mull-k", 2), pos("sp-guedel", 3)],
@@ -140,13 +144,14 @@ describe("Kurzcheck — Plomben ablesen", () => {
     expect(e.version === 2 && e.plomben?.[1]).toEqual({ plombeId: "pl-nie", bezeichnung: "Kindertasche", gesetzt: "4711" });
   });
 
-  it("IDA-432: eine neue Plombe verlangt ihr gezaehltes Fach", async () => {
+  it("IDA-457: eine neue Plombe wird gesetzt, auch wenn ihr Fach nicht gezaehlt ist", async () => {
     t.db.update(plomben).set({ fachLabel: "Fach 2" }).where(eq(plomben.id, "pl-nie")).run();
-    await expect(checkAbschluss({
+    const r = await checkAbschluss({
       ...basis, art: "kurz", positionen: [],
       plomben: [{ plombeId: "pl-koffer", nummer: "12345" }, { plombeId: "pl-nie", nummer: "4711" }],
-    }, t.db)).rejects.toThrow(/neuen Plombe/);
-    expect(plombe("pl-nie").nummer).toBeNull();
+    }, t.db);
+    expect(r.ok && r.wert.plombenGesetzt).toBe(1);
+    expect(plombe("pl-nie").nummer).toBe("4711");
   });
 
   it("IDA-432: „Keine Plombe“ laesst eine Plombe ohne Nummer, wie sie war", async () => {

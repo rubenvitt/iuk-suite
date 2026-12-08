@@ -42,7 +42,6 @@ const flow = (p: {
     fahrzeug={{ ...FZ, einheitenart: p.einheitenart ?? "fahrzeug" }}
     soll={[]}
     stichprobe={null}
-    versiegelt={{}}
     plomben={[]}
     geraete={p.geraete ?? [AED]}
     flaschen={[]}
@@ -176,6 +175,109 @@ describe("Schritt „Fahrzeug“ (IDA-449)", () => {
       { geraetId: "g-aed", vorhanden: true, zustand: "In Ordnung" },
       { geraetId: "g-eh", vorhanden: false },
     ]);
+  });
+
+  // IDA-461: der Anhänger hat den Punkt „Erste Hilfe" nicht — der Kasten stünde sonst nirgends.
+  it("am Anhänger bleibt ein Erste-Hilfe-Kasten im Schritt „Geräte“", async () => {
+    await flow({ geraete: [AED, EH], pruefung: { art: "anhaenger", kmAkte: null } });
+    expect(queryAll("[data-rolle='geraet']").map((g) => g.textContent)).toEqual([
+      expect.stringContaining("AED"), expect.stringContaining("KFZ-Verbandkasten"),
+    ]);
+    await geraeteOk();
+    await click("[data-rolle='weiter']");
+    await alleOk("anhaenger");
+    await click("[data-rolle='abschliessen']");
+    expect(abschluss.mock.calls[0][0].geraete.map((g: { geraetId: string }) => g.geraetId)).toEqual(["g-aed", "g-eh"]);
+  });
+
+  // IDA-460: beim WOLKE-Check wird nicht getankt — abgelesen wird der Stand.
+  it("der Kraftstoff ist ein Stand: voll, ¾, ½, ¼ — „getankt“ steht nicht zur Wahl", async () => {
+    await flow();
+    await geraeteOk();
+    await click("[data-rolle='weiter']");
+    expect(queryAll(`${punkt("kraftstoff")} [data-rolle='fahrzeug-stufe']`).map((b) => b.getAttribute("data-stufe")))
+      .toEqual(["voll", "dreiviertel", "halb", "viertel"]);
+    expect(query(punkt("kraftstoff")).textContent).not.toContain("getankt");
+  });
+
+  describe("der Erste-Hilfe-Kasten im Schritt „Fahrzeug“", () => {
+    const KASTEN = "[data-rolle='geraet']";
+    const zumKasten = async (kasten: CheckGeraet = EH) => {
+      await flow({ geraete: [AED, kasten] });
+      await geraeteOk();
+      await click("[data-rolle='weiter']");
+    };
+    const fertig = async () => {
+      await alleOk();
+      await fill("[data-rolle='fahrzeug-km']", "90000");
+      await click("[data-rolle='abschliessen']");
+      return abschluss.mock.calls[0][0].geraete[1];
+    };
+
+    // IDA-459: ein Fehltipp auf „fehlt“ ist auch hier kein Zustand ohne Ausweg.
+    it("„fehlt“ geht mit dem zweiten Tipp zurück, und ein Zustand korrigiert es", async () => {
+      await zumKasten();
+      await click(`${KASTEN} [data-rolle='geraet-fehlt']`);
+      expect(query(`${KASTEN} [data-rolle='geraet-fehlt']`).getAttribute("aria-pressed")).toBe("true");
+      await click(`${KASTEN} [data-rolle='geraet-fehlt']`);
+      expect(query(`${KASTEN} [data-rolle='geraet-fehlt']`).getAttribute("aria-pressed")).toBe("false");
+      await click(`${KASTEN} [data-rolle='geraet-fehlt']`);
+      await click(`${KASTEN} [data-rolle='geraet-zustand']`);
+      expect(await fertig()).toEqual({ geraetId: "g-eh", vorhanden: true, zustand: "In Ordnung" });
+    });
+
+    // IDA-461
+    it("ohne erfasstes Datum sagt die Zeile das und bietet den Monat an — Pflicht ist er nicht", async () => {
+      await zumKasten();
+      expect(query("[data-rolle='geraet-ablauf-stand']").textContent).toBe("kein Datum erfasst");
+      expect(query<HTMLInputElement>("[data-rolle='geraet-ablauf'] input").value).toBe("");
+      await click(`${KASTEN} [data-rolle='geraet-zustand']`);
+      expect(await fertig()).toEqual({ geraetId: "g-eh", vorhanden: true, zustand: "In Ordnung" });
+    });
+
+    it("der abgelesene Monat geht mit dem Check an die Verwaltung", async () => {
+      await zumKasten();
+      await fill("[data-rolle='geraet-ablauf'] input", "2099-05");
+      expect(query("[data-rolle='geraet-ablauf-stand']").textContent).toBe("gültig bis 05/2099");
+      await click(`${KASTEN} [data-rolle='geraet-zustand']`);
+      expect(await fertig()).toEqual({
+        geraetId: "g-eh", vorhanden: true, zustand: "In Ordnung", ablauf: "2099-05",
+      });
+    });
+
+    it("ein gespeichertes Datum steht schon da und wird nicht noch einmal gesendet", async () => {
+      await zumKasten({ ...EH, ablaufdatum: "2099-05-31" });
+      expect(query<HTMLInputElement>("[data-rolle='geraet-ablauf'] input").value).toBe("2099-05");
+      expect(query("[data-rolle='geraet-ablauf-stand']").textContent).toBe("gültig bis 05/2099");
+      expect(exists("[data-rolle='geraet-ablauf-verwerfen']")).toBe(false);
+      await click(`${KASTEN} [data-rolle='geraet-zustand']`);
+      expect(await fertig()).toEqual({ geraetId: "g-eh", vorhanden: true, zustand: "In Ordnung" });
+    });
+
+    it("ein abgelaufener Kasten steht rot da; ein neuer Monat räumt das aus, „verwerfen“ nimmt ihn zurück", async () => {
+      await zumKasten({ ...EH, ablaufdatum: "2020-03-31" });
+      expect(query("[data-rolle='geraet-ablauf-stand']").textContent).toBe("abgelaufen, galt bis 03/2020");
+      await fill("[data-rolle='geraet-ablauf'] input", "2099-05");
+      expect(query("[data-rolle='geraet-ablauf-stand']").textContent).toBe("gültig bis 05/2099");
+      await click("[data-rolle='geraet-ablauf-verwerfen']");
+      expect(query<HTMLInputElement>("[data-rolle='geraet-ablauf'] input").value).toBe("2020-03");
+      expect(query("[data-rolle='geraet-ablauf-stand']").textContent).toBe("abgelaufen, galt bis 03/2020");
+      await click(`${KASTEN} [data-rolle='geraet-zustand']`);
+      expect(await fertig()).toEqual({ geraetId: "g-eh", vorhanden: true, zustand: "In Ordnung" });
+    });
+
+    it("ein fehlender Kasten fragt nicht nach dem Datum", async () => {
+      await zumKasten();
+      expect(exists("[data-rolle='geraet-ablauf']")).toBe(true);
+      await click(`${KASTEN} [data-rolle='geraet-fehlt']`);
+      expect(exists("[data-rolle='geraet-ablauf']")).toBe(false);
+    });
+
+    it("ein Kasten, der als Medizingerät geführt ist, hat kein Ablauffeld", async () => {
+      await zumKasten({ ...EH, typ: "medizin" });
+      expect(exists(KASTEN)).toBe(true);
+      expect(exists("[data-rolle='geraet-ablauf']")).toBe(false);
+    });
   });
 
   it("der Fertig-Schirm nennt Nachgefülltes, Tank, Mängel und wohin der Kilometerstand ging", async () => {

@@ -34,7 +34,14 @@ export const BZ_OHNE_FACH = "Ohne Fach";
 
 export type CheckPositionEingabe = { id: string; artikelId: string; soll: number };
 /** IDA-411: `selbsttest` = das Gerät wird nach seinem Selbsttest gefragt. */
-export type CheckGeraetEingabe = { id: string; selbsttest?: boolean };
+export type CheckGeraetEingabe = {
+  id: string; selbsttest?: boolean;
+  /**
+   * IDA-461: der Monat des gespeicherten Ablaufdatums (leer = keins) — nur bei einem Gerät, dessen
+   * Datum der Check abfragt. Gesendet wird ein Monat nur, wenn er davon abweicht.
+   */
+  ablaufMonat?: string;
+};
 /**
  * IDA-448: `verfallErfasst` = die Flasche am Platz hat schon ein Datum. Dann wird ohne Tausch keins
  * gesendet (der Server verwürfe es ohnehin).
@@ -51,6 +58,8 @@ export type CheckGeraetAntwort = {
   vorhanden?: boolean; zustand?: Zustand; bemerkung?: string;
   /** IDA-411: „Selbsttest bestanden?" — nur bei Geräten mit dieser Frage. */
   selbsttest?: boolean;
+  /** IDA-461: das Ablaufdatum vom Erste-Hilfe-Kasten („YYYY-MM"); fehlt, solange niemand es anfasst. */
+  ablauf?: string;
 };
 
 /**
@@ -103,6 +112,8 @@ export type CheckNutzlast = {
   }[];
   geraete: {
     geraetId: string; vorhanden: boolean; zustand?: Zustand; bemerkung?: string; selbsttest?: boolean;
+    /** IDA-461: nur, wenn ein anderer Monat als der gespeicherte abgelesen wurde. */
+    ablauf?: string;
   }[];
   flaschen: { flascheId: string; druckBar: number; getauscht?: true; verfall?: string }[];
   /** IDA-433: nur die geprüften BZ-Geräte. */
@@ -179,6 +190,8 @@ export function checkNutzlast(args: {
         // Nur gefragt, nur vorhanden: ein Gerät ohne die Frage sendet nie einen Selbsttest.
         ...(vorhanden && g.selbsttest === true && a.selbsttest !== undefined
           ? { selbsttest: a.selbsttest } : {}),
+        ...(vorhanden && g.ablaufMonat !== undefined && a.ablauf !== undefined
+          && MONAT_REGEX.test(a.ablauf) && a.ablauf !== g.ablaufMonat ? { ablauf: a.ablauf } : {}),
       }];
     }),
     flaschen: flaschen.flatMap((f) => {
