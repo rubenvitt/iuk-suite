@@ -131,7 +131,7 @@ Bewahre das Blatt auf wie eine versiegelte Urne.</p>${schluessel.qr ? `<div clas
         open={offen}
         title="Wahl öffnen"
         onCancel={schliessen}
-        maskClosable={false}
+        mask={{ closable: false }}
         footer={[
           <Button key="abbrechen" onClick={schliessen}>Abbrechen</Button>,
           <Button key="oeffnen" type="primary" data-rolle="wahl-oeffnen-bestaetigen" loading={laeuft}
