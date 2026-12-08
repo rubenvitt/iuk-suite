@@ -24,6 +24,13 @@ describe("Wahlcodes", () => {
     expect(normalisiereWahlcode("K7QM_3XRP!9TD0")).toBeNull();
     expect(normalisiereWahlcode("")).toBeNull();
   });
+  it("nicht druckbares oder Nicht-ASCII → null (auch wenn toUpperCase es abbilden würde)", () => {
+    expect(normalisiereWahlcode("K7QM-3XRP-9TDß")).toBeNull(); // ß → SS
+    expect(normalisiereWahlcode("ﬃ7QM-3XRP-9TD")).toBeNull(); // ﬃ → FFI
+    expect(normalisiereWahlcode("K7QM\t3XRP-9TD0")).toBeNull();
+    expect(normalisiereWahlcode("K7QM\u00a03XRP-9TD0")).toBeNull();
+    expect(normalisiereWahlcode("K7QM 3XRP 9TD0")).toBe("K7QM-3XRP-9TD0");
+  });
   it("Hash: HMAC hex über die normalisierte Form", () => {
     const k = randomBytes(32);
     const h = hashWahlcode("K7QM-3XRP-9TD0", k);

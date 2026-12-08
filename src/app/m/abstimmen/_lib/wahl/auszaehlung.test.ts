@@ -57,6 +57,13 @@ describe("zaehle – auswahl", () => {
     expect(e.gleichstand).toBe(false);
     expect(e.zeilen.every((z) => !z.gewaehlt)).toBe(true);
   });
+  it("ungültige Zettel werden durchgereicht und zählen bei abgegeben mit", () => {
+    const e = zaehle([wahl(["a"]), enth], w, 3);
+    expect(e.ungueltig).toBe(3);
+    expect(e.abgegeben).toBe(5);
+    expect(e.enthaltungen).toBe(1);
+    expect(zaehle([], w).ungueltig).toBe(0);
+  });
   it("Enthaltungen gezählt", () => {
     const e = zaehle([wahl(["a"]), enth, enth], w);
     expect(e.abgegeben).toBe(3);

@@ -19,9 +19,10 @@ export function neuerWahlcode(): string {
 
 /**
  * Getippte Eingabe → `XXXX-XXXX-XXXX`, oder `null`. Großschreibung, Leerzeichen und Bindestriche weg,
- * O → 0, I/L → 1. Wirft nie.
+ * O → 0, I/L → 1. Nur druckbares ASCII (sonst `null`, noch vor `toUpperCase`). Wirft nie.
  */
 export function normalisiereWahlcode(roh: string): string | null {
+  if (!/^[\x20-\x7E]*$/.test(roh)) return null;
   const nur = roh.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
   if (nur.length !== WAHLCODE_ZEICHEN) return null;
   for (const z of nur) if (!ZUGANG_ALPHABET.includes(z)) return null;

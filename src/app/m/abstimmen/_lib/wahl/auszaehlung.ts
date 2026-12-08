@@ -7,8 +7,12 @@
  * `plaetze` mit mindestens einer Stimme gewählt. Haben Platz `plaetze` und `plaetze + 1` gleich viele
  * Stimmen (> 0), ist `gleichstand` gesetzt und niemand aus dieser Gleichstandsgruppe gewählt — wer
  * darüber liegt, bleibt gewählt. Über den Gleichstand entscheidet die Versammlung (Stichwahl).
+ *
+ * `zettel` sind nur die gültigen Zettel; ungültige oder unlesbare zählt der Aufrufer und gibt ihre Zahl
+ * als `ungueltig` mit — sie blockieren die Auszählung nie. `abgegeben` = gültige + ungültige.
  */
 import type { Stimmzettel, WahlRahmen } from "./stimmzettel";
+
 
 export type ErgebnisZeile = {
   kandidatId: string;
@@ -19,9 +23,16 @@ export type ErgebnisZeile = {
   gewaehlt: boolean;
 };
 
-export type Ergebnis = { abgegeben: number; enthaltungen: number; zeilen: ErgebnisZeile[]; gleichstand: boolean };
+export type Ergebnis = {
+  abgegeben: number;
+  ungueltig: number;
+  enthaltungen: number;
+  zeilen: ErgebnisZeile[];
+  gleichstand: boolean;
+};
 
-export function zaehle(zettel: Stimmzettel[], wahl: WahlRahmen): Ergebnis {
+export function zaehle(zettel: Stimmzettel[], wahl: WahlRahmen, ungueltig = 0): Ergebnis {
+  const abgegeben = zettel.length + ungueltig;
   const zeilen = new Map<string, ErgebnisZeile>(
     wahl.kandidatenIds.map((id) => [id, { kandidatId: id, ja: 0, nein: 0, enthaltung: 0, stimmen: 0, gewaehlt: false }]),
   );
@@ -53,7 +64,7 @@ export function zaehle(zettel: Stimmzettel[], wahl: WahlRahmen): Ergebnis {
       z.stimmen = z.ja;
       z.gewaehlt = z.ja > z.nein;
     }
-    return { abgegeben: zettel.length, enthaltungen, zeilen: liste, gleichstand: false };
+    return { abgegeben, ungueltig, enthaltungen, zeilen: liste, gleichstand: false };
   }
 
   // Array.prototype.sort ist stabil: Gleichplatzierte bleiben in Kandidatenreihenfolge.
@@ -65,5 +76,5 @@ export function zaehle(zettel: Stimmzettel[], wahl: WahlRahmen): Ergebnis {
   liste.forEach((z, i) => {
     z.gewaehlt = gleichstand ? z.stimmen > grenze.stimmen : i < p && z.stimmen > 0;
   });
-  return { abgegeben: zettel.length, enthaltungen, zeilen: liste, gleichstand };
+  return { abgegeben, ungueltig, enthaltungen, zeilen: liste, gleichstand };
 }

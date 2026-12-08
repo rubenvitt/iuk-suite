@@ -11,6 +11,7 @@
  * Auszählschlüssel: `oeffentlich` = rohes P-256-Public-Key (65 Byte), `privat` = `ABST1.` ‖ PKCS#8.
  * Der private Schlüssel erreicht nie den Server.
  */
+import type { WahlArt } from "../art";
 import type { Stimmzettel } from "../stimmzettel";
 
 const subtle = () => globalThis.crypto.subtle;
@@ -94,7 +95,7 @@ function zerlege(chiffre: string): Teile {
   return { epk: teile[1], iv: ausB64u(teile[2], IV_BYTES), ct: ausB64u(teile[3], KLARTEXT_BYTES + TAG_BYTES) };
 }
 
-/** Grobe Formprüfung einer Chiffre (Server bei der Abgabe: Form/Länge, nie Inhalt). */
+/** Synchrone Vorprüfung einer Chiffre: Format und Längen. Vollständig prüft `pruefeUrnenChiffre`. */
 export function istUrnenChiffre(chiffre: string): boolean {
   try {
     zerlege(chiffre);
@@ -102,6 +103,41 @@ export function istUrnenChiffre(chiffre: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Prüfung bei der Abgabe auf dem Server (Form, nie Inhalt): Format, Längen und ob der ephemere Schlüssel
+ * ein gültiger P-256-Punkt ist — sonst wäre der Zettel später nicht einmal ableitbar. Wirft nie.
+ */
+export async function pruefeUrnenChiffre(chiffre: string): Promise<boolean> {
+  try {
+    await importiereOeffentlich(zerlege(chiffre).epk);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Größe des aufgefüllten Klartexts (Länge + JSON) eines Zettels in Byte. */
+function zettelBytes(z: Stimmzettel): number {
+  return LAENGE_BYTES + new TextEncoder().encode(JSON.stringify(z)).length;
+}
+
+/**
+ * Passt der größtmögliche Zettel dieser Wahl in die Urne? `einzeln`: alle Personen mit „enthaltung"
+ * (längstes Votum); `auswahl`: die `plaetze` IDs mit der längsten Kodierung. Bei echten ID-Längen.
+ */
+export function passtInUrne(rahmen: { art: WahlArt; kandidatenIds: string[]; plaetze: number }): boolean {
+  if (rahmen.art === "einzeln") {
+    const je = Object.fromEntries(rahmen.kandidatenIds.map((id) => [id, "enthaltung" as const]));
+    return zettelBytes({ art: "einzeln", je }) <= KLARTEXT_BYTES;
+  }
+  const laenge = (id: string) => new TextEncoder().encode(JSON.stringify(id)).length;
+  const laengste = [...rahmen.kandidatenIds].sort((a, b) => laenge(b) - laenge(a)).slice(0, Math.max(0, rahmen.plaetze));
+  return (
+    zettelBytes({ art: "auswahl", gewaehlt: laengste }) <= KLARTEXT_BYTES &&
+    zettelBytes({ art: "auswahl", enthaltung: true }) <= KLARTEXT_BYTES
+  );
 }
 
 // ── Abgabe ──────────────────────────────────────────────────────────────────
@@ -115,7 +151,8 @@ export async function verschluesseleStimmzettel(z: Stimmzettel, oeffentlich: str
   klar.set(json, LAENGE_BYTES);
 
   const empfaenger = await importiereOeffentlich(oeffentlich);
-  const ephemer = await subtle().generateKey(KURVE, true, ["deriveBits"]);
+  // Privater Teil nicht exportierbar; der öffentliche bleibt es immer.
+  const ephemer = await subtle().generateKey(KURVE, false, ["deriveBits"]);
   const schluessel = await aesSchluessel(await leiteAb(ephemer.privateKey, empfaenger, wahlId), "encrypt");
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTES));
   const ct = await subtle().encrypt({ name: "AES-GCM", iv }, schluessel, klar);
@@ -128,12 +165,16 @@ export async function verschluesseleStimmzettel(z: Stimmzettel, oeffentlich: str
 /**
  * Leitet den AES-Schlüssel eines Zettels ab (raw base64url). Ein falscher privater Schlüssel oder eine
  * falsche `wahlId` liefert einen anderen Schlüssel, an dem `oeffneMitZettelSchluessel` scheitert.
- * Wirft bei formal kaputter Chiffre oder kaputtem Schlüssel.
+ * Kaputte Chiffre oder kaputter Schlüssel → `null`; wirft nie (ein solcher Zettel zählt als ungültig).
  */
-export async function zettelSchluessel(chiffre: string, privat: string, wahlId: string): Promise<string> {
-  const { epk } = zerlege(chiffre);
-  const [eigen, ephemer] = await Promise.all([importierePrivat(privat), importiereOeffentlich(epk)]);
-  return b64u(await leiteAb(eigen, ephemer, wahlId));
+export async function zettelSchluessel(chiffre: string, privat: string, wahlId: string): Promise<string | null> {
+  try {
+    const { epk } = zerlege(chiffre);
+    const [eigen, ephemer] = await Promise.all([importierePrivat(privat), importiereOeffentlich(epk)]);
+    return b64u(await leiteAb(eigen, ephemer, wahlId));
+  } catch {
+    return null;
+  }
 }
 
 function istStimmzettelForm(x: unknown): x is Stimmzettel {
@@ -165,6 +206,7 @@ export async function oeffneMitZettelSchluessel(chiffre: string, zettelSchluesse
     if (klar.length !== KLARTEXT_BYTES) return null;
     const laenge = (klar[0] << 8) | klar[1];
     if (laenge > KLARTEXT_BYTES - LAENGE_BYTES) return null;
+    if (klar.subarray(LAENGE_BYTES + laenge).some((b) => b !== 0)) return null;
     const json = new TextDecoder("utf-8", { fatal: true }).decode(klar.subarray(LAENGE_BYTES, LAENGE_BYTES + laenge));
     const wert: unknown = JSON.parse(json);
     return istStimmzettelForm(wert) ? wert : null;
