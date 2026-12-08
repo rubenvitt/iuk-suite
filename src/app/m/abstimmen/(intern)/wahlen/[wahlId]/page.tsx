@@ -169,7 +169,7 @@ export default async function WahlSeite({ params }: { params: Promise<{ wahlId: 
         </Card>
         {anzeige ? (
           <Card title="Als Bild teilen">
-            <Teilen bild={`/wahlen/${w.id}/ergebnis.png`} titel={w.titel} abgegeben={anzeige.abgegeben} flaeche="verwaltung" />
+            <Teilen bild={`${w.id}/ergebnis.png`} titel={w.titel} abgegeben={anzeige.abgegeben} flaeche="verwaltung" />
           </Card>
         ) : null}
         <Card title="Öffentlicher Ergebnislink">
