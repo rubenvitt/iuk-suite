@@ -150,7 +150,7 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
         chiffre = await verschluesseleStimmzettel(z, oeffentlicherSchluessel, wahlId);
       } catch {
         // Nichts hat den Browser verlassen: ein Fehler hier ist kein verlorener Versuch.
-        setMeldung("Der Stimmzettel ließ sich nicht verschlüsseln. Lade die Seite neu und versuch es noch einmal.");
+        setMeldung("Der Stimmzettel ließ sich nicht verschlüsseln. Versuch es noch einmal; klappt es wieder nicht, öffne deinen Link oder QR-Code neu.");
         setPhase("waehlen");
         return;
       }

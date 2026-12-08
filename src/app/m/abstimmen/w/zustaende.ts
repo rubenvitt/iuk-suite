@@ -17,7 +17,7 @@ export const ENDZUSTAENDE: Readonly<Record<string, string>> = {
   [UNBEKANNT]: "Prüf den Code auf deiner Karte und tippe ihn noch einmal ein. Am sichersten scannst du den QR-Code.",
   [BENUTZT]: "Mit jedem Code geht genau eine Stimme. Wenn du noch nicht gewählt hast, wende dich an die Wahlleitung.",
   [UNGUELTIG]: "Die Wahlleitung hat diesen Code zurückgezogen. Wende dich an sie, wenn du noch wählen möchtest.",
-  [NICHT_BEGONNEN]: "Die Wahlleitung hat sie noch nicht geöffnet. Lade die Seite neu, sobald es losgeht.",
+  [NICHT_BEGONNEN]: "Die Wahlleitung hat sie noch nicht geöffnet. Tipp auf „Neu laden“, sobald es losgeht.",
   [BEENDET]: "Es werden keine Stimmen mehr angenommen.",
 };
 

@@ -363,7 +363,7 @@ export async function stimmzettelOeffnen(code: string): Promise<ActionErgebnis<S
 export async function stimmeAbgeben(code: string, chiffre: string): Promise<ActionErgebnis<null>> {
   return withAuditContext({ actor: { kind: "anonymous" } }, async (): Promise<ActionErgebnis<null>> => {
     if (typeof code !== "string" || !istText(chiffre, MAX_CHIFFRE) || !(await pruefeUrnenChiffre(chiffre))) {
-      return fehler("Der Stimmzettel ist beschädigt. Bitte lade die Seite neu.");
+      return fehler("Der Stimmzettel ist beschädigt. Öffne deinen Link oder QR-Code bitte neu.");
     }
     const ip = clientIpAus(await headers());
     if (fehlversuche.istGesperrt(ip)) return fehler("Zu viele Versuche. Bitte warte ein paar Minuten.");
