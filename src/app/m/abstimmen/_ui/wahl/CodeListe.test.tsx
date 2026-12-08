@@ -47,4 +47,11 @@ describe("CodeListe", () => {
     await clickElement(query("[data-rolle='code-ausgegeben'][data-nummer='1'] input"));
     expect(JSON.parse(localStorage.getItem("abstimmen:ausgegeben:w1") ?? "[]")).toEqual([1]);
   });
+
+  it("steht im Rahmen von `TabellenVollhoehe` — kein fester zweiter Scroller (Falle 16)", async () => {
+    await mount(<App><CodeListe wahlId="w1" basis="https://abstimmen.example" codes={CODES} offen /></App>);
+    const rahmen = query("[data-rolle='tabellenrahmen']");
+    expect(rahmen.querySelector("[aria-label='Wahlcodes'], table")).not.toBeNull();
+    expect(rahmen.textContent).toContain("1 Code ist frei");
+  });
 });

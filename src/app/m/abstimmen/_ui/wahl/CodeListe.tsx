@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Alert, App, Button, Checkbox, Input, Modal, type TableColumnsType } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { Statuschip } from "@/core/status/Statuschip";
-import { Datentabelle } from "@/core/tabelle";
+import { Datentabelle, TabellenVollhoehe } from "@/core/tabelle";
 import { codesNachlegen, codeUngueltig } from "../../_actions/wahl";
 import { ausgegebenSchluessel, codeLink } from "../../_lib/wahl/oberflaeche";
 import s from "../abstimmen.module.css";
@@ -150,24 +150,33 @@ export function CodeListe({ wahlId, basis, codes, offen }: { wahlId: string; bas
   const frei = codes.filter((z) => z.code).length;
   return (
     <div>
-      <div className={s.reihe} style={{ justifyContent: "space-between", marginBlockEnd: 12 }}>
-        <p className={s.neben}>
-          {frei === 1 ? "1 Code ist frei." : `${frei} Codes sind frei.`} „Ausgegeben“ merkt sich nur dieser Browser.
-        </p>
-        {offen ? (
-          <Button icon={<Icons8Ikone name="plus" groesse={16} />} onClick={() => { setFehler(null); setNachlegen(true); }}>
-            Weitere Codes erzeugen
-          </Button>
-        ) : null}
-      </div>
-      <Datentabelle<CodeZeile>
-        aria-label="Wahlcodes"
-        rowKey="nummer"
-        columns={spalten}
-        dataSource={codes}
-        virtuell={560}
-        locale={{ emptyText: "Noch keine Codes." }}
-      />
+      {/* Falle 16: die virtuelle Tabelle ist ein zweiter Scroller. `TabellenVollhoehe` misst ihre Körperhöhe und
+          deckelt unter 768px die Seite, statt eine feste Höhe neben dem Dokument-Scroller zu setzen. */}
+      <TabellenVollhoehe
+        kopf={(
+          <div className={s.reihe} style={{ justifyContent: "space-between", marginBlockEnd: 12 }}>
+            <p className={s.neben}>
+              {frei === 1 ? "1 Code ist frei." : `${frei} Codes sind frei.`} „Ausgegeben“ merkt sich nur dieser Browser.
+            </p>
+            {offen ? (
+              <Button icon={<Icons8Ikone name="plus" groesse={16} />} onClick={() => { setFehler(null); setNachlegen(true); }}>
+                Weitere Codes erzeugen
+              </Button>
+            ) : null}
+          </div>
+        )}
+      >
+        {(koerperHoehe) => (
+          <Datentabelle<CodeZeile>
+            aria-label="Wahlcodes"
+            rowKey="nummer"
+            columns={spalten}
+            dataSource={codes}
+            virtuell={koerperHoehe}
+            locale={{ emptyText: "Noch keine Codes." }}
+          />
+        )}
+      </TabellenVollhoehe>
       <Modal
         open={nachlegen}
         title="Weitere Codes erzeugen"
