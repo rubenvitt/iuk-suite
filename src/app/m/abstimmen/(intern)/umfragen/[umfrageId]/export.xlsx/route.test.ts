@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { blattZellen, blattnamen, mappenBytes } from "@/core/export/test-mappe";
+import { blattZellen, blattnamen, entpackeMappe, mappenBytes } from "@/core/export/test-mappe";
 import type { AbstimmenDb } from "../../../../_db/client";
 import { umfrageAntworten } from "../../../../_db/schema";
 import { mischeStabil } from "../../../../_lib/mischen";
@@ -78,6 +78,39 @@ describe("GET …/umfragen/<id>/export.xlsx", () => {
     const erwartet = mischeStabil(ids, (x) => x.id).map((x) => (JSON.parse(x.a) as { f4: string }).f4);
     const z = blattZellen(await mappenBytes(await hole(id))).slice(1);
     expect(z.map((r) => r[3])).toEqual(erwartet);
+  });
+
+  it("„Sonstiges“: mit Text als „Sonstiges: …“, ohne Text als „Sonstiges“, daneben die Optionstexte", async () => {
+    const fragen: Frage[] = [
+      { id: "s", art: "einfach", titel: "Wie?", pflicht: false, sonstiges: true, optionen: [{ id: "a", text: "Eins" }, { id: "b", text: "Zwei" }] },
+      { id: "l", art: "liste", titel: "Welche?", pflicht: false, sonstiges: true, optionen: [{ id: "x", text: "Ix" }, { id: "y", text: "Ypsilon" }] },
+    ];
+    const id = legeUmfrageAn(h.db, "sub-besitz", { titel: "Sonst", fragen });
+    const jetzt = Date.parse("2026-12-01T10:00:00Z");
+    const antworten = [
+      { s: { option: "sonstiges", sonstiges: "etwas ganz anderes" }, l: { option: "sonstiges", sonstiges: "" } },
+      { s: "a", l: "y" },
+    ];
+    h.db.insert(umfrageAntworten).values(antworten.map((a) => antwortZeile(id, a as never, jetzt))).run();
+    const z = blattZellen(await mappenBytes(await hole(id))).slice(1);
+    expect(z).toContainEqual(["Sonstiges: etwas ganz anderes", "Sonstiges", "2026-12-01"]);
+    expect(z).toContainEqual(["Eins", "Ypsilon", "2026-12-01"]);
+  });
+
+  it("Freitext mit =, +, -, @ am Anfang bleibt Text und wird nie zur Formel", async () => {
+    const boese = ["=HYPERLINK(\"http://boese.example\",\"klick\")", "+1+1", "-2+3", "@SUMME(A1)", "=cmd|' /C calc'!A0"];
+    const id = anlegen(boese.map((f4) => ({ f1: "o1", f4 })));
+    const bytes = await mappenBytes(await hole(id));
+    const z = blattZellen(bytes).slice(1);
+    // Als Zeichenkette zurückgelesen, unverändert — und nicht als berechneter Wert.
+    expect(z.map((r) => r[3]).sort()).toEqual([...boese].sort());
+    // Die Mappe selbst enthält keine Formelzelle (`<f>`) und keinen Zellentyp „Formelergebnis“.
+    for (const [pfad, xml] of entpackeMappe(bytes)) {
+      if (pfad.startsWith("xl/worksheets/")) {
+        expect(xml, pfad).not.toMatch(/<f[\s>]/);
+        expect(xml, pfad).not.toMatch(/t="str"/);
+      }
+    }
   });
 
   it("ohne Antworten: 200 und nur die Kopfzeile", async () => {
