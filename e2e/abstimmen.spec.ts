@@ -89,7 +89,8 @@ test("geheime Wahl: anlegen, öffnen, zwei Stimmen am Telefon, Code doppelt, sch
     (await page.locator(`[data-row-key='${nummer}']`).getByText(/\/w\//).textContent())!.trim();
   const link1 = await codeLink(1);
   const link2 = await codeLink(2);
-  expect(link1).toMatch(new RegExp(`^${BASIS.replace(/\./g, "\\.")}/w/[0-9A-Z-]+$`));
+  expect(link1.startsWith(`${BASIS}/w/`)).toBe(true);
+  expect(link1.slice(BASIS.length)).toMatch(/^\/w\/[0-9A-Z-]+$/);
 
   // 3. Zwei Stimmen am Telefon. Ein zweites Gerät hat Code 1 schon offen, bevor die erste Stimme fällt.
   const handy = await telefon(browser);
@@ -195,7 +196,8 @@ test("Umfrage: bauen, öffnen, am Telefon beantworten, Auswertung zeigt die Antw
   await expect(page.locator("[data-rolle='umfrage-schliessen']")).toBeVisible();
   await page.getByRole("button", { name: "Teilen" }).click();
   const link = await page.getByLabel("Link zur Umfrage").inputValue();
-  expect(link).toMatch(new RegExp(`^${BASIS.replace(/\./g, "\\.")}/u/[^/]+$`));
+  expect(link.startsWith(`${BASIS}/u/`)).toBe(true);
+  expect(link.slice(BASIS.length)).toMatch(/^\/u\/[^/]+$/);
   await page.keyboard.press("Escape");
 
   // 4. Am Telefon: erst ohne Pflichtantwort (abgelehnt, mit Meldung an der Frage), dann vollständig.
