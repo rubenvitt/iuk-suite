@@ -30,9 +30,9 @@ stillschweigend seine Bedeutung.**
 |---|---|
 | ohne Code | `stimmeAbgeben` (`_actions/wahl.ts`) markiert den Code in EINER Transaktion als verbraucht und legt die Chiffre unter einer Zufalls-ID in die Urne. `wahl_urne` hat genau `id`, `wahl_id`, `chiffre` — keinen Codebezug. `_db/geheimnis-schema.test.ts` nagelt die Spalten fest. |
 | ohne Name | Der öffentliche Pfad hat keine Sitzung. Die App kennt keine Wählerliste; Codes tragen keine Namen. |
-| ohne Gerät | Die IP dient nur der Ratenbegrenzung für Fehlversuche (`RateLimiter` aus `core/ratelimit`, im Prozessspeicher, Name `fehlversuche`); keine Tabelle hat eine Spalte für IP oder Gerät. |
-| ohne Uhrzeit | Urne, Stimmzettel und Codes haben keine Zeitspalte. Urne und Stimmzettel sind `WITHOUT ROWID` mit Zufallsschlüssel (`0001_wahlen.sql`), die Eingangsreihenfolge steht nirgends. Die Audit-Trigger der Abgabe schreiben anonym, ohne Objektbezug und mit dem Anlagetag der Wahl als Zeit (Vorbild `feedback`, Migration `0004_ehrlich_gesagt.sql`). |
-| geheim — auch gegen Verwaltung und Betrieb | Der **Browser der Wahlleitung** erzeugt beim Öffnen ein ECDH-P-256-Paar (`erzeugeAuszaehlschluessel`, `_lib/wahl/urne/krypto.ts`); an den Server geht nur der öffentliche Schlüssel (`wahlOeffnen`). Das Handy verschlüsselt den Stimmzettel selbst (HPKE-artig: ephemeres ECDH, HKDF-SHA-256, AES-256-GCM, Klartext immer 1024 Byte). Ohne den **Auszählschlüssel** ist jede Urnenzeile wertlos, auch in jedem Backup. Der Schlüssel erreicht den Server nie: beim Auszählen schickt der Browser je Urnenzeile nur den abgeleiteten Zettelschlüssel (`Auszaehlen.tsx`, `auszaehlen`). |
+| ohne Gerät | Die IP dient nur der Ratenbegrenzung für Fehlversuche (`RateLimiter` aus `core/ratelimit`, im Prozessspeicher, Name `fehlversuche`); keine Tabelle hat eine Spalte für IP oder Gerät. Zugriffsprotokolle von Server oder Reverse Proxy liegen außerhalb der App und nennen Code, IP und Uhrzeit (Restgrenzen). |
+| ohne Uhrzeit | Urne, Stimmzettel und Codes haben keine Zeitspalte. Urne und Stimmzettel sind `WITHOUT ROWID` mit Zufallsschlüssel (`0001_wahlen.sql`); keine Spalte trägt Zeit oder Reihenfolge. Die Audit-Trigger der Abgabe schreiben anonym, ohne Objektbezug und mit dem Anlagetag der Wahl als Zeit (Vorbild `feedback`, Migration `0004_ehrlich_gesagt.sql`). Die Reihenfolge im Audit-Ausgang (`audit_outbox`, eine rowid-Tabelle) und die Übertragung ins zentrale Audit alle ~30 s zeigen aber, **dass** und ungefähr **wann** eine Abgabe geschah — ohne Code- oder Urnenbezug. |
+| geheim — auch gegen Verwaltung und Betrieb, soweit sie **Datenbank und Sicherungen lesen** | Der **Browser der Wahlleitung** erzeugt beim Öffnen ein ECDH-P-256-Paar (`erzeugeAuszaehlschluessel`, `_lib/wahl/urne/krypto.ts`); an den Server geht nur der öffentliche Schlüssel (`wahlOeffnen`). Das Handy verschlüsselt den Stimmzettel selbst (HPKE-artig: ephemeres ECDH, HKDF-SHA-256, AES-256-GCM, Klartext immer 1024 Byte). Ohne den **Auszählschlüssel** ist jede Urnenzeile wertlos, auch in jedem Backup. Der Auszählschlüssel selbst erreicht den Server nie. Beim Auszählen schickt der Browser aber je Urnenzeile den abgeleiteten **Zettelschlüssel**, damit der Server jeden Zettel selbst öffnen und die Zählung prüfen kann (`Auszaehlen.tsx`, `auszaehlen`): diese Schlüssel laufen einmal durch den Server. Wer Server oder ausgelieferte Seite **verändern** kann, ist nicht abgedeckt (Restgrenzen). |
 | Ergebnis erst nach Schluss | Vor „Ausgezählt" gibt es kein Ergebnis — für niemanden, auch nicht für Admins: Seite, Beamer, `ergebnis.png` und Ergebnislink antworten ohne Ergebnis bzw. 404 (`ergebnisFuer`, Tests in `_lib/wahl/abfragen.test.ts` und den Routen). Während „Offen" zählt nur die Beteiligung (verbrauchte Codes). |
 | eine Stimme je Code | Bedingtes `UPDATE … WHERE verbraucht = 0` mit `changes = 1` in derselben Transaktion wie das Einlegen; zwei gleichzeitige Abgaben: genau eine gewinnt (`_actions/wahl.test.ts`, e2e `abstimmen.spec.ts`). |
 | der Server zählt ehrlich | `auszaehlen` öffnet jeden Zettel selbst, prüft ihn gegen die Wahlart (`pruefeStimmzettel`) und zählt selbst (`zaehle`); ein Ergebnis aus dem Browser nimmt er nicht an. Anzahl der Zettel = verbrauchte Codes, sonst „Dieser Schlüssel passt nicht zu dieser Wahl". Danach werden die Chiffren gelöscht; die gemischten Klartext-Stimmzettel bleiben ohne Zuordnung als Nachweis. |
@@ -59,10 +59,29 @@ Das Formular (`_ui/umfrage/Formular.tsx`, Konstante `ZUSAGE`) sagt über dem Kno
 
 Diese Grenzen sind bekannt und gewollt hingenommen. Sie stehen hier, damit niemand mehr zusagt, als der Code hält.
 
-- **Backups + Auszählschlüssel + Wissen, wer welchen Link bekam.** Wer alle drei hat, kann zuordnen: aus zwei
-  Kopien der Datenbank während der Wahl ergibt sich, welche Urnenzeile mit welchem verbrauchten Code kam, und der
-  Schlüssel öffnet sie. Die Wahlleitung hält den Schlüssel deshalb wie eine versiegelte Urne. Gedruckte, zufällig
-  verteilte Zettel schließen den dritten Teil aus; die Seite der Wahl sagt das unter „Codes ausgeben".
+- **Eine Datenbankkopie + Auszählschlüssel + Wissen, wer welchen Link bekam.** Wer alle drei hat, kann zuordnen.
+  Die Moduldatenbank läuft im WAL-Modus: schon **eine einzige Kopie der Datenbankdateien (samt `-wal`) aus der
+  laufenden Wahl** kann zu einer Abgabe die Seite mit dem eben verbrauchten Code und die mit der neuen Urnenzeile
+  zusammen enthalten — auch nach einem Checkpoint, bis die Seiten überschrieben sind. Der Schlüssel öffnet die
+  Zeile dann. Die Wahlleitung hält den Schlüssel deshalb wie eine versiegelte Urne. Gedruckte, zufällig verteilte
+  Zettel schließen den dritten Teil aus; die Seite der Wahl sagt das unter „Codes ausgeben".
+- **Bei der Auszählung ersetzt der Live-Blick den Auszählschlüssel.** Der Browser schickt je Zettel dessen
+  Zettelschlüssel an den Server, damit der Server jeden Zettel selbst öffnet und die Zählung prüft. Wer eine
+  Datenbankkopie aus der laufenden Wahl hat **und** bei der Auszählung live auf den Server sieht (Prozess,
+  Anfrageprotokoll), kann Code ↔ Stimme zuordnen — **ohne** den Auszählschlüssel. Das ist eine bewusste Abwägung:
+  Integrität gegen eine unehrliche Auszählung (der Server nimmt kein Ergebnis aus dem Browser an) vor Geheimnis
+  gegen einen Betreiber, der bei der Auszählung live dabei ist. Der Entwurf sah es anders vor (Spec, „Abweichung
+  2026-12-08").
+- **Wer Server oder ausgelieferte Seite verändern kann, kann spätere Stimmzettel lesen.** Eine veränderte
+  Stimmzettel-Seite verschlüsselt, wofür sie gebaut ist; wer in der Datenbank mitten in der Wahl den öffentlichen
+  Schlüssel (`wahlen.oeffentlicher_schluessel`) gegen einen eigenen tauscht, liest alle danach abgegebenen Zettel.
+  Ein Tausch fällt bei der Auszählung auf: „Dieser Schlüssel passt nicht zu dieser Wahl" oder ungültige Zettel.
+- **Zugriffsprotokolle nennen Code, IP und Uhrzeit.** Der Code steht im Pfad (`/w/<code>`, auch die Abgabe geht an
+  diese Adresse) und beim Abtippen in der Query (`/w?code=…`). Server und Reverse Proxy protokollieren also je
+  Abgabe Code, IP und Zeit — außerhalb der App. Für den Modulhost die Zugriffsprotokolle abschalten oder kürzen.
+- **Die Wahlleitung kann übrige Codes selbst abgeben.** Sie und jede Modul-Admin lesen jeden **unbenutzten** Code
+  im Klartext (Codeliste, Zettel) und könnten vor dem Schließen damit abstimmen. Sichtbar ist das nur an der
+  Beteiligung.
 - **AES-GCM ist nicht schlüsselbindend (key-committing).** Ein eigens präparierter Stimmzettel kann unter zwei
   Schlüsseln zu zwei gültigen Zetteln aufgehen. Da der Browser der Wahlleitung je Zettel den Schlüssel schickt,
   könnten eine wählende Person und eine Wahlleitung, die zusammenarbeiten, nachträglich wählen, welche Fassung
@@ -80,8 +99,9 @@ Diese Grenzen sind bekannt und gewollt hingenommen. Sie stehen hier, damit niema
   einmal hatte, sieht das Ergebnis wieder, sobald der Schalter an ist.
 - **Antworten tragen den Tag.** Wer weiß, wer an welchem Tag teilnahm, und eine Umfrage mit wenigen Antworten
   je Tag hat, kann im Export eingrenzen.
-- **Ratenbegrenzung ist je Prozess und flüchtig.** Ein Neustart setzt sie zurück; gegen Code-Raten tragen vor
-  allem die 60 Bit der Codes.
+- **Die Ratenbegrenzung gilt nur für die Abgabe, je Prozess und flüchtig.** Ein Neustart setzt sie zurück; der
+  Aufruf von `w/<code>` prüft ohne Begrenzung, ob es einen Code gibt. Gegen Code-Raten tragen vor allem die 60 Bit
+  der Codes.
 
 ## `AUTH_SECRET` rotieren
 
@@ -89,9 +109,9 @@ Kein eigenes Env: alle Server-Geheimnisse des Moduls sind per HKDF aus `AUTH_SEC
 (`_lib/geheimnis.ts`, Info `abstimmen/v1/<zweck>`). Wer `AUTH_SECRET` rotiert, …
 
 - … macht **unverbrauchte Codes unlesbar** (`code-lesbar`) und **keinen Code mehr prüfbar** (`code-hash`): in
-  einer offenen Wahl kann danach niemand mehr abstimmen, Nachdruck und Kopieren gehen nicht mehr (Stand
-  2026-12-08 bricht die Seite einer offenen Wahl dann sogar ab, weil `oeffneCode` bei falschem Schlüssel wirft).
-  Rotieren also nur, wenn keine Wahl offen ist.
+  einer offenen Wahl kann danach niemand mehr abstimmen, Nachdruck und Kopieren gehen nicht mehr. Die Seite der
+  Wahl zeigt die freien Codes dann ohne Klartext mit einem Hinweis (`CODES_UNLESBAR`, `lesbareCodes`); schließen
+  und auszählen geht weiter. Rotieren also nur, wenn keine Wahl offen ist.
 - … **ändert den öffentlichen Ergebnislink** jeder Wahl (`ergebnis`); geteilte Links führen ins Leere.
 
 Nicht betroffen: Auszählen (der Auszählschlüssel liegt bei der Wahlleitung, nicht auf dem Server), Beamer-Adressen

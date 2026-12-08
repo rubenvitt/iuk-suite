@@ -157,6 +157,15 @@ weiß, wer welchen Link bekam, könnte bei direkt hochgezählten Zählern Stimme
   *Meine Entscheidung (Claude):* Auszählen im Browser statt auf dem Server, damit der private
   Schlüssel den Server nie berührt — sonst könnte ein Betreiber mit Live-Zugriff ihn im Moment der
   Auszählung abgreifen und alte Backups entschlüsseln.
+  *Abweichung 2026-12-08:* Gebaut ist es anders. Der Browser schickt nicht Klartext-Zettel, sondern je
+  Urnenzeile den abgeleiteten **Zettelschlüssel**; der Server öffnet jeden Zettel selbst, prüft und zählt
+  selbst. Gewonnen: Integrität gegen eine unehrliche Auszählung (der Server nimmt kein Ergebnis aus dem
+  Browser an, Manipulation wird sichtbar). Aufgegeben: Die Zettelschlüssel laufen bei der Auszählung einmal
+  durch den Server. Wer eine Datenbankkopie (samt WAL) aus der laufenden Wahl **und** den Live-Blick auf den
+  Server bei der Auszählung hat, kann Code ↔ Stimme zuordnen — **ohne** den Auszählschlüssel. Bewusste
+  Abwägung: Integrität gegen eine unehrliche Auszählung vor Geheimnis gegen einen Betreiber, der bei der
+  Auszählung live dabei ist. Steht so im README unter „Ehrliche Restgrenzen"; die Bestätigung durch den
+  Auftraggeber steht aus (Abschlussreview I1).
 - Ehrliche Restgrenze (im README und in der Verwaltung benannt): Wer **sowohl** Backups aus der
   laufenden Wahl **als auch** den Auszählschlüssel hat **und** weiß, wer welchen Link bekam, kann
   zuordnen. Die Wahlleitung hält den Schlüssel also wie eine versiegelte Urne. Gedruckte, zufällig
