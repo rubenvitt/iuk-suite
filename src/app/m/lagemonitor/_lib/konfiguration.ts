@@ -57,8 +57,6 @@ export interface Mitmachen {
 export interface Verkehr {
   fluss: boolean;
   baustellen: boolean;
-  /** Feste Blitzer aus OpenStreetMap; der Monitor im FüKw zeigt sie nie, nur der Online-Monitor. */
-  blitzer: boolean;
 }
 
 /** TomTom-Schlüssel sind Buchstaben und Ziffern (heute 32 Zeichen); so prüft auch der Lagemonitor. */
@@ -103,7 +101,7 @@ export const VORGABE: KonfigurationDTO = {
   suchlageVerbunden: false,
   suchlage: { flugspuren: true, gebiete: true, drohnenbild: true },
   mitmachen: { an: false, adresse: "", text: MITMACHEN_TEXT_VORGABE },
-  verkehr: { fluss: false, baustellen: false, blitzer: false },
+  verkehr: { fluss: false, baustellen: false },
   tomtomHinterlegt: false,
   aktualisiertAm: null,
   aktualisiertVon: null,
@@ -147,7 +145,7 @@ export const konfigurationEingabe = z
     suchlageLink: z.string().max(500).default(""),
     /** Trennt die Verbindung zu Suchlage (Adresse und Token weg). */
     suchlageTrennen: z.boolean().default(false),
-    verkehr: z.object({ fluss: schalter, baustellen: schalter, blitzer: schalter }).default({ fluss: false, baustellen: false, blitzer: false }),
+    verkehr: z.object({ fluss: schalter, baustellen: schalter }).default({ fluss: false, baustellen: false }),
     /** Leer: der bisherige Schlüssel bleibt. Sonst ein neuer TomTom-Schlüssel. */
     tomtomSchluessel: z.string().trim().max(200).default(""),
     /** Entfernt den hinterlegten Schlüssel. */
@@ -190,7 +188,7 @@ function dtoAus(z: Zeile): KonfigurationDTO {
     suchlageVerbunden: z.suchlageAdresse !== null && z.suchlageToken !== null,
     suchlage: { flugspuren: z.suchlageFlugspuren, gebiete: z.suchlageGebiete, drohnenbild: z.suchlageDrohnenbild },
     mitmachen: { an: z.mitmachen, adresse: z.mitmachenAdresse ?? "", text: z.mitmachenText ?? MITMACHEN_TEXT_VORGABE },
-    verkehr: { fluss: z.verkehrFluss, baustellen: z.verkehrBaustellen, blitzer: z.verkehrBlitzer },
+    verkehr: { fluss: z.verkehrFluss, baustellen: z.verkehrBaustellen },
     tomtomHinterlegt: z.tomtomSchluessel !== null,
     aktualisiertAm: z.aktualisiertAm.toISOString(),
     aktualisiertVon: z.aktualisiertVon,
@@ -231,7 +229,6 @@ export function speichereKonfiguration(db: LagemonitorDb, e: KonfigurationEingab
     mitmachenText: e.mitmachen.text === "" ? null : e.mitmachen.text,
     verkehrFluss: e.verkehr.fluss,
     verkehrBaustellen: e.verkehr.baustellen,
-    verkehrBlitzer: e.verkehr.blitzer,
     tomtomSchluessel: e.tomtomEntfernen ? null : e.tomtomSchluessel !== "" ? e.tomtomSchluessel : (alt?.tomtomSchluessel ?? null),
     aktualisiertAm: jetzt,
     aktualisiertVon: von,
@@ -297,7 +294,8 @@ export function alsVertrag(db: LagemonitorDb, jetzt = new Date(), vehicles: Vehi
       tomtomKey: z?.tomtomSchluessel ?? null,
       flow: k.verkehr.fluss,
       incidents: k.verkehr.baustellen,
-      speedCameras: k.verkehr.blitzer,
+      // Blitzer sind entfernt (IDA-464); das Feld bleibt für ältere Monitore stehen und ist immer aus.
+      speedCameras: false,
     },
     map: { zoom: k.kartenZoom },
     vehicles,

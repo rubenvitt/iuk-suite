@@ -129,14 +129,12 @@ describe("Speichern und Drahtformat", () => {
   it("TomTom-Schlüssel: nur an den Monitor, ein leeres Feld behält ihn, Entfernen löscht ihn", () => {
     const db = testDb();
     const SCHLUESSEL = "AbCdEf0123456789AbCdEf0123456789";
-    const verkehr = { fluss: true, baustellen: true, blitzer: false };
+    const verkehr = { fluss: true, baustellen: true };
     const k = speichereKonfiguration(db, eingabe({ verkehr, tomtomSchluessel: SCHLUESSEL }), "Ruben");
     expect(k).toMatchObject({ verkehr, tomtomHinterlegt: true });
     expect(JSON.stringify(k)).not.toContain(SCHLUESSEL);
     expect(alsVertrag(db).traffic).toEqual({ tomtomKey: SCHLUESSEL, flow: true, incidents: true, speedCameras: false });
 
-    speichereKonfiguration(db, eingabe({ verkehr: { ...verkehr, blitzer: true } }), "Ruben");
-    expect(alsVertrag(db).traffic).toMatchObject({ tomtomKey: SCHLUESSEL, speedCameras: true });
     speichereKonfiguration(db, eingabe({ verkehr, tomtomEntfernen: true }), "Ruben");
     expect(alsVertrag(db).traffic.tomtomKey).toBeNull();
     expect(leseKonfiguration(db).tomtomHinterlegt).toBe(false);
