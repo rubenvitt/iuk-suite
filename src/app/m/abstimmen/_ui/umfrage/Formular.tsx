@@ -85,15 +85,36 @@ function rohAntworten(fragen: Frage[], werte: Record<string, Eingabe>, sonst: Re
     if ((f.art === "einfach" || f.art === "liste") && v === SONSTIGES) {
       roh[f.id] = { option: SONSTIGES, sonstiges: sonst[f.id] ?? "" };
     } else if (f.art === "zahl" && typeof v === "string") {
-      const t = v.trim().replace(/\s/g, "").replace(",", ".");
-      if (t === "") continue;
-      const n = Number(t);
-      roh[f.id] = Number.isFinite(n) && /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? n : v;
+      if (v.trim() === "") continue;
+      // Unlesbares geht als Text weiter: die Prüfung meldet dann „Bitte gib eine Zahl ein.“
+      roh[f.id] = leseZahl(v) ?? v;
     } else {
       roh[f.id] = v;
     }
   }
   return roh;
+}
+
+/**
+ * Eine getippte Zahl, wie man sie in Deutschland schreibt: Komma als Dezimaltrenner („2,5“), Punkt oder
+ * Leerzeichen als Tausendertrenner („1.000“, „1 000“, „1.000,5“). Ein einzelner Punkt mit anderer Stellenzahl
+ * dahinter („2.5“) bleibt Dezimalpunkt. Nicht eindeutig Lesbares → `null`, nie still eine andere Zahl.
+ */
+export function leseZahl(text: string): number | null {
+  const t = text.replace(/[\s\u00a0\u202f]/g, "");
+  let kanon: string | null = null;
+  if (t.includes(",")) {
+    if (/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(t) || /^[-+]?\d*,\d+$/.test(t) || /^[-+]?\d+,$/.test(t)) {
+      kanon = t.replace(/\./g, "").replace(",", ".");
+    }
+  } else if (/^[-+]?\d{1,3}(\.\d{3})+$/.test(t)) {
+    kanon = t.replace(/\./g, "");
+  } else if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) {
+    kanon = t;
+  }
+  if (kanon === null) return null;
+  const n = Number(kanon);
+  return Number.isFinite(n) ? n : null;
 }
 
 function mehrfachHinweis(f: Frage): string {
@@ -187,7 +208,9 @@ function FormularRunde({ fragen, einleitung, abschluss, vorschau = false, geheim
     const ziel = frageId === undefined ? alle[0] : alle.find((el) => el.dataset.frage === frageId);
     if (!ziel) return;
     ziel.scrollIntoView({ block: "center", behavior: sanft() });
+    // Fehlt nur die eigene Angabe zu „Sonstiges“, gehört der Fokus in dieses Textfeld, nicht auf die Fläche.
     const feld =
+      ziel.querySelector<HTMLElement>('input[id$="-sonstiges"]') ??
       ziel.querySelector<HTMLElement>("input:checked") ??
       ziel.querySelector<HTMLElement>("input:not([type=hidden]):not(:disabled), select, textarea");
     feld?.focus({ preventScroll: true });
@@ -237,10 +260,12 @@ function FormularRunde({ fragen, einleitung, abschluss, vorschau = false, geheim
       // Ein Turnstile-Token gilt nur einmal: nach jeder Ablehnung ein frisches.
       setAbgelehnt((n) => n + 1);
       setPhase("ausfuellen");
-      if (ergebnis.felder && Object.keys(ergebnis.felder).length > 0) {
+      const luecke = ergebnis.felder ? ersteLuecke(ergebnis.felder) : undefined;
+      if (ergebnis.felder && luecke !== undefined) {
         setFehler(ergebnis.felder);
-        springeZu(ersteLuecke(ergebnis.felder));
+        springeZu(luecke);
       } else {
+        // Meldungen zu Fragen, die hier nicht (mehr) stehen, hätten kein Ziel: dann die allgemeine Meldung.
         setMeldung(ergebnis.fehler);
       }
     } catch {
@@ -255,7 +280,7 @@ function FormularRunde({ fragen, einleitung, abschluss, vorschau = false, geheim
       <section className={s.ende} aria-labelledby={`${id}-ende`}>
         <AngekommenZeichen />
         <h2 className={s.endeTitel} id={`${id}-ende`} ref={endeRef} tabIndex={-1}>
-          Deine Antworten sind angekommen.
+          {vorschau ? "So endet die Umfrage." : "Deine Antworten sind angekommen."}
         </h2>
         {abschluss.trim() && <p className={s.endeText}>{abschluss}</p>}
         {vorschau && (

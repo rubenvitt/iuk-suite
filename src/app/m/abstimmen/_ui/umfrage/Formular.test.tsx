@@ -15,7 +15,7 @@ import type { Frage } from "../../_lib/umfrage/fragen";
 const abgeben = vi.hoisted(() => vi.fn());
 vi.mock("../../_actions/umfrage", () => ({ antwortAbgeben: abgeben }));
 
-const { Formular, merkerSchluessel } = await import("./Formular");
+const { Formular, leseZahl, merkerSchluessel } = await import("./Formular");
 
 const GEHEIMNIS = "A".repeat(24);
 
@@ -214,6 +214,44 @@ describe("Absenden", () => {
     expect(gesendet().antworten).toEqual({ "f-abend": { option: "sonstiges", sonstiges: "Lang" }, "f-wieder": true });
   });
 
+  it("Zahl: Tausenderpunkt wird nicht still zum Dezimalpunkt", async () => {
+    await mount(formular());
+    await waehle("f-abend", "Gut");
+    await waehle("f-wieder", "Ja");
+    await fillElement(frage("f-zahl").querySelector("input")!, "1.000");
+    await submitForm();
+    expect(gesendet().antworten).toMatchObject({ "f-zahl": 1000 });
+  });
+
+  it("Zahl: Unlesbares meldet „Bitte gib eine Zahl ein.“ statt zu raten", async () => {
+    await mount(formular());
+    await waehle("f-abend", "Gut");
+    await waehle("f-wieder", "Ja");
+    await fillElement(frage("f-zahl").querySelector("input")!, "1,2,3");
+    await submitForm();
+    expect(abgeben).not.toHaveBeenCalled();
+    expect(frage("f-zahl").textContent).toContain("Bitte gib eine Zahl ein.");
+  });
+
+  it("Sonstiges ohne Angabe: Fokus im Textfeld, nicht auf der Fläche", async () => {
+    await mount(formular());
+    await waehle("f-abend", "Sonstiges");
+    await waehle("f-wieder", "Ja");
+    flaeche("f-abend", "Gut").focus();
+    await submitForm();
+    expect(document.activeElement).toBe(frage("f-abend").querySelector('input[type="text"]'));
+  });
+
+  it("Server meldet eine Frage, die hier nicht steht: allgemeine Meldung statt Zähler ohne Ziel", async () => {
+    abgeben.mockResolvedValue({ ok: false, fehler: "Bitte prüfe deine Antworten.", felder: { "f-weg": "Bitte beantworte diese Frage." } });
+    await mount(formular());
+    await waehle("f-abend", "Gut");
+    await waehle("f-wieder", "Ja");
+    await submitForm();
+    expect(query('[role="alert"]').textContent).toContain("Bitte prüfe deine Antworten.");
+    expect(document.body.textContent).not.toContain("fehlt noch etwas");
+  });
+
   it("Mehrfachauswahl: am Höchstwert sind die übrigen Flächen gesperrt", async () => {
     await mount(formular());
     await waehle("f-themen", "Funk");
@@ -267,6 +305,8 @@ describe("Vorschau", () => {
     expect(abgeben).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain("Danke fürs Mitmachen!");
     expect(document.body.textContent).toContain("Vorschau");
+    expect(document.body.textContent).toContain("So endet die Umfrage.");
+    expect(document.body.textContent).not.toContain("Deine Antworten sind angekommen.");
     await clickElement(knopf("Vorschau neu starten"));
     expect(exists("form")).toBe(true);
     expect(window.localStorage.length).toBe(0);
@@ -308,5 +348,25 @@ describe("Merker „schon teilgenommen“", () => {
     expect(abgeben).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).toContain("Danke fürs Mitmachen!");
     expect(document.body.textContent).not.toContain("Du hast schon teilgenommen.");
+  });
+});
+
+describe("leseZahl", () => {
+  it.each([
+    ["1.000", 1000],
+    ["2,5", 2.5],
+    ["2.5", 2.5],
+    ["1 000", 1000],
+    ["1.000,5", 1000.5],
+    ["-1.250.000", -1250000],
+    ["0,75", 0.75],
+    [",5", 0.5],
+    ["42", 42],
+  ])("%s → %s", (text, zahl) => {
+    expect(leseZahl(text)).toBe(zahl);
+  });
+
+  it.each(["1,2,3", "1.00,5", "abc", "1.2.3", "", "1e5"])("%s → null", (text) => {
+    expect(leseZahl(text)).toBeNull();
   });
 });
