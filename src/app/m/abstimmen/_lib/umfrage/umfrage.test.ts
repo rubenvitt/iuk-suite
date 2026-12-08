@@ -63,7 +63,38 @@ describe("strukturSignatur", () => {
   });
 });
 
+describe("weitere Prüfungen", () => {
+  it("erzwingt min bei mehrfach, wenn beantwortet", () => {
+    const f: Frage[] = [{ id: "m", art: "mehrfach", titel: "M", pflicht: false, optionen: opt, min: 2 }];
+    expect(pruefeAntworten(f, { m: ["a"] }).ok).toBe(false);
+    expect(pruefeAntworten(f, { m: ["a", "b"] }).ok).toBe(true);
+  });
+  it("lehnt zu langen Kurztext ab", () => {
+    const f: Frage[] = [{ id: "k", art: "kurztext", titel: "K", pflicht: false }];
+    expect(pruefeAntworten(f, { k: "x".repeat(201) }).ok).toBe(false);
+    expect(pruefeAntworten(f, { k: "x".repeat(200) }).ok).toBe(true);
+  });
+  it("lehnt Sonstiges ohne sonstiges-Freigabe ab", () => {
+    const f: Frage[] = [{ id: "e", art: "einfach", titel: "E", pflicht: false, optionen: opt }];
+    expect(pruefeAntworten(f, { e: { option: "sonstiges", sonstiges: "x" } }).ok).toBe(false);
+  });
+  it("Signatur ist reihenfolgeunabhängig", () => {
+    const umgestellt = [...fragen].reverse().map((f) => (f.optionen ? { ...f, optionen: [...f.optionen].reverse() } : f));
+    expect(strukturSignatur(umgestellt)).toBe(strukturSignatur(fragen));
+  });
+});
+
 describe("fragenSchema", () => {
+  it("lehnt reservierte Kennungen ab", () => {
+    for (const id of ["__proto__", "constructor", "prototype"]) {
+      expect(fragenSchema.safeParse([{ id, art: "kurztext", titel: "t", pflicht: false }]).success).toBe(false);
+    }
+    for (const id of ["sonstiges", "__proto__"]) {
+      expect(
+        fragenSchema.safeParse([{ id: "q", art: "einfach", titel: "t", pflicht: false, optionen: [{ id, text: "x" }] }]).success,
+      ).toBe(false);
+    }
+  });
   it("akzeptiert gültige Fragen und lehnt zu lange Texte ab", () => {
     expect(fragenSchema.safeParse(fragen).success).toBe(true);
     expect(fragenSchema.safeParse([{ ...fragen[0], titel: "x".repeat(501) }]).success).toBe(false);
@@ -74,6 +105,28 @@ describe("werteAus", () => {
   it("berechnet das Skala-Mittel", () => {
     const [, , s] = werteAus(fragen, [{ q3: 1 }, { q3: 2 }, { q3: 3 }]);
     expect(s).toMatchObject({ frageId: "q3", anzahl: 3, mittel: 2 });
+  });
+  it("zählt gleichlautende Optionen getrennt und Sonstiges als eigene Zeile", () => {
+    const f: Frage[] = [
+      { id: "x", art: "einfach", titel: "X", pflicht: false, sonstiges: true,
+        optionen: [{ id: "o1", text: "Gleich" }, { id: "o2", text: "Gleich" }, { id: "o3", text: "Sonstiges" }] },
+    ];
+    const [e] = werteAus(f, [{ x: "o1" }, { x: "o2" }, { x: "o2" }, { x: { option: "sonstiges", sonstiges: "frei" } }]);
+    expect("verteilung" in e && e.verteilung).toEqual([
+      { label: "Gleich", anzahl: 1 },
+      { label: "Gleich", anzahl: 2 },
+      { label: "Sonstiges", anzahl: 0 },
+      { label: "Sonstiges", anzahl: 1 },
+    ]);
+    expect("sonstigesTexte" in e && e.sonstigesTexte).toEqual(["frei"]);
+  });
+  it("sortiert die Datumsverteilung und wertet janein aus", () => {
+    const r = werteAus(fragen, [{ q6: "2026-03-01" }, { q6: "2026-01-02" }]).find((w) => w.frageId === "q6");
+    expect("verteilung" in (r ?? {}) && r && "verteilung" in r && r.verteilung.map((v) => v.label)).toEqual(["2026-01-02", "2026-03-01"]);
+    const j: Frage[] = [{ id: "j", art: "janein", titel: "J", pflicht: false }];
+    expect(pruefeAntworten(j, { j: false })).toEqual({ ok: true, antworten: { j: false } });
+    const [w] = werteAus(j, [{ j: true }, { j: false }, { j: true }]);
+    expect("verteilung" in w && w.verteilung).toEqual([{ label: "Ja", anzahl: 2 }, { label: "Nein", anzahl: 1 }]);
   });
   it("zählt Optionen und Sonstiges", () => {
     const [e] = werteAus(fragen, [{ q1: "a" }, { q1: "a" }, { q1: { option: "sonstiges", sonstiges: "x" } }]);

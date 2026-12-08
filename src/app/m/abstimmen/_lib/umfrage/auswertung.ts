@@ -3,7 +3,7 @@ import type { Antwortwert } from "./antworten";
 import type { Frage, FrageArt } from "./fragen";
 
 export type Auswertung = { frageId: string; art: FrageArt; anzahl: number } & (
-  | { verteilung: { label: string; anzahl: number }[]; mittel?: number }
+  | { verteilung: { label: string; anzahl: number }[]; mittel?: number; sonstigesTexte?: string[] }
   | { texte: string[] }
   | { min: number; median: number; max: number }
 );
@@ -23,24 +23,41 @@ export function werteAus(
   for (const f of fragen) {
     if (f.art === "abschnitt") continue;
     const werte = antworten
-      .map((a) => a[f.id])
+      .map((a) => (Object.hasOwn(a, f.id) ? a[f.id] : undefined))
       .filter((v): v is Exclude<Antwortwert, null> => v !== undefined && v !== null);
     const basis = { frageId: f.id, art: f.art, anzahl: werte.length };
-    const textVon = new Map((f.optionen ?? []).map((o) => [o.id, o.text]));
-    const optLabels = (f.optionen ?? []).map((o) => o.text);
+    const optionen = f.optionen ?? [];
+    /** Zählt nach Options-ID; die Beschriftung kommt erst danach dazu. */
+    const nachId = (ids: string[], mitSonstiges: boolean, sonstigesAnzahl: number) => {
+      const n = new Map<string, number>();
+      for (const id of ids) n.set(id, (n.get(id) ?? 0) + 1);
+      const zeilen = optionen.map((o) => ({ label: o.text, anzahl: n.get(o.id) ?? 0 }));
+      if (mitSonstiges) zeilen.push({ label: "Sonstiges", anzahl: sonstigesAnzahl });
+      return zeilen;
+    };
 
     switch (f.art) {
       case "einfach":
       case "liste": {
-        const labels = werte.map((v) =>
-          typeof v === "object" && !Array.isArray(v) ? "Sonstiges" : (textVon.get(String(v)) ?? String(v)),
+        const ids: string[] = [];
+        const frei: string[] = [];
+        for (const v of werte) {
+          if (typeof v === "string") ids.push(v);
+          else if (typeof v === "object" && !Array.isArray(v)) {
+            if (v.sonstiges) frei.push(v.sonstiges);
+          }
+        }
+        const verteilung = nachId(ids, !!f.sonstiges, frei.length);
+        out.push(
+          f.sonstiges
+            ? { ...basis, verteilung, sonstigesTexte: mischeStabil(frei, (t) => t) }
+            : { ...basis, verteilung },
         );
-        out.push({ ...basis, verteilung: zaehle(f.sonstiges ? [...optLabels, "Sonstiges"] : optLabels, labels) });
         break;
       }
       case "mehrfach": {
-        const labels = werte.flatMap((v) => (Array.isArray(v) ? v.map((id) => textVon.get(id) ?? id) : []));
-        out.push({ ...basis, verteilung: zaehle(optLabels, labels) });
+        const ids = werte.flatMap((v) => (Array.isArray(v) ? v : []));
+        out.push({ ...basis, verteilung: nachId(ids, false, 0) });
         break;
       }
       case "janein":

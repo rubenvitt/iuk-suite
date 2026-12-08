@@ -107,8 +107,8 @@ export function pruefeAntworten(fragen: Frage[], roh: unknown): Pruefung {
     return { ok: false, fehler: { _: "Ungültige Antworten." } };
   }
   const quelle = roh as Record<string, unknown>;
-  const antworten: Record<string, Antwortwert> = {};
-  const fehler: Record<string, string> = {};
+  const antworten: Record<string, Antwortwert> = Object.create(null);
+  const fehler: Record<string, string> = Object.create(null);
   for (const f of fragen) {
     if (f.art === "abschnitt") continue;
     const v = Object.hasOwn(quelle, f.id) ? quelle[f.id] : undefined;

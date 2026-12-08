@@ -33,6 +33,7 @@ export const MAX_OPTIONEN = 50;
 export const MAX_TEXT = 500;
 
 const text = z.string().max(MAX_TEXT);
+const RESERVIERT = new Set(["__proto__", "constructor", "prototype"]);
 const kennung = z.string().min(1).max(64);
 
 export const frageSchema = z.object({
@@ -67,12 +68,18 @@ export const fragenSchema = z
         ctx.addIssue({ code: "custom", message: "Doppelte Frage-ID", path: [i, "id"] });
       }
       ids.add(f.id);
+      if (RESERVIERT.has(f.id)) {
+        ctx.addIssue({ code: "custom", message: "Reservierte Frage-ID", path: [i, "id"] });
+      }
       const optIds = new Set<string>();
       for (const [j, o] of (f.optionen ?? []).entries()) {
         if (optIds.has(o.id)) {
           ctx.addIssue({ code: "custom", message: "Doppelte Options-ID", path: [i, "optionen", j, "id"] });
         }
         optIds.add(o.id);
+        if (RESERVIERT.has(o.id) || o.id === "sonstiges") {
+          ctx.addIssue({ code: "custom", message: "Reservierte Options-ID", path: [i, "optionen", j, "id"] });
+        }
       }
       const braucht = f.art === "einfach" || f.art === "mehrfach" || f.art === "liste";
       if (braucht && (f.optionen?.length ?? 0) === 0) {
@@ -99,16 +106,18 @@ function hash(s: string, start: number): number {
 
 /**
  * Struktur-Signatur der Fragen: `id`, `art`, Options-IDs, `skala.bis`, `min`,
- * `max`, `sonstiges` — nicht die Texte. Gleich bei reiner Textänderung,
+ * `max`, `sonstiges` — nicht die Texte. Unabhängig von der Reihenfolge (Fragen nach `id`, Options-IDs alphabetisch). Gleich bei reiner Textänderung,
  * anders bei jeder Änderung, die vorhandene Antworten entwerten würde.
  * Zwei FNV-Läufe mit verschiedenem Startwert → 16 Hexzeichen.
  */
 export function strukturSignatur(fragen: Frage[]): string {
   const kanon = JSON.stringify(
-    fragen.map((f) => [
+    [...fragen]
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .map((f) => [
       f.id,
       f.art,
-      (f.optionen ?? []).map((o) => o.id),
+      (f.optionen ?? []).map((o) => o.id).sort(),
       f.skala?.bis ?? null,
       f.min ?? null,
       f.max ?? null,
