@@ -150,7 +150,7 @@ export async function zeichneErgebnisbild(wahl: BildWahl, ergebnis: Ergebnis, fo
               {GLEICHSTAND_TITEL}
             </div>
           ) : null}
-          <div style={{ display: "flex", flex: 1, gap: hoch ? 48 : 36, marginTop: hoch ? 36 : 18, marginBottom: hoch ? 36 : 18, alignItems: "center" }}>
+          <div style={{ display: "flex", flex: 1, gap: hoch ? 48 : 36, marginTop: hoch ? 36 : 18, marginBottom: hoch ? 36 : 18, alignItems: hoch ? "flex-start" : "center" }}>
             {gruppen.map((g, i) => (
               <div key={i} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
                 {g.map((z) => <Zeile key={z.kandidatId} z={z} art={a.art} hoehe={zeilenHoehe} />)}
