@@ -81,7 +81,8 @@ function Inhalt({ frage, a }: { frage: Frage; a: FrageAuswertung }) {
       ) : null}
       <BarChart data={daten} xKey="label" yKey="anzahl" emptyText="Noch keine Antworten" />
       <ul className={s.liste} aria-label="Zahlen">
-        {daten.map((d) => <li key={d.label}><span>{d.label}</span><strong>{d.anzahl}</strong></li>)}
+        {/* Index als Schlüssel: zwei Optionen dürfen gleich lauten, die Reihenfolge ist fest (Optionen, dann Sonstiges). */}
+        {daten.map((d, i) => <li key={i}><span>{d.label}</span><strong>{d.anzahl}</strong></li>)}
       </ul>
       {a.art === "einfach" || a.art === "liste" ? <Sonstiges a={a} /> : null}
     </>

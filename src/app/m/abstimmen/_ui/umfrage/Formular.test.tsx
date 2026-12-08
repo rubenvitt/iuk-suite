@@ -362,6 +362,9 @@ describe("leseZahl", () => {
     ["0,75", 0.75],
     [",5", 0.5],
     ["42", 42],
+    // Eine führende Null ist nie eine Tausendergruppe: „0.250“ ist ein Viertel, nicht 250 (Abschlussreview).
+    ["0.250", 0.25],
+    ["-0.500", -0.5],
   ])("%s → %s", (text, zahl) => {
     expect(leseZahl(text)).toBe(zahl);
   });

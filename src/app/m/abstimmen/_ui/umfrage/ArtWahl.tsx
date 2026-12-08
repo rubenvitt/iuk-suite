@@ -10,7 +10,7 @@ import s from "./baukasten.module.css";
  * DIE ARTWAHL: eine Kachel je Art, mit Zeichen und einem Satz, was sie tut. Dieselbe Wahl fügt eine Frage an
  * („Frage hinzufügen“) und wechselt die Art einer Karte („Art wechseln“, dann ist die aktuelle markiert).
  *
- * `focusTriggerAfterClose={false}`: der Baukasten setzt den Fokus selbst in die neue oder geänderte Karte.
+ * `focusable={{ focusTriggerAfterClose: false }}`: der Baukasten setzt den Fokus selbst in die neue oder geänderte Karte.
  * Gäbe der Dialog ihn nach der Schließanimation an den auslösenden Knopf zurück, landete das nächste Tippen
  * dort (wie Falle 24 bei der Drawer).
  */
@@ -28,7 +28,7 @@ export function ArtWahl({
   onAbbrechen: () => void;
 }) {
   return (
-    <Modal open={offen} title={titel} footer={null} onCancel={onAbbrechen} width={720} destroyOnHidden focusTriggerAfterClose={false}>
+    <Modal open={offen} title={titel} footer={null} onCancel={onAbbrechen} width={720} destroyOnHidden focusable={{ focusTriggerAfterClose: false }}>
       <div className={s.kacheln} role="list">
         {ARTEN_REIHENFOLGE.map((art) => {
           const info = ART_INFO[art];

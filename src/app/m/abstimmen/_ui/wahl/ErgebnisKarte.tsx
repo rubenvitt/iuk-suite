@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import {
-  beteiligungText, GLEICHSTAND_TEXT, GLEICHSTAND_TITEL, WENIGE_STIMMEN, wenigeStimmen, type ErgebnisAnzeige,
+  beteiligungText, enthaltungenZeigen, GLEICHSTAND_TEXT, GLEICHSTAND_TITEL, WENIGE_STIMMEN, wenigeStimmen, type ErgebnisAnzeige,
 } from "../../_lib/wahl/ergebnisAnzeige";
 import s from "./ergebnis.module.css";
 
@@ -27,10 +27,12 @@ export function ErgebnisKarte({ anzeige, variante = "seite" }: { anzeige: Ergebn
           <dt>Beteiligung</dt>
           <dd><span className={s.wert}>{beteiligungText(a.abgegeben, a.ausgegeben)}</span></dd>
         </div>
-        <div className={s.zahl}>
-          <dt>{a.enthaltungen === 1 ? "Enthaltung" : "Enthaltungen"}</dt>
-          <dd><span className={s.wert}>{a.enthaltungen}</span></dd>
-        </div>
+        {enthaltungenZeigen(a) ? (
+          <div className={s.zahl}>
+            <dt>{a.enthaltungen === 1 ? "Enthaltung" : "Enthaltungen"}</dt>
+            <dd><span className={s.wert}>{a.enthaltungen}</span></dd>
+          </div>
+        ) : null}
         {a.ungueltig > 0 ? (
           <div className={s.zahl}>
             <dt>Ungültig</dt>

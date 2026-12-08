@@ -13,7 +13,7 @@ describe("serverSchluessel", () => {
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
   });
   it("verschiedene Zwecke liefern verschiedene Bytes", async () => {
-    const [h, l, g] = await Promise.all(["code-hash", "code-lesbar", "geheimlink"].map((z) => serverSchluessel(z as "code-hash")));
+    const [h, l, g] = await Promise.all((["code-hash", "code-lesbar", "ergebnis"] as const).map((z) => serverSchluessel(z)));
     expect(Buffer.from(h).equals(Buffer.from(l))).toBe(false);
     expect(Buffer.from(h).equals(Buffer.from(g))).toBe(false);
     expect(Buffer.from(l).equals(Buffer.from(g))).toBe(false);

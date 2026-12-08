@@ -35,7 +35,7 @@ const PFAD = "/m/abstimmen";
 const abgaben = new RateLimiter({ windowMs: 600_000, max: 30 });
 
 const NICHT_GEFUNDEN = "Diese Umfrage gibt es nicht.";
-const NICHT_OFFEN = "Diese Umfrage ist noch nicht offen.";
+const NICHT_OFFEN = "Diese Umfrage ist noch nicht freigegeben.";
 const BEENDET = "Diese Umfrage ist beendet.";
 const BESCHAEDIGT = "Deine Antworten sind nicht angekommen. Bitte lade die Seite neu.";
 /** Eine leere Abgabe zählt nicht: sie verfälschte die Zahl der Antworten (Wortlaut wie im Formular). */

@@ -317,8 +317,11 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
     (gesperrt || (stand.status === "fehler" && stand.meldung === STRUKTUR_GESPERRT)) &&
     strukturSignatur(fragen) !== strukturSignatur(umfrage.fragen);
 
-  /** Umkehrbares wirkt sofort und bietet „Rückgängig“ (README, Formulare 4); danach steht der Fokus in `fokusDanach`. */
-  function mitRueckgaengig(text: string, vorher: Frage[], fokusDanach?: string) {
+  /**
+   * Umkehrbares wirkt sofort und bietet „Rückgängig“ (README, Formulare 4); danach steht der Fokus in `fokusDanach`.
+   * `zurueck` rechnet auf dem Stand beim KLICK, nicht beim Anbieten — was in den 6 s dazukam, bleibt.
+   */
+  function mitRueckgaengig(text: string, zurueck: (alt: Frage[]) => Frage[], fokusDanach?: string) {
     const schluessel = `rueckgaengig-${randomId()}`;
     void message.open({
       key: schluessel,
@@ -329,7 +332,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
           {text}{" "}
           <Button type="link" onClick={() => {
             if (fokusDanach) fokus.current = { frageId: fokusDanach, rolle: "frage-titel" };
-            setze({ fragen: vorher });
+            setzeFragen(zurueck);
             message.destroy(schluessel);
           }}>Rückgängig</Button>
         </span>
@@ -341,7 +344,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
     const vorher = fragen;
     const verlust = strukturVerlust(fragen, umfrage.fragen);
     setzeFragen((alt) => aufStrukturZurueck(alt, umfrage.fragen));
-    mitRueckgaengig(`Strukturänderungen verworfen. ${verlust}`, vorher);
+    mitRueckgaengig(`Strukturänderungen verworfen. ${verlust}`, () => vorher);
   }
 
   function artGewaehlt(art: FrageArt) {
@@ -360,7 +363,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
     fokus.current = { frageId: alt.id, rolle: "frage-titel" };
     setzeFragen((liste) => liste.map((f) => (f.id === wahl.frageId ? artWechseln(f, art) : f)));
     const fallenWeg = (alt.optionen?.length ?? 0) > 0 && !MIT_OPTIONEN.has(art);
-    if (fallenWeg) mitRueckgaengig("Art gewechselt, die Optionen sind weg.", vorher, alt.id);
+    if (fallenWeg) mitRueckgaengig("Art gewechselt, die Optionen sind weg.", () => vorher, alt.id);
   }
 
   function springeZu(p: Problem) {
@@ -610,11 +613,12 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
                 setze({ fragen: neu });
               }}
               onLoeschen={() => {
-                const vorher = fragen;
                 const nachbar = fragen[i + 1] ?? fragen[i - 1];
                 fokus.current = nachbar ? { frageId: nachbar.id, rolle: "frage-titel" } : { frageId: null, rolle: "frage-hinzufuegen" };
                 setze({ fragen: entferne(fragen, i) });
-                mitRueckgaengig(`${nummern[i] === null ? "Zwischenüberschrift" : `Frage ${nummern[i]}`} gelöscht.`, vorher, f.id);
+                // Nur die gelöschte Frage kommt zurück, an ihre Stelle — Änderungen an anderen in den 6 s bleiben.
+                mitRueckgaengig(`${nummern[i] === null ? "Zwischenüberschrift" : `Frage ${nummern[i]}`} gelöscht.`, (alt) =>
+                  alt.some((x) => x.id === f.id) ? alt : [...alt.slice(0, i), f, ...alt.slice(i)], f.id);
               }}
             />
           ))}

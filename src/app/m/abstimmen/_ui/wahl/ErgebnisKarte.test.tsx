@@ -17,6 +17,15 @@ describe("ErgebnisKarte", () => {
     expect(html(3)).not.toContain(hinweis);
   });
 
+  it("Ja/Nein je Person: keine Enthaltungssumme oben, die Enthaltung steht an der Zeile", () => {
+    const einzeln = { ...wahl, art: "einzeln" as const, kandidaten: [wahl.kandidaten[0]] };
+    const e = zaehle([{ art: "einzeln" as const, je: { a: "ja" as const } }, { art: "einzeln" as const, je: { a: "enthaltung" as const } }], { art: "einzeln", kandidatenIds: ["a"], plaetze: 1 });
+    const h = renderToStaticMarkup(<ErgebnisKarte anzeige={ergebnisAnzeige(einzeln, e)} />);
+    expect(h).not.toContain("<dt>Enthaltung");
+    expect(h).toContain("1 Ja · 0 Nein · 1 Enthaltung");
+    expect(html(3)).toContain("<dt>Enthaltungen</dt>");
+  });
+
   it("Ungültige nur, wenn es welche gibt", () => {
     expect(html(3)).not.toContain("Ungültig");
     expect(html(3, 1)).toContain("Ungültig");

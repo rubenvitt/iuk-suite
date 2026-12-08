@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zaehle } from "./auszaehlung";
-import { bildDateiname, ergebnisAnzeige, wenigeStimmen, zahlenZeile } from "./ergebnisAnzeige";
+import { bildDateiname, enthaltungenZeigen, ergebnisAnzeige, wenigeStimmen, zahlenZeile } from "./ergebnisAnzeige";
 
 const kandidaten = [{ id: "a", name: "Anna", zusatz: null }, { id: "b", name: "Ben", zusatz: "Gruppe 2" }, { id: "c", name: "Cem", zusatz: null }];
 const wahl = { titel: "Wahl", art: "auswahl" as const, plaetze: 1, kandidaten, ausgegeben: 10 };
@@ -33,6 +33,15 @@ describe("ergebnisAnzeige", () => {
     const e = zaehle([{ art: "einzeln", je: { a: "ja" } }, { art: "einzeln", je: { a: "ja" } }, { art: "einzeln", je: { a: "nein" } }, { art: "einzeln", je: { a: "enthaltung" } }], r);
     const [z] = ergebnisAnzeige({ ...wahl, art: "einzeln", kandidaten: [kandidaten[0]] }, e).zeilen;
     expect([z.anteil, z.anteilNein, z.anteilEnthaltung, z.gewaehlt, z.zahlText]).toEqual([0.5, 0.25, 0.25, true, "2 Ja · 1 Nein · 1 Enthaltung"]);
+  });
+
+  it("Einzeln: keine Summe der Enthaltungen in der Fußzeile — sie steht je Person an der Zeile", () => {
+    const r = { art: "einzeln" as const, kandidatenIds: ["a"], plaetze: 1 };
+    const e = zaehle([{ art: "einzeln", je: { a: "ja" } }, { art: "einzeln", je: { a: "enthaltung" } }], r, 1);
+    const a = ergebnisAnzeige({ ...wahl, art: "einzeln", kandidaten: [kandidaten[0]] }, e);
+    expect(enthaltungenZeigen(a)).toBe(false);
+    expect(zahlenZeile(a)).toBe("Beteiligung 3 von 10 · 1 ungültig");
+    expect(zahlenZeile(a)).not.toContain("Enthaltung");
   });
 
   it("Hilfen", () => {

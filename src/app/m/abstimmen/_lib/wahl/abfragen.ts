@@ -147,11 +147,15 @@ export function urneFuerAuszaehlung(db: AbstimmenDb, id: string): { id: string; 
   return db.select({ id: wahlUrne.id, chiffre: wahlUrne.chiffre }).from(wahlUrne).where(eq(wahlUrne.wahlId, id)).orderBy(asc(wahlUrne.id)).all();
 }
 
-/** Codes für Druck und Liste. Verbrauchte und ungültige haben keinen Klartext mehr (`code: null`). */
+/**
+ * Codes für Druck und Liste. Verbrauchte und ungültige haben keinen Klartext mehr (`code: null`). Geht ein
+ * freier Code nicht mehr auf (`AUTH_SECRET` rotiert, README „`AUTH_SECRET` rotieren"), ist er `code: null` mit
+ * `unlesbar: true` — die Seite bleibt bedienbar, „Wahl schließen" geht weiter.
+ */
 export async function lesbareCodes(
   db: AbstimmenDb,
   id: string,
-): Promise<{ nummer: number; code: string | null; verbraucht: boolean; ungueltig: boolean }[]> {
+): Promise<{ nummer: number; code: string | null; verbraucht: boolean; ungueltig: boolean; unlesbar: boolean }[]> {
   const zeilen = db
     .select({ nummer: wahlCodes.nummer, lesbar: wahlCodes.lesbar, verbraucht: wahlCodes.verbraucht, ungueltig: wahlCodes.ungueltig })
     .from(wahlCodes)
@@ -160,13 +164,23 @@ export async function lesbareCodes(
     .all();
   if (zeilen.length === 0) return [];
   const schluessel = await serverSchluessel("code-lesbar");
-  return zeilen.map((z) => ({
-    nummer: z.nummer,
-    code: z.lesbar && !z.verbraucht && !z.ungueltig ? oeffneCode(z.lesbar, schluessel) : null,
-    verbraucht: z.verbraucht,
-    ungueltig: z.ungueltig,
-  }));
+  return zeilen.map((z) => {
+    let code: string | null = null;
+    let unlesbar = false;
+    if (z.lesbar && !z.verbraucht && !z.ungueltig) {
+      try {
+        code = oeffneCode(z.lesbar, schluessel);
+      } catch {
+        unlesbar = true;
+      }
+    }
+    return { nummer: z.nummer, code, verbraucht: z.verbraucht, ungueltig: z.ungueltig, unlesbar };
+  });
 }
+
+/** Hinweis auf der Seite einer offenen Wahl, wenn `lesbareCodes` Codes als `unlesbar` meldet. */
+export const CODES_UNLESBAR =
+  "Einige Codes sind nicht mehr lesbar (Serverschlüssel geändert). Sie lassen sich weder kopieren noch drucken, und mit ihnen kann niemand mehr abstimmen. Schließen und auszählen kannst du die Wahl trotzdem.";
 
 export type BeamerAnsicht = {
   titel: string;

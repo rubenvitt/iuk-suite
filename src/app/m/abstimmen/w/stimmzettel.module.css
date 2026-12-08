@@ -307,7 +307,7 @@
     opacity 120ms ease-out;
 }
 
-.knopf:active:not(:disabled) {
+.knopf:active:not(:disabled, [aria-disabled="true"]) {
   transform: scale(0.985);
 }
 
@@ -347,7 +347,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.zweitknopf:disabled {
+.zweitknopf:disabled,
+.zweitknopf[aria-disabled="true"] {
   color: var(--ab-gedaempft);
   cursor: not-allowed;
 }
@@ -610,7 +611,7 @@
 
   .name:active,
   .option:active,
-  .knopf:active:not(:disabled) {
+  .knopf:active:not(:disabled, [aria-disabled="true"]) {
     transform: none;
   }
 

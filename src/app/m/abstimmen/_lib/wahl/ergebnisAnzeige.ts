@@ -74,9 +74,19 @@ export function wenigeStimmen(abgegeben: number): boolean {
   return abgegeben > 0 && abgegeben < WENIGE_STIMMEN_GRENZE;
 }
 
+/**
+ * Ob die Summe der Enthaltungen neben dem Ergebnis steht. Bei Ja/Nein je Person nicht: dort steht die
+ * Enthaltung schon an jeder Zeile, und die Summe (Zettel, die bei ALLEN enthalten) liest sich daneben wie ein
+ * Widerspruch („0 Enthaltungen“ über Zeilen mit Enthaltungen). Karte, Beamer und Bild fragen hier.
+ */
+export function enthaltungenZeigen(a: Pick<ErgebnisAnzeige, "art">): boolean {
+  return a.art !== "einzeln";
+}
+
 /** Die Fußzeile aus Zahlen: „Beteiligung 18 von 20 · 2 Enthaltungen · 1 ungültig“ (Ungültige nur, wenn > 0). */
-export function zahlenZeile(a: Pick<ErgebnisAnzeige, "abgegeben" | "ausgegeben" | "enthaltungen" | "ungueltig">): string {
-  const teile = [`Beteiligung ${beteiligungText(a.abgegeben, a.ausgegeben)}`, enthaltungenText(a.enthaltungen)];
+export function zahlenZeile(a: Pick<ErgebnisAnzeige, "art" | "abgegeben" | "ausgegeben" | "enthaltungen" | "ungueltig">): string {
+  const teile = [`Beteiligung ${beteiligungText(a.abgegeben, a.ausgegeben)}`];
+  if (enthaltungenZeigen(a)) teile.push(enthaltungenText(a.enthaltungen));
   if (a.ungueltig > 0) teile.push(ungueltigText(a.ungueltig));
   return teile.join(" · ");
 }

@@ -16,8 +16,6 @@ import { passtInUrne } from "./urne/krypto";
 import { WAHL_REIHENFOLGE } from "./zustand";
 
 export const MAX_KANDIDIERENDE = 20;
-export const MAX_CODES_JE_SCHRITT = 500;
-export const MAX_CODES_GESAMT = 2000;
 
 export const wahlEingabe = z.object({
   titel: z.string().trim().min(1, "Bitte einen Titel angeben.").max(200),

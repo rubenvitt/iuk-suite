@@ -17,7 +17,7 @@ import { erzeugeAuszaehlschluessel, oeffneMitZettelSchluessel, zettelSchluessel 
 const abgeben = vi.hoisted(() => vi.fn());
 vi.mock("../../_actions/wahl", () => ({ stimmeAbgeben: abgeben }));
 
-const { Stimmzettel, ZUSAGE } = await import("./Stimmzettel");
+const { Stimmzettel, ZUSAGE, KEINE_VERBINDUNG, WOHL_ANGEKOMMEN } = await import("./Stimmzettel");
 
 const CODE = "K7QM-3XRP-9TDF";
 const WAHL_ID = "wahl-1";
@@ -93,10 +93,15 @@ function votum(person: string, wert: "Ja" | "Nein" | "Enthaltung"): HTMLInputEle
   return input;
 }
 
+// Die echte Verschlüsselung (WebCrypto) braucht unter voller Parallellast mehr als die 1 s, die `vi.waitFor`
+// sonst gibt — daher großzügig warten (einmal so rot gelaufen, Abschlussreview).
+const KRYPTO_WARTEN = { timeout: 15_000, interval: 25 };
+const KRYPTO_TEST = 30_000;
+
 async function bestaetigeUndWarte() {
   await clickElement(knopf("Stimme abgeben"));
   await clickElement(knopf("Ja, abgeben"));
-  await vi.waitFor(() => expect(document.body.textContent).toContain("Deine Stimme ist gezählt."));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Deine Stimme ist gezählt."), KRYPTO_WARTEN);
 }
 
 describe("Stimmzettel: Auswahl von Namen", () => {
@@ -168,7 +173,7 @@ describe("Stimmzettel: Auswahl von Namen", () => {
     expect(roh).not.toBeNull();
     const zettel = await oeffneMitZettelSchluessel(chiffre, roh!);
     expect(zettel).toEqual({ art: "auswahl", gewaehlt: ["k-anna", "k-ben"] });
-  });
+  }, KRYPTO_TEST);
 
   it("Enthaltung geht als Enthaltung in die Urne", async () => {
     await mount(auswahl(1));
@@ -219,15 +224,82 @@ describe("Stimmzettel: Auswahl von Namen", () => {
     expect(knopf("Stimme abgeben").disabled).toBe(false);
   });
 
-  it("bricht die Verbindung ab, bleibt die Auswahl stehen", async () => {
+  it("bricht die Verbindung ab, bleibt die Auswahl stehen — und die Meldung sagt ehrlich, was wir nicht wissen", async () => {
     abgeben.mockRejectedValue(new Error("Failed to fetch"));
     await mount(auswahl(2));
     await clickElement(name("Anna"));
     await clickElement(knopf("Stimme abgeben"));
     await clickElement(knopf("Ja, abgeben"));
-    await vi.waitFor(() => expect(exists('[role="alert"]')).toBe(true));
+    await vi.waitFor(() => expect(exists('[role="alert"]')).toBe(true), KRYPTO_WARTEN);
+    expect(query('[role="alert"]').textContent).toBe(KEINE_VERBINDUNG);
+    expect(KEINE_VERBINDUNG).toContain("Wir wissen nicht, ob deine Stimme angekommen ist.");
+    expect(KEINE_VERBINDUNG).toContain("doppelt zählt sie nie");
     expect(name("Anna").checked).toBe(true);
-  });
+  }, KRYPTO_TEST);
+
+  it("verlorene Antwort: kommt danach „schon benutzt“, beruhigt der Zettel statt abzuweisen", async () => {
+    // Erster Versuch: die Action lief durch, die Antwort ging verloren. Zweiter: der Code ist verbraucht.
+    abgeben.mockRejectedValueOnce(new Error("Failed to fetch"));
+    abgeben.mockResolvedValueOnce({ ok: false, fehler: "Dieser Code wurde schon benutzt." });
+    const ersetze = vi.spyOn(window.history, "replaceState");
+    window.history.pushState(null, "", `/w/${CODE}`);
+    await mount(auswahl(2));
+    await clickElement(name("Anna"));
+    await clickElement(knopf("Stimme abgeben"));
+    await clickElement(knopf("Ja, abgeben"));
+    await vi.waitFor(() => expect(query('[role="alert"]').textContent).toBe(KEINE_VERBINDUNG), KRYPTO_WARTEN);
+
+    await clickElement(knopf("Stimme abgeben"));
+    await clickElement(knopf("Ja, abgeben"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain(WOHL_ANGEKOMMEN), KRYPTO_WARTEN);
+
+    expect(abgeben).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).not.toContain("Dieser Code wurde schon benutzt.");
+    // Ruhig: kein Alarm, dasselbe Zeichen wie nach einer gezählten Stimme, kein Weg zurück zum Zettel.
+    expect(exists('[role="alert"]')).toBe(false);
+    expect(exists("svg circle")).toBe(true);
+    expect(exists("form")).toBe(false);
+    expect(window.location.pathname).toBe("/w");
+    ersetze.mockRestore();
+  }, KRYPTO_TEST);
+
+  it("ohne vorherigen Verbindungsabbruch bleibt „schon benutzt“ die Abweisung", async () => {
+    abgeben.mockResolvedValueOnce({ ok: false, fehler: "Zu viele Versuche. Bitte warte ein paar Minuten." });
+    abgeben.mockResolvedValueOnce({ ok: false, fehler: "Dieser Code wurde schon benutzt." });
+    await mount(auswahl(2));
+    await clickElement(name("Anna"));
+    await clickElement(knopf("Stimme abgeben"));
+    await clickElement(knopf("Ja, abgeben"));
+    await vi.waitFor(() => expect(query('[role="alert"]').textContent).toContain("Zu viele Versuche."), KRYPTO_WARTEN);
+    await clickElement(knopf("Stimme abgeben"));
+    await clickElement(knopf("Ja, abgeben"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Dieser Code wurde schon benutzt."), KRYPTO_WARTEN);
+    expect(document.body.textContent).not.toContain(WOHL_ANGEKOMMEN);
+  }, KRYPTO_TEST);
+
+  it("beim Senden behält der Knopf den Fokus (aria-disabled statt disabled) und doppeltes Tippen schickt einmal", async () => {
+    let loese: (v: unknown) => void = () => {};
+    abgeben.mockImplementation(() => new Promise((r) => (loese = r)));
+    await mount(auswahl(2));
+    await clickElement(name("Anna"));
+    await clickElement(knopf("Stimme abgeben"));
+    const ja = knopf("Ja, abgeben");
+    ja.focus();
+    await clickElement(ja);
+    await clickElement(ja);
+    await vi.waitFor(() => expect(abgeben).toHaveBeenCalledTimes(1), KRYPTO_WARTEN);
+    const senden = knopf("Wird abgegeben …");
+    expect(senden.disabled).toBe(false);
+    expect(senden.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(senden);
+    expect(knopf("Ändern").getAttribute("aria-disabled")).toBe("true");
+    await clickElement(senden);
+    await clickElement(knopf("Ändern"));
+    expect(abgeben).toHaveBeenCalledTimes(1);
+    expect(exists('[role="dialog"]')).toBe(true);
+    loese({ ok: true, daten: null });
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Deine Stimme ist gezählt."), KRYPTO_WARTEN);
+  }, KRYPTO_TEST);
 });
 
 describe("Stimmzettel: Ja / Nein / Enthaltung je Person", () => {

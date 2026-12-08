@@ -270,6 +270,19 @@ describe("Baukasten", () => {
     expect(document.activeElement).toBe(titelFeld(0));
   });
 
+  it("„Rückgängig“ nach dem Löschen holt nur die gelöschte Karte zurück — Änderungen in den 6 s bleiben", async () => {
+    const drei: Frage[] = [...FRAGEN, { id: "f3", art: "janein", titel: "Kommst du wieder?", pflicht: false }];
+    await mount(baukasten({ fragen: drei }));
+    await clickElement(karten()[1].querySelector<HTMLButtonElement>("[data-rolle='frage-loeschen']")!);
+    expect(titelDerKarten()).toEqual(["Wie war der Abend?", "Kommst du wieder?"]);
+    // Während die Meldung steht, ändert jemand eine andere Karte.
+    await fillElement(titelFeld(1), "Kommst du nächstes Jahr wieder?");
+    const zurueck = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.includes("Rückgängig"))!;
+    await clickElement(zurueck);
+    expect(titelDerKarten()).toEqual(["Wie war der Abend?", "Was fehlt?", "Kommst du nächstes Jahr wieder?"]);
+    expect(document.activeElement).toBe(titelFeld(1));
+  });
+
   it("Duplizieren hält an, wenn der Stand nicht gespeichert werden konnte", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     a.speichern.mockResolvedValue({ ok: false, fehler: "Das ging nicht." });

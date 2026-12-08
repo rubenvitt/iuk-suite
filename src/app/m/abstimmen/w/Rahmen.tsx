@@ -3,7 +3,7 @@ import s from "./stimmzettel.module.css";
 
 /*
  * Bausteine der Stimmabgabe, die Server- und Client-Seite teilen. KEIN `"use client"` und keine
- * Serverabhängigkeit: der `Stimmzettel` (Client) zieht `Endbild` mit, die Seiten (Server) `Rahmen` und
+ * Serverabhängigkeit: der `Stimmzettel` (Client) zieht `GezaehltZeichen` mit, die Seiten (Server) `Rahmen` und
  * `Zustand`. Reines Markup, Inline-SVG statt Zeichenpaket (Falle 7, Routenbudget).
  */
 

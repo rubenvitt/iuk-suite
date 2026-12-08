@@ -7,7 +7,7 @@ import type { WahlArt } from "../../_lib/wahl/art";
 import { pruefeStimmzettel, type Stimmzettel as Zettel, type Votum } from "../../_lib/wahl/stimmzettel";
 import { verschluesseleStimmzettel } from "../../_lib/wahl/urne/krypto";
 import { GezaehltZeichen } from "../Rahmen";
-import { ENDZUSTAENDE, istEndzustand } from "../zustaende";
+import { BENUTZT, ENDZUSTAENDE, istEndzustand } from "../zustaende";
 import s from "../stimmzettel.module.css";
 
 /**
@@ -27,7 +27,15 @@ const VOTEN: { wert: Votum; text: string }[] = [
 
 const VOTUM_TEXT: Record<Votum, string> = { ja: "Ja", nein: "Nein", enthaltung: "Enthaltung" };
 
-const KEINE_VERBINDUNG = "Die Stimme ist nicht angekommen. Prüf deine Verbindung und tippe noch einmal auf „Stimme abgeben“.";
+/**
+ * Ehrlich: ohne Antwort wissen wir nicht, ob die Action durchlief (die Antwort kann nach dem Einlegen verloren
+ * gehen). Doppelt zählt sie nie — der Code ist danach verbraucht, ein zweiter Versuch endet in `BENUTZT`.
+ */
+export const KEINE_VERBINDUNG =
+  "Wir wissen nicht, ob deine Stimme angekommen ist. Tippe noch einmal auf „Stimme abgeben“ — doppelt zählt sie nie.";
+
+/** Nach einem Versuch ohne Antwort ist `BENUTZT` fast immer die eigene, schon eingelegte Stimme — kein Alarm. */
+export const WOHL_ANGEKOMMEN = "Deine Stimme ist sehr wahrscheinlich schon angekommen — der Code ist jetzt verbraucht.";
 
 export type StimmzettelProps = {
   code: string;
@@ -39,7 +47,7 @@ export type StimmzettelProps = {
   oeffentlicherSchluessel: string;
 };
 
-type Phase = "waehlen" | "bestaetigen" | "senden" | "fertig" | "abgewiesen";
+type Phase = "waehlen" | "bestaetigen" | "senden" | "fertig" | "wohlFertig" | "abgewiesen";
 
 /**
  * Der Stimmzettel: ein Bildschirm, große Tippflächen, eine Bestätigung, dann ist die Stimme in der Urne.
@@ -58,15 +66,20 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
   const frageRef = useRef<HTMLHeadingElement>(null);
   const endeRef = useRef<HTMLHeadingElement>(null);
   const warOffen = useRef(false);
+  // Gegen Doppeltippen: `phase` im Abschluss ist bis zum nächsten Rendern veraltet.
+  const sendet = useRef(false);
+  // Ein Versuch blieb ohne Antwort — vielleicht liegt die Stimme schon in der Urne.
+  const ohneAntwort = useRef(false);
 
   const blattOffen = phase === "bestaetigen" || phase === "senden";
 
   // Fokus: ins Blatt beim Öffnen, zurück auf den Knopf beim Schließen, auf die Schlusszeile am Ende.
   useEffect(() => {
     if (blattOffen) {
+      // Nur beim Öffnen — beim Wechsel auf „senden“ bleibt der Fokus auf dem Knopf.
+      if (!warOffen.current) frageRef.current?.focus();
       warOffen.current = true;
-      frageRef.current?.focus();
-    } else if (phase === "fertig" || phase === "abgewiesen") {
+    } else if (phase === "fertig" || phase === "wohlFertig" || phase === "abgewiesen") {
       endeRef.current?.focus();
     } else if (warOffen.current) {
       warOffen.current = false;
@@ -121,31 +134,57 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
     setPhase("bestaetigen");
   }
 
+  function ohneZurueck() {
+    // Kein Zurück: der Verlaufseintrag mit dem Code im Pfad wird ersetzt (Zurück führt dorthin, woher
+    // man kam, nie auf den Stimmzettel). Relativ zum eigenen Pfad, damit es auch unter `/m/abstimmen` gilt.
+    const ziel = window.location.pathname.replace(/\/[^/]+\/?$/, "") || "/";
+    window.history.replaceState(null, "", ziel);
+  }
+
   async function abschicken() {
-    if (phase !== "bestaetigen") return;
+    if (phase !== "bestaetigen" || sendet.current) return;
     const z = zettel();
     if (!z) {
       setMeldung("Der Stimmzettel ist unvollständig. Bitte prüf deine Auswahl.");
       setPhase("waehlen");
       return;
     }
+    sendet.current = true;
     setPhase("senden");
     try {
-      const chiffre = await verschluesseleStimmzettel(z, oeffentlicherSchluessel, wahlId);
-      const ergebnis = await stimmeAbgeben(code, chiffre);
+      let chiffre: string;
+      try {
+        chiffre = await verschluesseleStimmzettel(z, oeffentlicherSchluessel, wahlId);
+      } catch {
+        // Nichts hat den Browser verlassen: ein Fehler hier ist kein verlorener Versuch.
+        setMeldung("Der Stimmzettel ließ sich nicht verschlüsseln. Lade die Seite neu und versuch es noch einmal.");
+        setPhase("waehlen");
+        return;
+      }
+      let ergebnis: Awaited<ReturnType<typeof stimmeAbgeben>>;
+      try {
+        ergebnis = await stimmeAbgeben(code, chiffre);
+      } catch {
+        ohneAntwort.current = true;
+        setMeldung(KEINE_VERBINDUNG);
+        setPhase("waehlen");
+        return;
+      }
       if (ergebnis.ok) {
-        // Kein Zurück: der Verlaufseintrag mit dem Code im Pfad wird ersetzt (Zurück führt dorthin, woher
-        // man kam, nie auf den Stimmzettel). Relativ zum eigenen Pfad, damit es auch unter `/m/abstimmen` gilt.
-        const ziel = window.location.pathname.replace(/\/[^/]+\/?$/, "") || "/";
-        window.history.replaceState(null, "", ziel);
+        ohneZurueck();
         setPhase("fertig");
+        return;
+      }
+      if (ergebnis.fehler === BENUTZT && ohneAntwort.current) {
+        ohneZurueck();
+        setMeldung(null);
+        setPhase("wohlFertig");
         return;
       }
       setMeldung(ergebnis.fehler);
       setPhase(istEndzustand(ergebnis.fehler) ? "abgewiesen" : "waehlen");
-    } catch {
-      setMeldung(KEINE_VERBINDUNG);
-      setPhase("waehlen");
+    } finally {
+      sendet.current = false;
     }
   }
 
@@ -168,6 +207,21 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
           Deine Stimme ist gezählt.
         </h2>
         <p className={s.endeText}>Du kannst dieses Fenster jetzt schließen.</p>
+      </section>
+    );
+  }
+
+  if (phase === "wohlFertig") {
+    return (
+      <section className={s.ende} aria-labelledby={`${id}-ende`}>
+        <GezaehltZeichen />
+        <h2 className={s.endeTitel} id={`${id}-ende`} ref={endeRef} tabIndex={-1}>
+          {WOHL_ANGEKOMMEN}
+        </h2>
+        <p className={s.endeText}>
+          Beim ersten Versuch kam keine Antwort zurück. Mit jedem Code zählt genau eine Stimme — du musst nichts
+          weiter tun und kannst dieses Fenster schließen.
+        </p>
       </section>
     );
   }
@@ -336,12 +390,12 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
               type="button"
               className={s.knopf}
               onClick={abschicken}
-              disabled={phase === "senden"}
+              aria-disabled={phase === "senden"}
               aria-busy={phase === "senden"}
             >
               {phase === "senden" ? "Wird abgegeben …" : "Ja, abgeben"}
             </button>
-            <button type="button" className={s.zweitknopf} onClick={aendern} disabled={phase === "senden"}>
+            <button type="button" className={s.zweitknopf} onClick={aendern} aria-disabled={phase === "senden"}>
               Ändern
             </button>
           </div>

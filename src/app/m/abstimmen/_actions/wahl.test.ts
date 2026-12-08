@@ -263,6 +263,25 @@ describe("Verwaltung", () => {
     expect(roh().prepare("SELECT count(*) AS n FROM wahl_codes WHERE lesbar IS NOT NULL").get()).toEqual({ n: 1 });
   });
 
+  it("AUTH_SECRET rotiert: lesbareCodes wirft nicht, freie Codes sind `unlesbar`, die Wahl lässt sich schließen", async () => {
+    const { id, schluessel, codes } = await offeneWahl({ codes: 3 });
+    await stimmeAbgeben(codes[0], await chiffre({ art: "auswahl", enthaltung: true }, schluessel.oeffentlich, id));
+    const alt = process.env.AUTH_SECRET;
+    process.env.AUTH_SECRET = "ein-ganz-anderes-geheimnis";
+    try {
+      const liste = await lesbareCodes(h.db, id);
+      expect(liste.map((c) => [c.nummer, c.code, c.unlesbar])).toEqual([
+        [1, null, false],
+        [2, null, true],
+        [3, null, true],
+      ]);
+      daten(await wahlSchliessen(id));
+      expect(status(id)).toBe("geschlossen");
+    } finally {
+      process.env.AUTH_SECRET = alt;
+    }
+  });
+
   it("codesNachlegen nummeriert weiter", async () => {
     const { id } = await offeneWahl({ codes: 2 });
     daten(await codesNachlegen(id, 3));

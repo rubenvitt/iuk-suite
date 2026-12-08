@@ -6,12 +6,12 @@ import { Alert, App, Button, Checkbox, Input, Modal } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { qrSvg } from "@/core/qr";
 import { wahlOeffnen } from "../../_actions/wahl";
+import { MAX_CODES_JE_SCHRITT as MAX_CODES } from "../../_lib/wahl/grenzen";
 import { fingerabdruck, kryptoVerfuegbar, OHNE_KRYPTO, schluesselDatei, schluesselDateiname } from "../../_lib/wahl/oberflaeche";
 import { erzeugeAuszaehlschluessel } from "../../_lib/wahl/urne/krypto";
 import s from "../abstimmen.module.css";
 import { useKryptoVerfuegbar } from "./useKrypto";
 
-const MAX_CODES = 500;
 const GESICHERT = "Ich habe den Auszählschlüssel gesichert. Ohne ihn lässt sich die Wahl nicht auszählen.";
 
 type Schluessel = { oeffentlich: string; privat: string; abdruck: string; qr: string | null };

@@ -6,7 +6,7 @@ import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { Statuschip } from "@/core/status/Statuschip";
 import { getDb } from "../../../_db/client";
 import { requireAbstimmenHost } from "../../../_lib/host";
-import { beteiligung, ergebnisFuer, ergebnisWahl, ergebnisZeichen, lesbareCodes, type WahlDaten } from "../../../_lib/wahl/abfragen";
+import { beteiligung, CODES_UNLESBAR, ergebnisFuer, ergebnisWahl, ergebnisZeichen, lesbareCodes, type WahlDaten } from "../../../_lib/wahl/abfragen";
 import { ergebnisAnzeige } from "../../../_lib/wahl/ergebnisAnzeige";
 import { datumZeit, STATUS_TITEL, STATUS_TON, uhrzeit } from "../../../_lib/wahl/oberflaeche";
 import { linkBasisAus, verwaltbareWahlOder404 } from "../../../_lib/wahl/seite";
@@ -122,6 +122,9 @@ export default async function WahlSeite({ params }: { params: Promise<{ wahlId: 
               Datenbank-Sicherungen aus der laufenden Wahl, deinen Auszählschlüssel und das Wissen hat, wer welchen
               Link bekam.
             </p>
+            {codes.some((c) => c.unlesbar) ? (
+              <p className={s.text} role="note" style={{ marginBlockEnd: 16 }}>{CODES_UNLESBAR}</p>
+            ) : null}
             <CodeListe wahlId={w.id} basis={basis} codes={codes} offen />
           </Card>
           <BeamerKarte basis={basis} geheimnis={w.beamerGeheimnis} />

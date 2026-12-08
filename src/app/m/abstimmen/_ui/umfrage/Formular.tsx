@@ -104,10 +104,10 @@ export function leseZahl(text: string): number | null {
   const t = text.replace(/[\s\u00a0\u202f]/g, "");
   let kanon: string | null = null;
   if (t.includes(",")) {
-    if (/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(t) || /^[-+]?\d*,\d+$/.test(t) || /^[-+]?\d+,$/.test(t)) {
+    if (/^[-+]?[1-9]\d{0,2}(\.\d{3})+,\d+$/.test(t) || /^[-+]?\d*,\d+$/.test(t) || /^[-+]?\d+,$/.test(t)) {
       kanon = t.replace(/\./g, "").replace(",", ".");
     }
-  } else if (/^[-+]?\d{1,3}(\.\d{3})+$/.test(t)) {
+  } else if (/^[-+]?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) {
     kanon = t.replace(/\./g, "");
   } else if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) {
     kanon = t;

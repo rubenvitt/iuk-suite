@@ -174,7 +174,7 @@ describe("antwortAbgeben", () => {
   it("Entwurf nimmt keine Antworten an", async () => {
     const { id } = daten(await umfrageAnlegen({ titel: "X" }));
     const { geheimnis } = ladeUmfrage(h.db, id)!;
-    expect(await antwortAbgeben(geheimnis, formular({}))).toEqual({ ok: false, fehler: "Diese Umfrage ist noch nicht offen." });
+    expect(await antwortAbgeben(geheimnis, formular({}))).toEqual({ ok: false, fehler: "Diese Umfrage ist noch nicht freigegeben." });
   });
 
   it("unbekanntes Geheimnis → nicht gefunden", async () => {

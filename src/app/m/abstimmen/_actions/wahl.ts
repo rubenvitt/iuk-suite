@@ -11,8 +11,9 @@ import { wahlCodes, wahlen, wahlErgebnis, wahlKandidaten, wahlStimmzettel, wahlU
 import type { ActionErgebnis } from "../_lib/ergebnis";
 import { codeHash, ladeWahl, leseWahlcode, urneFuerAuszaehlung, wahlRahmen, type WahlDaten } from "../_lib/wahl/abfragen";
 import { zaehle } from "../_lib/wahl/auszaehlung";
+import { MAX_CODES_GESAMT, MAX_CODES_JE_SCHRITT } from "../_lib/wahl/grenzen";
 import {
-  legeWahlAn, MAX_CODES_GESAMT, MAX_CODES_JE_SCHRITT, neueCodes, neueKandidaten, wahlEingabe, ZU_GROSS, type WahlEingabeRoh,
+  legeWahlAn, neueCodes, neueKandidaten, wahlEingabe, ZU_GROSS, type WahlEingabeRoh,
 } from "../_lib/wahl/schreiben";
 import { pruefeStimmzettel, type Stimmzettel } from "../_lib/wahl/stimmzettel";
 import { istOeffentlicherSchluessel, oeffneMitZettelSchluessel, passtInUrne, pruefeUrnenChiffre } from "../_lib/wahl/urne/krypto";
@@ -172,10 +173,15 @@ export async function codesNachlegen(id: string, anzahl: number): Promise<Action
     if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > MAX_CODES_JE_SCHRITT) {
       return fehler(`Bitte zwischen 1 und ${MAX_CODES_JE_SCHRITT} Codes erzeugen.`);
     }
-    const bisher = db.select({ n: count() }).from(wahlCodes).where(eq(wahlCodes.wahlId, w.id)).get()?.n ?? 0;
-    if (bisher + anzahl > MAX_CODES_GESAMT) return fehler(`Höchstens ${MAX_CODES_GESAMT} Codes je Wahl.`);
     const schreibeCodes = await neueCodes(w.id, anzahl);
-    db.transaction((tx) => schreibeCodes(tx));
+    // Zählen und Schreiben in EINER Transaktion: zwei gleichzeitige Klicks überschreiten die Grenze nicht.
+    const passt = db.transaction((tx) => {
+      const bisher = tx.select({ n: count() }).from(wahlCodes).where(eq(wahlCodes.wahlId, w.id)).get()?.n ?? 0;
+      if (bisher + anzahl > MAX_CODES_GESAMT) return false;
+      schreibeCodes(tx);
+      return true;
+    });
+    if (!passt) return fehler(`Höchstens ${MAX_CODES_GESAMT} Codes je Wahl.`);
     revalidatePath(PFAD, "layout");
     return { ok: true, daten: null };
   });
@@ -295,8 +301,8 @@ export async function auszaehlen(id: string, zettel: { urneId: string; zettelSch
 }
 
 /**
- * Der öffentliche Ergebnislink (`/ergebnis/<beamer-geheimnis>`, Spec Teil 1, standardmäßig aus) — erst nach
- * der Auszählung: davor gibt es kein Ergebnis, das er zeigen könnte.
+ * Der öffentliche Ergebnislink (`/ergebnis/<zeichen>`, `ergebnisZeichen` in `abfragen.ts`, ein HMAC über die
+ * Wahl-ID — nicht das Beamer-Geheimnis; Spec Teil 1, standardmäßig aus) — erst nach der Auszählung.
  */
 export async function ergebnisOeffentlichSetzen(id: string, an: boolean): Promise<ActionErgebnis<null>> {
   const akteur = await requireAbstimmenAktion();
@@ -340,7 +346,7 @@ export async function stimmeAbgeben(code: string, chiffre: string): Promise<Acti
         .where(eq(wahlCodes.hash, hash))
         .get();
       if (!zeile) return "unbekannt";
-      if (zeile.status === "entwurf") return "nicht-begonnen";
+      if (zeile.status === "entwurf") return "nicht-begonnen"; // heute unerreichbar (Codes entstehen erst beim Öffnen), Wächter
       if (zeile.status !== "offen" || (zeile.frist !== null && zeile.frist <= jetzt)) return "beendet";
       if (zeile.ungueltig) return "ungueltig";
       const u = tx.update(wahlCodes).set({ verbraucht: true, lesbar: null })
