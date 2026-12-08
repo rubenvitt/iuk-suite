@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   db: null as unknown as AbstimmenDb,
   ip: "203.0.113.1",
   auth: vi.fn(),
+  turnstile: vi.fn<(token: string, aktion: string) => Promise<boolean>>(async () => true),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -16,6 +17,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/core/auth", () => ({ auth: h.auth }));
 vi.mock("../_db/client", () => ({ getDb: () => h.db }));
+vi.mock("@/core/turnstile/server", () => ({ pruefeTurnstile: (token: string, aktion: string) => h.turnstile(token, aktion) }));
 
 import {
   antwortAbgeben, umfrageAnlegen, umfrageDuplizieren, umfrageLoeschen, umfrageOeffnen, umfrageSchliessen, umfrageSpeichern,
@@ -32,6 +34,8 @@ beforeEach(() => {
   h.db = testDb();
   h.ip = `198.51.100.${(ipZaehler += 1)}`;
   h.auth.mockResolvedValue(LEITUNG);
+  h.turnstile.mockReset();
+  h.turnstile.mockResolvedValue(true);
 });
 
 function daten<T>(r: { ok: true; daten: T } | { ok: false; fehler: string }): T {
@@ -189,6 +193,17 @@ describe("antwortAbgeben", () => {
     expect(antwortZahl(h.db, id)).toBe(1);
   });
 
+  it("Turnstile lehnt ab → Meldung, keine Zeile; das Token geht mit der Umfrage-Aktion an die Prüfung", async () => {
+    const { id, geheimnis } = await offeneUmfrage();
+    h.turnstile.mockResolvedValue(false);
+    expect(await antwortAbgeben(geheimnis, formular({ f1: "a" }, { "cf-turnstile-response": "tok-123" }))).toEqual({
+      ok: false,
+      fehler: "Die Prüfung gegen automatische Einsendungen hat nicht geklappt. Versuch es noch einmal.",
+    });
+    expect(h.turnstile).toHaveBeenCalledWith("tok-123", "abstimmen_umfrage");
+    expect(antwortZahl(h.db, id)).toBe(0);
+  });
+
   it("gefüllter Honigtopf → ok, aber keine Zeile", async () => {
     const { id, geheimnis } = await offeneUmfrage();
     expect(await antwortAbgeben(geheimnis, formular({ f1: "a" }, { webseite: "https://spam.example" }))).toEqual({ ok: true, daten: null });
@@ -211,6 +226,41 @@ describe("Zustände, Duplizieren, Löschen, Zugriff", () => {
     const { id } = daten(await umfrageAnlegen({ titel: "X" }));
     expect((await umfrageOeffnen(id)).ok).toBe(false);
     expect(ladeUmfrage(h.db, id)!.status).toBe("entwurf");
+  });
+
+  it("öffnen nennt leere Fragen und leere Optionen (`bereitZumOeffnen`)", async () => {
+    const { id } = daten(await umfrageAnlegen({ titel: "X" }));
+    const leereOption: Frage[] = [{ ...FRAGEN[0], optionen: [{ id: "a", text: "Gut" }, { id: "b", text: "  " }] }];
+    daten(await umfrageSpeichern(id, { titel: "X", einleitung: "", abschluss: "", fragen: leereOption }));
+    expect(await umfrageOeffnen(id)).toEqual({ ok: false, fehler: "Frage 1: Option 2 ist leer." });
+    const nurAbschnitt: Frage[] = [{ id: "s", art: "abschnitt", titel: "Teil 1", pflicht: false }];
+    daten(await umfrageSpeichern(id, { titel: "X", einleitung: "", abschluss: "", fragen: nurAbschnitt }));
+    expect(await umfrageOeffnen(id)).toEqual({ ok: false, fehler: "Die Umfrage braucht mindestens eine Frage." });
+    expect(ladeUmfrage(h.db, id)!.status).toBe("entwurf");
+  });
+
+  it("eine geschlossene Umfrage lässt sich wieder öffnen und nimmt dann wieder Antworten an", async () => {
+    const { id, geheimnis } = await offeneUmfrage();
+    daten(await umfrageSchliessen(id));
+    expect(ladeUmfrage(h.db, id)!.status).toBe("geschlossen");
+    daten(await umfrageOeffnen(id));
+    expect(ladeUmfrage(h.db, id)!.status).toBe("offen");
+    daten(await antwortAbgeben(geheimnis, formular({ f1: "a" })));
+    expect(antwortZahl(h.db, id)).toBe(1);
+    expect(await umfrageOeffnen(id)).toEqual({ ok: false, fehler: "Die Umfrage ist schon offen." });
+  });
+
+  it("eine offene Umfrage lässt sich nicht in einen unfertigen Stand speichern", async () => {
+    const { id } = await offeneUmfrage();
+    const leer: Frage[] = [{ ...FRAGEN[0], titel: " " }, FRAGEN[1]];
+    expect(await umfrageSpeichern(id, { titel: "Rückblick", einleitung: "", abschluss: "", fragen: leer })).toEqual({
+      ok: false,
+      fehler: "Frage 1 braucht einen Text.",
+    });
+    expect(ladeUmfrage(h.db, id)!.fragen).toEqual(FRAGEN);
+    // Im Entwurf ist derselbe Zwischenstand erlaubt (Autospeichern beim Tippen).
+    const { id: entwurf } = daten(await umfrageAnlegen({ titel: "Y" }));
+    daten(await umfrageSpeichern(entwurf, { titel: "Y", einleitung: "", abschluss: "", fragen: leer }));
   });
 
   it("öffnen mit Frist in der Vergangenheit wird abgelehnt", async () => {

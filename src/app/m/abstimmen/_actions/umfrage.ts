@@ -12,6 +12,7 @@ import { umfrageAntworten, umfragen } from "../_db/schema";
 import type { AbgabeErgebnis, ActionErgebnis } from "../_lib/ergebnis";
 import { ladeUmfrage, UMFRAGE_GEHEIMNIS_ZEICHEN, type UmfrageDaten } from "../_lib/umfrage/abfragen";
 import { pruefeAntworten } from "../_lib/umfrage/antworten";
+import { bereitZumOeffnen } from "../_lib/umfrage/bereit";
 import { strukturSignatur, type Frage } from "../_lib/umfrage/fragen";
 import { antwortZeile, legeUmfrageAn, leereFrage, MAX_TITEL, umfrageEingabe, umfrageTitel } from "../_lib/umfrage/schreiben";
 import { effektiverUmfrageStatus } from "../_lib/umfrage/zustand";
@@ -95,6 +96,8 @@ export async function umfrageAnlegen(eingabe: { titel: string }): Promise<Action
  * Speichert Titel, Rahmentexte, Fragen und Frist — in jedem Zustand. Hat die Umfrage schon Antworten, darf
  * sich die Struktur (`strukturSignatur`: IDs, Arten, Optionen, Grenzen) nicht mehr ändern, nur Texte und
  * Reihenfolge. Prüfung und Schreiben laufen in EINER Transaktion, damit keine Antwort dazwischenrutscht.
+ * Solange sie offen ist, muss der neue Stand `bereitZumOeffnen` bestehen: Teilnehmende sähen sonst eine
+ * leere Frage oder Option. Im Entwurf ist ein leerer Text ein normaler Zwischenstand des Autospeicherns.
  */
 export async function umfrageSpeichern(
   id: string,
@@ -109,6 +112,10 @@ export async function umfrageSpeichern(
     if (!r.success) return fehler(ersteMeldung(r.error.issues));
     const e = r.data;
     const fragen = e.fragen as Frage[];
+    if (u.status === "offen") {
+      const problem = bereitZumOeffnen(fragen)[0];
+      if (problem) return fehler(problem.text);
+    }
     const ausgang = db.transaction((tx): "ok" | "nur-texte" | "weg" => {
       const zeile = tx.select({ fragen: umfragen.fragen }).from(umfragen).where(eq(umfragen.id, u.id)).get();
       if (!zeile) return "weg";
@@ -130,7 +137,7 @@ export async function umfrageSpeichern(
   });
 }
 
-/** Öffnet einen Entwurf oder eine geschlossene Umfrage wieder. Braucht mindestens eine beschriftete Frage. */
+/** Öffnet einen Entwurf oder eine geschlossene Umfrage wieder. Die Fragen müssen `bereitZumOeffnen` bestehen. */
 export async function umfrageOeffnen(id: string): Promise<ActionErgebnis<null>> {
   const akteur = await requireAbstimmenAktion();
   return withAuditContext({ actor: auditActor(akteur) }, async (): Promise<ActionErgebnis<null>> => {
@@ -138,9 +145,8 @@ export async function umfrageOeffnen(id: string): Promise<ActionErgebnis<null>> 
     const u = verwaltbar(db, akteur, id);
     if (!u) return fehler(NICHT_GEFUNDEN);
     if (u.status === "offen") return fehler("Die Umfrage ist schon offen.");
-    const antwortbar = u.fragen.filter((f) => f.art !== "abschnitt");
-    if (antwortbar.length === 0) return fehler("Die Umfrage braucht mindestens eine Frage.");
-    if (u.fragen.some((f) => f.titel.trim() === "")) return fehler("Jede Frage braucht einen Text.");
+    const problem = bereitZumOeffnen(u.fragen)[0];
+    if (problem) return fehler(problem.text);
     if (u.frist !== null && u.frist <= Date.now()) return fehler("Die Frist liegt in der Vergangenheit.");
     db.update(umfragen).set({ status: "offen" })
       .where(and(eq(umfragen.id, u.id), inArray(umfragen.status, ["entwurf", "geschlossen"]))).run();

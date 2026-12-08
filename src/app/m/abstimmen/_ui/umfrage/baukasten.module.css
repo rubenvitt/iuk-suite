@@ -1,0 +1,132 @@
+/* Der Umfrage-Baukasten (Verwaltung). Nur Suite-Variablen (`--iuk-*`) und Literale, nie `--ant-*` (Falle 2).
+   Rot nur als Fehlertext (Falle 3).
+
+   ZWEI SPALTEN NACH PLATZ, NICHT NACH VIEWPORT: die Vorschau steht daneben, sobald die Werkbank selbst breit
+   genug ist (Container-Abfrage, wie `kommplan.css`). 768px bleibt der einzige Viewport-Breakpoint der Suite;
+   mit dem Menü links wäre ein Tablet-Viewport für zwei Spalten zu schmal. Darunter schaltet ein Umschalter
+   zwischen Bearbeiten und Vorschau — beide sind gerendert, CSS blendet eine aus. */
+
+.werkbank { container-type: inline-size; }
+
+.spalten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.spalten[data-ansicht="bearbeiten"] > .vorschauSpalte { display: none; }
+.spalten[data-ansicht="vorschau"] > .bearbeitenSpalte { display: none; }
+.umschalter { margin-block-end: 16px; }
+
+@container (min-width: 1000px) {
+  .spalten { grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); }
+  .spalten[data-ansicht] > .bearbeitenSpalte,
+  .spalten[data-ansicht] > .vorschauSpalte { display: block; }
+  .umschalter { display: none; }
+  .vorschauSpalte { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow: auto; }
+}
+
+.bearbeitenSpalte { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* ---- Hinweise oben: Speicherstand, Sperre, Probleme ---- */
+
+.statuszeile { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.speicherstatus { font-variant-numeric: tabular-nums; min-width: 9em; display: inline-block; }
+.speicherstatus[data-status="fehler"] { color: #8c0d16; }
+:root[data-theme="dark"] .speicherstatus[data-status="fehler"] { color: #e8837c; }
+
+.probleme {
+  margin: 0; padding: 12px 16px; border: 1px dashed var(--iuk-linie); border-radius: 10px;
+  display: grid; gap: 6px;
+}
+.problemeTitel { margin: 0; font-weight: 600; font-size: 14px; }
+.problemListe { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.problem {
+  all: unset; cursor: pointer; font-size: 14px; line-height: 1.5; color: var(--iuk-gedaempft);
+  text-decoration: underline; text-decoration-color: var(--iuk-linie); text-underline-offset: 3px;
+}
+.problem:hover { color: inherit; }
+.problem:focus-visible { outline: 2px solid var(--iuk-fokus); outline-offset: 2px; border-radius: 2px; }
+
+/* ---- Karten ---- */
+
+.karte {
+  border: 1px solid var(--iuk-linie); border-radius: 12px; padding: 16px; background: var(--iuk-karte);
+  display: flex; flex-direction: column; gap: 12px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.karte:focus-within { border-color: var(--iuk-gedaempft); box-shadow: 0 1px 0 rgb(24 24 27 / 0.04), 0 12px 28px -18px rgb(24 24 27 / 0.28); }
+.karte[data-art="abschnitt"] { border-style: dashed; }
+.karte[data-problem="ja"] { border-color: #8c0d16; }
+:root[data-theme="dark"] .karte[data-problem="ja"] { border-color: #e8837c; }
+
+.kartenKopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.kartenMarke { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--iuk-gedaempft); }
+.kartenNummer { font-weight: 600; color: var(--iuk-tinte); font-variant-numeric: tabular-nums; }
+.werkzeuge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+
+.feld { display: flex; flex-direction: column; gap: 6px; }
+.feldTitel { font-weight: 600; font-size: 14px; }
+.neben { font-size: 12px; line-height: 1.5; color: var(--iuk-gedaempft); margin: 0; }
+.fehler { font-size: 12px; line-height: 1.5; color: #8c0d16; margin: 0; }
+:root[data-theme="dark"] .fehler { color: #e8837c; }
+
+.zweiSpalten { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+
+/* Optionen: Zeichen der Art, Textfeld, Entfernen. */
+.optionen { display: grid; gap: 8px; }
+.option { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.optionZeichen {
+  inline-size: 16px; block-size: 16px; border: 1.5px solid var(--iuk-gedaempft); border-radius: 50%;
+  justify-self: center;
+}
+.optionZeichen[data-art="mehrfach"] { border-radius: 4px; }
+.optionZeichen[data-art="liste"] {
+  border: 0; border-radius: 0; inline-size: auto; block-size: auto; font-size: 12px; color: var(--iuk-gedaempft);
+  font-variant-numeric: tabular-nums;
+}
+
+.kartenFuss {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding-block-start: 12px; border-block-start: 1px solid var(--iuk-linie);
+}
+.schalter { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+
+.hinzufuegen { display: flex; justify-content: center; padding: 8px; border: 1px dashed var(--iuk-linie); border-radius: 12px; }
+
+/* ---- Artwahl: Kacheln ---- */
+
+.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.kachel {
+  all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 24px minmax(0, 1fr);
+  gap: 4px 12px; align-items: start; padding: 12px; min-block-size: 44px;
+  border: 1px solid var(--iuk-linie); border-radius: 10px;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+.kachel:hover { border-color: var(--iuk-gedaempft); background: var(--iuk-flaeche-aktiv); }
+.kachel:active { transform: scale(0.985); }
+.kachel:focus-visible { outline: 2px solid var(--iuk-fokus); outline-offset: 2px; }
+.kachel[aria-current="true"] { border-color: var(--iuk-tinte); background: var(--iuk-flaeche-aktiv); }
+.kachelZeichen { grid-row: span 2; color: var(--iuk-tinte); }
+.kachelTitel { font-weight: 600; font-size: 14px; line-height: 1.4; }
+.kachelSatz { font-size: 12px; line-height: 1.5; color: var(--iuk-gedaempft); }
+
+/* ---- Vorschau: die öffentliche Optik, im Rahmen gezähmt ---- */
+
+.vorschauKopf { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-block-end: 8px; }
+.vorschauTitel { margin: 0; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.vorschau { border: 1px solid var(--iuk-linie); border-radius: 14px; overflow: hidden; }
+.vorschau :global(.ab-seite) { min-height: 0; }
+.vorschau :global(.ab-blatt) {
+  min-height: 0; margin: 0; max-width: none; border: 0; border-radius: 0; box-shadow: none; padding-inline: 20px;
+}
+.vorschauTitelText { margin-block-start: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .karte, .kachel { transition: none; }
+  .kachel:active { transform: none; }
+}
+
+/* ---- Teilen ---- */
+
+.teilen { display: grid; gap: 16px; }
+.linkZeile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.qr { display: grid; justify-items: center; gap: 8px; padding: 16px; border: 1px solid var(--iuk-linie); border-radius: 12px; background: #ffffff; }
+.qr img { inline-size: min(240px, 100%); block-size: auto; image-rendering: pixelated; }
+
+.gefahr { display: flex; justify-content: flex-start; padding-block-start: 8px; }

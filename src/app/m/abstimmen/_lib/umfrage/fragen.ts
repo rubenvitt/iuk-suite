@@ -108,6 +108,8 @@ function hash(s: string, start: number): number {
  * Struktur-Signatur der Fragen: `id`, `art`, Options-IDs, `skala.bis`, `min`,
  * `max`, `sonstiges` — nicht die Texte. Unabhängig von der Reihenfolge (Fragen nach `id`, Options-IDs alphabetisch). Gleich bei reiner Textänderung,
  * anders bei jeder Änderung, die vorhandene Antworten entwerten würde.
+ * `pflicht` gehört BEWUSST NICHT dazu: eine Pflichtfrage nachträglich freiwillig zu machen (oder umgekehrt)
+ * entwertet keine vorhandene Antwort — eine fehlende Antwort zählt in der Auswertung schlicht nicht mit.
  * Zwei FNV-Läufe mit verschiedenem Startwert → 16 Hexzeichen.
  */
 export function strukturSignatur(fragen: Frage[]): string {
