@@ -3,8 +3,8 @@ import s from "./stimmzettel.module.css";
 
 /*
  * Bausteine der Stimmabgabe, die Server- und Client-Seite teilen. KEIN `"use client"` und keine
- * Serverabhängigkeit: der `Stimmzettel` (Client) zieht `GezaehltZeichen` mit, die Seiten (Server) `Rahmen` und
- * `Zustand`. Reines Markup, Inline-SVG statt Zeichenpaket (Falle 7, Routenbudget).
+ * Serverabhängigkeit: `Stimmzettel` und `Wahlkabine` (Client) ziehen `GezaehltZeichen` und `Zustand` mit, die
+ * Seiten (Server) und die öffentliche Umfrage `Rahmen`. Reines Markup, Inline-SVG statt Zeichenpaket (Falle 7, Routenbudget).
  */
 
 /** Fahne, Blatt, Kopf. Die Fahne ist eine der zwei Stellen mit Suite-Rot (die andere: das Wortzeichen). */
@@ -26,7 +26,11 @@ export function Rahmen({ kicker, titel, children }: { kicker: string; titel: str
   );
 }
 
-/** Ein Zustand ohne Stimmzettel (Code unbekannt, benutzt, Wahl beendet …): Überschrift, Satz, höchstens ein Weg. */
+/**
+ * Ein Zustand ohne Stimmzettel (Code unbekannt, benutzt, Wahl beendet …): Überschrift, Satz, höchstens ein Weg.
+ * Der Weg ist ein Knopf, kein Link: der Code liegt nur im Speicher der Seite (`Wahlkabine`), ein Link müsste ihn in
+ * die Adresse schreiben. Nur aus einer Client-Insel zu rendern, sobald `weg` gesetzt ist (Falle 9).
+ */
 export function Zustand({
   titel,
   text,
@@ -34,16 +38,16 @@ export function Zustand({
 }: {
   titel: string;
   text?: string;
-  weg?: { href: string; text: string };
+  weg?: { text: string; onClick: () => void };
 }) {
   return (
     <Rahmen kicker="Geheime Wahl" titel={titel}>
       <div className={s.ende}>
         {text && <p className={s.endeText}>{text}</p>}
         {weg && (
-          <a className={`${s.zweitknopf} ${s.endeLink}`} href={weg.href}>
+          <button type="button" className={`${s.zweitknopf} ${s.endeLink}`} onClick={weg.onClick}>
             {weg.text}
-          </a>
+          </button>
         )}
       </div>
     </Rahmen>

@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { stimmeAbgeben } from "../../_actions/wahl";
-import type { Kandidat } from "../../_lib/wahl/abfragen";
-import type { WahlArt } from "../../_lib/wahl/art";
-import { pruefeStimmzettel, type Stimmzettel as Zettel, type Votum } from "../../_lib/wahl/stimmzettel";
-import { verschluesseleStimmzettel } from "../../_lib/wahl/urne/krypto";
-import { GezaehltZeichen } from "../Rahmen";
-import { BENUTZT, ENDZUSTAENDE, istEndzustand } from "../zustaende";
-import s from "../stimmzettel.module.css";
+import { stimmeAbgeben } from "../_actions/wahl";
+import type { Kandidat } from "../_lib/wahl/abfragen";
+import type { WahlArt } from "../_lib/wahl/art";
+import { pruefeStimmzettel, type Stimmzettel as Zettel, type Votum } from "../_lib/wahl/stimmzettel";
+import { verschluesseleStimmzettel } from "../_lib/wahl/urne/krypto";
+import { GezaehltZeichen } from "./Rahmen";
+import { BENUTZT, ENDZUSTAENDE, istEndzustand } from "./zustaende";
+import s from "./stimmzettel.module.css";
 
 /**
  * DIE ZUSAGE ÜBER DEM KNOPF — eine Aussage über SERVER-Verhalten, kein Werbesatz. Wahr ist sie, weil die
@@ -134,13 +134,6 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
     setPhase("bestaetigen");
   }
 
-  function ohneZurueck() {
-    // Kein Zurück: der Verlaufseintrag mit dem Code im Pfad wird ersetzt (Zurück führt dorthin, woher
-    // man kam, nie auf den Stimmzettel). Relativ zum eigenen Pfad, damit es auch unter `/m/abstimmen` gilt.
-    const ziel = window.location.pathname.replace(/\/[^/]+\/?$/, "") || "/";
-    window.history.replaceState(null, "", ziel);
-  }
-
   async function abschicken() {
     if (phase !== "bestaetigen" || sendet.current) return;
     const z = zettel();
@@ -171,12 +164,10 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
         return;
       }
       if (ergebnis.ok) {
-        ohneZurueck();
         setPhase("fertig");
         return;
       }
       if (ergebnis.fehler === BENUTZT && ohneAntwort.current) {
-        ohneZurueck();
         setMeldung(null);
         setPhase("wohlFertig");
         return;

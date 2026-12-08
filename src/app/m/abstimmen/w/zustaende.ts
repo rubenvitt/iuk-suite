@@ -1,7 +1,7 @@
 /**
  * Die Endzustände der Stimmabgabe: Wortlaut wie in `_actions/wahl.ts` (`stimmeAbgeben`) — dieselbe Meldung,
- * ob die Seite sie beim Laden erkennt oder die Action sie beim Abschicken meldet. `Stimmzettel.test.tsx`
- * prüft, dass jede Überschrift wörtlich in der Action steht. Kein `"use client"` (Falle 6): Seite und
+ * ob `stimmzettelOeffnen` sie beim Öffnen erkennt oder `stimmeAbgeben` beim Abschicken. `Wahlkabine.test.tsx`
+ * prüft, dass jede Überschrift wörtlich in der Action steht. Kein `"use client"` (Falle 6): Wahlkabine und
  * Stimmzettel lesen dieselbe Tabelle.
  *
  * Was hier steht, ist ENDGÜLTIG: der Stimmzettel verschwindet, nichts lädt zum Wiederholen ein. Jede andere

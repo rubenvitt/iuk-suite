@@ -33,7 +33,7 @@ describe("CodeListe", () => {
     await mount(<App><CodeListe wahlId="w1" basis="https://abstimmen.example" codes={CODES} offen /></App>);
     await clickElement(query("[data-rolle='code-kopieren'][data-nummer='1']"));
     await act(async () => {});
-    expect(schreiben).toHaveBeenCalledWith("https://abstimmen.example/w/K7QM-3XRP-9TDF");
+    expect(schreiben).toHaveBeenCalledWith("https://abstimmen.example/w#K7QM-3XRP-9TDF");
   });
 
   it("Kopieren und „Ungültig machen“ nur bei freien Codes", async () => {

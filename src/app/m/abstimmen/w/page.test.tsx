@@ -1,49 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import WahlcodeSeite from "./page";
 
-/** `/w`: Code von Hand. Nur die Form wird geprüft, die Datenbank sieht erst der Stimmzettel. */
-async function aufruf(code?: string | string[]): Promise<{ html?: string; ziel?: string }> {
-  try {
-    const el = (await WahlcodeSeite({ searchParams: Promise.resolve(code === undefined ? {} : { code }) })) as ReactElement;
-    return { html: renderToStaticMarkup(el) };
-  } catch (e) {
-    const digest = (e as { digest?: string }).digest ?? "";
-    if (digest.startsWith("NEXT_REDIRECT")) return { ziel: digest.split(";")[2] };
-    throw e;
-  }
-}
+vi.mock("../_actions/wahl", () => ({ stimmzettelOeffnen: vi.fn(), stimmeAbgeben: vi.fn() }));
 
-describe("Wahlcode eingeben", () => {
-  it("leeres Formular, ohne Meldung", async () => {
-    const { html } = await aufruf();
-    expect(html).toContain("Wahlcode eingeben");
-    expect(html).toContain('name="code"');
-    expect(html).toContain('method="get"');
-    expect(html).not.toContain('role="alert"');
+const { default: WahlSeite, metadata } = await import("./page");
+const { Wahlkabine } = await import("./Wahlkabine");
+
+/**
+ * `/w`: die eine Adresse der Stimmabgabe. Der Server sieht hier keinen Code — nicht im Pfad, nicht in der Query,
+ * und das Fragment schickt der Browser nie. Alles Weitere entscheidet die `Wahlkabine` im Browser.
+ */
+describe("Stimmabgabe-Seite", () => {
+  it("rendert die Wahlkabine und liest weder Query noch Parameter", () => {
+    expect((WahlSeite() as ReactElement).type).toBe(Wahlkabine);
+    const quelle = readFileSync(join(process.cwd(), "src/app/m/abstimmen/w/page.tsx"), "utf8");
+    expect(quelle).not.toMatch(/searchParams|params|redirect\(/);
   });
 
-  it("abgetippt mit Kleinbuchstaben, Leerzeichen und Verwechslern → Stimmzettel in der einen Schreibweise", async () => {
-    expect(await aufruf(" k7qm 3xrp 9tdf ")).toEqual({ ziel: "/w/K7QM-3XRP-9TDF" });
-    expect(await aufruf("k7qm-3xrp-9tdo")).toEqual({ ziel: "/w/K7QM-3XRP-9TD0" });
-    expect(await aufruf("K7QM\t3XRP\n9TDF")).toEqual({ ziel: "/w/K7QM-3XRP-9TDF" });
-  });
-
-  it("formloser Code bleibt mit Meldung am Feld stehen", async () => {
-    const { html } = await aufruf("123");
-    expect(html).toContain("Diesen Code kennen wir nicht.");
-    expect(html).toContain('aria-invalid="true"');
-    expect(html).toContain('value="123"');
-  });
-
-  it("leer abgeschickt: sagt, was fehlt", async () => {
-    const { html } = await aufruf("  ");
-    expect(html).toContain("Bitte gib deinen Wahlcode ein.");
-  });
-
-  it("mehrfacher Parameter gilt nicht als Eingabe", async () => {
-    const { html } = await aufruf(["A", "B"]);
-    expect(html).not.toContain('role="alert"');
+  it("sendet keinen Referrer und will nicht in Suchmaschinen", () => {
+    expect(metadata.referrer).toBe("no-referrer");
+    expect(metadata.robots).toEqual({ index: false, follow: false });
   });
 });

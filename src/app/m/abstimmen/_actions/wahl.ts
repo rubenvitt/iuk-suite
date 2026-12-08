@@ -9,7 +9,9 @@ import { randomId } from "@/core/zufallsId";
 import { getDb, type AbstimmenDb } from "../_db/client";
 import { wahlCodes, wahlen, wahlErgebnis, wahlKandidaten, wahlStimmzettel, wahlUrne } from "../_db/schema";
 import type { ActionErgebnis } from "../_lib/ergebnis";
-import { codeHash, ladeWahl, leseWahlcode, urneFuerAuszaehlung, wahlRahmen, type WahlDaten } from "../_lib/wahl/abfragen";
+import {
+  codeHash, ladeWahl, leseWahlcode, urneFuerAuszaehlung, wahlFuerCode, wahlRahmen, type StimmzettelDaten, type WahlDaten,
+} from "../_lib/wahl/abfragen";
 import { zaehle } from "../_lib/wahl/auszaehlung";
 import { MAX_CODES_GESAMT, MAX_CODES_JE_SCHRITT } from "../_lib/wahl/grenzen";
 import {
@@ -37,6 +39,7 @@ const fehlversuche = new RateLimiter({ windowMs: 600_000, max: 10 });
 const NICHT_GEFUNDEN = "Diese Wahl gibt es nicht.";
 const UNBEKANNT = "Diesen Code kennen wir nicht.";
 const BENUTZT = "Dieser Code wurde schon benutzt.";
+const UNGUELTIG = "Dieser Code ist nicht mehr gültig.";
 const NICHT_BEGONNEN = "Die Wahl hat noch nicht begonnen.";
 const BEENDET = "Die Wahl ist beendet.";
 const SCHLUESSEL_PASST_NICHT = "Dieser Schlüssel passt nicht zu dieser Wahl.";
@@ -321,6 +324,38 @@ export async function ergebnisOeffentlichSetzen(id: string, an: boolean): Promis
 // ---- Abgabe (öffentlich) ----
 
 /**
+ * Den Stimmzettel hinter einem Code öffnen. Der Code kommt aus dem Fragment des Links oder vom Eintippen und
+ * erreicht den Server NUR hier im Rumpf (`w/fragment.ts`) — nie in Pfad oder Query, also in keinem
+ * Zugriffsprotokoll. Liest nur; Reihenfolge wie in `stimmeAbgeben`: Zustand der Wahl vor dem Zustand des Codes.
+ * Ein unbekannter oder formloser Code verrät keine Wahl. Keine Ratenbegrenzung, wie vorher die Seite unter
+ * `/w/<code>`: die 60 Bit des Codes tragen das Raten nicht, und eine Sperre je IP träfe eine ganze Versammlung
+ * hinter einem WLAN.
+ */
+export async function stimmzettelOeffnen(code: string): Promise<ActionErgebnis<StimmzettelDaten>> {
+  const kanonisch = typeof code === "string" ? leseWahlcode(code) : null;
+  if (!kanonisch) return fehler(UNBEKANNT);
+  const wahl = await wahlFuerCode(getDb(), kanonisch);
+  if (!wahl) return fehler(UNBEKANNT);
+  if (wahl.status === "entwurf" || !wahl.oeffentlicherSchluessel) return fehler(NICHT_BEGONNEN);
+  if (wahl.status !== "offen") return fehler(BEENDET);
+  if (wahl.codeStatus === "ungueltig") return fehler(UNGUELTIG);
+  if (wahl.codeStatus === "benutzt") return fehler(BENUTZT);
+  return {
+    ok: true,
+    daten: {
+      code: kanonisch,
+      wahlId: wahl.wahlId,
+      titel: wahl.titel,
+      beschreibung: wahl.beschreibung,
+      art: wahl.art,
+      plaetze: wahl.plaetze,
+      kandidaten: wahl.kandidaten,
+      oeffentlicherSchluessel: wahl.oeffentlicherSchluessel,
+    },
+  };
+}
+
+/**
  * Eine Stimme abgeben. Reihenfolge: Form der Chiffre, Sperre wegen Fehlversuchen, Code; dann in EINER
  * Transaktion Code bedingt verbrauchen (`verbraucht = 0` in der Bedingung, `changes` = 1) und den Zettel in
  * die Urne legen. Zwei gleichzeitige Abgaben mit demselben Code: genau eine gewinnt.
@@ -359,7 +394,7 @@ export async function stimmeAbgeben(code: string, chiffre: string): Promise<Acti
     switch (ausgang) {
       case "ok": return { ok: true, daten: null };
       case "unbekannt": fehlversuche.check(ip); return fehler(UNBEKANNT);
-      case "ungueltig": fehlversuche.check(ip); return fehler("Dieser Code ist nicht mehr gültig.");
+      case "ungueltig": fehlversuche.check(ip); return fehler(UNGUELTIG);
       case "benutzt": return fehler(BENUTZT);
       case "nicht-begonnen": return fehler(NICHT_BEGONNEN);
       case "beendet": return fehler(BEENDET);

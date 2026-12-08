@@ -19,8 +19,8 @@ vi.mock("@/core/auth", () => ({ auth: h.auth }));
 vi.mock("../_db/client", () => ({ getDb: () => h.db }));
 
 import {
-  auszaehlen, codesNachlegen, codeUngueltig, ergebnisOeffentlichSetzen, stimmeAbgeben, urneLaden, wahlAnlegen, wahlBearbeiten, wahlOeffnen,
-  wahlSchliessen,
+  auszaehlen, codesNachlegen, codeUngueltig, ergebnisOeffentlichSetzen, stimmeAbgeben, stimmzettelOeffnen, urneLaden, wahlAnlegen,
+  wahlBearbeiten, wahlOeffnen, wahlSchliessen,
 } from "./wahl";
 import { offeneTestWahl, zaehleTestWahl } from "../_lib/wahl/testWahl";
 
@@ -342,5 +342,61 @@ describe("ergebnisOeffentlichSetzen", () => {
     expect(ladeWahl(h.db, w.id)!.ergebnisOeffentlich).toBe(false);
     h.auth.mockResolvedValue(LEITUNG);
     expect(await ergebnisOeffentlichSetzen("gibt-es-nicht", true)).toEqual({ ok: false, fehler: "Diese Wahl gibt es nicht." });
+  });
+});
+
+describe("stimmzettelOeffnen: der Code kommt nur im Rumpf, die Action sagt, ob es einen Stimmzettel gibt", () => {
+  it("offene Wahl, freier Code: Titel, Namen in Anzeige-Reihenfolge, Schlüssel und der Code in der einen Schreibweise", async () => {
+    const { id, schluessel, codes, wahl } = await offeneWahl();
+    const getippt = ` ${codes[0].toLowerCase().replace(/-/g, " ")} `;
+    expect(daten(await stimmzettelOeffnen(getippt))).toEqual({
+      code: codes[0],
+      wahlId: id,
+      titel: "Wahl der Jugendsprecher:in",
+      beschreibung: "",
+      art: wahl.art,
+      plaetze: 2,
+      kandidaten: wahl.kandidaten,
+      oeffentlicherSchluessel: schluessel.oeffentlich,
+    });
+  });
+
+  it("unbekannter oder formloser Code: dieselbe ruhige Meldung, keine Wahl verraten", async () => {
+    await offeneWahl();
+    for (const code of ["AAAA-AAAA-AAAA", "Unsinn", "%E0%A4%A", "", 42 as unknown as string]) {
+      expect(await stimmzettelOeffnen(code), String(code)).toEqual({ ok: false, fehler: "Diesen Code kennen wir nicht." });
+    }
+  });
+
+  it("benutzt, ungültig, noch nicht offen, beendet — je mit dem Satz der Abgabe", async () => {
+    const { id, schluessel, codes } = await offeneWahl();
+    daten(await stimmeAbgeben(codes[0], await chiffre({ art: "auswahl", enthaltung: true }, schluessel.oeffentlich, id)));
+    daten(await codeUngueltig(id, 2));
+    expect(await stimmzettelOeffnen(codes[0])).toEqual({ ok: false, fehler: "Dieser Code wurde schon benutzt." });
+    expect(await stimmzettelOeffnen(codes[1])).toEqual({ ok: false, fehler: "Dieser Code ist nicht mehr gültig." });
+
+    roh().prepare("UPDATE wahlen SET status = 'entwurf' WHERE id = ?").run(id);
+    expect(await stimmzettelOeffnen(codes[2])).toEqual({ ok: false, fehler: "Die Wahl hat noch nicht begonnen." });
+
+    roh().prepare("UPDATE wahlen SET status = 'offen' WHERE id = ?").run(id);
+    daten(await wahlSchliessen(id));
+    expect(await stimmzettelOeffnen(codes[2])).toEqual({ ok: false, fehler: "Die Wahl ist beendet." });
+  });
+
+  it("abgelaufene Frist zählt als beendet, auch wenn die Datenbank noch „offen“ trägt", async () => {
+    const { id, codes } = await offeneWahl();
+    roh().prepare("UPDATE wahlen SET frist = ? WHERE id = ?").run(Date.now() - 1000, id);
+    expect(await stimmzettelOeffnen(codes[0])).toEqual({ ok: false, fehler: "Die Wahl ist beendet." });
+    expect(status(id)).toBe("offen");
+  });
+
+  it("liest nur: kein verbrauchter Code, keine Urnenzeile, keine Audit-Zeile", async () => {
+    const { id, codes } = await offeneWahl();
+    const bis = (roh().prepare("SELECT max(rowid) AS r FROM audit_outbox").get() as { r: number }).r;
+    daten(await stimmzettelOeffnen(codes[0]));
+    daten(await stimmzettelOeffnen(codes[0]));
+    expect(urneZeilen(id)).toBe(0);
+    expect((await lesbareCodes(h.db, id))[0]).toMatchObject({ verbraucht: false });
+    expect(roh().prepare("SELECT count(*) AS n FROM audit_outbox WHERE rowid > ?").get(bis)).toEqual({ n: 0 });
   });
 });
