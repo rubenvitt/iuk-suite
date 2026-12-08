@@ -10,7 +10,7 @@ import s from "../beamer.module.css";
 /** Umfang des Rings (r = 44 im viewBox 100). */
 const RING_UMFANG = 2 * Math.PI * 44;
 
-const ADRESSE_WEG = "Diese Beamer-Adresse gilt nicht mehr. Hol die neue aus der Verwaltung.";
+const ADRESSE_WEG = "Diese Beamer-Adresse gilt nicht mehr.";
 
 export type BeamerWahl = { titel: string; art: WahlArt; plaetze: number; kandidaten: ErgebnisKandidat[] };
 
@@ -34,7 +34,7 @@ function Ring({ abgegeben, ausgegeben }: { abgegeben: number; ausgegeben: number
           strokeDashoffset={RING_UMFANG * (1 - anteil)}
         />
       </svg>
-      <p className={s.ringText}>
+      <p className={s.ringText} aria-live="polite" aria-atomic="true">
         <span className={s.ringZahl}>{abgegeben}</span>
         <span className={s.ringVon}>von {ausgegeben}</span>
       </p>
@@ -75,7 +75,9 @@ export function Beamer({ wahl, anfang, codeAdresse }: { wahl: BeamerWahl; anfang
         setStand((await r.json()) as BeamerStand);
         setGetrennt(false);
       } catch {
-        if (!aus) setGetrennt(true);
+        // Eine überholte Anfrage startet keine zweite Kette — die neuere plant selbst weiter.
+        if (aus || nr !== anfrage.current) return;
+        setGetrennt(true);
       }
       if (!aus) wecker = setTimeout(hole, BEAMER_TAKT_MS);
     }
@@ -123,7 +125,7 @@ export function Beamer({ wahl, anfang, codeAdresse }: { wahl: BeamerWahl; anfang
         ) : (
           <main className={s.mitte}>
             <Ring abgegeben={stand.abgegeben} ausgegeben={stand.ausgegeben} />
-            <p className={s.unterRing} aria-live="polite">
+            <p className={s.unterRing}>
               {stand.status === "offen"
                 ? `${stand.abgegeben === 1 ? "Stimme" : "Stimmen"} abgegeben`
                 : "Die Wahl ist geschlossen. Das Ergebnis kommt nach der Auszählung."}

@@ -5,6 +5,9 @@ import type { Ergebnis } from "./auszaehlung";
 import {
   ergebnisAnzeige, GLEICHSTAND_TITEL, zahlenZeile, type ErgebnisWahl, type ErgebnisZeileAnzeige,
 } from "./ergebnisAnzeige";
+import { bildSchriften, bildText, SCHRIFT_NAME } from "./schrift";
+
+export { bildText };
 
 /**
  * DAS ERGEBNISBILD (Spec Teil 1, „Ergebnis“): ein PNG zum Teilen, gezeichnet von `next/og` — Vorbild
@@ -15,10 +18,8 @@ import {
  * Rot trägt nur die Fahne oben (Falle 3). Gewählte stehen in Tinte mit Plakette „Gewählt“, alle anderen
  * zurückgenommen grau — die Bedeutung trägt immer der Text, nie die Farbe allein.
  *
- * SCHRIFT: nur die mitgelieferte von `next/og` (Geist Regular), kein Abruf. Sie deckt Umlaute, ß und den
- * Gedankenstrich ab (`bild.test.tsx` lässt `fetch` scheitern und zeichnet trotzdem). Zeichen außerhalb ihres
- * Bestands (✓, Emoji) lädt `next/og` sonst nach — darum hier keine. Eine Schrift, ein Gewicht: Rang über
- * Größe und Farbe.
+ * SCHRIFT: Inter aus dem Modul (`schrift.ts`), Regular und SemiBold, kein Abruf aus dem Netz. Namen laufen durch
+ * `bildText`: NFC, Zeichen außerhalb der Schrift (Emoji) werden zum Grundbuchstaben oder zu „?“, nie leer.
  *
  * SATORI: jedes `div` mit mehr als einem Kind braucht `display: flex`; Text darum als EIN Template-String.
  */
@@ -29,27 +30,6 @@ export const BILD_MASSE: Record<Bildformat, { width: number; height: number }> =
   hoch: { width: 1080, height: 1350 },
   quer: { width: 1200, height: 630 },
 };
-
-/**
- * Nur Zeichen, die die mitgelieferte Schrift sicher hat: Latein mit Latin-1 und Latin Extended-A, dazu
- * Gedankenstriche, Anführungszeichen, Aufzählungspunkt, Auslassung und Euro. Alles andere (Emoji, ✓, fremde Schriften)
- * fällt weg — sonst lädt `next/og` eine Schrift aus dem Netz nach, und ein Emoji ohne Netz bricht das ganze
- * Bild (gemessen: HTTP 500 statt PNG). `bild.test.tsx` zeichnet den ganzen Bestand ohne Abruf.
- */
-const ERLAUBT = /[\u0020-\u007e\u00a0-\u017f\u2013\u2014\u2018-\u201a\u201c-\u201e\u2022\u2026\u20ac]/u;
-/** Im Bereich oben, aber nicht in der Schrift (gemessen mit `BILD_ZEICHEN_PROBE`). */
-const FEHLT = /[\u00ad\u0114\u0115\u012c\u012d\u0138\u013f\u0140\u0149\u014e\u014f\u017f]/u;
-const sicher = (z: string) => ERLAUBT.test(z) && !FEHLT.test(z);
-
-/** Jedes Zeichen, das `bildText` stehen lässt — `bild.test.tsx` zeichnet sie alle ohne Abruf. */
-export const BILD_ZEICHEN_PROBE = [
-  ...Array.from({ length: 0x180 - 0x20 }, (_, i) => String.fromCharCode(0x20 + i)),
-  ...Array.from({ length: 0x20ad - 0x2000 }, (_, i) => String.fromCharCode(0x2000 + i)),
-].filter(sicher).join("");
-
-export function bildText(text: string): string {
-  return Array.from(text).filter(sicher).join("").replace(/\s+/g, " ").trim();
-}
 
 /** `?format=` → Format; alles Unbekannte ist Hochformat. */
 export function bildformatAus(wert: string | null): Bildformat {
@@ -82,8 +62,11 @@ function Plakette({ text, gefuellt, groesse }: { text: string; gefuellt: boolean
       style={{
         display: "flex",
         padding: `${Math.round(groesse * 0.18)}px ${Math.round(groesse * 0.45)}px`,
+        flexShrink: 0,
+        whiteSpace: "nowrap",
         borderRadius: 999,
         fontSize: groesse * 0.62,
+        fontWeight: 600,
         letterSpacing: 1,
         background: gefuellt ? TINTE : "transparent",
         color: gefuellt ? "#ffffff" : BRAUN,
@@ -102,12 +85,15 @@ function Zeile({ z, art, hoehe }: { z: ErgebnisZeileAnzeige; art: ErgebnisWahl["
   return (
     <div style={{ display: "flex", flexDirection: "column", height: hoehe, justifyContent: "center", gap: Math.round(hoehe * 0.08) }}>
       <div style={{ display: "flex", alignItems: "center", gap: Math.round(name * 0.4) }}>
-        <div style={{ display: "flex", fontSize: name, color: z.gewaehlt ? TINTE : "#3a3f44", lineHeight: 1.1 }}>{z.name}</div>
-        {z.zusatz ? <div style={{ display: "flex", fontSize: name * 0.62, color: GRAU }}>{z.zusatz}</div> : null}
+        {/* Nur Name und Zusatz dürfen umbrechen; Plaketten und Zahlen bleiben ganz (ein langer Name quetschte sie). */}
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: Math.round(name * 0.4), flexShrink: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", fontSize: name, fontWeight: z.gewaehlt ? 600 : 400, color: z.gewaehlt ? TINTE : "#3a3f44", lineHeight: 1.1 }}>{z.name}</div>
+          {z.zusatz ? <div style={{ display: "flex", fontSize: name * 0.62, color: GRAU }}>{z.zusatz}</div> : null}
+        </div>
         {z.gewaehlt ? <Plakette text="Gewählt" gefuellt groesse={name} /> : null}
         {z.stichwahl ? <Plakette text="Stichwahl" gefuellt={false} groesse={name} /> : null}
         <div style={{ display: "flex", flex: 1 }} />
-        <div style={{ display: "flex", fontSize: name * 0.72, color: z.gewaehlt ? TINTE : GRAU }}>{z.zahlText}</div>
+        <div style={{ display: "flex", flexShrink: 0, whiteSpace: "nowrap", fontSize: name * 0.72, color: z.gewaehlt ? TINTE : GRAU }}>{z.zahlText}</div>
       </div>
       <div style={{ display: "flex", height: balken, borderRadius: balken, background: SPUR, overflow: "hidden" }}>
         <div style={{ display: "flex", width: `${z.anteil * 100}%`, background: fuell }} />
@@ -123,8 +109,8 @@ export async function zeichneErgebnisbild(wahl: BildWahl, ergebnis: Ergebnis, fo
   const a = ergebnisAnzeige(
     {
       ...wahl,
-      titel: bildText(wahl.titel) || "Wahl",
-      kandidaten: wahl.kandidaten.map((k) => ({ ...k, name: bildText(k.name) || "—", zusatz: k.zusatz ? bildText(k.zusatz) || null : null })),
+      titel: bildText(wahl.titel),
+      kandidaten: wahl.kandidaten.map((k) => ({ ...k, name: bildText(k.name), zusatz: k.zusatz?.trim() ? bildText(k.zusatz) : null })),
     },
     ergebnis,
   );
@@ -144,11 +130,11 @@ export async function zeichneErgebnisbild(wahl: BildWahl, ergebnis: Ergebnis, fo
 
   const bild = new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: PAPIER, color: TINTE }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: PAPIER, color: TINTE, fontFamily: SCHRIFT_NAME }}>
         <div style={{ display: "flex", height: 14, background: SIGNAL }} />
         <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: `${rand}px ${rand}px ${Math.round(rand * 0.7)}px` }}>
           <div style={{ display: "flex", fontSize: hoch ? 26 : 18, letterSpacing: 4, color: GRAU }}>ERGEBNIS DER WAHL</div>
-          <div style={{ display: "flex", fontSize: titel, lineHeight: 1.12, letterSpacing: -1, marginTop: hoch ? 18 : 10 }}>{a.titel}</div>
+          <div style={{ display: "flex", fontSize: titel, fontWeight: 600, lineHeight: 1.12, letterSpacing: -1, marginTop: hoch ? 18 : 10 }}>{a.titel}</div>
           {a.gleichstand ? (
             <div
               style={{
@@ -179,7 +165,7 @@ export async function zeichneErgebnisbild(wahl: BildWahl, ergebnis: Ergebnis, fo
         </div>
       </div>
     ),
-    { width, height },
+    { width, height, fonts: bildSchriften() },
   );
   return bild;
 }

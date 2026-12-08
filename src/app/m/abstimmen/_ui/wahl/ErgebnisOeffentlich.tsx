@@ -9,8 +9,8 @@ import { KopierZeile } from "./WahlAktionen";
 
 /**
  * Der Schalter „Öffentlicher Ergebnislink“ (Spec Teil 1, standardmäßig aus). An: unter `/ergebnis/<geheimnis>`
- * steht das Ergebnis mit Bild ohne Anmeldung. Die Adresse trägt das Beamer-Geheimnis
- * (`oeffentlichesErgebnis` in `abfragen.ts` begründet, warum das nichts zusätzlich verrät).
+ * steht das Ergebnis mit Bild ohne Anmeldung. Die Adresse trägt ein eigenes Zeichen (`ergebnisZeichen` in
+ * `abfragen.ts`), nicht das Beamer-Geheimnis; aus schaltet sie wirklich ab.
  */
 export function ErgebnisOeffentlich({ wahlId, an, adresse }: { wahlId: string; an: boolean; adresse: string }) {
   const { message } = App.useApp();

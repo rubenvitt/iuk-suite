@@ -2,7 +2,7 @@
  * Server-Geheimnisse des Moduls: per HKDF-SHA-256 aus `AUTH_SECRET` abgeleitet, je Zweck ein eigener
  * Schlüssel (Info `abstimmen/v1/<zweck>`), 32 Byte. Kein neues Env.
  */
-export type Zweck = "code-hash" | "code-lesbar" | "geheimlink";
+export type Zweck = "code-hash" | "code-lesbar" | "geheimlink" | "ergebnis";
 
 export async function serverSchluessel(zweck: Zweck): Promise<Uint8Array> {
   const basis = process.env.AUTH_SECRET?.trim();

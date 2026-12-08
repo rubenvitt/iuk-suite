@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { zaehle, type Ergebnis } from "./auszaehlung";
-import { BILD_ZEICHEN_PROBE, bildText, zeichneErgebnisbild, type BildWahl } from "./bild";
+import { bildText, zeichneErgebnisbild, type BildWahl } from "./bild";
 
 /** Breite und Höhe aus dem IHDR-Block eines PNG. */
 async function masse(r: Response): Promise<{ kopf: number[]; breite: number; hoehe: number }> {
@@ -51,15 +51,36 @@ describe("zeichneErgebnisbild", () => {
     expect(abruf).not.toHaveBeenCalled();
   }, 30_000);
 
-  it("der ganze erlaubte Zeichenbestand ohne Abruf; Emoji und Fremdzeichen fallen weg statt das Bild zu brechen", async () => {
+  it("echte Namen bleiben vollständig: Ș/ț, ễ, zerlegtes Zoë, Kyrillisch, Griechisch — ohne Abruf", async () => {
     const abruf = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("kein Netz im Test"));
-    expect(bildText("Wahl 🎉 der ✓ Sprecher 日本")).toBe("Wahl der Sprecher");
-    const probe = { ...WAHL, titel: `Wahl 🎉 ${BILD_ZEICHEN_PROBE.slice(0, 60)}`, kandidaten: [
-      { id: "a", name: BILD_ZEICHEN_PROBE.slice(60, 130), zusatz: BILD_ZEICHEN_PROBE.slice(130, 200) },
-      { id: "b", name: `${BILD_ZEICHEN_PROBE.slice(200)} 👍`, zusatz: "✓" },
-      { id: "c", name: "🎉", zusatz: null },
+    const zerlegt = "Zoe\u0308 Mu\u0308ller";
+    expect(zerlegt).not.toBe("Zoë Müller");
+    for (const [roh, soll] of [
+      ["Ștefan Mițu", "Ștefan Mițu"],
+      ["Nguyễn Văn An", "Nguyễn Văn An"],
+      [zerlegt, "Zoë Müller"],
+      ["Анна Петрова", "Анна Петрова"],
+      ["Γιώργος Παπαδόπουλος", "Γιώργος Παπαδόπουλος"],
+      ["Łukasz Żółć", "Łukasz Żółć"],
+    ]) expect(bildText(roh)).toBe(soll);
+    const namen = { ...WAHL, titel: "Wahl — Ștefan, Nguyễn, Анна", kandidaten: [
+      { id: "a", name: "Ștefan Mițu", zusatz: "Gruppe Süd" },
+      { id: "b", name: zerlegt, zusatz: null },
+      { id: "c", name: "Анна Петрова", zusatz: "Γ-Zug" },
     ] };
-    const r = await zeichneErgebnisbild(probe, ERGEBNIS, "hoch");
+    for (const format of ["hoch", "quer"] as const) {
+      expect((await masse(await zeichneErgebnisbild(namen, ERGEBNIS, format))).kopf).toEqual(PNG);
+    }
+    expect(abruf).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it("was die Schrift nicht hat: Grundbuchstabe oder sichtbarer Platzhalter, nie leer — und kein Abruf", async () => {
+    const abruf = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("kein Netz im Test"));
+    expect(bildText("🎉")).toBe("?");
+    expect(bildText("Wahl 🎉 2027")).toBe("Wahl ? 2027");
+    expect(bildText("   ")).toBe("?");
+    expect(bildText("ｗｉｄｅ")).toBe("wide");
+    const r = await zeichneErgebnisbild({ ...WAHL, titel: "🎉✓日本", kandidaten: [{ id: "a", name: "👍🏽", zusatz: "✓" }, ...kandidaten.slice(1)] }, ERGEBNIS, "hoch");
     expect((await masse(r)).kopf).toEqual(PNG);
     expect(abruf).not.toHaveBeenCalled();
   }, 30_000);

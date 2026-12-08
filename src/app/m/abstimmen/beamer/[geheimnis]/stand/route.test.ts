@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AbstimmenDb } from "../../../_db/client";
 import { testDb } from "../../../_lib/testDb";
+import { ergebnisZeichen } from "../../../_lib/wahl/abfragen";
 import { offeneTestWahl, zaehleTestWahl } from "../../../_lib/wahl/testWahl";
 
 const h = vi.hoisted(() => ({ db: null as unknown as AbstimmenDb }));
@@ -50,5 +51,12 @@ describe("GET /beamer/<geheimnis>/stand", () => {
     expect((await hole("x".repeat(24))).status).toBe(404);
     expect((await hole("kurz")).status).toBe(404);
     expect((await hole("")).status).toBe(404);
+  });
+
+  it("das Zeichen des Ergebnislinks öffnet den Beamer nicht", async () => {
+    const w = await offeneTestWahl(h.db);
+    zaehleTestWahl(h.db, w);
+    expect((await hole(await ergebnisZeichen(w.id))).status).toBe(404);
+    expect((await hole(w.id)).status).toBe(404);
   });
 });

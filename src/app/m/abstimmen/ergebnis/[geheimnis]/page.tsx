@@ -10,7 +10,7 @@ import { Rahmen } from "../../w/Rahmen";
 /*
  * DER ÖFFENTLICHE ERGEBNISLINK (`/ergebnis/<geheimnis>`, Spec Teil 1: „gleiche Optik, nur nach Schluss“).
  * Nur wenn die Wahl ausgezählt UND der Schalter in der Verwaltung an ist — sonst ein echtes 404, darum ohne
- * `loading.tsx` (Falle 23). Das Geheimnis ist das des Beamers (`oeffentlichesErgebnis` begründet es).
+ * `loading.tsx` (Falle 23). Das Zeichen im Pfad ist ein eigenes Geheimnis (`ergebnisZeichen`), nicht das des Beamers.
  */
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 
 export default async function OeffentlichesErgebnisSeite({ params }: { params: Promise<{ geheimnis: string }> }) {
   const { geheimnis } = await params;
-  const sicht = oeffentlichesErgebnis(getDb(), geheimnis);
+  const sicht = await oeffentlichesErgebnis(getDb(), geheimnis);
   if (!sicht) notFound();
   const anzeige = ergebnisAnzeige(sicht.wahl, sicht.ergebnis);
   return (

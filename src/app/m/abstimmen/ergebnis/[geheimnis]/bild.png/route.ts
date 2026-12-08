@@ -5,13 +5,13 @@ import { bildDateiname } from "../../../_lib/wahl/ergebnisAnzeige";
 
 /**
  * Das Ergebnisbild hinter dem öffentlichen Ergebnislink — nur, solange der Schalter an und die Wahl
- * ausgezählt ist (`oeffentlichesErgebnis`); sonst 404. Kurz zwischengespeichert, damit ein ausgeschalteter
- * Link bald auch kein Bild mehr liefert.
+ * ausgezählt ist (`oeffentlichesErgebnis`); sonst 404. `no-store`: schaltet die Verwaltung den Link aus, liefert
+ * auch kein Zwischenspeicher das Bild weiter.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ geheimnis: string }> }) {
   const { geheimnis } = await params;
   const db = getDb();
-  const sicht = oeffentlichesErgebnis(db, geheimnis);
+  const sicht = await oeffentlichesErgebnis(db, geheimnis);
   if (!sicht) return new Response("Not found", { status: 404 });
   const format = bildformatAus(new URL(req.url).searchParams.get("format"));
   const bild = await zeichneErgebnisbild(sicht.wahl, sicht.ergebnis, format);
@@ -19,7 +19,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ geheimni
     headers: {
       "content-type": "image/png",
       "content-disposition": `inline; filename="${bildDateiname(sicht.wahl.titel, format)}"`,
-      "cache-control": "public, max-age=60",
+      "cache-control": "no-store",
     },
   });
 }

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import {
-  beteiligungText, GLEICHSTAND_TEXT, GLEICHSTAND_TITEL, type ErgebnisAnzeige,
+  beteiligungText, GLEICHSTAND_TEXT, GLEICHSTAND_TITEL, WENIGE_STIMMEN, wenigeStimmen, type ErgebnisAnzeige,
 } from "../../_lib/wahl/ergebnisAnzeige";
 import s from "./ergebnis.module.css";
 
@@ -45,6 +45,8 @@ export function ErgebnisKarte({ anzeige, variante = "seite" }: { anzeige: Ergebn
           <p className={s.gleichstandText}>{GLEICHSTAND_TEXT}</p>
         </div>
       ) : null}
+
+      {wenigeStimmen(a.abgegeben) ? <p className={s.wenige} role="note">{WENIGE_STIMMEN}</p> : null}
 
       {a.zeilen.length === 0 ? (
         <p className={s.leer}>Zu dieser Wahl gibt es keine Personen.</p>

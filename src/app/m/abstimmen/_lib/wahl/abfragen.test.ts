@@ -2,9 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { AbstimmenDb } from "../../_db/client";
 import { testDb } from "../testDb";
 import {
-  beteiligung, ergebnisFuer, ladeWahl, leseWahlcode, lesbareCodes, urneFuerAuszaehlung, wahlenFuer, wahlFuerCode, wahlPerBeamer,
+  beteiligung, ergebnisFuer, ergebnisZeichen, ladeWahl, oeffentlichesErgebnis, leseWahlcode, lesbareCodes, urneFuerAuszaehlung, wahlenFuer, wahlFuerCode, wahlPerBeamer,
 } from "./abfragen";
 import { legeWahlAn, neueCodes, type WahlEingabe } from "./schreiben";
+import { offeneTestWahl, setzeErgebnisOeffentlich, zaehleTestWahl } from "./testWahl";
 
 type Roh = { $client: { prepare(sql: string): { get(...p: unknown[]): unknown; run(...p: unknown[]): unknown } } };
 
@@ -116,5 +117,32 @@ describe("beteiligung, Urne, Beamer, Ergebnis", () => {
     roh().prepare("UPDATE wahlen SET frist = 1 WHERE id = ?").run(id);
     expect(ladeWahl(db, id)!.status).toBe("geschlossen");
     expect(ladeWahl(db, id)!.gespeicherterStatus).toBe("offen");
+  });
+});
+
+describe("oeffentlichesErgebnis / ergebnisZeichen", () => {
+  it("eigenes Zeichen, nicht das Beamer-Geheimnis; nur ausgezählt und mit Schalter an", async () => {
+    const w = await offeneTestWahl(db, "sub-a", 4);
+    const zeichen = await ergebnisZeichen(w.id);
+    expect(zeichen.startsWith(`${w.id}-`)).toBe(true);
+    expect(zeichen).not.toContain(w.beamerGeheimnis);
+    expect(await ergebnisZeichen(w.id)).toBe(zeichen);
+
+    setzeErgebnisOeffentlich(db, w.id, true);
+    expect(await oeffentlichesErgebnis(db, zeichen)).toBeNull();
+    zaehleTestWahl(db, w);
+    expect(await oeffentlichesErgebnis(db, zeichen)).toMatchObject({ wahl: { ausgegeben: 4 }, ergebnis: { abgegeben: 3 } });
+    expect(await oeffentlichesErgebnis(db, w.beamerGeheimnis)).toBeNull();
+    expect(wahlPerBeamer(db, zeichen)).toBeNull();
+    setzeErgebnisOeffentlich(db, w.id, false);
+    expect(await oeffentlichesErgebnis(db, zeichen)).toBeNull();
+  });
+
+  it("ein Zeichen gilt nur für seine Wahl", async () => {
+    const a = await offeneTestWahl(db);
+    const b = await offeneTestWahl(db);
+    for (const w of [a, b]) { zaehleTestWahl(db, w); setzeErgebnisOeffentlich(db, w.id, true); }
+    const mac = (await ergebnisZeichen(a.id)).slice(37);
+    expect(await oeffentlichesErgebnis(db, `${b.id}-${mac}`)).toBeNull();
   });
 });

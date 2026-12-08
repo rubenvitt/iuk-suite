@@ -280,3 +280,13 @@
   line-height: 1.5;
   color: var(--eg-gedaempft);
 }
+
+/* Spec Teil 1: unter 3 Stimmen sind Einzelne erkennbar — Text mit Kante, keine Warnfarbe. */
+.wenige {
+  margin: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--eg-linie);
+  font-size: var(--eg-klein);
+  line-height: 1.5;
+  color: var(--eg-graphit);
+}

@@ -2,6 +2,7 @@
  * Lesende Abfragen der Wahl. Nur serverseitig (Codes über `node:crypto`, `codes.ts`). Objekt-Zugehörigkeit
  * prüfen die Aufrufer (`darfVerwalten`) — diese Funktionen nehmen die Kennung, wie sie kommt.
  */
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, asc, count, desc, eq } from "drizzle-orm";
 import type { AbstimmenDb } from "../../_db/client";
 import { wahlCodes, wahlen, wahlErgebnis, wahlKandidaten, wahlUrne } from "../../_db/schema";
@@ -215,19 +216,43 @@ export function ergebnisWahl(db: AbstimmenDb, w: Pick<WahlDaten, "id" | "titel" 
   return { titel: w.titel, art: w.art, plaetze: w.plaetze, kandidaten: w.kandidaten, ausgegeben: beteiligung(db, w.id).ausgegeben };
 }
 
+/** Länge des MAC im Ergebnislink (base64url, 192 Bit). */
+const ERGEBNIS_MAC_ZEICHEN = 32;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+async function ergebnisMac(wahlId: string): Promise<string> {
+  return createHmac("sha256", await serverSchluessel("ergebnis")).update(`wahl:${wahlId}`).digest("base64url").slice(0, ERGEBNIS_MAC_ZEICHEN);
+}
+
 /**
- * Der öffentliche Ergebnislink `/ergebnis/<geheimnis>`: nur wenn ausgezählt UND der Schalter an ist.
- *
- * KEIN NEUES GEHEIMNIS: der Link trägt das Beamer-Geheimnis. Wer ihn hat, kann `/beamer/<geheimnis>` bilden —
- * der Beamer zeigt aber nach der Auszählung genau dieses Ergebnis, und davor ist der Schalter nicht zu setzen
- * (`ergebnisOeffentlichSetzen`). Der geteilte Link verrät also nichts, was er nicht ohnehin zeigt.
+ * Das Zeichen des öffentlichen Ergebnislinks: `<wahlId>-<MAC>`, MAC = HMAC-SHA-256 mit dem Server-Schlüssel
+ * `abstimmen/v1/ergebnis` über die Wahl-ID. EIGENES Geheimnis, nicht das des Beamers: wer den geteilten Link
+ * hat, kann daraus keine Beamer-Adresse bilden, und mit dem Schalter aus ist der Link tot. Keine Spalte nötig —
+ * die ID im Zeichen findet die Wahl ohne Suche, der MAC beweist, dass die Verwaltung den Link ausgegeben hat.
  */
-export function oeffentlichesErgebnis(
+export async function ergebnisZeichen(wahlId: string): Promise<string> {
+  return `${wahlId}-${await ergebnisMac(wahlId)}`;
+}
+
+/** Zeichen → Wahl-ID, wenn der MAC stimmt (Vergleich in konstanter Zeit, VOR jedem Datenbankzugriff). */
+async function wahlIdAusErgebnisZeichen(zeichen: string): Promise<string | null> {
+  if (typeof zeichen !== "string" || zeichen.length !== 36 + 1 + ERGEBNIS_MAC_ZEICHEN) return null;
+  const id = zeichen.slice(0, 36);
+  const mac = zeichen.slice(37);
+  if (zeichen[36] !== "-" || !UUID.test(id)) return null;
+  const soll = Buffer.from(await ergebnisMac(id));
+  const ist = Buffer.from(mac);
+  return ist.length === soll.length && timingSafeEqual(ist, soll) ? id : null;
+}
+
+/** Der öffentliche Ergebnislink `/ergebnis/<zeichen>`: nur mit gültigem Zeichen, ausgezählt UND Schalter an. */
+export async function oeffentlichesErgebnis(
   db: AbstimmenDb,
-  geheimnis: string,
+  zeichen: string,
   jetzt = Date.now(),
-): { wahl: ErgebnisWahl; ergebnis: Ergebnis } | null {
-  const w = wahlPerGeheimnis(db, geheimnis, jetzt);
+): Promise<{ wahl: ErgebnisWahl; ergebnis: Ergebnis } | null> {
+  const id = await wahlIdAusErgebnisZeichen(zeichen);
+  const w = id ? ladeWahl(db, id, jetzt) : null;
   if (!w || !w.ergebnisOeffentlich || w.status !== "ausgezaehlt") return null;
   const ergebnis = ergebnisFuer(db, w.id);
   return ergebnis ? { wahl: ergebnisWahl(db, w), ergebnis } : null;

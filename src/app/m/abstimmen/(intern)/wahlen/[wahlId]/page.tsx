@@ -6,7 +6,7 @@ import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { Statuschip } from "@/core/status/Statuschip";
 import { getDb } from "../../../_db/client";
 import { requireAbstimmenHost } from "../../../_lib/host";
-import { beteiligung, ergebnisFuer, ergebnisWahl, lesbareCodes, type WahlDaten } from "../../../_lib/wahl/abfragen";
+import { beteiligung, ergebnisFuer, ergebnisWahl, ergebnisZeichen, lesbareCodes, type WahlDaten } from "../../../_lib/wahl/abfragen";
 import { ergebnisAnzeige } from "../../../_lib/wahl/ergebnisAnzeige";
 import { datumZeit, STATUS_TITEL, STATUS_TON, uhrzeit } from "../../../_lib/wahl/oberflaeche";
 import { linkBasisAus, verwaltbareWahlOder404 } from "../../../_lib/wahl/seite";
@@ -170,7 +170,7 @@ export default async function WahlSeite({ params }: { params: Promise<{ wahlId: 
           </Card>
         ) : null}
         <Card title="Öffentlicher Ergebnislink">
-          <ErgebnisOeffentlich wahlId={w.id} an={w.ergebnisOeffentlich} adresse={`${basis}/ergebnis/${w.beamerGeheimnis}`} />
+          <ErgebnisOeffentlich wahlId={w.id} an={w.ergebnisOeffentlich} adresse={`${basis}/ergebnis/${await ergebnisZeichen(w.id)}`} />
         </Card>
         <BeamerKarte basis={basis} geheimnis={w.beamerGeheimnis} />
       </div>
