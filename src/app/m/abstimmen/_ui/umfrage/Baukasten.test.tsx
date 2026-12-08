@@ -439,6 +439,18 @@ describe("Baukasten", () => {
     }
   });
 
+  it("offen: der Hinweis nennt auch den Auslöser „ohne Titel“ (Option mit Text, Titel fehlt)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await mount(baukasten({ status: "offen" }));
+    await clickElement(query("[data-rolle='frage-hinzufuegen']"));
+    await clickElement(queryPortal("[data-rolle='art-kachel'][data-art='einfach']"));
+    await fillElement(optionsFelder(2)[0], "Ja");
+    await warte(AUTOSPEICHERN_RUHE_MS);
+    const text = query("[data-rolle='zurueckgehalten']").textContent ?? "";
+    expect(text).toContain("ohne Titel");
+    expect(text).toContain("ohne Option mit Text");
+  });
+
   it("ein Stand mit Wartegrund heißt nie „Gespeichert“, auch wenn schon der geladene einen hatte", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await mount(baukasten({ titel: "" }));
