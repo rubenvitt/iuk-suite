@@ -2,7 +2,8 @@
 import { act } from "react";
 import { App } from "antd";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { click, fill, mount, query, unmount } from "@/app/m/qr/_lib/test-dom";
+import { click, exists, fill, mount, query, unmount } from "@/app/m/qr/_lib/test-dom";
+import { fingerabdruck } from "../../_lib/wahl/oberflaeche";
 import { erzeugeAuszaehlschluessel, verschluesseleStimmzettel } from "../../_lib/wahl/urne/krypto";
 
 const urneLaden = vi.hoisted(() => vi.fn());
@@ -22,9 +23,28 @@ async function warte(bis: () => boolean) {
 }
 
 beforeEach(() => { urneLaden.mockReset(); auszaehlen.mockReset(); });
-afterEach(async () => { await unmount(); });
+afterEach(async () => { await unmount(); vi.unstubAllGlobals(); });
 
 describe("Auszaehlen", () => {
+  it("zeigt den Fingerabdruck des erwarteten Schlüssels, aus dem öffentlichen Schlüssel der Wahl", async () => {
+    const s = await erzeugeAuszaehlschluessel();
+    await mount(<App><Auszaehlen wahlId="w1" oeffentlich={s.oeffentlich} stimmen={3} /></App>);
+    const text = query("[data-rolle='erwarteter-schluessel']").textContent!;
+    expect(text).toContain("Erwarteter Schlüssel");
+    expect(text).toContain(fingerabdruck(s.oeffentlich));
+    expect(fingerabdruck(s.oeffentlich)).toMatch(/^[A-Z0-9_-]{6}$/);
+  });
+
+  it("ohne WebCrypto: bleibender Hinweis, Auszählen gesperrt", async () => {
+    const s = await erzeugeAuszaehlschluessel();
+    vi.stubGlobal("crypto", {});
+    await mount(<App><Auszaehlen wahlId="w1" oeffentlich={s.oeffentlich} stimmen={3} /></App>);
+    expect(exists("[data-rolle='ohne-krypto']")).toBe(true);
+    expect(query("[data-rolle='ohne-krypto']").textContent).toContain("sichere Verbindung");
+    expect(query<HTMLButtonElement>("[data-rolle='auszaehlen-start']").disabled).toBe(true);
+    expect(urneLaden).not.toHaveBeenCalled();
+  });
+
   it("ein fremder Schlüssel: klare Meldung, keine Action", async () => {
     const richtig = await erzeugeAuszaehlschluessel();
     const fremd = await erzeugeAuszaehlschluessel();

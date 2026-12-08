@@ -138,7 +138,7 @@ export function CodeListe({ wahlId, basis, codes, offen }: { wahlId: string; bas
     { key: "zustand", title: "Zustand", width: 120, render: (_: unknown, z) => zustand(z) },
     {
       key: "aktion",
-      title: "",
+      title: "Aktion",
       width: 180,
       render: (_: unknown, z) =>
         !z.verbraucht && !z.ungueltig ? (

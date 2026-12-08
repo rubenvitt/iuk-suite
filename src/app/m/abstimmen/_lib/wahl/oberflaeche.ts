@@ -32,22 +32,32 @@ export function ausgegebenSchluessel(wahlId: string): string {
   return `abstimmen:ausgegeben:${wahlId}`;
 }
 
-/** Dateiname des Auszählschlüssels: `auszaehlschluessel-<titel-slug>.txt`. */
-export function schluesselDateiname(titel: string): string {
+/**
+ * Fingerabdruck eines Auszählschlüssels: die letzten 6 Zeichen des öffentlichen Schlüssels, groß geschrieben.
+ * Kein Geheimnis — er steht im Dialog, im Dateinamen, auf dem Ausdruck und beim Auszählen, damit die Wahlleitung
+ * die richtige Datei findet. Gerechnet aus dem öffentlichen Schlüssel, den der Server kennt.
+ */
+export function fingerabdruck(oeffentlich: string): string {
+  return oeffentlich.trim().slice(-6).toUpperCase();
+}
+
+/** Dateiname des Auszählschlüssels: `auszaehlschluessel-<titel-slug>-<FINGERABDRUCK>.txt`. */
+export function schluesselDateiname(titel: string, abdruck: string): string {
   const slug = titel
     .toLowerCase()
     .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
-    .normalize("NFKD").replace(/[̀-ͯ]/g, "")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
-  return `auszaehlschluessel-${slug || "wahl"}.txt`;
+  return `auszaehlschluessel-${slug || "wahl"}-${abdruck}.txt`;
 }
 
 /** Der Inhalt der Schlüsseldatei: ein paar Sätze für Menschen, darunter der Schlüssel auf eigener Zeile. */
-export function schluesselDatei(titel: string, privat: string): string {
+export function schluesselDatei(titel: string, privat: string, abdruck: string): string {
   return [
     `Auszählschlüssel für die Wahl „${titel}“`,
+    `Fingerabdruck: ${abdruck}`,
     "",
     "Ohne diesen Schlüssel lässt sich die Wahl nicht auszählen. Bewahre ihn auf wie eine versiegelte Urne",
     "und gib ihn nicht weiter.",

@@ -1,16 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { artHinweis, codeLink, fristAlsFeld, fristAusFeld, mische, schluesselAusText, schluesselDatei, schluesselDateiname } from "./oberflaeche";
+import { artHinweis, codeLink, fingerabdruck, fristAlsFeld, fristAusFeld, mische, schluesselAusText, schluesselDatei, schluesselDateiname } from "./oberflaeche";
 
 describe("Auszählschlüssel als Datei", () => {
-  it("Dateiname aus dem Titel, ohne Umlaute und Sonderzeichen", () => {
-    expect(schluesselDateiname("Wahl der Jugendsprecher:in 2027")).toBe("auszaehlschluessel-wahl-der-jugendsprecher-in-2027.txt");
-    expect(schluesselDateiname("Größe ä ö ü")).toBe("auszaehlschluessel-groesse-ae-oe-ue.txt");
-    expect(schluesselDateiname("!!!")).toBe("auszaehlschluessel-wahl.txt");
+  it("Dateiname aus dem Titel, ohne Umlaute und Sonderzeichen, mit Fingerabdruck", () => {
+    expect(schluesselDateiname("Wahl der Jugendsprecher:in 2027", "K3_X9Q")).toBe("auszaehlschluessel-wahl-der-jugendsprecher-in-2027-K3_X9Q.txt");
+    expect(schluesselDateiname("Größe ä ö ü", "ABCDEF")).toBe("auszaehlschluessel-groesse-ae-oe-ue-ABCDEF.txt");
+    expect(schluesselDateiname("!!!", "ABCDEF")).toBe("auszaehlschluessel-wahl-ABCDEF.txt");
+  });
+
+  it("Fingerabdruck: die letzten 6 Zeichen des öffentlichen Schlüssels, groß", () => {
+    expect(fingerabdruck("BHx-ab_k3x9q")).toBe("_K3X9Q");
+    expect(fingerabdruck("BHxyzabcdef")).toBe("ABCDEF");
   });
 
   it("der Schlüssel kommt aus der eigenen Datei wieder heraus", () => {
     const privat = "ABST1.MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg_-x";
-    expect(schluesselAusText(schluesselDatei("Wahl", privat))).toBe(privat);
+    expect(schluesselAusText(schluesselDatei("Wahl", privat, "ABCDEF"))).toBe(privat);
+    expect(schluesselDatei("Wahl", privat, "ABCDEF")).toContain("Fingerabdruck: ABCDEF");
     expect(schluesselAusText(`  ${privat}  `)).toBe(privat);
     expect(schluesselAusText("kein Schlüssel")).toBeNull();
   });

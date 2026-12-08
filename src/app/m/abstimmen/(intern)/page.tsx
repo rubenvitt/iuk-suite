@@ -10,6 +10,7 @@ import { akteurAus, requireAbstimmenZugang } from "../_lib/zugang";
 import s from "../_ui/abstimmen.module.css";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Abstimmen" };
 
 const KURZLISTE = 5;
 

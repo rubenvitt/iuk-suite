@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { Alert, App, Button, Input, Progress } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { auszaehlen, urneLaden } from "../../_actions/wahl";
-import { kryptoVerfuegbar, mische, OHNE_KRYPTO, schluesselAusText } from "../../_lib/wahl/oberflaeche";
+import { fingerabdruck, kryptoVerfuegbar, mische, OHNE_KRYPTO, schluesselAusText } from "../../_lib/wahl/oberflaeche";
 import { passtSchluessel, zettelSchluessel } from "../../_lib/wahl/urne/krypto";
 import s from "../abstimmen.module.css";
+import { useKryptoVerfuegbar } from "./useKrypto";
 
 const PASST_NICHT = "Dieser Schlüssel passt nicht zu dieser Wahl.";
 /**
@@ -33,6 +34,7 @@ export function Auszaehlen({ wahlId, oeffentlich, stimmen }: { wahlId: string; o
   const [phase, setPhase] = useState<Phase>({ art: "bereit" });
   const [meldung, setMeldung] = useState<string | null>(null);
   const datei = useRef<HTMLInputElement>(null);
+  const krypto = useKryptoVerfuegbar();
 
   async function ausDatei(f: File | undefined) {
     if (!f) return;
@@ -74,11 +76,21 @@ export function Auszaehlen({ wahlId, oeffentlich, stimmen }: { wahlId: string; o
   }
 
   const beschaeftigt = phase.art !== "bereit";
+  const gesperrt = beschaeftigt || !krypto;
   return (
     <div>
+      {krypto ? null : (
+        <div data-rolle="ohne-krypto" style={{ marginBlockEnd: 12 }}>
+          <Alert type="warning" showIcon title={OHNE_KRYPTO} />
+        </div>
+      )}
+      <p className={s.neben} data-rolle="erwarteter-schluessel">
+        Erwarteter Schlüssel: Fingerabdruck <strong className={s.mono}>{fingerabdruck(oeffentlich)}</strong> — steht im
+        Dateinamen und auf dem Ausdruck.
+      </p>
       <div className={s.feld}>
         <label className={s.feldTitel} htmlFor="auszaehlen-schluessel">Auszählschlüssel</label>
-        <Input.TextArea id="auszaehlen-schluessel" value={text} disabled={beschaeftigt} autoSize={{ minRows: 3, maxRows: 6 }}
+        <Input.TextArea id="auszaehlen-schluessel" value={text} disabled={gesperrt} autoSize={{ minRows: 3, maxRows: 6 }}
           spellCheck={false} autoComplete="off" placeholder="ABST1.…"
           onChange={(e) => { setText(e.target.value); setMeldung(null); }} />
         <span className={s.neben}>Füge den Schlüssel ein oder wähle die gesicherte Datei. Er bleibt in deinem Browser.</span>
@@ -86,10 +98,10 @@ export function Auszaehlen({ wahlId, oeffentlich, stimmen }: { wahlId: string; o
       <input ref={datei} type="file" accept=".txt,text/plain" hidden
         onChange={(e) => { void ausDatei(e.target.files?.[0]); e.target.value = ""; }} />
       <div className={s.reihe}>
-        <Button type="primary" data-rolle="auszaehlen-start" loading={beschaeftigt} disabled={!text.trim()} onClick={() => void start()}>
+        <Button type="primary" data-rolle="auszaehlen-start" loading={beschaeftigt} disabled={!krypto || !text.trim()} onClick={() => void start()}>
           Auszählen
         </Button>
-        <Button icon={<Icons8Ikone name="upload" groesse={16} />} disabled={beschaeftigt} onClick={() => datei.current?.click()}>
+        <Button icon={<Icons8Ikone name="upload" groesse={16} />} disabled={gesperrt} onClick={() => datei.current?.click()}>
           Datei wählen
         </Button>
       </div>
