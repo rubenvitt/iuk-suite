@@ -34,6 +34,7 @@ import { QUELLEN, type FaelligkeitsQuelle } from "./quellen";
 import { nurSichtbare, sammle, type FaelligkeitsGruppe } from "./sammeln";
 import { sendeAnNtfy } from "./senden";
 import { SOFORT_TAKT_MS, sofortschritt } from "./sofort";
+import { imHintergrund } from "@/core/telemetrie/spur";
 
 export const SENDE_STUNDE = 7;
 export const PRUEF_TAKT_MS = 15 * 60_000;
@@ -205,8 +206,8 @@ export function starteFaelligkeitenTakt(): void {
         laeuft = false;
       }
     };
-    setTimeout(() => void schritt(), ERSTER_SCHRITT_MS).unref?.();
-    setInterval(() => void schritt(), PRUEF_TAKT_MS).unref?.();
+    setTimeout(() => void imHintergrund("portal faelligkeiten", schritt), ERSTER_SCHRITT_MS).unref?.();
+    setInterval(() => void imHintergrund("portal faelligkeiten", schritt), PRUEF_TAKT_MS).unref?.();
 
     // IDA-298 — der Sofort-Push (`sofort.ts`) hängt an derselben Einrichtung und läuft jede Minute.
     let sofortLaeuft = false;
@@ -228,7 +229,7 @@ export function starteFaelligkeitenTakt(): void {
         sofortLaeuft = false;
       }
     };
-    setInterval(() => void sofort(), SOFORT_TAKT_MS).unref?.();
+    setInterval(() => void imHintergrund("portal sofort-push", sofort), SOFORT_TAKT_MS).unref?.();
   } catch (fehler) {
     console.error("Was steht an: Takt nicht gestartet —", fehler);
   }

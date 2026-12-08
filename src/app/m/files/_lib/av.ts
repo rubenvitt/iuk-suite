@@ -21,7 +21,7 @@ import { withAuditContext } from "@/core/audit/server";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import { scanne as scanneKern, type AvErgebnis } from "@/core/av/scanner";
-
+import { imHintergrund } from "@/core/telemetrie/spur";
 import { grenzen, type Grenzen } from "./grenzen";
 import { BlobFehlt, groesse, scanPfad, type BlobZiel } from "./storage";
 
@@ -538,7 +538,7 @@ function taktMs(): number {
 async function arbeiterSchleife(db?: FilesDb): Promise<void> {
   while (arbeiterLaeuft) {
     try {
-      await arbeiteAvWarteschlangeAb(db);
+      await imHintergrund("files av-warteschlange", () => arbeiteAvWarteschlangeAb(db));
     } catch (fehler) {
       // Der Vertrag oben settelt immer; sollte dennoch etwas herauskommen, ist
       // eine Logzeile die Antwort und nicht das Ende der Schleife. Eine Runde,

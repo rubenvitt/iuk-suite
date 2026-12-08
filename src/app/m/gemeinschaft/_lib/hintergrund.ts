@@ -1,4 +1,5 @@
 import { withAuditContext } from "@/core/audit/server";
+import { imHintergrund } from "@/core/telemetrie/spur";
 import { getDb } from "../_db/client";
 import { loescheFaelligeTestanfragen } from "./vermietung";
 
@@ -24,8 +25,8 @@ export function starteGemeinschaftHintergrund(): void {
   if (gestartet) return;
   gestartet = true;
   const erst = setTimeout(() => {
-    testanfragenAufraeumen();
-    setInterval(() => testanfragenAufraeumen(), TAKT_MS).unref?.();
+    imHintergrund("gemeinschaft testanfragen", testanfragenAufraeumen);
+    setInterval(() => imHintergrund("gemeinschaft testanfragen", testanfragenAufraeumen), TAKT_MS).unref?.();
   }, ERSTLAUF_MS);
   erst.unref?.();
 }

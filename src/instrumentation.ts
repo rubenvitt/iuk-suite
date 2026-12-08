@@ -16,7 +16,7 @@
 // Fehler und baut die einzige Stelle aus, an der der Widerruf sofort greift.
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-
+  (await import("@/core/telemetrie/boot")).starteBeobachtung(); // vor allem anderen, `core/telemetrie/boot.ts`
   /*
    * Der prozessweite Netzhaken (Spec §6.4) zuerst: ein Ausfall im Boot selbst
    * soll markiert im Log stehen.

@@ -1,4 +1,5 @@
 import { getDb } from "../../_db/client";
+import { imHintergrund } from "@/core/telemetrie/spur";
 import { quizAutoEndeBeimStart } from "../quiz/autoEnde";
 import { loescheAbgelaufene, tagVon } from "./daten";
 
@@ -28,8 +29,10 @@ export function ehrlichAufraeumen(jetzt = Date.now()): number {
  * Aufrufe werfen nie.
  */
 function takt(): void {
-  ehrlichAufraeumen();
-  quizAutoEndeBeimStart();
+  imHintergrund("feedback aufraeumen", () => {
+    ehrlichAufraeumen();
+    quizAutoEndeBeimStart();
+  });
 }
 
 export function starteFeedbackHintergrund(): void {
