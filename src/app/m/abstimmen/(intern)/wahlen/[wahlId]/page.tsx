@@ -118,9 +118,9 @@ export default async function WahlSeite({ params }: { params: Promise<{ wahlId: 
               <LinkKnopf href={`/wahlen/${w.id}/zettel`} icon={<Icons8Ikone name="print" groesse={16} />}>Zettel drucken</LinkKnopf>
             </div>
             <p className={s.neben} style={{ marginBlockEnd: 16 }}>
-              Gedruckte Zettel, zufällig verteilt, sind am sichersten. Ein Link bleibt geheim, solange niemand
-              Datenbank-Sicherungen aus der laufenden Wahl, deinen Auszählschlüssel und das Wissen hat, wer welchen
-              Link bekam.
+              Gedruckte Zettel, zufällig verteilt, sind am sichersten. Wer weiß, wer welchen Link bekam, kann ihn erst
+              einer Stimme zuordnen, wenn er dazu eine Datenbankkopie aus der laufenden Wahl und deinen Auszählschlüssel
+              oder den Live-Blick auf den Server bei der Auszählung hat. Zugriffsprotokolle des Modulhosts abschalten.
             </p>
             {codes.some((c) => c.unlesbar) ? (
               <p className={s.text} role="note" style={{ marginBlockEnd: 16 }}>{CODES_UNLESBAR}</p>

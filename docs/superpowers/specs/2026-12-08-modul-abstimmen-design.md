@@ -164,8 +164,8 @@ weiß, wer welchen Link bekam, könnte bei direkt hochgezählten Zählern Stimme
   durch den Server. Wer eine Datenbankkopie (samt WAL) aus der laufenden Wahl **und** den Live-Blick auf den
   Server bei der Auszählung hat, kann Code ↔ Stimme zuordnen — **ohne** den Auszählschlüssel. Bewusste
   Abwägung: Integrität gegen eine unehrliche Auszählung vor Geheimnis gegen einen Betreiber, der bei der
-  Auszählung live dabei ist. Steht so im README unter „Ehrliche Restgrenzen"; die Bestätigung durch den
-  Auftraggeber steht aus (Abschlussreview I1).
+  Auszählung live dabei ist. Steht so im README unter „Ehrliche Restgrenzen"; vom Auftraggeber am
+  2026-12-08 so bestätigt (Abschlussreview I1).
 - Ehrliche Restgrenze (im README und in der Verwaltung benannt): Wer **sowohl** Backups aus der
   laufenden Wahl **als auch** den Auszählschlüssel hat **und** weiß, wer welchen Link bekam, kann
   zuordnen. Die Wahlleitung hält den Schlüssel also wie eine versiegelte Urne. Gedruckte, zufällig

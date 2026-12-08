@@ -220,7 +220,7 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
         </h2>
         <p className={s.endeText}>
           Beim ersten Versuch kam keine Antwort zurück. Mit jedem Code zählt genau eine Stimme — du musst nichts
-          weiter tun und kannst dieses Fenster schließen.
+          weiter tun. Bist du sicher, dass beim ersten Mal nichts rausging, sag der Wahlleitung Bescheid.
         </p>
       </section>
     );
