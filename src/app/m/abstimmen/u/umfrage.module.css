@@ -1,0 +1,595 @@
+/*
+ * DIE OPTIK DER UMFRAGE (`/u/<geheimnis>` und die Vorschau im Baukasten). Farben ausschließlich `--ab-*` aus
+ * `_ui/oeffentlich.css` (Falle 2: kein `--ant-*`). Raster wie die Stimmabgabe (`w/stimmzettel.module.css`):
+ * Abstände 4/8/12/16/24/32, Radien 8 (Kleines), 12 (Tippflächen, Felder, Knöpfe).
+ *
+ * TIPPFLÄCHEN UND FELDER MINDESTENS 56px (`u/layout.test.tsx` liest es aus diesem Quelltext): die Seite kommt
+ * per QR-Code aufs Telefon, oft im Stehen.
+ *
+ * GEWÄHLT = TINTE, nicht Grün/Rot. MELDUNGEN = Graphit-Kante auf Tint, kein Rot (Falle 3; Abendzettel §3.6:
+ * „Lesezeichen, keine Rüge"). Die Bedeutung trägt immer der Text.
+ */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Formular ---------- */
+
+.formular {
+  margin: 0;
+  animation: auftauchen 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.einleitung {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ab-graphit);
+  white-space: pre-line;
+}
+
+.fragen {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ab-linie);
+}
+
+.frage {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 0 20px;
+  border: 0;
+  border-bottom: 1px solid var(--ab-linie);
+  /* Beim Sprung zur Lücke nicht unter einer Kante kleben. */
+  scroll-margin-block: 24px;
+}
+
+.frage:last-child {
+  border-bottom: 0;
+}
+
+/* Die Lücke: ein 2px-Balken in Graphit an der linken Kante (Lesezeichen, keine Rüge). */
+.frage[data-fehler] {
+  margin-inline: -12px;
+  padding-inline: 10px 12px;
+  border-left: 2px solid var(--ab-graphit);
+  border-radius: 0 8px 8px 0;
+  background: var(--ab-tint);
+}
+
+.kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 0;
+  margin: 0;
+}
+
+.frageTitel {
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pflicht {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--ab-linie-stark);
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ab-graphit);
+}
+
+.hilfe {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ab-gedaempft);
+  white-space: pre-line;
+}
+
+.fehler {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--ab-tinte);
+}
+
+.abschnitt {
+  padding-top: 20px;
+}
+
+.abschnittTitel {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.abschnitt .hilfe {
+  margin-top: 4px;
+}
+
+/* ---------- Tippflächen ---------- */
+
+.liste {
+  display: grid;
+  gap: 8px;
+}
+
+.paar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.skala {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 560px) {
+  .skala[data-bis="10"] {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+
+.enden {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ab-gedaempft);
+}
+
+.enden span:last-child {
+  text-align: right;
+}
+
+/* Zeile mit Kreis/Kästchen (Auswahl). */
+.flaeche {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 10px 16px;
+  border: 1px solid var(--ab-linie-stark);
+  border-radius: 12px;
+  background: var(--ab-blatt);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    transform 140ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* Kachel mit mittigem Text (Ja/Nein, Skala). Gewählt: gefüllt mit Tinte. */
+.kachel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  padding: 8px 4px;
+  border: 1px solid var(--ab-linie-stark);
+  border-radius: 12px;
+  background: var(--ab-blatt);
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out,
+    transform 140ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@media (hover: hover) {
+  .flaeche:hover,
+  .kachel:hover {
+    border-color: var(--ab-graphit);
+  }
+}
+
+.flaeche:active,
+.kachel:active {
+  transform: scale(0.985);
+}
+
+.flaeche:has(input:checked) {
+  border-color: var(--ab-tinte);
+  box-shadow: inset 0 0 0 1px var(--ab-tinte);
+  background: var(--ab-tint);
+}
+
+.kachel:has(input:checked) {
+  border-color: var(--ab-knopf-grund);
+  background: var(--ab-knopf-grund);
+  color: var(--ab-knopf-schrift);
+}
+
+.flaeche:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.flaeche:has(input:disabled):active {
+  transform: none;
+}
+
+.flaeche:has(input:focus-visible),
+.kachel:has(input:focus-visible) {
+  outline: 2px solid var(--ab-tinte);
+  outline-offset: 2px;
+}
+
+.flaecheText {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.kachel .flaecheText {
+  font-size: inherit;
+}
+
+/* Kreis (eins aus vielen) und Kästchen (mehrere): die Form sagt, wie viele gehen. */
+.kreis,
+.kaestchen {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ab-linie-stark);
+  color: transparent;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.kreis {
+  border-radius: 50%;
+}
+
+.kaestchen {
+  border-radius: 6px;
+}
+
+.kreis svg,
+.kaestchen svg {
+  width: 14px;
+  height: 14px;
+}
+
+.flaeche:has(input:checked) .kreis,
+.flaeche:has(input:checked) .kaestchen {
+  border-color: var(--ab-knopf-grund);
+  background: var(--ab-knopf-grund);
+  color: var(--ab-knopf-schrift);
+}
+
+/* ---------- Felder ---------- */
+
+/* 16px Schrift, nie darunter: sonst zoomt iOS beim Antippen hinein. */
+.feld,
+.auswahl {
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 1px solid var(--ab-linie-stark);
+  border-radius: 12px;
+  background: var(--ab-blatt);
+  color: var(--ab-tinte);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.feld::placeholder {
+  color: var(--ab-gedaempft);
+  opacity: 1;
+}
+
+.feld:focus-visible,
+.auswahl:focus-visible {
+  outline: 2px solid var(--ab-tinte);
+  outline-offset: 2px;
+  border-color: var(--ab-tinte);
+}
+
+.feld[aria-invalid="true"],
+.auswahl[aria-invalid="true"] {
+  border-color: var(--ab-graphit);
+  box-shadow: inset 2px 0 0 var(--ab-graphit);
+}
+
+.lang {
+  min-height: 112px;
+  resize: vertical;
+  field-sizing: content;
+  max-height: 60dvh;
+}
+
+.zahl {
+  max-width: 16rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.datum {
+  max-width: 16rem;
+  /* Das native Datumsfeld bringt eigene Farben mit; im Dunkelmodus soll sein Kalenderzeichen hell sein. */
+  color-scheme: light;
+}
+
+:global(:root[data-theme="dark"]) .datum {
+  color-scheme: dark;
+}
+
+.auswahl {
+  appearance: none;
+  padding-right: 44px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ab-graphit) 50%),
+    linear-gradient(135deg, var(--ab-graphit) 50%, transparent 50%);
+  background-position:
+    calc(100% - 22px) 50%,
+    calc(100% - 16px) 50%;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.sonstiges {
+  margin-top: 0;
+}
+
+.rest {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: right;
+  color: var(--ab-gedaempft);
+}
+
+.honigtopf {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* ---------- Fuß ---------- */
+
+.fuss {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ab-linie);
+}
+
+/* Leer unsichtbar, aber im Baum: eine Live-Region, die erst beim Füllen erscheint, sagt nichts an. */
+.offen:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.offen {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  font-weight: 600;
+}
+
+.meldung {
+  margin: 0;
+  padding: 12px 16px;
+  border-left: 2px solid var(--ab-graphit);
+  border-radius: 0 8px 8px 0;
+  background: var(--ab-tint);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.zusage {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ab-graphit);
+}
+
+.vorschauHinweis {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--ab-gedaempft);
+}
+
+.knopf,
+.zweitknopf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 140ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 120ms ease-out;
+}
+
+.knopf {
+  border: 1px solid var(--ab-knopf-grund);
+  background: var(--ab-knopf-grund);
+  color: var(--ab-knopf-schrift);
+}
+
+.zweitknopf {
+  border: 1px solid var(--ab-linie-stark);
+  background: transparent;
+  color: var(--ab-tinte);
+}
+
+.knopf:active:not(:disabled),
+.zweitknopf:active {
+  transform: scale(0.985);
+}
+
+/* Gesperrt nur während des Sendens — dann sagt der Text es („Wird gesendet …"). */
+.knopf[aria-busy="true"] {
+  opacity: 0.8;
+  cursor: progress;
+}
+
+/* ---------- Ende, Hinweise ---------- */
+
+.ende {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding-top: min(8dvh, 72px);
+  padding-bottom: 32px;
+  border-top: 1px solid var(--ab-linie);
+  animation: auftauchen 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.endeTitel {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.endeTitel:focus {
+  outline: none;
+}
+
+.endeText {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ab-graphit);
+  white-space: pre-line;
+}
+
+.ende .zweitknopf {
+  width: auto;
+  margin-top: 8px;
+}
+
+.frist {
+  margin: -8px 0 20px;
+}
+
+.zeichen {
+  width: 64px;
+  height: 64px;
+  color: var(--ab-graphit);
+}
+
+.zeichen circle {
+  fill: var(--ab-tint);
+  stroke: var(--ab-linie-stark);
+}
+
+.zeichenHaken {
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: zeichnen 420ms 160ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+/* ---------- Bewegung ---------- */
+
+@keyframes auftauchen {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes zeichnen {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .formular,
+  .ende {
+    animation: none;
+  }
+
+  .flaeche,
+  .kachel,
+  .kreis,
+  .kaestchen,
+  .knopf,
+  .zweitknopf {
+    transition: none;
+  }
+
+  .flaeche:active,
+  .kachel:active,
+  .knopf:active:not(:disabled),
+  .zweitknopf:active {
+    transform: none;
+  }
+
+  .zeichenHaken {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

@@ -178,6 +178,17 @@ describe("antwortAbgeben", () => {
     expect(await antwortAbgeben("kurz", formular({}))).toEqual({ ok: false, fehler: "Diese Umfrage gibt es nicht." });
   });
 
+  it("keine einzige beantwortete Frage → abgelehnt, keine Zeile", async () => {
+    const optional: Frage[] = [{ ...FRAGEN[0], pflicht: false }, FRAGEN[1]];
+    const { id, geheimnis } = await offeneUmfrage(optional);
+    for (const leer of [{}, { f2: "   " }, { f1: null, f2: "" }]) {
+      expect(await antwortAbgeben(geheimnis, formular(leer))).toEqual({ ok: false, fehler: "Bitte beantworte mindestens eine Frage." });
+    }
+    expect(antwortZahl(h.db, id)).toBe(0);
+    daten(await antwortAbgeben(geheimnis, formular({ f2: "Kaffee" })));
+    expect(antwortZahl(h.db, id)).toBe(1);
+  });
+
   it("gefüllter Honigtopf → ok, aber keine Zeile", async () => {
     const { id, geheimnis } = await offeneUmfrage();
     expect(await antwortAbgeben(geheimnis, formular({ f1: "a" }, { webseite: "https://spam.example" }))).toEqual({ ok: true, daten: null });

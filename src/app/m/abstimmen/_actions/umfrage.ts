@@ -37,6 +37,8 @@ const NICHT_OFFEN = "Diese Umfrage ist noch nicht offen.";
 const BEENDET = "Diese Umfrage ist beendet.";
 const NUR_TEXTE = "Diese Umfrage hat schon Antworten. Ändern kannst du nur noch Texte — für mehr dupliziere sie.";
 const BESCHAEDIGT = "Deine Antworten sind nicht angekommen. Bitte lade die Seite neu.";
+/** Eine leere Abgabe zählt nicht: sie verfälschte die Zahl der Antworten (Wortlaut wie im Formular). */
+const NICHTS_BEANTWORTET = "Bitte beantworte mindestens eine Frage.";
 
 /** Das Feld mit den Antworten als JSON (verstecktes Feld des Abgabeformulars). */
 const ANTWORTEN_FELD = "antworten";
@@ -232,6 +234,7 @@ export async function antwortAbgeben(geheimnis: string, formular: FormData): Pro
       if (!stand || effektiverUmfrageStatus(stand, jetzt) !== "offen") return "beendet";
       const geprueft = pruefeAntworten(JSON.parse(stand.fragen) as Frage[], roh);
       if (!geprueft.ok) return { ok: false, fehler: "Bitte prüfe deine Antworten.", felder: { ...geprueft.fehler } };
+      if (Object.keys(geprueft.antworten).length === 0) return fehler(NICHTS_BEANTWORTET);
       tx.insert(umfrageAntworten).values(antwortZeile(u.id, geprueft.antworten, jetzt)).run();
       return { ok: true, daten: null };
     });

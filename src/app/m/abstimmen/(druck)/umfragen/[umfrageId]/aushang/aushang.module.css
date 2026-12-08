@@ -1,0 +1,78 @@
+/*
+ * AUSHANG EINER UMFRAGE — ein A4-Blatt hoch: Titel, QR-Code (90mm), Adresse.
+ *
+ * Falle 18: eine BENANNTE @page mit ausgeschriebenen Kantenlängen. Next legt CSS-Module routenübergreifend
+ * in gemeinsame Chunks; eine unbenannte Regel träfe dann auch fremde Druckflächen.
+ * Papier hat keinen Dunkelmodus: alle Farben sind Literale, nie `--ant-*` oder `--iuk-*` (Falle 2).
+ * Kein `margin: auto` mit Höchstbreite: unter der Hülle steht keine Seite mittig (`core/seite/zentrierung`).
+ */
+@page abstimmenaushang { size: 210mm 297mm; margin: 18mm; }
+
+.bogen { overflow-x: auto; }
+.blatt {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 174mm;
+  min-height: 261mm;
+  padding: 0 0 6mm;
+  background: #fff;
+  color: #1a1d20;
+  border: 1px solid #d9dee3;
+  font-family: var(--font-body);
+}
+.fahne { height: 3px; background: #c8000f; }
+.kicker {
+  margin: 10mm 10mm 0;
+  font-size: 10pt;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #5b6570;
+}
+.titel {
+  margin: 4mm 10mm 0;
+  font-family: var(--font-display);
+  font-size: 30pt;
+  line-height: 1.1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.einleitung {
+  margin: 5mm 10mm 0;
+  font-size: 13pt;
+  line-height: 1.45;
+  color: #3a3f44;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.qr { width: 90mm; height: 90mm; margin: 12mm 0 0 10mm; }
+.qr svg { display: block; width: 100%; height: 100%; }
+.url {
+  margin: 5mm 10mm 0;
+  font-family: var(--font-mono);
+  font-size: 11pt;
+  overflow-wrap: anywhere;
+}
+.zeile { margin: 4mm 10mm 0; font-size: 12pt; color: #3a3f44; }
+.fuss {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6mm;
+  margin: auto 10mm 0;
+  padding-top: 6mm;
+  border-top: 1px solid #d9dee3;
+  font-size: 10pt;
+  color: #5b6570;
+}
+.wortzeichen { font-weight: 700; letter-spacing: 0.04em; color: #c8000f; }
+
+@media print {
+  .druckweg { display: none; }
+  .bogen { overflow: visible; }
+  .blatt { page: abstimmenaushang; border: 0; min-height: 261mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

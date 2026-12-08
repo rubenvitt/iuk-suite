@@ -1701,5 +1701,9 @@
   "src/app/m/abstimmen/_actions/umfrage.ts#umfrageSchliessen": {"kind": "context", "via": "umfrageSchliessen"},
   "src/app/m/abstimmen/_actions/umfrage.ts#umfrageDuplizieren": {"kind": "context", "via": "umfrageDuplizieren"},
   "src/app/m/abstimmen/_actions/umfrage.ts#umfrageLoeschen": {"kind": "context", "via": "umfrageLoeschen"},
-  "src/app/m/abstimmen/_actions/umfrage.ts#antwortAbgeben": {"kind": "context", "via": "antwortAbgeben"}
+  "src/app/m/abstimmen/_actions/umfrage.ts#antwortAbgeben": {"kind": "context", "via": "antwortAbgeben"},
+  "src/app/m/abstimmen/u/[geheimnis]/qr.png/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Technical generated asset, not a business export."
+  }
 }
