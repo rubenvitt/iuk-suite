@@ -3,28 +3,16 @@
  * Seed. Zugangs- und Zustandsprüfungen machen die Aufrufer; hier stehen nur Eingabeform und Schreibweise.
  */
 import { customAlphabet } from "nanoid";
-import { z } from "zod";
 import { zeitFormat } from "@/core/zeit";
 import { randomId } from "@/core/zufallsId";
 import type { AbstimmenDb } from "../../_db/client";
 import { umfragen } from "../../_db/schema";
 import { UMFRAGE_GEHEIMNIS_ZEICHEN } from "./abfragen";
 import type { Antwortwert } from "./antworten";
-import { fragenSchema, type Frage } from "./fragen";
+import type { Frage } from "./fragen";
 
-export const MAX_TITEL = 200;
-export const MAX_RAHMENTEXT = 5000;
-
-export const umfrageTitel = z.string().trim().min(1, "Bitte einen Titel angeben.").max(MAX_TITEL, `Höchstens ${MAX_TITEL} Zeichen im Titel.`);
-
-export const umfrageEingabe = z.object({
-  titel: umfrageTitel,
-  einleitung: z.string().trim().max(MAX_RAHMENTEXT, `Höchstens ${MAX_RAHMENTEXT} Zeichen.`),
-  abschluss: z.string().trim().max(MAX_RAHMENTEXT, `Höchstens ${MAX_RAHMENTEXT} Zeichen.`),
-  fragen: fragenSchema,
-  frist: z.number().int().positive().nullish(),
-});
-export type UmfrageEingabe = z.infer<typeof umfrageEingabe>;
+// Die Eingabeform liegt datenbankfrei in `eingabe.ts` (auch der Baukasten liest sie).
+export { MAX_RAHMENTEXT, MAX_TITEL, umfrageEingabe, umfrageTitel, type UmfrageEingabe } from "./eingabe";
 
 const geheimnis = customAlphabet("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", UMFRAGE_GEHEIMNIS_ZEICHEN);
 

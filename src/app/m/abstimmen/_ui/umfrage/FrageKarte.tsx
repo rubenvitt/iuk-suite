@@ -272,7 +272,7 @@ function Grenzen({ frage, gesperrt, ganz = false, titelMin, titelMax, onAendern 
             status={verdreht ? "error" : undefined} onChange={(v) => setze("max", v)} />
         </div>
       </div>
-      {verdreht ? <p className={s.fehler} role="alert">Der kleinste Wert ist größer als der größte.</p> : null}
+      <div aria-live="polite" data-rolle="grenzen-problem">{verdreht ? <p className={s.fehler}>Der kleinste Wert ist größer als der größte.</p> : null}</div>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { bereitZumOeffnen } from "./bereit";
 import {
-  ART_INFO, artWechseln, aufStrukturZurueck, dupliziere, speicherbarOffen, entferne, fragenNummern, neueFrage, optionAnfuegen, optionEntfernen, verschiebe, vorschauFragen,
+  ART_INFO, artWechseln, aufStrukturZurueck, dupliziere, speicherbarOffen, entferne, fragenNummern, neueFrage, optionAnfuegen, optionEntfernen,
+  strukturVerlust, verschiebe, vorschauFragen, zurueckgehaltenerInhalt,
 } from "./baukasten";
 import { FRAGE_ARTEN, fragenSchema, strukturSignatur, type Frage } from "./fragen";
 
@@ -147,6 +148,43 @@ describe("aufStrukturZurueck — Strukturänderungen verwerfen", () => {
 
   it("eine im Baukasten gelöschte Frage kommt zurück, ans Ende", () => {
     expect(aufStrukturZurueck([ZAHL], server).map((f) => f.id)).toEqual(["f2", "f1"]);
+  });
+});
+
+describe("zurueckgehaltenerInhalt — wann „Gespeichert“ nicht stimmt", () => {
+  const basis: Frage[] = [EINFACH];
+
+  it("nur leere Optionen oder eine leere neue Frage: nichts mit Inhalt wartet", () => {
+    expect(zurueckgehaltenerInhalt([{ ...EINFACH, optionen: [...EINFACH.optionen!, { id: "n", text: "" }] }], basis)).toBe(false);
+    expect(zurueckgehaltenerInhalt([EINFACH, { id: "f9", art: "kurztext", titel: " ", pflicht: false }], basis)).toBe(false);
+  });
+
+  it("eine neue Frage mit Titel, aber ohne Option mit Text, wartet mit Inhalt", () => {
+    expect(zurueckgehaltenerInhalt([EINFACH, { id: "f9", art: "einfach", titel: "Neu", pflicht: false, optionen: [{ id: "x", text: "" }] }], basis)).toBe(true);
+  });
+
+  it("ein neuer Titel einer Frage, deren Optionen alle leer sind, wartet mit Inhalt", () => {
+    expect(zurueckgehaltenerInhalt([{ ...EINFACH, titel: "Anders", optionen: [{ id: "x", text: "" }] }], basis)).toBe(true);
+    expect(zurueckgehaltenerInhalt([{ ...EINFACH, optionen: [{ id: "x", text: "" }] }], basis)).toBe(false);
+    // Ein geleerter gespeicherter Optionstext behält seinen Text: der neue Titel geht mit hinaus.
+    expect(zurueckgehaltenerInhalt([{ ...EINFACH, titel: "Anders", optionen: [{ id: "a", text: "" }] }], basis)).toBe(false);
+  });
+});
+
+describe("strukturVerlust — was das Verwerfen kostet, in Worten", () => {
+  it("zählt neue Fragen und Optionen", () => {
+    const lokal: Frage[] = [
+      { ...EINFACH, optionen: [...EINFACH.optionen!, { id: "neu", text: "Mittel" }] },
+      ZAHL,
+      { id: "f8", art: "janein", titel: "Neu", pflicht: false },
+      { id: "f9", art: "janein", titel: "Auch neu", pflicht: false },
+    ];
+    expect(strukturVerlust(lokal, [EINFACH, ZAHL])).toBe("2 neue Fragen und 1 neue Option fallen weg, samt ihren Texten.");
+  });
+
+  it("nennt Artwechsel und gelöschte Fragen", () => {
+    const lokal: Frage[] = [{ ...ZAHL, art: "kurztext", min: undefined, max: undefined }];
+    expect(strukturVerlust(lokal, [EINFACH, ZAHL])).toBe("1 Frage bekommt ihre gespeicherte Art zurück. 1 gelöschte Frage kommt zurück.");
   });
 });
 

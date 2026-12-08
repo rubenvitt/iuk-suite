@@ -28,8 +28,16 @@ export type Vorbereitet<P> = { daten: P } | { grund: string };
 
 const KEINE_VERBINDUNG = "Die Änderungen sind nicht angekommen. Prüf deine Verbindung.";
 
-function signatur<P>(v: Vorbereitet<P>): string | null {
-  return "daten" in v ? JSON.stringify(v.daten) : null;
+/**
+ * Signatur der vorbereiteten Daten. Ein Stand mit Wartegrund hat keine: `WARTET` gleicht keiner JSON-Signatur
+ * und, weil `gespeichert` nie `WARTET` wird (Anfang ohne Daten: `NIE`), auch nie dem gespeicherten Stand.
+ */
+const WARTET = Symbol("wartet");
+const NIE = Symbol("nie gespeichert");
+type Signatur = string | typeof WARTET | typeof NIE;
+
+function signatur<P>(v: Vorbereitet<P>): string | typeof WARTET {
+  return "daten" in v ? JSON.stringify(v.daten) : WARTET;
 }
 
 export function useAutospeichern<T, P>({
@@ -37,13 +45,19 @@ export function useAutospeichern<T, P>({
   vorbereite,
   speichere,
   ruheMs,
+  auchUngespeichert = false,
 }: {
   wert: T;
   vorbereite: (wert: T) => Vorbereitet<P>;
   speichere: (daten: P) => Promise<Ergebnis>;
   ruheMs: number;
+  /** Steht noch etwas nur hier, das `vorbereite` bewusst zurückhält: dann fragt der Browser beim Verlassen trotzdem nach. */
+  auchUngespeichert?: boolean;
 }) {
-  const [anfang] = useState(() => signatur(vorbereite(wert)));
+  const [anfang] = useState<Signatur>(() => {
+    const s = signatur(vorbereite(wert));
+    return s === WARTET ? NIE : s;
+  });
   const [stand, setStand] = useState<Speicherstand>({ status: "gespeichert", um: null });
 
   const wertRef = useRef(wert);
@@ -123,7 +137,7 @@ export function useAutospeichern<T, P>({
     if (signatur(vorbereiteRef.current(wertRef.current)) !== gespeichert.current) void jetzt();
   }, [jetzt]);
 
-  const offen = stand.status !== "gespeichert";
+  const offen = stand.status !== "gespeichert" || auchUngespeichert;
   useEffect(() => {
     if (!offen) return;
     const warnen = (e: BeforeUnloadEvent) => {

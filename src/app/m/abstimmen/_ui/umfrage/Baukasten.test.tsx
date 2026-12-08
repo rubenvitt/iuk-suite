@@ -3,6 +3,7 @@ import { act } from "react";
 import { App } from "antd";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clickElement, fillElement, mount, query, queryAll, queryPortal, rerender, unmount } from "@/app/m/qr/_lib/test-dom";
+import { umfrageSignatur } from "../../_lib/umfrage/eingabe";
 import { STRUKTUR_GESPERRT } from "../../_lib/umfrage/oberflaeche";
 import type { Frage } from "../../_lib/umfrage/fragen";
 
@@ -39,14 +40,15 @@ const FRAGEN: Frage[] = [
   { id: "f2", art: "kurztext", titel: "Was fehlt?", pflicht: false },
 ];
 
-function baukasten(over: { fragen?: Frage[]; antworten?: number; status?: "entwurf" | "offen" | "geschlossen"; id?: string } = {}) {
+type Over = { fragen?: Frage[]; antworten?: number; status?: "entwurf" | "offen" | "geschlossen"; id?: string; titel?: string; einleitung?: string };
+function baukasten(over: Over = {}) {
   return (
     <App>
       <Baukasten
         umfrage={{
           id: over.id ?? "u1",
-          titel: "Rückblick",
-          einleitung: "",
+          titel: over.titel ?? "Rückblick",
+          einleitung: over.einleitung ?? "",
           abschluss: "Danke!",
           fragen: over.fragen ?? FRAGEN,
           frist: null,
@@ -74,6 +76,16 @@ async function enter(el: HTMLElement) {
   await act(async () => {
     el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   });
+}
+const ANGEBOT = "Ungespeicherte Änderungen wiederherstellen?";
+/** Der Server-Stand der Standard-Fixture (`baukasten()`). */
+const SERVER = { titel: "Rückblick", einleitung: "", abschluss: "Danke!", fragen: FRAGEN, frist: null as number | null };
+/** Legt einen Merker an, wie der Baukasten ihn schreibt: Entwurf plus Signatur des Server-Stands darunter. */
+function merkeFuer(id: string, entwurf: typeof SERVER, basis: typeof SERVER) {
+  window.sessionStorage.setItem(`abstimmen:baukasten:${id}`, JSON.stringify({
+    entwurf: { ...entwurf, frist: "" },
+    basis: umfrageSignatur(basis),
+  }));
 }
 async function warte(ms: number) {
   await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -331,10 +343,95 @@ describe("Baukasten", () => {
   });
 
   it("„Verwerfen“ löscht den gemerkten Stand", async () => {
-    window.sessionStorage.setItem("abstimmen:baukasten:u1", JSON.stringify({ titel: "Alt", einleitung: "", abschluss: "", fragen: FRAGEN, frist: "" }));
+    merkeFuer("u1", { ...SERVER, titel: "Anders" }, SERVER);
     await mount(baukasten());
     await clickElement(knopf("Verwerfen"));
-    expect(document.body.textContent).not.toContain("Ungespeicherte Änderungen wiederherstellen?");
+    expect(document.body.textContent).not.toContain(ANGEBOT);
     expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("gelingt das Speichern beim Verlassen, bietet der nächste Besuch nichts an", async () => {
+    await mount(baukasten({ id: "u-gut" }));
+    await fillElement(titelFeld(1), "Was fehlt noch?");
+    // Vor der Ruhezeit verlassen: der Stand geht beim Abbau hinaus.
+    expect(window.sessionStorage.length).toBe(1);
+    await unmount();
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(a.speichern).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.length).toBe(0);
+    const gespeichert = (a.speichern.mock.calls[0][1] as { fragen: Frage[] }).fragen;
+    await mount(baukasten({ id: "u-gut", fragen: gespeichert }));
+    expect(document.body.textContent).not.toContain(ANGEBOT);
+  });
+
+  it("kein falsches Angebot, nur weil der Server normalisiert (Hilfetext, Leerzeichen am Ende)", async () => {
+    const fragen: Frage[] = [FRAGEN[0], { id: "f2", art: "kurztext", titel: "Was fehlt?", hilfe: "Ehrlich", pflicht: false }];
+    const server = { ...SERVER, einleitung: "Hallo", fragen };
+    // Der Entwurf, wie der Baukasten ihn hielt: Leerzeichen am Ende, Schlüssel in Eingabereihenfolge.
+    const entwurf = { ...server, einleitung: "Hallo ", fragen: [fragen[0], { pflicht: false, hilfe: "Ehrlich", titel: "Was fehlt?", art: "kurztext", id: "f2" } as Frage] };
+    merkeFuer("u1", entwurf, server);
+    await mount(baukasten({ einleitung: "Hallo", fragen }));
+    expect(document.body.textContent).not.toContain(ANGEBOT);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("ging der Server seit dem Entwurf weiter, verfällt der Merker still", async () => {
+    merkeFuer("u1", { ...SERVER, titel: "Mein Entwurf" }, { ...SERVER, titel: "Älterer Stand" });
+    await mount(baukasten());
+    expect(document.body.textContent).not.toContain(ANGEBOT);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("wer weiterschreibt statt wiederherzustellen, verwirft das Angebot und den alten Merker", async () => {
+    merkeFuer("u1", { ...SERVER, titel: "Mein Entwurf" }, SERVER);
+    await mount(baukasten());
+    expect(document.body.textContent).toContain(ANGEBOT);
+    expect(document.body.textContent).toContain("ersetzt, was jetzt hier steht");
+    await fillElement(titelFeld(1), "Neu getippt");
+    expect(document.body.textContent).not.toContain(ANGEBOT);
+    const gemerkt = JSON.parse(window.sessionStorage.getItem("abstimmen:baukasten:u1")!) as { entwurf: { titel: string; fragen: Frage[] } };
+    expect(gemerkt.entwurf.titel).toBe("Rückblick");
+    expect(gemerkt.entwurf.fragen[1].titel).toBe("Neu getippt");
+  });
+
+  it("„Strukturänderungen verwerfen“ nennt, was wegfällt, und lässt sich rückgängig machen", async () => {
+    await mount(baukasten({ antworten: 1, fragen: [{ ...FRAGEN[0], optionen: [...FRAGEN[0].optionen!, { id: "o3", text: "Mittel" }] }, FRAGEN[1]] }));
+    // Der Server kennt o3 nicht (anderer Tab): die Struktur hier weicht ab.
+    await rerender(baukasten({ antworten: 1 }));
+    expect(query("[data-rolle='strukturkonflikt']").textContent).toContain("1 neue Option fällt weg, samt ihrem Text.");
+    await clickElement(knopf("Strukturänderungen verwerfen"));
+    expect(optionsFelder(0)).toHaveLength(2);
+    const zurueck = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.includes("Rückgängig"))!;
+    await clickElement(zurueck);
+    expect(optionsFelder(0).map((o) => o.value)).toEqual(["Gut", "Schlecht", "Mittel"]);
+  });
+
+  it("offen: wartet mehr als Leeres (neue Frage mit Titel, ohne Option mit Text), heißt es nicht „Gespeichert“", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const warnen = vi.fn();
+    window.addEventListener("beforeunload", warnen);
+    try {
+      await mount(baukasten({ status: "offen" }));
+      await clickElement(query("[data-rolle='frage-hinzufuegen']"));
+      await clickElement(queryPortal("[data-rolle='art-kachel'][data-art='einfach']"));
+      await fillElement(titelFeld(2), "Kommst du wieder?");
+      await warte(AUTOSPEICHERN_RUHE_MS);
+      expect(query("[data-rolle='speicherstatus']").textContent).toBe("Nicht alles gespeichert");
+      expect(query("[data-rolle='zurueckgehalten']").textContent).toContain("Nicht alles gespeichert");
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(true);
+    } finally {
+      window.removeEventListener("beforeunload", warnen);
+    }
+  });
+
+  it("ein Stand mit Wartegrund heißt nie „Gespeichert“, auch wenn schon der geladene einen hatte", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await mount(baukasten({ titel: "" }));
+    await fillElement(titelFeld(1), "Anders");
+    await warte(AUTOSPEICHERN_RUHE_MS);
+    expect(a.speichern).not.toHaveBeenCalled();
+    expect(query("[data-rolle='speicherstatus']").textContent).toBe("Ungespeichert");
   });
 });

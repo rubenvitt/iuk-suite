@@ -177,3 +177,52 @@ export function aufStrukturZurueck(lokal: readonly Frage[], server: readonly Fra
     return neu;
   });
 }
+
+/**
+ * Hält `speicherbarOffen` mehr zurück als Leeres? Etwa der neue Titel einer Frage, deren Optionen alle leer sind,
+ * oder eine neue Frage mit Titel, aber ohne Option mit Text. Dann ist „Gespeichert“ nicht wahr.
+ */
+export function zurueckgehaltenerInhalt(fragen: readonly Frage[], basis: readonly Frage[]): boolean {
+  const aus = new Map(speicherbarOffen(fragen, basis).map((f) => [f.id, f]));
+  const gespeichert = new Map(basis.map((f) => [f.id, f]));
+  return fragen.some((f) => {
+    const r = aus.get(f.id);
+    if (!r) return !leer(f.titel) || !leer(f.hilfe ?? "") || (f.optionen ?? []).some((o) => !leer(o.text));
+    // Blieb keine Option mit Text (auch keine gespeicherte), nahm `speicherbarOffen` die gespeicherte Frage ganz.
+    const alteTexte = new Map((gespeichert.get(f.id)?.optionen ?? []).map((o) => [o.id, o.text]));
+    const ganzErsetzt = ARTEN_MIT_OPTIONEN.has(f.art) && (f.optionen ?? []).every((o) => leer(o.text) && leer(alteTexte.get(o.id) ?? ""));
+    if (!ganzErsetzt) return false;
+    // Hier steht die gespeicherte Fassung für die ganze Frage: was außer den Optionen anders ist, wartet mit.
+    return (!leer(f.titel) && f.titel !== r.titel) || (f.hilfe ?? "") !== (r.hilfe ?? "") || f.pflicht !== r.pflicht
+      || f.art !== r.art || Boolean(f.sonstiges) !== Boolean(r.sonstiges) || f.min !== r.min || f.max !== r.max;
+  });
+}
+
+const anzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
+
+/** In Worten, was „Strukturänderungen verwerfen“ (`aufStrukturZurueck`) wegnimmt oder zurückholt. */
+export function strukturVerlust(lokal: readonly Frage[], server: readonly Frage[]): string {
+  const vomServer = new Map(server.map((s) => [s.id, s]));
+  const hier = new Set(lokal.map((f) => f.id));
+  let neueFragen = 0;
+  let neueOptionen = 0;
+  let arten = 0;
+  for (const f of lokal) {
+    const s = vomServer.get(f.id);
+    if (!s) { neueFragen++; continue; }
+    if (f.art !== s.art) arten++;
+    const alt = new Set((s.optionen ?? []).map((o) => o.id));
+    if (s.optionen) neueOptionen += (f.optionen ?? []).filter((o) => !alt.has(o.id)).length;
+  }
+  const zurueck = server.filter((s) => !hier.has(s.id)).length;
+  const saetze: string[] = [];
+  const weg = [
+    neueFragen ? anzahl(neueFragen, "neue Frage", "neue Fragen") : "",
+    neueOptionen ? anzahl(neueOptionen, "neue Option", "neue Optionen") : "",
+  ].filter(Boolean);
+  const eines = neueFragen + neueOptionen === 1;
+  if (weg.length) saetze.push(`${weg.join(" und ")} ${eines ? "fällt" : "fallen"} weg, samt ${eines ? "ihrem Text" : "ihren Texten"}.`);
+  if (arten) saetze.push(`${anzahl(arten, "Frage bekommt", "Fragen bekommen")} ihre gespeicherte Art zurück.`);
+  if (zurueck) saetze.push(`${anzahl(zurueck, "gelöschte Frage kommt", "gelöschte Fragen kommen")} zurück.`);
+  return saetze.length ? saetze.join(" ") : "Grenzen und Einstellungen gehen auf den gespeicherten Stand zurück.";
+}

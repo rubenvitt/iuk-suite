@@ -12,9 +12,11 @@ import {
   umfrageDuplizieren, umfrageLoeschen, umfrageOeffnen, umfrageSchliessen, umfrageSpeichern,
 } from "../../_actions/umfrage";
 import {
-  artWechseln, aufStrukturZurueck, dupliziere, entferne, fragenNummern, MIT_OPTIONEN, neueFrage, speicherbarOffen, verschiebe,
+  artWechseln, aufStrukturZurueck, dupliziere, entferne, fragenNummern, MIT_OPTIONEN, neueFrage, speicherbarOffen,
+  strukturVerlust, verschiebe, zurueckgehaltenerInhalt,
 } from "../../_lib/umfrage/baukasten";
 import { bereitZumOeffnen, type Problem } from "../../_lib/umfrage/bereit";
+import { umfrageSignatur } from "../../_lib/umfrage/eingabe";
 import { fragenSchema, MAX_FRAGEN, strukturSignatur, type Frage, type FrageArt } from "../../_lib/umfrage/fragen";
 import {
   antwortenText, NEUE_UMFRAGE_TITEL, STRUKTUR_GESPERRT, UMFRAGE_STATUS_TITEL, UMFRAGE_STATUS_TON,
@@ -54,30 +56,46 @@ type Daten = { titel: string; einleitung: string; abschluss: string; fragen: Fra
 /**
  * Merker in der Sitzung für einen Stand, der nicht ankam. Ein Wechsel im Modul (App Router) kennt kein
  * `beforeunload`; geht der letzte Lauf beim Abbau schief, bietet der nächste Besuch den Stand wieder an.
+ *
+ * `basis` ist die Signatur des Server-Stands, auf dem der Entwurf aufbaut (`umfrageSignatur`, normalisiert wie
+ * der Server speichert). Angeboten wird nur, wenn der Server noch genau dort steht — sonst ging es inzwischen
+ * weiter (anderer Tab, Speichern beim Abbau), und der Merker verfällt still.
  */
+type Gemerkt = { entwurf: Entwurf; basis: string | null };
+
 export function entwurfSchluessel(umfrageId: string): string {
   return `abstimmen:baukasten:${umfrageId}`;
 }
 
-function leseGemerkt(umfrageId: string): Entwurf | null {
+function leseGemerkt(umfrageId: string): Gemerkt | null {
   try {
     const roh = window.sessionStorage.getItem(entwurfSchluessel(umfrageId));
     if (!roh) return null;
-    const e = JSON.parse(roh) as Partial<Entwurf>;
-    if (typeof e.titel !== "string" || !Array.isArray(e.fragen)) return null;
-    return { titel: e.titel, einleitung: e.einleitung ?? "", abschluss: e.abschluss ?? "", fragen: e.fragen, frist: e.frist ?? "" };
+    const g = JSON.parse(roh) as { entwurf?: Partial<Entwurf>; basis?: unknown };
+    const e = g.entwurf;
+    if (!e || typeof e.titel !== "string" || !Array.isArray(e.fragen) || typeof g.basis !== "string") return null;
+    return {
+      entwurf: { titel: e.titel, einleitung: e.einleitung ?? "", abschluss: e.abschluss ?? "", fragen: e.fragen, frist: e.frist ?? "" },
+      basis: g.basis,
+    };
   } catch {
     return null;
   }
 }
 
-function merke(umfrageId: string, e: Entwurf | null) {
+function merke(umfrageId: string, g: Gemerkt | null) {
   try {
-    if (e) window.sessionStorage.setItem(entwurfSchluessel(umfrageId), JSON.stringify(e));
+    if (g) window.sessionStorage.setItem(entwurfSchluessel(umfrageId), JSON.stringify(g));
     else window.sessionStorage.removeItem(entwurfSchluessel(umfrageId));
   } catch {
     // Privater Modus oder voller Speicher: der Merker ist ein Netz, kein Versprechen.
   }
+}
+
+/** Signatur eines Entwurfs wie der Server ihn ablegen würde; `null`, wenn er so nicht ankäme (dann zählt er als anders). */
+function entwurfSignatur(e: Entwurf): string | null {
+  const frist = fristAusFeld(e.frist);
+  return frist === undefined ? null : umfrageSignatur({ ...e, frist });
 }
 
 /** 44px je Segment am Telefon (WCAG 2.5.5, Falle 4) — per Token, nicht per CSS (Vorbild `kommplan/_ui/editor/Kopfleiste.tsx`). */
@@ -87,9 +105,11 @@ const UHR = zeitFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
 const KEINE_VERBINDUNG = "Das ging nicht. Prüf deine Verbindung und versuch es noch einmal.";
 
 /** Kurz und in fester Mindestbreite, damit die Zeile nicht springt (Vorbild Kommunikationspläne). */
-function statusText(z: Speicherstand): string {
+function statusText(z: Speicherstand, inhaltWartet: boolean): string {
   switch (z.status) {
-    case "gespeichert": return z.um === null ? "Gespeichert" : `Gespeichert ${UHR.format(z.um)}`;
+    case "gespeichert":
+      if (inhaltWartet) return "Nicht alles gespeichert";
+      return z.um === null ? "Gespeichert" : `Gespeichert ${UHR.format(z.um)}`;
     case "ungespeichert": return "Ungespeichert";
     case "speichert": return "Speichert …";
     case "wartet": return "Ungespeichert";
@@ -164,6 +184,16 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
   /** Ein Stand aus der Sitzung, der beim letzten Besuch nicht ankam. Solange er angeboten wird, merkt sich nichts Neues. */
   const [angebot, setAngebot] = useState<Entwurf | null>(null);
   const angebotOffen = useRef(false);
+  /** Signatur des Server-Stands, auf dem der Baukasten gerade aufbaut (geladen bzw. zuletzt gespeichert). */
+  const geladenSignatur = useMemo(
+    () => umfrageSignatur({ titel: umfrage.titel, einleitung: umfrage.einleitung, abschluss: umfrage.abschluss, fragen: umfrage.fragen, frist: umfrage.frist }),
+    [umfrage.titel, umfrage.einleitung, umfrage.abschluss, umfrage.fragen, umfrage.frist],
+  );
+  const serverSignatur = useRef(geladenSignatur);
+  useEffect(() => { serverSignatur.current = geladenSignatur; }, [geladenSignatur]);
+  /** Der Stand für Aufrufe nach dem Abbau (Speichern beim Verlassen). */
+  const entwurfRef = useRef(entwurf);
+  useEffect(() => { entwurfRef.current = entwurf; }, [entwurf]);
   const [frischAngelegt] = useState(() => umfrage.titel === NEUE_UMFRAGE_TITEL && umfrage.fragen.every((f) => f.titel === ""));
 
   const status = umfrage.status;
@@ -177,13 +207,30 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
     return m;
   }, [probleme]);
 
+  // Offen: Leeres bleibt nur hier, bis es Text hat (gespeichert wird ohne es). Hängt daran mehr als Leeres
+  // (`zurueckgehaltenerInhalt`), ist „Gespeichert“ nicht wahr und der Browser fragt beim Verlassen nach.
+  const zurueckgehalten = useMemo(
+    () => status === "offen" && JSON.stringify(speicherbarOffen(fragen, basis)) !== JSON.stringify(fragen),
+    [status, fragen, basis],
+  );
+  const inhaltWartet = useMemo(() => zurueckgehalten && zurueckgehaltenerInhalt(fragen, basis), [zurueckgehalten, fragen, basis]);
+
   const { stand, jetzt } = useAutospeichern<Entwurf, Daten>({
     wert: entwurf,
     ruheMs: AUTOSPEICHERN_RUHE_MS,
+    auchUngespeichert: inhaltWartet,
     vorbereite: (e) => vorbereiten(e, umfrage.gespeicherterStatus, basis, Date.now()),
     speichere: async (daten) => {
       const r = await umfrageSpeichern(umfrage.id, daten);
       if (r.ok) {
+        // Auch nach dem Abbau: steht danach alles auf dem Server, verfällt der Merker hier, sonst baut er neu auf.
+        const neu = umfrageSignatur(daten);
+        serverSignatur.current = neu;
+        const e = entwurfRef.current;
+        const rest = vorbereiten(e, umfrage.gespeicherterStatus, daten.fragen, Date.now());
+        const vollstaendig = "daten" in rest && JSON.stringify(rest.daten) === JSON.stringify(daten)
+          && !(JSON.stringify(rest.daten.fragen) !== JSON.stringify(e.fragen) && zurueckgehaltenerInhalt(e.fragen, daten.fragen));
+        merke(umfrage.id, vollstaendig ? null : { entwurf: e, basis: neu });
         setBasis(daten.fragen);
         return { ok: true };
       }
@@ -192,12 +239,6 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
       return { ok: false, fehler: r.fehler };
     },
   });
-
-  // Offen: Leeres bleibt nur hier, bis es Text hat (Anzeige; gespeichert wird ohne es).
-  const zurueckgehalten = useMemo(
-    () => status === "offen" && JSON.stringify(speicherbarOffen(fragen, basis)) !== JSON.stringify(fragen),
-    [status, fragen, basis],
-  );
 
   // Probleme einer offenen Umfrage erst nach der Ruhezeit zeigen, nicht bei jedem Enter (kein roter Blitz).
   const fragenSchluessel = JSON.stringify(fragen);
@@ -212,11 +253,11 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
   useEffect(() => {
     const gemerkt = leseGemerkt(umfrage.id);
     if (!gemerkt) return;
-    const geladen: Entwurf = {
-      titel: umfrage.titel, einleitung: umfrage.einleitung, abschluss: umfrage.abschluss,
-      fragen: umfrage.fragen, frist: fristAlsFeld(umfrage.frist),
-    };
-    if (JSON.stringify(gemerkt) === JSON.stringify(geladen)) {
+    // Verloren ist nur, was auf GENAU diesem Server-Stand aufbaut und von ihm abweicht — normalisiert verglichen
+    // (der Server trimmt und ordnet die Schlüssel), sonst erschiene das Angebot nach jedem Speichern.
+    const echterVerlust = geladenSignatur !== null && gemerkt.basis === geladenSignatur
+      && entwurfSignatur(gemerkt.entwurf) !== geladenSignatur;
+    if (!echterVerlust) {
       merke(umfrage.id, null);
       return;
     }
@@ -224,16 +265,16 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
     // Ein Nachrender nach der Hydration, absichtlich: `sessionStorage` gibt es nur im Browser; schon beim ersten
     // Rendern gelesen, wiche das Server-HTML ab (Muster der Entwurfs-Wiederherstellung in `feedback/…/Zettel.tsx`).
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAngebot(gemerkt);
+    setAngebot(gemerkt.entwurf);
     // Nur beim Aufbau: ein Neulesen der Seite (router.refresh) bietet nichts neu an.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [umfrage.id]);
 
-  const unvollstaendig = stand.status !== "gespeichert" || zurueckgehalten;
+  const unvollstaendig = stand.status !== "gespeichert" || inhaltWartet;
   useEffect(() => {
     if (angebotOffen.current) return;
-    merke(umfrage.id, unvollstaendig ? entwurf : null);
-  }, [umfrage.id, entwurf, unvollstaendig, angebot]);
+    merke(umfrage.id, unvollstaendig ? { entwurf, basis: serverSignatur.current } : null);
+  }, [umfrage.id, entwurf, unvollstaendig, angebot, basis]);
 
   // Eine frisch angelegte Umfrage beginnt mit dem Titel im Fokus, markiert zum Überschreiben — nur beim Aufbau.
   useEffect(() => {
@@ -248,8 +289,16 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
     document.querySelector<HTMLElement>(`${karte}[data-rolle="${ziel.rolle}"]`)?.focus();
   }, [fragen]);
 
-  const setze = (teil: Partial<Entwurf>) => setEntwurf((e) => ({ ...e, ...teil }));
-  const setzeFragen = (f: (alt: Frage[]) => Frage[]) => setEntwurf((e) => ({ ...e, fragen: f(e.fragen) }));
+  /** Jede Bearbeitung. Wer weiterschreibt, statt wiederherzustellen, hat entschieden: das Angebot verfällt. */
+  function bearbeite(f: (e: Entwurf) => Entwurf) {
+    if (angebotOffen.current) {
+      angebotOffen.current = false;
+      setAngebot(null);
+    }
+    setEntwurf(f);
+  }
+  const setze = (teil: Partial<Entwurf>) => bearbeite((e) => ({ ...e, ...teil }));
+  const setzeFragen = (f: (alt: Frage[]) => Frage[]) => bearbeite((e) => ({ ...e, fragen: f(e.fragen) }));
 
   function angebotAnnehmen() {
     if (angebot) setEntwurf(angebot);
@@ -286,6 +335,13 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
         </span>
       ),
     });
+  }
+
+  function strukturVerwerfen() {
+    const vorher = fragen;
+    const verlust = strukturVerlust(fragen, umfrage.fragen);
+    setzeFragen((alt) => aufStrukturZurueck(alt, umfrage.fragen));
+    mitRueckgaengig(`Strukturänderungen verworfen. ${verlust}`, vorher);
   }
 
   function artGewaehlt(art: FrageArt) {
@@ -390,6 +446,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
         const r = await umfrageLoeschen(umfrage.id).catch(() => null);
         setLaeuft(null);
         if (!r?.ok) { setAktionsFehler(r?.fehler ?? KEINE_VERBINDUNG); return; }
+        merke(umfrage.id, null);
         router.push("/umfragen");
       },
     });
@@ -419,7 +476,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
             <span>{antwortenText(antworten)}</span>
             <span aria-hidden="true">·</span>
             <span className={s.speicherstatus} data-rolle="speicherstatus" data-status={stand.status} role="status" aria-live="polite">
-              {statusText(stand)}
+              {statusText(stand, inhaltWartet)}
             </span>
           </span>
         }
@@ -438,7 +495,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
         {angebot ? (
           <Alert type="info" showIcon data-rolle="wiederherstellen"
             title="Ungespeicherte Änderungen wiederherstellen?"
-            description="Beim letzten Mal kamen nicht alle Änderungen an dieser Umfrage an. Sie stehen noch in diesem Browser."
+            description="Beim letzten Besuch kamen Änderungen an dieser Umfrage nicht an; sie stehen noch in diesem Browser. Wiederherstellen ersetzt, was jetzt hier steht. Schreibst du weiter, verfällt das Angebot."
             action={
               <span className={s.statuszeile}>
                 <Button type="primary" onClick={angebotAnnehmen}>Wiederherstellen</Button>
@@ -449,9 +506,9 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
         {strukturKonflikt ? (
           <Alert type="warning" showIcon data-rolle="strukturkonflikt"
             title="Inzwischen gibt es Antworten — neue Fragen, Optionen oder Arten nimmt die Umfrage nicht mehr an."
-            description="Verwirf die Strukturänderungen: Texte, Pflicht und Reihenfolge bleiben, wie du sie geschrieben hast. Für mehr dupliziere die Umfrage danach."
+            description={`Beim Verwerfen: ${strukturVerlust(fragen, umfrage.fragen)} Texte, Pflicht und Reihenfolge der übrigen bleiben, wie du sie geschrieben hast. Für mehr dupliziere die Umfrage danach.`}
             action={
-              <Button type="primary" onClick={() => setzeFragen((alt) => aufStrukturZurueck(alt, umfrage.fragen))}>
+              <Button type="primary" onClick={strukturVerwerfen}>
                 Strukturänderungen verwerfen
               </Button>
             } />
@@ -466,7 +523,9 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
         ) : null}
         {stand.status === "gespeichert" && zurueckgehalten ? (
           <p className={s.neben} data-rolle="zurueckgehalten">
-            Leeres bleibt hier im Baukasten, bis es Text hat. Teilnehmende sehen bis dahin den gespeicherten Stand.
+            {inhaltWartet
+              ? "Nicht alles gespeichert: eine Frage ohne Option mit Text wartet hier samt ihren Änderungen. Teilnehmende sehen bis dahin den gespeicherten Stand."
+              : "Leeres bleibt hier im Baukasten, bis es Text hat. Teilnehmende sehen bis dahin den gespeicherten Stand."}
           </p>
         ) : null}
         {aktionsFehler ? <Alert type="warning" showIcon title={aktionsFehler} closable onClose={() => setAktionsFehler(null)} /> : null}
