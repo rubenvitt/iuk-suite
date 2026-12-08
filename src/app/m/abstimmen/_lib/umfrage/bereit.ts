@@ -5,15 +5,13 @@
  * Das Schema (`fragenSchema`) prüft die Form; hier steht, was es bewusst erlaubt, weil es beim Bauen ein
  * normaler Zwischenstand ist: leere Fragetexte und leere Optionen. Eine offene Umfrage darf so nicht aussehen.
  */
-import type { Frage } from "./fragen";
+import { ARTEN_MIT_OPTIONEN, type Frage } from "./fragen";
 
 export type Problem = {
   /** Die Frage, an der es liegt; `null`, wenn es die Umfrage als Ganzes betrifft. */
   frageId: string | null;
   text: string;
 };
-
-const MIT_OPTIONEN = new Set<Frage["art"]>(["einfach", "mehrfach", "liste"]);
 
 /** Die Probleme in Fragenreihenfolge; leer heißt: bereit. Nummern zählen nur Fragen, keine Zwischenüberschriften. */
 export function bereitZumOeffnen(fragen: readonly Frage[]): Problem[] {
@@ -26,7 +24,7 @@ export function bereitZumOeffnen(fragen: readonly Frage[]): Problem[] {
     }
     nummer += 1;
     if (f.titel.trim() === "") probleme.push({ frageId: f.id, text: `Frage ${nummer} braucht einen Text.` });
-    if (MIT_OPTIONEN.has(f.art)) {
+    if (ARTEN_MIT_OPTIONEN.has(f.art)) {
       (f.optionen ?? []).forEach((o, i) => {
         if (o.text.trim() === "") probleme.push({ frageId: f.id, text: `Frage ${nummer}: Option ${i + 1} ist leer.` });
       });

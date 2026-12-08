@@ -8,7 +8,7 @@
  */
 import type { Icons8Name } from "@/core/ikonen/Icons8Ikone";
 import { randomId } from "@/core/zufallsId";
-import type { Frage, FrageArt } from "./fragen";
+import { ARTEN_MIT_OPTIONEN, type Frage, type FrageArt } from "./fragen";
 
 export type ArtInfo = { titel: string; satz: string; ikone: Icons8Name };
 
@@ -31,7 +31,7 @@ export const ARTEN_REIHENFOLGE: readonly FrageArt[] = [
   "einfach", "mehrfach", "liste", "janein", "skala", "kurztext", "langtext", "zahl", "datum", "abschnitt",
 ];
 
-export const MIT_OPTIONEN: ReadonlySet<FrageArt> = new Set(["einfach", "mehrfach", "liste"]);
+export const MIT_OPTIONEN = ARTEN_MIT_OPTIONEN;
 /** „Sonstiges: ___“ gibt es bei Einfachauswahl und Auswahlliste (`pruefeAntworten`). */
 export const MIT_SONSTIGES: ReadonlySet<FrageArt> = new Set(["einfach", "liste"]);
 /** `min`/`max` heißen bei der Mehrfachauswahl „Anzahl“, bei der Zahl „Wert“ — beim Wechsel fallen sie weg. */
@@ -110,4 +110,70 @@ export function vorschauFragen(fragen: readonly Frage[]): Frage[] {
     titel: f.titel.trim() || (f.art === "abschnitt" ? "Zwischenüberschrift ohne Text" : "Frage ohne Text"),
     ...(f.optionen ? { optionen: f.optionen.map((o, i) => ({ ...o, text: o.text.trim() || `Option ${i + 1}` })) } : {}),
   }));
+}
+
+const leer = (t: string) => t.trim() === "";
+
+/**
+ * Was von einer OFFENEN Umfrage schon hinaus darf. Leeres hält nur sich selbst zurück, nicht den ganzen Stand:
+ * eine leere neue Frage oder Option fehlt im gespeicherten Stand, ein geleerter Text einer gespeicherten Frage
+ * oder Option behält seinen gespeicherten Text (`basis`). Das Ergebnis besteht `bereitZumOeffnen`, sobald die
+ * Basis es tut; das Leere bleibt im Baukasten stehen, bis es Text hat.
+ */
+export function speicherbarOffen(fragen: readonly Frage[], basis: readonly Frage[]): Frage[] {
+  const gespeichert = new Map(basis.map((f) => [f.id, f]));
+  const aus: Frage[] = [];
+  for (const f of fragen) {
+    const b = gespeichert.get(f.id);
+    if (leer(f.titel) && !b) continue;
+    const neu: Frage = leer(f.titel) && b ? { ...f, titel: b.titel } : { ...f };
+    if (ARTEN_MIT_OPTIONEN.has(f.art) && f.optionen) {
+      const alt = new Map((b?.optionen ?? []).map((o) => [o.id, o]));
+      const optionen = f.optionen.flatMap((o) => {
+        if (!leer(o.text)) return [o];
+        const bo = alt.get(o.id);
+        return bo && !leer(bo.text) ? [{ ...o, text: bo.text }] : [];
+      });
+      if (optionen.length === 0) {
+        // Keine Option mit Text: eine neue Frage wartet ganz, eine gespeicherte bleibt, wie sie war.
+        if (b) aus.push(b);
+        continue;
+      }
+      neu.optionen = optionen;
+    }
+    aus.push(neu);
+  }
+  return aus;
+}
+
+/**
+ * „Strukturänderungen verwerfen“: die Struktur des Servers (`server` — Fragen, Arten, Optionen, Grenzen), darin
+ * die Texte und die Pflicht aus dem Baukasten, zugeordnet über Frage- und Options-ID. Reihenfolge wie im
+ * Baukasten; Fragen, die dort fehlen, kommen ans Ende. Was es im Server-Stand nicht gibt, fällt weg.
+ */
+export function aufStrukturZurueck(lokal: readonly Frage[], server: readonly Frage[]): Frage[] {
+  const hier = new Map(lokal.map((f) => [f.id, f]));
+  const vomServer = new Map(server.map((s) => [s.id, s]));
+  const reihenfolge = [
+    ...lokal.filter((f) => vomServer.has(f.id)).map((f) => f.id),
+    ...server.filter((s) => !hier.has(s.id)).map((s) => s.id),
+  ];
+  return reihenfolge.map((id) => {
+    const s = vomServer.get(id)!;
+    const l = hier.get(id);
+    if (!l) return s;
+    const neu: Frage = { ...s, titel: l.titel, pflicht: s.art === "abschnitt" ? false : l.pflicht };
+    if (l.hilfe !== undefined) neu.hilfe = l.hilfe;
+    else delete neu.hilfe;
+    if (s.optionen) {
+      const texte = new Map((l.optionen ?? []).map((o) => [o.id, o.text]));
+      neu.optionen = s.optionen.map((o) => ({ id: o.id, text: texte.get(o.id) ?? o.text }));
+    }
+    if (s.skala && l.skala) {
+      neu.skala = { bis: s.skala.bis };
+      if (l.skala.links !== undefined) neu.skala.links = l.skala.links;
+      if (l.skala.rechts !== undefined) neu.skala.rechts = l.skala.rechts;
+    }
+    return neu;
+  });
 }

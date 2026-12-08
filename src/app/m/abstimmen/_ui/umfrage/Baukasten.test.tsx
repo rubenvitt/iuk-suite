@@ -2,7 +2,8 @@
 import { act } from "react";
 import { App } from "antd";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clickElement, fillElement, mount, query, queryAll, queryPortal, unmount } from "@/app/m/qr/_lib/test-dom";
+import { clickElement, fillElement, mount, query, queryAll, queryPortal, rerender, unmount } from "@/app/m/qr/_lib/test-dom";
+import { STRUKTUR_GESPERRT } from "../../_lib/umfrage/oberflaeche";
 import type { Frage } from "../../_lib/umfrage/fragen";
 
 /**
@@ -38,18 +39,19 @@ const FRAGEN: Frage[] = [
   { id: "f2", art: "kurztext", titel: "Was fehlt?", pflicht: false },
 ];
 
-function baukasten(over: { fragen?: Frage[]; antworten?: number; status?: "entwurf" | "offen" | "geschlossen" } = {}) {
+function baukasten(over: { fragen?: Frage[]; antworten?: number; status?: "entwurf" | "offen" | "geschlossen"; id?: string } = {}) {
   return (
     <App>
       <Baukasten
         umfrage={{
-          id: "u1",
+          id: over.id ?? "u1",
           titel: "Rückblick",
           einleitung: "",
           abschluss: "Danke!",
           fragen: over.fragen ?? FRAGEN,
           frist: null,
           status: over.status ?? "entwurf",
+          gespeicherterStatus: over.status ?? "entwurf",
           geheimnis: "G".repeat(24),
         }}
         antworten={over.antworten ?? 0}
@@ -66,11 +68,19 @@ function knopf(text: string, wurzel: ParentNode = document): HTMLButtonElement {
   if (!k) throw new Error(`Knopf nicht gefunden: ${text}`);
   return k;
 }
+const titelFeld = (i: number) => karten()[i].querySelector<HTMLInputElement>("[data-rolle='frage-titel']")!;
+const optionsFelder = (i: number) => Array.from(karten()[i].querySelectorAll<HTMLInputElement>("[data-rolle='option-text']"));
+async function enter(el: HTMLElement) {
+  await act(async () => {
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+}
 async function warte(ms: number) {
   await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 }
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   for (const f of Object.values(a)) f.mockReset();
   a.speichern.mockResolvedValue({ ok: true, daten: null });
 });
@@ -200,5 +210,131 @@ describe("Baukasten", () => {
     expect(vorschau()).toContain("Wie war der Abend?");
     await fillElement(karten()[0].querySelector<HTMLInputElement>("[data-rolle='frage-titel']")!, "Wie fandest du den Abend?");
     expect(vorschau()).toContain("Wie fandest du den Abend?");
+  });
+  it("eine Änderung während des Speicherns geht danach hinaus, nie zwei Läufe zugleich", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let fertig: (r: unknown) => void = () => {};
+    a.speichern.mockImplementationOnce(() => new Promise((r) => { fertig = r; }));
+    await mount(baukasten());
+    await fillElement(titelFeld(1), "Erst");
+    await warte(AUTOSPEICHERN_RUHE_MS);
+    expect(a.speichern).toHaveBeenCalledTimes(1);
+    await fillElement(titelFeld(1), "Dann");
+    await warte(AUTOSPEICHERN_RUHE_MS);
+    expect(a.speichern).toHaveBeenCalledTimes(1);
+    await act(async () => { fertig({ ok: true, daten: null }); });
+    await warte(0);
+    expect(a.speichern).toHaveBeenCalledTimes(2);
+    expect((a.speichern.mock.calls[1][1] as { fragen: Frage[] }).fragen[1].titel).toBe("Dann");
+    expect(query("[data-rolle='speicherstatus']").textContent).toMatch(/^Gespeichert/);
+  });
+
+  it("„nach unten“ verschiebt und lässt den Fokus auf dem Knopf der verschobenen Karte", async () => {
+    const drei: Frage[] = [...FRAGEN, { id: "f3", art: "janein", titel: "Kommst du wieder?", pflicht: false }];
+    await mount(baukasten({ fragen: drei }));
+    await clickElement(karten()[0].querySelector<HTMLButtonElement>("[data-rolle='nach-unten']")!);
+    expect(titelDerKarten()).toEqual(["Was fehlt?", "Wie war der Abend?", "Kommst du wieder?"]);
+    expect(document.activeElement).toBe(karten()[1].querySelector("[data-rolle='nach-unten']"));
+  });
+
+  it("nach dem Löschen steht der Fokus in der nächsten Karte, sonst in der vorigen", async () => {
+    await mount(baukasten());
+    await clickElement(karten()[0].querySelector<HTMLButtonElement>("[data-rolle='frage-loeschen']")!);
+    expect(titelDerKarten()).toEqual(["Was fehlt?"]);
+    expect(document.activeElement).toBe(titelFeld(0));
+    await fillElement(titelFeld(0), "x");
+    await clickElement(query("[data-rolle='frage-hinzufuegen']"));
+    await clickElement(queryPortal("[data-rolle='art-kachel'][data-art='janein']"));
+    await clickElement(karten()[1].querySelector<HTMLButtonElement>("[data-rolle='frage-loeschen']")!);
+    expect(document.activeElement).toBe(titelFeld(0));
+  });
+
+  it("„Rückgängig“ holt die gelöschte Karte zurück und setzt den Fokus in sie", async () => {
+    await mount(baukasten());
+    await clickElement(karten()[0].querySelector<HTMLButtonElement>("[data-rolle='frage-loeschen']")!);
+    const zurueck = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.includes("Rückgängig"))!;
+    await clickElement(zurueck);
+    expect(titelDerKarten()).toEqual(["Wie war der Abend?", "Was fehlt?"]);
+    expect(document.activeElement).toBe(titelFeld(0));
+  });
+
+  it("Duplizieren hält an, wenn der Stand nicht gespeichert werden konnte", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    a.speichern.mockResolvedValue({ ok: false, fehler: "Das ging nicht." });
+    await mount(baukasten());
+    await fillElement(titelFeld(1), "Neu");
+    await clickElement(knopf("Duplizieren"));
+    await warte(0);
+    expect(a.duplizieren).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("Kopie nicht angelegt");
+  });
+
+  it("offene Umfrage: eine leere neue Option hält die Korrektur daneben nicht auf", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await mount(baukasten({ status: "offen" }));
+    await fillElement(titelFeld(0), "Wie war der Abend denn?");
+    await enter(optionsFelder(0)[1]);
+    expect(optionsFelder(0)).toHaveLength(3);
+    // Sofort nach Enter keine rote Meldung …
+    expect(karten()[0].textContent).not.toContain("Option 3 ist leer");
+    await warte(AUTOSPEICHERN_RUHE_MS);
+    expect(a.speichern).toHaveBeenCalledTimes(1);
+    const fragen = (a.speichern.mock.calls[0][1] as { fragen: Frage[] }).fragen;
+    expect(fragen[0].titel).toBe("Wie war der Abend denn?");
+    expect(fragen[0].optionen!.map((o) => o.id)).toEqual(["o1", "o2"]);
+    expect(query("[data-rolle='speicherstatus']").textContent).toMatch(/^Gespeichert/);
+    expect(query("[data-rolle='zurueckgehalten']").textContent).toContain("Leeres");
+    // … erst nach der Ruhezeit, höflich angesagt.
+    const meldung = karten()[0].querySelector("[data-rolle='karten-probleme']")!;
+    expect(meldung.getAttribute("aria-live")).toBe("polite");
+    expect(meldung.textContent).toContain("Frage 1: Option 3 ist leer.");
+  });
+
+  it("Struktur gesperrt, während der Baukasten offen war: „Strukturänderungen verwerfen“ rettet die Texte", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    a.speichern.mockResolvedValueOnce({ ok: false, fehler: STRUKTUR_GESPERRT });
+    await mount(baukasten({ status: "offen" }));
+    await fillElement(titelFeld(1), "Was fehlt dir?");
+    await enter(optionsFelder(0)[1]);
+    await fillElement(optionsFelder(0)[2], "Mittel");
+    await warte(AUTOSPEICHERN_RUHE_MS);
+    expect(a.refresh).toHaveBeenCalled();
+    // Die Seite liest neu: inzwischen gibt es eine Antwort.
+    await rerender(baukasten({ status: "offen", antworten: 1 }));
+    await clickElement(knopf("Strukturänderungen verwerfen"));
+    expect(optionsFelder(0).map((o) => o.value)).toEqual(["Gut", "Schlecht"]);
+    expect(titelFeld(1).value).toBe("Was fehlt dir?");
+    await warte(AUTOSPEICHERN_RUHE_MS);
+    const letzte = a.speichern.mock.calls.at(-1)![1] as { fragen: Frage[] };
+    expect(letzte.fragen[0].optionen).toEqual(FRAGEN[0].optionen);
+    expect(letzte.fragen[1].titel).toBe("Was fehlt dir?");
+    expect(query("[data-rolle='speicherstatus']").textContent).toMatch(/^Gespeichert/);
+  });
+
+  it("ein ungespeicherter Stand überlebt das Verlassen der Seite und lässt sich wiederherstellen", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    a.speichern.mockResolvedValue({ ok: false, fehler: "Das ging nicht." });
+    await mount(baukasten({ id: "u-weg" }));
+    await fillElement(titelFeld(1), "Nicht verlieren");
+    await warte(AUTOSPEICHERN_RUHE_MS);
+    await unmount();
+    await mount(baukasten({ id: "u-weg" }));
+    expect(titelFeld(1).value).toBe("Was fehlt?");
+    expect(document.body.textContent).toContain("Ungespeicherte Änderungen wiederherstellen?");
+    await clickElement(knopf("Wiederherstellen"));
+    expect(titelFeld(1).value).toBe("Nicht verlieren");
+    // Gelingt das Speichern, ist der Merker weg.
+    a.speichern.mockResolvedValue({ ok: true, daten: null });
+    await warte(AUTOSPEICHERN_RUHE_MS);
+    expect(query("[data-rolle='speicherstatus']").textContent).toMatch(/^Gespeichert/);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("„Verwerfen“ löscht den gemerkten Stand", async () => {
+    window.sessionStorage.setItem("abstimmen:baukasten:u1", JSON.stringify({ titel: "Alt", einleitung: "", abschluss: "", fragen: FRAGEN, frist: "" }));
+    await mount(baukasten());
+    await clickElement(knopf("Verwerfen"));
+    expect(document.body.textContent).not.toContain("Ungespeicherte Änderungen wiederherstellen?");
+    expect(window.sessionStorage.length).toBe(0);
   });
 });

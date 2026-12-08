@@ -13,6 +13,7 @@ import type { AbgabeErgebnis, ActionErgebnis } from "../_lib/ergebnis";
 import { ladeUmfrage, UMFRAGE_GEHEIMNIS_ZEICHEN, type UmfrageDaten } from "../_lib/umfrage/abfragen";
 import { pruefeAntworten } from "../_lib/umfrage/antworten";
 import { bereitZumOeffnen } from "../_lib/umfrage/bereit";
+import { STRUKTUR_GESPERRT } from "../_lib/umfrage/oberflaeche";
 import { strukturSignatur, type Frage } from "../_lib/umfrage/fragen";
 import { antwortZeile, legeUmfrageAn, leereFrage, MAX_TITEL, umfrageEingabe, umfrageTitel } from "../_lib/umfrage/schreiben";
 import { effektiverUmfrageStatus } from "../_lib/umfrage/zustand";
@@ -36,7 +37,6 @@ const abgaben = new RateLimiter({ windowMs: 600_000, max: 30 });
 const NICHT_GEFUNDEN = "Diese Umfrage gibt es nicht.";
 const NICHT_OFFEN = "Diese Umfrage ist noch nicht offen.";
 const BEENDET = "Diese Umfrage ist beendet.";
-const NUR_TEXTE = "Diese Umfrage hat schon Antworten. Ändern kannst du nur noch Texte — für mehr dupliziere sie.";
 const BESCHAEDIGT = "Deine Antworten sind nicht angekommen. Bitte lade die Seite neu.";
 /** Eine leere Abgabe zählt nicht: sie verfälschte die Zahl der Antworten (Wortlaut wie im Formular). */
 const NICHTS_BEANTWORTET = "Bitte beantworte mindestens eine Frage.";
@@ -112,7 +112,8 @@ export async function umfrageSpeichern(
     if (!r.success) return fehler(ersteMeldung(r.error.issues));
     const e = r.data;
     const fragen = e.fragen as Frage[];
-    if (u.status === "offen") {
+    // Offen ist, was NACH dem Speichern gilt: die neue Frist kann eine abgelaufene Umfrage wieder öffnen.
+    if (effektiverUmfrageStatus({ status: u.gespeicherterStatus, frist: e.frist ?? null }, Date.now()) === "offen") {
       const problem = bereitZumOeffnen(fragen)[0];
       if (problem) return fehler(problem.text);
     }
@@ -131,7 +132,7 @@ export async function umfrageSpeichern(
       return "ok";
     });
     if (ausgang === "weg") return fehler(NICHT_GEFUNDEN);
-    if (ausgang === "nur-texte") return fehler(NUR_TEXTE);
+    if (ausgang === "nur-texte") return fehler(STRUKTUR_GESPERRT);
     revalidatePath(PFAD, "layout");
     return { ok: true, daten: null };
   });

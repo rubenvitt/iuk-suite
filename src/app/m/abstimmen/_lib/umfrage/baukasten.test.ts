@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { bereitZumOeffnen } from "./bereit";
 import {
-  ART_INFO, artWechseln, dupliziere, entferne, fragenNummern, neueFrage, optionAnfuegen, optionEntfernen, verschiebe, vorschauFragen,
+  ART_INFO, artWechseln, aufStrukturZurueck, dupliziere, speicherbarOffen, entferne, fragenNummern, neueFrage, optionAnfuegen, optionEntfernen, verschiebe, vorschauFragen,
 } from "./baukasten";
 import { FRAGE_ARTEN, fragenSchema, strukturSignatur, type Frage } from "./fragen";
 
@@ -93,6 +94,59 @@ describe("Optionen", () => {
     expect(optionEntfernen(EINFACH, "a").optionen!.map((o) => o.id)).toEqual(["b"]);
     const eine = optionEntfernen(EINFACH, "a");
     expect(optionEntfernen(eine, "b")).toBe(eine);
+  });
+});
+
+describe("speicherbarOffen — Leeres hält nur sich selbst zurück", () => {
+  const basis: Frage[] = [EINFACH, { id: "f2", art: "kurztext", titel: "Was fehlt?", pflicht: false }];
+
+  it("ohne Leeres geht alles hinaus, auch Tippfehler-Korrekturen", () => {
+    const lokal = [{ ...EINFACH, titel: "Wie war es denn?" }, basis[1]];
+    expect(speicherbarOffen(lokal, basis)).toEqual(lokal);
+  });
+
+  it("eine leere neue Option fehlt, die Korrektur daneben geht hinaus", () => {
+    const lokal: Frage[] = [{ ...EINFACH, titel: "Korrigiert", optionen: [...EINFACH.optionen!, { id: "neu", text: " " }] }, basis[1]];
+    const r = speicherbarOffen(lokal, basis);
+    expect(r[0].titel).toBe("Korrigiert");
+    expect(r[0].optionen!.map((o) => o.id)).toEqual(["a", "b"]);
+    expect(bereitZumOeffnen(r)).toEqual([]);
+  });
+
+  it("ein geleerter gespeicherter Text behält den gespeicherten; eine leere neue Frage wartet ganz", () => {
+    const lokal: Frage[] = [
+      { ...EINFACH, titel: "", optionen: [{ id: "a", text: "" }, { id: "b", text: "Mies" }] },
+      basis[1],
+      { id: "f9", art: "kurztext", titel: "", pflicht: false },
+      { id: "f8", art: "einfach", titel: "Neu", pflicht: false, optionen: [{ id: "x", text: "" }] },
+    ];
+    const r = speicherbarOffen(lokal, basis);
+    expect(r.map((f) => f.id)).toEqual(["f1", "f2"]);
+    expect(r[0].titel).toBe("Wie war es?");
+    expect(r[0].optionen).toEqual([{ id: "a", text: "Gut" }, { id: "b", text: "Mies" }]);
+    expect(bereitZumOeffnen(r)).toEqual([]);
+  });
+});
+
+describe("aufStrukturZurueck — Strukturänderungen verwerfen", () => {
+  const server: Frage[] = [EINFACH, ZAHL];
+
+  it("Struktur vom Server, Texte und Pflicht aus dem Baukasten, Reihenfolge aus dem Baukasten", () => {
+    const lokal: Frage[] = [
+      { ...ZAHL, titel: "Wie viele genau?", pflicht: true, art: "kurztext", min: undefined, max: undefined },
+      { ...EINFACH, titel: "Wie war's?", pflicht: false, sonstiges: false, optionen: [{ id: "b", text: "Mau" }, { id: "neu", text: "Mittel" }] },
+      { id: "f7", art: "janein", titel: "Neu", pflicht: false },
+    ];
+    const r = aufStrukturZurueck(lokal, server);
+    expect(strukturSignatur(r)).toBe(strukturSignatur(server));
+    expect(r.map((f) => f.id)).toEqual(["f2", "f1"]);
+    expect(r[0]).toMatchObject({ art: "zahl", min: 0, max: 10, titel: "Wie viele genau?", pflicht: true });
+    expect(r[1]).toMatchObject({ titel: "Wie war's?", pflicht: false, sonstiges: true });
+    expect(r[1].optionen).toEqual([{ id: "a", text: "Gut" }, { id: "b", text: "Mau" }]);
+  });
+
+  it("eine im Baukasten gelöschte Frage kommt zurück, ans Ende", () => {
+    expect(aufStrukturZurueck([ZAHL], server).map((f) => f.id)).toEqual(["f2", "f1"]);
   });
 });
 

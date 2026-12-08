@@ -210,11 +210,10 @@ export function FrageKarte({ frage, nummer, erste, letzte, gesperrt, probleme, o
         </div>
       ) : null}
 
-      {probleme.length ? (
-        <div role="alert">
-          {probleme.map((p) => <p key={p} className={s.fehler}>{p}</p>)}
-        </div>
-      ) : null}
+      {/* Immer im DOM, höflich angesagt: der Baukasten zeigt Probleme erst nach der Ruhezeit (kein Alarm bei Enter). */}
+      <div data-rolle="karten-probleme" aria-live="polite">
+        {probleme.map((p) => <p key={p} className={s.fehler}>{p}</p>)}
+      </div>
 
       <div className={s.kartenFuss}>
         <span>

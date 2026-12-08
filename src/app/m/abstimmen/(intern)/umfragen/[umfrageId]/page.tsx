@@ -34,6 +34,7 @@ export default async function UmfrageSeite({ params }: { params: Promise<{ umfra
           fragen: u.fragen,
           frist: u.frist,
           status: u.status,
+          gespeicherterStatus: u.gespeicherterStatus,
           geheimnis: u.geheimnis,
         }}
         antworten={antwortZahl(getDb(), u.id)}

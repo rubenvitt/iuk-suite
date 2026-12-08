@@ -263,6 +263,21 @@ describe("Zustände, Duplizieren, Löschen, Zugriff", () => {
     daten(await umfrageSpeichern(entwurf, { titel: "Y", einleitung: "", abschluss: "", fragen: leer }));
   });
 
+  it("Speichern prüft gegen den Zustand NACH der neuen Frist", async () => {
+    const { id } = await offeneUmfrage();
+    roh().prepare("UPDATE umfragen SET frist = ? WHERE id = ?").run(Date.now() - 1, id);
+    expect(ladeUmfrage(h.db, id)!.status).toBe("geschlossen");
+    const leer: Frage[] = [{ ...FRAGEN[0], titel: "" }, FRAGEN[1]];
+    // Abgelaufen bleibt abgelaufen: ein Zwischenstand ist erlaubt.
+    daten(await umfrageSpeichern(id, { titel: "R", einleitung: "", abschluss: "", fragen: leer, frist: Date.now() - 1 }));
+    // Eine neue Frist in der Zukunft öffnet sie wieder: dann nur fertig.
+    expect(await umfrageSpeichern(id, { titel: "R", einleitung: "", abschluss: "", fragen: leer, frist: Date.now() + 3_600_000 })).toEqual({
+      ok: false,
+      fehler: "Frage 1 braucht einen Text.",
+    });
+    expect(await umfrageSpeichern(id, { titel: "R", einleitung: "", abschluss: "", fragen: leer, frist: null })).toMatchObject({ ok: false });
+  });
+
   it("öffnen mit Frist in der Vergangenheit wird abgelehnt", async () => {
     const { id } = daten(await umfrageAnlegen({ titel: "X" }));
     daten(await umfrageSpeichern(id, { titel: "X", einleitung: "", abschluss: "", fragen: FRAGEN, frist: Date.now() - 1000 }));

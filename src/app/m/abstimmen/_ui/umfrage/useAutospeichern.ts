@@ -8,13 +8,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * nie eine eigene Kopie, die verloren gehen könnte — und der nächste Tastendruck oder „Erneut versuchen“
  * schickt ihn noch einmal.
  *
+ * - `vorbereite` macht aus dem Stand der Seite, was hinausgeht (`daten`), oder sagt, warum gerade nichts geht
+ *   (`grund`, Status „wartet“). Verglichen wird auf `daten`: ändert sich nur, was `vorbereite` zurückhält
+ *   (etwa eine leere Option einer offenen Umfrage), bleibt der Status „gespeichert“.
  * - Immer nur EIN Aufruf zugleich: kommt eine Änderung während des Speicherns, wartet der nächste Lauf auf den
  *   laufenden und schickt dann den dann aktuellen Stand.
- * - `pruefe` hält den Lauf an, solange der Stand so nicht gespeichert werden kann (etwa ein leerer Titel); der
- *   Grund steht dann beim Status („wartet“), nicht als Fehler.
- * - Verglichen wird per JSON: ein Stand, der dem gespeicherten gleicht (Tippen und wieder Löschen), geht nicht
- *   noch einmal hinaus.
- * - Solange etwas ungespeichert ist, fragt der Browser beim Verlassen der Seite nach.
+ * - Solange etwas ungespeichert ist, fragt der Browser beim Verlassen der Seite nach; wer sie innerhalb des
+ *   Moduls verlässt, dessen Stand geht beim Abbau noch hinaus (den Rest sichert der Baukasten in der Sitzung).
  */
 export type Speicherstand =
   | { status: "gespeichert"; um: number | null }
@@ -24,33 +24,38 @@ export type Speicherstand =
   | { status: "fehler"; meldung: string };
 
 type Ergebnis = { ok: true } | { ok: false; fehler: string };
+export type Vorbereitet<P> = { daten: P } | { grund: string };
 
 const KEINE_VERBINDUNG = "Die Änderungen sind nicht angekommen. Prüf deine Verbindung.";
 
-export function useAutospeichern<T>({
+function signatur<P>(v: Vorbereitet<P>): string | null {
+  return "daten" in v ? JSON.stringify(v.daten) : null;
+}
+
+export function useAutospeichern<T, P>({
   wert,
+  vorbereite,
   speichere,
-  pruefe,
   ruheMs,
 }: {
   wert: T;
-  speichere: (wert: T) => Promise<Ergebnis>;
-  /** Grund, warum der Stand (noch) nicht gespeichert werden kann; `null` = kann. */
-  pruefe: (wert: T) => string | null;
+  vorbereite: (wert: T) => Vorbereitet<P>;
+  speichere: (daten: P) => Promise<Ergebnis>;
   ruheMs: number;
 }) {
-  const schluessel = JSON.stringify(wert);
+  const [anfang] = useState(() => signatur(vorbereite(wert)));
   const [stand, setStand] = useState<Speicherstand>({ status: "gespeichert", um: null });
 
   const wertRef = useRef(wert);
+  const vorbereiteRef = useRef(vorbereite);
   const speichereRef = useRef(speichere);
-  const pruefeRef = useRef(pruefe);
   useEffect(() => {
     wertRef.current = wert;
+    vorbereiteRef.current = vorbereite;
     speichereRef.current = speichere;
-    pruefeRef.current = pruefe;
   });
-  const gespeichert = useRef(schluessel);
+  /** Signatur der zuletzt angekommenen Daten. */
+  const gespeichert = useRef(anfang);
   const uhr = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lauf = useRef<Promise<boolean> | null>(null);
   const zuletztUm = useRef<number | null>(null);
@@ -64,21 +69,20 @@ export function useAutospeichern<T>({
   const jetzt = useCallback(async (): Promise<boolean> => {
     anhalten();
     while (lauf.current) await lauf.current;
-    const daten = wertRef.current;
-    const sig = JSON.stringify(daten);
+    const v = vorbereiteRef.current(wertRef.current);
+    if (!("daten" in v)) {
+      setStand({ status: "wartet", grund: v.grund });
+      return false;
+    }
+    const sig = JSON.stringify(v.daten);
     if (sig === gespeichert.current) {
       setStand({ status: "gespeichert", um: zuletztUm.current });
       return true;
     }
-    const grund = pruefeRef.current(daten);
-    if (grund) {
-      setStand({ status: "wartet", grund });
-      return false;
-    }
     setStand({ status: "speichert" });
     const dieser = (async () => {
       try {
-        const r = await speichereRef.current(daten);
+        const r = await speichereRef.current(v.daten);
         if (!r.ok) {
           setStand({ status: "fehler", meldung: r.fehler });
           return false;
@@ -96,32 +100,37 @@ export function useAutospeichern<T>({
     lauf.current = null;
     if (ok) {
       // Kam während des Speicherns eine Änderung, läuft ihre Uhr schon (Effekt unten).
-      setStand(JSON.stringify(wertRef.current) === sig ? { status: "gespeichert", um: zuletztUm.current } : { status: "ungespeichert" });
+      const nachher = signatur(vorbereiteRef.current(wertRef.current));
+      setStand(nachher === sig ? { status: "gespeichert", um: zuletztUm.current } : { status: "ungespeichert" });
     }
     return ok;
   }, []);
 
+  const schluessel = JSON.stringify(wert);
   useEffect(() => {
-    if (schluessel === gespeichert.current) {
-      anhalten();
+    anhalten();
+    if (signatur(vorbereiteRef.current(wertRef.current)) === gespeichert.current) {
       if (!lauf.current) setStand((s) => (s.status === "gespeichert" ? s : { status: "gespeichert", um: zuletztUm.current }));
       return;
     }
     setStand((s) => (s.status === "speichert" ? s : { status: "ungespeichert" }));
-    anhalten();
     uhr.current = setTimeout(() => void jetzt(), ruheMs);
     return anhalten;
   }, [schluessel, ruheMs, jetzt]);
 
   // Wer die Seite innerhalb der Ruhezeit im Modul verlässt (Zurück, Menü), dessen letzter Stand geht trotzdem hinaus.
   useEffect(() => () => {
-    if (JSON.stringify(wertRef.current) !== gespeichert.current) void jetzt();
+    if (signatur(vorbereiteRef.current(wertRef.current)) !== gespeichert.current) void jetzt();
   }, [jetzt]);
 
   const offen = stand.status !== "gespeichert";
   useEffect(() => {
     if (!offen) return;
-    const warnen = (e: BeforeUnloadEvent) => e.preventDefault();
+    const warnen = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      // Ältere Browser fragen nur mit gesetztem `returnValue` nach.
+      e.returnValue = "";
+    };
     window.addEventListener("beforeunload", warnen);
     return () => window.removeEventListener("beforeunload", warnen);
   }, [offen]);

@@ -11,16 +11,20 @@ import { randomId } from "@/core/zufallsId";
 import {
   umfrageDuplizieren, umfrageLoeschen, umfrageOeffnen, umfrageSchliessen, umfrageSpeichern,
 } from "../../_actions/umfrage";
-import { artWechseln, dupliziere, entferne, fragenNummern, neueFrage, verschiebe } from "../../_lib/umfrage/baukasten";
+import {
+  artWechseln, aufStrukturZurueck, dupliziere, entferne, fragenNummern, MIT_OPTIONEN, neueFrage, speicherbarOffen, verschiebe,
+} from "../../_lib/umfrage/baukasten";
 import { bereitZumOeffnen, type Problem } from "../../_lib/umfrage/bereit";
-import { fragenSchema, MAX_FRAGEN, type Frage, type FrageArt } from "../../_lib/umfrage/fragen";
-import { antwortenText, NEUE_UMFRAGE_TITEL, UMFRAGE_STATUS_TITEL, UMFRAGE_STATUS_TON } from "../../_lib/umfrage/oberflaeche";
-import type { UmfrageStatus } from "../../_lib/umfrage/zustand";
+import { fragenSchema, MAX_FRAGEN, strukturSignatur, type Frage, type FrageArt } from "../../_lib/umfrage/fragen";
+import {
+  antwortenText, NEUE_UMFRAGE_TITEL, STRUKTUR_GESPERRT, UMFRAGE_STATUS_TITEL, UMFRAGE_STATUS_TON,
+} from "../../_lib/umfrage/oberflaeche";
+import { effektiverUmfrageStatus, type UmfrageStatus } from "../../_lib/umfrage/zustand";
 import { fristAlsFeld, fristAusFeld } from "../../_lib/wahl/oberflaeche";
 import { ArtWahl } from "./ArtWahl";
 import { FrageKarte } from "./FrageKarte";
 import { Teilen } from "./Teilen";
-import { useAutospeichern, type Speicherstand } from "./useAutospeichern";
+import { useAutospeichern, type Speicherstand, type Vorbereitet } from "./useAutospeichern";
 import { Vorschau } from "./Vorschau";
 import s from "./baukasten.module.css";
 
@@ -37,11 +41,44 @@ export type BaukastenUmfrage = {
   frist: number | null;
   /** Der geltende Zustand (`effektiverUmfrageStatus`). */
   status: UmfrageStatus;
+  /** Der gespeicherte Zustand; mit der Frist aus dem Baukasten ergibt er, was nach dem Speichern gilt (wie der Server). */
+  gespeicherterStatus: UmfrageStatus;
   geheimnis: string;
 };
 
 /** Der bearbeitete Stand. Die Frist bleibt als Feldtext, bis sie gespeichert wird (halb getippt ist kein Fehler). */
 type Entwurf = { titel: string; einleitung: string; abschluss: string; fragen: Frage[]; frist: string };
+/** Was an `umfrageSpeichern` geht. */
+type Daten = { titel: string; einleitung: string; abschluss: string; fragen: Frage[]; frist: number | null };
+
+/**
+ * Merker in der Sitzung für einen Stand, der nicht ankam. Ein Wechsel im Modul (App Router) kennt kein
+ * `beforeunload`; geht der letzte Lauf beim Abbau schief, bietet der nächste Besuch den Stand wieder an.
+ */
+export function entwurfSchluessel(umfrageId: string): string {
+  return `abstimmen:baukasten:${umfrageId}`;
+}
+
+function leseGemerkt(umfrageId: string): Entwurf | null {
+  try {
+    const roh = window.sessionStorage.getItem(entwurfSchluessel(umfrageId));
+    if (!roh) return null;
+    const e = JSON.parse(roh) as Partial<Entwurf>;
+    if (typeof e.titel !== "string" || !Array.isArray(e.fragen)) return null;
+    return { titel: e.titel, einleitung: e.einleitung ?? "", abschluss: e.abschluss ?? "", fragen: e.fragen, frist: e.frist ?? "" };
+  } catch {
+    return null;
+  }
+}
+
+function merke(umfrageId: string, e: Entwurf | null) {
+  try {
+    if (e) window.sessionStorage.setItem(entwurfSchluessel(umfrageId), JSON.stringify(e));
+    else window.sessionStorage.removeItem(entwurfSchluessel(umfrageId));
+  } catch {
+    // Privater Modus oder voller Speicher: der Merker ist ein Netz, kein Versprechen.
+  }
+}
 
 /** 44px je Segment am Telefon (WCAG 2.5.5, Falle 4) — per Token, nicht per CSS (Vorbild `kommplan/_ui/editor/Kopfleiste.tsx`). */
 const UMSCHALTER_DICHTE: ThemeConfig = { components: { Segmented: { controlHeight: 48 } } };
@@ -60,22 +97,33 @@ function statusText(z: Speicherstand): string {
   }
 }
 
-/** Warum dieser Stand nicht gespeichert werden kann — in Worten für die Person, `null` = kann. */
-function speicherHindernis(e: Entwurf, status: UmfrageStatus): string | null {
-  if (!e.titel.trim()) return "Die Umfrage braucht einen Titel.";
-  if (fristAusFeld(e.frist) === undefined) return "Bitte Datum und Uhrzeit der Frist vollständig angeben.";
+/**
+ * Was von diesem Stand hinausgeht — oder in Worten, warum gerade nichts. Eine OFFENE Umfrage nimmt der Server
+ * nur fertig an (`umfrageSpeichern`, geprüft mit der neuen Frist); Leeres hält dort nur sich selbst zurück
+ * (`speicherbarOffen` gegen den zuletzt gespeicherten Stand `basis`), alles andere geht hinaus.
+ */
+function vorbereiten(e: Entwurf, gespeicherterStatus: UmfrageStatus, basis: Frage[], jetzt: number): Vorbereitet<Daten> {
+  if (!e.titel.trim()) return { grund: "Die Umfrage braucht einen Titel." };
+  const frist = fristAusFeld(e.frist);
+  if (frist === undefined) return { grund: "Bitte Datum und Uhrzeit der Frist vollständig angeben." };
   const r = fragenSchema.safeParse(e.fragen);
   if (!r.success) {
     const stelle = r.error.issues[0]?.path[0];
     const nr = typeof stelle === "number" ? fragenNummern(e.fragen)[stelle] : null;
     const wo = nr ? `Bei Frage ${nr}` : "Bei einer Frage";
-    return r.error.issues[0]?.message === "min ist größer als max"
-      ? `${wo} ist der kleinste Wert größer als der größte.`
-      : `${wo} stimmt eine Angabe nicht.`;
+    return {
+      grund: r.error.issues[0]?.message === "min ist größer als max"
+        ? `${wo} ist der kleinste Wert größer als der größte.`
+        : `${wo} stimmt eine Angabe nicht.`,
+    };
   }
-  // Eine offene Umfrage nimmt der Server nur fertig an (`umfrageSpeichern`); bis dahin wartet der Stand hier.
-  if (status === "offen") return bereitZumOeffnen(e.fragen)[0]?.text ?? null;
-  return null;
+  let fragen = e.fragen;
+  if (effektiverUmfrageStatus({ status: gespeicherterStatus, frist }, jetzt) === "offen") {
+    fragen = speicherbarOffen(e.fragen, basis);
+    const problem = bereitZumOeffnen(fragen)[0];
+    if (problem) return { grund: problem.text };
+  }
+  return { daten: { titel: e.titel, einleitung: e.einleitung, abschluss: e.abschluss, fragen, frist } };
 }
 
 /**
@@ -88,7 +136,9 @@ function speicherHindernis(e: Entwurf, status: UmfrageStatus): string | null {
  *
  * NACH DER ERSTEN ANTWORT ist die Struktur gesperrt (Server: `strukturSignatur` in `umfrageSpeichern`):
  * Texte, Pflicht und Reihenfolge bleiben änderbar, Art, Optionen, Grenzen, neue oder gelöschte Fragen nicht.
- * Der Weg zur geänderten Fassung ist „Duplizieren“.
+ * Der Weg zur geänderten Fassung ist „Duplizieren“. Kommt die erste Antwort, während hier gebaut wird, lehnt der
+ * Server die Struktur ab; „Strukturänderungen verwerfen“ setzt den Stand auf die Server-Struktur zurück und
+ * behält Texte und Pflicht (`aufStrukturZurueck`).
  */
 export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfrage; antworten: number; link: string }) {
   const { message, modal } = App.useApp();
@@ -106,9 +156,15 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
   const [zeigeProbleme, setZeigeProbleme] = useState(false);
   const [laeuft, setLaeuft] = useState<"oeffnen" | "schliessen" | "duplizieren" | "loeschen" | null>(null);
   const [aktionsFehler, setAktionsFehler] = useState<string | null>(null);
-  /** Wohin der Fokus nach dem nächsten Rendern geht (neue Karte, verschobene Karte). */
-  const fokus = useRef<{ frageId: string; rolle: string } | null>(null);
+  /** Wohin der Fokus nach dem nächsten Rendern geht (neue, verschobene, nachrückende Karte); `frageId: null` = die Seite. */
+  const fokus = useRef<{ frageId: string | null; rolle: string } | null>(null);
   const titelFeld = useRef<HTMLInputElement>(null);
+  /** Der zuletzt angekommene Fragenstand: gegen ihn hält `speicherbarOffen` Leeres zurück. */
+  const [basis, setBasis] = useState<Frage[]>(umfrage.fragen);
+  /** Ein Stand aus der Sitzung, der beim letzten Besuch nicht ankam. Solange er angeboten wird, merkt sich nichts Neues. */
+  const [angebot, setAngebot] = useState<Entwurf | null>(null);
+  const angebotOffen = useRef(false);
+  const [frischAngelegt] = useState(() => umfrage.titel === NEUE_UMFRAGE_TITEL && umfrage.fragen.every((f) => f.titel === ""));
 
   const status = umfrage.status;
   const gesperrt = antworten > 0;
@@ -121,43 +177,99 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
     return m;
   }, [probleme]);
 
-  const { stand, jetzt } = useAutospeichern<Entwurf>({
+  const { stand, jetzt } = useAutospeichern<Entwurf, Daten>({
     wert: entwurf,
     ruheMs: AUTOSPEICHERN_RUHE_MS,
-    pruefe: (e) => speicherHindernis(e, status),
-    speichere: async (e) => {
-      const r = await umfrageSpeichern(umfrage.id, {
-        titel: e.titel,
-        einleitung: e.einleitung,
-        abschluss: e.abschluss,
-        fragen: e.fragen,
-        frist: fristAusFeld(e.frist) ?? null,
-      });
+    vorbereite: (e) => vorbereiten(e, umfrage.gespeicherterStatus, basis, Date.now()),
+    speichere: async (daten) => {
+      const r = await umfrageSpeichern(umfrage.id, daten);
+      if (r.ok) {
+        setBasis(daten.fragen);
+        return { ok: true };
+      }
       // Kam inzwischen eine Antwort (Struktur gesperrt) oder ging der Zustand weiter: die Seite neu lesen.
-      if (!r.ok) router.refresh();
-      return r.ok ? { ok: true } : { ok: false, fehler: r.fehler };
+      router.refresh();
+      return { ok: false, fehler: r.fehler };
     },
   });
 
-  // Eine frisch angelegte Umfrage beginnt mit dem Titel im Fokus, markiert zum Überschreiben.
+  // Offen: Leeres bleibt nur hier, bis es Text hat (Anzeige; gespeichert wird ohne es).
+  const zurueckgehalten = useMemo(
+    () => status === "offen" && JSON.stringify(speicherbarOffen(fragen, basis)) !== JSON.stringify(fragen),
+    [status, fragen, basis],
+  );
+
+  // Probleme einer offenen Umfrage erst nach der Ruhezeit zeigen, nicht bei jedem Enter (kein roter Blitz).
+  const fragenSchluessel = JSON.stringify(fragen);
+  const [ruhigerStand, setRuhigerStand] = useState(fragenSchluessel);
   useEffect(() => {
-    if (umfrage.titel === NEUE_UMFRAGE_TITEL && umfrage.fragen.every((f) => f.titel === "")) titelFeld.current?.select();
-  }, [umfrage.titel, umfrage.fragen]);
+    const uhr = setTimeout(() => setRuhigerStand(fragenSchluessel), AUTOSPEICHERN_RUHE_MS);
+    return () => clearTimeout(uhr);
+  }, [fragenSchluessel]);
+  const ruhig = ruhigerStand === fragenSchluessel;
+
+  // ZUERST deklariert: ein gemerkter Stand wird angeboten, bevor der Merker darunter etwas überschreibt.
+  useEffect(() => {
+    const gemerkt = leseGemerkt(umfrage.id);
+    if (!gemerkt) return;
+    const geladen: Entwurf = {
+      titel: umfrage.titel, einleitung: umfrage.einleitung, abschluss: umfrage.abschluss,
+      fragen: umfrage.fragen, frist: fristAlsFeld(umfrage.frist),
+    };
+    if (JSON.stringify(gemerkt) === JSON.stringify(geladen)) {
+      merke(umfrage.id, null);
+      return;
+    }
+    angebotOffen.current = true;
+    // Ein Nachrender nach der Hydration, absichtlich: `sessionStorage` gibt es nur im Browser; schon beim ersten
+    // Rendern gelesen, wiche das Server-HTML ab (Muster der Entwurfs-Wiederherstellung in `feedback/…/Zettel.tsx`).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAngebot(gemerkt);
+    // Nur beim Aufbau: ein Neulesen der Seite (router.refresh) bietet nichts neu an.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [umfrage.id]);
+
+  const unvollstaendig = stand.status !== "gespeichert" || zurueckgehalten;
+  useEffect(() => {
+    if (angebotOffen.current) return;
+    merke(umfrage.id, unvollstaendig ? entwurf : null);
+  }, [umfrage.id, entwurf, unvollstaendig, angebot]);
+
+  // Eine frisch angelegte Umfrage beginnt mit dem Titel im Fokus, markiert zum Überschreiben — nur beim Aufbau.
+  useEffect(() => {
+    if (frischAngelegt) titelFeld.current?.select();
+  }, [frischAngelegt]);
 
   useEffect(() => {
     const ziel = fokus.current;
     if (!ziel) return;
     fokus.current = null;
-    document
-      .querySelector<HTMLElement>(`[data-frage-id="${CSS.escape(ziel.frageId)}"] [data-rolle="${ziel.rolle}"]`)
-      ?.focus();
+    const karte = ziel.frageId === null ? "" : `[data-frage-id="${CSS.escape(ziel.frageId)}"] `;
+    document.querySelector<HTMLElement>(`${karte}[data-rolle="${ziel.rolle}"]`)?.focus();
   }, [fragen]);
 
   const setze = (teil: Partial<Entwurf>) => setEntwurf((e) => ({ ...e, ...teil }));
   const setzeFragen = (f: (alt: Frage[]) => Frage[]) => setEntwurf((e) => ({ ...e, fragen: f(e.fragen) }));
 
-  /** Umkehrbares wirkt sofort und bietet „Rückgängig“ (README, Formulare 4). */
-  function mitRueckgaengig(text: string, vorher: Frage[]) {
+  function angebotAnnehmen() {
+    if (angebot) setEntwurf(angebot);
+    angebotOffen.current = false;
+    setAngebot(null);
+  }
+
+  function angebotVerwerfen() {
+    angebotOffen.current = false;
+    merke(umfrage.id, null);
+    setAngebot(null);
+  }
+
+  /** Die Struktur hier weicht von der des Servers ab, und er nimmt sie nicht mehr an (erste Antwort kam dazwischen). */
+  const strukturKonflikt =
+    (gesperrt || (stand.status === "fehler" && stand.meldung === STRUKTUR_GESPERRT)) &&
+    strukturSignatur(fragen) !== strukturSignatur(umfrage.fragen);
+
+  /** Umkehrbares wirkt sofort und bietet „Rückgängig“ (README, Formulare 4); danach steht der Fokus in `fokusDanach`. */
+  function mitRueckgaengig(text: string, vorher: Frage[], fokusDanach?: string) {
     const schluessel = `rueckgaengig-${randomId()}`;
     void message.open({
       key: schluessel,
@@ -166,7 +278,11 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
       content: (
         <span>
           {text}{" "}
-          <Button type="link" onClick={() => { setze({ fragen: vorher }); message.destroy(schluessel); }}>Rückgängig</Button>
+          <Button type="link" onClick={() => {
+            if (fokusDanach) fokus.current = { frageId: fokusDanach, rolle: "frage-titel" };
+            setze({ fragen: vorher });
+            message.destroy(schluessel);
+          }}>Rückgängig</Button>
         </span>
       ),
     });
@@ -187,8 +303,8 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
     if (!alt || alt.art === art) return;
     fokus.current = { frageId: alt.id, rolle: "frage-titel" };
     setzeFragen((liste) => liste.map((f) => (f.id === wahl.frageId ? artWechseln(f, art) : f)));
-    const fallenWeg = (alt.optionen?.length ?? 0) > 0 && !["einfach", "mehrfach", "liste"].includes(art);
-    if (fallenWeg) mitRueckgaengig("Art gewechselt, die Optionen sind weg.", vorher);
+    const fallenWeg = (alt.optionen?.length ?? 0) > 0 && !MIT_OPTIONEN.has(art);
+    if (fallenWeg) mitRueckgaengig("Art gewechselt, die Optionen sind weg.", vorher, alt.id);
   }
 
   function springeZu(p: Problem) {
@@ -246,8 +362,11 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
     setLaeuft("duplizieren");
     setAktionsFehler(null);
     try {
-      // Die Kopie nimmt den gespeicherten Stand: erst speichern, was hier steht.
-      await jetzt();
+      // Die Kopie nimmt den gespeicherten Stand: erst speichern, was hier steht — und nur weiter, wenn das gelang.
+      if (!(await jetzt())) {
+        setAktionsFehler("Kopie nicht angelegt: deine letzten Änderungen sind noch nicht gespeichert, die Kopie hätte sie nicht.");
+        return;
+      }
       const r = await umfrageDuplizieren(umfrage.id);
       if (!r.ok) { setAktionsFehler(r.fehler); return; }
       void message.success("Kopie angelegt — ein neuer Entwurf mit eigenem Link.");
@@ -305,7 +424,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
           </span>
         }
         aktionen={
-          <span className={s.statuszeile}>
+          <span className={s.kopfAktionen}>
             <Button icon={<Icons8Ikone name="qr-code" groesse={16} />} onClick={() => setTeilen(true)}>Teilen</Button>
             <Button icon={<Icons8Ikone name="copy" groesse={16} />} loading={laeuft === "duplizieren"} onClick={() => void duplizieren()}>
               Duplizieren
@@ -316,7 +435,27 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
       />
 
       <div className={s.bearbeitenSpalte} style={{ marginBlockEnd: 16 }}>
-        {stand.status === "fehler" ? (
+        {angebot ? (
+          <Alert type="info" showIcon data-rolle="wiederherstellen"
+            title="Ungespeicherte Änderungen wiederherstellen?"
+            description="Beim letzten Mal kamen nicht alle Änderungen an dieser Umfrage an. Sie stehen noch in diesem Browser."
+            action={
+              <span className={s.statuszeile}>
+                <Button type="primary" onClick={angebotAnnehmen}>Wiederherstellen</Button>
+                <Button onClick={angebotVerwerfen}>Verwerfen</Button>
+              </span>
+            } />
+        ) : null}
+        {strukturKonflikt ? (
+          <Alert type="warning" showIcon data-rolle="strukturkonflikt"
+            title="Inzwischen gibt es Antworten — neue Fragen, Optionen oder Arten nimmt die Umfrage nicht mehr an."
+            description="Verwirf die Strukturänderungen: Texte, Pflicht und Reihenfolge bleiben, wie du sie geschrieben hast. Für mehr dupliziere die Umfrage danach."
+            action={
+              <Button type="primary" onClick={() => setzeFragen((alt) => aufStrukturZurueck(alt, umfrage.fragen))}>
+                Strukturänderungen verwerfen
+              </Button>
+            } />
+        ) : stand.status === "fehler" ? (
           <Alert type="warning" showIcon data-rolle="speicherfehler"
             title={`Nicht gespeichert: ${stand.meldung}`}
             description="Deine Änderungen stehen noch hier auf der Seite."
@@ -324,6 +463,11 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
         ) : null}
         {stand.status === "wartet" ? (
           <p className={s.neben} data-rolle="speicherhinweis">Noch nicht gespeichert: {stand.grund}</p>
+        ) : null}
+        {stand.status === "gespeichert" && zurueckgehalten ? (
+          <p className={s.neben} data-rolle="zurueckgehalten">
+            Leeres bleibt hier im Baukasten, bis es Text hat. Teilnehmende sehen bis dahin den gespeicherten Stand.
+          </p>
         ) : null}
         {aktionsFehler ? <Alert type="warning" showIcon title={aktionsFehler} closable onClose={() => setAktionsFehler(null)} /> : null}
         {gesperrt ? (
@@ -357,8 +501,8 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
         <div className={s.bearbeitenSpalte}>
           <section className={s.karte} aria-label="Titel und Rahmentexte">
             <div className={s.feld}>
-              <label className={s.feldTitel} htmlFor="umfrage-titel">Titel</label>
-              <Input id="umfrage-titel" ref={(el) => { titelFeld.current = el?.input ?? null; }} data-rolle="umfrage-titel"
+              <label className={`${s.feldTitel} ${s.pflicht}`} htmlFor="umfrage-titel">Titel</label>
+              <Input id="umfrage-titel" aria-required="true" ref={(el) => { titelFeld.current = el?.input ?? null; }} data-rolle="umfrage-titel"
                 value={entwurf.titel} maxLength={200} status={entwurf.titel.trim() ? undefined : "error"}
                 onChange={(e) => setze({ titel: e.target.value })} />
               {entwurf.titel.trim() ? null : <p className={s.fehler}>Die Umfrage braucht einen Titel.</p>}
@@ -390,7 +534,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
               erste={i === 0}
               letzte={i === fragen.length - 1}
               gesperrt={gesperrt}
-              probleme={zeigeProbleme || status === "offen" ? problemeJe.get(f.id) ?? [] : []}
+              probleme={zeigeProbleme || (status === "offen" && ruhig) ? problemeJe.get(f.id) ?? [] : []}
               onAendern={(neu) => setzeFragen((alt) => alt.map((x) => (x.id === f.id ? neu : x)))}
               onArtWechseln={() => setArtWahl({ zweck: "wechseln", frageId: f.id })}
               onHoch={() => {
@@ -408,8 +552,10 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
               }}
               onLoeschen={() => {
                 const vorher = fragen;
+                const nachbar = fragen[i + 1] ?? fragen[i - 1];
+                fokus.current = nachbar ? { frageId: nachbar.id, rolle: "frage-titel" } : { frageId: null, rolle: "frage-hinzufuegen" };
                 setze({ fragen: entferne(fragen, i) });
-                mitRueckgaengig(`${nummern[i] === null ? "Zwischenüberschrift" : `Frage ${nummern[i]}`} gelöscht.`, vorher);
+                mitRueckgaengig(`${nummern[i] === null ? "Zwischenüberschrift" : `Frage ${nummern[i]}`} gelöscht.`, vorher, f.id);
               }}
             />
           ))}

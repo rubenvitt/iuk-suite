@@ -15,6 +15,9 @@ export const FRAGE_ARTEN = [
 
 export type FrageArt = (typeof FRAGE_ARTEN)[number];
 
+/** Die Arten mit Optionen — Schema, Bereitschaftsprüfung und Baukasten lesen dieselbe Menge. */
+export const ARTEN_MIT_OPTIONEN: ReadonlySet<FrageArt> = new Set<FrageArt>(["einfach", "mehrfach", "liste"]);
+
 export type Frage = {
   id: string;
   art: FrageArt;
@@ -81,7 +84,7 @@ export const fragenSchema = z
           ctx.addIssue({ code: "custom", message: "Reservierte Options-ID", path: [i, "optionen", j, "id"] });
         }
       }
-      const braucht = f.art === "einfach" || f.art === "mehrfach" || f.art === "liste";
+      const braucht = ARTEN_MIT_OPTIONEN.has(f.art);
       if (braucht && (f.optionen?.length ?? 0) === 0) {
         ctx.addIssue({ code: "custom", message: "Optionen fehlen", path: [i, "optionen"] });
       }

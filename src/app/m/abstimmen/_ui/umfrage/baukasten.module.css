@@ -13,7 +13,7 @@
 .spalten[data-ansicht="vorschau"] > .bearbeitenSpalte { display: none; }
 .umschalter { margin-block-end: 16px; }
 
-@container (min-width: 1000px) {
+@container (min-width: 900px) {
   .spalten { grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); }
   .spalten[data-ansicht] > .bearbeitenSpalte,
   .spalten[data-ansicht] > .vorschauSpalte { display: block; }
@@ -26,6 +26,12 @@
 /* ---- Hinweise oben: Speicherstand, Sperre, Probleme ---- */
 
 .statuszeile { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Kopfaktionen: am Telefon untereinander und voll breit (Daumen, keine halb umgebrochene Zeile). */
+.kopfAktionen { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (max-width: 767px) {
+  .kopfAktionen { display: flex; flex-direction: column; align-items: stretch; inline-size: 100%; }
+  .kopfAktionen > * { inline-size: 100%; }
+}
 .speicherstatus { font-variant-numeric: tabular-nums; min-width: 9em; display: inline-block; }
 .speicherstatus[data-status="fehler"] { color: #8c0d16; }
 :root[data-theme="dark"] .speicherstatus[data-status="fehler"] { color: #e8837c; }
@@ -62,6 +68,8 @@
 
 .feld { display: flex; flex-direction: column; gap: 6px; }
 .feldTitel { font-weight: 600; font-size: 14px; }
+/* Pflichtmarke. Nicht rot: Rot ist hier Fehler (Falle 3); Screenreader hören `aria-required` am Feld. */
+.pflicht::before { content: "*"; color: var(--iuk-gedaempft); margin-inline-end: 4px; }
 .neben { font-size: 12px; line-height: 1.5; color: var(--iuk-gedaempft); margin: 0; }
 .fehler { font-size: 12px; line-height: 1.5; color: #8c0d16; margin: 0; }
 :root[data-theme="dark"] .fehler { color: #e8837c; }

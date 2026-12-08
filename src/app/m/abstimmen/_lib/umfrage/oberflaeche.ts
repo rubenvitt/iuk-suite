@@ -23,5 +23,12 @@ export function antwortenText(n: number): string {
   return n === 1 ? "1 Antwort" : `${n} Antworten`;
 }
 
+/**
+ * Die Ablehnung von `umfrageSpeichern`, wenn eine Strukturänderung auf schon vorhandene Antworten trifft. Hier
+ * statt in der Action (eine `"use server"`-Datei exportiert nur Funktionen): der Baukasten erkennt an genau
+ * diesem Text, dass er „Strukturänderungen verwerfen“ anbieten muss.
+ */
+export const STRUKTUR_GESPERRT = "Diese Umfrage hat schon Antworten. Ändern kannst du nur noch Texte — für mehr dupliziere sie.";
+
 /** Der Titel einer frisch angelegten Umfrage; der Baukasten setzt den Fokus in dieses Feld. */
 export const NEUE_UMFRAGE_TITEL = "Neue Umfrage";
