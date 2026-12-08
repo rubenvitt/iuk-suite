@@ -243,6 +243,13 @@ export const MODULES: ModuleDef[] = [
   { key: "veranstaltungen", title: "Veranstaltungen", icon: "megaphone", shell: "full",
     requiresAuth: true, requiredGroups: ["veranstaltungen-nutzer", "veranstaltungen-admin"], adminGroups: ["veranstaltungen-admin"],
     prodHosts: [], showInSwitcher: true, switcherGroupSources: ["access"] },
+  // abstimmen: geheime Wahlen und Umfragen. requiresAuth: false, weil die Teilnahme ohne Anmeldung geht:
+  // Stimmzettel (`/w/…`), Umfrage (`/u/…`), Beamer (`/beamer/…`) und öffentliches Ergebnis (`/ergebnis/…`) —
+  // das Geheimnis bzw. der Code im Pfad ist dort der Zugang (Vorbild feedback). Die Verwaltung riegelt
+  // `_lib/zugang.ts` über die Gruppen; die Middleware gatet sie hier nicht.
+  { key: "abstimmen", title: "Abstimmen", icon: "checked-checkbox", shell: "full",
+    requiresAuth: false, requiredGroups: ["abstimmen-nutzer", "abstimmen-admin"], adminGroups: ["abstimmen-admin"],
+    prodHosts: [], showInSwitcher: true, switcherGroupSources: ["access", "admin"] },
   // gemeinschaft: die Helfergruppe „Gemeinschaft“ (IDA-320) mit Events, Projekten, Aufgaben und der Vermietung der
   // Bar (IDA-315). requiresAuth: false, weil drei Teile ohne Anmeldung gehen: Bar anfragen (`/bar`), Statusseite
   // einer Anfrage (`/status/<code>`) und der persönliche Link eines Mitglieds (`/mein/<link>`) — Mitglieder haben
@@ -423,6 +430,8 @@ export const VERTRAULICHE_ANSICHTEN: readonly { modul: string; muster: RegExp }[
   { modul: "feedback", muster: /^\/m\/feedback\/k(\/|$)/ },
   // feedback, Live-Quiz: Beitrittscode (Handy) bzw. Moderations-Secret (Beamer) im Pfad — no-store, noindex, no-referrer.
   { modul: "feedback", muster: /^\/m\/feedback\/(q|beamer)\/[^/]/ },
+  // abstimmen: Stimmzettel, Umfrage, Beamer und Ergebnis — Geheimnis oder Code im Pfad.
+  { modul: "abstimmen", muster: /^\/m\/abstimmen\/(w|u|beamer|ergebnis)(\/|$)/ },
 ];
 
 /**
@@ -443,7 +452,7 @@ export const VERTRAULICHE_STROEME: readonly RegExp[] = [/^\/m\/feedback\/(q|beam
 export const APP_BEREICHE: readonly { titel: string; module: readonly string[] }[] = [
   { titel: "Einsatz & Lage", module: ["einsatzbuch", "lagemonitor", "kommplan", "radio", "uav"] },
   { titel: "Material & Technik", module: ["lagerbuch", "verpflegung", "fahrzeuge", "wartung", "qr", "unterkunft"] },
-  { titel: "Menschen & Planung", module: ["helfer", "veranstaltungen", "schichtplan", "aufgaben", "gemeinschaft"] },
+  { titel: "Menschen & Planung", module: ["helfer", "veranstaltungen", "schichtplan", "aufgaben", "gemeinschaft", "abstimmen"] },
   { titel: "Austausch", module: ["portal", "files", "feedback"] },
 ];
 

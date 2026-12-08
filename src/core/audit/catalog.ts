@@ -990,6 +990,7 @@ export const AUDIT_TABLES = {
       }
     }
   },
+  "abstimmen": {},
   "konto": {
     "sitzung_widerruf": {
       "mode": "audited",

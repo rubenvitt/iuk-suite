@@ -257,6 +257,15 @@ const VERANSTALTUNGEN = modulZeichen(
 );
 
 /**
+ * Abstimmen: eine Wahlurne — Kasten mit Einwurfschlitz — und der Zettel, der gerade hineingleitet.
+ */
+const ABSTIMMEN = modulZeichen(
+  "Abstimmen",
+  `<path class="t" fill-rule="evenodd" d="M10 30a3 3 0 0 1 3-3h30a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3Zm9 4v3h16v-3Z"/>` +
+    `<rect class="t" x="19" y="14" width="16" height="10" rx="2"/>`,
+);
+
+/**
  * Die Zeichen nach Dateiname (`/favicon/<name>.svg`). Die Namen sind die
  * Modulschlüssel der Registry, `ida` ist das Suite-Zeichen.
  */
@@ -280,6 +289,7 @@ export const FORMEN: Readonly<Record<string, Form>> = {
   unterkunft: UNTERKUNFT,
   verpflegung: VERPFLEGUNG,
   veranstaltungen: VERANSTALTUNGEN,
+  abstimmen: ABSTIMMEN,
 };
 
 /** Die Favicons als fertige SVG-Dateien, gefärbt mit Hell/Dunkel-Umschaltung. */
