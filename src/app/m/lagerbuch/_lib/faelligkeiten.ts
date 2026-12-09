@@ -17,6 +17,9 @@
  *   * BZ-Geräte, deren Kontrolle überfällig ist oder nie stattfand → überfällig; heute fällig → fällig;
  *     im Warnfenster → bald.
  *     Die Frist läuft nur von einer bestandenen, nicht stornierten Kontrolle (IDA-379).
+ *   * Geräte (IDA-462): MTK eines Medizingeräts bzw. Ablaufdatum eines Objekts, Rechnung und Warnfenster
+ *     wie die Geräteliste (`geraeteUebersicht`): vorbei → überfällig, heute → fällig, im Warnfenster →
+ *     bald. Ohne Datum keine Frist (die Geräteliste zeigt es grau), an ausgemusterter Einheit auch nicht.
  *   * Plomben, die angelegt, aber nicht gesetzt oder offen gemeldet sind → bald.
  *   * Gemeldete Mängel, die noch offen sind → überfällig (IDA-298). Neue Mängel gehen außerdem sofort
  *     als Push hinaus (`lagerbuchSofortmeldungen`), nicht erst am Montag.
@@ -30,6 +33,7 @@ import { getDb } from "../_db/client";
 import { offeneMaengel, ungemeldeteMaengel, vermerkeGemeldet, type MangelZeile } from "./maengel/daten";
 import { lagerorte, plomben } from "../_db/schema";
 import { bzGeraeteUebersicht } from "./lesepfade/bz";
+import { geraeteUebersicht } from "./lesepfade/geraete";
 import { o2FlaschenUebersicht } from "./lesepfade/o2";
 import { lagerortVerfallListe, verfallListe } from "./lesepfade/verfall";
 import type { Leser } from "./lesepfade/bestand";
@@ -42,7 +46,7 @@ import { verwaltungDetailPfad } from "./verwaltungPfad";
  * diese an, auch wenn gerade nichts davon fällig ist. Eine neue Art gehört hier dazu, sonst lässt sie
  * sich nicht abwählen.
  */
-export const LAGERBUCH_FAELLIGKEITS_ARTEN = ["Verfall", "Sauerstoff", "BZ-Kontrolle", "Plombe", "Mangel"] as const;
+export const LAGERBUCH_FAELLIGKEITS_ARTEN = ["Verfall", "Sauerstoff", "BZ-Kontrolle", "Gerät", "Plombe", "Mangel"] as const;
 /** Der Typ hält `art` an der Liste oben fest: eine Art außerhalb davon bricht `pnpm typecheck`. */
 type LagerbuchFaelligkeit = Faelligkeit & { art: (typeof LAGERBUCH_FAELLIGKEITS_ARTEN)[number] };
 
@@ -63,6 +67,7 @@ export function lagerbuchFaelligkeiten(jetzt: Date, db: Leser = getDb()): Faelli
     ...verfall(db, jetzt),
     ...sauerstoff(db),
     ...blutzucker(db, jetzt),
+    ...geraeteFristen(db, jetzt),
     ...offenePlomben(db),
     ...maengel(db),
   ];
@@ -129,11 +134,9 @@ function verfall(db: Leser, jetzt: Date): Faelligkeit[] {
     sortierung: e.verfall,
     pfad: "/verwaltung/verfall",
   }));
-  const aktiveOrte = new Set(
-    db.select({ id: lagerorte.id }).from(lagerorte).where(eq(lagerorte.aktiv, true)).all().map((o) => o.id),
-  );
+  const aktiv = aktiveOrte(db);
   const gemeldet = lagerortVerfallListe(db, { nurWarnend: true }, jetzt)
-    .filter((z) => aktiveOrte.has(z.lagerortId))
+    .filter((z) => aktiv.has(z.lagerortId))
     .map((z): LagerbuchFaelligkeit => ({
       id: `ort:${z.lagerortId}:${z.artikelId}`,
       art: "Verfall",
@@ -144,6 +147,36 @@ function verfall(db: Leser, jetzt: Date): Faelligkeit[] {
       pfad: "/verwaltung/verfall",
     }));
   return [...imHandlager, ...gemeldet];
+}
+
+function aktiveOrte(db: Leser): Set<string> {
+  return new Set(db.select({ id: lagerorte.id }).from(lagerorte).where(eq(lagerorte.aktiv, true)).all().map((o) => o.id));
+}
+
+function geraeteFristen(db: Leser, jetzt: Date): Faelligkeit[] {
+  const aktiv = aktiveOrte(db);
+  return geraeteUebersicht(db, jetzt)
+    .filter((g) => g.aktiv && aktiv.has(g.lagerortId) && !g.faelligkeit.keinDatum && g.faelligkeit.ampel !== "gruen")
+    .map((g): LagerbuchFaelligkeit => {
+      const f = g.faelligkeit;
+      const tage = f.tageBisFaellig!;
+      const mtk = g.typ === "medizin";
+      const zustand = tage < 0
+        ? (mtk ? `MTK seit ${tageDativ(-tage)} überfällig` : `seit ${tageDativ(-tage)} abgelaufen`)
+        : tage === 0
+          ? (mtk ? "MTK heute fällig" : "läuft heute ab")
+          : (mtk ? `MTK fällig in ${tageDativ(tage)}` : `läuft in ${tageDativ(tage)} ab`);
+      return {
+        id: `geraet:${g.id}`,
+        art: "Gerät",
+        titel: g.name,
+        wo: g.lagerortName,
+        zustand,
+        dringlichkeit: tage < 0 ? "ueberfaellig" : tage === 0 ? "faellig" : "bald",
+        sortierung: f.faelligAm!.toISOString(),
+        pfad: verwaltungDetailPfad("geraete", g.id),
+      };
+    });
 }
 
 function sauerstoff(db: Leser): Faelligkeit[] {
