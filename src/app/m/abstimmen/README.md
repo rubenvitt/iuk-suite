@@ -8,18 +8,21 @@ Geheime **Wahlen** mit Wahlcodes und anonyme **Umfragen** per Link. Entwurf und 
   Wahlcodes, Aushang einer Umfrage). Zugang: `abstimmen-nutzer` oder `abstimmen-admin`; jede Wahl und Umfrage
   sehen nur Besitzer:in und Modul-Admins (`isModuleAdmin`), aufgelöst aus der Datenbank (`_lib/wahl/seite.ts`,
   `_lib/umfrage/seite.ts`), nie aus der URL.
-- **Öffentlich, ohne Anmeldung, ohne antd:** `w/<code>` (Stimmzettel), `w` (Code abtippen), `u/<geheimnis>`
+- **Öffentlich, ohne Anmeldung, ohne antd:** `w` (Stimmzettel; Link `w#<code>` oder Code abtippen), `u/<geheimnis>`
   (Umfrage), `beamer/<geheimnis>` (Beteiligung, nach der Auszählung das Ergebnis), `ergebnis/<zeichen>`
   (öffentlicher Ergebnislink, standardmäßig aus). Alle vier stehen in `VERTRAULICHE_ANSICHTEN`
-  (`core/registry.ts`): `no-store`, `noindex`, `no-referrer`. Code oder Geheimnis im Pfad ist dort die einzige
-  Berechtigung.
+  (`core/registry.ts`): `no-store`, `noindex`, `no-referrer`. Der Code bzw. das Geheimnis im Pfad ist dort die
+  einzige Berechtigung. Der Wahlcode steht im **Fragment** (`w/fragment.ts`): die Seite liest ihn, nimmt ihn
+  sofort aus der Adresszeile und gibt ihn dem Server nur im Rumpf der Actions (`stimmzettelOeffnen`,
+  `stimmeAbgeben`) — kein Request trägt ihn in Pfad oder Query. Alte Links `w/<code>` setzt `w/[code]` im Browser
+  auf `w#<code>` um, ohne Datenbank.
 
 Eigene SQLite-Datenbank (`_db/`), Migrationen in `_db/migrations`. Wörter: `docs/design/wortliste.md`,
 Abschnitt „Abstimmen".
 
 ## Wahl: was die Zusage zusagt — und wo der Code das hält
 
-Der Stimmzettel (`w/[code]/Stimmzettel.tsx`, Konstante `ZUSAGE`) sagt über dem Knopf:
+Der Stimmzettel (`w/Stimmzettel.tsx`, Konstante `ZUSAGE`) sagt über dem Knopf:
 
 > „Geheim — deine Stimme wird ohne Code, Name, Gerät und Uhrzeit gezählt."
 
@@ -30,7 +33,7 @@ stillschweigend seine Bedeutung.**
 |---|---|
 | ohne Code | `stimmeAbgeben` (`_actions/wahl.ts`) markiert den Code in EINER Transaktion als verbraucht und legt die Chiffre unter einer Zufalls-ID in die Urne. `wahl_urne` hat genau `id`, `wahl_id`, `chiffre` — keinen Codebezug. `_db/geheimnis-schema.test.ts` nagelt die Spalten fest. |
 | ohne Name | Der öffentliche Pfad hat keine Sitzung. Die App kennt keine Wählerliste; Codes tragen keine Namen. |
-| ohne Gerät | Die IP dient nur der Ratenbegrenzung für Fehlversuche (`RateLimiter` aus `core/ratelimit`, im Prozessspeicher, Name `fehlversuche`); keine Tabelle hat eine Spalte für IP oder Gerät. Zugriffsprotokolle von Server oder Reverse Proxy liegen außerhalb der App und nennen Code, IP und Uhrzeit (Restgrenzen). |
+| ohne Gerät | Die IP dient nur der Ratenbegrenzung für Fehlversuche (`RateLimiter` aus `core/ratelimit`, im Prozessspeicher, Name `fehlversuche`); keine Tabelle hat eine Spalte für IP oder Gerät. Zugriffsprotokolle von Server oder Reverse Proxy nennen IP und Uhrzeit, aber keinen Code: er steht im Fragment und reist nur im Rumpf (nur ein alter Link `w/<code>` nennt ihn noch einmal, Restgrenzen). |
 | ohne Uhrzeit | Urne, Stimmzettel und Codes haben keine Zeitspalte. Urne und Stimmzettel sind `WITHOUT ROWID` mit Zufallsschlüssel (`0001_wahlen.sql`); keine Spalte trägt Zeit oder Reihenfolge. Die Audit-Trigger der Abgabe schreiben anonym, ohne Objektbezug und mit dem Anlagetag der Wahl als Zeit (Vorbild `feedback`, Migration `0004_ehrlich_gesagt.sql`). Die Reihenfolge im Audit-Ausgang (`audit_outbox`, eine rowid-Tabelle) und die Übertragung ins zentrale Audit alle ~30 s zeigen aber, **dass** und ungefähr **wann** eine Abgabe geschah — ohne Code- oder Urnenbezug. |
 | geheim — auch gegen Verwaltung und Betrieb, soweit sie **Datenbank und Sicherungen lesen** | Der **Browser der Wahlleitung** erzeugt beim Öffnen ein ECDH-P-256-Paar (`erzeugeAuszaehlschluessel`, `_lib/wahl/urne/krypto.ts`); an den Server geht nur der öffentliche Schlüssel (`wahlOeffnen`). Das Handy verschlüsselt den Stimmzettel selbst (HPKE-artig: ephemeres ECDH, HKDF-SHA-256, AES-256-GCM, Klartext immer 1024 Byte). Ohne den **Auszählschlüssel** ist jede Urnenzeile wertlos, auch in jedem Backup. Der Auszählschlüssel selbst erreicht den Server nie. Beim Auszählen schickt der Browser aber je Urnenzeile den abgeleiteten **Zettelschlüssel**, damit der Server jeden Zettel selbst öffnen und die Zählung prüfen kann (`Auszaehlen.tsx`, `auszaehlen`): diese Schlüssel laufen einmal durch den Server. Wer Server oder ausgelieferte Seite **verändern** kann, ist nicht abgedeckt (Restgrenzen). |
 | Ergebnis erst nach Schluss | Vor „Ausgezählt" gibt es kein Ergebnis — für niemanden, auch nicht für Admins: Seite, Beamer, `ergebnis.png` und Ergebnislink antworten ohne Ergebnis bzw. 404 (`ergebnisFuer`, Tests in `_lib/wahl/abfragen.test.ts` und den Routen). Während „Offen" zählt nur die Beteiligung (verbrauchte Codes). |
@@ -83,9 +86,9 @@ Diese Grenzen sind bekannt und gewollt hingenommen. Sie stehen hier, damit niema
   Stimmzettel-Seite verschlüsselt, wofür sie gebaut ist; wer in der Datenbank mitten in der Wahl den öffentlichen
   Schlüssel (`wahlen.oeffentlicher_schluessel`) gegen einen eigenen tauscht, liest alle danach abgegebenen Zettel.
   Ein Tausch fällt bei der Auszählung auf: „Dieser Schlüssel passt nicht zu dieser Wahl" oder ungültige Zettel.
-- **Zugriffsprotokolle nennen Code, IP und Uhrzeit.** Der Code steht im Pfad (`/w/<code>`, auch die Abgabe geht an
-  diese Adresse) und beim Abtippen in der Query (`/w?code=…`). Server und Reverse Proxy protokollieren also je
-  Abgabe Code, IP und Zeit — außerhalb der App. Für den Modulhost die Zugriffsprotokolle abschalten oder kürzen.
+- **Alte Links `/w/<code>` nennen den Code einmal im Zugriffsprotokoll.** Neue Links tragen ihn im Fragment, die
+  Abgabe im Rumpf; nur wer einen alten Link (vor IDA-465 gedruckt) aufruft, hinterlässt eine GET-Zeile mit Code, IP
+  und Zeit, bevor der Browser auf `/w#<code>` umsetzt. Wer solche Zettel nutzt, kürzt die Protokolle des Modulhosts.
 - **Die Wahlleitung kann übrige Codes selbst abgeben.** Sie und jede Modul-Admin lesen jeden **unbenutzten** Code
   im Klartext (Codeliste, Zettel) und könnten vor dem Schließen damit abstimmen. Sichtbar ist das nur an der
   Beteiligung.

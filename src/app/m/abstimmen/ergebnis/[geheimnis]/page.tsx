@@ -30,7 +30,7 @@ export default async function OeffentlichesErgebnisSeite({ params }: { params: P
       <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
         <ErgebnisKarte anzeige={anzeige} />
         <section aria-label="Als Bild teilen">
-          <Teilen bild={`/ergebnis/${geheimnis}/bild.png`} titel={anzeige.titel} abgegeben={anzeige.abgegeben} flaeche="oeffentlich" />
+          <Teilen bild={`${geheimnis}/bild.png`} titel={anzeige.titel} abgegeben={anzeige.abgegeben} flaeche="oeffentlich" />
         </section>
       </div>
     </Rahmen>

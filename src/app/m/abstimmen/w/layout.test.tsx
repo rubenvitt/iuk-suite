@@ -51,7 +51,9 @@ describe("Stimmabgabe-Hülle: randlos", () => {
 describe("Stimmabgabe: Routenbudget", () => {
   it("findet die Dateien der Route", () => {
     expect(quellen.map((q) => q.p.slice(verzeichnis.length))).toEqual(
-      expect.arrayContaining(["layout.tsx", "page.tsx", join("[code]", "page.tsx"), join("[code]", "Stimmzettel.tsx")]),
+      expect.arrayContaining([
+        "layout.tsx", "page.tsx", "Wahlkabine.tsx", "Stimmzettel.tsx", join("[code]", "page.tsx"), join("[code]", "Weiter.tsx"),
+      ]),
     );
   });
 
@@ -63,15 +65,17 @@ describe("Stimmabgabe: Routenbudget", () => {
     }
   });
 
-  it("der Stimmzettel zieht nichts Serverseitiges in den Browser", () => {
-    const stimmzettel = quellen.find((q) => q.p.endsWith("Stimmzettel.tsx"))!.code;
-    expect(stimmzettel).toMatch(/^["']use client["'];/);
-    expect(stimmzettel).not.toMatch(/from\s+["']node:/);
-    expect(stimmzettel).not.toMatch(/from\s+["'][^"']*wahl\/codes["']/);
-    expect(stimmzettel).not.toMatch(/from\s+["'][^"']*_db\//);
-    // `abfragen.ts` nur als Typ.
-    for (const zeile of stimmzettel.split("\n").filter((z) => /wahl\/abfragen["']/.test(z))) {
-      expect(zeile).toMatch(/^import type /);
+  it("Stimmzettel, Wahlkabine und Weiterleitung ziehen nichts Serverseitiges in den Browser", () => {
+    for (const name of ["Stimmzettel.tsx", "Wahlkabine.tsx", "Weiter.tsx"]) {
+      const insel = quellen.find((q) => q.p.endsWith(name))!.code;
+      expect(insel, name).toMatch(/^["']use client["'];/);
+      expect(insel, name).not.toMatch(/from\s+["']node:/);
+      expect(insel, name).not.toMatch(/from\s+["'][^"']*wahl\/codes["']/);
+      expect(insel, name).not.toMatch(/from\s+["'][^"']*_db\//);
+      // `abfragen.ts` nur als Typ.
+      for (const zeile of insel.split("\n").filter((z) => /wahl\/abfragen["']/.test(z))) {
+        expect(zeile, name).toMatch(/^import type /);
+      }
     }
   });
 

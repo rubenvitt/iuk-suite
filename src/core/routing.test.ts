@@ -280,6 +280,12 @@ describe("decideRoute — Einstiegshost (IDA-340)", () => {
       expect(antwortKoepfeFuer(p), p).toBeNull();
     }
   });
+  it("abstimmen: die Stimmabgabe `/w` selbst ist vertraulich — der Code steht im Fragment, nicht im Pfad", () => {
+    for (const p of ["/m/abstimmen/w", "/m/abstimmen/w/", "/m/abstimmen/w/K7QM-3XRP-9TDF"]) {
+      expect(antwortKoepfeFuer(p), p).not.toBeNull();
+    }
+    expect(antwortKoepfeFuer("/m/abstimmen/wahlen")).toBeNull();
+  });
   it("Live-Quiz-Ströme: `no-store, no-transform`, damit kein Zwischenhändler das SSE puffert", () => {
     for (const p of ["/m/feedback/q/ABC234/strom", "/m/feedback/beamer/geheim/strom"]) {
       expect(antwortKoepfeFuer(p), p).toEqual({

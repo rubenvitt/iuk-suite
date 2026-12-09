@@ -188,6 +188,19 @@ describe("strukturVerlust — was das Verwerfen kostet, in Worten", () => {
   });
 });
 
+describe("strukturVerlust — gelöschte Optionen", () => {
+  it("nennt Optionen, die das Verwerfen zurückholt (nur bei Fragen, die es noch gibt)", () => {
+    const lokal: Frage[] = [{ ...EINFACH, optionen: [EINFACH.optionen![0]] }, ZAHL];
+    expect(strukturVerlust(lokal, [EINFACH, ZAHL])).toBe("1 gelöschte Option kommt zurück.");
+    const zwei: Frage[] = [{ ...EINFACH, optionen: [] }, ZAHL];
+    expect(strukturVerlust(zwei, [EINFACH, ZAHL])).toBe("2 gelöschte Optionen kommen zurück.");
+  });
+
+  it("gelöschte Optionen einer gelöschten Frage zählen nur als Frage", () => {
+    expect(strukturVerlust([ZAHL], [EINFACH, ZAHL])).toBe("1 gelöschte Frage kommt zurück.");
+  });
+});
+
 describe("Nummern und Vorschau", () => {
   it("fragenNummern zählt nur Fragen, keine Zwischenüberschriften", () => {
     const s: Frage = { id: "s", art: "abschnitt", titel: "Teil", pflicht: false };

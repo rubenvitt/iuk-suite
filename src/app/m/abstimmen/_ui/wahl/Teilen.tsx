@@ -37,7 +37,11 @@ export function Teilen({
   abgegeben,
   flaeche,
 }: {
-  /** Pfad des Bildes ohne Suchparameter, z. B. `/wahlen/<id>/ergebnis.png`. */
+  /**
+   * Pfad des Bildes ohne Suchparameter, **relativ zur Seite** (`<id>/ergebnis.png` auf `…/wahlen/<id>`): so
+   * stimmt er am Modul-Host (`/wahlen/<id>`) wie auf jedem Suite-Host (`/m/abstimmen/wahlen/<id>`), ohne dass
+   * der Server den Präfix kennt — derselbe Weg wie beim Beamer, aber auch im Server-HTML richtig.
+   */
   bild: string;
   titel: string;
   abgegeben: number;

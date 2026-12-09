@@ -22,9 +22,12 @@ export const STATUS_TON: Record<Status, Statuston> = {
   ausgezaehlt: "ok",
 };
 
-/** Der öffentliche Link eines Wahlcodes. `basis` = `<proto>://<host>` aus `resolveHost`, nie aus `req.url`. */
+/**
+ * Der öffentliche Link eines Wahlcodes. `basis` = `<proto>://<host>` aus `resolveHost`, nie aus `req.url`. Der Code
+ * steht im Fragment (`w/fragment.ts`): kein Request trägt ihn in Pfad oder Query, kein Zugriffsprotokoll nennt ihn.
+ */
 export function codeLink(basis: string, code: string): string {
-  return `${basis}/w/${code}`;
+  return `${basis}/w#${code}`;
 }
 
 /** Der lokale Merker „ausgegeben“ — nur im Browser, die Datenbank weiß nicht, an wen oder wann. */

@@ -19,12 +19,13 @@ import { bereitZumOeffnen, type Problem } from "../../_lib/umfrage/bereit";
 import { umfrageSignatur } from "../../_lib/umfrage/eingabe";
 import { fragenSchema, MAX_FRAGEN, strukturSignatur, type Frage, type FrageArt } from "../../_lib/umfrage/fragen";
 import {
-  antwortenText, NEUE_UMFRAGE_TITEL, STRUKTUR_GESPERRT, UMFRAGE_STATUS_TITEL, UMFRAGE_STATUS_TON,
+  antwortenText, auswertungText, NEUE_UMFRAGE_TITEL, STRUKTUR_GESPERRT, UMFRAGE_STATUS_TITEL, UMFRAGE_STATUS_TON,
 } from "../../_lib/umfrage/oberflaeche";
 import { effektiverUmfrageStatus, type UmfrageStatus } from "../../_lib/umfrage/zustand";
 import { fristAlsFeld, fristAusFeld } from "../../_lib/wahl/oberflaeche";
 import { ArtWahl } from "./ArtWahl";
 import { FrageKarte } from "./FrageKarte";
+import { LinkKnopf } from "../LinkKnopf";
 import { Teilen } from "./Teilen";
 import { useAutospeichern, type Speicherstand, type Vorbereitet } from "./useAutospeichern";
 import { Vorschau } from "./Vorschau";
@@ -485,6 +486,10 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
         }
         aktionen={
           <span className={s.kopfAktionen}>
+            <LinkKnopf href={`/umfragen/${umfrage.id}/auswertung`} rolle="auswertung" leise={antworten === 0}
+              icon={<Icons8Ikone name="bar-chart" groesse={16} />}>
+              {auswertungText(antworten)}
+            </LinkKnopf>
             <Button icon={<Icons8Ikone name="qr-code" groesse={16} />} onClick={() => setTeilen(true)}>Teilen</Button>
             <Button icon={<Icons8Ikone name="copy" groesse={16} />} loading={laeuft === "duplizieren"} onClick={() => void duplizieren()}>
               Duplizieren
@@ -527,7 +532,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
         {stand.status === "gespeichert" && zurueckgehalten ? (
           <p className={s.neben} data-rolle="zurueckgehalten">
             {inhaltWartet
-              ? "Nicht alles gespeichert: eine Frage ohne Option mit Text wartet hier samt ihren Änderungen. Teilnehmende sehen bis dahin den gespeicherten Stand."
+              ? "Nicht alles gespeichert: eine Frage ist noch nicht vollständig (ohne Titel oder ohne Option mit Text) und wartet hier samt ihren Änderungen. Teilnehmende sehen bis dahin den gespeicherten Stand."
               : "Leeres bleibt hier im Baukasten, bis es Text hat. Teilnehmende sehen bis dahin den gespeicherten Stand."}
           </p>
         ) : null}

@@ -86,20 +86,32 @@ test("geheime Wahl: anlegen, öffnen, zwei Stimmen am Telefon, Code doppelt, sch
   await expect(page.locator("[data-row-key='3']")).toBeVisible();
 
   const codeLink = async (nummer: number) =>
-    (await page.locator(`[data-row-key='${nummer}']`).getByText(/\/w\//).textContent())!.trim();
+    (await page.locator(`[data-row-key='${nummer}']`).getByText(/\/w#/).textContent())!.trim();
   const link1 = await codeLink(1);
   const link2 = await codeLink(2);
-  expect(link1.startsWith(`${BASIS}/w/`)).toBe(true);
-  expect(link1.slice(BASIS.length)).toMatch(/^\/w\/[0-9A-Z-]+$/);
+  const link3 = await codeLink(3);
+  // Der Code steht im Fragment: kein Request trägt ihn in Pfad oder Query (IDA-465).
+  expect(link1.startsWith(`${BASIS}/w#`)).toBe(true);
+  expect(link1.slice(BASIS.length)).toMatch(/^\/w#[0-9A-Z-]+$/);
+  const codes = [link1, link2, link3].map((l) => l.slice(`${BASIS}/w#`.length));
 
   // 3. Zwei Stimmen am Telefon. Ein zweites Gerät hat Code 1 schon offen, bevor die erste Stimme fällt.
+  //    Jeder Request des Telefons wird mitgeschrieben: was der Server davon sieht (Adresse ohne Fragment, Köpfe),
+  //    darf keinen der Codes enthalten — in keiner Schreibweise.
   const handy = await telefon(browser);
+  const gesehen: string[] = [];
+  handy.on("request", (r) => {
+    const u = new URL(r.url());
+    gesehen.push(`${r.method()} ${u.origin}${u.pathname}${u.search} ${JSON.stringify(r.headers())}`);
+  });
   const erstes = await handy.newPage();
   const zweitesGeraet = await handy.newPage();
   await oeffneOeffentlich(erstes, link1);
   await oeffneOeffentlich(zweitesGeraet, link1);
   await sichererKontext(erstes);
   await expect(erstes.getByRole("heading", { name: titel })).toBeVisible();
+  // Das Fragment hat die Adresszeile schon verlassen.
+  expect(erstes.url()).toBe(url("/w"));
   await waehle(erstes, "Anna Albers");
   await erstes.getByRole("button", { name: "Stimme abgeben" }).click();
   await expect(erstes.getByRole("dialog")).toContainText("Anna Albers");
@@ -121,7 +133,29 @@ test("geheime Wahl: anlegen, öffnen, zwei Stimmen am Telefon, Code doppelt, sch
   const drittes = await handy.newPage();
   await oeffneOeffentlich(drittes, link1);
   await expect(drittes.getByRole("heading", { name: "Dieser Code wurde schon benutzt." })).toBeVisible();
+
+  // Code 3 von Hand, abgetippt in Kleinbuchstaben ohne Bindestriche: der Stimmzettel öffnet, die Adresse bleibt `/w`.
+  const getippt = await handy.newPage();
+  await oeffneOeffentlich(getippt, url("/w"));
+  await getippt.getByLabel("Wahlcode").fill(codes[2].toLowerCase().replace(/-/g, ""));
+  await getippt.getByRole("button", { name: "Weiter" }).click();
+  await expect(getippt.getByRole("heading", { name: titel })).toBeVisible();
+  expect(getippt.url()).toBe(url("/w"));
   await handy.close();
+
+  const verraeterisch = codes.flatMap((c) => [c, c.replace(/-/g, "")]).map((c) => c.toLowerCase());
+  expect(gesehen.some((g) => g.includes("POST") && g.includes(`${BASIS}/w `))).toBe(true);
+  for (const g of gesehen) {
+    for (const c of verraeterisch) expect(g.toLowerCase(), g).not.toContain(c);
+  }
+
+  // Ein alter Link `/w/<CODE>` (schon gedruckte Zettel) landet im Browser auf `/w#<CODE>` und öffnet den Stimmzettel.
+  const altesHandy = await telefon(browser);
+  const alt = await altesHandy.newPage();
+  expect((await alt.goto(url(`/w/${codes[2]}`)))?.status()).toBe(200);
+  await alt.waitForURL((u) => u.pathname === "/w" && u.hash === "");
+  await expect(alt.getByRole("heading", { name: titel })).toBeVisible();
+  await altesHandy.close();
 
   // 5. Schließen.
   await page.reload();
@@ -215,7 +249,19 @@ test("Umfrage: bauen, öffnen, am Telefon beantworten, Auswertung zeigt die Antw
   await handy.close();
 
   // 5. Auswertung.
-  expect((await page.goto(url(`/umfragen/${umfrageId}/auswertung`)))?.status()).toBe(200);
+  //    Erst per Klick aus der Umfrage-Seite (nach dem Neuladen steht die Antwortzahl im Knopf) …
+  expect((await page.goto(url(`/umfragen/${umfrageId}`)))?.status()).toBe(200);
+  await warteAufGestreamteInhalte(page);
+  const zugang = page.locator("[data-rolle='auswertung']");
+  await expect(zugang).toHaveText("Auswertung (1 Antwort)");
+  await klickeWennRuhig(zugang);
+  await page.waitForURL(/\/umfragen\/[^/]+\/auswertung$/);
+  await warteAufGestreamteInhalte(page);
+  //    … und einmal aus der Liste über die Antwortzahl.
+  expect((await page.goto(url("/umfragen")))?.status()).toBe(200);
+  await warteAufGestreamteInhalte(page);
+  await klickeWennRuhig(page.locator(`[data-rolle='auswertung-link'][href$='/umfragen/${umfrageId}/auswertung']`).locator('visible=true'));
+  await page.waitForURL(new RegExp(`/umfragen/${umfrageId}/auswertung$`));
   await warteAufGestreamteInhalte(page);
   await expect(page.getByText("1 Antwort", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("note")).toContainText("Bei so wenigen Antworten");

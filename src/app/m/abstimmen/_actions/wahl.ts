@@ -9,7 +9,9 @@ import { randomId } from "@/core/zufallsId";
 import { getDb, type AbstimmenDb } from "../_db/client";
 import { wahlCodes, wahlen, wahlErgebnis, wahlKandidaten, wahlStimmzettel, wahlUrne } from "../_db/schema";
 import type { ActionErgebnis } from "../_lib/ergebnis";
-import { codeHash, ladeWahl, leseWahlcode, urneFuerAuszaehlung, wahlRahmen, type WahlDaten } from "../_lib/wahl/abfragen";
+import {
+  codeHash, ladeWahl, leseWahlcode, urneFuerAuszaehlung, wahlFuerCode, wahlRahmen, type StimmzettelDaten, type WahlDaten,
+} from "../_lib/wahl/abfragen";
 import { zaehle } from "../_lib/wahl/auszaehlung";
 import { MAX_CODES_GESAMT, MAX_CODES_JE_SCHRITT } from "../_lib/wahl/grenzen";
 import { istLoeschbar, loescheWahl } from "../_lib/wahl/loeschen";
@@ -17,6 +19,7 @@ import {
   legeWahlAn, neueCodes, neueKandidaten, wahlEingabe, ZU_GROSS, type WahlEingabeRoh,
 } from "../_lib/wahl/schreiben";
 import { pruefeStimmzettel, type Stimmzettel } from "../_lib/wahl/stimmzettel";
+import { mitSicheremLoeschen } from "../_lib/wahl/urne/sicherLoeschen";
 import { istOeffentlicherSchluessel, oeffneMitZettelSchluessel, passtInUrne, pruefeUrnenChiffre } from "../_lib/wahl/urne/krypto";
 import { darfVerwalten, requireAbstimmenAktion, type Akteur } from "../_lib/zugang";
 
@@ -38,6 +41,7 @@ const fehlversuche = new RateLimiter({ windowMs: 600_000, max: 10 });
 const NICHT_GEFUNDEN = "Diese Wahl gibt es nicht.";
 const UNBEKANNT = "Diesen Code kennen wir nicht.";
 const BENUTZT = "Dieser Code wurde schon benutzt.";
+const UNGUELTIG = "Dieser Code ist nicht mehr gültig.";
 const NICHT_BEGONNEN = "Die Wahl hat noch nicht begonnen.";
 const BEENDET = "Die Wahl ist beendet.";
 const SCHLUESSEL_PASST_NICHT = "Dieser Schlüssel passt nicht zu dieser Wahl.";
@@ -285,7 +289,8 @@ export async function auszaehlen(id: string, zettel: { urneId: string; zettelSch
     if (urne.length > 0 && geoeffnet === 0) return fehler(SCHLUESSEL_PASST_NICHT);
 
     const ergebnis = zaehle(gueltige, rahmen, ungueltig);
-    const festgeschrieben = db.transaction((tx) => {
+    // Die Urne leert sich auch von der Platte (`secure_delete` + Checkpoint), nicht nur aus den Tabellen.
+    const festgeschrieben = mitSicheremLoeschen(db, () => db.transaction((tx) => {
       const s = tx.update(wahlen).set({ status: "ausgezaehlt" }).where(and(eq(wahlen.id, w.id), eq(wahlen.status, "geschlossen"))).run();
       if (s.changes !== 1) return false;
       if (gueltige.length) {
@@ -295,7 +300,7 @@ export async function auszaehlen(id: string, zettel: { urneId: string; zettelSch
       tx.delete(wahlUrne).where(eq(wahlUrne.wahlId, w.id)).run();
       tx.insert(wahlErgebnis).values({ wahlId: w.id, inhalt: JSON.stringify(ergebnis), ausgezaehltAm: Date.now() }).run();
       return true;
-    });
+    }));
     if (!festgeschrieben) return fehler("Die Wahl ist schon ausgezählt.");
     revalidatePath(PFAD, "layout");
     return { ok: true, daten: null };
@@ -340,6 +345,38 @@ export async function wahlLoeschen(id: string): Promise<ActionErgebnis<null>> {
 // ---- Abgabe (öffentlich) ----
 
 /**
+ * Den Stimmzettel hinter einem Code öffnen. Der Code kommt aus dem Fragment des Links oder vom Eintippen und
+ * erreicht den Server NUR hier im Rumpf (`w/fragment.ts`) — nie in Pfad oder Query, also in keinem
+ * Zugriffsprotokoll. Liest nur; Reihenfolge wie in `stimmeAbgeben`: Zustand der Wahl vor dem Zustand des Codes.
+ * Ein unbekannter oder formloser Code verrät keine Wahl. Keine Ratenbegrenzung, wie vorher die Seite unter
+ * `/w/<code>`: die 60 Bit des Codes tragen das Raten nicht, und eine Sperre je IP träfe eine ganze Versammlung
+ * hinter einem WLAN.
+ */
+export async function stimmzettelOeffnen(code: string): Promise<ActionErgebnis<StimmzettelDaten>> {
+  const kanonisch = typeof code === "string" ? leseWahlcode(code) : null;
+  if (!kanonisch) return fehler(UNBEKANNT);
+  const wahl = await wahlFuerCode(getDb(), kanonisch);
+  if (!wahl) return fehler(UNBEKANNT);
+  if (wahl.status === "entwurf" || !wahl.oeffentlicherSchluessel) return fehler(NICHT_BEGONNEN);
+  if (wahl.status !== "offen") return fehler(BEENDET);
+  if (wahl.codeStatus === "ungueltig") return fehler(UNGUELTIG);
+  if (wahl.codeStatus === "benutzt") return fehler(BENUTZT);
+  return {
+    ok: true,
+    daten: {
+      code: kanonisch,
+      wahlId: wahl.wahlId,
+      titel: wahl.titel,
+      beschreibung: wahl.beschreibung,
+      art: wahl.art,
+      plaetze: wahl.plaetze,
+      kandidaten: wahl.kandidaten,
+      oeffentlicherSchluessel: wahl.oeffentlicherSchluessel,
+    },
+  };
+}
+
+/**
  * Eine Stimme abgeben. Reihenfolge: Form der Chiffre, Sperre wegen Fehlversuchen, Code; dann in EINER
  * Transaktion Code bedingt verbrauchen (`verbraucht = 0` in der Bedingung, `changes` = 1) und den Zettel in
  * die Urne legen. Zwei gleichzeitige Abgaben mit demselben Code: genau eine gewinnt.
@@ -347,7 +384,7 @@ export async function wahlLoeschen(id: string): Promise<ActionErgebnis<null>> {
 export async function stimmeAbgeben(code: string, chiffre: string): Promise<ActionErgebnis<null>> {
   return withAuditContext({ actor: { kind: "anonymous" } }, async (): Promise<ActionErgebnis<null>> => {
     if (typeof code !== "string" || !istText(chiffre, MAX_CHIFFRE) || !(await pruefeUrnenChiffre(chiffre))) {
-      return fehler("Der Stimmzettel ist beschädigt. Bitte lade die Seite neu.");
+      return fehler("Der Stimmzettel ist beschädigt. Öffne deinen Link oder QR-Code bitte neu.");
     }
     const ip = clientIpAus(await headers());
     if (fehlversuche.istGesperrt(ip)) return fehler("Zu viele Versuche. Bitte warte ein paar Minuten.");
@@ -378,7 +415,7 @@ export async function stimmeAbgeben(code: string, chiffre: string): Promise<Acti
     switch (ausgang) {
       case "ok": return { ok: true, daten: null };
       case "unbekannt": fehlversuche.check(ip); return fehler(UNBEKANNT);
-      case "ungueltig": fehlversuche.check(ip); return fehler("Dieser Code ist nicht mehr gültig.");
+      case "ungueltig": fehlversuche.check(ip); return fehler(UNGUELTIG);
       case "benutzt": return fehler(BENUTZT);
       case "nicht-begonnen": return fehler(NICHT_BEGONNEN);
       case "beendet": return fehler(BEENDET);
