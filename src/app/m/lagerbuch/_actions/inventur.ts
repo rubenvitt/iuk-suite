@@ -10,7 +10,10 @@ import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { bestandProOrte } from "../_lib/domain/bestand";
 import type { Lagerbereich } from "../_lib/domain/orte";
 import { KATEGORIE_MAX_LAENGE, KATEGORIEN_AUSWAHL_MAX } from "../_lib/kategorie";
-import { CHARGE_INVENTUR, HANDLAGER_ID, MONAT_REGEX, PSEUDO_VERFALL } from "../_lib/konstanten";
+import {
+  CHARGE_INVENTUR, HANDLAGER_ID, LAGER_IDS, MONAT_REGEX, PSEUDO_VERFALL, type LagerId,
+} from "../_lib/konstanten";
+import { lagerAus } from "../_lib/lesepfade/lager";
 import { INVENTUR_TEXTE } from "../_lib/inventurTexte";
 import { zaehlOrtLabel } from "../_lib/inventurOrt";
 import { uebernahme } from "../_lib/inventurUebernahme";
@@ -39,6 +42,8 @@ export type InventurNutzlast = {
    * keinem Schrank zugeordnet", sonst ein Schrank.
    */
   ortId?: string | null;
+  /** IDA-453 — das gezaehlte Lager; fehlt es, der Handlager (Verhalten vor IDA-453). */
+  lagerId?: LagerId;
   /** LABELS, nicht Schluessel — beschreibend fuer den Verlauf. */
   umfang?: { kategorien: string[]; faecher: string[] } | null;
   /**
@@ -102,6 +107,7 @@ const InventurSchema = z.object({
    * Orte bekannt, und nur dort ist sie zum Zeitpunkt des Schreibens aktuell.
    */
   ortId: z.string().min(1).nullable().optional(),
+  lagerId: z.enum(LAGER_IDS).optional(),
   // BESCHREIBEND: der Filter beim Abschluss, als LABELS fuer den Verlauf.
   umfang: z.object({
     kategorien: z.array(z.string().max(KATEGORIE_MAX_LAENGE)).max(KATEGORIEN_AUSWAHL_MAX),
@@ -143,6 +149,8 @@ type Lauf = {
    * dem es nicht liegt (Akzeptanzkriterium 3).
    */
   rueckfallOrt: string;
+  /** IDA-453 — die Wurzel des gezaehlten Lagers: „ohne Schrank" fuer Uebernahme und Ausbuchen. */
+  wurzel: LagerId;
   /**
    * IDA-276 — WOHIN EINE UEBERNAHME AUS „NICHT ZUGEORDNET" GEHT: der gezaehlte
    * Schrank. `null`, wenn die Wurzel selbst zum gezaehlten Bereich gehoert
@@ -234,7 +242,7 @@ function chargenPosition(
   // zum gezaehlten Bereich und steht schon in `rest`.
   const ungeordnet = lauf.uebernahmeZiel === null
     ? new Map<string, number>()
-    : restJeChargeFuerArtikelAnOrt(tx, position.artikelId, HANDLAGER_ID);
+    : restJeChargeFuerArtikelAnOrt(tx, position.artikelId, lauf.wurzel);
   const zuZaehlen: { chargeId: string; ist: number; ausbuchen?: boolean }[] = [];
 
   for (const c of position.chargen) {
@@ -280,13 +288,13 @@ function chargenPosition(
     if (u.umlagern > 0 && lauf.uebernahmeZiel !== null) {
       umlagerungVonOrt(tx, {
         artikelId: position.artikelId, chargeId: z.chargeId, menge: u.umlagern,
-        vonOrt: HANDLAGER_ID, nachLagerortId: lauf.uebernahmeZiel,
+        vonOrt: lauf.wurzel, nachLagerortId: lauf.uebernahmeZiel,
         quelle: lauf.quelle, kommentar: lauf.kommentar, referenz: lauf.referenz,
       });
     }
     if (u.ausbuchen > 0) {
       fefoAbbuchungAnOrt(tx, {
-        artikelId: position.artikelId, chargeId: z.chargeId, menge: u.ausbuchen, ort: HANDLAGER_ID,
+        artikelId: position.artikelId, chargeId: z.chargeId, menge: u.ausbuchen, ort: lauf.wurzel,
         quelle: lauf.quelle, kommentar: lauf.kommentar, referenz: lauf.referenz, typ: "korrektur",
       });
     }
@@ -390,8 +398,11 @@ function umfangJson(
   filter: { kategorien: string[]; faecher: string[] } | null,
   ortId: string | null,
   ortLabel: string,
+  // IDA-453 — ein Lauf ueber ein ganzes anderes Lager nennt das Lager, sonst laese er sich als
+  // „ganzer Handlager".
+  mitOrt: boolean,
 ): string | null {
-  if (!filter && ortId === null) return null;
+  if (!filter && !mitOrt) return null;
   return JSON.stringify({
     kategorien: filter?.kategorien ?? [],
     faecher: filter?.faecher ?? [],
@@ -407,7 +418,7 @@ function umfangJson(
     // spaeter ist das nicht mehr aufzuloesen — hier gibt es kein UPDATE.
     // Der Name bleibt trotzdem der ANGEZEIGTE Wert: er ist das, was ein Leser
     // wiedererkennt, und er ueberlebt auch das Umbenennen des Schranks.
-    ...(ortId === null ? {} : { ort: ortLabel, ortId }),
+    ...(mitOrt ? { ort: ortLabel, ...(ortId === null ? {} : { ortId }) } : {}),
   });
 }
 
@@ -435,6 +446,7 @@ export async function inventurKorrektur(
     }
     const v = geparst.data;
     const ortId = v.ortId ?? null;
+    const lagerId = v.lagerId ?? HANDLAGER_ID;
 
     /*
      * IDA-358 — DIE WIEDERHOLUNG EINES SCHON GEBUCHTEN LAUFS, vor jeder
@@ -458,8 +470,9 @@ export async function inventurKorrektur(
       referenz: `${INVENTUR_PRAEFIX}${inventurId}`,
       quelle: { quelleTyp: "oidc", quelleId: viewer.sub },
       kommentar: v.kommentar,
-      rueckfallOrt: ortId ?? HANDLAGER_ID,
+      rueckfallOrt: ortId ?? lagerId,
       uebernahmeZiel: null,
+      wurzel: lagerId,
     };
     let korrigiert = 0;
 
@@ -475,14 +488,19 @@ export async function inventurKorrektur(
         // Die alte Reihenfolge („zuerst der Kopf, die Positionen tragen einen
         // Fremdschluessel auf ihn") bleibt gewahrt — Positionen entstehen erst
         // in der Schleife darunter.
-        const bereich = zaehlBereich(tx, ortId);
-        if (!bereich) throw new InventurAbgewiesen(INVENTUR_TEXTE.ortUnbekannt);
+        // IDA-453 — ein Lager, das es in dieser Datenbank nicht gibt, weist ab wie ein unbekannter Ort.
+        const lager = lagerAus(tx, lagerId);
+        const bereich = zaehlBereich(tx, ortId, lagerId);
+        if (!bereich || !lager) throw new InventurAbgewiesen(INVENTUR_TEXTE.ortUnbekannt);
         const stamm = ortStamm(tx);
-        if (ortId !== null && !bereich.includes(HANDLAGER_ID)) lauf.uebernahmeZiel = ortId;
+        if (ortId !== null && !bereich.includes(lagerId)) lauf.uebernahmeZiel = ortId;
         tx.insert(inventuren).values({
           id: inventurId, ts: new Date(), quelleTyp: lauf.quelle.quelleTyp, quelleId: lauf.quelle.quelleId,
           kommentar: v.kommentar,
-          umfang: umfangJson(v.umfang ?? null, ortId, zaehlOrtLabel(ortId, stamm.get(ortId ?? "")?.name)),
+          umfang: umfangJson(
+            v.umfang ?? null, ortId, zaehlOrtLabel(ortId, stamm.get(ortId ?? "")?.name, lager),
+            ortId !== null || lagerId !== HANDLAGER_ID,
+          ),
           erfasst: v.abdeckung?.erfasst ?? null,
           gesamt: v.abdeckung?.gesamt ?? null,
         }).run();

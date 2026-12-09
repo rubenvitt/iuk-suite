@@ -5,6 +5,7 @@ import { INVENTUR_TEXTE } from "../_lib/inventurTexte";
 import {
   CHARGE_INVENTUR,
   CHARGE_KORREKTUR,
+  BUNDLAGER_ID,
   HANDLAGER_ID,
   PSEUDO_VERFALL,
 } from "../_lib/konstanten";
@@ -1040,5 +1041,58 @@ describe("IDA-358 — eine wiederholte Sendung bucht den Lauf nicht doppelt", ()
     expect(t.db.select().from(inventuren).all()).toHaveLength(1);
     expect(inventurBuchungen()).toHaveLength(1);
     expect(handlagerBestand("art-w")).toBe(7);
+  });
+});
+
+describe("inventurKorrektur — IDA-453: Inventur im Bund-Lager", () => {
+  beforeEach(() => {
+    t.db.insert(lagerorte).values({ id: "bund-schrank", name: "Regal B", typ: "lager", kennung: null,
+      aktiv: true, parentId: BUNDLAGER_ID, sortierung: 10 }).run();
+    legeArtikelAn("kompr");
+    legeChargeAn({ id: "c-kompr", artikelId: "kompr", verfall: "2030-12" });
+    buche({ artikelId: "kompr", chargeId: "c-kompr", lagerortId: HANDLAGER_ID, menge: 10 });
+    buche({ artikelId: "kompr", chargeId: "c-kompr", lagerortId: BUNDLAGER_ID, menge: 8 });
+  });
+
+  function bestandAn(lagerortId: string): number {
+    return t.db.select().from(buchungen).all()
+      .filter((b) => b.artikelId === "kompr" && b.lagerortId === lagerortId)
+      .reduce((s, b) => s + b.menge, 0);
+  }
+
+  it("zählt das ganze Bund-Lager gegen dessen Bestand, der Handlager bleibt unberührt", async () => {
+    const erg = await inventurKorrektur({
+      kommentar: "Bund", lagerId: BUNDLAGER_ID, positionen: [{ artikelId: "kompr", ist: 5 }],
+    }, t.db);
+
+    expect(erg).toMatchObject({ ok: true, wert: { korrigiert: 1 } });
+    expect(bestandAn(BUNDLAGER_ID)).toBe(5);
+    expect(bestandAn(HANDLAGER_ID)).toBe(10);
+    expect(t.db.select().from(inventurPositionen).all().map((p) => [p.erwartet, p.gezaehlt])).toEqual([[8, 5]]);
+    // Ohne Lagernamen läse sich der Lauf im Verlauf als „ganzer Handlager".
+    expect(JSON.parse(t.db.select().from(inventuren).get()!.umfang!))
+      .toEqual({ kategorien: [], faecher: [], ort: "Ganzes Bund-Lager" });
+  });
+
+  it("übernimmt vor einem Bund-Schrank aus der Bund-Wurzel, nicht aus dem Handlager", async () => {
+    const erg = await inventurKorrektur({
+      kommentar: "Einsortieren", lagerId: BUNDLAGER_ID, ortId: "bund-schrank",
+      positionen: [{ artikelId: "kompr", chargen: [{ chargeId: "c-kompr", ist: 3, ausbuchen: true }], neu: [] }],
+    }, t.db);
+
+    expect(erg).toMatchObject({ ok: true });
+    expect(bestandAn("bund-schrank")).toBe(3);
+    expect(bestandAn(BUNDLAGER_ID)).toBe(0);
+    expect(bestandAn(HANDLAGER_ID)).toBe(10);
+  });
+
+  it("weist einen Ort ab, der nicht im gewählten Lager liegt", async () => {
+    const erg = await inventurKorrektur({
+      kommentar: "Falsch", lagerId: BUNDLAGER_ID, ortId: HANDLAGER_ID,
+      positionen: [{ artikelId: "kompr", ist: 0 }],
+    }, t.db);
+
+    expect(erg).toEqual({ ok: false, fehler: INVENTUR_TEXTE.ortUnbekannt });
+    expect(inventurBuchungen()).toEqual([]);
   });
 });

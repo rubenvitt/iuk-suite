@@ -13,6 +13,7 @@ import {
   BUNDLAGER_ID, HANDLAGER_ID, LAGER_IDS, istEntnahmebox, type Einheitenart, type LagerId,
 } from "../konstanten";
 import type { Leser } from "./bestand";
+import { lagerListe } from "./lager";
 
 export type OrtStammZeile = {
   id: string;
@@ -168,15 +169,18 @@ export function ortStamm(db: Leser): Map<string, OrtStammZeile> {
  * Aufrufer entscheidet: die Seite faellt auf den ganzen Handlager zurueck (wie
  * `checks/page.tsx` mit einem unbekannten Fahrzeug), die Action weist ab.
  */
-export function zaehlBereich(db: Leser, ortId: string | null): Lagerbereich | null {
+export function zaehlBereich(
+  db: Leser, ortId: string | null, lagerId: LagerId = HANDLAGER_ID,
+): Lagerbereich | null {
   const zeilen = baumZeilen(db);
-  const handlager = teilbaum(zeilen, HANDLAGER_ID);
-  if (ortId === null) return handlager;
-  if (!handlager.includes(ortId)) return null;
+  // IDA-453 — dieselben drei Faelle je Lager; ohne `lagerId` der Handlager wie vor IDA-453.
+  const ganz = teilbaum(zeilen, lagerId);
+  if (ortId === null) return ganz;
+  if (!ganz.includes(ortId)) return null;
   // DRK-354 — `teilbaum(..., { ohneKinder: true })` statt `[HANDLAGER_ID]`:
   // dasselbe Ergebnis, aber die Marke bleibt bei ihrem einzigen Erzeuger.
-  return ortId === HANDLAGER_ID
-    ? teilbaum(zeilen, HANDLAGER_ID, { ohneKinder: true })
+  return ortId === lagerId
+    ? teilbaum(zeilen, lagerId, { ohneKinder: true })
     : teilbaum(zeilen, ortId);
 }
 
@@ -210,6 +214,12 @@ export function ortNamensaufloesung(db: Leser): Map<string, string | null> {
     // Schrank so, wird es mehrdeutig (`null`) — dieselbe Regel wie fuer jeden Namen.
     { id: HANDLAGER_ID, label: ZAEHLORT_WURZEL_LABEL_ALT },
     ...handlagerSchraenke(db).map((o) => ({ id: o.id, label: zaehlOrtLabel(o.id, o.name) })),
+    // IDA-453 — die Wurzel und die Schraenke der uebrigen Lager, mit derselben Beschriftung
+    // wie in ihrer Auswahl.
+    ...lagerListe(db).filter((l) => l.id !== HANDLAGER_ID).flatMap((l) => [
+      { id: l.id, label: zaehlOrtLabel(l.id, undefined, l) },
+      ...lagerSchraenke(db, l.id).map((o) => ({ id: o.id, label: zaehlOrtLabel(o.id, o.name, l) })),
+    ]),
   ];
   const karte = new Map<string, string | null>();
   for (const o of orte) karte.set(o.label, karte.has(o.label) ? null : o.id);
