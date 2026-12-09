@@ -5,8 +5,9 @@ import { stimmzettelOeffnen } from "../_actions/wahl";
 import type { StimmzettelDaten } from "../_lib/wahl/abfragen";
 import { codeAusFragment } from "./fragment";
 import { Rahmen, Zustand } from "./Rahmen";
-import { Stimmzettel } from "./Stimmzettel";
-import { ENDZUSTAENDE, NICHT_BEGONNEN, UNBEKANNT, istEndzustand } from "./zustaende";
+import { warOhneAntwort } from "./ohneAntwort";
+import { Stimmzettel, UNKLAR, UNKLAR_TEXT, WOHL_ANGEKOMMEN, WOHL_ANGEKOMMEN_TEXT } from "./Stimmzettel";
+import { BEENDET, BENUTZT, ENDZUSTAENDE, NICHT_BEGONNEN, UNBEKANNT, istEndzustand } from "./zustaende";
 import s from "./stimmzettel.module.css";
 
 const LEER = "Bitte gib deinen Wahlcode ein.";
@@ -15,6 +16,7 @@ type Lage =
   | { art: "laedt" }
   | { art: "eingabe"; meldung: string | null }
   | { art: "zustand"; titel: string; code: string }
+  | { art: "nachVerlorenerAntwort"; unklar: boolean }
   | { art: "ohneVerbindung"; code: string; herkunft: Herkunft }
   | { art: "zettel"; daten: StimmzettelDaten };
 
@@ -50,6 +52,11 @@ export function Wahlkabine() {
       return;
     }
     if (nr !== lauf.current) return;
+    // Neu geladen nach einer Abgabe ohne Antwort: „benutzt“ ist dann fast sicher die eigene Stimme (`ohneAntwort.ts`).
+    if (!r.ok && (r.fehler === BENUTZT || r.fehler === BEENDET) && (await warOhneAntwort(code))) {
+      if (nr === lauf.current) setLage({ art: "nachVerlorenerAntwort", unklar: r.fehler === BEENDET });
+      return;
+    }
     if (r.ok) setLage({ art: "zettel", daten: r.daten });
     // Getippt und unbekannt: die Meldung gehört ans Feld, das Getippte bleibt stehen.
     else if (herkunft === "eingabe" && (r.fehler === UNBEKANNT || !istEndzustand(r.fehler))) setLage({ art: "eingabe", meldung: r.fehler });
@@ -107,6 +114,14 @@ export function Wahlkabine() {
           ? { text: "Neu laden", onClick: () => void oeffne(code, "link") }
           : undefined;
     return <Zustand titel={titel} text={ENDZUSTAENDE[titel]} weg={weg} />;
+  }
+
+  if (lage.art === "nachVerlorenerAntwort") {
+    return lage.unklar ? (
+      <Zustand titel={UNKLAR} text={UNKLAR_TEXT} />
+    ) : (
+      <Zustand titel={WOHL_ANGEKOMMEN} text={WOHL_ANGEKOMMEN_TEXT} />
+    );
   }
 
   if (lage.art === "ohneVerbindung") {

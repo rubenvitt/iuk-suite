@@ -12,6 +12,8 @@ import { mischeStabil } from "../mischen";
 import type { Antwortwert } from "./antworten";
 import type { Frage } from "./fragen";
 
+export const UNBEKANNTE_OPTION = "(unbekannte Option)";
+
 export type ExportAntwort = { id: string; tag: string; antworten: Record<string, Antwortwert> };
 
 export function exportAntwortenVon(db: AbstimmenDb, umfrageId: string): ExportAntwort[] {
@@ -28,7 +30,8 @@ export function exportAntwortenVon(db: AbstimmenDb, umfrageId: string): ExportAn
 /** Der Wert einer Antwort als Zelle: Texte der Optionen, Mehrfachauswahl als „A; B“, Ja/Nein, Zahlen als Zahl. */
 export function zelleFuer(frage: Frage, wert: Antwortwert | undefined): string | number | null {
   if (wert === undefined || wert === null) return null;
-  const text = (id: string) => frage.optionen?.find((o) => o.id === id)?.text ?? id;
+  // Nie die rohe Kennung: sie ist intern. Erreichbar nur, wenn eine Option nach der ersten Antwort wegfiele.
+  const text = (id: string) => frage.optionen?.find((o) => o.id === id)?.text ?? UNBEKANNTE_OPTION;
   if (typeof wert === "string") return frage.art === "einfach" || frage.art === "liste" ? text(wert) : wert;
   if (typeof wert === "number") return wert;
   if (typeof wert === "boolean") return wert ? "Ja" : "Nein";
