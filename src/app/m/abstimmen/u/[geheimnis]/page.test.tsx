@@ -59,8 +59,11 @@ describe("Umfrage-Seite", () => {
   });
 
   it("Entwurf: nur der Zustand, keine Frage", async () => {
-    const html = await seite(umfrage("entwurf"));
+    const geheimnis = umfrage("entwurf");
+    const html = await seite(geheimnis);
     expect(html).toContain("Diese Umfrage ist noch nicht freigegeben.");
+    // Relativ, damit „Neu laden“ auch unter `/m/abstimmen/u/…` trifft.
+    expect(html).toContain(`href="${geheimnis}"`);
     for (const verboten of ["Übung im Herbst", "Wie war die Übung?", "Lehrreich", "Drei Fragen.", "Antworten absenden"]) {
       expect(html).not.toContain(verboten);
     }
