@@ -16,6 +16,7 @@ import {
   legeWahlAn, neueCodes, neueKandidaten, wahlEingabe, ZU_GROSS, type WahlEingabeRoh,
 } from "../_lib/wahl/schreiben";
 import { pruefeStimmzettel, type Stimmzettel } from "../_lib/wahl/stimmzettel";
+import { mitSicheremLoeschen } from "../_lib/wahl/urne/sicherLoeschen";
 import { istOeffentlicherSchluessel, oeffneMitZettelSchluessel, passtInUrne, pruefeUrnenChiffre } from "../_lib/wahl/urne/krypto";
 import { darfVerwalten, requireAbstimmenAktion, type Akteur } from "../_lib/zugang";
 
@@ -283,7 +284,8 @@ export async function auszaehlen(id: string, zettel: { urneId: string; zettelSch
     if (urne.length > 0 && geoeffnet === 0) return fehler(SCHLUESSEL_PASST_NICHT);
 
     const ergebnis = zaehle(gueltige, rahmen, ungueltig);
-    const festgeschrieben = db.transaction((tx) => {
+    // Die Urne leert sich auch von der Platte (`secure_delete` + Checkpoint), nicht nur aus den Tabellen.
+    const festgeschrieben = mitSicheremLoeschen(db, () => db.transaction((tx) => {
       const s = tx.update(wahlen).set({ status: "ausgezaehlt" }).where(and(eq(wahlen.id, w.id), eq(wahlen.status, "geschlossen"))).run();
       if (s.changes !== 1) return false;
       if (gueltige.length) {
@@ -293,7 +295,7 @@ export async function auszaehlen(id: string, zettel: { urneId: string; zettelSch
       tx.delete(wahlUrne).where(eq(wahlUrne.wahlId, w.id)).run();
       tx.insert(wahlErgebnis).values({ wahlId: w.id, inhalt: JSON.stringify(ergebnis), ausgezaehltAm: Date.now() }).run();
       return true;
-    });
+    }));
     if (!festgeschrieben) return fehler("Die Wahl ist schon ausgezählt.");
     revalidatePath(PFAD, "layout");
     return { ok: true, daten: null };

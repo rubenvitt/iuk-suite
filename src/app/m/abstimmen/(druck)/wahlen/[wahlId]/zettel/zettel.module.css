@@ -9,6 +9,8 @@
 
 .bogen { overflow-x: auto; }
 .blatt {
+  /* Wie `.karte`: ausdrücklich, nicht nur über `globals.css` geerbt — gleicher Wert, also keine Verschiebung im Druck. */
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: repeat(2, 95mm);
   grid-auto-rows: 69mm;

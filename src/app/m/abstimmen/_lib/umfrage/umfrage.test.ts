@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pruefeAntworten } from "./antworten";
 import { werteAus } from "./auswertung";
+import { mischeStabil } from "../mischen";
 import { fragenSchema, strukturSignatur, type Frage } from "./fragen";
 
 const opt = [
@@ -145,6 +146,31 @@ describe("werteAus", () => {
     };
     expect(t(a)).toEqual(t([...a].reverse()));
     expect(t(a)).toHaveLength(4);
+  });
+  it("Freitexte und Sonstiges kommen wirklich gemischt, nicht in Eingangs- oder Sortierreihenfolge", () => {
+    const texte = ["anna", "berta", "carla", "dora", "emil", "fritz", "gerda", "hans"];
+    const roh = werteAus(fragen, texte.map((q4) => ({ q4 }))).find((w) => w.frageId === "q4");
+    const gemischt = roh && "texte" in roh ? roh.texte : [];
+    expect(gemischt).toEqual(mischeStabil(texte, (s) => s));
+    expect([...gemischt].sort()).toEqual(texte);
+    // Gegenprobe: die Mischung ist tatsächlich eine Umordnung (bei acht Einträgen nie zufällig die Eingabe).
+    expect(gemischt).not.toEqual(texte);
+    expect(gemischt).not.toEqual([...texte].reverse());
+
+    const frei = ["rot", "grün", "blau", "gelb", "lila", "braun"];
+    const [e] = werteAus(fragen, frei.map((s) => ({ q1: { option: "sonstiges", sonstiges: s } })));
+    expect("sonstigesTexte" in e && e.sonstigesTexte).toEqual(mischeStabil(frei, (s) => s));
+    expect("sonstigesTexte" in e && e.sonstigesTexte).not.toEqual(frei);
+  });
+  it("eine umbenannte Option behält ihre Zählung (gezählt wird nach ID, die Beschriftung ist neu)", () => {
+    const umbenannt: Frage[] = [{ ...fragen[0], optionen: [{ id: "a", text: "Alpha neu" }, ...opt.slice(1)] }];
+    const antworten = [{ q1: "a" }, { q1: "a" }, { q1: "b" }];
+    const [vorher] = werteAus([fragen[0]], antworten);
+    const [nachher] = werteAus(umbenannt, antworten);
+    const zahlen = (a: typeof vorher) => ("verteilung" in a ? a.verteilung.map((v) => v.anzahl) : []);
+    expect(zahlen(nachher)).toEqual(zahlen(vorher));
+    expect("verteilung" in nachher && nachher.verteilung.map((v) => v.label)).toEqual(["Alpha neu", "B", "C", "Sonstiges"]);
+    expect("verteilung" in nachher && nachher.verteilung[0]).toEqual({ label: "Alpha neu", anzahl: 2 });
   });
   it("berechnet min/median/max für Zahlen", () => {
     const r = werteAus(fragen, [{ q5: 1 }, { q5: 9 }, { q5: 4 }, { q5: 6 }]).find((w) => w.frageId === "q5");

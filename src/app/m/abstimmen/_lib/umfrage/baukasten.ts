@@ -207,12 +207,17 @@ export function strukturVerlust(lokal: readonly Frage[], server: readonly Frage[
   let neueFragen = 0;
   let neueOptionen = 0;
   let arten = 0;
+  let zurueckOptionen = 0;
   for (const f of lokal) {
     const s = vomServer.get(f.id);
     if (!s) { neueFragen++; continue; }
     if (f.art !== s.art) arten++;
     const alt = new Set((s.optionen ?? []).map((o) => o.id));
-    if (s.optionen) neueOptionen += (f.optionen ?? []).filter((o) => !alt.has(o.id)).length;
+    if (s.optionen) {
+      neueOptionen += (f.optionen ?? []).filter((o) => !alt.has(o.id)).length;
+      const da = new Set((f.optionen ?? []).map((o) => o.id));
+      zurueckOptionen += s.optionen.filter((o) => !da.has(o.id)).length;
+    }
   }
   const zurueck = server.filter((s) => !hier.has(s.id)).length;
   const saetze: string[] = [];
@@ -223,6 +228,7 @@ export function strukturVerlust(lokal: readonly Frage[], server: readonly Frage[
   const eines = neueFragen + neueOptionen === 1;
   if (weg.length) saetze.push(`${weg.join(" und ")} ${eines ? "fällt" : "fallen"} weg, samt ${eines ? "ihrem Text" : "ihren Texten"}.`);
   if (arten) saetze.push(`${anzahl(arten, "Frage bekommt", "Fragen bekommen")} ihre gespeicherte Art zurück.`);
+  if (zurueckOptionen) saetze.push(`${anzahl(zurueckOptionen, "gelöschte Option kommt", "gelöschte Optionen kommen")} zurück.`);
   if (zurueck) saetze.push(`${anzahl(zurueck, "gelöschte Frage kommt", "gelöschte Fragen kommen")} zurück.`);
   return saetze.length ? saetze.join(" ") : "Grenzen und Einstellungen gehen auf den gespeicherten Stand zurück.";
 }

@@ -37,24 +37,24 @@ afterEach(async () => {
 const knopf = (text: string) => queryAll<HTMLButtonElement>("button").find((b) => b.textContent === text)!;
 
 async function zeige(abgegeben = 12) {
-  await mount(<Teilen bild="/wahlen/w1/ergebnis.png" titel="Jugendsprecher:in" abgegeben={abgegeben} flaeche="verwaltung" />);
+  await mount(<Teilen bild="w1/ergebnis.png" titel="Jugendsprecher:in" abgegeben={abgegeben} flaeche="verwaltung" />);
 }
 
 describe("Teilen", () => {
   it("„Bild herunterladen“ zeigt auf das gewählte Format, mit sprechendem Dateinamen", async () => {
     await zeige();
     const laden = query<HTMLAnchorElement>("a[download]");
-    expect(laden.getAttribute("href")).toBe("/wahlen/w1/ergebnis.png?format=hoch");
+    expect(laden.getAttribute("href")).toBe("w1/ergebnis.png?format=hoch");
     expect(laden.download).toBe("ergebnis-jugendsprecher-in-hoch.png");
     await clickElement(query<HTMLInputElement>('input[value="quer"]'));
-    expect(laden.getAttribute("href")).toBe("/wahlen/w1/ergebnis.png?format=quer");
-    expect(query<HTMLImageElement>("img").getAttribute("src")).toBe("/wahlen/w1/ergebnis.png?format=quer");
+    expect(laden.getAttribute("href")).toBe("w1/ergebnis.png?format=quer");
+    expect(query<HTMLImageElement>("img").getAttribute("src")).toBe("w1/ergebnis.png?format=quer");
   });
 
   it("Teilen mit Datei, wo das Gerät es kann", async () => {
     await zeige();
     await act(async () => { knopf("Teilen").click(); });
-    expect(abruf).toHaveBeenCalledWith("/wahlen/w1/ergebnis.png?format=hoch");
+    expect(abruf).toHaveBeenCalledWith("w1/ergebnis.png?format=hoch");
     expect(teilen).toHaveBeenCalledTimes(1);
     const daten = teilen.mock.calls[0][0];
     expect(daten.files?.[0].name).toBe("ergebnis-jugendsprecher-in-hoch.png");

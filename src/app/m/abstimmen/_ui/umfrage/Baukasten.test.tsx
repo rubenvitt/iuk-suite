@@ -376,6 +376,25 @@ describe("Baukasten", () => {
     expect(window.sessionStorage.length).toBe(0);
   });
 
+  it("Löschen der Umfrage leert den Entwurf in der Sitzung (`abstimmen:baukasten:<id>`)", async () => {
+    a.loeschen.mockResolvedValue({ ok: true, daten: null });
+    // Der Speichern-Aufruf beim Abbau darf den Merker nicht neu anlegen: er schlägt fehl, die Umfrage ist weg.
+    a.speichern.mockResolvedValue({ ok: false, fehler: "Nicht gefunden." });
+    await mount(baukasten({ id: "u-weg" }));
+    await fillElement(titelFeld(1), "Noch nicht gespeichert");
+    expect(window.sessionStorage.getItem("abstimmen:baukasten:u-weg")).not.toBeNull();
+    await clickElement(knopf("Umfrage löschen"));
+    const bestaetigen = Array.from(document.body.querySelectorAll<HTMLButtonElement>(".ant-modal-confirm button")).find((b) => b.textContent?.trim() === "Löschen")!;
+    await clickElement(bestaetigen);
+    await act(async () => {});
+    expect(a.loeschen).toHaveBeenCalledWith("u-weg");
+    expect(a.push).toHaveBeenCalledWith("/umfragen");
+    expect(window.sessionStorage.getItem("abstimmen:baukasten:u-weg")).toBeNull();
+    await unmount();
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(window.sessionStorage.getItem("abstimmen:baukasten:u-weg")).toBeNull();
+  });
+
   it("gelingt das Speichern beim Verlassen, bietet der nächste Besuch nichts an", async () => {
     await mount(baukasten({ id: "u-gut" }));
     await fillElement(titelFeld(1), "Was fehlt noch?");
@@ -450,6 +469,18 @@ describe("Baukasten", () => {
     } finally {
       window.removeEventListener("beforeunload", warnen);
     }
+  });
+
+  it("offen: der Hinweis nennt auch den Auslöser „ohne Titel“ (Option mit Text, Titel fehlt)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await mount(baukasten({ status: "offen" }));
+    await clickElement(query("[data-rolle='frage-hinzufuegen']"));
+    await clickElement(queryPortal("[data-rolle='art-kachel'][data-art='einfach']"));
+    await fillElement(optionsFelder(2)[0], "Ja");
+    await warte(AUTOSPEICHERN_RUHE_MS);
+    const text = query("[data-rolle='zurueckgehalten']").textContent ?? "";
+    expect(text).toContain("ohne Titel");
+    expect(text).toContain("ohne Option mit Text");
   });
 
   it("ein Stand mit Wartegrund heißt nie „Gespeichert“, auch wenn schon der geladene einen hatte", async () => {

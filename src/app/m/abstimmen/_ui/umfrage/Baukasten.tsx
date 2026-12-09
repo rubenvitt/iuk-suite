@@ -532,7 +532,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
         {stand.status === "gespeichert" && zurueckgehalten ? (
           <p className={s.neben} data-rolle="zurueckgehalten">
             {inhaltWartet
-              ? "Nicht alles gespeichert: eine Frage ohne Option mit Text wartet hier samt ihren Änderungen. Teilnehmende sehen bis dahin den gespeicherten Stand."
+              ? "Nicht alles gespeichert: eine Frage ist noch nicht vollständig (ohne Titel oder ohne Option mit Text) und wartet hier samt ihren Änderungen. Teilnehmende sehen bis dahin den gespeicherten Stand."
               : "Leeres bleibt hier im Baukasten, bis es Text hat. Teilnehmende sehen bis dahin den gespeicherten Stand."}
           </p>
         ) : null}

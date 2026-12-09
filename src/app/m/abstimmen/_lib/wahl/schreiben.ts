@@ -38,9 +38,17 @@ export const ZU_GROSS = "Zu viele oder zu lange Einträge für einen Stimmzettel
 
 const beamerGeheimnis = customAlphabet("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", BEAMER_GEHEIMNIS_ZEICHEN);
 
+/**
+ * Kandidaten-IDs sind kurz (16 Zeichen, ~95 Bit): sie stehen im Stimmzettel, und der ist auf 1024 Byte begrenzt.
+ * Mit UUIDs (36 Zeichen) passten im Modus „einzeln“ nur 19 Personen hinein, mit diesen alle 20 mit Luft. Nur die
+ * Schreibweise neuer Kandidaten ändert sich — Auszählung und Prüfung lesen die ID als beliebige Zeichenkette, schon
+ * gespeicherte Wahlen mit UUIDs zählen wie bisher.
+ */
+const kandidatId = customAlphabet("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 16);
+
 /** Kandidierende mit frischen IDs; `null`, wenn der größte Stimmzettel nicht in die Urne passt. */
 export function neueKandidaten(e: WahlEingabe): { id: string; name: string; zusatz: string | null; position: number }[] | null {
-  const liste = e.kandidaten.map((k, position) => ({ id: randomId(), name: k.name, zusatz: k.zusatz || null, position }));
+  const liste = e.kandidaten.map((k, position) => ({ id: kandidatId(), name: k.name, zusatz: k.zusatz || null, position }));
   const ids = liste.map((k) => k.id);
   return passtInUrne({ art: wahlArt(ids.length, e.plaetze), kandidatenIds: ids, plaetze: e.plaetze }) ? liste : null;
 }
