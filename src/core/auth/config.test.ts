@@ -25,6 +25,13 @@ vi.mock("@/core/audit/server", async (original) => ({
   auditEvent: auditMock,
 }));
 
+/** Der Gruppenabgleich mit Pocket ID als Attrappe; sein Verhalten besitzt `gruppenAbgleich.test.ts`. */
+const { gruppenMock } = vi.hoisted(() => ({ gruppenMock: vi.fn() }));
+vi.mock("@/core/auth/gruppenAbgleich", async (original) => ({
+  ...(await original<typeof import("@/core/auth/gruppenAbgleich")>()),
+  aktuelleGruppen: gruppenMock,
+}));
+
 import { authConfig } from "@/core/auth/config";
 
 /**
@@ -41,6 +48,8 @@ beforeEach(() => {
   widerrufenMock.mockReset();
   widerrufenMock.mockReturnValue(false);
   auditMock.mockReset();
+  gruppenMock.mockReset();
+  gruppenMock.mockResolvedValue(null);
 });
 
 const jwtCallback = (request: NextRequest | undefined) => {
@@ -472,5 +481,28 @@ describe("authConfig — endgueltiger Refresh-Fehler", () => {
     expect(token).not.toBeNull();
     expect(token?.groups).toEqual(altesToken.groups);
     expect(token?.refreshFailedAt).toBe(5_000);
+  });
+});
+
+describe("authConfig — Rechte ohne Neuanmeldung", () => {
+  it.each([
+    ["mit Anfrage", anfrage],
+    ["aus einer Server Component", undefined],
+  ])("ersetzt die Gruppen durch den Stand aus Pocket ID (%s)", async (_name, req) => {
+    gruppenMock.mockResolvedValue(["abstimmen-nutzer", "admin"]);
+    const token = await jwtCallback(req)({ token: { sub: "s-9", groups: ["admin"] } } as never);
+    expect(gruppenMock).toHaveBeenCalledWith("s-9");
+    expect((token as { groups?: string[] }).groups).toEqual(["abstimmen-nutzer", "admin"]);
+  });
+
+  it("behaelt die Gruppen aus dem Token, wenn Pocket ID keinen Stand liefert", async () => {
+    const token = await jwtCallback(anfrage)({ token: { sub: "s-9", groups: ["admin"] } } as never);
+    expect((token as { groups?: string[] }).groups).toEqual(["admin"]);
+  });
+
+  it("fragt fuer eine verworfene Sitzung nicht nach", async () => {
+    widerrufenMock.mockReturnValue(true);
+    await jwtCallback(anfrage)({ token: { sub: "s-9", angemeldetSeit: 1 } } as never);
+    expect(gruppenMock).not.toHaveBeenCalled();
   });
 });

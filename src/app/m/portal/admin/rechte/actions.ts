@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { auditActor, auditEvent } from "@/core/audit/server";
 import { RechteFehler, setzeMitgliedschaft } from "@/app/m/portal/_lib/rechte";
 import { requireRechteVerwalter } from "@/app/m/portal/_lib/rechteZugang";
+import { gruppenVergessen } from "@/core/auth/gruppenAbgleich";
 
 export type RechtErgebnis = { ok: true; geaendert: boolean } | { ok: false; fehler: string };
 
@@ -26,6 +27,7 @@ export async function setzeRechtAction(eingabe: {
       selbstId: verwalter.id,
     });
     if (geaendert) {
+      gruppenVergessen(String(eingabe.personId));
       auditEvent(
         {
           module: "portal",

@@ -14,8 +14,8 @@ import { adminGroupsFor, suiteAdminGroup } from "@/core/groups";
  * zwei Verwaltende, die gleichzeitig an derselben Person schalten, überschreiben sich so nur im Abstand
  * eines Abrufs, nicht im Abstand eines Seitenaufbaus.
  *
- * Wirkung bei der Person: die Gruppen stehen im Sitzungs-Token und sind nur so frisch wie dessen letzte
- * Auffrischung (CLAUDE.md, „Zugriffsschutz"; Takt ≈ 1 Stunde).
+ * Wirkung bei der Person: ohne Neuanmeldung beim nächsten Aufruf — die Aktion vergisst den gemerkten Stand
+ * (`core/auth/gruppenAbgleich.ts`); in Pocket ID direkt Geändertes zieht binnen einer Minute nach.
  */
 
 type EnvLike = Record<string, string | undefined>;

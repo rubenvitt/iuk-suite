@@ -11,6 +11,7 @@ import { authCookies } from "@/core/auth/cookies";
 import { suiteRedirect } from "@/core/auth/redirect";
 import { suiteAdminGroup } from "@/core/groups";
 import { tokenAuffrischen } from "@/core/auth/refresh";
+import { aktuelleGruppen, gleicheGruppen } from "@/core/auth/gruppenAbgleich";
 import { istWiderrufen } from "@/core/konto/widerruf";
 
 /**
@@ -246,7 +247,12 @@ export function authConfig(request: NextRequest | undefined): NextAuthConfig {
          */
         if (token.error === "RefreshTokenError") return null;
         const aufgefrischt = await tokenAuffrischen(token, { darfSchreiben: request !== undefined });
-        if (aufgefrischt.error !== "RefreshTokenError") return aufgefrischt;
+        if (aufgefrischt.error !== "RefreshTokenError") {
+          // Rechte ohne Neuanmeldung: Gruppen frisch aus Pocket ID (`gruppenAbgleich.ts`).
+          const frisch = await aktuelleGruppen(aufgefrischt.sub);
+          if (frisch && !gleicheGruppen(aufgefrischt.groups, frisch)) return { ...aufgefrischt, groups: frisch };
+          return aufgefrischt;
+        }
         // Einmal, beim Uebergang — danach ist das Cookie geloescht, und jede weitere
         // Abweisung erschiene im Protokoll nur noch anonym.
         auditEvent({ module: "konto", action: "session_revoke", objectType: "idp_refresh", result: "success", origin: "server" }, auditActor({ id: token.sub, name: token.name }));
