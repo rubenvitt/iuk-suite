@@ -44,6 +44,13 @@ Codes: 12 Zeichen aus `ZUGANG_ALPHABET` (60 Bit), in der Datenbank nur als HMAC-
 unverbraucht, AES-256-GCM-verschlüsselt (`lesbar`) für Nachdruck und Kopieren. Beim Verbrauch oder
 Ungültigmachen fällt `lesbar` weg (Check-Constraint `wahl_codes_lesbar`).
 
+Löschen (`wahlLoeschen`, `_lib/wahl/loeschen.ts`): nur im Entwurf und nach der Auszählung, nie solange eine Wahl
+offen oder geschlossen und nicht ausgezählt ist — sonst ließe sich ein Ausgang vor dem Zählen verschwinden lassen.
+Gelöscht wird in einer Transaktion alles, auch Ergebnis und Stimmzettel: das Modul ist kein Protokollarchiv, die
+Rückfrage bietet vorher das Ergebnisbild an. `secure_delete` und ein WAL-Checkpoint danach überschreiben die
+alten Seiten; Sicherungen von vorher behalten die Wahl. Die Zeile „gelöscht“ im Audit-Ausgang nennt die handelnde
+Person, die Zeilen zu Codes und Stimmzetteln bleiben anonym.
+
 ## Umfrage: was die Zusage zusagt — und wo der Code das hält
 
 Das Formular (`_ui/umfrage/Formular.tsx`, Konstante `ZUSAGE`) sagt über dem Knopf:

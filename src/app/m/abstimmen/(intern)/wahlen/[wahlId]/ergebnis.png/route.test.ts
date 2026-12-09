@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AbstimmenDb } from "../../../../_db/client";
 import { testDb } from "../../../../_lib/testDb";
+import { loescheWahl } from "../../../../_lib/wahl/loeschen";
 import { offeneTestWahl, zaehleTestWahl } from "../../../../_lib/wahl/testWahl";
 
 const h = vi.hoisted(() => ({ db: null as unknown as AbstimmenDb, auth: vi.fn() }));
@@ -70,5 +71,12 @@ describe("GET …/wahlen/<id>/ergebnis.png", () => {
     h.auth.mockResolvedValue(LEITUNG);
     expect((await hole(w.id, { host: "portal.localtest.me" })).status).toBe(404);
     expect((await hole("gibt-es-nicht")).status).toBe(404);
+  });
+
+  it("gelöschte Wahl → 404", async () => {
+    const w = await offeneTestWahl(h.db);
+    zaehleTestWahl(h.db, w);
+    expect(loescheWahl(h.db, w.id)).toBe(true);
+    expect((await hole(w.id)).status).toBe(404);
   });
 });

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { AbstimmenDb } from "../../../_db/client";
 import { testDb } from "../../../_lib/testDb";
 import { ergebnisZeichen } from "../../../_lib/wahl/abfragen";
+import { loescheWahl } from "../../../_lib/wahl/loeschen";
 import { offeneTestWahl, zaehleTestWahl } from "../../../_lib/wahl/testWahl";
 
 const h = vi.hoisted(() => ({ db: null as unknown as AbstimmenDb }));
@@ -58,5 +59,13 @@ describe("GET /beamer/<geheimnis>/stand", () => {
     zaehleTestWahl(h.db, w);
     expect((await hole(await ergebnisZeichen(w.id))).status).toBe(404);
     expect((await hole(w.id)).status).toBe(404);
+  });
+
+  it("gelöschte Wahl → 404", async () => {
+    const w = await offeneTestWahl(h.db);
+    zaehleTestWahl(h.db, w);
+    expect((await hole(w.beamerGeheimnis)).status).toBe(200);
+    expect(loescheWahl(h.db, w.id)).toBe(true);
+    expect((await hole(w.beamerGeheimnis)).status).toBe(404);
   });
 });

@@ -1701,6 +1701,7 @@
   "src/app/m/abstimmen/_actions/wahl.ts#stimmeAbgeben": {"kind": "context", "via": "stimmeAbgeben"},
   "src/app/m/abstimmen/_actions/wahl.ts#stimmzettelOeffnen": {"kind": "excluded", "reason": "Öffentlicher Stimmzettel hinter einem Wahlcode: liest nur (Wahl und Zustand des Codes), schreibt nichts; der Code im Rumpf ist der Zugang, ein unbekannter Code ist keine Zugriffsentscheidung gegen eine Person."},
   "src/app/m/abstimmen/_actions/wahl.ts#ergebnisOeffentlichSetzen": {"kind": "context", "via": "ergebnisOeffentlichSetzen"},
+  "src/app/m/abstimmen/_actions/wahl.ts#wahlLoeschen": {"kind": "context", "via": "wahlLoeschen"},
   "src/app/m/abstimmen/beamer/[geheimnis]/stand/route.ts#GET": {"kind": "excluded", "reason": "Öffentlicher Beamer-Stand einer Wahl: liest Zustand und Beteiligung (nach der Auszählung das Ergebnis), schreibt nichts; das Geheimnis im Pfad ist der Zugang."},
   "src/app/m/abstimmen/(intern)/wahlen/[wahlId]/ergebnis.png/route.ts#GET": {"kind": "excluded", "reason": "Gezeichnetes Ergebnisbild der Wahlleitung (kein Datenexport, keine Personendaten außer den Namen der Kandidierenden); eine fremde Wahl schreibt eine Abweisung mit Akteur und endet im 404."},
   "src/app/m/abstimmen/ergebnis/[geheimnis]/bild.png/route.ts#GET": {"kind": "excluded", "reason": "Öffentliches Ergebnisbild hinter dem freigeschalteten Ergebnislink; liest nur, das Geheimnis im Pfad ist der Zugang."},

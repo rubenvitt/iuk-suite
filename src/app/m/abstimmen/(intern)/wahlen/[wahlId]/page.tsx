@@ -20,7 +20,7 @@ import { ErgebnisKarte } from "../../../_ui/wahl/ErgebnisKarte";
 import { ErgebnisOeffentlich } from "../../../_ui/wahl/ErgebnisOeffentlich";
 import { OeffnenDialog } from "../../../_ui/wahl/OeffnenDialog";
 import { Teilen } from "../../../_ui/wahl/Teilen";
-import { KopierZeile, SchliessenKnopf } from "../../../_ui/wahl/WahlAktionen";
+import { KopierZeile, LoeschenKnopf, SchliessenKnopf } from "../../../_ui/wahl/WahlAktionen";
 import { WahlFormular } from "../../../_ui/wahl/WahlFormular";
 
 export const dynamic = "force-dynamic";
@@ -93,6 +93,9 @@ export default async function WahlSeite({ params }: { params: Promise<{ wahlId: 
               kandidaten: w.kandidaten.map((k) => ({ name: k.name, zusatz: k.zusatz })),
             }} />
           </Card>
+          <div className={s.reihe}>
+            <LoeschenKnopf wahlId={w.id} ausgezaehlt={false} />
+          </div>
         </div>
       </Seite>
     );
@@ -176,6 +179,9 @@ export default async function WahlSeite({ params }: { params: Promise<{ wahlId: 
           <ErgebnisOeffentlich wahlId={w.id} an={w.ergebnisOeffentlich} adresse={`${basis}/ergebnis/${await ergebnisZeichen(w.id)}`} />
         </Card>
         <BeamerKarte basis={basis} geheimnis={w.beamerGeheimnis} />
+        <div className={s.reihe}>
+          <LoeschenKnopf wahlId={w.id} ausgezaehlt bild={anzeige ? `/wahlen/${w.id}/ergebnis.png` : undefined} />
+        </div>
       </div>
     </Seite>
   );
