@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import {
-  artikel, bzGeraete, bzKontrollen, lagerorte, lagerortVerfall, o2Flaschen, o2Messungen, plomben, users,
+  artikel, bzGeraete, geraete, bzKontrollen, lagerorte, lagerortVerfall, o2Flaschen, o2Messungen, plomben, users,
 } from "../_db/schema";
 import { darfLagerbuchFaelligkeitenSehen, lagerbuchFaelligkeiten } from "./faelligkeiten";
 
@@ -142,6 +142,25 @@ describe("lagerbuchFaelligkeiten — was das Lagerbuch an „Was steht an“ her
     expect(liste).toEqual([
       ["Gerät nicht bestanden", "ueberfaellig", "noch nie bestanden"],
       ["Gerät storniert", "ueberfaellig", "Kontrolle seit 9 Tagen überfällig"],
+    ]);
+  });
+
+  it("Geräte (IDA-462): MTK und Ablaufdatum wie die Geräteliste; ohne Datum, grün, ausgemustert und an alter Einheit fehlen", () => {
+    const g = (id: string, typ: "medizin" | "objekt", datum: string | null, extra: { aktiv?: boolean; lagerortId?: string } = {}) => ({
+      id, typ, name: id, barcode: null, lagerortId: extra.lagerortId ?? "rtw-1", anmerkung: null,
+      mtkFaellig: typ === "medizin" ? datum : null, beschreibung: null, ablaufdatum: typ === "objekt" ? datum : null,
+      aktiv: extra.aktiv ?? true, createdAt: NOW,
+    });
+    t.db.insert(geraete).values([
+      g("defi", "medizin", "2026-06-12"), g("pumpe", "medizin", "2026-06-15"), g("kasten", "objekt", "2026-07-01"),
+      g("trage", "objekt", "2026-06-14"), g("ohne", "medizin", null), g("gruen", "medizin", "2026-09-01"),
+      g("aus", "medizin", "2026-01-01", { aktiv: false }), g("alt", "objekt", "2026-01-01", { lagerortId: "alt" }),
+    ]).run();
+    expect(lagerbuchFaelligkeiten(NOW, t.db).map((f) => [f.titel, f.art, f.dringlichkeit, f.zustand, f.pfad])).toEqual([
+      ["defi", "Gerät", "ueberfaellig", "MTK seit 3 Tagen überfällig", "/verwaltung/geraete/defi"],
+      ["pumpe", "Gerät", "faellig", "MTK heute fällig", "/verwaltung/geraete/pumpe"],
+      ["kasten", "Gerät", "bald", "läuft in 16 Tagen ab", "/verwaltung/geraete/kasten"],
+      ["trage", "Gerät", "ueberfaellig", "seit 1 Tag abgelaufen", "/verwaltung/geraete/trage"],
     ]);
   });
 

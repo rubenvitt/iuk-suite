@@ -7,7 +7,8 @@ import type { WahlArt } from "../_lib/wahl/art";
 import { pruefeStimmzettel, type Stimmzettel as Zettel, type Votum } from "../_lib/wahl/stimmzettel";
 import { verschluesseleStimmzettel } from "../_lib/wahl/urne/krypto";
 import { GezaehltZeichen } from "./Rahmen";
-import { BENUTZT, ENDZUSTAENDE, istEndzustand } from "./zustaende";
+import { merkeOhneAntwort, vergissOhneAntwort } from "./ohneAntwort";
+import { BEENDET, BENUTZT, ENDZUSTAENDE, istEndzustand } from "./zustaende";
 import s from "./stimmzettel.module.css";
 
 /**
@@ -36,6 +37,16 @@ export const KEINE_VERBINDUNG =
 
 /** Nach einem Versuch ohne Antwort ist `BENUTZT` fast immer die eigene, schon eingelegte Stimme — kein Alarm. */
 export const WOHL_ANGEKOMMEN = "Deine Stimme ist sehr wahrscheinlich schon angekommen — der Code ist jetzt verbraucht.";
+export const WOHL_ANGEKOMMEN_TEXT =
+  "Beim ersten Versuch kam keine Antwort zurück. Mit jedem Code zählt genau eine Stimme — du musst nichts weiter tun. Bist du sicher, dass beim ersten Mal nichts rausging, sag der Wahlleitung Bescheid.";
+
+/**
+ * Nach einem Versuch ohne Antwort ist „Die Wahl ist beendet“ KEIN Beleg, dass die Stimme fehlt: die Frist kann
+ * zwischen Einlegen und zweitem Versuch abgelaufen sein. Der Server prüft die Wahl vor dem Code und sagt es nicht.
+ */
+export const UNKLAR = "Wir wissen nicht, ob deine Stimme angekommen ist.";
+export const UNKLAR_TEXT =
+  "Beim ersten Versuch kam keine Antwort zurück, und inzwischen nimmt die Wahl keine Stimmen mehr an. Ob deine Stimme vorher angekommen ist, kann diese Seite nicht sagen — doppelt zählt sie nie. Im Zweifel frag die Wahlleitung.";
 
 export type StimmzettelProps = {
   code: string;
@@ -47,7 +58,7 @@ export type StimmzettelProps = {
   oeffentlicherSchluessel: string;
 };
 
-type Phase = "waehlen" | "bestaetigen" | "senden" | "fertig" | "wohlFertig" | "abgewiesen";
+type Phase = "waehlen" | "bestaetigen" | "senden" | "fertig" | "wohlFertig" | "unklar" | "abgewiesen";
 
 /**
  * Der Stimmzettel: ein Bildschirm, große Tippflächen, eine Bestätigung, dann ist die Stimme in der Urne.
@@ -79,7 +90,7 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
       // Nur beim Öffnen — beim Wechsel auf „senden“ bleibt der Fokus auf dem Knopf.
       if (!warOffen.current) frageRef.current?.focus();
       warOffen.current = true;
-    } else if (phase === "fertig" || phase === "wohlFertig" || phase === "abgewiesen") {
+    } else if (phase === "fertig" || phase === "wohlFertig" || phase === "unklar" || phase === "abgewiesen") {
       endeRef.current?.focus();
     } else if (warOffen.current) {
       warOffen.current = false;
@@ -159,17 +170,25 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
         ergebnis = await stimmeAbgeben(code, chiffre);
       } catch {
         ohneAntwort.current = true;
+        // Auch über das Neuladen hinweg (`ohneAntwort.ts`).
+        await merkeOhneAntwort(code);
         setMeldung(KEINE_VERBINDUNG);
         setPhase("waehlen");
         return;
       }
       if (ergebnis.ok) {
+        vergissOhneAntwort();
         setPhase("fertig");
         return;
       }
       if (ergebnis.fehler === BENUTZT && ohneAntwort.current) {
         setMeldung(null);
         setPhase("wohlFertig");
+        return;
+      }
+      if (ergebnis.fehler === BEENDET && ohneAntwort.current) {
+        setMeldung(null);
+        setPhase("unklar");
         return;
       }
       setMeldung(ergebnis.fehler);
@@ -209,10 +228,18 @@ export function Stimmzettel({ code, wahlId, art, plaetze, kandidaten, oeffentlic
         <h2 className={s.endeTitel} id={`${id}-ende`} ref={endeRef} tabIndex={-1}>
           {WOHL_ANGEKOMMEN}
         </h2>
-        <p className={s.endeText}>
-          Beim ersten Versuch kam keine Antwort zurück. Mit jedem Code zählt genau eine Stimme — du musst nichts
-          weiter tun. Bist du sicher, dass beim ersten Mal nichts rausging, sag der Wahlleitung Bescheid.
-        </p>
+        <p className={s.endeText}>{WOHL_ANGEKOMMEN_TEXT}</p>
+      </section>
+    );
+  }
+
+  if (phase === "unklar") {
+    return (
+      <section className={s.ende} aria-labelledby={`${id}-ende`}>
+        <h2 className={s.endeTitel} id={`${id}-ende`} ref={endeRef} tabIndex={-1}>
+          {UNKLAR}
+        </h2>
+        <p className={s.endeText}>{UNKLAR_TEXT}</p>
       </section>
     );
   }

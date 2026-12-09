@@ -63,6 +63,6 @@ export const VERWALTUNGS_PFADE = [
   "/admin/versionen",
   "/admin/zugaenge",
   "/admin/zugaenge/blatt",
-  "/admin/geraete/export",
+  "/admin/geraete/export", "/admin/geraete/lifeline", // IDA-417
   "/admin/import/hochladen",
 ];

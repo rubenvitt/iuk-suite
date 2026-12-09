@@ -208,6 +208,17 @@ export function GeraeteWerkzeugleiste({
             Exportieren
           </Button>
         )}
+        {/* IDA-417: die Fahrzeuge mit OPTA/ISSI ihres Fahrzeugfunkgeräts für Lifeline Hub. */}
+        {darfExportieren && (
+          <Button
+            data-rolle="radio-lifeline-export"
+            icon={<VIkone name="herunterladen" />}
+            href="/admin/geraete/lifeline"
+            download
+          >
+            Fahrzeuge für Lifeline Hub
+          </Button>
+        )}
         {darfAnlegen && (
           <Button
             type="primary"

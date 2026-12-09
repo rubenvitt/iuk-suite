@@ -4,7 +4,7 @@ import { absatz, type Releasenotiz } from "@/app/m/portal/_lib/neuigkeiten/typen
 const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "verfall-je-lager",
-  datum: "2026-12-09",
+  datum: "2026-12-10",
   titel: "Verfall auch im Bund-Lager",
   inhalt: [
     absatz(

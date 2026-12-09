@@ -187,8 +187,10 @@ import lagerbuchRueckfrageHoheZahl from "@/app/m/portal/_lib/neuigkeiten/notizen
 import lagerbuchZaehlenUndAuffuellen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-06-zaehlen-und-auffuellen";
 import lagerbuchUeberbestandErinnern from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-ueberbestand-erinnern";
 import lagerbuchBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-bund-lager";
+import lagerbuchCheckKopfKuerzer from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-check-kopf-kuerzer";
 import lagerbuchBundLagerOrtsetiketten from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-bund-lager-ortsetiketten";
-import lagerbuchVerfallJeLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-verfall-je-lager";
+import lagerbuchVerfallJeLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-verfall-je-lager";
+import lagerbuchGeraeteFristen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-geraete-fristen";
 import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
 import lagerbuchSauerstoffVerfall from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-sauerstoff-verfall";
 import lagerbuchGeraeteImKurzcheck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-geraete-im-kurzcheck";
@@ -227,6 +229,7 @@ import updateModusFuersTelefon from "@/app/m/portal/_lib/neuigkeiten/notizen/rad
 import fahrzeugeImUpdateModus from "@/app/m/portal/_lib/neuigkeiten/notizen/radio/2026-10-09-fahrzeuge-im-update-modus";
 import lagerorteAusDerFahrzeugverwaltung from "@/app/m/portal/_lib/neuigkeiten/notizen/radio/2026-10-21-lagerorte-aus-der-fahrzeugverwaltung";
 import uebersichtAusleihenUndBereitschaft from "@/app/m/portal/_lib/neuigkeiten/notizen/radio/2026-11-10-uebersicht-ausleihen-und-bereitschaft";
+import fahrzeugeFuerLifelineHub from "@/app/m/portal/_lib/neuigkeiten/notizen/radio/2026-12-09-fahrzeuge-fuer-lifeline-hub";
 import drohnentrainingInDerSuite from "@/app/m/portal/_lib/neuigkeiten/notizen/uav/2026-08-29-drohnentraining-in-der-suite";
 import fortschrittZaehltDurchfuehrungen from "@/app/m/portal/_lib/neuigkeiten/notizen/uav/2026-08-29-fortschritt-zaehlt-durchfuehrungen";
 import katalogOhneCodeAnsehen from "@/app/m/portal/_lib/neuigkeiten/notizen/uav/2026-08-29-katalog-ohne-code-ansehen";
@@ -391,8 +394,10 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchNachfuellenJeZeile,
   lagerbuchPlombenUmbenennenLoeschen,
   lagerbuchBundLager,
+  lagerbuchCheckKopfKuerzer,
   lagerbuchBundLagerOrtsetiketten,
   lagerbuchVerfallJeLager,
+  lagerbuchGeraeteFristen,
   lagerbuchGeraeteImKurzcheck,
   lagerbuchRueckfrageHoheZahl,
   lagerbuchZaehlenUndAuffuellen,
@@ -462,6 +467,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   fahrzeugeImUpdateModus,
   lagerorteAusDerFahrzeugverwaltung,
   uebersichtAusleihenUndBereitschaft,
+  fahrzeugeFuerLifelineHub,
   drohnentrainingInDerSuite,
   katalogOhneCodeAnsehen,
   trainingsansichtOhneSuiteLeiste,

@@ -184,7 +184,7 @@ function Schritte({ folge, aktiv }: { folge: Phase[]; aktiv: Phase }) {
           className={`${s.schritt} ${i === idx ? s.schrittAktiv : i < idx ? s.schrittFertig : ""}`}
           data-rolle="schritt"
         >
-          <span className={s.schrittNr}>{i + 1}</span> {PHASE_LABEL[p]}
+          <span className={s.schrittNr}>{i + 1}</span> <span className={s.schrittLabel}>{PHASE_LABEL[p]}</span>
         </div>
       ))}
     </div>
@@ -1418,6 +1418,16 @@ export function CheckFlow({
       )}
     </div>
   );
+  /** IDA-452: Einheit und Herkunftszeile teilen sich eine Zeile (am Telefon bricht sie um), darunter die Schritte. */
+  const schrittKopf = (zusatz: string) => (
+    <>
+      <div className={s.checkKopf}>
+        <div className={s.schirmKopf} ref={kopf} data-rolle="check-einheit">{kopfEinheit}{zusatz}</div>
+        {letzterCheckZeile}
+      </div>
+      <Schritte folge={schrittFolge} aktiv={aktivePhase} />
+    </>
+  );
 
   /*
    * IDA-358: „Nicht gesendet" steht dort, wo der Abschluss steht — mit der Zeit
@@ -1894,21 +1904,24 @@ export function CheckFlow({
 
     return (
       <>
-        <div className={s.schirmKopf} ref={kopf} data-rolle="check-einheit">{kopfEinheit}</div>
-        <Schritte folge={schrittFolge} aktiv={aktivePhase} />
-        {letzterCheckZeile}
-        <div className={`${s.karte} ${s.kartePad}`}>
-          <div className={s.zeileName}>
-            Zähl Fach für Fach, was wirklich {inDerEinheit(fahrzeug.einheitenart)} liegt. Danach
-            siehst du, was fehlt – das holst du aus dem {lager.name} und legst es{" "}
-            {inDieEinheit(fahrzeug.einheitenart)}: gleich, oder gesammelt über „Holen“.
+        {schrittKopf("")}
+        {/* IDA-452: die Anleitung steht nur beim ersten Check der Einheit; danach kostete sie jedes Mal Zählzeilen. */}
+        {(letzterCheckText === null || art === "kurz") && (
+          <div className={`${s.karte} ${s.kartePad}`}>
+            {letzterCheckText === null && (
+              <div className={s.zeileName} data-rolle="zaehl-anleitung">
+                Zähl Fach für Fach, was wirklich {inDerEinheit(fahrzeug.einheitenart)} liegt. Danach
+                siehst du, was fehlt – das holst du aus dem {lager.name} und legst es{" "}
+                {inDieEinheit(fahrzeug.einheitenart)}: gleich, oder gesammelt über „Holen“.
+              </div>
+            )}
+            {art === "kurz" && (
+              <p className={s.fussnote} data-rolle="stichprobe-hinweis">
+                <b>Heute {soll.length + bzImCheck.length + ablesen.length} von {sollAlle.length + bz.length + ablesen.length} Positionen</b>
+              </p>
+            )}
           </div>
-          {art === "kurz" && (
-            <p className={s.fussnote} data-rolle="stichprobe-hinweis">
-              <b>Heute {soll.length + bzImCheck.length + ablesen.length} von {sollAlle.length + bz.length + ablesen.length} Positionen</b>
-            </p>
-          )}
-        </div>
+        )}
 
         {/*
           IDA-446 — DIE BÜHNE DES ZÄHLSCHRITTS. Ab 768 px stehen die Fächer untereinander, links die
@@ -2568,9 +2581,7 @@ export function CheckFlow({
      */
     return (
       <>
-        <div className={s.schirmKopf} ref={kopf} data-rolle="check-einheit">{kopfEinheit} · Geräte</div>
-        <Schritte folge={schrittFolge} aktiv={aktivePhase} />
-        {letzterCheckZeile}
+        {schrittKopf(" · Geräte")}
         {idx > 0 && (
           <button
             className={`${s.knopf} ${s.knopfGeist} ${s.zurueckKnopf}`}
@@ -2764,9 +2775,7 @@ export function CheckFlow({
     const gesperrt = flaschenOffen > 0 || flaschenFalsch > 0 || tauschOhneVerfall > 0;
     return (
       <>
-        <div className={s.schirmKopf} ref={kopf} data-rolle="check-einheit">{kopfEinheit} · Sauerstoff</div>
-        <Schritte folge={schrittFolge} aktiv={aktivePhase} />
-        {letzterCheckZeile}
+        {schrittKopf(" · Sauerstoff")}
         {idx > 0 && (
           <button
             className={`${s.knopf} ${s.knopfGeist} ${s.zurueckKnopf}`}
@@ -3015,9 +3024,7 @@ export function CheckFlow({
         setGeraet={setGeraet}
         vorspann={(
           <>
-            <div className={s.schirmKopf} ref={kopf} data-rolle="check-einheit">{kopfEinheit} · Fahrzeug</div>
-            <Schritte folge={schrittFolge} aktiv={aktivePhase} />
-            {letzterCheckZeile}
+            {schrittKopf(" · Fahrzeug")}
             {idx > 0 && (
               <button
                 className={`${s.knopf} ${s.knopfGeist} ${s.zurueckKnopf}`}

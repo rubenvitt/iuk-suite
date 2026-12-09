@@ -513,6 +513,18 @@ describe("radio-Geraeteliste: die Insel im DOM", () => {
     expect(exists('[data-rolle="radio-geraete-export"]')).toBe(true);
   });
 
+  it("der Lifeline-Export ist ein Anker mit download auf eine Route der Routenkarte, nur mit darfExportieren", async () => {
+    await mount(<GeraeteTabelle {...eigenschaften({ darfExportieren: false })} />);
+    expect(exists('[data-rolle="radio-lifeline-export"]')).toBe(false);
+    await unmount();
+
+    await mount(<GeraeteTabelle {...eigenschaften()} />);
+    const anker = query('[data-rolle="radio-lifeline-export"]');
+    expect(anker.tagName).toBe("A");
+    expect(anker.hasAttribute("download")).toBe(true);
+    expect(VERWALTUNGS_PFADE).toContain(anker.getAttribute("href"));
+  });
+
   it("die Knoepfe der Werkzeugleiste und die Abweichungsmarke tragen ihre Zeichen", async () => {
     /*
      * ⛔ GEMESSEN WIRD DAS `data-zeichen` IM DOM, NICHT DER IMPORT: `VIkone` stempelt den
