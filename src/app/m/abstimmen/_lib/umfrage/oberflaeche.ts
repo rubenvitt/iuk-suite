@@ -23,6 +23,11 @@ export function antwortenText(n: number): string {
   return n === 1 ? "1 Antwort" : `${n} Antworten`;
 }
 
+/** Beschriftung des Zugangs zur Auswertung: „Auswertung (3 Antworten)“, ohne Antworten nur „Auswertung“. */
+export function auswertungText(n: number): string {
+  return n === 0 ? "Auswertung" : `Auswertung (${antwortenText(n)})`;
+}
+
 /**
  * Die Ablehnung von `umfrageSpeichern`, wenn eine Strukturänderung auf schon vorhandene Antworten trifft. Hier
  * statt in der Action (eine `"use server"`-Datei exportiert nur Funktionen): der Baukasten erkennt an genau
