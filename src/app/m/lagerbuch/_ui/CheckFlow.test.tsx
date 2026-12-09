@@ -3307,7 +3307,8 @@ describe("CheckFlow — die Ueberschrift ist greifbar (DRK-373)", () => {
      */
     const q = ohneKommentare(readFileSync(QUELLE, "utf8"));
     const alle = [...q.matchAll(/<div className=\{s\.schirmKopf\}[^>]*>\{kopfEinheit\}/g)];
-    expect(alle.length, "keine `kopfEinheit`-Ueberschrift gefunden").toBeGreaterThanOrEqual(5);
+    // IDA-452: die vier Schritte teilen sich EINE Ueberschrift in `schrittKopf`, dazu Leer-, Hol- und Fertig-Schirm.
+    expect(alle.length, "keine `kopfEinheit`-Ueberschrift gefunden").toBeGreaterThanOrEqual(4);
     expect(alle.filter((m) => !m[0].includes('data-rolle="check-einheit"'))).toEqual([]);
   });
 });
@@ -3330,6 +3331,27 @@ describe("CheckFlow — der letzte Check (DRK-306, AK1)", () => {
       />,
     );
     expect(query(ZEILE).textContent).toContain("14.09.2026, 08:12");
+  });
+
+  it("zeigt die Zaehlanleitung nur beim ersten Check der Einheit (IDA-452)", async () => {
+    const mit = (letzterCheckText: string | null) => (
+      <CheckFlow
+    kontoZugang={false} {...VOLL}
+        fahrzeug={FZ}
+        soll={[POS()]}
+        geraete={[]}
+        flaschen={[]}
+        verfall={{}}
+        warn={WARN}
+        andereEinheitErreichbar
+        letzterCheckText={letzterCheckText}
+      />
+    );
+    await mount(mit(null));
+    expect(query("[data-rolle='zaehl-anleitung']").textContent).toContain("Zähl Fach für Fach");
+    await unmount();
+    await mount(mit("14.09.2026, 08:12"));
+    expect(document.querySelector("[data-rolle='zaehl-anleitung']")).toBeNull();
   });
 
   it("unterscheidet „noch nie geprueft\" von einem alten Zeitpunkt", async () => {
