@@ -1261,6 +1261,14 @@
       "reference": "\"devices\""
     }
   },
+  "src/app/m/radio/admin/(arbeit)/geraete/lifeline/route.ts#GET": {
+    "kind": "context",
+    "via": "GET",
+    "delivery": {
+      "objectType": "device_collection",
+      "reference": "\"lifeline-fahrzeuge\""
+    }
+  },
   "src/app/m/radio/admin/(arbeit)/import/hochladen/route.ts#POST": {
     "kind": "excluded",
     "reason": "Parsing has no mutation or successful read event; local admin/identity denials remain audited by the independent denial contract.",

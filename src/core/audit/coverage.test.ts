@@ -97,7 +97,7 @@ it("declares a fixed object type and resolved reference for every delivery bound
     expect(source, key).toContain(`target(${target!.reference});`);
   }
   expect(actual.sort()).toEqual(Object.keys(entries).filter(key => entries[key].delivery).sort());
-  expect(actual).toHaveLength(16);
+  expect(actual).toHaveLength(17); // IDA-417: radio `geraete/lifeline`
 });
 
 import pageManifest from "./page-coverage-manifest.json";

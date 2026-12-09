@@ -45,7 +45,9 @@ async function waehle(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("checkbox", { name: new RegExp(name) })).toBeChecked();
 }
 
-test("geheime Wahl: anlegen, öffnen, zwei Stimmen am Telefon, Code doppelt, schließen, auszählen, Ergebnisbild", async ({ browser, page }) => {
+test("geheime Wahl: anlegen, öffnen, drei Stimmen am Telefon (eine ohne Antwort), Code doppelt, schließen, auszählen, Ergebnisbild", async ({ browser, page }) => {
+  // Ein langer Lauf: Anlegen bis Ergebnisbild, mit drei Telefonen und Neuladen (IDA-469).
+  test.setTimeout(180_000);
   const titel = `Jugendsprecher:in e2e ${Date.now()}`;
   await devLogin(page, { host: HOST, groups: "abstimmen-nutzer", callbackPath: "/wahlen/neu" });
 
@@ -67,7 +69,7 @@ test("geheime Wahl: anlegen, öffnen, zwei Stimmen am Telefon, Code doppelt, sch
   await klickeWennRuhig(page.locator("[data-rolle='wahl-oeffnen']"));
   const dialog = page.getByRole("dialog", { name: "Wahl öffnen" });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Wie viele dürfen abstimmen?").fill("3");
+  await dialog.getByLabel("Wie viele dürfen abstimmen?").fill("4");
   const schluessel = (await dialog.locator("[data-rolle='auszaehlschluessel']").textContent())!.trim();
   expect(schluessel).toMatch(/^ABST1\.[A-Za-z0-9_-]+$/);
   const abdruck = (await dialog.locator("[data-rolle='fingerabdruck']").textContent())!.trim();
@@ -83,17 +85,18 @@ test("geheime Wahl: anlegen, öffnen, zwei Stimmen am Telefon, Code doppelt, sch
   await gesichert.check();
   await dialog.locator("[data-rolle='wahl-oeffnen-bestaetigen']").click();
   await expect(dialog).toBeHidden();
-  await expect(page.locator("[data-row-key='3']")).toBeVisible();
+  await expect(page.locator("[data-row-key='4']")).toBeVisible();
 
   const codeLink = async (nummer: number) =>
     (await page.locator(`[data-row-key='${nummer}']`).getByText(/\/w#/).textContent())!.trim();
   const link1 = await codeLink(1);
   const link2 = await codeLink(2);
   const link3 = await codeLink(3);
+  const link4 = await codeLink(4);
   // Der Code steht im Fragment: kein Request trägt ihn in Pfad oder Query (IDA-465).
   expect(link1.startsWith(`${BASIS}/w#`)).toBe(true);
   expect(link1.slice(BASIS.length)).toMatch(/^\/w#[0-9A-Z-]+$/);
-  const codes = [link1, link2, link3].map((l) => l.slice(`${BASIS}/w#`.length));
+  const codes = [link1, link2, link3, link4].map((l) => l.slice(`${BASIS}/w#`.length));
 
   // 3. Zwei Stimmen am Telefon. Ein zweites Gerät hat Code 1 schon offen, bevor die erste Stimme fällt.
   //    Jeder Request des Telefons wird mitgeschrieben: was der Server davon sieht (Adresse ohne Fragment, Köpfe),
@@ -117,6 +120,16 @@ test("geheime Wahl: anlegen, öffnen, zwei Stimmen am Telefon, Code doppelt, sch
   await expect(erstes.getByRole("dialog")).toContainText("Anna Albers");
   await erstes.getByRole("button", { name: "Ja, abgeben" }).click();
   await expect(erstes.getByRole("heading", { name: "Deine Stimme ist gezählt." })).toBeVisible();
+  // Neu laden und Zurück nach der Abgabe: der Code ist weg, kein Stimmzettel, keine Abweisung (IDA-469).
+  await erstes.reload();
+  await erstes.waitForLoadState("networkidle");
+  await expect(erstes.getByRole("heading", { name: "Wahlcode eingeben" })).toBeVisible();
+  await expect(erstes.getByLabel("Wahlcode")).toHaveValue("");
+  await erstes.goBack();
+  await erstes.goForward();
+  expect(erstes.url()).toBe(url("/w"));
+  await expect(erstes.getByRole("button", { name: "Stimme abgeben" })).toHaveCount(0);
+  await expect(erstes.getByRole("heading", { name: "Dieser Code wurde schon benutzt." })).toHaveCount(0);
 
   const zweites = await handy.newPage();
   await oeffneOeffentlich(zweites, link2);
@@ -141,6 +154,29 @@ test("geheime Wahl: anlegen, öffnen, zwei Stimmen am Telefon, Code doppelt, sch
   await getippt.getByRole("button", { name: "Weiter" }).click();
   await expect(getippt.getByRole("heading", { name: titel })).toBeVisible();
   expect(getippt.url()).toBe(url("/w"));
+
+  // Verlorene Antwort: die Stimme erreicht den Server, die Antwort nicht. Danach neu laden und den Code noch einmal
+  // eintippen — die Seite erkennt ihn wieder und beruhigt, statt „schon benutzt“ zu melden (IDA-469).
+  const verloren = await handy.newPage();
+  await oeffneOeffentlich(verloren, link4);
+  await waehle(verloren, "Ben Brandt");
+  await verloren.getByRole("button", { name: "Stimme abgeben" }).click();
+  await verloren.route(
+    url("/w"),
+    async (route) => {
+      expect((await route.fetch()).status()).toBe(200);
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await verloren.getByRole("button", { name: "Ja, abgeben" }).click();
+  await expect(verloren.getByRole("alert").filter({ hasText: "Wir wissen nicht, ob deine Stimme angekommen ist." })).toBeVisible();
+  await verloren.reload();
+  await verloren.waitForLoadState("networkidle");
+  await verloren.getByLabel("Wahlcode").fill(codes[3]);
+  await verloren.getByRole("button", { name: "Weiter" }).click();
+  await expect(verloren.getByRole("heading", { name: /sehr wahrscheinlich schon angekommen/ })).toBeVisible();
+  await expect(verloren.getByText("Dieser Code wurde schon benutzt.")).toHaveCount(0);
   await handy.close();
 
   const verraeterisch = codes.flatMap((c) => [c, c.replace(/-/g, "")]).map((c) => c.toLowerCase());
@@ -162,7 +198,7 @@ test("geheime Wahl: anlegen, öffnen, zwei Stimmen am Telefon, Code doppelt, sch
   await warteAufGestreamteInhalte(page);
   await klickeWennRuhig(page.getByRole("button", { name: "Wahl schließen" }));
   const rueckfrage = page.getByRole("dialog").filter({ hasText: "Wahl schließen?" });
-  await expect(rueckfrage).toContainText("2 Stimmen liegen in der Urne");
+  await expect(rueckfrage).toContainText("3 Stimmen liegen in der Urne");
   await rueckfrage.getByRole("button", { name: "Schließen", exact: true }).click();
 
   // 6. Auszählen mit dem Schlüssel aus dem Dialog.
@@ -172,11 +208,12 @@ test("geheime Wahl: anlegen, öffnen, zwei Stimmen am Telefon, Code doppelt, sch
 
   const ergebnis = page.getByRole("region", { name: "Ergebnis" });
   await expect(ergebnis).toBeVisible({ timeout: 30_000 });
-  await expect(ergebnis).toContainText("2 von 3");
+  await expect(ergebnis).toContainText("3 von 4");
   const anna = ergebnis.getByRole("listitem").filter({ hasText: "Anna Albers" });
   await expect(anna).toContainText("gewählt");
   await expect(ergebnis.getByRole("listitem").filter({ hasText: "Ben Brandt" })).not.toContainText("gewählt");
-  await expect(ergebnis.getByRole("note").filter({ hasText: "Bei so wenigen Stimmen" })).toBeVisible();
+  // Drei Stimmen liegen an der Grenze (`WENIGE_STIMMEN_GRENZE`): kein Hinweis auf erahnbare Stimmen.
+  await expect(ergebnis.getByRole("note").filter({ hasText: "Bei so wenigen Stimmen" })).toHaveCount(0);
 
   // 7. Das Ergebnisbild mit der Sitzung der Verwaltung.
   const bild = await page.request.get(url(`/wahlen/${wahlId}/ergebnis.png`));

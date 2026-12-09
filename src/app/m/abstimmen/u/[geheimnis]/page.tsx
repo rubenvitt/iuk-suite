@@ -58,7 +58,8 @@ export default async function UmfrageSeite({ params }: { params: Promise<{ gehei
       <Hinweis
         titel={NICHT_FREIGEGEBEN}
         text="Sobald sie offen ist, kannst du hier antworten. Lade die Seite dann neu."
-        weg={{ href: `/u/${geheimnis}`, text: "Neu laden" }}
+        // Relativ: gilt auf dem Modul-Host (`/u/…`) und unter `/m/abstimmen/u/…` auf jedem anderen Suite-Host.
+        weg={{ href: geheimnis, text: "Neu laden" }}
       />
     );
   }

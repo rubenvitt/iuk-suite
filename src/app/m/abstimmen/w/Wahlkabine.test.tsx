@@ -7,6 +7,7 @@ import { renderToString } from "react-dom/server";
 import { clickElement, exists, fillElement, mount, query, queryAll, submitForm, unmount } from "@/app/m/qr/_lib/test-dom";
 import type { StimmzettelDaten } from "../_lib/wahl/abfragen";
 import { ENDZUSTAENDE } from "./zustaende";
+import { merkeOhneAntwort } from "./ohneAntwort";
 
 /**
  * `/w` ist die eine Adresse der Stimmabgabe. Der Code reist im Fragment (`/w#<CODE>`) oder wird eingetippt; den
@@ -19,6 +20,7 @@ const oeffnen = vi.hoisted(() => vi.fn());
 vi.mock("../_actions/wahl", () => ({ stimmzettelOeffnen: oeffnen, stimmeAbgeben: vi.fn() }));
 
 const { Wahlkabine } = await import("./Wahlkabine");
+const { UNKLAR, WOHL_ANGEKOMMEN } = await import("./Stimmzettel");
 
 const CODE = "K7QM-3XRP-9TDF";
 const DATEN: StimmzettelDaten = {
@@ -48,6 +50,7 @@ function knopf(text: string): HTMLButtonElement {
 const text = () => document.body.textContent ?? "";
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   oeffnen.mockReset();
   oeffnen.mockResolvedValue({ ok: true, daten: DATEN });
   adresse("/w");
@@ -194,6 +197,35 @@ describe("Code von Hand eingeben", () => {
     await submitForm();
     await vi.waitFor(() => expect(query("h1").textContent).toBe("Dieser Code wurde schon benutzt."));
     expect(exists("form")).toBe(false);
+  });
+});
+
+describe("neu geladen nach einer Abgabe ohne Antwort", () => {
+  it("„schon benutzt“ ist dann die eigene Stimme: ruhig, kein Alarm", async () => {
+    await merkeOhneAntwort(CODE);
+    oeffnen.mockResolvedValueOnce({ ok: false, fehler: "Dieser Code wurde schon benutzt." });
+    await mount(<Wahlkabine />);
+    await fillElement(query<HTMLInputElement>("input#wahlcode"), "k7qm 3xrp 9tdf");
+    await submitForm();
+    await vi.waitFor(() => expect(query("h1").textContent).toBe(WOHL_ANGEKOMMEN));
+    expect(text()).not.toContain("Dieser Code wurde schon benutzt.");
+  });
+
+  it("„Wahl beendet“: wir wissen es nicht", async () => {
+    await merkeOhneAntwort(CODE);
+    oeffnen.mockResolvedValueOnce({ ok: false, fehler: "Die Wahl ist beendet." });
+    adresse(`/w#${CODE}`);
+    await mount(<Wahlkabine />);
+    await vi.waitFor(() => expect(query("h1").textContent).toBe(UNKLAR));
+    expect(text()).not.toContain("Es werden keine Stimmen mehr angenommen.");
+  });
+
+  it("ein anderer Code im selben Tab bekommt die gewohnte Abweisung", async () => {
+    await merkeOhneAntwort("AAAA-BBBB-CCCC");
+    oeffnen.mockResolvedValueOnce({ ok: false, fehler: "Dieser Code wurde schon benutzt." });
+    adresse(`/w#${CODE}`);
+    await mount(<Wahlkabine />);
+    await vi.waitFor(() => expect(query("h1").textContent).toBe("Dieser Code wurde schon benutzt."));
   });
 });
 

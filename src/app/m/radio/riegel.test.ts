@@ -154,7 +154,7 @@ const SELBST = join(MODUL, "riegel.test.ts");
  * Weiterleitung hinter dem Recht, auf das sie weiterleitet. Ausgeschrieben im Kopf von
  * `_lib/aliasse.test.ts`; die Tafel selbst liegt in `_lib/aliasse.ts`.
  */
-const HANDLER_ANZAHL = 14;
+const HANDLER_ANZAHL = 15; // IDA-417: `admin/(arbeit)/geraete/lifeline/route.ts`, die Fahrzeuge für Lifeline Hub (14 + 1).
 
 /**
  * ⛔ HEUTE ZEHN — EXAKT, wie `HANDLER_ANZAHL`. V12 die Uebersicht (0 auf 1), V13 die Liste

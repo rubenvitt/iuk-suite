@@ -90,7 +90,7 @@ const NICHT_ALIAS = [
   "t/[code]/route.ts",
   "abmelden/route.ts",
   "sw.js/route.ts",
-  "admin/(arbeit)/geraete/export/route.ts",
+  "admin/(arbeit)/geraete/export/route.ts", "admin/(arbeit)/geraete/lifeline/route.ts", // IDA-417
   "admin/(arbeit)/import/hochladen/route.ts",
 ];
 
