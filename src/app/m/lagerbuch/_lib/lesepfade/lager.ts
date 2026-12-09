@@ -11,11 +11,14 @@
  * kommt aus ihrem Lager.
  */
 import { eq } from "drizzle-orm";
-import { artikel, lagerArtikel, lagerorte } from "../../_db/schema";
+import { artikel, lagerArtikel, lagerorte, tokens } from "../../_db/schema";
 import {
   BUNDLAGER_NAME, HANDLAGER_ID, HANDLAGER_NAME, LAGER_IDS, istLagerId, type LagerId,
 } from "../konstanten";
+import type { EntnahmeZiel } from "../entnahmeZiel";
+import type { HelferZugang } from "../helferZugang";
 import type { Leser } from "./bestand";
+import { lagerVonOrt } from "./orte";
 
 export type LagerZeile = { id: LagerId; name: string };
 
@@ -94,4 +97,25 @@ export function lagerArtikelVon(
   daten: Map<string, LagerArtikelDaten>, artikelId: string,
 ): LagerArtikelDaten {
   return daten.get(artikelId) ?? OHNE_DATEN;
+}
+
+/**
+ * IDA-456 — AUS WELCHEM LAGER NIMMT EIN GRIFF AM REGAL?
+ *
+ * Zuerst der gescannte Schrank, dann der Ort des Kärtchens (Code am Lager oder an einem seiner
+ * Schränke): wer davor steht, nimmt von dort, auch wenn die Einheit sonst aus dem anderen Lager
+ * versorgt wird. Ohne Regalbezug (Konto, Kärtchen ohne Ort) das Versorgungslager der gewählten
+ * Einheit, bei Verbrauch der Handlager.
+ */
+export function entnahmeLager(
+  db: Leser,
+  a: { schrankId: string | null; zugang: HelferZugang; ziel: EntnahmeZiel | null },
+): LagerZeile {
+  const kartenOrt = a.zugang.herkunft === "token"
+    ? db.select({ ortId: tokens.ortId }).from(tokens).where(eq(tokens.id, a.zugang.tokenId)).get()?.ortId
+    : null;
+  const regal = (a.schrankId && lagerVonOrt(db, a.schrankId)) || (kartenOrt && lagerVonOrt(db, kartenOrt));
+  if (regal) return lagerAus(db, regal) ?? lagerAus(db, HANDLAGER_ID)!;
+  if (a.ziel?.art === "fahrzeug") return versorgungslager(db, a.ziel.lagerortId);
+  return lagerAus(db, HANDLAGER_ID)!;
 }

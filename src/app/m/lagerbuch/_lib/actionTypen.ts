@@ -165,8 +165,8 @@ export function bereichText(reichweite: Reichweite): string {
  * daraus „Entnahme gebucht: 0 × X" — GRUEN, MIT HAEKCHEN (`:55`,
  * `chip chip-ok`). Ein 200, das luegt, ist der teuerste Zustand der Tabelle.
  */
-export function leerText(artikelName: string): string {
-  return `Im Handlager liegt nichts mehr von ${artikelName}. Bitte der Verwaltung melden.`.replace(
+export function leerText(artikelName: string, lager = "Handlager"): string {
+  return `Im ${lager} liegt nichts mehr von ${artikelName}. Bitte der Verwaltung melden.`.replace(
     / {2,}/g,
     " ",
   );

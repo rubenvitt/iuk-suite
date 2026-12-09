@@ -126,6 +126,10 @@ vi.mock("../../_db/client", () => ({ getDb: vi.fn(() => DB) }));
  * Hier geht es nur um die Verdrahtung: Cookie rein, Insel-Prop raus.
  */
 vi.mock("../../_lib/lesepfade/entnahmeZiel", () => ({ gemerktesZiel: vi.fn() }));
+// IDA-456 — liest Kärtchen-Ort und Lagerbaum; seine Regel prüft `_actions/buchung.test.ts`.
+vi.mock("../../_lib/lesepfade/lager", () => ({
+  entnahmeLager: vi.fn(() => ({ id: "handlager", name: "Handlager" })),
+}));
 
 /*
  * Beide Attrappen schreiben ihre Props in `gesehen` UND an den gerenderten Baum
@@ -240,6 +244,7 @@ const DETAIL = {
   name: "Kompresse",
   einheit: "Stk",
   fach: "A-01",
+  lager: "Handlager",
   bestand: 5,
   chargen: [],
 };
@@ -395,7 +400,7 @@ describe("/a/<id> — die Seite loest ihren Zugang SELBST auf (N-11)", () => {
   it("liest den Artikel mit DEMSELBEN Griff und der ID aus `params`", async () => {
     vi.mocked(helferZugangOderNull).mockResolvedValue(ZUGANG);
     await mount(await ArtikelDeepLink(params("art-77")));
-    expect(artikelDetailHelfer).toHaveBeenCalledWith(DB, "art-77");
+    expect(artikelDetailHelfer).toHaveBeenCalledWith(DB, "art-77", expect.any(Date), "handlager");
   });
 
   it("nimmt NUR `params` entgegen — kein Zugang aus einer zweiten Quelle", async () => {

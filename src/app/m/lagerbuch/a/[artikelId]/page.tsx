@@ -9,6 +9,7 @@ import { artikelDetailHelfer } from "../../_lib/lesepfade/artikel";
 import { gemerktesZiel } from "../../_lib/lesepfade/entnahmeZiel";
 import { bestandJeArtikelAnOrt } from "../../_lib/lesepfade/bestand";
 import { aktiverSchrank } from "../../_lib/lesepfade/orte";
+import { entnahmeLager } from "../../_lib/lesepfade/lager";
 import { einWert } from "../../_lib/suchparameter";
 import { ZIEL_COOKIE } from "../../_lib/entnahmeZiel";
 import { tokenZielPfad } from "../../_lib/tokenZiel";
@@ -185,7 +186,6 @@ export default async function ArtikelDeepLink({
       </HelferRahmen>
     );
   }
-  const detail = artikelDetailHelfer(db, artikelId);
 
   /*
    * IDA-295 — DER SCHRANK AUS DER ADRESSE, GEGEN DIE DATENBANK AUFGELOEST. Er
@@ -215,6 +215,10 @@ export default async function ArtikelDeepLink({
    * je gewählt zu haben (Review-Befund P1 zu PR #140).
    */
   const ziel = gemerktesZiel(db, (await cookies()).get(ZIEL_COOKIE)?.value, zugangsKennung(zugang));
+
+  // IDA-456 — aus dem Lager des Regals (Schrank, Kärtchen-Ort), sonst dem Versorgungslager der Einheit.
+  const lager = entnahmeLager(db, { schrankId: schrankZeile?.id ?? null, zugang, ziel });
+  const detail = artikelDetailHelfer(db, artikelId, new Date(), lager.id);
 
   return (
     <HelferRahmen

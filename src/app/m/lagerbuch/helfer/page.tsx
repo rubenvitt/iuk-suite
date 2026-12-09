@@ -1,11 +1,15 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { bereichsAbweisung, startPfad } from "../_lib/helferBereich";
 import { requireHelferSitzung } from "../_lib/helferZugang";
-import { sitzungsEtikett } from "../_lib/zugangHerkunft";
+import { sitzungsEtikett, zugangsKennung } from "../_lib/zugangHerkunft";
 import { artikelListe } from "../_lib/lesepfade/artikel";
 import { bestandJeArtikelAnOrt } from "../_lib/lesepfade/bestand";
 import { aktiverSchrank } from "../_lib/lesepfade/orte";
+import { entnahmeLager } from "../_lib/lesepfade/lager";
+import { gemerktesZiel } from "../_lib/lesepfade/entnahmeZiel";
+import { ZIEL_COOKIE } from "../_lib/entnahmeZiel";
 import { einWert } from "../_lib/suchparameter";
 import { getDb } from "../_db/client";
 import { HelferRahmen } from "../_ui/HelferRahmen";
@@ -93,7 +97,10 @@ export default async function HelferSeite({
    */
   const schrank = aktiverSchrank(db, einWert(roh.ort));
   const imSchrank = schrank ? bestandJeArtikelAnOrt(db, schrank.id) : null;
-  const artikel = artikelListe(db)
+  // IDA-456 — Bestand und Fach aus dem Lager, aus dem die Entnahme bucht (dieselbe Wahl wie `/a/<id>`).
+  const ziel = gemerktesZiel(db, (await cookies()).get(ZIEL_COOKIE)?.value, zugangsKennung(zugang));
+  const lager = entnahmeLager(db, { schrankId: schrank?.id ?? null, zugang, ziel });
+  const artikel = artikelListe(db, { lagerId: lager.id })
     .filter((a) => !imSchrank || (imSchrank.get(a.id) ?? 0) > 0)
     .map((a) => ({
       id: a.id, name: a.name, einheit: a.einheit, fach: a.fach,
@@ -117,7 +124,7 @@ export default async function HelferSeite({
           nur noch Ortsetiketten, keine Regaletiketten am Artikel. */}
       {schrank ? (
         <p className={s.fussnote} data-rolle="helfer-hinweis">
-          <Link href="/helfer" data-rolle="helfer-alle">Alle Artikel im Handlager</Link>
+          <Link href="/helfer" data-rolle="helfer-alle">Alle Artikel im {lager.name}</Link>
         </p>
       ) : null}
       <ArtikelSuche

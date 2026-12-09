@@ -48,6 +48,8 @@ export type EntnahmeDetail = {
   name: string;
   einheit: string;
   fach: string;
+  /** IDA-456 — Name des Lagers, aus dem entnommen wird; Kopfzahl, Restangaben und Texte meinen es. */
+  lager: string;
   bestand: number;
   chargen: {
     id: string;
@@ -357,7 +359,7 @@ export function Entnahme({
           ? // §7.3, zweiter Zustand: heute ein GRUENER Chip mit der KLEINEREN
             // Zahl, ohne Hinweis — der Helfer legt fuenf Teile ins Fahrzeug
             // und das Journal kennt drei.
-            { art: "ok", text: `${gebucht} von ${n.angefragt} gebucht${wohin}. Mehr lag nicht im Handlager.`, rueckgaengig }
+            { art: "ok", text: `${gebucht} von ${n.angefragt} gebucht${wohin}. Mehr lag nicht im ${detail.lager}.`, rueckgaengig }
           : { art: "ok", text: `Entnahme gebucht: ${gebucht} × ${detail.name}${wohin}`, rueckgaengig },
       );
       setMenge(1);
@@ -442,7 +444,7 @@ export function Entnahme({
       </div>
 
       <div className={`${s.karte} ${s.kartePad}`}>
-        <div className={s.fussnote}>BESTAND HANDLAGER</div>
+        <div className={s.fussnote}>BESTAND {detail.lager.toUpperCase()}</div>
         <div className={s.bestandsZahl} data-rolle="bestand">
           {detail.bestand} <span style={{ fontSize: 16 }}>{detail.einheit}</span>
         </div>
@@ -783,7 +785,7 @@ export function Entnahme({
         {sichtbareChargen.length === 0 && (
           <div className={`${s.zeile} ${s.fussnote}`} data-rolle="charge-leer">
             {ohneBestand.length > 0
-              ? "Im Handlager liegt von diesem Artikel nichts."
+              ? `Im ${detail.lager} liegt von diesem Artikel nichts.`
               : "Für diesen Artikel ist keine Charge erfasst."}
           </div>
         )}
@@ -807,8 +809,8 @@ export function Entnahme({
             data-rolle="charge-umschalter"
           >
             {zeigeOhneBestand
-              ? "Nur Chargen im Handlager zeigen"
-              : `Auch ${ohneBestand.length} Charge${ohneBestand.length === 1 ? "" : "n"} ohne Bestand im Handlager zeigen`}
+              ? `Nur Chargen im ${detail.lager} zeigen`
+              : `Auch ${ohneBestand.length} Charge${ohneBestand.length === 1 ? "" : "n"} ohne Bestand im ${detail.lager} zeigen`}
           </button>
         )}
       </div>

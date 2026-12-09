@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
-import { artikel, buchungen, chargen, lagerorte } from "../_db/schema";
-import { HANDLAGER_ID, PSEUDO_VERFALL } from "../_lib/konstanten";
+import { artikel, buchungen, chargen, lagerorte, tokens } from "../_db/schema";
+import { BUNDLAGER_ID, HANDLAGER_ID, PSEUDO_VERFALL } from "../_lib/konstanten";
 import { RIEGEL_TEXTE, darfErneuern, leerText } from "../_lib/actionTypen";
 import { BESTANDSFLAECHEN } from "../_lib/revalidierung";
 import { VOLLE_REICHWEITE } from "../_lib/helferBereich";
@@ -2207,5 +2207,70 @@ describe("IDA-378 — macheEntnahmeRueckgaengig", () => {
     await entnimm();
     adminRiegel.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
     expect((await macheEntnahmeRueckgaengig({ sendungId: SENDUNG }, t.db)).ok).toBe(true);
+  });
+});
+
+describe("IDA-456 — Entnahme am Artikeletikett aus dem Lager von Regal bzw. Einheit", () => {
+  beforeEach(() => {
+    t.db.insert(lagerorte).values([
+      { id: "ktw-bund", name: "KTW Bund", typ: "fahrzeug", aktiv: true, versorgungslagerId: BUNDLAGER_ID },
+      { id: "bund-s1", name: "Bund-Schrank 1", typ: "lager", aktiv: true, parentId: BUNDLAGER_ID },
+    ]).run();
+    t.db.insert(chargen).values(
+      { id: "ch-b", artikelId: "art-1", chargenNr: "B1", verfall: "2028-01", createdAt: JETZT },
+    ).run();
+    t.db.insert(buchungen).values(
+      { id: "b-seed-bund", ts: JETZT, typ: "zugang", artikelId: "art-1", chargeId: "ch-b",
+        lagerortId: "bund-s1", menge: 6, quelleTyp: "system", quelleId: "seed",
+        referenz: null, kommentar: null },
+    ).run();
+  });
+
+  function abgaengeVon(ort: string) {
+    return geschrieben().filter((b) => b.lagerortId === ort && b.menge < 0).reduce((s, b) => s + b.menge, 0);
+  }
+
+  it("füllt eine Bund-Einheit ohne Regalbezug aus dem Bund-Lager auf", async () => {
+    zielCookie = "tk1|fz:ktw-bund";
+    const erg = await bucheEntnahmeHelfer(
+      { artikelId: "art-1", menge: 2, ziel: { art: "fahrzeug", lagerortId: "ktw-bund" } }, t.db);
+
+    expect(erg.ok).toBe(true);
+    expect(abgaengeVon("bund-s1")).toBe(-2);
+    expect(abgaengeVon(HANDLAGER_ID)).toBe(0);
+  });
+
+  it("der gescannte Bund-Schrank geht vor, auch beim Verbrauch", async () => {
+    const erg = await bucheEntnahmeHelfer(
+      { artikelId: "art-1", menge: 3, ziel: VERBRAUCH, ortId: "bund-s1" }, t.db);
+
+    expect(erg.ok).toBe(true);
+    expect(abgaengeVon("bund-s1")).toBe(-3);
+    expect(abgaengeVon(HANDLAGER_ID)).toBe(0);
+  });
+
+  it("das Kärtchen am Handlager-Regal nimmt aus dem Handlager, auch für eine Bund-Einheit", async () => {
+    t.db.insert(tokens).values({
+      id: "tk1", code: "482-137", label: "Handlager", aktiv: true, createdAt: JETZT,
+      createdBy: "sub-1", ortId: HANDLAGER_ID,
+    }).run();
+    zielCookie = "tk1|fz:ktw-bund";
+    const erg = await bucheEntnahmeHelfer(
+      { artikelId: "art-1", menge: 2, ziel: { art: "fahrzeug", lagerortId: "ktw-bund" } }, t.db);
+
+    expect(erg.ok).toBe(true);
+    expect(abgaengeVon(HANDLAGER_ID)).toBe(-2);
+    expect(abgaengeVon("bund-s1")).toBe(0);
+  });
+
+  it("leeres Bund-Lager nennt das Bund-Lager im Satz", async () => {
+    t.db.insert(tokens).values({
+      id: "tk1", code: "482-137", label: "Bund-Lager", aktiv: true, createdAt: JETZT,
+      createdBy: "sub-1", ortId: BUNDLAGER_ID,
+    }).run();
+    const erg = await bucheEntnahmeHelfer({ artikelId: "art-2", menge: 1, ziel: VERBRAUCH }, t.db);
+
+    expect(helferFehler(erg).text).toBe(leerText("Wärmedecke", "Bund-Lager"));
+    expect(geschrieben()).toEqual([]);
   });
 });

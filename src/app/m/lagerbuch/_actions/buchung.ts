@@ -16,7 +16,9 @@ import { fefoAbbuchungAnOrt, fefoAbbuchungImBereich } from "../_lib/schreibpfade
 import { zugangBuchen } from "../_lib/schreibpfade/zugang";
 import { umlagerungAusBereich, umlagerungVonOrt } from "../_lib/schreibpfade/umlagerung";
 import { abgangDerSendung, sendungsIds, zeilenDerSendung } from "../_lib/schreibpfade/sendung";
-import { aktiverSchrank, handlagerOrte, ortStamm, wareneingangsZiele } from "../_lib/lesepfade/orte";
+import { aktiverSchrank, handlagerOrte, lagerOrte, ortStamm, wareneingangsZiele } from "../_lib/lesepfade/orte";
+import { entnahmeLager } from "../_lib/lesepfade/lager";
+import type { Lagerbereich } from "../_lib/domain/orte";
 import { istAktivesFahrzeug } from "../_lib/lesepfade/fahrzeuge";
 import { revalidiereBestand } from "../_lib/revalidierung";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
@@ -699,6 +701,8 @@ export async function bucheEntnahmeHelfer(
      * jeder Aufruf ohne `ortId` nimmt.
      */
     const schrankId = aktiverSchrank(db, v.ortId)?.id ?? null;
+    // IDA-456 — aus dem Lager des Regals (Schrank, Kärtchen-Ort), sonst dem Versorgungslager der Einheit.
+    const lager = entnahmeLager(db, { schrankId, zugang: riegel.zugang, ziel });
 
     /*
      * IDA-378 — EINE ABGELAUFENE CHARGE GEHT NICHT RAUS, auch nicht ausdruecklich
@@ -743,7 +747,7 @@ export async function bucheEntnahmeHelfer(
               : umlagerungAusBereich(tx, {
               artikelId: v.artikelId,
               menge,
-              vonBereich: handlagerOrte(tx),
+              vonBereich: lagerOrte(tx, lager.id),
               nachLagerortId: ziel.lagerortId,
               quelle,
               kommentar: null,
@@ -766,6 +770,7 @@ export async function bucheEntnahmeHelfer(
             : fefoAbbuchungImBereich(tx, {
               artikelId: v.artikelId,
               menge,
+              bereich: lagerOrte(tx, lager.id),
               quelle,
               kommentar: null,
               referenz: null,
@@ -802,14 +807,14 @@ export async function bucheEntnahmeHelfer(
           ?.name ?? "diesem Artikel";
       // IDA-378 — liegt nur noch Abgelaufenes da, sagt der Satz das; „nichts
       // mehr" schickte die Person an ein Fach, in dem Packungen liegen.
-      if (nurAbgelaufenes(db, v.artikelId, jetzt)) {
+      if (nurAbgelaufenes(db, v.artikelId, jetzt, lagerOrte(db, lager.id))) {
         return {
           ok: false,
           grund: "leer",
-          text: `Von ${name} liegt im Handlager nur noch Abgelaufenes. Bitte der Verwaltung melden.`,
+          text: `Von ${name} liegt im ${lager.name} nur noch Abgelaufenes. Bitte der Verwaltung melden.`,
         };
       }
-      return { ok: false, grund: "leer", text: leerText(name) };
+      return { ok: false, grund: "leer", text: leerText(name, lager.name) };
     }
 
     revalidiereBestand();
@@ -1078,9 +1083,9 @@ export async function bucheAuffuellung(
   );
 }
 
-/** IDA-378 — liegt im Handlager Bestand, aber ausschliesslich abgelaufener? */
-function nurAbgelaufenes(db: DB, artikelId: string, jetzt: Date): boolean {
-  const rest = restJeChargeFuerArtikelImBereich(db, artikelId, handlagerOrte(db));
+/** IDA-378 — liegt im Lager (IDA-456: dem der Entnahme) Bestand, aber ausschliesslich abgelaufener? */
+function nurAbgelaufenes(db: DB, artikelId: string, jetzt: Date, bereich: Lagerbereich): boolean {
+  const rest = restJeChargeFuerArtikelImBereich(db, artikelId, bereich);
   const ids = [...rest].filter(([, n]) => n > 0).map(([id]) => id);
   if (ids.length === 0) return false;
   const verfall = new Map(db.select({ id: chargen.id, verfall: chargen.verfall }).from(chargen)
