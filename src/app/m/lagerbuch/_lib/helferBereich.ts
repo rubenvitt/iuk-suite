@@ -1,6 +1,6 @@
 import { auditDenied } from "@/core/audit/server";
 import { bereichText } from "./actionTypen";
-import { ENTNAHMEBOX_ID, HANDLAGER_ID } from "./konstanten";
+import { BUNDLAGER_ID, ENTNAHMEBOX_ID, HANDLAGER_ID } from "./konstanten";
 import { tokenZielPfad } from "./tokenZiel";
 import { zugangsAkteur } from "./zugangHerkunft";
 import type { HelferZugang } from "./helferZugang";
@@ -92,7 +92,8 @@ export function reichweiteAus(
   ortId: string | null | undefined,
   imHandlager = false,
 ): Reichweite {
-  if (ortId === HANDLAGER_ID || (ortId && imHandlager)) return ["entnahme"];
+  // IDA-455 — das Bund-Lager und seine Schränke geben dieselbe Reichweite wie der Handlager.
+  if (ortId === HANDLAGER_ID || ortId === BUNDLAGER_ID || (ortId && imHandlager)) return ["entnahme"];
   if (ortId === ENTNAHMEBOX_ID) return ["box"];
   if (ortId) return ["box", "check"];
   return VOLLE_REICHWEITE;

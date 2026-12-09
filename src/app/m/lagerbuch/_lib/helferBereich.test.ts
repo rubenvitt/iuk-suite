@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { migrierteTestDb } from "../_db/testdb";
 import { lagerorte } from "../_db/schema";
 import { etikettOrte } from "./lesepfade/ortEtiketten";
-import { istHandlagerSchrank } from "./lesepfade/orte";
-import { ENTNAHMEBOX_ID, HANDLAGER_ID } from "./konstanten";
+import { istLagerSchrank } from "./lesepfade/orte";
+import { BUNDLAGER_ID, ENTNAHMEBOX_ID, HANDLAGER_ID } from "./konstanten";
 import {
   BEREICHE, VOLLE_REICHWEITE, darf, reichweiteAus, startPfad,
 } from "./helferBereich";
@@ -85,10 +85,14 @@ describe("reichweiteAus — der Ort entscheidet, was geht", () => {
           aktiv: true, einheitenart: "tasche" },
         { id: "schrank-1", name: "Schrank 1", typ: "lager", kennung: null,
           aktiv: true, parentId: HANDLAGER_ID },
+        { id: "bund-schrank", name: "Bund-Schrank", typ: "lager", kennung: null,
+          aktiv: true, parentId: BUNDLAGER_ID },
       ]).run();
 
       const erwartet: Record<string, readonly string[]> = {
         [HANDLAGER_ID]: ["entnahme"],
+        [BUNDLAGER_ID]: ["entnahme"],
+        "bund-schrank": ["entnahme"],
         "schrank-1": ["entnahme"],
         [ENTNAHMEBOX_ID]: ["box"],
         "rtw-1": ["box", "check"],
@@ -99,7 +103,7 @@ describe("reichweiteAus — der Ort entscheidet, was geht", () => {
       // Schleife die ganze Zusage.
       expect(orte.map((o) => o.id).sort()).toEqual(Object.keys(erwartet).sort());
       for (const o of orte) {
-        expect(reichweiteAus(o.id, istHandlagerSchrank(t.db, o.id)), o.id)
+        expect(reichweiteAus(o.id, istLagerSchrank(t.db, o.id)), o.id)
           .toEqual(erwartet[o.id]);
       }
     } finally {

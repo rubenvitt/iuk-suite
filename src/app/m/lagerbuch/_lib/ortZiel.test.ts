@@ -375,3 +375,19 @@ describe("der Schrank im Handlager (IDA-295)", () => {
     expect(ortZielPfad(LAGER, null)).toBe("/helfer");
   });
 });
+
+/**
+ * IDA-455 — Bund-Lager und seine Schränke: kein eigener Bestandsfilter in der Helfer-Liste, die
+ * Karte landet auf der Artikelliste. Der Code trägt dieselbe Reichweite wie der des Handlagers.
+ */
+describe("Bund-Lager und Bund-Schrank (IDA-455)", () => {
+  it("das Bund-Lager führt auf die Artikelliste", () => {
+    expect(ortZielPfad({ id: "bundlager", typ: "lager" }, null)).toBe("/helfer");
+    expect(ortcodeZielPfad("bundlager", null, null)).toBe("/helfer");
+  });
+
+  it("der Bund-Schrank führt wie jeder Schrank auf `/helfer?ort=`, Etikett und Code gleich", () => {
+    const schrank = { id: "bund-schrank", typ: "lager" as const, schrank: true };
+    expect(ortcodeZielPfad("bund-schrank", null, null, true)).toBe(ortZielPfad(schrank, null));
+  });
+});

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { migrierteTestDb, type TestDb } from "../../_db/testdb";
 import { lagerorte } from "../../_db/schema";
-import { ENTNAHMEBOX_ID, HANDLAGER_ID } from "../konstanten";
+import { BUNDLAGER_ID, ENTNAHMEBOX_ID, HANDLAGER_ID } from "../konstanten";
 import { etikettOrte, etikettOrt } from "./ortEtiketten";
 
 /**
@@ -31,6 +31,8 @@ beforeEach(() => {
       aktiv: true, parentId: HANDLAGER_ID, sortierung: 90 },
     { id: "schrank-1", name: "Schrank 1", typ: "lager", kennung: null,
       aktiv: true, parentId: HANDLAGER_ID, sortierung: 10 },
+    { id: "bund-schrank", name: "Bund-Schrank", typ: "lager", kennung: null,
+      aktiv: true, parentId: BUNDLAGER_ID, sortierung: 1 },
     { id: "schrank-alt", name: "Altschrank", typ: "lager", kennung: null,
       aktiv: false, parentId: HANDLAGER_ID, sortierung: 5 },
     { id: "alt-elw", name: "ELW alt", typ: "fahrzeug", kennung: "MS-8",
@@ -52,7 +54,7 @@ describe("etikettOrte", () => {
    */
   it("nimmt Handlager, seine aktiven Schraenke, Entnahmebox und jede aktive Einheit — in dieser Reihenfolge", () => {
     expect(etikettOrte(t.db).map((o) => o.id)).toEqual([
-      HANDLAGER_ID, "schrank-1", "schrank-gf", ENTNAHMEBOX_ID,
+      HANDLAGER_ID, "schrank-1", "schrank-gf", BUNDLAGER_ID, "bund-schrank", ENTNAHMEBOX_ID,
       "tasche-san", "rucksack", "zzz-mtw",
     ]);
   });
@@ -67,6 +69,15 @@ describe("etikettOrte", () => {
    * TYP hereinliesse statt ueber ihre Id, holte den Keller mit — und dessen
    * Karte zeigte auf den Bestand des Handlagers.
    */
+  // IDA-455 — das Bund-Lager und seine Schränke tragen `bund`, die des Handlagers nicht.
+  it("kennzeichnet das Bund-Lager und seine Schränke", () => {
+    const orte = etikettOrte(t.db);
+    const bund = orte.filter((o) => o.bund).map((o) => o.id);
+    expect(bund).toEqual([BUNDLAGER_ID, "bund-schrank"]);
+    expect(orte.find((o) => o.id === "bund-schrank")?.schrank).toBe(true);
+    expect(orte.find((o) => o.id === BUNDLAGER_ID)?.schrank).toBe(false);
+  });
+
   it("nimmt die Entnahmebox, obwohl sie ein Lager ist", () => {
     expect(etikettOrte(t.db).map((o) => o.id)).toContain(ENTNAHMEBOX_ID);
   });
