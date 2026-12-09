@@ -187,6 +187,7 @@ import lagerbuchRueckfrageHoheZahl from "@/app/m/portal/_lib/neuigkeiten/notizen
 import lagerbuchZaehlenUndAuffuellen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-06-zaehlen-und-auffuellen";
 import lagerbuchUeberbestandErinnern from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-ueberbestand-erinnern";
 import lagerbuchBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-bund-lager";
+import lagerbuchBundLagerOrtsetiketten from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-bund-lager-ortsetiketten";
 import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
 import lagerbuchSauerstoffVerfall from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-sauerstoff-verfall";
 import lagerbuchGeraeteImKurzcheck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-geraete-im-kurzcheck";
@@ -389,6 +390,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchNachfuellenJeZeile,
   lagerbuchPlombenUmbenennenLoeschen,
   lagerbuchBundLager,
+  lagerbuchBundLagerOrtsetiketten,
   lagerbuchGeraeteImKurzcheck,
   lagerbuchRueckfrageHoheZahl,
   lagerbuchZaehlenUndAuffuellen,

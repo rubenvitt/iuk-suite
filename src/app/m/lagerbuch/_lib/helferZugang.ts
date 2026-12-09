@@ -9,7 +9,7 @@ import { HELFER_COOKIE, verifyHelferSitzung } from "./helferSitzung";
 import { gateGrundFuerSperre } from "./gateTexte";
 import { reichweiteAus, VOLLE_REICHWEITE, type Reichweite } from "./helferBereich";
 import { fahrzeugBindungAus } from "./tokenZiel";
-import { istHandlagerSchrank } from "./lesepfade/orte";
+import { istLagerSchrank } from "./lesepfade/orte";
 import { istLagerbuchAdmin, viewerOderNull, type Viewer } from "./zugang";
 import { merkeNutzer } from "./konto";
 
@@ -210,7 +210,7 @@ async function befund(db: DB): Promise<Befund> {
       // auseinanderlaufen.
       // IDA-295 — ein Schrank-Code darf, was der Handlager-Code darf. Ob die
       // `ort_id` ein Schrank ist, sagt nur der Baum der Orte.
-      reichweite: reichweiteAus(zeile.ortId, istHandlagerSchrank(db, zeile.ortId)),
+      reichweite: reichweiteAus(zeile.ortId, istLagerSchrank(db, zeile.ortId)),
     },
   };
 }

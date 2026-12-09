@@ -297,7 +297,7 @@ export async function ortEtikettenDaten(
       name: o.name,
       // IDA-295 — ein Schrank ist ein `typ: "lager"`, und „Lager" allein sagte
       // auf der Karte nicht, dass sie an einen Schrank IM Handlager gehoert.
-      meta: o.schrank ? "Schrank im Handlager" : standortMeta(o),
+      meta: o.schrank ? (o.bund ? "Schrank im Bund-Lager" : "Schrank im Handlager") : standortMeta(o),
       unterscheidung: kollidiert(o) ? o.id : null,
       url,
       qr: await qrSvg(url),

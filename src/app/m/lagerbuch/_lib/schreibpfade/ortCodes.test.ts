@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../../_db/testdb";
 import type { DB } from "../../_db/client";
 import { lagerorte, tokens } from "../../_db/schema";
-import { ENTNAHMEBOX_ID, HANDLAGER_ID } from "../konstanten";
+import { BUNDLAGER_ID, ENTNAHMEBOX_ID, HANDLAGER_ID } from "../konstanten";
 import { TOKEN_ALPHABET, TOKEN_ZEICHEN, TOKEN_ZIEHUNGEN } from "../tokenForm";
 import { gruppiereCode, istLangerCode } from "../code";
 
@@ -185,7 +185,7 @@ describe("die Codeform (§8.3, seit DRK-442 lang)", () => {
 });
 
 describe("stelleOrtCodesSicher — idempotent und rein additiv", () => {
-  it("versorgt Handlager, Entnahmebox und jede aktive Einheit mit genau einem Code", () => {
+  it("versorgt Handlager, Bund-Lager, Entnahmebox und jede aktive Einheit mit genau einem Code", () => {
     einheit({ id: "rtw-1", name: "RTW 1" });
     einheit({ id: "ta-1", name: "Rucksack", einheitenart: "tasche" });
 
@@ -196,9 +196,9 @@ describe("stelleOrtCodesSicher — idempotent und rein additiv", () => {
      * auffiele, dass die Box ihre Karte zwar gedruckt bekommt, aber keinen
      * Code — dann haengt an der Kiste ein QR, der ins Gate fuehrt.
      */
-    expect(stelleOrtCodesSicher(t.db, AUSSTELLER, "A. Verwaltung")).toBe(4);
+    expect(stelleOrtCodesSicher(t.db, AUSSTELLER, "A. Verwaltung")).toBe(5);
 
-    for (const id of [HANDLAGER_ID, ENTNAHMEBOX_ID, "rtw-1", "ta-1"]) {
+    for (const id of [HANDLAGER_ID, BUNDLAGER_ID, ENTNAHMEBOX_ID, "rtw-1", "ta-1"]) {
       expect(zeilenVon(id), id).toHaveLength(1);
       expect(istLangerCode(aktiverOrtCode(t.db, id)!), id).toBe(true);
     }

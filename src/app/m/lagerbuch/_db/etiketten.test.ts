@@ -12,7 +12,7 @@ import { migrierteTestDb, type TestDb } from "./testdb";
 import { artikel, lagerorte, tokens, newId } from "./schema";
 import { decodeQr } from "../../../../../e2e/helpers/decode-qr";
 import { etikettenDaten, ortEtikettenDaten, EtikettenBasisFehlt } from "./etiketten";
-import { ENTNAHMEBOX_ID, HANDLAGER_ID } from "../_lib/konstanten";
+import { BUNDLAGER_ID, ENTNAHMEBOX_ID, HANDLAGER_ID } from "../_lib/konstanten";
 import { istLangerCode } from "../_lib/code";
 
 /**
@@ -280,9 +280,9 @@ describe("ortEtikettenDaten", () => {
   it("versorgt jede Karte mit einem Code und meldet, wie viele neu sind", async () => {
     const daten = await ortEtikettenDaten(t.db, "sub-1", "A. Verwaltung");
 
-    expect(daten.orte.map((o) => o.code === null)).toEqual([false, false, false, false]);
-    // DRK-417: vier Karten — Handlager, Entnahmebox und die zwei Einheiten.
-    expect(daten.neueCodes).toBe(4);
+    expect(daten.orte.map((o) => o.code === null)).toEqual([false, false, false, false, false]);
+    // DRK-417: vier Karten — Handlager, Entnahmebox und die zwei Einheiten; IDA-455: dazu das Bund-Lager.
+    expect(daten.neueCodes).toBe(5);
 
     // ⚠️ DER ZWEITE AUFRUF LEGT NICHTS NACH, und die Codes bleiben dieselben.
     // Sonst wechselte der Code am Fahrzeug bei jedem Blick in die Vorschau,
@@ -295,7 +295,7 @@ describe("ortEtikettenDaten", () => {
   it("nimmt die beiden festen Orte und die aktiven Einheiten, die festen zuerst", async () => {
     const daten = await ortEtikettenDaten(t.db, "sub-1", "A. Verwaltung");
     expect(daten.orte.map((o) => o.id))
-      .toEqual([HANDLAGER_ID, ENTNAHMEBOX_ID, "rtw-1", "tasche-san"]);
+      .toEqual([HANDLAGER_ID, BUNDLAGER_ID, ENTNAHMEBOX_ID, "rtw-1", "tasche-san"]);
   });
 
   /**
@@ -314,7 +314,7 @@ describe("ortEtikettenDaten", () => {
      * Sache, die das Modul schon benennt.
      */
     expect(daten.orte.map((o) => o.meta))
-      .toEqual(["Lager", "Lager", "Fahrzeug · HN-DRK-1101", "Tasche"]);
+      .toEqual(["Lager", "Lager", "Lager", "Fahrzeug · HN-DRK-1101", "Tasche"]);
   });
 
   /**

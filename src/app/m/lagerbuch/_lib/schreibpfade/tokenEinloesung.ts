@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import type { DB } from "../../_db/client";
 import { tokens } from "../../_db/schema";
 import { createHelferSitzung, type HelferPayload } from "../helferSitzung";
-import { istHandlagerSchrank } from "../lesepfade/orte";
+import { istLagerSchrank } from "../lesepfade/orte";
 
 /**
  * DIE TOKEN-EINLOESUNG — §7.5.2, Schritt 4. Portiert aus
@@ -107,7 +107,7 @@ export async function redeemToken(code: string, db: DB): Promise<Einloesung> {
       zielTyp: t.zielTyp,
       zielId: t.zielId,
       ortId: t.ortId,
-      schrank: istHandlagerSchrank(db, t.ortId),
+      schrank: istLagerSchrank(db, t.ortId),
     };
   });
 }

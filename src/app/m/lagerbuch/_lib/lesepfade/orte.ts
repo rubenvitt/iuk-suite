@@ -133,6 +133,15 @@ export function istHandlagerSchrank(db: Leser, id: string | null | undefined): b
   return handlagerOrte(db).includes(id);
 }
 
+/**
+ * IDA-455 — HÄNGT DIESER ORT IN EINEM LAGER (Handlager oder Bund-Lager), OHNE DAS LAGER SELBST ZU SEIN?
+ * Für die Reichweite eines Ortscodes; stillgelegte Schränke zählen mit (Gründe bei `istHandlagerSchrank`).
+ */
+export function istLagerSchrank(db: Leser, id: string | null | undefined): boolean {
+  if (!id || (LAGER_IDS as readonly string[]).includes(id)) return false;
+  return LAGER_IDS.some((l) => lagerOrte(db, l).includes(id));
+}
+
 /** Jeder Ort nach `id` — Name, Hinweis und Reihenfolge fuer die Anzeige. */
 export function ortStamm(db: Leser): Map<string, OrtStammZeile> {
   return new Map(alleOrte(db).map((o) => [o.id, o]));
