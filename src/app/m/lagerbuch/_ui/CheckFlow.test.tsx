@@ -1400,6 +1400,10 @@ describe("CheckFlow — Auffuellen im Fach (IDA-442)", () => {
   });
 
   it("IDA-444: zeigt am aufgedeckten Fach, was der letzte Check dort zu viel fand — nicht vorher", async () => {
+    // Uhr fest am Mittag: zwischen Mitternacht und 5 Uhr (Suite-Zone) waere „vor 5 Stunden" schon „Gestern".
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-07-15T10:00:00Z"));
+    onTestFinished(() => { vi.useRealTimers(); });
     localStorage.setItem("lagerbuch:ueberbestand:v1", JSON.stringify([{
       fahrzeugId: "fz-1", fahrzeugName: "RTW 1", einheitenart: "fahrzeug", sollPositionId: "sp-1",
       fachLabel: "Fach 1", artikelName: "Kompresse", menge: 3, seit: Date.now() - 5 * 3_600_000 - 60_000,
