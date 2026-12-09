@@ -79,7 +79,7 @@ describe("radio: jeder aeussere Pfad wird ins Modul umgeschrieben", () => {
     expect(AUSLEIHE.length, "geschrumpfte Liste — der Riegel waere leer-gruen").toBe(6);
   });
 
-  it("die Verwaltungsliste ist vollzaehlig — zehn Seiten plus ZWEI Route Handler", () => {
+  it("die Verwaltungsliste ist vollzaehlig — zehn Seiten plus DREI Route Handler", () => {
     /*
      * Zwoelf. ELF davon zaehlt B9 (Spec:98, woertlich: „Gezaehlt wird jetzt einheitlich:
      * zehn Seiten-Pfade plus ein Route Handler"). Die zehn Seiten stehen in Tabelle 1.2.2
@@ -98,7 +98,7 @@ describe("radio: jeder aeussere Pfad wird ins Modul umgeschrieben", () => {
      * Kapiteltext, der ihm widerspricht — und hier ist der Kapiteltext nachweislich
      * verzaehlt.
      */
-    expect(VERWALTUNG.length, "geschrumpfte Liste — der Riegel waere leer-gruen").toBe(12);
+    expect(VERWALTUNG.length, "geschrumpfte Liste — der Riegel waere leer-gruen").toBe(13); // IDA-417: `/admin/geraete/lifeline` als dritter Route Handler
   });
 
   it.each(AUSLEIHE)("Ausleihe: %s", (pfad) => {

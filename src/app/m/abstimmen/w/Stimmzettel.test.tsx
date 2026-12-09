@@ -17,7 +17,8 @@ import { erzeugeAuszaehlschluessel, oeffneMitZettelSchluessel, zettelSchluessel 
 const abgeben = vi.hoisted(() => vi.fn());
 vi.mock("../_actions/wahl", () => ({ stimmeAbgeben: abgeben }));
 
-const { Stimmzettel, ZUSAGE, KEINE_VERBINDUNG, WOHL_ANGEKOMMEN } = await import("./Stimmzettel");
+const { Stimmzettel, ZUSAGE, KEINE_VERBINDUNG, WOHL_ANGEKOMMEN, UNKLAR } = await import("./Stimmzettel");
+const { warOhneAntwort } = await import("./ohneAntwort");
 
 const CODE = "K7QM-3XRP-9TDF";
 const WAHL_ID = "wahl-1";
@@ -38,6 +39,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   abgeben.mockReset();
   abgeben.mockResolvedValue({ ok: true, daten: null });
 });
@@ -258,6 +260,41 @@ describe("Stimmzettel: Auswahl von Namen", () => {
     expect(exists('[role="alert"]')).toBe(false);
     expect(exists("svg circle")).toBe(true);
     expect(exists("form")).toBe(false);
+  }, KRYPTO_TEST);
+
+  it("verlorene Antwort vor Fristende: „Wahl beendet“ danach ist kein Nein, sondern „wir wissen es nicht“", async () => {
+    abgeben.mockRejectedValueOnce(new Error("Failed to fetch"));
+    abgeben.mockResolvedValueOnce({ ok: false, fehler: "Die Wahl ist beendet." });
+    await mount(auswahl(2));
+    await clickElement(name("Anna"));
+    await clickElement(knopf("Stimme abgeben"));
+    await clickElement(knopf("Ja, abgeben"));
+    await vi.waitFor(() => expect(query('[role="alert"]').textContent).toBe(KEINE_VERBINDUNG), KRYPTO_WARTEN);
+    // Das Neuladen erkennt denselben Code wieder, ohne dass er irgendwo steht.
+    expect(await warOhneAntwort(CODE.toLowerCase().replace(/-/g, " "))).toBe(true);
+    expect(await warOhneAntwort("AAAA-BBBB-CCCC")).toBe(false);
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(CODE.slice(0, 4));
+
+    await clickElement(knopf("Stimme abgeben"));
+    await clickElement(knopf("Ja, abgeben"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain(UNKLAR), KRYPTO_WARTEN);
+    expect(document.body.textContent).not.toContain("Es werden keine Stimmen mehr angenommen.");
+    expect(exists('[role="alert"]')).toBe(false);
+    expect(exists("form")).toBe(false);
+  }, KRYPTO_TEST);
+
+  it("eine gezählte Stimme löscht die Marke der verlorenen Antwort", async () => {
+    abgeben.mockRejectedValueOnce(new Error("Failed to fetch"));
+    abgeben.mockResolvedValueOnce({ ok: true, daten: null });
+    await mount(auswahl(2));
+    await clickElement(name("Anna"));
+    await clickElement(knopf("Stimme abgeben"));
+    await clickElement(knopf("Ja, abgeben"));
+    await vi.waitFor(() => expect(query('[role="alert"]').textContent).toBe(KEINE_VERBINDUNG), KRYPTO_WARTEN);
+    await clickElement(knopf("Stimme abgeben"));
+    await clickElement(knopf("Ja, abgeben"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Deine Stimme ist gezählt."), KRYPTO_WARTEN);
+    expect(await warOhneAntwort(CODE)).toBe(false);
   }, KRYPTO_TEST);
 
   it("ohne vorherigen Verbindungsabbruch bleibt „schon benutzt“ die Abweisung", async () => {
