@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { webcrypto } from "node:crypto";
 import { clickElement, exists, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
-import type { Kandidat } from "../../_lib/wahl/abfragen";
-import { erzeugeAuszaehlschluessel, oeffneMitZettelSchluessel, zettelSchluessel } from "../../_lib/wahl/urne/krypto";
+import type { Kandidat } from "../_lib/wahl/abfragen";
+import { erzeugeAuszaehlschluessel, oeffneMitZettelSchluessel, zettelSchluessel } from "../_lib/wahl/urne/krypto";
 
 /**
  * Der Stimmzettel ist der eine Bildschirm, den jede wählende Person sieht. Geprüft wird, was eine Stimme
@@ -15,7 +15,7 @@ import { erzeugeAuszaehlschluessel, oeffneMitZettelSchluessel, zettelSchluessel 
  * Die Action ist gemockt (Falle 9: sie wird direkt importiert, nicht als Prop gereicht).
  */
 const abgeben = vi.hoisted(() => vi.fn());
-vi.mock("../../_actions/wahl", () => ({ stimmeAbgeben: abgeben }));
+vi.mock("../_actions/wahl", () => ({ stimmeAbgeben: abgeben }));
 
 const { Stimmzettel, ZUSAGE, KEINE_VERBINDUNG, WOHL_ANGEKOMMEN } = await import("./Stimmzettel");
 
@@ -187,18 +187,19 @@ describe("Stimmzettel: Auswahl von Namen", () => {
     expect(await oeffneMitZettelSchluessel(chiffre, roh!)).toEqual({ art: "auswahl", enthaltung: true });
   });
 
-  it("nach der Abgabe kein Weg zurück: der Verlaufseintrag des Stimmzettels wird ersetzt", async () => {
+  it("nach der Abgabe ist der Zettel weg, und der Code landet nie in einer Adresse oder im Verlauf", async () => {
+    window.history.replaceState(null, "", "/w");
     const ersetze = vi.spyOn(window.history, "replaceState");
-    window.history.pushState(null, "", `/w/${CODE}`);
+    const lege = vi.spyOn(window.history, "pushState");
     await mount(auswahl(2));
     await clickElement(name("Clara"));
     await bestaetigeUndWarte();
 
-    expect(ersetze).toHaveBeenCalled();
-    expect(window.location.pathname).toBe("/w");
+    for (const aufruf of [...ersetze.mock.calls, ...lege.mock.calls]) expect(String(aufruf[2])).not.toContain(CODE);
     expect(window.location.href).not.toContain(CODE);
     expect(exists("form")).toBe(false);
     ersetze.mockRestore();
+    lege.mockRestore();
   });
 
   it("zeigt die Meldung des Servers, wenn der Code schon benutzt wurde", async () => {
@@ -241,8 +242,6 @@ describe("Stimmzettel: Auswahl von Namen", () => {
     // Erster Versuch: die Action lief durch, die Antwort ging verloren. Zweiter: der Code ist verbraucht.
     abgeben.mockRejectedValueOnce(new Error("Failed to fetch"));
     abgeben.mockResolvedValueOnce({ ok: false, fehler: "Dieser Code wurde schon benutzt." });
-    const ersetze = vi.spyOn(window.history, "replaceState");
-    window.history.pushState(null, "", `/w/${CODE}`);
     await mount(auswahl(2));
     await clickElement(name("Anna"));
     await clickElement(knopf("Stimme abgeben"));
@@ -259,8 +258,6 @@ describe("Stimmzettel: Auswahl von Namen", () => {
     expect(exists('[role="alert"]')).toBe(false);
     expect(exists("svg circle")).toBe(true);
     expect(exists("form")).toBe(false);
-    expect(window.location.pathname).toBe("/w");
-    ersetze.mockRestore();
   }, KRYPTO_TEST);
 
   it("ohne vorherigen Verbindungsabbruch bleibt „schon benutzt“ die Abweisung", async () => {

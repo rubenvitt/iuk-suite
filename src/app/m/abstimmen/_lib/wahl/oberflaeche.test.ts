@@ -35,8 +35,8 @@ describe("Frist im Feld", () => {
 });
 
 describe("Kleinigkeiten", () => {
-  it("Code-Link auf dem öffentlichen Pfad", () => {
-    expect(codeLink("https://abstimmen.example", "K7QM-3XRP-9TDF")).toBe("https://abstimmen.example/w/K7QM-3XRP-9TDF");
+  it("Code-Link: der Code steht im Fragment, nie in Pfad oder Query", () => {
+    expect(codeLink("https://abstimmen.example", "K7QM-3XRP-9TDF")).toBe("https://abstimmen.example/w#K7QM-3XRP-9TDF");
   });
   it("Hinweis zur Art folgt aus Kandidierenden und Plätzen", () => {
     expect(artHinweis(1, 1)).toContain("Ja, Nein oder Enthaltung");

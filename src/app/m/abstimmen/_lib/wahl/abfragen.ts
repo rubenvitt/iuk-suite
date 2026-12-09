@@ -122,6 +122,18 @@ export async function wahlFuerCode(db: AbstimmenDb, code: string, jetzt = Date.n
   };
 }
 
+/** Was der Stimmzettel braucht (`stimmzettelOeffnen`): der Code in der einen Schreibweise und die offene Wahl. */
+export type StimmzettelDaten = {
+  code: string;
+  wahlId: string;
+  titel: string;
+  beschreibung: string;
+  art: WahlArt;
+  plaetze: number;
+  kandidaten: Kandidat[];
+  oeffentlicherSchluessel: string;
+};
+
 export type WahlUebersicht = { id: string; titel: string; status: Status; frist: number | null; erstellt: number; besitzerSub: string };
 
 /** Eigene Wahlen; Modul-Admins sehen alle. Neueste zuerst. */

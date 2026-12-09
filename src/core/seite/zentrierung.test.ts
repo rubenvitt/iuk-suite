@@ -13,7 +13,6 @@ import { cssFunde, inlineFunde, zentrierteSeiten } from "./zentrierung";
  * Eintrag, der nichts mehr findet, ist veraltet und macht den Test ebenfalls rot.
  */
 const AUSNAHMEN: { praefix: string; grund: string }[] = [
-  { praefix: "src/app/m/abstimmen/w/", grund: "öffentlicher Stimmzettel am Telefon, ohne Shell" },
   { praefix: "src/app/m/feedback/f/", grund: "öffentlicher Abendzettel, ohne Shell" },
   { praefix: "src/app/m/feedback/k/", grund: "öffentlicher Kioskzugang zum Abendzettel, ohne Shell" },
   { praefix: "src/app/m/feedback/q/", grund: "Live-Quiz am Telefon (öffentlich, per QR), ohne Shell" },

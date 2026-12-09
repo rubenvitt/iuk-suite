@@ -387,14 +387,6 @@
     "kind": "excluded",
     "reason": "Unknown or rotated moderation secret on the public quiz beamer: the secret is the capability, an absent row is not an authorization decision against a person."
   },
-  "src/app/m/abstimmen/w/page.tsx#redirect:kanonisch:1": {
-    "kind": "excluded",
-    "reason": "Öffentliche Code-Eingabe: ein erkannter Wahlcode wird auf seine kanonische Stimmzettel-Adresse weitergeleitet; keine Zugriffsentscheidung."
-  },
-  "src/app/m/abstimmen/w/[code]/page.tsx#redirect:kanonisch !== getippt:1": {
-    "kind": "excluded",
-    "reason": "Kanonische Code-Adresse des öffentlichen Stimmzettels (abgetippte Schreibweise → Normalform); keine Zugriffsentscheidung."
-  },
   "src/app/m/abstimmen/beamer/[geheimnis]/page.tsx#notFound:!ansicht:1": {
     "kind": "excluded",
     "reason": "Unbekanntes Beamer-Geheimnis einer Wahl: das Geheimnis ist der Zugang, eine fehlende Zeile ist keine Zugriffsentscheidung gegen eine Person."

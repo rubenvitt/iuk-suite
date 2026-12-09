@@ -244,8 +244,8 @@ export const MODULES: ModuleDef[] = [
     requiresAuth: true, requiredGroups: ["veranstaltungen-nutzer", "veranstaltungen-admin"], adminGroups: ["veranstaltungen-admin"],
     prodHosts: [], showInSwitcher: true, switcherGroupSources: ["access"] },
   // abstimmen: geheime Wahlen und Umfragen. requiresAuth: false, weil die Teilnahme ohne Anmeldung geht:
-  // Stimmzettel (`/w/…`), Umfrage (`/u/…`), Beamer (`/beamer/…`) und öffentliches Ergebnis (`/ergebnis/…`) —
-  // das Geheimnis bzw. der Code im Pfad ist dort der Zugang (Vorbild feedback). Die Verwaltung riegelt
+  // Stimmzettel (`/w`, Code im Fragment), Umfrage (`/u/…`), Beamer (`/beamer/…`) und öffentliches Ergebnis (`/ergebnis/…`) —
+  // das Geheimnis im Pfad bzw. der Code ist dort der Zugang (Vorbild feedback). Die Verwaltung riegelt
   // `_lib/zugang.ts` über die Gruppen; die Middleware gatet sie hier nicht.
   { key: "abstimmen", title: "Abstimmen", icon: "checked-checkbox", shell: "full",
     requiresAuth: false, requiredGroups: ["abstimmen-nutzer", "abstimmen-admin"], adminGroups: ["abstimmen-admin"],
@@ -430,7 +430,7 @@ export const VERTRAULICHE_ANSICHTEN: readonly { modul: string; muster: RegExp }[
   { modul: "feedback", muster: /^\/m\/feedback\/k(\/|$)/ },
   // feedback, Live-Quiz: Beitrittscode (Handy) bzw. Moderations-Secret (Beamer) im Pfad — no-store, noindex, no-referrer.
   { modul: "feedback", muster: /^\/m\/feedback\/(q|beamer)\/[^/]/ },
-  // abstimmen: Stimmzettel, Umfrage, Beamer und Ergebnis — Geheimnis oder Code im Pfad.
+  // abstimmen: Stimmzettel (`/w` selbst, der Code steht im Fragment), Umfrage, Beamer, Ergebnis (Geheimnis im Pfad).
   { modul: "abstimmen", muster: /^\/m\/abstimmen\/(w|u|beamer|ergebnis)(\/|$)/ },
 ];
 
