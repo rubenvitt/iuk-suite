@@ -8,6 +8,7 @@ import type { VerfallOrt } from "../../../_lib/lesepfade/verfall";
 import { Ikone } from "../../../_ui/ikonen";
 import s from "../../../_ui/verwaltung.module.css";
 import { AussenOrte, type AussenOrtLink } from "./AussenOrte";
+import type { VerfallLager } from "./HandlagerVerfallTabelle";
 
 /**
  * Der Wert der Wahl, wenn NICHT auf einen Ort eingeschränkt wird.
@@ -62,6 +63,7 @@ export function AussondernRow({
   orte,
   draussen = [],
   einheit,
+  lager,
 }: {
   chargeId: string;
   bezeichnung: string;
@@ -74,6 +76,8 @@ export function AussondernRow({
    */
   draussen?: AussenOrtLink[];
   einheit: string;
+  /** IDA-454 — das Lager der Sicht; der Knopf bucht dort aus. */
+  lager: VerfallLager;
 }) {
   const [fehler, setFehler] = useState<string | null>(null);
   const [ziel, setZiel] = useState<string>(ALLE_ORTE);
@@ -166,6 +170,7 @@ export function AussondernRow({
       try {
         const ergebnis = await aussondern({
           chargeId,
+          lagerId: lager.id,
           // „Alles raus" ist die ABWESENHEIT des Orts, nicht ein zweiter Wert
           // für dieselbe Sache.
           ...(gemeinterOrt === ALLE_ORTE
@@ -196,7 +201,7 @@ export function AussondernRow({
               {gewaehlterOrt
                 ? `Bucht ${bezeichnung} aus ${gewaehlterOrt.name} als Aussonderung aus`
                   + ` (${gewaehlterOrt.menge} ${einheit}).`
-                : `Bucht den Handlager-Rest von ${bezeichnung} als Aussonderung aus`
+                : `Bucht den ${lager.name}-Rest von ${bezeichnung} als Aussonderung aus`
                   + ` (${gesamt} ${einheit}).`}
             </span>
             <AussenOrte orte={draussen} einheit={einheit} auftakt="Liegt außerdem in" />

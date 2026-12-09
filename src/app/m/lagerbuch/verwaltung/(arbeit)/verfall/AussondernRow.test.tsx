@@ -38,6 +38,8 @@ import type { VerfallOrt } from "../../../_lib/lesepfade/verfall";
 import { AussondernRow } from "./AussondernRow";
 import { dynamic, verfallSeitenInhalt } from "./page";
 
+const HANDLAGER_SICHT = { id: "handlager", name: "Handlager" } as const;
+
 /**
  * DRK-339 — DER REGELFALL IST EIN LIEGEPLATZ, und die Zeile bietet dann keine
  * Wahl an. Die Faelle mit zweien stehen unten in ihrem eigenen Block.
@@ -62,6 +64,13 @@ function radioMitText(text: string): HTMLInputElement {
 
 const mocks = vi.hoisted(() => ({
   aussondern: vi.fn(),
+}));
+
+// IDA-454: die Verfallsseite traegt die Lagerwahl, die den Router liest.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  usePathname: () => "/verwaltung/verfall",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("../../../_actions/aussondern", () => ({
@@ -109,7 +118,7 @@ async function bestaetigungOeffnen(): Promise<void> {
 
 describe("AussondernRow", () => {
   it("fragt vor dem Aussondern per Popconfirm, nicht per Modal", async () => {
-    await mount(<AussondernRow
+    await mount(<AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={EIN_ORT}
@@ -124,7 +133,7 @@ describe("AussondernRow", () => {
   });
 
   it("bucht mit einem Kommentar, der die Charge nennt", async () => {
-    await mount(<AussondernRow
+    await mount(<AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={EIN_ORT}
@@ -137,6 +146,7 @@ describe("AussondernRow", () => {
 
     expect(mocks.aussondern).toHaveBeenCalledWith({
       chargeId: "c1",
+      lagerId: "handlager",
       // ⚠️ MIT ORT, obwohl es nur einen gibt (Codex-Befund zu PR #173, P1) —
       // die Begruendung steht bei `gemeinterOrt` in der Insel.
       lagerortId: HANDLAGER_ID,
@@ -145,7 +155,7 @@ describe("AussondernRow", () => {
   });
 
   it("der Knopf traegt ein aria-label mit der Charge", async () => {
-    await mount(<AussondernRow
+    await mount(<AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={EIN_ORT}
@@ -162,7 +172,7 @@ describe("AussondernRow", () => {
       ok: false,
       fehler: "Charge hat keinen Restbestand im Handlager.",
     });
-    await mount(<AussondernRow
+    await mount(<AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={EIN_ORT}
@@ -183,7 +193,7 @@ describe("AussondernRow", () => {
 
   it("zeigt bei einem Runtimefehler nur einen festen Text ohne Interna", async () => {
     mocks.aussondern.mockRejectedValueOnce(new Error("SQLITE intern und geheim"));
-    await mount(<AussondernRow
+    await mount(<AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={EIN_ORT}
@@ -212,7 +222,7 @@ describe("AussondernRow", () => {
 describe("AussondernRow — Ortswahl (DRK-339)", () => {
   it("bietet bei EINEM Liegeplatz keine Wahl an und nennt den Ort im Text", async () => {
     await mount(
-      <AussondernRow
+      <AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={EIN_ORT}
@@ -229,7 +239,7 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
 
   it("bietet bei ZWEI Liegeplaetzen je eine Zeile plus „Alles“ an", async () => {
     await mount(
-      <AussondernRow
+      <AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={ZWEI_ORTE}
@@ -260,7 +270,7 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
    */
   it("schickt auch bei EINEM Liegeplatz dessen Ort mit", async () => {
     await mount(
-      <AussondernRow
+      <AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={[{ id: "schrank-1", name: "Schrank 1", menge: 5, zugangshinweis: null }]}
@@ -295,7 +305,7 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
    */
   it("stellt die Ortszeilen untereinander und traegt die Trefferflaechen-Klasse", async () => {
     await mount(
-      <AussondernRow
+      <AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={ZWEI_ORTE}
@@ -311,7 +321,7 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
 
   it("schickt per Vorgabe KEINEN Ort — „alles raus“ bleibt das Verhalten", async () => {
     await mount(
-      <AussondernRow
+      <AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={ZWEI_ORTE}
@@ -342,7 +352,7 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
    */
   it("verwechselt einen Schrank mit der Kennung „alle“ nicht mit „Alles“", async () => {
     await mount(
-      <AussondernRow
+      <AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={[
@@ -378,14 +388,14 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
       { id: "s-c", name: "Schrank C", menge: 4, zugangshinweis: null },
     ];
     await mount(
-      <AussondernRow chargeId="c1" bezeichnung="L42" orte={DREI} einheit="Stk." />,
+      <AussondernRow lager={HANDLAGER_SICHT} chargeId="c1" bezeichnung="L42" orte={DREI} einheit="Stk." />,
     );
     await bestaetigungOeffnen();
     await clickElement(radioMitText("nur Schrank B"));
 
     // Schrank B ist gebucht, die Zeile rendert mit den beiden uebrigen neu.
     await rerender(
-      <AussondernRow
+      <AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42"
         orte={DREI.filter((o) => o.id !== "s-b")}
@@ -415,7 +425,7 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
    */
   it("nennt nach der Wahl den gewaehlten Schrank, nicht den Handlager-Rest", async () => {
     await mount(
-      <AussondernRow
+      <AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={ZWEI_ORTE}
@@ -454,7 +464,7 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
       { id: "s-c", name: "Schrank C", menge: 4, zugangshinweis: null },
     ];
     const zeile = (orte: VerfallOrt[]) => (
-      <AussondernRow chargeId="c1" bezeichnung="L42" orte={orte} einheit="Stk." />
+      <AussondernRow lager={HANDLAGER_SICHT} chargeId="c1" bezeichnung="L42" orte={orte} einheit="Stk." />
     );
 
     await mount(zeile(DREI));
@@ -487,7 +497,7 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
    */
   it("nennt in der Rueckfrage die Orte ausserhalb des Handlagers, mit Sprung", async () => {
     await mount(
-      <AussondernRow
+      <AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={EIN_ORT}
@@ -513,7 +523,7 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
 
   it("schickt den gewaehlten Ort mit, und zwar OHNE Menge", async () => {
     await mount(
-      <AussondernRow
+      <AussondernRow lager={HANDLAGER_SICHT}
         chargeId="c1"
         bezeichnung="L42 · Kompressen"
         orte={ZWEI_ORTE}
@@ -528,6 +538,7 @@ describe("AussondernRow — Ortswahl (DRK-339)", () => {
 
     expect(mocks.aussondern).toHaveBeenCalledWith({
       chargeId: "c1",
+      lagerId: "handlager",
       lagerortId: "schrank-gf",
       kommentar: "Verfallskontrolle — L42 · Kompressen ausgesondert",
     });

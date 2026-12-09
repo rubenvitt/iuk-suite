@@ -7,7 +7,9 @@ import { getDb, type DB } from "../_db/client";
 import { artikel, buchungen, chargen, newId } from "../_db/schema";
 import { revalidiereBestand } from "../_lib/revalidierung";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
-import { handlagerOrte } from "../_lib/lesepfade/orte";
+import { lagerOrte } from "../_lib/lesepfade/orte";
+import { lagerAus } from "../_lib/lesepfade/lager";
+import { HANDLAGER_ID, LAGER_IDS } from "../_lib/konstanten";
 import { verfallSchwellen, verfallStatus, type VerfallSchwellen } from "../_lib/domain/verfall";
 import type { Tx } from "../_lib/schreibpfade/abbuchung";
 import { AUSSONDERN_PRAEFIX } from "../_lib/vorgang";
@@ -59,8 +61,8 @@ type Aussonderung =
 /**
  * Bucht den positiven Rest einer abgelaufenen Charge als Aussonderung aus.
  *
- * `nurOrte: null` heisst „alle Orte des Handlagers" (die ausdrueckliche Wahl
- * „Alles"), sonst genau diese Orte. Jeder genannte Ort muss zum Handlager
+ * `nurOrte: null` heisst „alle Orte des Lagers" (die ausdrueckliche Wahl
+ * „Alles"), sonst genau diese Orte. Jeder genannte Ort muss zu diesem Lager
  * gehoeren — sonst wird NICHTS gebucht, auch an den uebrigen nicht.
  *
  * `kommentar` bekommt die gelesene Charge, damit die Sammelaktion den Text aus
@@ -71,7 +73,7 @@ function sondereChargeAus(
   args: {
     chargeId: string;
     nurOrte: readonly string[] | null;
-    handlager: readonly string[];
+    bereich: readonly string[];
     kommentar: (charge: typeof chargen.$inferSelect) => string;
     quelleId: string;
     jetzt: Date;
@@ -89,7 +91,7 @@ function sondereChargeAus(
   // in ein Prädikat gerät. Ein Fahrzeug fällt hier heraus, ein stillgelegter
   // Schrank NICHT: `handlagerOrte` führt ihn weiter, und ein stillgelegter
   // Schrank ist genau der, den man ausräumt.
-  if (args.nurOrte && args.nurOrte.some((ort) => !args.handlager.includes(ort))) {
+  if (args.nurOrte && args.nurOrte.some((ort) => !args.bereich.includes(ort))) {
     return { ok: false, grund: "fremder_ort" };
   }
 
@@ -103,7 +105,7 @@ function sondereChargeAus(
     .from(buchungen)
     .where(and(
       eq(buchungen.chargeId, charge.id),
-      inArray(buchungen.lagerortId, [...args.handlager]),
+      inArray(buchungen.lagerortId, [...args.bereich]),
     ))
     .groupBy(buchungen.lagerortId)
     .all();
@@ -141,12 +143,17 @@ function sondereChargeAus(
   return { ok: true, buchungen: ziele.length };
 }
 
+/** IDA-454 — `{lager}` in den Saetzen unten ist der Name des Lagers der Sicht. */
+const mitLager = (satz: string, lager: string) => satz.replace("{lager}", lager);
+const lagerName = (db: Parameters<typeof lagerAus>[0], id: (typeof LAGER_IDS)[number]) =>
+  lagerAus(db, id)?.name ?? id;
+
 /** Die Saetze des Einzelknopfs — wortgleich mit der Fassung vor IDA-238. */
 const EINZEL_GRUND: Record<AussonderungsGrund, string> = {
   charge_fehlt: "Charge nicht gefunden.",
   nicht_abgelaufen: "Nur abgelaufene Chargen können ausgesondert werden.",
-  fremder_ort: "Dieser Ort gehört nicht zum Handlager.",
-  kein_rest: "Charge hat keinen Restbestand im Handlager.",
+  fremder_ort: "Dieser Ort gehört nicht zum {lager}.",
+  kein_rest: "Charge hat keinen Restbestand im {lager}.",
   kein_rest_am_ort: "An diesem Ort liegt nichts mehr von dieser Charge.",
 };
 
@@ -169,6 +176,8 @@ const AussondernSchema = z.object({
    * Soll-Pruefung, die jener Weg genau dafuer fuehrt.
    */
   lagerortId: z.string().min(1).nullish(),
+  /** IDA-454 — das Lager der Verfall-Sicht; ohne Angabe der Handlager wie bisher. */
+  lagerId: z.enum(LAGER_IDS).default(HANDLAGER_ID),
   kommentar: z.string().trim().min(1, "Kommentar erforderlich"),
 });
 
@@ -217,7 +226,7 @@ export async function aussondern(
       ausgang = db.transaction((tx) => sondereChargeAus(tx, {
         chargeId: v.chargeId,
         nurOrte: v.lagerortId ? [v.lagerortId] : null,
-        handlager: handlagerOrte(tx),
+        bereich: lagerOrte(tx, v.lagerId),
         kommentar: () => v.kommentar,
         quelleId: viewer.sub,
         jetzt,
@@ -227,7 +236,9 @@ export async function aussondern(
       return { ok: false, fehler: "Aussondern fehlgeschlagen." };
     }
 
-    if (!ausgang.ok) return { ok: false, fehler: EINZEL_GRUND[ausgang.grund] };
+    if (!ausgang.ok) {
+      return { ok: false, fehler: mitLager(EINZEL_GRUND[ausgang.grund], lagerName(db, v.lagerId)) };
+    }
 
     /*
      * ⚠️ HIER STANDEN BIS DRK-374 DREI PFADE, und `verwaltung/journal` war
@@ -247,6 +258,8 @@ export async function aussondern(
 const SAMMEL_MAX_CHARGEN = 500;
 
 const SammelSchema = z.object({
+  /** IDA-454 — wie beim Einzelknopf: das Lager der Sicht, ohne Angabe der Handlager. */
+  lagerId: z.enum(LAGER_IDS).default(HANDLAGER_ID),
   chargen: z
     .array(z.object({
       chargeId: z.string().min(1),
@@ -270,7 +283,7 @@ const SammelSchema = z.object({
 const SAMMEL_GRUND: Record<AussonderungsGrund, string> = {
   charge_fehlt: "nicht gefunden",
   nicht_abgelaufen: "nicht abgelaufen",
-  fremder_ort: "Ort gehört nicht zum Handlager",
+  fremder_ort: "Ort gehört nicht zum {lager}",
   kein_rest: "bereits ausgesondert",
   kein_rest_am_ort: "bereits ausgesondert",
 };
@@ -323,13 +336,14 @@ export async function aussondernSammel(
       const schwellen = verfallSchwellen();
       const jetzt = new Date();
       wert = db.transaction((tx): SammelAussonderung => {
-        const handlager = handlagerOrte(tx);
+        const bereich = lagerOrte(tx, geparst.data.lagerId);
+        const lager = lagerName(tx, geparst.data.lagerId);
         const ergebnis: SammelAussonderung = { ausgesondert: [], uebersprungen: [] };
         for (const auftrag of auftraege) {
           const ausgang = sondereChargeAus(tx, {
             chargeId: auftrag.chargeId,
             nurOrte: auftrag.lagerortIds,
-            handlager,
+            bereich,
             kommentar: (charge) => {
               const name = tx.select({ name: artikel.name }).from(artikel)
                 .where(eq(artikel.id, charge.artikelId)).get()?.name ?? charge.artikelId;
@@ -343,7 +357,7 @@ export async function aussondernSammel(
           else {
             ergebnis.uebersprungen.push({
               chargeId: auftrag.chargeId,
-              grund: SAMMEL_GRUND[ausgang.grund],
+              grund: mitLager(SAMMEL_GRUND[ausgang.grund], lager),
             });
           }
         }

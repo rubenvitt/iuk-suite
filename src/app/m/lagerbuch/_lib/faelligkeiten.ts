@@ -33,7 +33,8 @@ import { bzGeraeteUebersicht } from "./lesepfade/bz";
 import { o2FlaschenUebersicht } from "./lesepfade/o2";
 import { lagerortVerfallListe, verfallListe } from "./lesepfade/verfall";
 import type { Leser } from "./lesepfade/bestand";
-import { istOhneVerfall } from "./konstanten";
+import { HANDLAGER_ID, istOhneVerfall } from "./konstanten";
+import { lagerListe } from "./lesepfade/lager";
 import { heuteIso, monatsEnde } from "./zeit";
 import { verwaltungDetailPfad } from "./verwaltungPfad";
 
@@ -120,15 +121,17 @@ function verfallStufe(e: { abgelaufen: boolean; verfall: string; text: string },
 }
 
 function verfall(db: Leser, jetzt: Date): Faelligkeit[] {
-  const imHandlager = verfallListe(db, jetzt).map((e): LagerbuchFaelligkeit => ({
-    id: `charge:${e.chargeId}`,
-    art: "Verfall",
-    titel: e.chargenNr ? `${e.artikelName} · Charge ${e.chargenNr}` : e.artikelName,
-    wo: "Handlager",
-    ...verfallStufe(e, jetzt),
-    sortierung: e.verfall,
-    pfad: "/verwaltung/verfall",
-  }));
+  // IDA-454: je Lager; dieselbe Charge kann in beiden liegen, daher das Lager in Kennung und Pfad.
+  const imLager = lagerListe(db).flatMap((lager) => verfallListe(db, jetzt, lager.id)
+    .map((e): LagerbuchFaelligkeit => ({
+      id: lager.id === HANDLAGER_ID ? `charge:${e.chargeId}` : `charge:${lager.id}:${e.chargeId}`,
+      art: "Verfall",
+      titel: e.chargenNr ? `${e.artikelName} · Charge ${e.chargenNr}` : e.artikelName,
+      wo: lager.name,
+      ...verfallStufe(e, jetzt),
+      sortierung: e.verfall,
+      pfad: lager.id === HANDLAGER_ID ? "/verwaltung/verfall" : `/verwaltung/verfall?lager=${lager.id}`,
+    })));
   const aktiveOrte = new Set(
     db.select({ id: lagerorte.id }).from(lagerorte).where(eq(lagerorte.aktiv, true)).all().map((o) => o.id),
   );
@@ -143,7 +146,7 @@ function verfall(db: Leser, jetzt: Date): Faelligkeit[] {
       sortierung: z.verfall,
       pfad: "/verwaltung/verfall",
     }));
-  return [...imHandlager, ...gemeldet];
+  return [...imLager, ...gemeldet];
 }
 
 function sauerstoff(db: Leser): Faelligkeit[] {

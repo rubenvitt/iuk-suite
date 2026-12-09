@@ -27,11 +27,12 @@ import {
   artikel, chargen, fachVerfall, lagerorte, lagerortVerfall, sollPositionen,
 } from "../../_db/schema";
 import { verfallStatus, verfallSchwellen, type Ampel } from "../domain/verfall";
-import type { Einheitenart } from "../konstanten";
+import { HANDLAGER_ID, type Einheitenart, type LagerId } from "../konstanten";
 import { chargeText } from "../format";
 import { eindeutigeLabels, zaehlOrtLabel } from "../inventurOrt";
 import { restJeChargeJeOrtImBereich, restJeChargeUndOrtAlle, type Leser } from "./bestand";
-import { handlagerOrte, ortStamm } from "./orte";
+import { lagerOrte, ortStamm } from "./orte";
+import { lagerListe } from "./lager";
 import { positionsFolge } from "../positionen";
 
 /**
@@ -83,10 +84,13 @@ export type VerfallEintrag = {
  * anders zaehlt, wiche die Ankuendigung von der Wirkung ab — still, und nur in
  * genau dem Datenzustand, den niemand herstellt, um ihn anzusehen.
  */
-export function verfallListe(db: Leser, now: Date = new Date()): VerfallEintrag[] {
+export function verfallListe(
+  db: Leser, now: Date = new Date(), lagerId: LagerId = HANDLAGER_ID,
+): VerfallEintrag[] {
   const schwellen = verfallSchwellen();
   const arts = new Map(db.select().from(artikel).all().map((a) => [a.id, a]));
-  const bereich = handlagerOrte(db);
+  // IDA-454: je Lager; ohne Angabe der Handlager wie bisher (Kachel, Fälligkeiten).
+  const bereich = lagerOrte(db, lagerId);
   const rest = restJeChargeJeOrtImBereich(db, bereich);
   const stamm = ortStamm(db);
   /**
@@ -198,10 +202,10 @@ export type VerfallSeitenEintrag = VerfallEintrag & { draussen: VerfallAussenOrt
  * `verteilungJeCharge`.
  */
 export function verfallSeitenListe(
-  db: Leser, now: Date = new Date(),
+  db: Leser, now: Date = new Date(), lagerId: LagerId = HANDLAGER_ID,
 ): VerfallSeitenEintrag[] {
-  const imHandlager = verfallListe(db, now);
-  const bereich = new Set(handlagerOrte(db));
+  const imHandlager = verfallListe(db, now, lagerId);
+  const bereich = new Set(lagerOrte(db, lagerId));
   const verteilung = restJeChargeUndOrtAlle(db);
   const stamm = ortStamm(db);
 
@@ -224,6 +228,13 @@ export function verfallSeitenListe(
   const eintraege: VerfallSeitenEintrag[] = imHandlager.map((e) => ({
     ...e, draussen: draussenVon(e.chargeId),
   }));
+  /**
+   * IDA-454 — DIE ZEILEN „NUR NOCH DRAUSSEN" STEHEN NUR IN DER HANDLAGER-SICHT, und nur, wenn
+   * KEIN Lager mehr einen Rest traegt. Sonst stuende jede abgelaufene Charge des einen Lagers in
+   * der Sicht des anderen noch einmal, ohne Knopf; in ihrem eigenen Lager steht sie mit Knopf.
+   */
+  if (lagerId !== HANDLAGER_ID) return eintraege.sort(nachDringlichkeit);
+  const inEinemLager = new Set(lagerListe(db).flatMap((l) => lagerOrte(db, l.id)));
   const gesehen = new Set(imHandlager.map((e) => e.chargeId));
   const schwellen = verfallSchwellen();
   const arts = new Map(db.select().from(artikel).all().map((a) => [a.id, a]));
@@ -233,6 +244,7 @@ export function verfallSeitenListe(
     if (!s.abgelaufen) continue;
     const draussen = draussenVon(c.id);
     if (draussen.length === 0) continue;               // aufgebraucht oder ausgesondert
+    if (draussen.some((o) => inEinemLager.has(o.id))) continue; // steht in der Sicht jenes Lagers
     const a = arts.get(c.artikelId);
     if (!a) continue;
     eintraege.push({
