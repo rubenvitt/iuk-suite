@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { mount, unmount, queryAll, exists, clickElement } from "@/app/m/qr/_lib/test-dom";
 import { SCHLUESSEL, vergissFluechtig } from "../_lib/ueberbestand";
@@ -12,11 +12,15 @@ const eintrag = (teil: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
+  // Mittags festhalten: „vor 2 Stunden“ kurz nach Mitternacht wäre „gestern“.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-06-15T12:00:00+02:00"));
   localStorage.clear();
   vergissFluechtig();
 });
 afterEach(async () => {
   await unmount();
+  vi.useRealTimers();
 });
 
 describe("UeberbestandErinnerung (IDA-444)", () => {
