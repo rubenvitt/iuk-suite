@@ -39,6 +39,21 @@ async function oeffneOeffentlich(page: Page, adresse: string): Promise<void> {
   await page.waitForLoadState("networkidle");
 }
 
+/**
+ * Löscht über die Rückfrage, ohne dass der Server die gelöschte Seite als 404 rendert (IDA-471): mit
+ * `revalidatePath` trug die Antwort der Lösch-Aktion den neu gerenderten Baum der Seite, die es nicht mehr gibt.
+ * Sichtbar wurde er nicht (Aktion und Wechsel zur Liste laufen in einem Übergang), deshalb prüft der Test die Antwort.
+ */
+async function loescheOhne404(page: Page, bestaetigen: () => Promise<void>, liste: RegExp): Promise<void> {
+  const aktion = page.waitForResponse((r) => r.request().method() === "POST" && "next-action" in r.request().headers());
+  await bestaetigen();
+  const antwort = await aktion;
+  expect(antwort.status()).toBe(200);
+  expect(await antwort.text()).not.toContain("Diese Seite gibt es hier nicht.");
+  await page.waitForURL(liste);
+  await warteAufGestreamteInhalte(page);
+}
+
 /** Wählt auf einem Stimmzettel (mehr Kandidierende als Plätze) einen Namen. */
 async function waehle(page: Page, name: string): Promise<void> {
   await page.locator("label", { hasText: name }).click();
@@ -220,6 +235,16 @@ test("geheime Wahl: anlegen, öffnen, drei Stimmen am Telefon (eine ohne Antwort
   expect(bild.status()).toBe(200);
   expect(bild.headers()["content-type"]).toContain("image/png");
   expect((await bild.body()).subarray(0, 4).toString("hex")).toBe("89504e47");
+
+  // 8. Löschen nach der Auszählung: die Rückfrage nennt das Ergebnis und bietet vorher das Ergebnisbild an (IDA-471).
+  await klickeWennRuhig(page.getByRole("button", { name: "Wahl löschen" }));
+  const loeschfrage = page.getByRole("dialog").filter({ hasText: "Wahl löschen?" });
+  await expect(loeschfrage).toContainText("mit Ergebnis und Stimmzetteln unwiderruflich");
+  await expect(loeschfrage.getByRole("link", { name: "Ergebnisbild herunterladen" })).toHaveAttribute("href", /ergebnis\.png$/);
+  await loescheOhne404(page, () => loeschfrage.getByRole("button", { name: "Löschen", exact: true }).click(), /\/wahlen$/);
+  await expect(page.getByRole("link", { name: titel })).toHaveCount(0);
+  expect((await page.goto(url(`/wahlen/${wahlId}`)))?.status()).toBe(404);
+  expect((await page.request.get(url(`/wahlen/${wahlId}/ergebnis.png`))).status()).toBe(404);
 });
 
 test("Umfrage: bauen, öffnen, am Telefon beantworten, Auswertung zeigt die Antwort", async ({ browser, page }) => {
@@ -305,6 +330,16 @@ test("Umfrage: bauen, öffnen, am Telefon beantworten, Auswertung zeigt die Antw
   await expect(page.getByRole("list", { name: "Antworten, durchmischt" })).toContainText("Mehr Übungen draußen");
   const mappe = await page.request.get(url(`/umfragen/${umfrageId}/export.xlsx`));
   expect(mappe.status()).toBe(200);
+
+  // 6. Löschen über die Rückfrage, ohne 404-Zwischenstand (IDA-471).
+  expect((await page.goto(url(`/umfragen/${umfrageId}`)))?.status()).toBe(200);
+  await warteAufGestreamteInhalte(page);
+  await klickeWennRuhig(page.getByRole("button", { name: "Umfrage löschen" }));
+  const loeschfrage = page.getByRole("dialog").filter({ hasText: "Umfrage löschen?" });
+  await expect(loeschfrage).toContainText("mit 1 Antwort unwiderruflich");
+  await loescheOhne404(page, () => loeschfrage.getByRole("button", { name: "Löschen", exact: true }).click(), /\/umfragen$/);
+  await expect(page.getByRole("link", { name: titel })).toHaveCount(0);
+  expect((await page.goto(url(`/umfragen/${umfrageId}`)))?.status()).toBe(404);
 });
 
 test("Wahl löschen: Entwurf anlegen, löschen, nicht mehr in der Liste", async ({ page }) => {
@@ -321,12 +356,11 @@ test("Wahl löschen: Entwurf anlegen, löschen, nicht mehr in der Liste", async 
   await klickeWennRuhig(page.getByRole("button", { name: "Wahl löschen" }));
   const rueckfrage = page.getByRole("dialog").filter({ hasText: "Wahl löschen?" });
   await expect(rueckfrage).toContainText("unwiderruflich");
-  await rueckfrage.getByRole("button", { name: "Löschen", exact: true }).click();
-  // Die Meldung kommt vor dem Wechsel zur Liste (und hält 3 s — `next dev` übersetzt die Liste u. U. länger).
-  await expect(page.getByText("Wahl gelöscht.")).toBeVisible();
-
-  await page.waitForURL(/\/wahlen$/);
-  await warteAufGestreamteInhalte(page);
+  await loescheOhne404(page, async () => {
+    await rueckfrage.getByRole("button", { name: "Löschen", exact: true }).click();
+    // Die Meldung kommt vor dem Wechsel zur Liste (und hält 3 s — `next dev` übersetzt die Liste u. U. länger).
+    await expect(page.getByText("Wahl gelöscht.")).toBeVisible();
+  }, /\/wahlen$/);
   await expect(page.getByRole("link", { name: titel })).toHaveCount(0);
   expect((await page.goto(url(`/wahlen/${wahlId}`)))?.status()).toBe(404);
 });
