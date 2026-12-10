@@ -944,6 +944,7 @@ describe("Inventurseite als RSC", () => {
         // DRK-337: ohne Suchparameter der ganze Handlager — das Verhalten vor
         // diesem Ticket. Die Auswahl kennt ausserdem die Wurzel als eigenen Ort.
         ortId: null,
+        lagerId: "handlager",
         // ⚠️ `null` UND NICHT `"alle"` (DRK-371): der Waechter steht ausserhalb
         // des Wertebereichs der Lagerort-Kennungen, sonst waere ein Schrank mit
         // der Kennung `alle` von ihm nicht zu unterscheiden.
@@ -998,7 +999,7 @@ describe("Inventurseite als RSC", () => {
       );
       expect(schrank.props).toMatchObject({ ortId: "schrank-1" });
       expect((schrank.props as { zeilen: InventurZeile[] }).zeilen[0]!.bestand).toBe(6);
-      expect(schrank.key).toBe("ort:schrank-1");
+      expect(schrank.key).toBe("handlager|ort:schrank-1");
       // Ein stillgelegter Schrank steht NICHT zur Wahl — er haelt aber weiter
       // Bestand und bleibt ueber die URL erreichbar.
       expect((schrank.props as { orte: ZaehlOrt[] }).orte.map((o) => o.id))
@@ -1021,7 +1022,7 @@ describe("Inventurseite als RSC", () => {
       );
       expect(fremd.props).toMatchObject({ ortId: null });
       expect((fremd.props as { zeilen: InventurZeile[] }).zeilen[0]!.bestand).toBe(10);
-      expect(fremd.key).toBe("alle");
+      expect(fremd.key).toBe("handlager|alle");
 
       /*
        * ⚠️ EIN WIEDERHOLTER PARAMETER WIRFT NICHT (Codex-Befund zum PR).
@@ -1097,7 +1098,7 @@ describe("Inventurseite als RSC", () => {
       expect(schrank.props).toMatchObject({ ortId: "alle" });
       // 6 und nicht 10: gezaehlt wird der Schrank, nicht der ganze Handlager.
       expect((schrank.props as { zeilen: InventurZeile[] }).zeilen[0]!.bestand).toBe(6);
-      expect(schrank.key).toBe("ort:alle");
+      expect(schrank.key).toBe("handlager|ort:alle");
       // Er steht als eigene Zeile neben dem Waechter, nicht statt seiner.
       expect((schrank.props as { orte: ZaehlOrt[] }).orte.map((o) => o.id))
         .toEqual([null, "handlager", "alle"]);
@@ -1130,8 +1131,59 @@ describe("Inventurseite als RSC", () => {
       );
       expect(ganz.props).toMatchObject({ ortId: null });
       expect((ganz.props as { zeilen: InventurZeile[] }).zeilen[0]!.bestand).toBe(10);
-      expect(ganz.key).toBe("alle");
+      expect(ganz.key).toBe("handlager|alle");
       expect(schrank.key).not.toBe(ganz.key);
+    } finally {
+      testDb.schliessen();
+    }
+  });
+
+  // IDA-453 — `?lager=bundlager` zählt das Bund-Lager: eigene Wurzel, eigene Schränke, eigener key.
+  it("zählt mit ?lager=bundlager das Bund-Lager samt seinen Schränken", async () => {
+    const { inventurSeitenInhalt } = await import("./page");
+    const { buchungen, chargen, lagerorte } = await import("../../../_db/schema");
+    const testDb = migrierteTestDb("lagerbuch-inventur-seite-bund-");
+    try {
+      testDb.db.insert(lagerorte).values([
+        { id: "schrank-1", name: "Schrank 1", typ: "lager", kennung: null, aktiv: true,
+          templateId: null, parentId: "handlager", sortierung: 10 },
+        { id: "bund-regal", name: "Regal B", typ: "lager", kennung: null, aktiv: true,
+          templateId: null, parentId: "bundlager", sortierung: 10 },
+      ]).run();
+      testDb.db.insert(artikel).values({
+        id: "a-bund", name: "Bundartikel", einheit: "Stk", fach: "R1",
+        mindestbestand: 0, aktiv: true, createdAt: new Date("2026-08-07T10:00:00Z"),
+      }).run();
+      testDb.db.insert(chargen).values({
+        id: "c-bund", artikelId: "a-bund", chargenNr: "L1", verfall: "2029-01",
+        createdAt: new Date("2026-08-07T10:00:00Z"),
+      }).run();
+      for (const [ort, menge] of [["handlager", 4], ["bundlager", 2], ["bund-regal", 5]] as const) {
+        testDb.db.insert(buchungen).values({
+          id: `b-${ort}`, ts: new Date("2026-08-07T10:00:00Z"), typ: "zugang",
+          artikelId: "a-bund", chargeId: "c-bund", lagerortId: ort, menge,
+          quelleTyp: "system", quelleId: "test", referenz: null, kommentar: null,
+        }).run();
+      }
+
+      const [ganz] = elementeVomTyp(inventurSeitenInhalt(testDb.db, undefined, { lager: "bundlager" }), InventurForm);
+      expect(ganz.key).toBe("bundlager|alle");
+      expect(ganz.props).toMatchObject({
+        ortId: null,
+        lagerId: "bundlager",
+        orte: [
+          { id: null, schluessel: "alle", label: "Ganzes Bund-Lager" },
+          { id: "bundlager", schluessel: "ort:bundlager", label: "Bund-Lager ohne Schrank" },
+          { id: "bund-regal", schluessel: "ort:bund-regal", label: "Regal B" },
+        ],
+      });
+      expect((ganz.props as { zeilen: InventurZeile[] }).zeilen[0]!.bestand).toBe(7);
+
+      // Ein Handlager-Schrank ist im Bund-Lager unbekannt: Rückfall aufs ganze Bund-Lager.
+      const [fremd] = elementeVomTyp(
+        inventurSeitenInhalt(testDb.db, undefined, { lager: "bundlager", zaehlort: "ort:schrank-1" }), InventurForm,
+      );
+      expect(fremd.key).toBe("bundlager|alle");
     } finally {
       testDb.schliessen();
     }

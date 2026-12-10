@@ -13,7 +13,8 @@ import { eq } from "drizzle-orm";
 import { artikel, chargen } from "../../_db/schema";
 import type { Lagerbereich } from "../domain/orte";
 import { verfallSchwellen, verfallStatus, type Ampel } from "../domain/verfall";
-import { HANDLAGER_ID } from "../konstanten";
+import { HANDLAGER_ID, type LagerId } from "../konstanten";
+import { lagerArtikelDaten, lagerArtikelVon } from "./lager";
 import { vergleicheFefoCharge } from "./artikel";
 import {
   bestandJeArtikelImBereich, restJeChargeAnOrt, restJeChargeImBereich, type Leser,
@@ -63,7 +64,7 @@ export function naechsteCharge(zeile: Pick<InventurZeile, "chargen">): InventurC
  * Kategorie und Fach im Spaltenkopf.
  */
 export function inventurZeilen(
-  db: Leser, now: Date = new Date(), bereich?: Lagerbereich,
+  db: Leser, now: Date = new Date(), bereich?: Lagerbereich, lagerId: LagerId = HANDLAGER_ID,
 ): InventurZeile[] {
   const schwellen = verfallSchwellen();
   const arts = db.select().from(artikel).where(eq(artikel.aktiv, true)).all();
@@ -77,12 +78,15 @@ export function inventurZeilen(
    * werden, statt im Schrank ein zweites Mal zu entstehen. Gehoert die Wurzel
    * zum Bereich (ganzer Handlager, „Nicht zugeordnet"), steht sie schon in `rest`.
    */
-  const ungeordnet = orte.includes(HANDLAGER_ID)
+  const ungeordnet = orte.includes(lagerId)
     ? new Map<string, number>()
-    : restJeChargeAnOrt(db, HANDLAGER_ID);
+    : restJeChargeAnOrt(db, lagerId);
   const alleChargen = db.select().from(chargen).all();
+  // IDA-453 — Fach und Mindestmenge des gezaehlten Lagers (beim Handlager die am Artikel).
+  const lagerDaten = lagerArtikelDaten(db, lagerId);
 
   return arts.map((a) => {
+    const imLager = lagerArtikelVon(lagerDaten, a.id);
     const liste = alleChargen
       .filter((c) => c.artikelId === a.id
         && ((rest.get(c.id) ?? 0) > 0 || (ungeordnet.get(c.id) ?? 0) > 0))
@@ -94,8 +98,8 @@ export function inventurZeilen(
         ampel: verfallStatus(c.verfall, schwellen, now).ampel,
       }));
     return {
-      id: a.id, name: a.name, einheit: a.einheit, fach: a.fach,
-      kategorie: a.kategorie, mindestbestand: a.mindestbestand,
+      id: a.id, name: a.name, einheit: a.einheit, fach: imLager.fach,
+      kategorie: a.kategorie, mindestbestand: imLager.mindestbestand,
       bestand: bestand.get(a.id) ?? 0,
       ungeordnet: liste.reduce((summe, c) => summe + c.ungeordnet, 0),
       chargen: liste,
