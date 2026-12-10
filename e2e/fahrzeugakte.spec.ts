@@ -103,7 +103,8 @@ test("Hallenlink: die Hallentafel ohne Anmeldung, bis der Link widerrufen ist (I
   await page.getByLabel("Neuer Link").fill(bezeichnung);
   await klickeWennRuhig(page.getByRole("button", { name: "Link anlegen" }));
   const adresse = (await page.getByTestId("neuer-hallenlink").textContent())!;
-  expect(adresse).toMatch(new RegExp(`^${url("/hallentafel")}\\?k=[A-Za-z0-9_-]{43}$`.replace(/\./g, "\\.")));
+  expect(adresse.startsWith(`${url("/hallentafel")}?k=`)).toBe(true);
+  expect(adresse.split("?k=")[1]).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
   // Ein Bildschirm ohne Sitzung: Tafel ohne Rückweg; ohne Schlüssel und mit falschem 404.
   const halle = await browser.newPage();
