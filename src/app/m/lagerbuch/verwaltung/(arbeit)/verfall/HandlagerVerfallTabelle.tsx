@@ -56,6 +56,7 @@ import {
 import { SPACE } from "@/core/theme/tokens";
 import { aussondernSammel } from "../../../_actions/aussondern";
 import type { AmpelTon } from "../../../_lib/format";
+import type { LagerId } from "../../../_lib/konstanten";
 import type { VerfallOrt } from "../../../_lib/lesepfade/verfall";
 import { SCHRIFT } from "../../../_lib/schrift";
 import { falte } from "../../../_lib/suche";
@@ -123,7 +124,10 @@ function liegeplaetze(zeile: HandlagerVerfallZeile): string {
   return zeile.orte.map((ort) => `${ort.name}: ${ort.menge} ${zeile.einheit}`).join(", ");
 }
 
-const SPALTEN: NonNullable<TableProps<HandlagerVerfallZeile>["columns"]> = [
+/** IDA-454 — das Lager der Sicht: Einzelknopf und Sammelaktion buchen dort aus. */
+export type VerfallLager = { id: LagerId; name: string };
+
+const spalten = (lager: VerfallLager): NonNullable<TableProps<HandlagerVerfallZeile>["columns"]> => [
   /*
    * ⚠️ VIER SPALTEN, NICHT SECHS. Charge und Monat standen erst je in einer
    * eigenen Spalte; am Tablet (1024 px, Seitenleiste offen) schob das
@@ -214,12 +218,16 @@ const SPALTEN: NonNullable<TableProps<HandlagerVerfallZeile>["columns"]> = [
         orte={zeile.orte}
         draussen={zeile.draussen}
         einheit={zeile.einheit}
+        lager={lager}
       />
     ) : null),
   },
 ];
 
-export function HandlagerVerfallTabelle({ zeilen }: { zeilen: HandlagerVerfallZeile[] }) {
+export function HandlagerVerfallTabelle({
+  zeilen, lager,
+}: { zeilen: HandlagerVerfallZeile[]; lager: VerfallLager }) {
+  const SPALTEN = useMemo(() => spalten(lager), [lager]);
   const [suche, setSuche] = useState("");
   const sucheNachlauf = useEntprellt(suche);
   const [spaltenFilter, setSpaltenFilter] = useState<FilterZustand>({});
@@ -263,7 +271,7 @@ export function HandlagerVerfallTabelle({ zeilen }: { zeilen: HandlagerVerfallZe
     }));
     start(async () => {
       try {
-        const ergebnis = await aussondernSammel({ chargen: chargenAuftrag });
+        const ergebnis = await aussondernSammel({ lagerId: lager.id, chargen: chargenAuftrag });
         if (!ergebnis.ok) {
           setFehler(ergebnis.fehler);
           return;
@@ -372,7 +380,7 @@ export function HandlagerVerfallTabelle({ zeilen }: { zeilen: HandlagerVerfallZe
       >
         {/* ⚠️ „Aussonderung", NICHT „Korrektur" (DRK-344) — im Journal steht
             dieses Wort, und dort sucht man die eigene Buchung. */}
-        <p>Bucht den Handlager-Rest dieser Chargen als Aussonderung aus — je Charge eine eigene Buchung im Journal:</p>
+        <p>Bucht den {lager.name}-Rest dieser Chargen als Aussonderung aus — je Charge eine eigene Buchung im Journal:</p>
         <ul data-testid="verfall-sammelliste" style={{ margin: 0, paddingInlineStart: SPACE.lg }}>
           {ausgewaehlt.map((zeile) => (
             <li key={zeile.chargeId}>

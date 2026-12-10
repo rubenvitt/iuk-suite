@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import { artikel, buchungen, chargen, lagerorte } from "../_db/schema";
-import { HANDLAGER_ID } from "../_lib/konstanten";
+import { BUNDLAGER_ID, HANDLAGER_ID } from "../_lib/konstanten";
 import { BESTANDSFLAECHEN } from "../_lib/revalidierung";
 
 const { adminRiegel, revalidiert } = vi.hoisted(() => ({
@@ -688,5 +688,47 @@ describe("aussondernSammel", () => {
 
     expect(erg).toEqual({ ok: false, fehler: "Aussondern fehlgeschlagen." });
     erwarteKeineNebenwirkung(anzahlVorher);
+  });
+});
+
+describe("IDA-454 — aussondern im Bund-Lager", () => {
+  beforeEach(() => {
+    charge("ch-b", "2020-01");
+    buchen({ id: "b-hand", chargeId: "ch-b", lagerortId: HANDLAGER_ID, menge: 2 });
+    buchen({ id: "b-bund", chargeId: "ch-b", lagerortId: BUNDLAGER_ID, menge: 5 });
+  });
+  const oidc = () => alleBuchungen().filter((b) => b.quelleTyp === "oidc");
+
+  it("bucht mit lagerId nur den Rest im Bund-Lager, der Handlager bleibt", async () => {
+    const erg = await aussondern({ chargeId: "ch-b", lagerId: BUNDLAGER_ID, kommentar: "Ablauf" }, t.db);
+    expect(erg.ok).toBe(true);
+    expect(oidc().map((b) => [b.lagerortId, b.menge])).toEqual([[BUNDLAGER_ID, -5]]);
+  });
+
+  it("ohne lagerId bleibt es beim Handlager", async () => {
+    await aussondern({ chargeId: "ch-b", kommentar: "Ablauf" }, t.db);
+    expect(oidc().map((b) => [b.lagerortId, b.menge])).toEqual([[HANDLAGER_ID, -2]]);
+  });
+
+  it("weist einen Handlager-Ort in der Bund-Sicht ab und nennt das Lager", async () => {
+    const vorher = alleBuchungen().length;
+    const erg = await aussondern(
+      { chargeId: "ch-b", lagerId: BUNDLAGER_ID, lagerortId: HANDLAGER_ID, kommentar: "Ablauf" }, t.db,
+    );
+    expect(fehlerVon(erg)).toBe("Dieser Ort gehört nicht zum Bund-Lager.");
+    erwarteKeineNebenwirkung(vorher);
+  });
+
+  it("weist ein unbekanntes Lager ab", async () => {
+    const erg = await aussondern({ chargeId: "ch-b", lagerId: "fz-1", kommentar: "Ablauf" }, t.db);
+    expect(erg.ok).toBe(false);
+  });
+
+  it("die Sammelaktion bucht im Bund-Lager", async () => {
+    const erg = await aussondernSammel(
+      { lagerId: BUNDLAGER_ID, chargen: [{ chargeId: "ch-b", lagerortIds: [BUNDLAGER_ID] }] }, t.db,
+    );
+    expect(erg.ok).toBe(true);
+    expect(oidc().map((b) => [b.lagerortId, b.menge])).toEqual([[BUNDLAGER_ID, -5]]);
   });
 });
