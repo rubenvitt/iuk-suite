@@ -22,7 +22,7 @@ describe("ladeLeserNamen", () => {
     const { t, urls } = transport([gruppe, mitglieder]);
     const env = { POCKET_ID_API_URL: "", POCKET_ID_ISSUER: "https://id.example/", POCKET_ID_API_KEY: "k" };
     expect(await ladeLeserNamen(env, t, 0)).toEqual(["Erika"]);
-    expect(urls[0]).toMatch(/^https:\/\/id\.example\/api\/user-groups\?/);
+    expect(urls[0]).toMatch(/^https:\/\/id\.example\/api\/admin\/user-groups\?/);
   });
 
   it("schickt den Schlüssel nie über HTTP", async () => {

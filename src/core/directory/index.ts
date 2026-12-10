@@ -1,6 +1,6 @@
 /**
  * DAS PERSONENVERZEICHNIS DER SUITE — lesender Zugriff auf die Nutzerliste des
- * Identitaetsanbieters (Pocket ID, `GET /api/users`).
+ * Identitaetsanbieters (Pocket ID, `GET /api/admin/users`).
  *
  * ── WARUM `core` UND NICHT DAS MODUL `feedback` ───────────────────────────────
  *
@@ -50,7 +50,7 @@
  * (`core/auth/config.ts`), der den echten `sub` aus dem Profil zurueckholt.
  *
  * Die frueher hier empfohlene Gegenprobe („eine bestehende `known_users.user_id`
- * nehmen und pruefen, dass `GET /api/users/<id>` genau diese Person liefert")
+ * nehmen und pruefen, dass `GET /api/admin/users/<id>` genau diese Person liefert")
  * haette den Fehler gefunden — sie WAERE fehlgeschlagen. Sie steht deshalb
  * weiter, jetzt aber als Pruefung mit einem bekannten Ausgang: nach einer
  * Neuanmeldung MUSS sie treffen. Trifft sie nicht, ist die Ruecknahme des `sub`
@@ -88,7 +88,7 @@
  * ── AUTHENTIFIZIERUNG ─────────────────────────────────────────────────────────
  *
  * Header `X-API-KEY`. Der Key haengt an einem Pocket-ID-Nutzer und erbt dessen
- * Rechte; `GET /api/users` laeuft hinter `AdminRequired: true`. Der Key MUSS
+ * Rechte; `GET /api/admin/users` laeuft hinter `AdminRequired: true`. Der Key MUSS
  * also einem Admin-Konto gehoeren — feingranulare Scopes gibt es nicht. Ein Key
  * ohne Adminrechte liefert 401/403, und das landet hier als `status: "error"`,
  * nicht als Absturz. Anlegen: `<AppURL>/settings/admin/api-keys`.
@@ -294,7 +294,7 @@ export function createDirectory(config: DirectoryConfig = {}): Directory {
     const grenze = Math.max(1, Math.min(timeoutMs, budgetMs));
     const timer = setTimeout(() => controller.abort(), grenze);
     try {
-      const res = await transport(`${baseUrl}/api/users?${params}`, {
+      const res = await transport(`${baseUrl}/api/admin/users?${params}`, {
         headers: { "X-API-KEY": apiKey, Accept: "application/json" },
         signal: controller.signal,
       });
