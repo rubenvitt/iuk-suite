@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { migrierteTestDb, type TestDb } from "../../_db/testdb";
-import { artikel, buchungen, chargen, lagerorte } from "../../_db/schema";
-import { HANDLAGER_ID } from "../konstanten";
+import { artikel, buchungen, chargen, lagerArtikel, lagerorte } from "../../_db/schema";
+import { BUNDLAGER_ID, HANDLAGER_ID } from "../konstanten";
 import { zaehlBereich } from "./orte";
 import { inventurZeilen } from "./inventur";
 
@@ -129,5 +129,23 @@ describe("inventurZeilen", () => {
     expect(ganz!.chargen.map((c) => [c.id, c.rest, c.ungeordnet])).toEqual([["d", 3, 0], ["c", 30, 0]]);
     const [wurzel] = inventurZeilen(t.db, JETZT, zaehlBereich(t.db, HANDLAGER_ID)!);
     expect(wurzel!.ungeordnet).toBe(0);
+  });
+});
+
+describe("inventurZeilen — IDA-453: Bund-Lager", () => {
+  it("nimmt Fach und Mindestmenge des Bund-Lagers und übernimmt aus dessen Wurzel", () => {
+    art("a");
+    charge("a1", "a", "2030-01");
+    buche("a", "a1", 4);
+    buche("a", "a1", 6, BUNDLAGER_ID);
+    t.db.insert(lagerorte).values({ id: "bund-schrank", name: "Regal B", typ: "lager", kennung: null,
+      aktiv: true, templateId: null, parentId: BUNDLAGER_ID, sortierung: 10 }).run();
+    t.db.insert(lagerArtikel).values({ id: "la-1", lagerId: BUNDLAGER_ID, artikelId: "a", fach: "B7", mindestbestand: 9 }).run();
+
+    const [zeile] = inventurZeilen(t.db, JETZT, zaehlBereich(t.db, "bund-schrank", BUNDLAGER_ID)!, BUNDLAGER_ID);
+    expect(zeile).toMatchObject({ fach: "B7", mindestbestand: 9, bestand: 0, ungeordnet: 6 });
+
+    const [ganz] = inventurZeilen(t.db, JETZT, zaehlBereich(t.db, null, BUNDLAGER_ID)!, BUNDLAGER_ID);
+    expect(ganz).toMatchObject({ bestand: 6, ungeordnet: 0 });
   });
 });

@@ -40,6 +40,7 @@ import { SPACE } from "@/core/theme/tokens";
 import { inventurKorrektur, type InventurNutzlast } from "../../../_actions/inventur";
 import { filterIstLeer, type InventurFilter } from "../../../_lib/inventurFilter";
 import { INVENTUR_ABWEISUNGEN, INVENTUR_TEXTE } from "../../../_lib/inventurTexte";
+import { HANDLAGER_ID, type LagerId } from "../../../_lib/konstanten";
 import type { InventurZeile } from "../../../_lib/lesepfade/inventur";
 import {
   abschlussFolge,
@@ -78,6 +79,7 @@ export function Abschlussleiste({
   filter,
   kategorieLabels,
   ortId,
+  lagerId = HANDLAGER_ID,
   gesperrt,
   onAbsenden,
   onHoehe,
@@ -89,6 +91,8 @@ export function Abschlussleiste({
   /** Gefalteter Schluessel → Beschriftung, fuer den beschreibenden Umfang. */
   kategorieLabels: ReadonlyMap<string, string>;
   ortId: string | null;
+  /** IDA-453 — das gezaehlte Lager; fehlt es, der Handlager. */
+  lagerId?: LagerId;
   /** Der Ortswechsel laeuft; absenden wuerde gegen den verlassenen Ort buchen. */
   gesperrt: boolean;
   /** Meldet dem Formular, ob gerade abgesendet wird — es sperrt daraufhin. */
@@ -126,7 +130,8 @@ export function Abschlussleiste({
     InventurNutzlast,
     Awaited<ReturnType<typeof inventurKorrektur>>
   >({
-    schluessel: `lagerbuch:inventur:${ortId ?? "alle"}`,
+    // IDA-453 — der Handlager behaelt seinen Schluessel, damit liegende Entwuerfe wieder auftauchen.
+    schluessel: `lagerbuch:inventur:${ortId ?? (lagerId === HANDLAGER_ID ? "alle" : `alle:${lagerId}`)}`,
     stand: { zaehlung: stand, kommentar },
     wiederherstellen: (w) => {
       speicher.aendere(() => w.zaehlung);
@@ -217,6 +222,8 @@ export function Abschlussleiste({
       // DRK-337 — die KENNUNG, nicht der Name: den Namen fuer den Verlauf holt
       // die Action aus der Datenbank (`umfangJson`).
       ortId,
+      // IDA-453 — nur ausserhalb des Handlagers: dort bleibt die Nutzlast wie vor IDA-453.
+      ...(lagerId === HANDLAGER_ID ? {} : { lagerId }),
       // Der Umfang ist BESCHREIBEND und bleibt im append-only Verlauf stehen: er
       // traegt die LABELS, nie die gefalteten Schluessel des Filters.
       umfang: filterIstLeer(filter)

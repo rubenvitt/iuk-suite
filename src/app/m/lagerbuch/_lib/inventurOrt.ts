@@ -132,6 +132,9 @@ export const ZAEHLORT_WURZEL_LABEL_ALT = "Nicht zugeordnet";
  * `eindeutigeLabels` doppelte Beschriftungen auseinanderhaelt — zwei Stellen,
  * die dasselbe meinen und deshalb dasselbe Feld lesen.
  */
+/** IDA-453 — das Lager einer Zaehlung; fehlt es, ist es der Handlager (Verhalten vor IDA-453). */
+export type ZaehlLager = { id: string; name: string };
+
 export type ZaehlOrt = { id: string | null; label: string; schluessel: string };
 
 /**
@@ -139,7 +142,16 @@ export type ZaehlOrt = { id: string | null; label: string; schluessel: string };
  * den append-only Verlauf. Zwei Schreibweisen desselben Orts liessen den
  * Verlauf anders klingen als die Auswahl, aus der er entstanden ist.
  */
-export function zaehlOrtLabel(ortId: string | null, name: string | undefined): string {
+export function zaehlOrtLabel(
+  ortId: string | null, name: string | undefined, lager?: ZaehlLager,
+): string {
+  // IDA-453 — das Bund-Lager traegt seinen Namen; der Handlager behaelt die festen Woerter, die
+  // im Verlauf stehen und ueber `ortNamensaufloesung` wieder aufgeloest werden.
+  if (lager && lager.id !== HANDLAGER_ID) {
+    if (ortId === null) return `Ganzes ${lager.name}`;
+    if (ortId === lager.id) return `${lager.name} ohne Schrank`;
+    return name ?? ortId;
+  }
   /*
    * ⚠️ HIER STAND BIS DRK-371 EIN ZWEITER ZWEIG `ortId === ZAEHLORT_ALLE`, und
    * er war Teil derselben Ueberschneidung: ein Schrank mit der Kennung `alle`
@@ -226,7 +238,11 @@ function ortAusWert(roh: string | undefined): string | null {
 }
 
 /** Der Ortsteil des Zaehlhinweises auf der Seite — „Gezählt wird …". */
-export function zaehlOrtBeschreibung(ortId: string | null, name: string | undefined): string {
+export function zaehlOrtBeschreibung(
+  ortId: string | null, name: string | undefined, lager?: ZaehlLager,
+): string {
+  if (lager && lager.id !== HANDLAGER_ID && ortId === null) return `Gezählt wird im gesamten ${lager.name}.`;
+  if (lager && ortId === lager.id) return "Gezählt wird nur, was noch keinem Schrank zugeordnet ist.";
   // IDA-237 — je ein kurzer Satz: der Ort steht in der Auswahl daneben; hier
   // steht nur, was er fuer die Zahlen BEDEUTET.
   if (ortId === null) return "Gezählt wird im gesamten Handlager.";

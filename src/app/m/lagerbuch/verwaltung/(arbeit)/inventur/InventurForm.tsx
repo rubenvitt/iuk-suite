@@ -23,6 +23,7 @@ import {
 } from "../../../_lib/inventurFilter";
 import { ZAEHLORT_ALLE, ZAEHLORT_PARAM, type ZaehlOrt } from "../../../_lib/inventurOrt";
 import { kategorieOptionen } from "../../../_lib/kategorie";
+import { HANDLAGER_ID, type LagerId } from "../../../_lib/konstanten";
 import { naechsteCharge, type InventurZeile } from "../../../_lib/lesepfade/inventur";
 import { SCHRIFT } from "../../../_lib/schrift";
 import { Chip } from "../../../_ui/Chip";
@@ -114,11 +115,13 @@ const BREITE = {
   kategorie: 140,
 } as const;
 
-export function InventurForm({ zeilen, ortId, orte }: {
+export function InventurForm({ zeilen, ortId, orte, lagerId = HANDLAGER_ID }: {
   zeilen: InventurZeile[];
-  /** `null` = ganzer Handlager. Kommt aus der URL, nicht aus dieser Insel. */
+  /** `null` = ganzes Lager. Kommt aus der URL, nicht aus dieser Insel. */
   ortId: string | null;
   orte: ZaehlOrt[];
+  /** IDA-453 — das gezaehlte Lager; `ortId` liegt darin. */
+  lagerId?: LagerId;
 }) {
   /**
    * DRK-421 — DER ZAEHLSTAND LIEGT NEBEN REACT, NICHT IN DIESEM BAUTEIL. Die
@@ -303,7 +306,7 @@ export function InventurForm({ zeilen, ortId, orte }: {
     return () => cancelAnimationFrame(bild);
   }, [fokusZiel]);
 
-  const ortText = ortId === null ? "im Handlager" : "an diesem Zählort";
+  const ortText = ortId !== null ? "an diesem Zählort" : lagerId === HANDLAGER_ID ? "im Handlager" : "in diesem Lager";
 
   /**
    * ⚠️ `useMemo` IST HIER KEINE MIKRO-OPTIMIERUNG, SONDERN DIE HALBE LOESUNG
@@ -542,6 +545,7 @@ export function InventurForm({ zeilen, ortId, orte }: {
         filter={filter}
         kategorieLabels={kategorieLabels}
         ortId={ortId}
+        lagerId={lagerId}
         gesperrt={wechseltOrt}
         onAbsenden={setAbsendet}
         onHoehe={setLeistenHoehe}
