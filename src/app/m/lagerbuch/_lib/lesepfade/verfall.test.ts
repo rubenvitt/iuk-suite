@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../../_db/testdb";
 import { artikel, buchungen, chargen, lagerorte, lagerortVerfall, newId } from "../../_db/schema";
 import { verfallListe, verfallSeitenListe, lagerortVerfallListe, verfallFuerLagerort } from "./verfall";
-import { HANDLAGER_ID } from "../konstanten";
+import { BUNDLAGER_ID, HANDLAGER_ID } from "../konstanten";
 import { ZAEHLORT_WURZEL_LABEL } from "../inventurOrt";
 
 /**
@@ -429,5 +429,30 @@ describe("verfallSeitenListe — auch, was draussen liegt (IDA-379)", () => {
 
   it("aendert `verfallListe` nicht: die Handlager-Liste kennt die Charge weiter nicht", () => {
     expect(verfallListe(t.db, NOW).some((e) => e.chargeId === "c-nurfzg")).toBe(false);
+  });
+});
+
+describe("IDA-454 — Verfall je Lager", () => {
+  const zugang = (chargeId: string, lagerortId: string, menge: number) => ({
+    id: newId(), ts: NOW, typ: "zugang" as const, artikelId: "a1", chargeId, lagerortId, menge,
+    quelleTyp: "system" as const, quelleId: "t", referenz: null, kommentar: null,
+  });
+
+  it("führt eine Bund-Charge nur in der Sicht des Bund-Lagers, mit dessen Rest", () => {
+    t.db.insert(chargen).values(
+      { id: "c-bund", artikelId: "a1", chargenNr: "BUND", verfall: "2020-02", createdAt: NOW },
+    ).run();
+    t.db.insert(buchungen).values([zugang("c-bund", BUNDLAGER_ID, 6), zugang("c-alt", BUNDLAGER_ID, 1)]).run();
+
+    const bund = verfallSeitenListe(t.db, NOW, BUNDLAGER_ID);
+    expect(bund.map((e) => [e.chargeId, e.rest])).toEqual([["c-alt", 1], ["c-bund", 6]]);
+    // Der Handlager-Rest derselben Charge steht in der Bund-Sicht als „draussen".
+    expect(bund[0]!.draussen.map((o) => o.id)).toEqual([HANDLAGER_ID]);
+    // Keine „nur draussen"-Zeilen in der Bund-Sicht (die stehen beim Handlager).
+    expect(bund.some((e) => e.chargeId === "c-nurfzg")).toBe(false);
+
+    const hand = verfallSeitenListe(t.db, NOW);
+    expect(hand.some((e) => e.chargeId === "c-bund")).toBe(false);
+    expect(hand.find((e) => e.chargeId === "c-alt")?.rest).toBe(3);
   });
 });

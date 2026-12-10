@@ -6,6 +6,9 @@ import { getDb, type DB } from "../../../_db/client";
 import { ampelTon, fmtVerfall } from "../../../_lib/format";
 import { lagerortVerfallListe, verfallSeitenListe } from "../../../_lib/lesepfade/verfall";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
+import { LagerWahl } from "../LagerWahl";
+import { lagerAus, lagerListe } from "../../../_lib/lesepfade/lager";
+import { einWert } from "../../../_lib/suchparameter";
 import {
   HandlagerVerfallTabelle,
   type HandlagerVerfallZeile,
@@ -70,8 +73,11 @@ const GEMELDET_FORMAT = zeitFormat("de-DE", {
  * derselben Aussage hier waere die naheliegende Ergaenzung — und die beiden
  * liefen auseinander.
  */
-export function verfallSeitenInhalt(db: DB, jetzt: Date): ReactNode {
-  const chargen = verfallSeitenListe(db, jetzt);
+export function verfallSeitenInhalt(db: DB, jetzt: Date, lagerParam?: string): ReactNode {
+  // IDA-454 — je Lager wie Bestellung und Lagerorte; ohne oder mit unbekannter Angabe der Handlager.
+  const alle = lagerListe(db);
+  const lager = lagerAus(db, lagerParam) ?? alle[0]!;
+  const chargen = verfallSeitenListe(db, jetzt, lager.id);
   const gemeldet = lagerortVerfallListe(db, { nurWarnend: true }, jetzt);
   /**
    * ⚠️ DIE AMPEL WIRD HIER AUFGELOEST, NICHT IN DER INSEL. `ampelTon` liegt in
@@ -124,6 +130,8 @@ export function verfallSeitenInhalt(db: DB, jetzt: Date): ReactNode {
     <>
       <SeitenKopf
         titel="Verfall"
+        beschreibung={alle.length > 1 ? lager.name : undefined}
+        aktionen={<LagerWahl lager={alle} aktiv={lager.id} />}
       />
 
       {/* IDA-379: „Chargen", nicht mehr „Chargen im Handlager" — die Karte
@@ -132,7 +140,7 @@ export function verfallSeitenInhalt(db: DB, jetzt: Date): ReactNode {
         {chargen.length === 0 ? (
           <Ruhezustand figur="erledigt" titel="Keine auffällige Charge" groesse="klein" />
         ) : (
-          <HandlagerVerfallTabelle zeilen={chargenZeilen} />
+          <HandlagerVerfallTabelle key={lager.id} zeilen={chargenZeilen} lager={lager} />
         )}
       </Card>
 
@@ -155,8 +163,12 @@ export function verfallSeitenInhalt(db: DB, jetzt: Date): ReactNode {
   );
 }
 
-export default function VerfallSeite() {
-  return verfallSeitenInhalt(getDb(), new Date());
+export default async function VerfallSeite({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return verfallSeitenInhalt(getDb(), new Date(), einWert((await searchParams).lager));
 }
 
 export const metadata = { title: "Verfall" };

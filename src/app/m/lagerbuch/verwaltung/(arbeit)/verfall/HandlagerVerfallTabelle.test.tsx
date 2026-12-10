@@ -30,6 +30,8 @@ import {
   type HandlagerVerfallZeile,
 } from "./HandlagerVerfallTabelle";
 
+const HANDLAGER_SICHT = { id: "handlager", name: "Handlager" } as const;
+
 /**
  * IDA-238 — DIE CHARGEN IM HANDLAGER ALS TABELLE MIT SAMMELAKTION.
  *
@@ -169,7 +171,7 @@ async function rueckfrageOeffnen(): Promise<void> {
 
 describe("HandlagerVerfallTabelle", () => {
   it("zeigt die Ampel einmal, als Chip mit Text, und die Liegeplaetze in der Zeile", async () => {
-    await mount(<HandlagerVerfallTabelle zeilen={ZEILEN} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={ZEILEN} />);
     const zeile = query(`${BREIT} tr[data-row-key='c-alt']`);
 
     // Keine Plakette mehr neben dem Chip — dieselbe Farbe stand dort zweimal.
@@ -183,7 +185,7 @@ describe("HandlagerVerfallTabelle", () => {
   });
 
   it("laesst nur abgelaufene Chargen auswaehlen — in Tabelle UND Karte", async () => {
-    await mount(<HandlagerVerfallTabelle zeilen={ZEILEN} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={ZEILEN} />);
 
     expect(kreuz("c-alt").disabled).toBe(false);
     expect(kreuz("c-warn").disabled).toBe(true);
@@ -198,7 +200,7 @@ describe("HandlagerVerfallTabelle", () => {
    * Handlager-Rest, egal an wie vielen Orten.
    */
   it("setzt den Einzelknopf an JEDE abgelaufene Charge mit Handlager-Rest", async () => {
-    await mount(<HandlagerVerfallTabelle zeilen={[...ZEILEN, NUR_DRAUSSEN]} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={[...ZEILEN, NUR_DRAUSSEN]} />);
     expect(queryAll(`${BREIT} button[aria-label$='aussondern']`)
       .map((knopf) => knopf.getAttribute("aria-label")))
       .toEqual(["L42 · Kompressen aussondern", "M7 · Mullbinde aussondern"]);
@@ -211,7 +213,7 @@ describe("HandlagerVerfallTabelle", () => {
    * Kaestchen: `aussondern` bucht nur den Handlager-Rest und wiese sie ab.
    */
   it("fuehrt eine Charge, die nur draussen liegt, mit Orten und ohne Aussondern", async () => {
-    await mount(<HandlagerVerfallTabelle zeilen={[NUR_DRAUSSEN]} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={[NUR_DRAUSSEN]} />);
     const zeile = query(`${BREIT} tr[data-row-key='c-draussen']`);
 
     expect(zeile.querySelector("[data-rolle='aussen-orte']")?.textContent)
@@ -230,7 +232,7 @@ describe("HandlagerVerfallTabelle", () => {
   });
 
   it("nennt neben den Liegeplaetzen, wo die Charge ausserdem liegt", async () => {
-    await mount(<HandlagerVerfallTabelle zeilen={[AUCH_DRAUSSEN]} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={[AUCH_DRAUSSEN]} />);
     const zeile = query(`${BREIT} tr[data-row-key='c-auch-draussen']`);
     expect(zeile.textContent).toContain("Nicht zugeordnet: 2 Stk.");
     expect(zeile.querySelector("[data-rolle='aussen-orte']")?.textContent)
@@ -240,7 +242,7 @@ describe("HandlagerVerfallTabelle", () => {
   });
 
   it("nennt in der Sammel-Rueckfrage auch, was draussen liegen bleibt", async () => {
-    await mount(<HandlagerVerfallTabelle zeilen={[AUCH_DRAUSSEN, NUR_DRAUSSEN]} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={[AUCH_DRAUSSEN, NUR_DRAUSSEN]} />);
     await clickElement(kreuz("c-auch-draussen"));
     await rueckfrageOeffnen();
 
@@ -255,7 +257,7 @@ describe("HandlagerVerfallTabelle", () => {
   });
 
   it("nennt in EINER Rueckfrage alle gewaehlten Chargen samt Orten", async () => {
-    await mount(<HandlagerVerfallTabelle zeilen={ZEILEN} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={ZEILEN} />);
     await clickElement(kreuz("c-alt"));
     await clickElement(kreuz("c-auch-alt"));
 
@@ -274,7 +276,7 @@ describe("HandlagerVerfallTabelle", () => {
   });
 
   it("schickt EINE Anfrage mit den gezeigten Orten und ohne Menge", async () => {
-    await mount(<HandlagerVerfallTabelle zeilen={ZEILEN} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={ZEILEN} />);
     await clickElement(kreuz("c-alt"));
     await clickElement(kreuz("c-auch-alt"));
     await rueckfrageOeffnen();
@@ -284,6 +286,7 @@ describe("HandlagerVerfallTabelle", () => {
 
     expect(mocks.aussondernSammel).toHaveBeenCalledTimes(1);
     expect(mocks.aussondernSammel).toHaveBeenCalledWith({
+      lagerId: HANDLAGER_ID,
       chargen: [
         { chargeId: "c-alt", lagerortIds: [HANDLAGER_ID, "schrank-gf"] },
         { chargeId: "c-auch-alt", lagerortIds: [HANDLAGER_ID] },
@@ -308,7 +311,7 @@ describe("HandlagerVerfallTabelle", () => {
         uebersprungen: [{ chargeId: "c-alt", grund: "bereits ausgesondert" }],
       },
     });
-    await mount(<HandlagerVerfallTabelle zeilen={ZEILEN} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={ZEILEN} />);
     await clickElement(kreuz("c-alt"));
     await clickElement(kreuz("c-auch-alt"));
     await rueckfrageOeffnen();
@@ -322,7 +325,7 @@ describe("HandlagerVerfallTabelle", () => {
 
   it("zeigt einen fachlichen Fehler als Warnung und laesst die Auswahl stehen", async () => {
     mocks.aussondernSammel.mockResolvedValueOnce({ ok: false, fehler: "Aussondern fehlgeschlagen." });
-    await mount(<HandlagerVerfallTabelle zeilen={ZEILEN} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={ZEILEN} />);
     await clickElement(kreuz("c-alt"));
     await rueckfrageOeffnen();
     await clickPortal(".ant-modal .ant-btn-primary");
@@ -334,7 +337,7 @@ describe("HandlagerVerfallTabelle", () => {
 
   it("zeigt bei einem Laufzeitfehler einen festen Satz ohne Interna", async () => {
     mocks.aussondernSammel.mockRejectedValueOnce(new Error("SQLITE intern"));
-    await mount(<HandlagerVerfallTabelle zeilen={ZEILEN} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={ZEILEN} />);
     await clickElement(kreuz("c-alt"));
     await rueckfrageOeffnen();
     await clickPortal(".ant-modal .ant-btn-primary");
@@ -351,7 +354,7 @@ describe("HandlagerVerfallTabelle", () => {
     expect(sucheTrifft(ALT, "gf-schrank")).toBe(true);
     expect(sucheTrifft(AUCH_ALT, "gf-schrank")).toBe(false);
 
-    await mount(<HandlagerVerfallTabelle zeilen={ZEILEN} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={ZEILEN} />);
     await fill("input[type='search']", "GF");
     await act(async () => {
       await new Promise((fertig) => setTimeout(fertig, 250));
@@ -363,7 +366,7 @@ describe("HandlagerVerfallTabelle", () => {
   });
 
   it("behaelt die Reihenfolge nach Dringlichkeit, die der Server liefert", async () => {
-    await mount(<HandlagerVerfallTabelle zeilen={[WARNEND, ALT]} />);
+    await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={[WARNEND, ALT]} />);
     expect(queryAll(`${BREIT} tr[data-row-key]`).map((tr) => tr.getAttribute("data-row-key")))
       .toEqual(["c-warn", "c-alt"]);
   });
