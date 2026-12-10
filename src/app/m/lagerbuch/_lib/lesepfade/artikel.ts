@@ -21,7 +21,10 @@ import {
   bestandJeArtikelImBereich, restJeChargeAnOrt, restJeChargeImBereich, verteilungJeCharge,
   type Leser,
 } from "./bestand";
-import { handlagerOrte } from "./orte";
+import type { Lagerbereich } from "../domain/orte";
+import { HANDLAGER_ID, HANDLAGER_NAME, type LagerId } from "../konstanten";
+import { lagerAus, lagerArtikelDaten, lagerArtikelVon } from "./lager";
+import { handlagerOrte, lagerOrte } from "./orte";
 
 export type ChargeZeile = { id: string; chargenNr: string; verfall: string; rest: number };
 
@@ -66,9 +69,11 @@ export type ArtikelZeile = {
  * einem Ort braucht, nimmt `restJeChargeAnOrt`; fuer eine ganze Seite je
  * Lagerort steht `chargenJeArtikelAmLagerort` darunter.
  */
-export function chargenMitRest(db: Leser, artikelId: string): ChargeZeile[] {
+export function chargenMitRest(
+  db: Leser, artikelId: string, bereich: Lagerbereich = handlagerOrte(db),
+): ChargeZeile[] {
   const chs = db.select().from(chargen).where(eq(chargen.artikelId, artikelId)).all();
-  const rest = restJeChargeImBereich(db, handlagerOrte(db));
+  const rest = restJeChargeImBereich(db, bereich);
   // Vor der Projektion sortieren: `createdAt` entscheidet, bleibt aber intern.
   return chs
     .sort(vergleicheFefoCharge)
@@ -111,14 +116,16 @@ export function chargenJeArtikelAmLagerort(
 }
 
 export function artikelListe(
-  db: Leser, opts: { inklInaktiv?: boolean } = {}, now: Date = new Date(),
+  db: Leser, opts: { inklInaktiv?: boolean; lagerId?: LagerId } = {}, now: Date = new Date(),
 ): ArtikelZeile[] {
   const schwellen = verfallSchwellen();
   const arts = opts.inklInaktiv
     ? db.select().from(artikel).all()
     : db.select().from(artikel).where(eq(artikel.aktiv, true)).all();
   // DREI Abfragen statt 3·N: Artikel, Bestand je Artikel, Rest je Charge.
-  const bereich = handlagerOrte(db);
+  const bereich = lagerOrte(db, opts.lagerId ?? HANDLAGER_ID);
+  // IDA-456 — Fach und Mindestmenge des gewählten Lagers (Handlager: die Werte am Artikel).
+  const lagerDaten = opts.lagerId ? lagerArtikelDaten(db, opts.lagerId) : null;
   const bestand = bestandJeArtikelImBereich(db, bereich);
   const rest = restJeChargeImBereich(db, bereich);
 
@@ -147,16 +154,17 @@ export function artikelListe(
 
   return arts.map((a) => {
     const b = bestand.get(a.id) ?? 0;
+    const lager = lagerDaten ? lagerArtikelVon(lagerDaten, a.id) : a;
     // `sort` mutiert — die Gruppe gehoert dieser Funktion allein, also
     // unbedenklich, und sie wird je Artikel genau einmal sortiert.
     const naechste = chargenJeArtikel.get(a.id)?.sort(vergleicheFefoCharge)[0] ?? null;
     const s = naechste ? verfallStatus(naechste.verfall, schwellen, now) : null;
     return {
-      id: a.id, name: a.name, einheit: a.einheit, fach: a.fach,
-      mindestbestand: a.mindestbestand, aktiv: a.aktiv, kategorie: a.kategorie,
-      // HANDLAGER, nicht die Summe ueber alle Lagerorte (§5.2.1).
+      id: a.id, name: a.name, einheit: a.einheit, fach: lager.fach,
+      mindestbestand: lager.mindestbestand, aktiv: a.aktiv, kategorie: a.kategorie,
+      // EIN LAGER (Standard Handlager), nicht die Summe ueber alle Lagerorte (§5.2.1).
       bestand: b,
-      unterMindest: braucht(b, a.mindestbestand),
+      unterMindest: braucht(b, lager.mindestbestand),
       chargeKritisch: s !== null && s.ampel !== "gruen",
       naechsteCharge: naechste ? { chargenNr: naechste.chargenNr, verfall: naechste.verfall } : null,
     };
@@ -167,7 +175,9 @@ export function artikelListe(
 // Zeit fuer die Ampel braucht) und unbenutzt: der Bestand und der Verlauf haengen
 // nicht von der Uhrzeit ab, nur die Chargen-Ampel — und die liegt bei
 // `artikelDetailHelfer`.
-export function artikelDetail(db: Leser, id: string, _now: Date = new Date()) {
+export function artikelDetail(
+  db: Leser, id: string, _now: Date = new Date(), lagerId: LagerId = HANDLAGER_ID,
+) {
   const a = db.select().from(artikel).where(eq(artikel.id, id)).get();
   if (!a) return null;
   const bu = db
@@ -186,8 +196,8 @@ export function artikelDetail(db: Leser, id: string, _now: Date = new Date()) {
     .all();
   return {
     artikel: a,
-    bestand: bestandJeArtikelImBereich(db, handlagerOrte(db)).get(id) ?? 0,
-    chargen: chargenMitRest(db, id),
+    bestand: bestandJeArtikelImBereich(db, lagerOrte(db, lagerId)).get(id) ?? 0,
+    chargen: chargenMitRest(db, id, lagerOrte(db, lagerId)),
     // LAGERORT-UEBERGREIFEND — siehe Kopfkommentar.
     buchungen: bu.slice(0, ARTIKEL_VERLAUF_GRENZE).map((b) => ({
       id: b.id, ts: b.ts, typ: b.typ, menge: b.menge, kommentar: b.kommentar,
@@ -225,9 +235,14 @@ export function artikelDetail(db: Leser, id: string, _now: Date = new Date()) {
  *
  * Die FEFO-Sortierung bleibt unveraendert: `d.chargen` kommt bereits sortiert
  * aus `artikelDetail` (`chargenMitRest`), der Ort aendert daran nichts.
+ *
+ * IDA-456 — `lagerId` ist das Lager, aus dem am Regal entnommen wird (`entnahmeLager`);
+ * `bestand`, `rest`, `fach` und `lager` (Name) beziehen sich auf dieses Lager.
  */
-export function artikelDetailHelfer(db: Leser, id: string, now: Date = new Date()) {
-  const d = artikelDetail(db, id, now);
+export function artikelDetailHelfer(
+  db: Leser, id: string, now: Date = new Date(), lagerId: LagerId = HANDLAGER_ID,
+) {
+  const d = artikelDetail(db, id, now, lagerId);
   if (!d) return null;
   const schwellen = verfallSchwellen();
   const verteilung = verteilungJeCharge(db, id);
@@ -253,7 +268,8 @@ export function artikelDetailHelfer(db: Leser, id: string, now: Date = new Date(
     .filter((c) => c.restGesamt > 0);
   return {
     id: d.artikel.id, name: d.artikel.name, einheit: d.artikel.einheit,
-    fach: d.artikel.fach, bestand: d.bestand, chargen: cs,
+    fach: lagerId === HANDLAGER_ID ? d.artikel.fach : lagerArtikelVon(lagerArtikelDaten(db, lagerId), id).fach,
+    lager: lagerAus(db, lagerId)?.name ?? HANDLAGER_NAME, bestand: d.bestand, chargen: cs,
   };
 }
 

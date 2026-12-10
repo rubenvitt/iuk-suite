@@ -286,7 +286,8 @@ describe("helfer/page.tsx", () => {
     // `laeuftAb` genau von dort kommen. Der zweite Aufruf ist billig: dasselbe
     // gecachte Handle, derselbe Primaerschluessel-Lookup.
     await mount(await HelferSeite());
-    expect(cookieGet).toHaveBeenCalledTimes(1);
+    // IDA-456: Sitzung und Entnahme-Ziel (für das Quell-Lager) — zwei Cookies.
+    expect(cookieGet.mock.calls.map(([n]) => n)).toEqual(["helfer_session", "helfer_ziel"]);
     expect(kopfRufe).toBe(1);
     expect(query("[data-rolle='rahmen']").getAttribute("data-etikett")).toBe(ETIKETT);
   });
@@ -315,8 +316,8 @@ describe("helfer/page.tsx", () => {
      * `artikelListe` OHNE `inklInaktiv` liefert nur aktive (Teil 3, T51). Zwei
      * Zusagen, und beide verhaltensgeprueft statt als Schreibweise (Befund 44):
      *
-     *  1. der Aufruf hat GENAU EIN Argument — ein `{ inklInaktiv: true }` hebt
-     *     die Laenge auf 2. `toHaveLength` und nicht `toEqual([db])`: Vitest
+     *  1. der zweite Parameter traegt NUR das Lager (IDA-456) — ein `inklInaktiv` faellt
+     *     am `toStrictEqual` auf. `toHaveLength` und nicht `toEqual([db, …])`: Vitest
      *     behandelt bei `toEqual` ein `undefined`-Element wie ein fehlendes
      *     (N-4), ein `artikelListe(db, undefined)` schluepfte durch.
      *  2. was der Lesepfad liefert, geht UNGEFILTERT weiter. Ein zweiter Filter
@@ -328,7 +329,9 @@ describe("helfer/page.tsx", () => {
     ]);
     await mount(await HelferSeite());
     expect(liste).toHaveBeenCalledTimes(1);
-    expect(liste.mock.calls[0]).toHaveLength(1);
+    // IDA-456: das Lager als zweites Argument, aber KEIN `inklInaktiv`.
+    expect(liste.mock.calls[0]).toHaveLength(2);
+    expect(liste.mock.calls[0][1]).toStrictEqual({ lagerId: "handlager" });
     expect(liste.mock.calls[0][0]).toBe(t.db);
     expect(query("[data-rolle='suche']").getAttribute("data-anzahl")).toBe("2");
   });

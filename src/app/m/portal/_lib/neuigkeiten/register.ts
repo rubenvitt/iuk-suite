@@ -189,6 +189,7 @@ import lagerbuchUeberbestandErinnern from "@/app/m/portal/_lib/neuigkeiten/notiz
 import lagerbuchBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-bund-lager";
 import lagerbuchCheckKopfKuerzer from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-check-kopf-kuerzer";
 import lagerbuchBundLagerOrtsetiketten from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-bund-lager-ortsetiketten";
+import lagerbuchEntnahmeAusBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-entnahme-aus-bund-lager";
 import lagerbuchInventurBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-inventur-bund-lager";
 import lagerbuchVerfallJeLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-verfall-je-lager";
 import lagerbuchGeraeteFristen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-geraete-fristen";
@@ -397,6 +398,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchBundLager,
   lagerbuchCheckKopfKuerzer,
   lagerbuchBundLagerOrtsetiketten,
+  lagerbuchEntnahmeAusBundLager,
   lagerbuchInventurBundLager,
   lagerbuchVerfallJeLager,
   lagerbuchGeraeteFristen,

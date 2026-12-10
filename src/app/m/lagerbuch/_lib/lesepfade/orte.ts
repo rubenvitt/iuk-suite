@@ -103,6 +103,7 @@ export function handlagerSchraenke(db: Leser, nurAktive = false): OrtStammZeile[
 
 /**
  * IDA-295 — DER AKTIVE SCHRANK IM HANDLAGER mit dieser Id, oder `null`.
+ * IDA-456 — oder im Bund-Lager: der Schrank entscheidet, aus welchem Lager entnommen wird.
  *
  * Die eine Antwort auf „gehoert dieser Ortskontext zu einem Schrank?" fuer die
  * Artikelliste, den Artikelschirm und die Entnahme-Action. Die Id kommt dort
@@ -116,7 +117,7 @@ export function handlagerSchraenke(db: Leser, nurAktive = false): OrtStammZeile[
  */
 export function aktiverSchrank(db: Leser, id: string | null | undefined): OrtStammZeile | null {
   if (!id) return null;
-  return handlagerSchraenke(db, true).find((o) => o.id === id) ?? null;
+  return LAGER_IDS.flatMap((l) => lagerSchraenke(db, l, true)).find((o) => o.id === id) ?? null;
 }
 
 /**

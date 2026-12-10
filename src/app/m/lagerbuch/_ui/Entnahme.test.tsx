@@ -191,6 +191,7 @@ const DETAIL: EntnahmeDetail = {
   name: "Kompresse 10×10",
   einheit: "Stk",
   fach: "A-01",
+  lager: "Handlager",
   bestand: 42,
   chargen: [
     {
