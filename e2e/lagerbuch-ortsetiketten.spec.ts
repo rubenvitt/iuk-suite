@@ -118,6 +118,15 @@ function misstNamen(faelle: { name: string; klasse: string }[]) {
   });
 }
 
+/**
+ * Öffnet den Bogen für einen Test, der sein DOM umbaut, und wartet die Hydration ab (IDA-472). Ein Eingriff davor
+ * lässt React gegen ein fremdes DOM hydrieren: der Hydration-Mismatch in der Konsole, und der Baum wird neu gerendert.
+ */
+async function oeffneZumUmbauen(page: Page): Promise<void> {
+  await page.goto(lagerbuchUrl("/verwaltung/ortsetiketten"));
+  await page.waitForLoadState("networkidle");
+}
+
 test.describe("Ortsetiketten (Bogen)", () => {
   test.beforeEach(async ({ page }) => {
     await devLogin(page, {
@@ -696,7 +705,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
    * die Zusage gilt dem Papier.
    */
   test("zeigt realistische Namen VOLLSTAENDIG, in jeder Laenge", async ({ page }) => {
-    await page.goto(lagerbuchUrl("/verwaltung/ortsetiketten"));
+    await oeffneZumUmbauen(page);
     await page.emulateMedia({ media: "print" });
 
     const befunde = await page.evaluate(misstNamen, [
@@ -723,7 +732,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
    * Blattes.
    */
   test("kuerzt einen unsinnig langen Namen sichtbar, statt ihn abzuschneiden", async ({ page }) => {
-    await page.goto(lagerbuchUrl("/verwaltung/ortsetiketten"));
+    await oeffneZumUmbauen(page);
     await page.emulateMedia({ media: "print" });
 
     /*
@@ -767,7 +776,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
    * Stufentabelle hängt.
    */
   test("laesst den Namensplatz weder von der Adresse noch von der Kennung abhaengen", async ({ page }) => {
-    await page.goto(lagerbuchUrl("/verwaltung/ortsetiketten"));
+    await oeffneZumUmbauen(page);
     await page.emulateMedia({ media: "print" });
 
     const befunde = await page.evaluate((faelle) => {
@@ -850,7 +859,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
    * dass an dieser Stelle Platz IST.
    */
   test("gibt dem Unterscheider im Fuss Platz, der nicht gekuerzt wird", async ({ page }) => {
-    await page.goto(lagerbuchUrl("/verwaltung/ortsetiketten"));
+    await oeffneZumUmbauen(page);
     await page.emulateMedia({ media: "print" });
 
     const befund = await page.evaluate((id) => {
@@ -929,7 +938,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
    * heraus — dieser Test wuerde dann rot, und zwar an jeder Seite.
    */
   test("druckt A4 mit acht Karten je Blatt", async ({ page }) => {
-    await page.goto(lagerbuchUrl("/verwaltung/ortsetiketten"));
+    await oeffneZumUmbauen(page);
     const karten = await page.locator(".lb-ortkarte").count();
     expect(karten, "ohne Karten bewiese die Seitenzahl nichts").toBeGreaterThan(1);
 
@@ -991,7 +1000,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
    * jemand acht halbleere Blaetter aus dem Drucker holt.
    */
   test("legt die Karten in zwei Spalten zu vier Zeilen", async ({ page }) => {
-    await page.goto(lagerbuchUrl("/verwaltung/ortsetiketten"));
+    await oeffneZumUmbauen(page);
     await page.emulateMedia({ media: "print" });
 
     const raster = await page.evaluate((jeBlatt) => {
@@ -1030,7 +1039,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
    * Seitenzahl richtet sich nach den GEDRUCKTEN Karten, nicht nach allen.
    */
   test("laesst eine abgewaehlte Karte keine Luecke im Raster", async ({ page }) => {
-    await page.goto(lagerbuchUrl("/verwaltung/ortsetiketten"));
+    await oeffneZumUmbauen(page);
     const karten = await page.locator(".lb-ortkarte").count();
     expect(karten).toBeGreaterThan(1);
 
