@@ -83,7 +83,7 @@ function gruppeAus(roh: unknown): GruppenOption | null {
 }
 
 /**
- * Die Gruppen aus Pocket ID (`GET /api/user-groups`), mit demselben Key und
+ * Die Gruppen aus Pocket ID (`GET /api/admin/user-groups`), mit demselben Key und
  * derselben Basis wie das Personenverzeichnis (`getDirectory` in
  * `core/directory`). Wirft nie: ein Ausfall kostet nur die Vorschläge, eintippen
  * geht weiter. Ohne Zwischenspeicher — gelesen wird nur beim Öffnen der
@@ -110,7 +110,7 @@ export async function pocketIdGruppen(
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
       try {
-        const res = await transport(`${basis}/api/user-groups?${params}`, {
+        const res = await transport(`${basis}/api/admin/user-groups?${params}`, {
           headers: { "X-API-KEY": apiKey, Accept: "application/json" },
           signal: controller.signal,
         });

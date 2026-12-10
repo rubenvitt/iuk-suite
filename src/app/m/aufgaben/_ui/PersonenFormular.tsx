@@ -52,7 +52,7 @@ import type { DirectoryPerson, DirectoryStatus } from "@/core/directory";
  * ── ZWEITE QUELLE SEIT DEM VERZEICHNIS-AUTOFILL (2026-08-15, Entwurf §6) ──────────────────────
  *
  * DER ABSATZ DARUEBER BLEIBT GUELTIG, ER IST NUR NICHT MEHR DER EINZIGE WEG. Ist ein
- * Personenverzeichnis hinterlegt (`core/directory`, Pocket ID `GET /api/users`), sucht die
+ * Personenverzeichnis hinterlegt (`core/directory`, Pocket ID `GET /api/admin/users`), sucht die
  * Koordination die Person nach NAMEN und uebernimmt `sub`, `name` und die daraus abgeleiteten
  * `initialen` aus dem Treffer. `rolle`, `sollMinutenTag` und der Zeitraum bleiben ihre Eingabe —
  * das Verzeichnis weiss davon nichts.

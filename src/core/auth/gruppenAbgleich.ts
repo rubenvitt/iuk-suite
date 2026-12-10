@@ -8,7 +8,7 @@
  * Ab- und Anmeldung.
  *
  * Dieser Abgleich fragt die Gruppen der Person über die Admin-API
- * (`GET /api/users/{sub}/groups`, derselbe Weg wie Portal → Verwaltung → Rechte)
+ * (`GET /api/admin/users/{sub}/groups`, derselbe Weg wie Portal → Verwaltung → Rechte)
  * und legt sie über `token.groups`. Er rotiert KEIN Refresh-Token und darf
  * deshalb auf jedem Pfad laufen, auch aus einer Server Component, deren
  * `Set-Cookie` verworfen wird (Kopfkommentar `config.ts`): dort wirkt das
@@ -97,7 +97,7 @@ async function abfragen(
   zeitgrenzeMs: number,
 ): Promise<string[] | null> {
   try {
-    const antwort = await transport(`${basis}/api/users/${encodeURIComponent(sub)}/groups`, {
+    const antwort = await transport(`${basis}/api/admin/users/${encodeURIComponent(sub)}/groups`, {
       method: "GET",
       headers: { "X-API-KEY": apiKey, Accept: "application/json" },
       signal: AbortSignal.timeout(zeitgrenzeMs),

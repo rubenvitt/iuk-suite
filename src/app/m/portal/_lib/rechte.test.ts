@@ -23,17 +23,17 @@ function fakePocketId(start: { gruppen: { id: string; name: string; ldapId?: str
     const method = init.method ?? "GET";
     aufrufe.push({ method, url, body: init.body ? JSON.parse(init.body) : undefined });
     const pfad = new URL(url).pathname;
-    let m = pfad.match(/^\/api\/user-groups\/([^/]+)$/);
+    let m = pfad.match(/^\/api\/admin\/user-groups\/([^/]+)$/);
     if (m) {
       const gruppe = start.gruppen.find((x) => x.id === decodeURIComponent(m![1]));
       return gruppe ? antwort(200, gruppe) : antwort(404, {});
     }
-    m = pfad.match(/^\/api\/users\/([^/]+)\/groups$/);
+    m = pfad.match(/^\/api\/admin\/users\/([^/]+)\/groups$/);
     if (m) {
       const ids = mitglieder[decodeURIComponent(m[1])];
       return ids ? antwort(200, ids.map((id) => start.gruppen.find((x) => x.id === id))) : antwort(404, {});
     }
-    m = pfad.match(/^\/api\/users\/([^/]+)\/user-groups$/);
+    m = pfad.match(/^\/api\/admin\/users\/([^/]+)\/user-groups$/);
     if (m && method === "PUT") {
       mitglieder[decodeURIComponent(m[1])] = (JSON.parse(init.body!) as { userGroupIds: string[] }).userGroupIds;
       return antwort(200, {});
@@ -100,7 +100,7 @@ describe("ladeRechte", () => {
     const transport: PocketIdTransport = async (url) => {
       const u = new URL(url);
       const seite = Number(u.searchParams.get("pagination[page]"));
-      if (u.pathname === "/api/user-groups") {
+      if (u.pathname === "/api/admin/user-groups") {
         return { ok: true, status: 200, json: async () => ({ data: [{ id: "g1", name: "admin", friendlyName: "Suite: Betrieb" }], pagination: { totalPages: 1 } }) };
       }
       const data =

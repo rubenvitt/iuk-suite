@@ -11,7 +11,7 @@ export type LeserTransport = (
  * DIE NAMEN AUF DEM EINWURF (Entscheidung 2026-11-01): „Es lesen nur: …" nennt die Mitglieder der
  * Lesegruppe mit Vornamen, so wie Pocket ID sie führt — keine zweite Liste, die man pflegen und vergessen kann.
  *
- * `GET /api/user-groups?search=<name>` findet die Gruppe, `GET /api/user-groups/<id>` liefert sie samt
+ * `GET /api/admin/user-groups?search=<name>` findet die Gruppe, `GET /api/admin/user-groups/<id>` liefert sie samt
  * `users`. Fünf Minuten zwischengespeichert; ein Fehler wird nie gespeichert, dann gilt der letzte gute
  * Stand nur innerhalb der TTL und der nächste Abruf frühestens nach 30 Sekunden. Sonst ist die Liste
  * leer, und die Seiten lassen die Zeile weg, statt Namen zu erfinden oder zu verschweigen. Wirft nie.
@@ -67,13 +67,13 @@ export async function ladeLeserNamen(
   if (!basis.startsWith("https://") || apiKey === "") return [];
   const gruppe = leserGruppe(env);
   try {
-    const suche = (await holeJson(transport, `${basis}/api/user-groups?${new URLSearchParams({ search: gruppe, "pagination[limit]": "100" })}`, apiKey)) as { data?: unknown };
+    const suche = (await holeJson(transport, `${basis}/api/admin/user-groups?${new URLSearchParams({ search: gruppe, "pagination[limit]": "100" })}`, apiKey)) as { data?: unknown };
     const treffer = (Array.isArray(suche.data) ? suche.data : []).find(
       (g) => typeof g === "object" && g !== null && text((g as Record<string, unknown>).name) === gruppe,
     ) as Record<string, unknown> | undefined;
     let namen: string[] = [];
     if (treffer && text(treffer.id)) {
-      const voll = (await holeJson(transport, `${basis}/api/user-groups/${encodeURIComponent(text(treffer.id))}`, apiKey)) as { users?: unknown };
+      const voll = (await holeJson(transport, `${basis}/api/admin/user-groups/${encodeURIComponent(text(treffer.id))}`, apiKey)) as { users?: unknown };
       namen = (Array.isArray(voll.users) ? voll.users : [])
         .map(nameVon)
         .filter((n): n is string => n !== null)

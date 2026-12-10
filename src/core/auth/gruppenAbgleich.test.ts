@@ -33,7 +33,7 @@ describe("aktuelleGruppen", () => {
   it("liest die Gruppennamen der Person über die Admin-API", async () => {
     const t = aufbau([{ ok: true, status: 200, koerper: gruppen("abstimmen-nutzer", "admin") }]);
     expect(await aktuelleGruppen("u-1", t.optionen())).toEqual(["abstimmen-nutzer", "admin"]);
-    expect(t.aufrufe[0].url).toBe("https://id.example.test/api/users/u-1/groups");
+    expect(t.aufrufe[0].url).toBe("https://id.example.test/api/admin/users/u-1/groups");
     expect(t.aufrufe[0].headers["X-API-KEY"]).toBe("schluessel");
   });
 

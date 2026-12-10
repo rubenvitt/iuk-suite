@@ -9,7 +9,7 @@ import { adminGroupsFor, suiteAdminGroup } from "@/core/groups";
  * Gruppe in welchem Modul was bedeutet, Pocket ID sagt, wer drin ist. Was Pocket ID kennt und die Registry
  * nicht (Tailscale, uav-signatures …), steht als „Weitere Gruppen" daneben — vergeben lässt es sich trotzdem.
  *
- * Geschrieben wird über `PUT /api/users/{id}/user-groups` (`userGroupIds`, die GANZE Menge der Person).
+ * Geschrieben wird über `PUT /api/admin/users/{id}/user-groups` (`userGroupIds`, die GANZE Menge der Person).
  * Deshalb liest `setzeMitgliedschaft` die Gruppen der Person unmittelbar vorher frisch und ändert genau eine:
  * zwei Verwaltende, die gleichzeitig an derselben Person schalten, überschreiben sich so nur im Abstand
  * eines Abrufs, nicht im Abstand eines Seitenaufbaus.
@@ -200,8 +200,8 @@ export async function ladeRechte(
   if (!zugang) return { status: "unconfigured", gruppen: [], personen: [] };
   try {
     const [gruppenRoh, personenRoh] = await Promise.all([
-      seitenweise(transport, zugang.basis, "/api/user-groups", zugang.apiKey),
-      seitenweise(transport, zugang.basis, "/api/users", zugang.apiKey),
+      seitenweise(transport, zugang.basis, "/api/admin/user-groups", zugang.apiKey),
+      seitenweise(transport, zugang.basis, "/api/admin/users", zugang.apiKey),
     ]);
     const gruppen = gruppenRoh.map(gruppeAus).filter((g) => g !== null);
     const personen = personenRoh
@@ -237,7 +237,7 @@ export async function setzeMitgliedschaft(
   const personId = encodeURIComponent(eingabe.personId);
 
   const gruppe = gruppeAus(
-    await abruf(transport, `${basis}/api/user-groups/${encodeURIComponent(eingabe.gruppeId)}`, apiKey),
+    await abruf(transport, `${basis}/api/admin/user-groups/${encodeURIComponent(eingabe.gruppeId)}`, apiKey),
   );
   if (!gruppe) throw new RechteFehler("Diese Gruppe gibt es in Pocket ID nicht.");
   if (gruppe.ldap) throw new RechteFehler("Diese Gruppe kommt aus LDAP und lässt sich hier nicht ändern.");
@@ -245,14 +245,14 @@ export async function setzeMitgliedschaft(
     throw new RechteFehler("Deine eigene Betriebsgruppe kannst du hier nicht abgeben.");
   }
 
-  const roh = await abruf(transport, `${basis}/api/users/${personId}/groups`, apiKey);
+  const roh = await abruf(transport, `${basis}/api/admin/users/${personId}/groups`, apiKey);
   if (!Array.isArray(roh)) throw new RechteFehler("Pocket ID hat keine Gruppenliste geliefert.");
   const vorher = roh.map(gruppeAus).filter((g) => g !== null).map((g) => g.id);
   const drin = vorher.includes(gruppe.id);
   if (drin === eingabe.mitglied) return { geaendert: false, gruppe };
 
   const nachher = eingabe.mitglied ? [...vorher, gruppe.id] : vorher.filter((id) => id !== gruppe.id);
-  await abruf(transport, `${basis}/api/users/${personId}/user-groups`, apiKey, {
+  await abruf(transport, `${basis}/api/admin/users/${personId}/user-groups`, apiKey, {
     method: "PUT",
     body: { userGroupIds: nachher },
   });

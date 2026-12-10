@@ -106,7 +106,7 @@ describe("pocketIdGruppen", () => {
       ],
     });
     expect(t.urls).toHaveLength(2);
-    expect(t.urls[0]).toMatch(/^https:\/\/id\.example\.test\/api\/user-groups\?/);
+    expect(t.urls[0]).toMatch(/^https:\/\/id\.example\.test\/api\/admin\/user-groups\?/);
   });
 
   it("ein HTTP-Fehler wirft nicht, sondern meldet `error`", async () => {
