@@ -324,6 +324,19 @@ describe("Abruf ohne Login (helfer/api/stammdaten)", () => {
   });
 });
 
+describe("Hallentafel ohne Login (fahrzeuge/hallentafel, IDA-409)", () => {
+  const host = "fahrzeuge.localtest.me:3100";
+  it("auf dem Fahrzeuge-Host geht /hallentafel ohne Sitzung zur Seite, die den Schlüssel prüft", () => {
+    expect(decideRoute({ host, pathname: "/hallentafel", groups: null, search: "?k=x" })).toEqual({ action: "rewrite", target: "/m/fahrzeuge/hallentafel", moduleKey: "fahrzeuge" });
+  });
+  it.each(["/", "/halle", "/tafel", "/hallentafel/x", "/m/fahrzeuge/tafel"])("%s bleibt hinter dem Login", (pathname) => {
+    expect(decideRoute({ host, pathname, groups: null }).action).toBe("login");
+  });
+  it("auf einem anderen Host ist /hallentafel kein Durchlass", () => {
+    expect(decideRoute({ host: "portal.localtest.me:3100", pathname: "/m/fahrzeuge/hallentafel", groups: null }).action).toBe("login");
+  });
+});
+
 describe("Abruf ohne Login (veranstaltungen/api/abruf, LLH-2097)", () => {
   const host = "veranstaltungen.localtest.me:3100";
   it("auf dem Veranstaltungen-Host wird /api/abruf ohne Sitzung zur Route umgeschrieben", () => {

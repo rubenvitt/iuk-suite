@@ -15,15 +15,16 @@ function Zelle({ x, art }: { x: AkteMitStand; art: PruefArt }) {
 /**
  * Die Hallentafel (IDA-299): dieselben Stände wie die Fahrzeugtafel, groß und ohne Suite-Rahmen, für
  * einen Bildschirm in der Fahrzeughalle. Schlimmste zuerst. Kein `"use client"` und kein antd — eine
- * schlichte Tabelle; nur Uhr und Takt (`HallenUhr`) laufen im Browser.
+ * schlichte Tabelle; nur Uhr und Takt (`HallenUhr`) laufen im Browser. Den Weg zurück zur Fahrzeugtafel gibt es nur
+ * angemeldet (`zurueck`), nicht auf dem Bildschirm mit Hallenlink (IDA-409).
  */
-export function Hallentafel({ liste }: { liste: AkteMitStand[] }) {
+export function Hallentafel({ liste, zurueck = false }: { liste: AkteMitStand[]; zurueck?: boolean }) {
   const zeilen = schlimmsteZuerst(liste);
   return (
     <main className={s.halle}>
       <div className={s.halleKopf}>
         <h1 className={s.halleTitel}>Fahrzeuge · Termine</h1>
-        <HallenUhr className={s.uhr} />
+        <HallenUhr className={s.uhr} hinweisKlasse={s.halleVeraltet} />
       </div>
       {zeilen.length === 0 ? <p className={s.halleLeer}>Noch keine Fahrzeuge.</p> : (
         <div className={s.halleRahmen}>
@@ -62,7 +63,7 @@ export function Hallentafel({ liste }: { liste: AkteMitStand[] }) {
         </div>
       )}
       <p className={s.halleFuss}>
-        Ansicht für einen Bildschirm in der Fahrzeughalle · <Link href="/tafel">zurück zur Fahrzeugtafel</Link>
+        Ansicht für einen Bildschirm in der Fahrzeughalle{zurueck ? <> · <Link href="/tafel">zurück zur Fahrzeugtafel</Link></> : null}
       </p>
     </main>
   );

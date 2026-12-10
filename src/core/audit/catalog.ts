@@ -684,6 +684,18 @@ export const AUDIT_TABLES = {
       "primaryKey": [
         "id"
       ]
+    },
+    "hallenlink": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ],
+      "unauditedColumns": {
+        "columns": [
+          "zuletzt_gesehen_am"
+        ],
+        "reason": "Technische Kontaktzeit: die Hallentafel lädt sich etwa minütlich neu, das ist keine fachliche Änderung am Link."
+      }
     }
   },
   "schichtplan": {

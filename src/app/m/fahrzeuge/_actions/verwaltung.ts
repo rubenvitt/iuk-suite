@@ -7,6 +7,7 @@ import { getDb } from "../_db/client";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { listeFahrzeuge, NichtGefunden, SchonVergeben, setzeAktiv, speichereFahrzeug, type FahrzeugDTO } from "../_lib/daten";
 import { fahrzeugEingabe } from "../_lib/eingabe";
+import { legeHallenlinkAn, widerrufeHallenlink } from "../_lib/hallenlink";
 import { entscheidungenSchema, wendeErstimportAn, zugeordneteSchluessel, type Erstimportergebnis } from "../_lib/erstimport/anwenden";
 import { planeErstimport } from "../_lib/erstimport/plan";
 import { leseKandidaten } from "../_lib/erstimport/quellen";
@@ -64,5 +65,29 @@ export async function erstimportAction(eingabe: unknown): Promise<ActionErgebnis
     if (fehler.length > 0) return { ok: false, fehler: `Nicht lesbar: ${fehler.join(", ")}. Bitte später noch einmal versuchen.` };
     const db = getDb();
     return alsErgebnis(() => wendeErstimportAn(db, planeErstimport(kandidaten, listeFahrzeuge(db), zugeordneteSchluessel(db)), e.data, anzeigeName(viewer)));
+  });
+}
+
+const hallenlinkBezeichnung = z.string().trim().min(1, "Bitte eine Bezeichnung angeben, etwa „Bildschirm Halle“.").max(60, "Höchstens 60 Zeichen.");
+
+/** Legt einen Hallenlink an (IDA-409). Den Schlüssel gibt es nur in dieser Antwort; den Link baut der Browser. */
+export async function hallenlinkAnlegenAction(bezeichnung: unknown): Promise<ActionErgebnis<{ schluessel: string }>> {
+  const viewer = await requireFahrzeugeVerwaltenAktion();
+  const b = hallenlinkBezeichnung.safeParse(bezeichnung);
+  if (!b.success) return { ok: false, fehler: b.error.issues[0].message, feldFehler: { bezeichnung: b.error.issues[0].message } };
+  return withAuditContext({ actor: auditActor(viewer) }, async () => {
+    const { schluessel } = legeHallenlinkAn(getDb(), b.data, anzeigeName(viewer));
+    neuLaden();
+    return { ok: true, wert: { schluessel } };
+  });
+}
+
+export async function hallenlinkWiderrufenAction(id: unknown): Promise<ActionErgebnis> {
+  const viewer = await requireFahrzeugeVerwaltenAktion();
+  if (!idSchema.safeParse(id).success) return { ok: false, fehler: "Unbekannter Link." };
+  return withAuditContext({ actor: auditActor(viewer) }, async () => {
+    if (!widerrufeHallenlink(getDb(), id as string)) return { ok: false, fehler: "Diesen Link gibt es nicht mehr." };
+    neuLaden();
+    return { ok: true };
   });
 }
