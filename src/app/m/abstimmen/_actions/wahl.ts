@@ -337,7 +337,7 @@ export async function wahlLoeschen(id: string): Promise<ActionErgebnis<null>> {
     if (!w) return fehler(NICHT_GEFUNDEN);
     schreibeStatusFest(db, w);
     if (!istLoeschbar(w.status) || !loescheWahl(db, w.id)) return fehler(NICHT_LOESCHBAR);
-    revalidatePath(PFAD, "layout");
+    // Kein `revalidatePath`: es renderte die gelöschte Seite als 404 in die Antwort (IDA-471); der Client wechselt zur Liste.
     return { ok: true, daten: null };
   });
 }

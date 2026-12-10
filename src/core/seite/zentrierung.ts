@@ -3,9 +3,9 @@ import { dirname, join, relative, resolve } from "node:path";
 
 /**
  * DER SCAN HINTER `zentrierung.test.ts`: findet Seiten, die sich mittig stellen (Höchstbreite plus
- * automatischer Rand). Er liest eine Seite (`page.tsx`), die Bausteine, die sie DIREKT relativ
- * importiert (die Seitenhülle aus `_ui/` oder daneben), und die CSS-Klassen, die diese Dateien lesen. Tiefer nicht: ein mittiger QR-Kasten in einer
- * Karte ist keine Seitenausrichtung.
+ * automatischer Rand). Er liest eine Seite (`page.tsx`), alle Bausteine, die sie relativ importiert, auch
+ * über weitere Ebenen (IDA-471: die Mitte der Stimmabgabe saß zwei Ebenen tief), und die CSS-Klassen, die
+ * diese Dateien lesen. Ein Kasten mit fester Breite (`width`, QR) zählt nicht, nur eine Höchstbreite.
  */
 
 export type Fund = { datei: string; seite: string; auszug: string };
@@ -102,9 +102,11 @@ export function zentrierteSeiten(repo: string, wurzel: string): Fund[] {
   for (const seite of seitenUnter(wurzel)) {
     const rel = relative(repo, seite);
     const dateien = new Set<string>([seite]);
-    for (const spez of relativeImporte(seite)) {
-      const ziel = aufloesen(seite, spez);
-      if (ziel && QUELLEN.test(ziel)) dateien.add(ziel);
+    for (const datei of dateien) {
+      for (const spez of relativeImporte(datei)) {
+        const ziel = aufloesen(datei, spez);
+        if (ziel && QUELLEN.test(ziel)) dateien.add(ziel);
+      }
     }
     for (const datei of dateien) {
       const text = ohneKommentare(readFileSync(datei, "utf8"));

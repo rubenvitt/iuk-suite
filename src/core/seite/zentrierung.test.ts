@@ -6,13 +6,15 @@ import { cssFunde, inlineFunde, zentrierteSeiten } from "./zentrierung";
 /*
  * UNTER `FullShell` STEHT KEINE SEITE MITTIG (Betreiberentscheidung 2026-11-04, Seitentypen in
  * `docs/design/README.md`). Der Scan liest jede `page.tsx` unter `src/app/m`, die Bausteine, die sie
- * direkt relativ importiert (Seitenhüllen in `_ui/` und daneben), und die CSS-Klassen, die diese Dateien tatsächlich lesen.
+ * relativ importiert, über alle Ebenen (IDA-471), und die CSS-Klassen, die diese Dateien tatsächlich lesen.
  *
  * DIE AUSNAHMEN liegen außerhalb von `FullShell` und sind dort mittig gewollt: Telefon-, Kiosk- und
  * öffentliche Flächen ohne Menü daneben, und Druckflächen auf einem Blatt. Jede mit Grund; ein
  * Eintrag, der nichts mehr findet, ist veraltet und macht den Test ebenfalls rot.
  */
 const AUSNAHMEN: { praefix: string; grund: string }[] = [
+  { praefix: "src/app/m/abstimmen/w/", grund: "öffentliche Stimmabgabe am Telefon, ohne Shell" },
+  { praefix: "src/app/m/einsatzbuch/(verwaltung)/reader/page.tsx", grund: "Druckvorschau im Vollbild-Overlay: das Blatt steht mittig, nicht die Seite" },
   { praefix: "src/app/m/feedback/f/", grund: "öffentlicher Abendzettel, ohne Shell" },
   { praefix: "src/app/m/feedback/k/", grund: "öffentlicher Kioskzugang zum Abendzettel, ohne Shell" },
   { praefix: "src/app/m/feedback/q/", grund: "Live-Quiz am Telefon (öffentlich, per QR), ohne Shell" },

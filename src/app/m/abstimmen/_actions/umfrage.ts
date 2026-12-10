@@ -191,7 +191,7 @@ export async function umfrageLoeschen(id: string): Promise<ActionErgebnis<null>>
     const u = verwaltbar(db, akteur, id);
     if (!u) return fehler(NICHT_GEFUNDEN);
     db.delete(umfragen).where(eq(umfragen.id, u.id)).run();
-    revalidatePath(PFAD, "layout");
+    // Kein `revalidatePath`: es renderte die gelöschte Seite als 404 in die Antwort (IDA-471); der Client wechselt zur Liste.
     return { ok: true, daten: null };
   });
 }
