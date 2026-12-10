@@ -95,3 +95,35 @@ test("ohne Admin-Gruppe nur lesend, unbekannte Akte 404", async ({ page, browser
   expect(antwort?.status()).toBe(404);
   await leser.close();
 });
+
+test("Hallenlink: die Hallentafel ohne Anmeldung, bis der Link widerrufen ist (IDA-409)", async ({ page, browser }) => {
+  const bezeichnung = `Halle ${Date.now() % 100_000}`;
+  await devLogin(page, { host: HOST, groups: "fahrzeuge-admin", callbackPath: "/tafel" });
+  await oeffne(page, "/tafel");
+  await page.getByLabel("Neuer Link").fill(bezeichnung);
+  await klickeWennRuhig(page.getByRole("button", { name: "Link anlegen" }));
+  const adresse = (await page.getByTestId("neuer-hallenlink").textContent())!;
+  expect(adresse.startsWith(`${url("/hallentafel")}?k=`)).toBe(true);
+  expect(adresse.split("?k=")[1]).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+  // Ein Bildschirm ohne Sitzung: Tafel ohne Rückweg; ohne Schlüssel und mit falschem 404.
+  const halle = await browser.newPage();
+  const antwort = await halle.goto(adresse);
+  expect(antwort?.status()).toBe(200);
+  await expect(halle.getByRole("heading", { name: "Fahrzeuge · Termine" })).toBeVisible();
+  await expect(halle.getByRole("link", { name: "zurück zur Fahrzeugtafel" })).toHaveCount(0);
+  expect((await halle.goto(url("/hallentafel")))?.status()).toBe(404);
+  expect((await halle.goto(`${url("/hallentafel")}?k=${"A".repeat(43)}`))?.status()).toBe(404);
+  // Die übrigen Seiten bleiben hinter der Anmeldung.
+  await halle.goto(url("/tafel"));
+  await expect(halle).toHaveURL(/\/login\?/);
+
+  await oeffne(page, "/tafel");
+  const eintrag = page.getByRole("list", { name: "Hallenlinks" }).getByRole("listitem").filter({ hasText: bezeichnung });
+  await expect(eintrag).toContainText("zuletzt abgerufen");
+  await klickeWennRuhig(eintrag.getByRole("button", { name: `Link widerrufen: ${bezeichnung}` }));
+  await page.getByRole("button", { name: "Widerrufen", exact: true }).click();
+  await expect(eintrag).toHaveCount(0);
+  expect((await halle.goto(adresse))?.status()).toBe(404);
+  await halle.close();
+});

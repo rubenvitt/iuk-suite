@@ -432,6 +432,8 @@ export const VERTRAULICHE_ANSICHTEN: readonly { modul: string; muster: RegExp }[
   { modul: "feedback", muster: /^\/m\/feedback\/(q|beamer)\/[^/]/ },
   // abstimmen: Stimmzettel (`/w` selbst, der Code steht im Fragment), Umfrage, Beamer, Ergebnis (Geheimnis im Pfad).
   { modul: "abstimmen", muster: /^\/m\/abstimmen\/(w|u|beamer|ergebnis)(\/|$)/ },
+  // fahrzeuge (IDA-409): Hallentafel ohne Anmeldung, der Schlüssel steht in der Abfrage (`?k=`).
+  { modul: "fahrzeuge", muster: /^\/m\/fahrzeuge\/hallentafel\/?$/ },
 ];
 
 /**

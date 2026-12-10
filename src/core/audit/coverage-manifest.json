@@ -205,6 +205,8 @@
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#aktivSetzenAction": { "kind": "context", "via": "aktivSetzenAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#erstimportAction": { "kind": "context", "via": "erstimportAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#fahrzeugSpeichernAction": { "kind": "context", "via": "fahrzeugSpeichernAction" },
+  "src/app/m/fahrzeuge/_actions/verwaltung.ts#hallenlinkAnlegenAction": { "kind": "context", "via": "hallenlinkAnlegenAction" },
+  "src/app/m/fahrzeuge/_actions/verwaltung.ts#hallenlinkWiderrufenAction": { "kind": "context", "via": "hallenlinkWiderrufenAction" },
   "src/app/m/schichtplan/_actions/planung.ts#austragenAction": { "kind": "context", "via": "aendere" },
   "src/app/m/schichtplan/_actions/planung.ts#einheitEntfernenAction": { "kind": "context", "via": "aendere" },
   "src/app/m/schichtplan/_actions/planung.ts#einheitSpeichernAction": { "kind": "context", "via": "aendere" },

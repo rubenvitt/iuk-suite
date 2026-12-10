@@ -5,9 +5,11 @@ import { ladeAkten } from "../../_lib/akte/daten";
 import { heute } from "../../_lib/akte/heute";
 import { auswerten } from "../../_lib/akte/regeln";
 import type { AkteMitStand } from "../../_lib/akte/typen";
+import { listeHallenlinks } from "../../_lib/hallenlink";
 import { requireFahrzeugeHost } from "../../_lib/host";
-import { requireFahrzeugeZugang } from "../../_lib/zugang";
+import { darfFahrzeugeVerwalten, requireFahrzeugeZugang } from "../../_lib/zugang";
 import { Fahrzeugtafel } from "../../_ui/akte/Fahrzeugtafel";
+import { HallenLinks } from "../../_ui/akte/HallenLinks";
 
 export const dynamic = "force-dynamic";
 
@@ -15,16 +17,17 @@ export const dynamic = "force-dynamic";
  * Die Fahrzeugtafel (IDA-299): alle Fahrzeuge im Dienst mit ihren Ständen. Gerechnet wird hier auf dem
  * Server, mit dem heutigen Tag der Suite-Zone; die Insel bekommt fertige, serialisierbare Akten (Falle 9).
  * Lesen darf, wer Zugang zum Modul hat. Die Riegel stehen hier noch einmal: eine Route Group ist keine
- * Sicherheitsgrenze.
+ * Sicherheitsgrenze. Darunter, nur für Modul-Admins, die Links für die Hallentafel ohne Anmeldung (IDA-409).
  */
 export default async function FahrzeugtafelSeite() {
   requireFahrzeugeHost(await headers());
-  await requireFahrzeugeZugang();
+  const viewer = await requireFahrzeugeZugang();
   const tag = heute();
   const liste: AkteMitStand[] = ladeAkten(getDb()).map((akte) => ({ akte, stand: auswerten(akte, tag) }));
   return (
     <Seite typ="liste">
       <Fahrzeugtafel liste={liste} />
+      {darfFahrzeugeVerwalten(viewer.groups) ? <HallenLinks liste={listeHallenlinks(getDb())} /> : null}
     </Seite>
   );
 }

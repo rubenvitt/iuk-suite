@@ -60,6 +60,8 @@ export function resolveHost(headers: Headers): string {
 export const ABRUF_OHNE_LOGIN = [
   { modul: "helfer", pfad: "/api/stammdaten" },
   { modul: "veranstaltungen", pfad: "/api/abruf" },
+  // Die Hallentafel auf einem Bildschirm ohne Anmeldung (IDA-409); die Seite prüft Host und Schlüssel (`?k=`).
+  { modul: "fahrzeuge", pfad: "/hallentafel" },
 ] as const;
 
 export function decideRoute(input: {
