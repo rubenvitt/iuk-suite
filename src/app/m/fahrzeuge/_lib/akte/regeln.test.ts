@@ -104,9 +104,12 @@ describe("Stand einer Prüfung nach Termin", () => {
   const am = (faellig: string) => pruefStand(pruefung({ vonHand: faellig }), null, HEUTE);
 
   it.each<[string, Stufe, string]>([
-    ["2026-11-05", "ueberfaellig", "seit 7 Tagen fällig"],
-    ["2026-11-11", "ueberfaellig", "seit 1 Tag fällig"],
-    ["2025-11-12", "ueberfaellig", "seit 365 Tagen fällig"],
+    ["2026-11-05", "ueberfaellig", "seit 7 Tagen"],
+    ["2026-11-11", "ueberfaellig", "seit 1 Tag"],
+    ["2026-08-14", "ueberfaellig", "seit 90 Tagen"],
+    // Wie „bis 02/2027“ auf der anderen Seite: ab 91 Tagen der Monat, sonst sprengt die Zahl die Tafel (IDA-474).
+    ["2026-08-13", "ueberfaellig", "seit 08/2026"],
+    ["2025-11-12", "ueberfaellig", "seit 11/2025"],
     ["2026-11-12", "bald", "heute fällig"],
     ["2026-11-13", "bald", "in 1 Tag"],
     ["2026-11-24", "bald", "in 12 Tagen"],
@@ -122,7 +125,7 @@ describe("Stand einer Prüfung nach Termin", () => {
   it("über den Jahreswechsel: am 31.12. fällig, am 1.1. einen Tag drüber", () => {
     const p = pruefung({ zuletzt: "2025-12-31", monate: 12 });
     expect(pruefStand(p, null, "2026-12-31")).toMatchObject({ stufe: "bald", text: "heute fällig" });
-    expect(pruefStand(p, null, "2027-01-01")).toMatchObject({ stufe: "ueberfaellig", text: "seit 1 Tag fällig" });
+    expect(pruefStand(p, null, "2027-01-01")).toMatchObject({ stufe: "ueberfaellig", text: "seit 1 Tag" });
     expect(pruefStand(p, null, "2026-12-01")).toMatchObject({ stufe: "bald", text: "in 30 Tagen" });
     expect(pruefStand(p, null, "2026-11-30")).toMatchObject({ stufe: "ok", text: "in 31 Tagen" });
   });
@@ -150,7 +153,7 @@ describe("Stand einer Prüfung nach Kilometern", () => {
   });
 
   it("0 km Rest ist überfällig, darüber steht, wie weit", () => {
-    expect(bei(100_000)).toMatchObject({ stufe: "ueberfaellig", text: "Kilometergrenze erreicht", kmRest: 0, faelligAm: "2027-09-01" });
+    expect(bei(100_000)).toMatchObject({ stufe: "ueberfaellig", text: "km-Grenze erreicht", kmRest: 0, faelligAm: "2027-09-01" });
     expect(bei(101_200)).toMatchObject({ stufe: "ueberfaellig", text: "1.200 km drüber", kmRest: -1200 });
   });
 
@@ -165,14 +168,14 @@ describe("Stand einer Prüfung nach Kilometern", () => {
 
   it("was zuerst kommt, zählt: ist der Termin vorbei, steht der Termin im Text", () => {
     const alt = { ...service, zuletzt: "2025-11-05" };
-    expect(pruefStand(alt, 101_200, HEUTE)).toMatchObject({ stufe: "ueberfaellig", text: "seit 7 Tagen fällig", kmRest: -1200 });
-    expect(pruefStand(alt, 80_000, HEUTE)).toMatchObject({ stufe: "ueberfaellig", text: "seit 7 Tagen fällig" });
+    expect(pruefStand(alt, 101_200, HEUTE)).toMatchObject({ stufe: "ueberfaellig", text: "seit 7 Tagen", kmRest: -1200 });
+    expect(pruefStand(alt, 80_000, HEUTE)).toMatchObject({ stufe: "ueberfaellig", text: "seit 7 Tagen" });
   });
 
   it("Termin bald und Kilometer bald: der Termin steht im Text", () => {
     const baldBeides = { ...service, zuletzt: "2025-11-24" };
     expect(pruefStand(baldBeides, 99_200, HEUTE)).toMatchObject({ stufe: "bald", text: "in 12 Tagen" });
-    expect(pruefStand(baldBeides, 100_000, HEUTE)).toMatchObject({ stufe: "ueberfaellig", text: "Kilometergrenze erreicht" });
+    expect(pruefStand(baldBeides, 100_000, HEUTE)).toMatchObject({ stufe: "ueberfaellig", text: "km-Grenze erreicht" });
   });
 
   it("ein Handtermin ändert die Kilometergrenze nicht", () => {
