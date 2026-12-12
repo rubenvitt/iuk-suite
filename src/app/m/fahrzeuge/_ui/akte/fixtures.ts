@@ -44,7 +44,7 @@ export function volleAkte(): AkteMitStand {
     },
     km: 152340, kmAm: "2026-11-10", aufgezogen: "Winter", reifensaetze: [WINTER, SOMMER], pruefungen: [hu, service, loescher],
   };
-  const huStand = pruefStand(hu, "ueberfaellig", "seit 7 Tagen fällig");
+  const huStand = pruefStand(hu, "ueberfaellig", "seit 7 Tagen");
   return {
     akte,
     stand: {

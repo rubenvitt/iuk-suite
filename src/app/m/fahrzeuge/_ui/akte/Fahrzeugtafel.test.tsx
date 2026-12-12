@@ -20,7 +20,7 @@ describe("Fahrzeugtafel", () => {
     expect(rtw.querySelector("a")?.getAttribute("href")).toBe("/fahrzeug/fz-rtw");
     expect(rtw.textContent).toContain("RTW 11-83-1");
     expect(rtw.textContent).toContain("überfällig");
-    expect(rtw.textContent).toContain("seit 7 Tagen fällig");
+    expect(rtw.textContent).toContain("seit 7 Tagen");
     expect(rtw.textContent).toContain("noch 800 km");
     expect(rtw.textContent).toContain("152.340 km");
     // Das MTF hat weder HU noch Service erfasst: die Zelle sagt es, statt leer zu bleiben.

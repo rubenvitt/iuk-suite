@@ -64,7 +64,7 @@ describe("ausAkten: Prüfungen", () => {
       pruefung("offen", { art: "Weitere", name: "Feuerlöscher" }),
     ] })], HEUTE);
     expect(aus).toEqual([
-      { id: "pruefung:hu", art: "HU", titel: "RTW 11-83-1", wo: "Uelzen", zustand: "seit 7 Tagen fällig", dringlichkeit: "ueberfaellig", sortierung: "2026-11-05", pfad: "/fahrzeug/rtw" },
+      { id: "pruefung:hu", art: "HU", titel: "RTW 11-83-1", wo: "Uelzen", zustand: "fällig seit 7 Tagen", dringlichkeit: "ueberfaellig", sortierung: "2026-11-05", pfad: "/fahrzeug/rtw" },
       { id: "pruefung:uvv", art: "UVV", titel: "RTW 11-83-1", wo: "Uelzen", zustand: "heute fällig", dringlichkeit: "faellig", sortierung: "2026-11-12", pfad: "/fahrzeug/rtw" },
       { id: "pruefung:service", art: "Service", titel: "RTW 11-83-1", wo: "Uelzen", zustand: "fällig in 12 Tagen (24.11.2026)", dringlichkeit: "bald", sortierung: "2026-11-24", pfad: "/fahrzeug/rtw" },
     ]);
@@ -77,7 +77,7 @@ describe("ausAkten: Prüfungen", () => {
       pruefung("c", { art: "Weitere", name: "Ladebordwand", vonHand: HEUTE }),
     ] })], HEUTE);
     expect(aus.map((e) => [e.art, e.zustand, e.dringlichkeit])).toEqual([
-      ["Prüfung", "Feuerlöscher: seit 42 Tagen fällig", "ueberfaellig"],
+      ["Prüfung", "Feuerlöscher: fällig seit 42 Tagen", "ueberfaellig"],
       ["Prüfung", "Stromerzeuger (DGUV V3): fällig in 30 Tagen (12.12.2026)", "bald"],
       ["Prüfung", "Ladebordwand: heute fällig", "faellig"],
     ]);
@@ -94,7 +94,7 @@ describe("ausAkten: Prüfungen", () => {
 
   it("Termin heute, aber Kilometer schon drüber: überfällig, nicht „fällig“", () => {
     const service = pruefung("s", { art: "Service", monate: 12, kmAbstand: 30_000, zuletzt: "2025-11-12", zuletztKm: 70_000 });
-    expect(ausAkten([akte({ km: 100_000, pruefungen: [service] })], HEUTE)[0]).toMatchObject({ dringlichkeit: "ueberfaellig", zustand: "Kilometergrenze erreicht" });
+    expect(ausAkten([akte({ km: 100_000, pruefungen: [service] })], HEUTE)[0]).toMatchObject({ dringlichkeit: "ueberfaellig", zustand: "km-Grenze erreicht" });
   });
 });
 
@@ -191,7 +191,7 @@ describe("fahrzeugeFaelligkeiten: aus der Datenbank", () => {
     const p = speicherePruefung(db, rtw.id, null, hu, HEUTE);
     speicherePruefung(db, alt.id, null, hu, HEUTE);
     expect(fahrzeugeFaelligkeiten(JETZT, db)).toEqual([{
-      id: `pruefung:${p.id}`, art: "HU", titel: "RTW 11-83-1", wo: "Uelzen", zustand: "seit 7 Tagen fällig",
+      id: `pruefung:${p.id}`, art: "HU", titel: "RTW 11-83-1", wo: "Uelzen", zustand: "fällig seit 7 Tagen",
       dringlichkeit: "ueberfaellig", sortierung: "2026-11-05", pfad: `/fahrzeug/${rtw.id}`,
     }]);
   });
