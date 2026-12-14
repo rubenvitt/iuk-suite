@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import {
@@ -23,6 +23,7 @@ vi.mock("../_db/client", () => ({
 
 import {
   fachLoeschen, fachplanAnlegen, fachplanLoeschen, fachplanUmbenennen, fachplanZuweisen, fachSpeichern,
+  faecherOrdnen,
 } from "./fachplaene";
 
 const JETZT = new Date("2026-12-06T10:00:00Z");
@@ -55,11 +56,11 @@ async function plan(name = "RTW") {
 }
 
 describe("Bauform und Riegel", () => {
-  it("exportiert genau die sechs bewachten Actions", async () => {
+  it("exportiert genau die sieben bewachten Actions", async () => {
     const mod = await import("./fachplaene");
     expect(Object.keys(mod).sort()).toEqual([
       "fachLoeschen", "fachSpeichern", "fachplanAnlegen", "fachplanLoeschen", "fachplanUmbenennen",
-      "fachplanZuweisen",
+      "fachplanZuweisen", "faecherOrdnen",
     ]);
   });
 
@@ -205,5 +206,41 @@ describe("Zuweisung", () => {
     const planId = await plan();
     expect(await fachplanZuweisen({ einheitId: "handlager", fachplanId: planId }, t.db))
       .toEqual({ ok: false, fehler: "Einheit nicht gefunden." });
+  });
+});
+
+describe("Freie Fachfolge (IDA-476)", () => {
+  const folge = (planId: string) => t.db.select().from(faecher).where(eq(faecher.fachplanId, planId))
+    .orderBy(asc(faecher.schritt)).all().map((f) => f.name);
+
+  it("stellt ein neues Fach ans Ende des Laufwegs, egal auf welcher Seite", async () => {
+    const id = await plan();
+    wertVon(await fachSpeichern({ fachplanId: id, name: "Tragbar", seite: "tragbar", reihenfolge: 1 }, t.db));
+    wertVon(await fachSpeichern({ fachplanId: id, name: "Links", seite: "links", reihenfolge: 1 }, t.db));
+    expect(folge(id)).toEqual(["Tragbar", "Links"]);
+  });
+
+  it("ordnet den ganzen Plan und lässt Seite und Reihenfolge stehen", async () => {
+    const id = await plan();
+    const einheitId = einheit("rtw-1", { fachplanId: id });
+    const a = wertVon<{ id: string }>(await fachSpeichern({ fachplanId: id, name: "A", seite: "links", reihenfolge: 1 }, t.db)).id;
+    const b = wertVon<{ id: string }>(await fachSpeichern({ fachplanId: id, name: "B", seite: "heck", reihenfolge: 1 }, t.db)).id;
+    const c = wertVon<{ id: string }>(await fachSpeichern({ fachplanId: id, name: "C", seite: "rechts", reihenfolge: 3 }, t.db)).id;
+    revalidiert.length = 0;
+
+    expect(await faecherOrdnen({ fachplanId: id, ids: [c, a, b] }, t.db)).toEqual({ ok: true });
+
+    expect(folge(id)).toEqual(["C", "A", "B"]);
+    expect(t.db.select().from(faecher).where(eq(faecher.id, c)).get()).toMatchObject({ seite: "rechts", reihenfolge: 3, schritt: 1 });
+    expect(revalidiert).toContain(`/m/lagerbuch/verwaltung/fahrzeuge/${einheitId}`);
+  });
+
+  it("lehnt eine unvollständige Liste ab", async () => {
+    const id = await plan();
+    const a = wertVon<{ id: string }>(await fachSpeichern({ fachplanId: id, name: "A", seite: "links", reihenfolge: 1 }, t.db)).id;
+    wertVon(await fachSpeichern({ fachplanId: id, name: "B", seite: "links", reihenfolge: 2 }, t.db));
+    expect(await faecherOrdnen({ fachplanId: id, ids: [a] }, t.db))
+      .toEqual({ ok: false, fehler: "Die Liste hat sich inzwischen geändert. Lade die Seite neu." });
+    expect(folge(id)).toEqual(["A", "B"]);
   });
 });

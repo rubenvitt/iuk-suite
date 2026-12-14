@@ -40,6 +40,7 @@ import {
   templateAusFahrzeug,
   templatePositionEntfernen,
   templatePositionSetzen,
+  templatePositionenOrdnen,
 } from "./templates";
 
 const JETZT = new Date("2026-08-07T10:00:00Z");
@@ -142,6 +143,7 @@ describe("Bauform und Riegel", () => {
       "templateAusFahrzeug",
       "templatePositionEntfernen",
       "templatePositionSetzen",
+      "templatePositionenOrdnen",
     ]);
     expect(Object.keys(mod)).not.toContain("loeseFahrzeugVonTemplate");
   });
@@ -662,5 +664,58 @@ describe("Fahrzeug und Vorlage", () => {
       { id: "sp-a", templatePositionId: null },
       { id: "sp-b", templatePositionId: null },
     ]);
+  });
+});
+
+describe("Reihenfolge im Fach (IDA-476)", () => {
+  async function vorlageMitFach() {
+    const templateId = wertVon<{ id: string }>(await createTemplate({ name: "RTW" }, t.db)).id;
+    const ids: string[] = [];
+    for (const name of ["Mull", "Pflaster", "Schere"]) {
+      ids.push(wertVon<{ id: string }>(await templatePositionSetzen({
+        templateId, fachLabel: "Fach 1", artikelId: artikelAnlegen(name), soll: 1,
+      }, t.db)).id);
+    }
+    await templatePositionSetzen({ templateId, fachLabel: "Fach 2", artikelId: artikelAnlegen("Decke"), soll: 1 }, t.db);
+    return { templateId, ids };
+  }
+
+  it("stellt eine neue Position ans Ende ihres Fachs", async () => {
+    const { ids } = await vorlageMitFach();
+    const sort = (id: string) => t.db.select().from(templatePositionen).where(eq(templatePositionen.id, id)).get()!.sort;
+    expect(ids.map(sort)).toEqual([1, 2, 3]);
+  });
+
+  it("legt die Folge an der Vorlage und sofort an jeder Einheit darauf an, auch an überschriebenen Zeilen", async () => {
+    const { templateId, ids } = await vorlageMitFach();
+    const fahrzeugId = fahrzeugAnlegen();
+    await fahrzeugTemplateZuweisen({ fahrzeugId, templateId }, t.db);
+    const ueberschrieben = positionenFuer(fahrzeugId).find((z) => z.templatePositionId === ids[0])!;
+    t.db.update(sollPositionen).set({ ueberschrieben: true, soll: 9 }).where(eq(sollPositionen.id, ueberschrieben.id)).run();
+
+    const erg = await templatePositionenOrdnen({ templateId, fachLabel: "Fach 1", ids: [ids[2], ids[0], ids[1]] }, t.db);
+
+    expect(erg.ok).toBe(true);
+    const anVorlage = new Map(t.db.select().from(templatePositionen).all().map((z) => [z.id, z.sort]));
+    expect([ids[2], ids[0], ids[1]].map((id) => anVorlage.get(id))).toEqual([1, 2, 3]);
+    const amFahrzeug = new Map(positionenFuer(fahrzeugId).map((z) => [z.templatePositionId, z]));
+    expect([ids[2], ids[0], ids[1]].map((id) => amFahrzeug.get(id)!.sort)).toEqual([1, 2, 3]);
+    expect(amFahrzeug.get(ids[0])!.soll).toBe(9);
+    expect(revalidiert).toContain(`/m/lagerbuch/verwaltung/fahrzeuge/${fahrzeugId}`);
+    // Der nächste Abgleich zieht nichts zurück.
+    expect((await fahrzeugTemplateSync({ fahrzeugId }, t.db)).ok).toBe(true);
+    expect(positionenFuer(fahrzeugId).find((z) => z.templatePositionId === ids[2])!.sort).toBe(1);
+  });
+
+  it("lehnt eine unvollständige oder fremde Liste ab und schreibt nichts", async () => {
+    const { templateId, ids } = await vorlageMitFach();
+    const vorher = t.db.select().from(templatePositionen).all();
+
+    for (const falsch of [[ids[1], ids[0]], [ids[0], ids[1], ids[2], "fremd"], [ids[0], ids[0], ids[1]]]) {
+      const erg = await templatePositionenOrdnen({ templateId, fachLabel: "Fach 1", ids: falsch }, t.db);
+      expect(erg.ok).toBe(false);
+      expect(fehlerVon(erg)).toBe("Die Liste hat sich inzwischen geändert. Lade die Seite neu.");
+    }
+    expect(t.db.select().from(templatePositionen).all()).toEqual(vorher);
   });
 });

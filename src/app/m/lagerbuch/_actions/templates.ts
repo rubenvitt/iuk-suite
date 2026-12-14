@@ -14,6 +14,7 @@ import {
 } from "../_db/schema";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { sollMaxNorm } from "../_lib/domain/sollBereich";
+import { naechsteSortierung, REIHENFOLGE_VERALTET, vollstaendigeReihenfolge } from "../_lib/reihenfolge";
 import { findeFahrzeug } from "../_lib/schreibpfade/fahrzeug";
 import {
   syncFahrzeugTemplate,
@@ -207,7 +208,8 @@ const TemplatePosSchema = z.object({
   fachLabel: z.string().trim().min(1, "Fach darf nicht leer sein"),
   artikelId: z.string().min(1, "Artikel wählen"),
   soll: z.coerce.number().int().positive("Soll muss größer als 0 sein"),
-  sort: z.coerce.number().int().default(0),
+  /** IDA-476: fehlt sie bei einer neuen Position, kommt die Position ans Ende ihres Fachs. */
+  sort: z.coerce.number().int().optional(),
   /** IDA-223. Fehlt er, bleibt der gespeicherte Wert — das Soll-Feld sendet ihn nicht. */
   immerZaehlen: z.boolean().optional(),
   /** IDA-247: „OK bis" — dieselbe Regel wie in `sollPositionSetzen`. */
@@ -230,7 +232,7 @@ export async function templatePositionSetzen(
       fachLabel: v.fachLabel,
       artikelId: v.artikelId,
       soll: v.soll,
-      sort: v.sort,
+      ...(v.sort === undefined ? {} : { sort: v.sort }),
       ...(v.immerZaehlen === undefined ? {} : { immerZaehlen: v.immerZaehlen }),
     };
 
@@ -245,8 +247,13 @@ export async function templatePositionSetzen(
           .where(eq(templatePositionen.id, v.id))
           .run();
       } else {
+        const sort = v.sort ?? naechsteSortierung(
+          db.select({ sort: templatePositionen.sort, fachLabel: templatePositionen.fachLabel })
+            .from(templatePositionen).where(eq(templatePositionen.templateId, v.templateId)).all()
+            .filter((z) => z.fachLabel === v.fachLabel).map((z) => z.sort),
+        );
         db.insert(templatePositionen)
-          .values({ id, ...felder, sollMax: sollMaxNorm(v.soll, v.sollMax) }).run();
+          .values({ id, ...felder, sort, sollMax: sollMaxNorm(v.soll, v.sollMax) }).run();
       }
     } catch {
       return festerFehler("Vorlagenposition konnte nicht gespeichert werden.");
@@ -254,6 +261,57 @@ export async function templatePositionSetzen(
 
     revalidate();
     return { ok: true, wert: { id } };
+  });
+}
+
+const OrdnenSchema = z.object({
+  templateId: z.string().min(1),
+  fachLabel: z.string().min(1),
+  ids: z.array(z.string().min(1)).min(1).max(500),
+});
+
+/**
+ * IDA-476 — DIE REIHENFOLGE IM FACH EINER VORLAGE. `ids` ist das ganze Fach in der neuen Folge.
+ *
+ * Die Einheiten der Vorlage bekommen die Folge SOFORT, nicht erst beim nächsten Übernehmen: die
+ * Reihenfolge ist keine Mengenänderung, über die jemand am Fahrzeug entscheiden müsste. Auch eine
+ * dort überschriebene Zeile folgt ihr — `ueberschrieben` schützt Soll und „OK bis", nicht den Platz
+ * im Fach.
+ */
+export async function templatePositionenOrdnen(
+  eingabe: unknown,
+  db: DB = getDb(),
+): Promise<ActionErgebnis> {
+  const auditViewer = await requireLagerbuchAdmin();
+  return withAuditContext({ actor: auditActor(auditViewer) }, async (): Promise<ActionErgebnis> => {
+
+    const geparst = OrdnenSchema.safeParse(eingabe);
+    if (!geparst.success) return validierungsFehler(geparst.error);
+    const v = geparst.data;
+
+    try {
+      const imFach = db.select({ id: templatePositionen.id, fachLabel: templatePositionen.fachLabel })
+        .from(templatePositionen).where(eq(templatePositionen.templateId, v.templateId)).all()
+        .filter((z) => z.fachLabel === v.fachLabel).map((z) => z.id);
+      if (!vollstaendigeReihenfolge(imFach, v.ids)) return festerFehler(REIHENFOLGE_VERALTET);
+
+      db.transaction((tx) => {
+        v.ids.forEach((id, i) => {
+          tx.update(templatePositionen).set({ sort: i + 1 }).where(eq(templatePositionen.id, id)).run();
+          tx.update(sollPositionen).set({ sort: i + 1 })
+            .where(eq(sollPositionen.templatePositionId, id)).run();
+        });
+      });
+    } catch {
+      return festerFehler("Reihenfolge konnte nicht gespeichert werden.");
+    }
+
+    revalidate();
+    for (const f of db.select({ id: lagerorte.id }).from(lagerorte)
+      .where(eq(lagerorte.templateId, v.templateId)).all()) {
+      revalidatePath(verwaltungDetailPfadIntern("fahrzeuge", f.id));
+    }
+    return { ok: true };
   });
 }
 

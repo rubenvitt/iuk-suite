@@ -163,8 +163,8 @@ export const fachplaene = sqliteTable(
 );
 
 /**
- * IDA-441 — EIN FACH MIT LAGE. Die Lagekarte und der Laufweg entstehen nur aus `seite` und
- * `reihenfolge` (`_lib/domain/laufweg.ts`); gezeichnet wird nichts.
+ * IDA-441 — EIN FACH MIT LAGE. Die Lagekarte entsteht nur aus `seite` und `reihenfolge`, der
+ * Laufweg seit IDA-476 aus `schritt` (`_lib/domain/laufweg.ts`); gezeichnet wird nichts.
  *
  * ⚠️ `name` IST DER SCHLÜSSEL, ÜBER DEN ALLES ANDERE AUF DAS FACH ZEIGT: `fach_label` an
  * Soll-Positionen, Vorlagen-Positionen, Plomben, BZ-Geräten, Geräten und Flaschen. So steht das
@@ -182,6 +182,12 @@ export const faecher = sqliteTable(
     name: text("name").notNull(),
     seite: text("seite", { enum: ["links", "heck", "rechts", "innen", "tragbar"] }).notNull(),
     reihenfolge: integer("reihenfolge").notNull(),
+    /**
+     * IDA-476 — DIE STELLE IM LAUFWEG, frei geordnet (`_actions/fachplaene.ts`, `faecherOrdnen`).
+     * Seite und Reihenfolge sagen seither nur noch, wo das Fach liegt. Migration 0036 hat den alten
+     * festen Rundgang als Anfangswert geschrieben; ein neues Fach kommt ans Ende.
+     */
+    schritt: integer("schritt").notNull().default(0),
   },
   (t) => [uniqueIndex("idx_faecher_name_je_plan").on(t.fachplanId, sql`lower(trim(${t.name}))`)],
 );
@@ -237,6 +243,17 @@ export const artikel = sqliteTable("artikel", {
    */
   packungEinheit: text("packung_einheit"),
   packungMenge: integer("packung_menge"),
+  /**
+   * IDA-476 — DER STAMMPLATZ IM HANDLAGER: Schrank + Ebene + `fach`. Beide `null` heißt „nur das
+   * Fach, wie vor 0036“. Gebucht wird weiter je Schrank; eine Charge darf woanders liegen. Der
+   * NACHFÜLLPLATZ ist ein optionaler zweiter Platz derselben Form, alle drei `null` = keiner.
+   * Gelesen wird über `lagerArtikelDaten` (`_lib/lesepfade/lager.ts`), auch fürs Bund-Lager.
+   */
+  schrankId: text("schrank_id").references((): AnySQLiteColumn => lagerorte.id),
+  ebene: integer("ebene"),
+  nachfuellSchrankId: text("nachfuell_schrank_id").references((): AnySQLiteColumn => lagerorte.id),
+  nachfuellEbene: integer("nachfuell_ebene"),
+  nachfuellFach: text("nachfuell_fach"),
 });
 
 /**
@@ -255,6 +272,12 @@ export const lagerArtikel = sqliteTable(
     fach: text("fach").notNull().default(""),
     mindestbestand: integer("mindestbestand").notNull().default(0),
     bestelltAt: integer("bestellt_at", { mode: "timestamp" }),
+    /** IDA-476 — Stammplatz und Nachfüllplatz wie an `artikel`, für dieses Lager. */
+    schrankId: text("schrank_id").references((): AnySQLiteColumn => lagerorte.id),
+    ebene: integer("ebene"),
+    nachfuellSchrankId: text("nachfuell_schrank_id").references((): AnySQLiteColumn => lagerorte.id),
+    nachfuellEbene: integer("nachfuell_ebene"),
+    nachfuellFach: text("nachfuell_fach"),
   },
   (t) => [uniqueIndex("idx_lager_artikel_lager_artikel").on(t.lagerId, t.artikelId)],
 );

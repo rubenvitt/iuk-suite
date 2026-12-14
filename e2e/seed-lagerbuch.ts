@@ -1088,6 +1088,17 @@ function angemeldetFixtures(): void {
     "e2e-konto-charge", "E2E-KONTO", 50);
 }
 
+/**
+ * IDA-476 — ein langer Stammplatz und Nachfüllplatz am Artikel des Check-Specs: die Holliste misst
+ * bei 320/390 px, dass die Plätze umbrechen statt seitlich überzulaufen. Ohne Stamm-Schrank kennt
+ * der Check den Bestand dort nicht und nennt den Nachfüllplatz „für den Fall“.
+ */
+function lagerplatzFixtures(): void {
+  getDb().update(artikel).set({
+    ebene: 12, nachfuellSchrankId: "e2e-einraeum-schrank", nachfuellEbene: 3, nachfuellFach: "RESERVE-LANG-0001",
+  }).where(eq(artikel.id, "e2e-geraete-artikel")).run();
+}
+
 migriere();
 helferFixtures();
 verfallFixtures();
@@ -1110,4 +1121,5 @@ zellentextFixtures();
 sammelFixtures();
 angemeldetFixtures();
 lastFixtures();
+lagerplatzFixtures();
 console.log(`[e2e] lagerbuch migriert + geseedet: ${moduleDbPath("lagerbuch")}`);

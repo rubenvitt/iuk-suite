@@ -224,6 +224,12 @@ describe("getDetail", () => {
       // IDA-445: ohne Packung.
       packungEinheit: null,
       packungMenge: null,
+      // IDA-476: ohne Stamm- und Nachfüllplatz.
+      schrankId: null,
+      ebene: null,
+      nachfuellSchrankId: null,
+      nachfuellEbene: null,
+      nachfuellFach: null,
     });
     const nurHandlager = (menge: number) =>
       [{

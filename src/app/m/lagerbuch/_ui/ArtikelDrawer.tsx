@@ -31,6 +31,7 @@ import { Kartentabelle, nachRang, nachText, nachZahl, Zellentext } from "@/core/
 import { flyinBreite } from "@/core/theme/flyin";
 import { SPACE } from "@/core/theme/tokens";
 import { updateArtikel, setArtikelAktiv } from "../_actions/artikel";
+import { EBENE_MAX, hatPlatz, platzText } from "../_lib/domain/lagerplatz";
 import { bucheEntnahme, bucheUmlagerung, bucheZugang } from "../_actions/buchung";
 import {
   getDetail,
@@ -218,6 +219,12 @@ type StammdatenWerte = {
   /** IDA-445 — leer heißt „keine Packung". */
   packungEinheit?: string;
   packungMenge?: number | null;
+  /** IDA-476 — Stammplatz und Nachfüllplatz; leer heißt „keiner". */
+  schrankId?: string | null;
+  ebene?: number | null;
+  nachfuellSchrankId?: string | null;
+  nachfuellEbene?: number | null;
+  nachfuellFach?: string;
 };
 
 type ArtikelPatch = Partial<{
@@ -230,6 +237,11 @@ type ArtikelPatch = Partial<{
   /** IDA-445 — beide `null` heißt „keine Packung"; gesendet werden immer beide. */
   packungEinheit: string | null;
   packungMenge: number | null;
+  schrankId: string | null;
+  ebene: number | null;
+  nachfuellSchrankId: string | null;
+  nachfuellEbene: number | null;
+  nachfuellFach: string | null;
 }>;
 
 /**
@@ -416,6 +428,17 @@ export function ArtikelDrawer({
     if (packungEinheit !== (bisher.packungEinheit ?? null) || packungMenge !== (bisher.packungMenge ?? null)) {
       aenderung.packungEinheit = packungEinheit;
       aenderung.packungMenge = packungMenge;
+    }
+    // IDA-476: Stammplatz und Nachfüllplatz, jedes Feld einzeln; leer heißt `null`.
+    const platz = {
+      schrankId: werte.schrankId ?? null,
+      ebene: werte.ebene ?? null,
+      nachfuellSchrankId: werte.nachfuellSchrankId ?? null,
+      nachfuellEbene: werte.nachfuellEbene ?? null,
+      nachfuellFach: werte.nachfuellFach?.trim().toUpperCase() || null,
+    };
+    for (const k of Object.keys(platz) as (keyof typeof platz)[]) {
+      if (platz[k] !== (bisher[k] ?? null)) Object.assign(aenderung, { [k]: platz[k] });
     }
     const aktivGeaendert = werte.aktiv !== bisher.aktiv;
 
@@ -1081,6 +1104,13 @@ export function ArtikelDrawer({
   function stammdatenReiter(artikel: ArtikelDetailResult): ReactNode {
     const a = artikel.artikel;
     const packung = packungVon(a);
+    // IDA-476: ein Schrank, den es nicht mehr gibt, steht wie keiner da.
+    const schrankName = (id: string | null) => (artikel.platzSchraenke ?? []).find((o) => o.id === id)?.name ?? null;
+    const nachfuellPlatz = {
+      schrank: schrankName(a.nachfuellSchrankId), ebene: a.nachfuellEbene, fach: a.nachfuellFach,
+    };
+    const nachfuell = hatPlatz(nachfuellPlatz) ? nachfuellPlatz : null;
+    const schrankOptionen = (artikel.platzSchraenke ?? []).map((o) => ({ value: o.id, label: o.name }));
     if (!bearbeiten) {
       return (
         <Abschnitt
@@ -1099,6 +1129,15 @@ export function ArtikelDrawer({
             <Feld name="Name" wert={a.name} />
             <Feld name="Mindestbestand" wert={`${a.mindestbestand} ${a.einheit}`} />
             <Feld name="Fach im Handlager" wert={a.fach} />
+            <Feld
+              name="Schrank und Ebene"
+              wert={[schrankName(a.schrankId), a.ebene !== null ? `Ebene ${a.ebene}` : null]
+                .filter(Boolean).join(", ") || "–"}
+            />
+            <Feld
+              name="Nachfüllplatz"
+              wert={nachfuell ? platzText("Handlager", nachfuell) : "–"}
+            />
             <Feld name="Kategorie" wert={a.kategorie ?? "–"} />
             <Feld name="Einheit" wert={a.einheit} />
             <Feld name="Packung" wert={packung ? packungText(packung, a.einheit) : "–"} />
@@ -1130,6 +1169,11 @@ export function ArtikelDrawer({
             aktiv: a.aktiv,
             packungEinheit: a.packungEinheit ?? "",
             packungMenge: a.packungMenge,
+            schrankId: a.schrankId,
+            ebene: a.ebene,
+            nachfuellSchrankId: a.nachfuellSchrankId,
+            nachfuellEbene: a.nachfuellEbene,
+            nachfuellFach: a.nachfuellFach ?? "",
           }}
           onFinish={(werte) => { void stammdatenSpeichern(werte); }}
           data-rolle="stammdaten-form"
@@ -1161,6 +1205,32 @@ export function ArtikelDrawer({
               rules={[{ required: true, whitespace: true, message: "Bitte ein Fach eingeben." }]}
             >
               <Input aria-label="Fach im Handlager" autoComplete="off" />
+            </Form.Item>
+            {/* IDA-476 — Stammplatz: Schrank und Ebene zum Fach; Nachfüllplatz, wo der Vorrat liegt. */}
+            <Form.Item name="schrankId" label="Schrank">
+              <Select aria-label="Schrank" allowClear placeholder="keiner" options={schrankOptionen} />
+            </Form.Item>
+            <Form.Item name="ebene" label="Ebene">
+              <InputNumber min={1} max={EBENE_MAX} precision={0} aria-label="Ebene" style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="nachfuellSchrankId" label="Nachfüllplatz: Schrank">
+              <Select aria-label="Nachfüllplatz Schrank" allowClear placeholder="keiner" options={schrankOptionen} />
+            </Form.Item>
+            <Form.Item name="nachfuellEbene" label="Nachfüllplatz: Ebene">
+              <InputNumber
+                min={1}
+                max={EBENE_MAX}
+                precision={0}
+                aria-label="Nachfüllplatz Ebene"
+                style={{ width: "100%" }}
+              />
+            </Form.Item>
+            <Form.Item
+              name="nachfuellFach"
+              label="Nachfüllplatz: Fach"
+              normalize={(wert?: string) => wert?.toUpperCase() ?? ""}
+            >
+              <Input aria-label="Nachfüllplatz Fach" autoComplete="off" />
             </Form.Item>
             <Form.Item name="kategorie" label="Kategorie">
               <KategorieEingabe kategorien={kategorien} aria-label="Kategorie" />

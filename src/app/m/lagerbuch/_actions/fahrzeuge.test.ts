@@ -65,6 +65,7 @@ import {
   stammUebernehmenAction,
   stammVorschauAction,
   sollPositionEntfernen,
+  sollPositionenOrdnen,
   sollPositionSetzen,
   sollPositionWiederherstellen,
 } from "./fahrzeuge";
@@ -891,5 +892,51 @@ describe("IDA-258 — Fahrzeuge aus der Fahrzeugverwaltung", () => {
     // Die Actions lesen `getDb()`; hier ist die gemockt und wirft — genau der Fall „nicht lesbar“.
     expect(await stammVorschauAction()).toEqual({ ok: false, fehler: expect.stringContaining("nicht erreichbar") });
     expect(await stammUebernehmenAction()).toEqual({ ok: false, fehler: expect.stringContaining("nicht erreichbar") });
+  });
+});
+
+describe("sollPositionenOrdnen (IDA-476)", () => {
+  const sortVon = (id: string) => t.db.select().from(sollPositionen).where(eq(sollPositionen.id, id)).get()!.sort;
+
+  it("stellt eine neue Position ans Ende ihres Fachs", async () => {
+    positionAnlegen("p-a", { fahrzeugId: "fz-2", fachLabel: "Fach 1", sort: 4 });
+    positionAnlegen("p-b", { fahrzeugId: "fz-2", fachLabel: "Fach 2", sort: 9 });
+    const id = wert<{ id: string }>(await sollPositionSetzen({
+      fahrzeugId: "fz-2", fachLabel: "Fach 1", artikelId: "art-2", soll: 1,
+    }, t.db)).id;
+    expect(sortVon(id)).toBe(5);
+  });
+
+  it("legt die Folge eines Fachs ohne Vorlagen-Zeilen an", async () => {
+    positionAnlegen("p-a", { fahrzeugId: "fz-2" });
+    positionAnlegen("p-b", { fahrzeugId: "fz-2", artikelId: "art-2" });
+    positionAnlegen("p-c", { fahrzeugId: "fz-2", fachLabel: "Fach 2" });
+
+    const erg = await sollPositionenOrdnen({ fahrzeugId: "fz-2", fachLabel: "Fach 1", ids: ["p-b", "p-a"] }, t.db);
+
+    expect(erg.ok).toBe(true);
+    expect([sortVon("p-b"), sortVon("p-a"), sortVon("p-c")]).toEqual([1, 2, 0]);
+    expect(revalidiert).toContain(`${FAHRZEUGE_PFAD}/fz-2`);
+  });
+
+  it("lehnt ein Fach mit Vorlagen-Zeilen ab, auch mit eigenen Zeilen daneben", async () => {
+    templatePositionAnlegen("tp-1", "art-1", { fachLabel: "Fach 1" });
+    positionAnlegen("p-v", { templatePositionId: "tp-1" });
+    positionAnlegen("p-m", { artikelId: "art-2" });
+
+    const erg = await sollPositionenOrdnen({ fahrzeugId: "fz-1", fachLabel: "Fach 1", ids: ["p-m", "p-v"] }, t.db);
+
+    expect(fehlerVon(erg).fehler).toBe("Die Reihenfolge in diesem Fach kommt aus der Vorlage.");
+    expect([sortVon("p-v"), sortVon("p-m")]).toEqual([0, 0]);
+  });
+
+  it("lehnt eine unvollständige Liste und eine fremde Einheit ab", async () => {
+    positionAnlegen("p-a", { fahrzeugId: "fz-2" });
+    positionAnlegen("p-b", { fahrzeugId: "fz-2", artikelId: "art-2" });
+
+    expect(fehlerVon(await sollPositionenOrdnen({ fahrzeugId: "fz-2", fachLabel: "Fach 1", ids: ["p-a"] }, t.db)).fehler)
+      .toBe("Die Liste hat sich inzwischen geändert. Lade die Seite neu.");
+    expect(fehlerVon(await sollPositionenOrdnen({ fahrzeugId: "fz-x", fachLabel: "Fach 1", ids: ["p-a", "p-b"] }, t.db)).fehler)
+      .toBe("Einheit nicht gefunden.");
   });
 });

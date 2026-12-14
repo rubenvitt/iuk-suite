@@ -253,6 +253,13 @@
       "when": 1794826800000,
       "tag": "0035_bundlager",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1794830400000,
+      "tag": "0036_lagerplatz_fachfolge",
+      "breakpoints": true
     }
   ]
 }

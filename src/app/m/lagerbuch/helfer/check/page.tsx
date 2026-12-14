@@ -369,7 +369,7 @@ export default async function CheckSeite({
   const soll = sollZeilen.map((p) => ({
     id: p.id, fachLabel: p.fachLabel, artikelId: p.artikelId, artikelName: p.artikelName,
     einheit: p.einheit, handlagerFach: p.handlagerFach, soll: p.soll, sollMax: p.sollMax,
-    fahrzeugBestand: p.fahrzeugBestand, handlagerBestand: p.handlagerBestand,
+    fahrzeugBestand: p.fahrzeugBestand, handlagerBestand: p.handlagerBestand, plaetze: p.plaetze,
     // IDA-445: nur wo es eine gibt — die meisten Artikel haben keine Packung.
     ...(p.packung ? { packung: p.packung } : {}),
   }));

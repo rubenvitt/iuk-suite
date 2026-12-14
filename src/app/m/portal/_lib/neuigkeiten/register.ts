@@ -193,6 +193,8 @@ import lagerbuchBundLagerOrtsetiketten from "@/app/m/portal/_lib/neuigkeiten/not
 import lagerbuchEntnahmeAusBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-entnahme-aus-bund-lager";
 import lagerbuchInventurBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-inventur-bund-lager";
 import lagerbuchVerfallJeLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-verfall-je-lager";
+import lagerbuchReihenfolgeSelbstFestlegen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-14-reihenfolge-selbst-festlegen";
+import lagerbuchFesterLagerplatz from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-14-fester-lagerplatz";
 import lagerbuchGeraeteFristen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-geraete-fristen";
 import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
 import lagerbuchSauerstoffVerfall from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-sauerstoff-verfall";
@@ -420,6 +422,8 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchKurzcheckAllePlomben,
   lagerbuchBzGeraeteImCheck,
   lagerbuchZaehlen,
+  lagerbuchReihenfolgeSelbstFestlegen,
+  lagerbuchFesterLagerplatz,
   kontrolleStornieren,
   ruecklaufVomFahrzeug,
   checksLaufend,

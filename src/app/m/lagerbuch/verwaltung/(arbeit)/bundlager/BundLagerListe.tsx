@@ -9,7 +9,8 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Flex, Form, Input, InputNumber, Modal, Radio, type TableProps } from "antd";
+import { Alert, Flex, Form, Input, InputNumber, Modal, Radio, Select, type TableProps } from "antd";
+import { EBENE_MAX } from "../../../_lib/domain/lagerplatz";
 import {
   aktionsSpalte, Kartentabelle, nachText, nachZahl, useEntprellt, Zeilenaktionen,
 } from "@/core/tabelle";
@@ -34,22 +35,36 @@ export type BundLagerZeile = {
   /** Bestand desselben Artikels im Handlager — für die Entscheidung, ob Umbuchen lohnt. */
   handlagerBestand: number;
   unterMindest: boolean;
+  /** IDA-476 — Stammplatz und Nachfüllplatz in diesem Lager. */
+  schrankId: string | null;
+  ebene: number | null;
+  nachfuellSchrankId: string | null;
+  nachfuellEbene: number | null;
+  nachfuellFach: string | null;
+  /** Der Stammplatz als Wörter („Regal 1, Ebene 2, Fach A“), leer = keiner. */
+  platz: string;
 };
 
-type Lager = { id: LagerId; name: string };
+/** `schraenke`: die als Platz wählbaren Schränke (IDA-476). */
+type Lager = { id: LagerId; name: string; schraenke?: { id: string; name: string }[] };
 
 /** Suche über Artikelname, Kategorie und Fach. */
 export function sucheTrifftBund(z: BundLagerZeile, begriff: string): boolean {
   const suche = falte(begriff.trim());
-  return suche === "" || falte(`${z.name} ${z.kategorie ?? ""} ${z.fach}`).includes(suche);
+  return suche === "" || falte(`${z.name} ${z.kategorie ?? ""} ${z.platz}`).includes(suche);
 }
 
-type PflegeWerte = { fach: string; mindestbestand: number };
+type PflegeWerte = {
+  fach: string; mindestbestand: number;
+  schrankId?: string | null; ebene?: number | null;
+  nachfuellSchrankId?: string | null; nachfuellEbene?: number | null; nachfuellFach?: string;
+};
 
 function Bearbeiten({ zeile, lager, onSchliessen }: {
   zeile: BundLagerZeile; lager: Lager; onSchliessen: () => void;
 }) {
   const [form] = Form.useForm<PflegeWerte>();
+  const schrankOptionen = (lager.schraenke ?? []).map((o) => ({ value: o.id, label: o.name }));
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, start] = useTransition();
   const laeuftRef = useRef(false);
@@ -64,9 +79,12 @@ function Bearbeiten({ zeile, lager, onSchliessen }: {
         const ergebnis = await lagerArtikelSpeichern({
           lagerId: lager.id, artikelId: zeile.id, fach: werte.fach ?? "",
           mindestbestand: werte.mindestbestand ?? 0,
+          schrankId: werte.schrankId ?? null, ebene: werte.ebene ?? null,
+          nachfuellSchrankId: werte.nachfuellSchrankId ?? null, nachfuellEbene: werte.nachfuellEbene ?? null,
+          nachfuellFach: werte.nachfuellFach ?? null,
         });
         if (!ergebnis.ok) {
-          setFehler(ergebnis.fehler);
+          setFehler(Object.values(ergebnis.feldFehler ?? {})[0] ?? ergebnis.fehler);
           return;
         }
         onSchliessen();
@@ -98,14 +116,38 @@ function Bearbeiten({ zeile, lager, onSchliessen }: {
         layout="vertical"
         disabled={laeuft}
         onFinish={speichern}
-        initialValues={{ fach: zeile.fach, mindestbestand: zeile.mindestbestand }}
+        initialValues={{
+          fach: zeile.fach, mindestbestand: zeile.mindestbestand,
+          schrankId: zeile.schrankId, ebene: zeile.ebene,
+          nachfuellSchrankId: zeile.nachfuellSchrankId, nachfuellEbene: zeile.nachfuellEbene,
+          nachfuellFach: zeile.nachfuellFach ?? "",
+        }}
         data-rolle="bund-bearbeiten"
       >
         <Form.Item name="fach" label="Fach">
           <Input aria-label="Fach" autoComplete="off" maxLength={60} />
         </Form.Item>
+        <Form.Item name="schrankId" label="Schrank">
+          <Select aria-label="Schrank" allowClear placeholder="keiner" options={schrankOptionen} />
+        </Form.Item>
+        <Form.Item name="ebene" label="Ebene">
+          <InputNumber aria-label="Ebene" min={1} max={EBENE_MAX} precision={0} style={{ width: "100%" }} />
+        </Form.Item>
         <Form.Item name="mindestbestand" label={`Mindestmenge (${zeile.einheit})`}>
           <InputNumber aria-label="Mindestmenge" min={0} precision={0} style={{ width: "100%" }} />
+        </Form.Item>
+        <Form.Item name="nachfuellSchrankId" label="Nachfüllplatz: Schrank">
+          <Select aria-label="Nachfüllplatz Schrank" allowClear placeholder="keiner" options={schrankOptionen} />
+        </Form.Item>
+        <Form.Item name="nachfuellEbene" label="Nachfüllplatz: Ebene">
+          <InputNumber aria-label="Nachfüllplatz Ebene" min={1} max={EBENE_MAX} precision={0} style={{ width: "100%" }} />
+        </Form.Item>
+        <Form.Item
+          name="nachfuellFach"
+          label="Nachfüllplatz: Fach"
+          normalize={(wert?: string) => wert?.toUpperCase() ?? ""}
+        >
+          <Input aria-label="Nachfüllplatz Fach" autoComplete="off" maxLength={60} />
         </Form.Item>
       </Form>
       {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
@@ -220,7 +262,7 @@ function ZeilenAktionen({ zeile, lager, handlager }: {
         name={zeile.name}
         laeuft={false}
         aktionen={[
-          { key: "bearbeiten", label: "Fach und Mindestmenge", onClick: () => setOffen("bearbeiten") },
+          { key: "bearbeiten", label: "Platz und Mindestmenge", onClick: () => setOffen("bearbeiten") },
           { key: "umbuchen", label: "Umbuchen", onClick: () => setOffen("umbuchen") },
         ]}
       />
@@ -256,12 +298,12 @@ export function BundLagerListe({ zeilen, lager, handlager }: {
       render: (name: string) => <span style={{ fontWeight: 600 }}>{name}</span>,
     },
     {
-      title: "Fach",
-      dataIndex: "fach",
+      title: "Platz",
+      dataIndex: "platz",
       key: "fach",
-      sorter: nachText<BundLagerZeile>((z) => z.fach),
-      render: (fach: string) => fach
-        ? <span className={s.fach}>{fach}</span>
+      sorter: nachText<BundLagerZeile>((z) => z.platz),
+      render: (platz: string) => platz
+        ? <span className={s.fach}>{platz}</span>
         : <span style={SCHRIFT.neben}>—</span>,
     },
     {

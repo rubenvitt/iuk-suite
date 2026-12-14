@@ -1544,6 +1544,23 @@ describe("CheckFlow — Fach fuer Fach aufdecken (IDA-442)", () => {
     expect(exists("[data-rolle='aufdeck']")).toBe(true);
   });
 
+  it("nennt den Stammplatz und, wenn er nicht reicht, den Nachfüllplatz (IDA-476)", async () => {
+    await zaehle([POS({
+      soll: 5,
+      plaetze: {
+        stammplatz: "Handlager 1, Ebene 2, Fach B-02", stammRang: [0, 2, "B-02"],
+        nachfuellplatz: "Handlager 3, Ebene 1", nachfuellRang: [1, 1, ""], stammBestand: 2,
+      },
+    })]);
+    await minus(0);
+    await click(FACH_GEZAEHLT);
+    expect(query("[data-rolle='nf-handlagerfach']").textContent).toBe("Handlager 1, Ebene 2, Fach B-02");
+    expect(query("[data-rolle='nf-nachfuell']").textContent).toBe("Den Rest holen ausHandlager 3, Ebene 1");
+    await click(HOLEN);
+    const gruppen = queryAll("[data-rolle='hol-fach']").map((g) => g.textContent ?? "");
+    expect(gruppen[0]).toMatch(/^Handlager 1, Ebene 2, Fach B-02Kompresse5 fehlen.*Den Rest holen ausHandlager 3, Ebene 1/);
+  });
+
   it("was stimmt, sagt „stimmt\" — und ohne Fehlmenge gibt es kein „Holen\"", async () => {
     await zaehle([POS({ soll: 2 })]);
     await plus(0);

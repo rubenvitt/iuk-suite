@@ -30,7 +30,8 @@ import { sollMaxNorm } from "../domain/sollBereich";
 import { packungVon, type Packung } from "../packung";
 import { bestandJeArtikelUndLagerort, type Leser } from "./bestand";
 import { lagerOrte } from "./orte";
-import { lagerArtikelDaten, lagerArtikelVon, versorgungslager } from "./lager";
+import { holPlaetzeImLager, lagerArtikelDaten, lagerArtikelVon, versorgungslager } from "./lager";
+import type { HolPlaetze } from "../domain/lagerplatz";
 import { lagerortVerfallListe } from "./verfall";
 
 /**
@@ -235,6 +236,8 @@ export type SollZeile = {
   immerZaehlen: boolean;
   /** IDA-247: „OK bis", `null` = kein Bereich (`_lib/domain/sollBereich.ts`). */
   sollMax: number | null;
+  /** IDA-476: Stammplatz und Nachfüllplatz im Versorgungslager, als Wörter für den Check. */
+  plaetze: HolPlaetze;
 };
 
 export function sollFuerFahrzeug(db: Leser, fahrzeugId: string): SollZeile[] {
@@ -258,6 +261,7 @@ export function sollFuerFahrzeug(db: Leser, fahrzeugId: string): SollZeile[] {
   const lager = versorgungslager(db, fahrzeugId);
   const lagerDaten = lagerArtikelDaten(db, lager.id);
   const lagerBereich = lagerOrte(db, lager.id);
+  const plaetzeVon = holPlaetzeImLager(db, lager, lagerDaten, bestand);
   const lagerBestandJeArtikel = new Map<string, number>();
   for (const ortId of lagerBereich) {
     const imOrt = bestand.get(ortId);
@@ -286,6 +290,7 @@ export function sollFuerFahrzeug(db: Leser, fahrzeugId: string): SollZeile[] {
         handlagerBestand: lagerBestandJeArtikel.get(p.artikelId) ?? 0,
         herkunft, entfernt: p.entfernt, immerZaehlen: p.immerZaehlen,
         sollMax: sollMaxNorm(p.soll, p.sollMax),
+        plaetze: plaetzeVon(p.artikelId),
       };
     })
     // IDA-441: im Laufweg des Fachplans; ohne Plan ist das die natürliche Fachfolge.
