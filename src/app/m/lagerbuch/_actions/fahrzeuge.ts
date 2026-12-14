@@ -9,6 +9,9 @@ import { lagerorte, newId, sollPositionen } from "../_db/schema";
 import { type ActionErgebnis, zodFehler } from "../_lib/actionErgebnis";
 import { EINHEITENARTEN } from "../_lib/konstanten";
 import { sollMaxNorm } from "../_lib/domain/sollBereich";
+import {
+  FOLGE_AUS_VORLAGE, naechsteSortierung, REIHENFOLGE_VERALTET, vollstaendigeReihenfolge,
+} from "../_lib/reihenfolge";
 import { etikettOrt } from "../_lib/lesepfade/ortEtiketten";
 import { findeFahrzeug } from "../_lib/schreibpfade/fahrzeug";
 import { stelleOrtCodeSicher } from "../_lib/schreibpfade/ortCodes";
@@ -259,7 +262,8 @@ const SollSchema = z.object({
   fachLabel: z.string().trim().min(1, "Fach darf nicht leer sein"),
   artikelId: z.string().min(1, "Artikel wählen"),
   soll: z.coerce.number().int().positive("Soll muss größer als 0 sein"),
-  sort: z.coerce.number().int().default(0),
+  /** IDA-476: fehlt sie bei einer neuen Position, kommt die Position ans Ende ihres Fachs. */
+  sort: z.coerce.number().int().optional(),
   /** IDA-223. Fehlt er, bleibt der gespeicherte Wert — das Soll-Feld sendet ihn nicht. */
   immerZaehlen: z.boolean().optional(),
   /**
@@ -310,7 +314,7 @@ export async function sollPositionSetzen(
             fachLabel: v.fachLabel,
             artikelId: v.artikelId,
             soll: v.soll,
-            sort: v.sort,
+            ...(v.sort === undefined ? {} : { sort: v.sort }),
             ueberschrieben,
             entfernt: false,
             ...(v.immerZaehlen === undefined ? {} : { immerZaehlen: v.immerZaehlen }),
@@ -325,7 +329,11 @@ export async function sollPositionSetzen(
           fachLabel: v.fachLabel,
           artikelId: v.artikelId,
           soll: v.soll,
-          sort: v.sort,
+          sort: v.sort ?? naechsteSortierung(
+            db.select({ sort: sollPositionen.sort, fachLabel: sollPositionen.fachLabel })
+              .from(sollPositionen).where(eq(sollPositionen.fahrzeugId, v.fahrzeugId)).all()
+              .filter((z) => z.fachLabel === v.fachLabel).map((z) => z.sort),
+          ),
           immerZaehlen: v.immerZaehlen ?? false,
           sollMax: sollMaxNorm(v.soll, v.sollMax),
         }).run();
@@ -337,6 +345,54 @@ export async function sollPositionSetzen(
     revalidatePath(FAHRZEUGE_PFAD);
     revalidatePath(verwaltungDetailPfadIntern("fahrzeuge", v.fahrzeugId));
     return { ok: true, wert: { id } };
+  });
+}
+
+const OrdnenSchema = z.object({
+  fahrzeugId: z.string().min(1),
+  fachLabel: z.string().min(1),
+  ids: z.array(z.string().min(1)).min(1).max(500),
+});
+
+/**
+ * IDA-476 — DIE REIHENFOLGE IM FACH EINER EINHEIT. `ids` ist das ganze Fach in der neuen Folge.
+ *
+ * ⚠️ NUR FÜR EIN FACH OHNE VORLAGEN-ZEILEN. Deren Platz setzt die Vorlage (`templatePositionenOrdnen`),
+ * und der nächste Abgleich zöge eine hier gelegte Folge still zurück. Ein Fach mit Zeilen aus der
+ * Vorlage wird deshalb abgelehnt, auch wenn darin zusätzlich eigene Zeilen stehen.
+ */
+export async function sollPositionenOrdnen(
+  eingabe: unknown,
+  db: DB = getDb(),
+): Promise<ActionErgebnis> {
+  const auditViewer = await requireLagerbuchAdmin();
+  return withAuditContext({ actor: auditActor(auditViewer) }, async (): Promise<ActionErgebnis> => {
+
+    const geparst = OrdnenSchema.safeParse(eingabe);
+    if (!geparst.success) return validierungsFehler(geparst.error);
+    const v = geparst.data;
+
+    try {
+      if (!findeFahrzeug(db, v.fahrzeugId)) return { ok: false, fehler: EINHEIT_FEHLT };
+      const imFach = db.select().from(sollPositionen)
+        .where(eq(sollPositionen.fahrzeugId, v.fahrzeugId)).all()
+        .filter((z) => z.fachLabel === v.fachLabel);
+      if (imFach.some((z) => z.templatePositionId !== null)) return { ok: false, fehler: FOLGE_AUS_VORLAGE };
+      if (!vollstaendigeReihenfolge(imFach.map((z) => z.id), v.ids)) {
+        return { ok: false, fehler: REIHENFOLGE_VERALTET };
+      }
+      db.transaction((tx) => {
+        v.ids.forEach((id, i) => {
+          tx.update(sollPositionen).set({ sort: i + 1 }).where(eq(sollPositionen.id, id)).run();
+        });
+      });
+    } catch {
+      return { ok: false, fehler: "Reihenfolge konnte nicht gespeichert werden." };
+    }
+
+    revalidatePath(FAHRZEUGE_PFAD);
+    revalidatePath(verwaltungDetailPfadIntern("fahrzeuge", v.fahrzeugId));
+    return { ok: true };
   });
 }
 

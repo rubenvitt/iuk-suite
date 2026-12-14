@@ -404,8 +404,8 @@ describe("Ikonen-Riegel: AST statt Textregex", () => {
 });
 
 describe("Ikonen: die Union ist die Autoritaet", () => {
-  it("fuehrt genau 40 Namen", () => {
-    expect(Object.keys(ZEICHEN)).toHaveLength(40);
+  it("fuehrt genau 42 Namen", () => {
+    expect(Object.keys(ZEICHEN)).toHaveLength(42);
   });
 
   it("fuehrt die zehn Fachzeichen namentlich", () => {

@@ -13,6 +13,7 @@ import { Kartentabelle, useEntprellt } from "@/core/tabelle";
 import { SPACE } from "@/core/theme/tokens";
 import {
   sollPositionEntfernen,
+  sollPositionenOrdnen,
   sollPositionSetzen,
   sollPositionWiederherstellen,
 } from "../../../../_actions/fahrzeuge";
@@ -37,6 +38,7 @@ import {
   type NeuePositionWerte,
 } from "../../../../_ui/Fachgruppen";
 import { Ikone } from "../../../../_ui/ikonen";
+import { ReihenfolgeDialog } from "../../../../_ui/ReihenfolgeDialog";
 
 /*
  * IDA-239: Gruppierung, Suche, Artikelwahl und die Bedienteile drumherum
@@ -135,6 +137,7 @@ export function SollEditor({
   const [spiegelMax, setSpiegelMax] = useState<Record<string, number | null>>({});
   const [pflicht, setPflicht] = useState<Record<string, boolean>>({});
   const [fehler, setFehler] = useState<string | null>(null);
+  const [ordnen, setOrdnen] = useState<string | null>(null);
   const [laeuft, startTransition] = useTransition();
   // Zum Timer gehoert sein Rumpf: nur so kann `onBlur` den ausstehenden
   // Schreibvorgang VORZIEHEN, statt ihn nur abzuraeumen. Ohne das verliert das
@@ -581,6 +584,16 @@ export function SollEditor({
           offene={fach.offene}
           onOffene={fach.setOffene}
           inhalt={(gruppe) => (
+            <div style={{ display: "grid", gap: SPACE.sm }}>
+            {/* IDA-476: ein Fach mit Zeilen aus der Vorlage ordnet die Vorlage. */}
+            {bearbeiten && gruppe.positionen.length > 1
+              && gruppe.positionen.every((p) => p.herkunft === "manuell") ? (
+              <div>
+                <Button icon={<Ikone name="auf-ab" groesse={16} />} onClick={() => setOrdnen(gruppe.fach)}>
+                  Reihenfolge
+                </Button>
+              </div>
+            ) : null}
             <Kartentabelle<SollZeile>
               rowKey="id"
               aria-label={`Soll-Bestückung ${gruppe.fach}`}
@@ -592,9 +605,26 @@ export function SollEditor({
               leer={{ nichts: "Keine Position in diesem Fach." }}
               columns={spalten}
             />
+            </div>
           )}
         />
       )}
+
+      <ReihenfolgeDialog
+        offen={ordnen !== null}
+        titel={`Reihenfolge in ${ordnen ?? ""}`}
+        eintraege={(gruppen.find((g) => g.fach === ordnen)?.positionen ?? [])
+          .map((p) => ({ id: p.id, name: p.artikelName }))}
+        onSchliessen={() => setOrdnen(null)}
+        onSpeichern={async (ids) => {
+          try {
+            const ergebnis = await sollPositionenOrdnen({ fahrzeugId, fachLabel: ordnen, ids });
+            return ergebnis.ok ? null : ergebnis.fehler;
+          } catch {
+            return "Reihenfolge konnte nicht gespeichert werden.";
+          }
+        }}
+      />
     </div>
   );
 }
