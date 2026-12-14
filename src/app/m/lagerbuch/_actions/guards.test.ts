@@ -590,6 +590,7 @@ describe("_actions/ — jede exportierte Action ist bewacht", () => {
  * IDA-447 (`check.ts`: `checkGeraetZuCode`, der Gerätescan im Check, Helfer-Riegel): 87 = 84 + 3, 84 = 78 + 6, in 31 Dateien.
  * IDA-445 (`packung.ts`: `stelleAufStueckUm`, admin): 88 = 85 + 3, 85 = 79 + 6, in 32 Dateien.
  * IDA-450 (`lager.ts`: Versorgungslager, Fach/Mindestmenge, Umbuchen, drei, admin): 91 = 88 + 3, 88 = 82 + 6, in 33 Dateien.
+ * IDA-476 (Reihenfolge: `templatePositionenOrdnen`, `sollPositionenOrdnen`, `faecherOrdnen`, admin): 94 = 91 + 3, 91 = 85 + 6, in 33 Dateien.
  *
  * ⚠️ Teil 5 §6 nennt „14 Dateien mit 32 Actions" und Teil 4 E10 „4 Dateien mit
  * 5 Exporten" — BEIDE RECHNEN FALSCH, und eine Zahl, die auf einem der beiden
@@ -638,8 +639,8 @@ describe("Zaehlung (§2.1 a)", () => {
     // DRK-393 das Aussondern aus ihr — mit VERSCHIEDENEN Riegeln in einer Datei.
     "entnahmebox.ts": 3,
     "entnahmeZiel.ts": 1,   // DRK-300, nach Teil 6 dazugekommen
-    "fachplaene.ts": 6,   // IDA-441, Fachpläne, Fächer und ihre Zuweisung
-    "fahrzeuge.ts": 8,   // IDA-258: Vorschau und Übernahme des Abgleichs mit der Fahrzeugverwaltung
+    "fachplaene.ts": 7,   // IDA-441, Fachpläne, Fächer und ihre Zuweisung
+    "fahrzeuge.ts": 9,   // IDA-258: Vorschau und Übernahme des Abgleichs mit der Fahrzeugverwaltung
     "gate.ts": 1,
     "geraete.ts": 4,   // Verwaltungscheck: geraetUmsetzen
     "inventur.ts": 1,
@@ -658,7 +659,7 @@ describe("Zaehlung (§2.1 a)", () => {
     "ruecklauf.ts": 1,   // DRK-366, Fahrzeug -> Schrank
     "sauerstoff.ts": 4,   // Verwaltungscheck: flascheUmsetzen
     "sitzung.ts": 2,
-    "templates.ts": 11,
+    "templates.ts": 12,
     // DRK-406: `createToken` ist mit dem Anlegen von Hand entfallen; uebrig
     // bleibt `setTokenAktiv` (sperren/reaktivieren, auch fuer den Altbestand).
     "tokens.ts": 1,
@@ -700,10 +701,10 @@ describe("Zaehlung (§2.1 a)", () => {
    * Die dritte Zusicherung nennt die Dubletten NAMENTLICH: „47 gegen 44" allein
    * waere auch dann gruen, wenn es drei ganz andere Dubletten gaebe.
    */
-  it("zaehlt 91 Deklarationen, obwohl es nur 88 verschiedene Namen gibt", () => {
+  it("zaehlt 94 Deklarationen, obwohl es nur 91 verschiedene Namen gibt", () => {
     const namen = exportierteActions().map((f) => f.name);
-    expect(namen, "91 Deklarationen").toHaveLength(91);
-    expect(new Set(namen).size, "88 verschiedene Namen").toBe(88);
+    expect(namen, "94 Deklarationen").toHaveLength(94);
+    expect(new Set(namen).size, "91 verschiedene Namen").toBe(91);
 
     const doppelt = [...new Set(namen)]
       .filter((n) => namen.filter((x) => x === n).length > 1)
@@ -715,7 +716,7 @@ describe("Zaehlung (§2.1 a)", () => {
     ]);
   });
 
-  it("bewacht 88 und listet genau 3 Ausnahmen", () => {
+  it("bewacht 91 und listet genau 3 Ausnahmen", () => {
     const funde = exportierteActions();
     const ausnahmen = funde.filter((f) => AUSNAHMEN.has(f.name));
     // Das ist NICHT dieselbe Aussage wie „die Ausnahmeliste hat GENAU DREI
@@ -724,7 +725,7 @@ describe("Zaehlung (§2.1 a)", () => {
     // Namen einer echten Action faerbt beide rot; ein Eintrag mit einem Namen,
     // den es nicht gibt, nur den oberen.
     expect(ausnahmen.map((f) => `${f.datei}#${f.name}`), "genau 3 Ausnahmen").toHaveLength(3);
-    expect(funde.length - ausnahmen.length, "88 bewacht").toBe(88);
+    expect(funde.length - ausnahmen.length, "91 bewacht").toBe(91);
   });
 
   it("nennt die drei Ausnahmen namentlich und in ihren Dateien", () => {
@@ -791,7 +792,7 @@ describe("Zaehlung (§2.1 a)", () => {
    * Zeichenkettenliteral mit dem Riegelnamen als Beleg (Stripper-Regel, positive
    * Zusicherung).
    */
-  it("verteilt die 88 Riegel auf 82 requireLagerbuchAdmin und 6 requireHelferSchreibend", () => {
+  it("verteilt die 91 Riegel auf 85 requireLagerbuchAdmin und 6 requireHelferSchreibend", () => {
     const bewacht = exportierteActions().filter((f) => !AUSNAHMEN.has(f.name));
     const bereinigt = (f: Fund) => ohneKommentareUndZeichenketten(f.erste);
 
@@ -825,6 +826,6 @@ describe("Zaehlung (§2.1 a)", () => {
       // macht den Rueckweg fuer jedes Kaertchen auf.
       "entnahmebox.ts#bucheInEntnahmebox",
     ]);
-    expect(admin, "alle uebrigen tragen requireLagerbuchAdmin").toHaveLength(82);
+    expect(admin, "alle uebrigen tragen requireLagerbuchAdmin").toHaveLength(85);
   });
 });

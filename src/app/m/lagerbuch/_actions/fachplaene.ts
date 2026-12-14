@@ -25,6 +25,7 @@ import {
 } from "../_db/schema";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { fachSchluessel, SEITEN } from "../_lib/domain/laufweg";
+import { naechsteSortierung, REIHENFOLGE_VERALTET, vollstaendigeReihenfolge } from "../_lib/reihenfolge";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
 
@@ -171,8 +172,11 @@ export async function fachSpeichern(eingabe: unknown, db: DB = getDb()): Promise
             .where(eq(faecher.id, v.id)).run();
           if (alt.name !== v.name) einheiten = labelsNachziehen(tx, v.fachplanId, alt.name, v.name);
         } else {
+          // IDA-476: ein neues Fach kommt ans Ende des Laufwegs.
+          const schritt = naechsteSortierung(tx.select({ schritt: faecher.schritt }).from(faecher)
+            .where(eq(faecher.fachplanId, v.fachplanId)).all().map((f) => f.schritt));
           tx.insert(faecher).values({
-            id, fachplanId: v.fachplanId, name: v.name, seite: v.seite, reihenfolge: v.reihenfolge,
+            id, fachplanId: v.fachplanId, name: v.name, seite: v.seite, reihenfolge: v.reihenfolge, schritt,
           }).run();
         }
       });
@@ -187,6 +191,37 @@ export async function fachSpeichern(eingabe: unknown, db: DB = getDb()): Promise
 }
 
 class FachFehlt extends Error {}
+
+const OrdnenSchema = z.object({
+  fachplanId: z.string().min(1),
+  ids: z.array(z.string().min(1)).min(1).max(200),
+});
+
+/**
+ * IDA-476 — DER LAUFWEG EINES PLANS, frei geordnet (Ruben 14.12.2026). `ids` ist der ganze Plan in
+ * der neuen Folge; Seite und Reihenfolge der Fächer bleiben, wie sie sind.
+ */
+export async function faecherOrdnen(eingabe: unknown, db: DB = getDb()): Promise<ActionErgebnis> {
+  const viewer = await requireLagerbuchAdmin();
+  return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis> => {
+    const geparst = OrdnenSchema.safeParse(eingabe);
+    if (!geparst.success) return validierungsFehler(geparst.error);
+    const v = geparst.data;
+    const vorhanden = db.select({ id: faecher.id }).from(faecher).where(eq(faecher.fachplanId, v.fachplanId)).all();
+    if (!vollstaendigeReihenfolge(vorhanden.map((f) => f.id), v.ids)) return festerFehler(REIHENFOLGE_VERALTET);
+    try {
+      db.transaction((tx) => {
+        v.ids.forEach((id, i) => tx.update(faecher).set({ schritt: i + 1 }).where(eq(faecher.id, id)).run());
+      });
+    } catch {
+      return festerFehler("Reihenfolge konnte nicht gespeichert werden.");
+    }
+    const einheiten = db.select({ id: lagerorte.id }).from(lagerorte)
+      .where(eq(lagerorte.fachplanId, v.fachplanId)).all().map((e) => e.id);
+    revalidate(v.fachplanId, einheiten);
+    return { ok: true };
+  });
+}
 
 export async function fachLoeschen(eingabe: unknown, db: DB = getDb()): Promise<ActionErgebnis> {
   const viewer = await requireLagerbuchAdmin();

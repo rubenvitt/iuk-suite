@@ -5,11 +5,12 @@
  * dieselben Funktionen. Eine zweite Sortierung im Client liefe beim nächsten Griff auseinander, und
  * dann ginge das Papier in einer anderen Richtung um das Fahrzeug als der Schirm.
  *
- * DER RUNDGANG IST FEST (Ruben, 06.12.2026): Fahrerseite von vorn nach hinten, Heck von links nach
- * rechts, Beifahrerseite von hinten nach vorn, dann der Innenraum und zuletzt, was man heraustragen
- * kann (Notfallrucksack, Koffer). Start ist immer vorn links. Die Reihenfolge eines Fachs zählt je
- * Seite ab 1 — links und rechts VON VORN, am Heck von links —, damit „rechts, 2. Fach" am Fahrzeug
- * dasselbe heißt wie in der Liste. Rechts läuft der Weg deshalb rückwärts durch die Zahlen.
+ * DIE FOLGE LEGT DIE VERWALTUNG FEST (IDA-476, Ruben 14.12.2026): `schritt` ist die Stelle eines
+ * Fachs im Laufweg seines Plans, frei geordnet. Seite und Reihenfolge sagen nur noch, WO das Fach
+ * liegt („rechts, 2. Fach“) — für die Lagekarte und die Lage-Zeile. Vorher war der Rundgang fest
+ * (links von vorn, Heck, rechts von hinten, innen, tragbar; Ruben 06.12.2026); Migration 0036 hat
+ * genau diese Folge als Anfangswert in `schritt` geschrieben, sodass sich beim Umstieg nichts
+ * verschob. Bei gleichem `schritt` (ein Fach, das ohne ihn angelegt wurde) gilt der alte Rundgang.
  *
  * ⚠️ EIN FACH OHNE LAGE (das Label steht in keinem Fachplan, oder die Einheit hat keinen) KOMMT
  * HINTER ALLE FÄCHER MIT LAGE, in der alten natürlichen Folge („Fach 2" vor „Fach 10"). So ändert
@@ -27,8 +28,11 @@ export const SEITE_LABEL: Record<Seite, string> = {
   tragbar: "Tragbar",
 };
 
-/** Was ein Fach an Lage trägt. */
-export type FachLage = { seite: Seite; reihenfolge: number };
+/**
+ * Was ein Fach an Lage trägt. `schritt` ist die Stelle im Laufweg (IDA-476); fehlt er, zählt er
+ * als 0, und der alte Rundgang entscheidet.
+ */
+export type FachLage = { seite: Seite; reihenfolge: number; schritt?: number };
 
 export function istSeite(wert: unknown): wert is Seite {
   return typeof wert === "string" && (SEITEN as readonly string[]).includes(wert);
@@ -49,10 +53,10 @@ export function lageText(lage: FachLage): string {
   return `${SEITE_LABEL[lage.seite].toLocaleLowerCase("de")}, ${lage.reihenfolge}. Fach`;
 }
 
-/** Wo auf dem Rundgang ein Fach steht: kleiner heißt früher. */
-function wegRang(lage: FachLage): [number, number] {
+/** Wo auf dem Laufweg ein Fach steht: kleiner heißt früher. Erst `schritt`, dann der alte Rundgang. */
+function wegRang(lage: FachLage): [number, number, number] {
   const seite = SEITEN.indexOf(lage.seite);
-  return [seite, lage.seite === "rechts" ? -lage.reihenfolge : lage.reihenfolge];
+  return [lage.schritt ?? 0, seite, lage.seite === "rechts" ? -lage.reihenfolge : lage.reihenfolge];
 }
 
 /** Die natürliche Folge zweier Labels ohne Lage — „Fach 2" vor „Fach 10" (IDA-434). */
@@ -76,9 +80,9 @@ export function laufwegFolge(lagen: Lagen) {
     const la = lageVon(lagen, a);
     const lb = lageVon(lagen, b);
     if (la && lb) {
-      const [sa, ra] = wegRang(la);
-      const [sb, rb] = wegRang(lb);
-      return sa - sb || ra - rb || fachFolge(a, b);
+      const [wa, sa, ra] = wegRang(la);
+      const [wb, sb, rb] = wegRang(lb);
+      return wa - wb || sa - sb || ra - rb || fachFolge(a, b);
     }
     if (la || lb) return la ? -1 : 1;
     return fachFolge(a, b);
@@ -130,10 +134,12 @@ export function lagekarte(faecher: readonly (FachLage & { name: string })[]): Re
  * Die Lagen als Liste — für eine Client-Insel, die keine `Map` als Prop bekommen soll (eine Map
  * überquert die RSC-Grenze nicht).
  */
-export type LageEintrag = { schluessel: string; seite: Seite; reihenfolge: number };
+export type LageEintrag = { schluessel: string; seite: Seite; reihenfolge: number; schritt: number };
 export function lagenAlsListe(lagen: Lagen): LageEintrag[] {
-  return [...lagen].map(([schluessel, l]) => ({ schluessel, seite: l.seite, reihenfolge: l.reihenfolge }));
+  return [...lagen].map(([schluessel, l]) => ({
+    schluessel, seite: l.seite, reihenfolge: l.reihenfolge, schritt: l.schritt ?? 0,
+  }));
 }
 export function lagenAusListe(liste: readonly LageEintrag[]): Map<string, FachLage> {
-  return new Map(liste.map((l) => [l.schluessel, { seite: l.seite, reihenfolge: l.reihenfolge }]));
+  return new Map(liste.map((l) => [l.schluessel, { seite: l.seite, reihenfolge: l.reihenfolge, schritt: l.schritt }]));
 }
