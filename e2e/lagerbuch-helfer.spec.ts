@@ -1220,7 +1220,7 @@ test.describe("Zaehlschritt — EINE Leiste statt zwei (2026-12-03)", () => {
       const stand = page.locator("[data-rolle='zaehl-stand']");
       const leiste = page.locator("[data-rolle='abschlussleiste']");
       const ueberlauf = () => page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>("[data-rolle='zaehl-stand'], [data-rolle='abschlussleiste'], [data-rolle='holliste-leiste'], html")]
+        [...document.querySelectorAll<HTMLElement>("[data-rolle='zaehl-stand'], [data-rolle='abschlussleiste'], [data-rolle='holliste-leiste'], [data-rolle='nf-zeile'], [data-rolle='hol-fach'], html")]
           .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.dataset.rolle ?? e.tagName));
 
       await expect(stand).toContainText(/Noch \d+ von \d+ (Fach|Fächern) offen/);
@@ -1251,6 +1251,10 @@ test.describe("Zaehlschritt — EINE Leiste statt zwei (2026-12-03)", () => {
       await holen.click();
       await expect(page.locator("[data-rolle='holliste-stand']")).toContainText("Stand jetzt");
       await expect(page.locator("[data-rolle='nf-zeile']").first()).toContainText("E2E Geräte Pflaster");
+      // IDA-476: Stammplatz als Gruppenkopf, darunter der Nachfüllplatz — beide umbrechen.
+      await expect(page.locator("[data-rolle='hol-fach']").first()).toContainText("Handlager, Ebene 12, Fach A3");
+      await expect(page.locator("[data-rolle='nf-nachfuell']").first())
+        .toContainText("E2E Einräum-Schrank, Ebene 3, Fach RESERVE-LANG-0001");
       expect(await ueberlauf()).toEqual([]);
       await info.attach(`holliste-${breite}`, { body: await page.screenshot(), contentType: "image/png" });
       await page.locator("[data-rolle='holliste-fertig']").click();
