@@ -9,6 +9,7 @@ import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { BuchungAbgewiesen } from "../_lib/buchungAbgewiesen";
 import { HANDLAGER_ID, LAGER_IDS } from "../_lib/konstanten";
 import { lagerAus } from "../_lib/lesepfade/lager";
+import { PlatzFelder, platzAenderung, pruefePlatzSchraenke } from "../_lib/lagerplatzEingabe";
 import { lagerOrte } from "../_lib/lesepfade/orte";
 import { revalidiereBestand } from "../_lib/revalidierung";
 import { umlagerungAusBereich } from "../_lib/schreibpfade/umlagerung";
@@ -64,6 +65,8 @@ const LagerArtikelSchema = z.object({
   artikelId: z.string().min(1),
   fach: z.string().trim().max(60, "Höchstens 60 Zeichen"),
   mindestbestand: z.coerce.number().int().min(0, "Nicht negativ").max(100000),
+  /** IDA-476 — Stammplatz (Schrank, Ebene) und Nachfüllplatz in diesem Lager. */
+  ...PlatzFelder,
 });
 
 /**
@@ -79,14 +82,18 @@ export async function lagerArtikelSpeichern(eingabe: unknown, db: DB = getDb()):
     if (!lagerAus(db, v.lagerId)) return { ok: false, fehler: "Dieses Lager gibt es nicht." };
     const art = db.select({ id: artikel.id }).from(artikel).where(eq(artikel.id, v.artikelId)).get();
     if (!art) return { ok: false, fehler: "Diesen Artikel gibt es nicht mehr." };
+    const platzFehler = pruefePlatzSchraenke(db, v.lagerId, v);
+    if (platzFehler) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: platzFehler };
+    const platz = platzAenderung(v);
     const zeile = db.select({ id: lagerArtikel.id }).from(lagerArtikel)
       .where(and(eq(lagerArtikel.lagerId, v.lagerId), eq(lagerArtikel.artikelId, v.artikelId))).get();
     if (zeile) {
-      db.update(lagerArtikel).set({ fach: v.fach, mindestbestand: v.mindestbestand })
+      db.update(lagerArtikel).set({ fach: v.fach, mindestbestand: v.mindestbestand, ...platz })
         .where(eq(lagerArtikel.id, zeile.id)).run();
     } else {
       db.insert(lagerArtikel).values({
         id: newId(), lagerId: v.lagerId, artikelId: v.artikelId, fach: v.fach, mindestbestand: v.mindestbestand,
+        ...platz,
       }).run();
     }
     // Bund-Lager-Seite und Bestellung lesen Fach und Mindestmenge (beide in `BESTANDSFLAECHEN`).

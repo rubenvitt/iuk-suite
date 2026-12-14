@@ -38,6 +38,9 @@ import { useOffenerVorgang } from "./offenerVorgang";
 import { useUeberbestand } from "./useUeberbestand";
 import { fachSatz, merkeNachCheck } from "../_lib/ueberbestand";
 import { packungText } from "../_lib/packung";
+import {
+  holWeg, platzRang, platzText, vergleichePlatzRang, type HolPlaetze, type HolWeg, type PlatzRang,
+} from "../_lib/domain/lagerplatz";
 import { FahrzeugSchritt } from "./FahrzeugSchritt";
 import { monatVon } from "../_lib/domain/kastenAblauf";
 import {
@@ -85,6 +88,8 @@ export type CheckPos = {
   handlagerBestand: number;
   /** IDA-445: „Dose" zu 50 — im Zählschritt steht dann „+1 Dose" neben dem Zähler. */
   packung?: { einheit: string; menge: number };
+  /** IDA-476: Stammplatz und Nachfüllplatz; fehlt er, gilt das Lager-Fach wie vorher. */
+  plaetze?: HolPlaetze;
 };
 /** IDA-411: `selbsttest` = der Check fragt „Selbsttest bestanden?" (C3, AED). */
 export type CheckGeraet = {
@@ -162,6 +167,17 @@ type Phase = "zaehlen" | "geraete" | "sauerstoff" | "fahrzeug";
  */
 type FachStand = "aufgedeckt" | "fertig";
 /** „1 Gerät" · „2 Geräte" — statt „Gerät(e)". */
+/** IDA-476: der Nachfüllplatz unter „Holen aus“, wenn der Stammplatz nicht reicht. */
+function NachfuellHinweis({ rest }: { rest: HolWeg["rest"] }) {
+  if (!rest) return null;
+  return (
+    <div className={s.nfWoher} data-rolle="nf-nachfuell">
+      <span>{rest.art === "rest" ? "Den Rest holen aus" : "Reicht es nicht, holen aus"}</span>
+      <span className={s.fach}>{rest.platz}</span>
+    </div>
+  );
+}
+
 function mehrzahl(n: number, eins: string, viele: string): string {
   return `${n} ${n === 1 ? eins : viele}`;
 }
@@ -769,6 +785,12 @@ export function CheckFlow({
   const gezaehlt = (p: CheckPos) => ist[p.id] !== undefined;
   const zuViel = (p: CheckPos) => ueberschuss(istWert(p), p.soll, p.sollMax);
   const luecke = (p: CheckPos) => Math.max(0, p.soll - istWert(p));
+  /** IDA-476: wo zuerst geholt wird und ob der Nachfüllplatz dazukommt; ohne Plätze das Lager-Fach. */
+  const holWegVon = (p: CheckPos): HolWeg => holWeg(p.plaetze ?? {
+    stammplatz: platzText(lager.name, { schrank: null, ebene: null, fach: p.handlagerFach }),
+    stammRang: platzRang({ schrank: null, ebene: null, fach: p.handlagerFach }, null),
+    nachfuellplatz: null, nachfuellRang: null, stammBestand: null,
+  }, Math.min(luecke(p), p.handlagerBestand));
   /*
    * IDA-442: GEKAPPT BEIM LESEN, nicht beim Schreiben. Die Zählung bleibt nach dem Aufdecken
    * änderbar; „aufgefüllt" gilt dann höchstens bis zur neuen Lücke, „in die Box" höchstens bis zum
@@ -1574,12 +1596,18 @@ export function CheckFlow({
   if (holAnsicht) {
     const positionen = soll.filter((p) => holAnsicht.ids.includes(p.id));
     const zielFaecher = new Set(positionen.map((p) => p.fachLabel));
+    // IDA-476: gruppiert nach dem Platz, an dem zuerst geholt wird, in der Folge der Schränke.
     const gruppen = (() => {
-      const je = new Map<string, CheckPos[]>();
-      for (const p of positionen) je.set(p.handlagerFach, [...(je.get(p.handlagerFach) ?? []), p]);
+      const je = new Map<string, { rang: PlatzRang; zeilen: CheckPos[] }>();
+      for (const p of positionen) {
+        const weg = holWegVon(p);
+        const g = je.get(weg.erst) ?? { rang: weg.erstRang, zeilen: [] };
+        g.zeilen.push(p);
+        je.set(weg.erst, g);
+      }
       return [...je.entries()]
-        .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "de", { numeric: true })))
-        .map(([handlagerFach, zeilen]) => ({ handlagerFach, zeilen }));
+        .sort(([, a], [, b]) => vergleichePlatzRang(a.rang, b.rang))
+        .map(([platz, g]) => ({ platz, zeilen: g.zeilen }));
     })();
     // IDA-442: im Vollcheck wird neu verplombt, wenn alles drin ist — also auch hier, nach dem Einräumen.
     const plombenHier = setzen.filter((p) => zielFaecher.has(plombeFach(p)));
@@ -1614,11 +1642,9 @@ export function CheckFlow({
           </p>
         </div>
         <div className={s.fachraster} data-rolle="holliste">
-          {gruppen.map(({ handlagerFach, zeilen }) => (
-            <div key={handlagerFach} data-rolle="hol-fach">
-              <div className={s.fachKopf}>
-                {handlagerFach ? `${lager.name}-Fach ${handlagerFach}` : lager.name}
-              </div>
+          {gruppen.map(({ platz, zeilen }) => (
+            <div key={platz} data-rolle="hol-fach">
+              <div className={s.fachKopf}>{platz}</div>
               <div className={s.karte}>
                 {zeilen.map((p) => (
                   <div className={`${s.nfZeile} ${s.nfBand}`} key={p.id} data-rolle="nf-zeile">
@@ -1635,6 +1661,7 @@ export function CheckFlow({
                           <HelferChip ton="gelb">Im {lager.name} sind nur {p.handlagerBestand}</HelferChip>
                         </div>
                       )}
+                      {p.handlagerBestand > 0 && <NachfuellHinweis rest={holWegVon(p).rest} />}
                       <div className={s.nfWoher} data-rolle="hol-ziel">
                         <span>Einräumen in</span>
                         <span className={s.fach}>{p.fachLabel}</span>
@@ -1770,20 +1797,22 @@ export function CheckFlow({
     /** Was die Helferin aus dem Handlager holt: Handlager-Fach, nur was da ist, knapp. */
     const woher = (p: CheckPos) => {
       const nehmen = Math.min(luecke(p), p.handlagerBestand);
+      const weg = holWegVon(p);
       return (
         <>
           <div className={s.nfWoher} data-rolle="nf-woher">
             {nehmen === 0 ? (
               <HelferChip ton="rot">Im {lager.name} ist nichts da</HelferChip>
-            ) : p.handlagerFach ? (
+            ) : weg.erst !== lager.name ? (
               <>
                 <span>Holen aus</span>
-                <span className={s.fach} data-rolle="nf-handlagerfach">{lager.name}-Fach {p.handlagerFach}</span>
+                <span className={s.fach} data-rolle="nf-handlagerfach">{weg.erst}</span>
               </>
             ) : (
               <span>Aus dem {lager.name} holen</span>
             )}
           </div>
+          {nehmen > 0 && <NachfuellHinweis rest={weg.rest} />}
           {nehmen > 0 && nehmen < luecke(p) && (
             <div className={s.nfWoher} data-rolle="nf-knapp">
               <HelferChip ton="gelb">Im {lager.name} sind nur {nehmen}</HelferChip>
