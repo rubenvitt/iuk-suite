@@ -424,7 +424,7 @@ export function TemplatePosEditor({
           offene={fach.offene}
           onOffene={fach.setOffene}
           inhalt={(gruppe) => (
-            <div style={{ display: "grid", gap: SPACE.sm }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm }}>
             {bearbeiten && gruppe.positionen.length > 1 ? (
               <div>
                 <Button icon={<Ikone name="auf-ab" groesse={16} />} onClick={() => setOrdnen(gruppe.fach)}>

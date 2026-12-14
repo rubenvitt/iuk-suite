@@ -584,7 +584,7 @@ export function SollEditor({
           offene={fach.offene}
           onOffene={fach.setOffene}
           inhalt={(gruppe) => (
-            <div style={{ display: "grid", gap: SPACE.sm }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm }}>
             {/* IDA-476: ein Fach mit Zeilen aus der Vorlage ordnet die Vorlage. */}
             {bearbeiten && gruppe.positionen.length > 1
               && gruppe.positionen.every((p) => p.herkunft === "manuell") ? (
