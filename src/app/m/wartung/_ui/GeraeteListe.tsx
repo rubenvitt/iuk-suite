@@ -16,6 +16,7 @@ import type { FahrzeugWahl } from "../_lib/fahrzeugsuche";
 import type { BekannteOrte, Ergebnis, GeraetZeile } from "../_lib/typen";
 import { GeraetFormular, type GeraetWerte } from "./GeraetFormular";
 import { GruppenFilter } from "./GruppenFilter";
+import { LagerbuchUebernahme, type UebernehmbaresGeraet } from "./LagerbuchUebernahme";
 import { NICHT_GESPEICHERT } from "./useAktion";
 import { FristChip, OrtText, stundenText, ZustandChip } from "./teile";
 import s from "./wartung.module.css";
@@ -36,7 +37,7 @@ function inAdresse(name: "frist" | "zustand", wert: string | null) {
 }
 
 export function GeraeteListe({
-  zeilen, arten, gruppen, orte, fahrzeuge, verwalter, gruppenWahl, gewaehlt, filter,
+  zeilen, arten, gruppen, orte, fahrzeuge, verwalter, gruppenWahl, gewaehlt, filter, lagerbuch = [],
 }: {
   zeilen: GeraetZeile[];
   arten: { id: string; name: string; einzahl: string }[];
@@ -49,7 +50,10 @@ export function GeraeteListe({
   gewaehlt: string | null;
   /** Aus `?frist=` und `?zustand=` (IDA-381): die Kennzahlen der Übersicht führen hierher. */
   filter: GeraeteFilter;
+  /** IDA-477: Geräte des Lagerbuchs ohne Akte, die sich übernehmen lassen (nur für Verwaltende). */
+  lagerbuch?: UebernehmbaresGeraet[];
 }) {
+  const [uebernahme, setUebernahme] = useState(false);
   const { message } = App.useApp();
   const router = useRouter();
   const [art, setArt] = useState("alle");
@@ -70,7 +74,7 @@ export function GeraeteListe({
   const artWahl = arten.filter((a) => zeilen.some((g) => g.artId === a.id));
   const start = useMemo<GeraetWerte>(() => ({
     gruppeId: gewaehlt ?? gruppen[0]?.id ?? "", artId: arten[0]?.id ?? "", name: "", hersteller: "", typ: "", seriennr: "",
-    ortArt: "lager", ort: "", fahrzeugId: null, stunden: null, hinweise: "", pruefanleitung: "",
+    ortArt: "lager", ort: "", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "",
   }), [gewaehlt, gruppen, arten]);
 
   const speichern = (w: GeraetWerte) => {
@@ -101,11 +105,27 @@ export function GeraeteListe({
       <Seitenkopf
         titel="Geräte"
         aktionen={verwalter && gruppen.length > 0 ? (
-          <Button type="primary" icon={<Icons8Ikone name="plus" groesse={16} />} onClick={() => { setFeldFehler({}); setAnlegen(true); }}>
-            Gerät anlegen
-          </Button>
+          <div className={s.reihe}>
+            {lagerbuch.length > 0 && (
+              <Button icon={<Icons8Ikone name="download" groesse={16} />} onClick={() => setUebernahme(true)}>
+                Aus dem Lagerbuch
+              </Button>
+            )}
+            <Button type="primary" icon={<Icons8Ikone name="plus" groesse={16} />} onClick={() => { setFeldFehler({}); setAnlegen(true); }}>
+              Gerät anlegen
+            </Button>
+          </div>
         ) : undefined}
       />
+      {uebernahme && (
+        <LagerbuchUebernahme
+          geraete={lagerbuch}
+          gruppen={gruppen}
+          arten={arten}
+          gewaehlt={gewaehlt}
+          onSchliessen={() => setUebernahme(false)}
+        />
+      )}
       {(gruppenWahl.length > 1 || artWahl.length > 1 || gibtUnterwegs || gibtFaellige || frist || gibtZustaende || zustand) && (
         <div className={s.reihe}>
           <GruppenFilter wahl={gruppenWahl} gewaehlt={gewaehlt} />
@@ -180,7 +200,7 @@ export function GeraeteListe({
             title: "Standort", key: "ort",
             render: (_: unknown, g: GeraetZeile) => (
               <div>
-                <OrtText ortArt={g.ortArt} ort={g.ort} />
+                <OrtText ortArt={g.ortArt} ort={g.ort} fach={g.fach} />
                 <div className={s.neben}>{g.gruppeName}</div>
               </div>
             ),

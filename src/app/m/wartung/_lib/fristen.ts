@@ -86,6 +86,8 @@ export function fristStand(
   stundenJetzt: number | null,
   heute: string,
   ereignis: Ereignis | null = null,
+  /** Die erste Frist ohne Erledigung (IDA-477, `startfrist`): gilt nur, solange `letzte` fehlt. */
+  start: string | null = null,
 ): FristStand {
   if (vorlage.anlass) {
     // Nachgetragen mit einem Tag vor dem Ereignis zählt nicht, auch wenn es danach erfasst wurde.
@@ -96,17 +98,17 @@ export function fristStand(
       text: faellig ? `${vorlage.anlass === "einsatz" ? "eingesetzt" : "zurück"} am ${datum(ereignis.am)}` : ANLASS_TEXT[vorlage.anlass],
     };
   }
-  const faelligAm = letzte && vorlage.monate ? plusMonate(letzte.am, vorlage.monate) : null;
+  const faelligAm = letzte && vorlage.monate ? plusMonate(letzte.am, vorlage.monate) : letzte ? null : start;
   const faelligBeiStunden = vorlage.stunden && letzte && letzte.stunden != null ? letzte.stunden + vorlage.stunden : null;
   const restTage = faelligAm ? tageBis(faelligAm, heute) : null;
   const reststunden = faelligBeiStunden != null && stundenJetzt != null ? faelligBeiStunden - stundenJetzt : null;
 
   let stufe: Stufe = "ok";
-  if (!letzte || (restTage != null && restTage < 0) || (reststunden != null && reststunden <= 0)) stufe = "ueberfaellig";
+  if ((!letzte && !start) || (restTage != null && restTage < 0) || (reststunden != null && reststunden <= 0)) stufe = "ueberfaellig";
   else if ((restTage != null && restTage <= BALD_TAGE) || (reststunden != null && reststunden <= BALD_STUNDEN)) stufe = "bald";
 
   let text: string;
-  if (!letzte) text = "noch nie erledigt";
+  if (!letzte && !faelligAm) text = "noch nie erledigt";
   else if (reststunden != null && reststunden <= 0) text = reststunden === 0 ? "Stundenintervall erreicht" : `${-reststunden} h über dem Intervall`;
   else if (restTage != null && restTage < 0) text = `seit ${tage(-restTage)} überfällig`;
   else if (reststunden != null && reststunden <= BALD_STUNDEN) text = `noch ${reststunden} Betriebsstunden`;

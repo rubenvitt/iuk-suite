@@ -27,7 +27,7 @@ function geraet(id: string, name: string, stufe: Stufe | null, zustand: Zustand)
     : null;
   return {
     id, name, hersteller: "", typ: "", seriennr: "", gruppeId: "g1", gruppeName: "IuK", artId: "a1", artEinzahl: "Stromerzeuger",
-    ikone: "", stundenPflicht: false, kiste: false, ortArt: "lager", ort: "Lager", fahrzeugId: null, stunden: null, hinweise: "",
+    ikone: "", stundenPflicht: false, kiste: false, ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null, hinweise: "",
     pruefanleitung: "", aktiv: true, zustand, plan: [], staende: naechste ? [naechste] : [], naechste, offeneMaengel: 0, fehlend: 0,
   } as unknown as GeraetZeile;
 }

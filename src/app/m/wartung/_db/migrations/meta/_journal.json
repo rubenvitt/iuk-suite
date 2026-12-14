@@ -64,6 +64,13 @@
       "when": 1794147916839,
       "tag": "0008_ausleihe",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797260214886,
+      "tag": "0009_lagerbuch",
+      "breakpoints": true
     }
   ]
 }

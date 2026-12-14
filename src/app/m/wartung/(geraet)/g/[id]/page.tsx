@@ -79,7 +79,7 @@ export default async function Steckbrief({ params }: { params: Promise<{ id: str
       </div>
       <div className={s.reihe} style={{ marginTop: 12 }}>
         <ZustandChip z={g.zustand} />
-        <span className={s.neben}><OrtText ortArt={g.ortArt} ort={g.ort} /></span>
+        <span className={s.neben}><OrtText ortArt={g.ortArt} ort={g.ort} fach={g.fach} /></span>
         {g.stunden !== null && <span className={`${s.neben} ${s.ziffern}`}>{stundenText(g.stunden)}</span>}
       </div>
     </section>
