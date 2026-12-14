@@ -20,7 +20,7 @@ export type GeraetWerte = GeraetEingabe;
  * löscht der Aufrufer den Entwurf (`loescheEntwurf`).
  */
 export function GeraetFormular({
-  entwurfSchluessel, offen, titel, start, gruppen, arten, orte, fahrzeuge, laeuft, feldFehler, onAbbrechen, onSpeichern,
+  entwurfSchluessel, offen, titel, start, gruppen, arten, orte, fahrzeuge, laeuft, feldFehler, onAbbrechen, onSpeichern, ausLagerbuch = false,
 }: {
   /** `wartung:geraet:neu` bzw. `wartung:geraet:<id>`. */
   entwurfSchluessel: string;
@@ -36,6 +36,8 @@ export function GeraetFormular({
   feldFehler: Record<string, string>;
   onAbbrechen: () => void;
   onSpeichern: (w: GeraetWerte) => void;
+  /** Aus dem Lagerbuch (IDA-477): Bezeichnung, Ort und Fach kommen von dort und sind hier gesperrt. */
+  ausLagerbuch?: boolean;
 }) {
   const [w, setW] = useState<GeraetWerte>(start);
   const entwurf = useEntwurf<GeraetWerte>({ schluessel: entwurfSchluessel, stand: w, wiederherstellen: setW });
@@ -74,7 +76,7 @@ export function GeraetFormular({
           <Select id="gw-art" value={w.artId || undefined} onChange={(v) => setze({ artId: v })} options={arten.map((a) => ({ value: a.id, label: a.einzahl }))} />
         </Form.Item>
         <Form.Item label="Bezeichnung" htmlFor="gw-name" {...fehler("name")}>
-          <Input id="gw-name" autoFocus value={w.name} maxLength={NAME_MAX} onChange={(e) => setze({ name: e.target.value })} />
+          <Input id="gw-name" autoFocus={!ausLagerbuch} disabled={ausLagerbuch} value={w.name} maxLength={NAME_MAX} onChange={(e) => setze({ name: e.target.value })} />
         </Form.Item>
         <Form.Item label="Hersteller" htmlFor="gw-hersteller" {...fehler("hersteller")}>
           <Input id="gw-hersteller" value={w.hersteller} maxLength={KURZ_MAX} onChange={(e) => setze({ hersteller: e.target.value })} />
@@ -87,6 +89,7 @@ export function GeraetFormular({
         </Form.Item>
         <Form.Item label="Steht auf">
           <Radio.Group
+            disabled={ausLagerbuch}
             value={w.ortArt}
             onChange={(e) => setzeOrt(w.ort, e.target.value)}
             options={[{ value: "lager", label: "Lager" }, { value: "fahrzeug", label: "Fahrzeug" }]}
@@ -100,12 +103,18 @@ export function GeraetFormular({
         >
           <AutoComplete
             id="gw-ort"
+            disabled={ausLagerbuch}
             value={w.ort}
             onChange={(v: string) => setzeOrt(v)}
             options={ortOptionen(w.ortArt === "fahrzeug" ? fahrzeuge : [], orte[w.ortArt], w.ort)}
             maxLength={NAME_MAX}
           />
         </Form.Item>
+        {w.ortArt === "fahrzeug" && (
+          <Form.Item label="Fach" htmlFor="gw-fach" {...fehler("fach")}>
+            <Input id="gw-fach" disabled={ausLagerbuch} value={w.fach} maxLength={NAME_MAX} onChange={(e) => setze({ fach: e.target.value })} />
+          </Form.Item>
+        )}
         <Form.Item label="Betriebsstunden" htmlFor="gw-stunden" {...fehler("stunden")}>
           <InputNumber id="gw-stunden" value={w.stunden ?? undefined} min={0} precision={0} suffix="h" style={{ width: "100%" }} onChange={(v) => setze({ stunden: v ?? null })} />
         </Form.Item>

@@ -783,11 +783,14 @@ describe("Boot-Haken der Module sind verdrahtet", () => {
      *
      * ⛔ ANGEHOBEN VON `6` AUF `7` (IDA-375): `starteGemeinschaftHintergrund`
      * (`src/app/m/gemeinschaft/_lib/hintergrund.ts`), die Löschfrist für Bar-Testanfragen.
+     *
+     * ⛔ ANGEHOBEN VON `7` AUF `8` (IDA-477): `starteWartungHintergrund`
+     * (`src/app/m/wartung/_lib/lagerbuchLauf.ts`), der Abgleich mit den Geräten des Lagerbuchs.
      */
     for (const name of starterAufrufe) {
       expect(importierteNamen, `${name}: kein benannter Import in bootstrap.ts`).toContain(name);
     }
-    expect(starterAufrufe.length).toBe(7);
+    expect(starterAufrufe.length).toBe(8);
   });
 
   it("kein Blockkommentar in den zwei gelesenen Ausschnitten, denn der Filter kennt nur //", () => {

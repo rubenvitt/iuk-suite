@@ -51,7 +51,7 @@ function sichtbareGeraete(rechte: Rechte, gruppeId: string | undefined): GeraetZ
 function kurz(g: GeraetZeile) {
   return {
     id: g.id, name: g.name, art: g.artEinzahl, artId: g.artId, gruppe: g.gruppeName, gruppeId: g.gruppeId,
-    hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr, ortArt: g.ortArt, ort: g.ort, stunden: g.stunden,
+    hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr, ortArt: g.ortArt, ort: g.ort, fach: g.fach, ausLagerbuch: g.ausLagerbuch, stunden: g.stunden,
     materialkiste: g.kiste, aktiv: g.aktiv, zustand: g.zustand, offeneMaengel: g.offeneMaengel, fehlend: g.fehlend,
     naechsteFrist: g.naechste, unterwegs: g.unterwegs,
   };
@@ -131,6 +131,7 @@ const geraetFelder = {
   ort_art: z.enum(["lager", "fahrzeug"]),
   ort: z.string().max(NAME_MAX).describe("Standort im Lager oder Name des Fahrzeugs"),
   fahrzeug_id: z.string().max(100).nullable().optional().describe("Fahrzeug der Fahrzeugverwaltung, falls ort_art = fahrzeug"),
+  fach: z.string().max(NAME_MAX).optional().describe("Fach auf dem Fahrzeug, z. B. „Heck links“"),
   stunden: stunden.nullable().optional().describe("Aktueller Betriebsstundenstand"),
   hinweise: z.string().max(NOTIZ_MAX).optional().describe("Hinweise für den Steckbrief am QR-Code"),
   pruefanleitung: z.string().max(NOTIZ_MAX).optional().describe("Anleitung zum Prüfen dieses Geräts, wird bei der Prüfung angezeigt"),
@@ -329,13 +330,13 @@ export const wartungMcp: McpModul = {
       annotations: SCHREIBEN,
     }, (a) => mit("verwalter", async (z) => ergebnis(await geraetAnlegenVorgang(z, {
       gruppeId: a.gruppe_id, artId: a.art_id, name: a.name, hersteller: a.hersteller ?? "", typ: a.typ ?? "",
-      seriennr: a.seriennr ?? "", ortArt: a.ort_art, ort: a.ort, fahrzeugId: a.fahrzeug_id ?? null,
+      seriennr: a.seriennr ?? "", ortArt: a.ort_art, ort: a.ort, fahrzeugId: a.fahrzeug_id ?? null, fach: a.fach ?? "",
       stunden: a.stunden ?? null, hinweise: a.hinweise ?? "", pruefanleitung: a.pruefanleitung ?? "",
     }))));
 
     server.registerTool("wartung_geraet_aendern", {
       title: "Gerät ändern",
-      description: "Ändert die Stammdaten eines Geräts deiner Gruppe. Nur die angegebenen Felder ändern sich.",
+      description: "Ändert die Stammdaten eines Geräts deiner Gruppe. Nur die angegebenen Felder ändern sich. Bei einem Gerät aus dem Lagerbuch (ausLagerbuch) kommen Name, Ort und Fach von dort und bleiben.",
       inputSchema: { geraet_id: geraetId, ...Object.fromEntries(Object.entries(geraetFelder).map(([k, v]) => [k, v.optional()])) as {
         [K in keyof typeof geraetFelder]: z.ZodOptional<(typeof geraetFelder)[K]>
       } },
@@ -348,6 +349,7 @@ export const wartungMcp: McpModul = {
         hersteller: a.hersteller ?? alt.hersteller, typ: a.typ ?? alt.typ, seriennr: a.seriennr ?? alt.seriennr,
         ortArt: a.ort_art ?? alt.ortArt, ort: a.ort ?? alt.ort,
         fahrzeugId: a.fahrzeug_id !== undefined ? a.fahrzeug_id : a.ort_art === "lager" ? null : alt.fahrzeugId,
+        fach: a.fach ?? alt.fach,
         stunden: a.stunden !== undefined ? a.stunden : alt.stunden, hinweise: a.hinweise ?? alt.hinweise, pruefanleitung: a.pruefanleitung ?? alt.pruefanleitung,
       }));
     }));

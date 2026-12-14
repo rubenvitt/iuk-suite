@@ -19,7 +19,7 @@ import { getDb } from "../_db/client";
 import { geraet } from "../_db/schema";
 import { ladeMangel } from "./daten";
 import {
-  anlassEingabe, artEingabe, entnahmeEingabe, erledigtEingabe, feldFehlerAus, geraetEingabe, gruppeEingabe, idSchema, inhaltEingabe, mangelEingabe,
+  anlassEingabe, artEingabe, entnahmeEingabe, erledigtEingabe, feldFehlerAus, geraetEingabe, gruppeEingabe, idSchema, inhaltEingabe, lagerbuchUebernahme, mangelEingabe,
   pruefartEingabe, pruefplanEingabe, pruefungEingabe, rueckgabeEingabe, stundenEingabe, unterlageTitel, verwalterEingabe,
 } from "./eingabe";
 import { entnehmen, zuruecklegen } from "./ausleihe";
@@ -34,6 +34,9 @@ import { entferneUnterlage, entferneUnterlagen, legeUnterlageAusDateiAb } from "
 import { eingangAusBytes, schliesseEingang } from "./eingang";
 import { MB, UNTERLAGE_MAX_BYTES } from "./unterlagenGrenzen";
 import { mitFahrzeugbezug } from "./fahrzeugbezug";
+import { bereitgestellteGeraete } from "@/app/m/lagerbuch/_lib/bereitstellung";
+import { uebernehmen } from "./lagerbuch";
+import { lagerbuchAbgleichen } from "./lagerbuchLauf";
 import type { Ergebnis } from "./typen";
 import { anzeigename, nutzerAus, verwaltetGruppe, type Rechte, type Viewer } from "./zugang";
 
@@ -53,7 +56,11 @@ export async function ausfuehren(z: Akteur, arbeit: (z: Akteur) => Ergebnis | vo
       if (e instanceof Abgelehnt) return { ok: false, fehler: e.message, feldFehler: e.feld ? { [e.feld]: e.message } : undefined };
       throw e;
     }
-    if (r?.ok !== false) revalidatePath("/m/wartung", "layout");
+    if (r?.ok !== false) {
+      // IDA-477: Fristen der Geräte aus dem Lagerbuch gehen sofort zurück (MTK); wirft nie.
+      lagerbuchAbgleichen();
+      revalidatePath("/m/wartung", "layout");
+    }
     return r ?? { ok: true };
   });
 }
@@ -189,6 +196,13 @@ export const geraetLoeschenVorgang = (z: Akteur, id: unknown) => ausfuehren(z, a
   eigenesGeraet(rechte, id);
   const { unterlagen } = geraetLoeschen(getDb(), id);
   await entferneUnterlagen(unterlagen);
+});
+
+/** Geräte aus dem Lagerbuch übernehmen (IDA-477, der „Haken“) — in eine Gruppe, die man verwaltet. */
+export const lagerbuchUebernehmenVorgang = (z: Akteur, eingabe: unknown) => ausfuehren(z, ({ rechte }) => {
+  const e = geprueft(lagerbuchUebernahme, eingabe);
+  if (!verwaltetGruppe(rechte, e.gruppeId)) throw new Abgelehnt("Diese Gruppe verwaltest du nicht.", "gruppeId");
+  uebernehmen(getDb(), e.ids, { gruppeId: e.gruppeId, artId: e.artId }, bereitgestellteGeraete(), bereitgestellteFahrzeuge().fahrzeuge, Date.now());
 });
 
 export const erledigtEintragenVorgang = (z: Akteur, geraetId: unknown, eingabe: unknown) => ausfuehren(z, ({ viewer, rechte }) => {

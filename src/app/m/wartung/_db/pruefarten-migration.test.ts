@@ -22,6 +22,20 @@ const ALT = {
   itDguv: "1709a29b-2902-5f22-a055-9a0f61ba8805",
 };
 
+/**
+ * Bis vor `tag` (IDA-477): ab `0009_lagerbuch.sql` kommt Startbestand hinzu, der seine Zeilen ins Protokoll schreibt;
+ * die Prüfung hier gilt dieser Migration und dem, was bis dahin auf ihr aufbaut.
+ */
+function bisVor(tag: string, name: string): string {
+  const ziel = join(tmp, name);
+  cpSync(ORDNER, ziel, { recursive: true });
+  const journal = JSON.parse(readFileSync(join(ziel, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
+  for (const e of journal.entries) if (e.tag >= tag) rmSync(join(ziel, `${e.tag}.sql`));
+  journal.entries = journal.entries.filter((e) => e.tag < tag);
+  writeFileSync(join(ziel, "meta/_journal.json"), JSON.stringify(journal));
+  return ziel;
+}
+
 function bisVor0006(): string {
   const ziel = join(tmp, "migrations");
   cpSync(ORDNER, ziel, { recursive: true });
@@ -48,7 +62,7 @@ describe("Migration 0006: Fristen werden Prüfarten", () => {
     eintrag.run("e2", "g-it", ALT.itQuartal, "Quartalsprüfung", jetzt);
     eintrag.run("e3", "g-akku", ALT.akkuQuartal, "Quartalsprüfung", jetzt);
 
-    migrate(db, { migrationsFolder: ORDNER });
+    migrate(db, { migrationsFolder: bisVor("0009", "bis-0009") });
 
     expect(roh.prepare("SELECT id, pruefart_id FROM eintrag ORDER BY id").all()).toEqual([
       { id: "e1", pruefart_id: START.pruefart.dguv },

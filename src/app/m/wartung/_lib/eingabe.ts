@@ -26,6 +26,8 @@ export const ART_IKONEN: readonly { name: Icons8Name; titel: string }[] = [
   { name: "monitor", titel: "Bildschirm" },
   { name: "tent", titel: "Zelt" },
   { name: "package", titel: "Kiste" },
+  { name: "heart-pulse", titel: "Medizin" },
+  { name: "water", titel: "Wasser" },
   { name: "wrench", titel: "Werkzeug" },
 ];
 
@@ -51,11 +53,20 @@ export const geraetEingabe = z.object({
   ort: pflicht(NAME_MAX, "Wo steht das Gerät?"),
   /** Das Fahrzeug der Fahrzeugverwaltung (IDA-342); `null` im Lager und bei einem Fahrzeug von woanders. */
   fahrzeugId: z.string().min(1).max(100).nullable().default(null),
+  /** Das Fach auf dem Fahrzeug (IDA-477). Im Lager ohne Bedeutung, gespeichert wird dann leer. */
+  fach: frei(NAME_MAX).default(""),
   stunden,
   hinweise: frei(NOTIZ_MAX).default(""),
   pruefanleitung: frei(NOTIZ_MAX).default(""),
 });
 export type GeraetEingabe = z.infer<typeof geraetEingabe>;
+
+/** Geräte aus dem Lagerbuch übernehmen (IDA-477). Die IDs sind die des Lagerbuchs. */
+export const lagerbuchUebernahme = z.object({
+  ids: z.array(z.string().min(1).max(100)).min(1, "Bitte mindestens ein Gerät wählen.").max(200),
+  gruppeId: idSchema,
+  artId: idSchema,
+});
 
 export const erledigtEingabe = z.object({
   pruefartId: idSchema,

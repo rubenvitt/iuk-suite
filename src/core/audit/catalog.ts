@@ -842,6 +842,13 @@ export const AUDIT_TABLES = {
         "id"
       ]
     },
+    "startfrist": {
+      "mode": "audited",
+      "primaryKey": [
+        "geraet_id",
+        "pruefart_id"
+      ]
+    },
     "art_pruefart": {
       "mode": "audited",
       "primaryKey": [

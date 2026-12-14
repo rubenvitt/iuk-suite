@@ -7,7 +7,7 @@
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { WartungDb } from "../_db/client";
-import { art, artPruefart, checkpunkt, checkpunktPruefart, eintrag, entnahme, entnahmePosition, geraet, geraetPruefart, gruppe, inhalt, mangel, pruefart, unterlage } from "../_db/schema";
+import { art, artPruefart, checkpunkt, checkpunktPruefart, eintrag, entnahme, entnahmePosition, geraet, geraetPruefart, gruppe, inhalt, mangel, pruefart, startfrist, unterlage } from "../_db/schema";
 import { ladeVerwalter } from "./personen";
 import { fristStand, naechsteFrist, vergleicheStaende, zustandAus, type Anlass, type Ereignis, type LetzteErledigung } from "./fristen";
 import { geltende, pruefplan, type Abweichung, type PlanPunkt, type PruefartZeile } from "./pruefplan";
@@ -147,8 +147,8 @@ export function hatVerlauf(db: Leser, geraetId: string): boolean {
 
 /** Ob der Knopf „Akte endgültig löschen“ erscheint: ausgemustert und ohne Verlauf. */
 export function darfEndgueltigLoeschen(db: Leser, id: string): boolean {
-  const g = db.select({ aktiv: geraet.aktiv }).from(geraet).where(eq(geraet.id, id)).get();
-  return g !== undefined && !g.aktiv && !hatVerlauf(db, id);
+  const g = db.select({ aktiv: geraet.aktiv, lagerbuchId: geraet.lagerbuchId }).from(geraet).where(eq(geraet.id, id)).get();
+  return g !== undefined && !g.aktiv && g.lagerbuchId === null && !hatVerlauf(db, id);
 }
 
 export interface GeraeteFilter {
@@ -179,6 +179,8 @@ export function ladeGeraete(db: Leser, filter: GeraeteFilter): GeraetZeile[] {
   const standard = standardJeArt(db);
   const abweichungen = abweichungenJeGeraet(db, ids);
   const letzte = letzteErledigungen(db, ids);
+  const starts = new Map(db.select().from(startfrist).where(inArray(startfrist.geraetId, ids)).all()
+    .map((z) => [`${z.geraetId}|${z.pruefartId}`, z.faelligAm]));
   const unterwegs = new Set(db.select({ g: entnahme.geraetId }).from(entnahme)
     .where(and(inArray(entnahme.geraetId, ids), isNull(entnahme.zurueckAm))).all().map((z) => z.g));
   const anlaesse = letzteAnlaesse(db, ids);
@@ -195,12 +197,13 @@ export function ladeGeraete(db: Leser, filter: GeraeteFilter): GeraetZeile[] {
         g.stunden,
         filter.heute,
         v.anlass ? anlass?.[v.anlass] ?? null : null,
+        starts.get(`${g.id}|${v.id}`) ?? null,
       ));
     const eigene = offen.filter((m) => m.g === g.id);
     return {
       id: g.id, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr,
       gruppeId: g.gruppeId, gruppeName, artId: g.artId, artEinzahl, ikone, stundenPflicht, kiste,
-      ortArt: g.ortArt, ort: g.ort, fahrzeugId: g.fahrzeugId, stunden: g.stunden, hinweise: g.hinweise, pruefanleitung: g.pruefanleitung, aktiv: g.aktiv,
+      ortArt: g.ortArt, ort: g.ort, fahrzeugId: g.fahrzeugId, fach: g.fach, ausLagerbuch: g.lagerbuchId !== null, stunden: g.stunden, hinweise: g.hinweise, pruefanleitung: g.pruefanleitung, aktiv: g.aktiv,
       zustand: zustandAus(eigene), plan, staende, naechste: naechsteFrist(staende), offeneMaengel: eigene.length,
       imEinsatz: anlass?.zuletzt === "einsatz",
       // Nur Positionen, die noch auf der Liste stehen: ein Mangel zu einer entfernten Position bleibt offen,
