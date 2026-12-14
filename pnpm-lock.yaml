@@ -188,8 +188,8 @@ importers:
         specifier: ^2.12.5
         version: 2.12.5
       '@tauri-apps/plugin-dialog':
-        specifier: ^2.8.4
-        version: 2.8.4
+        specifier: ^2.9.0
+        version: 2.9.0
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1854,6 +1854,9 @@ packages:
   '@tauri-apps/api@2.12.5':
     resolution: {integrity: sha512-G9QIMt5fzED+aS4QhVK3w1HWLKpLIwH/MnpCr9z1ugGEHnS2ORmqrLkc0uALOjRK4qXJy+4Yiw8LDl/KicC1Hg==}
 
+  '@tauri-apps/api@2.13.0':
+    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
+
   '@tauri-apps/cli-darwin-arm64@2.13.0':
     resolution: {integrity: sha512-xqWG7E1j6HEcU0ZMXIxNP5MqtR3LKfvb+6iH5bvG6e3QgpaEP1Syz/j1fnX7M55Raqi6Rs4FJGTHlsG8C65Mtg==}
     engines: {node: '>= 10'}
@@ -1930,8 +1933,8 @@ packages:
     engines: {node: '>= 10'}
     hasBin: true
 
-  '@tauri-apps/plugin-dialog@2.8.4':
-    resolution: {integrity: sha512-+6ZOiXenOaxXwb8qCbBPdT2jX2cFPaVVHGIskrpmJLpmWj+qKRTD6X/z9x7hTdSQn7NedcoXCkWGej4a7dC4lw==}
+  '@tauri-apps/plugin-dialog@2.9.0':
+    resolution: {integrity: sha512-2IMHbcnBGurmEEe88uPd3/okUZdL9RgAkQem7N1lNWDnegsnQufHyeu79sIm+A20GeN34jZlxj5KEckAQIWk6w==}
 
   '@types/archiver@8.0.0':
     resolution: {integrity: sha512-YpXPbEuv9+eUIPPQWUPahj3cvs9isWRuF+J4z+KbdYVDO3rWorWQFxUVHnwPu2AgKwvgpki5F2VMX0Xx+mX45A==}
@@ -6078,6 +6081,8 @@ snapshots:
 
   '@tauri-apps/api@2.12.5': {}
 
+  '@tauri-apps/api@2.13.0': {}
+
   '@tauri-apps/cli-darwin-arm64@2.13.0':
     optional: true
 
@@ -6125,9 +6130,9 @@ snapshots:
       '@tauri-apps/cli-win32-ia32-msvc': 2.13.0
       '@tauri-apps/cli-win32-x64-msvc': 2.13.0
 
-  '@tauri-apps/plugin-dialog@2.8.4':
+  '@tauri-apps/plugin-dialog@2.9.0':
     dependencies:
-      '@tauri-apps/api': 2.12.5
+      '@tauri-apps/api': 2.13.0
 
   '@types/archiver@8.0.0':
     dependencies:
@@ -7252,7 +7257,7 @@ snapshots:
       eslint: 10.16.0
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0))(eslint@10.16.0)
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0)
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.16.0)
       eslint-plugin-react: 7.37.5(eslint@10.16.0)
       eslint-plugin-react-hooks: 7.1.1(eslint@10.16.0)
@@ -7286,7 +7291,7 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0)
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -7301,7 +7306,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint@10.16.0))(eslint@10.16.0))(eslint@10.16.0):
+  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.0
