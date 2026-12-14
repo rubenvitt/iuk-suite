@@ -370,7 +370,7 @@ services:
   # in Wartung ist oder ausfällt; die Wartung bleibt deshalb auf ntfy.sh
   # (`portal/_lib/serverwartung.ts`). Für eine Fristen-Erinnerung ist ein Ausfall unkritisch.
   ntfy:
-    image: ${SUITE_NTFY_IMAGE:-binwiederhier/ntfy:v2.38.3}
+    image: ${SUITE_NTFY_IMAGE:-binwiederhier/ntfy:v2.38.4}
     profiles: [ntfy]
     restart: unless-stopped
     command: serve
