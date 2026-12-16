@@ -61,6 +61,8 @@ export const BESTANDSFLAECHEN: readonly string[] = [
   "/m/lagerbuch/verwaltung/journal",
   /* IDA-261 — `statistikDaten` verdichtet dieselben Buchungszeilen zu Monaten. */
   "/m/lagerbuch/verwaltung/statistik",
+  /* IDA-479 — `verbrauchImZeitraum` summiert dieselben Buchungszeilen tagesgenau. */
+  "/m/lagerbuch/verwaltung/verbrauch",
   /* Zaehlt „Bestandsposten je Schrank" direkt aus `buchungen`. */
   "/m/lagerbuch/verwaltung/lagerorte",
   /* `inventurZeilen` — Soll gegen Ist, also Bestand. */

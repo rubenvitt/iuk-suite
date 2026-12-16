@@ -53,7 +53,7 @@ export const LAGERBUCH_NAV: SuiteNavItem[] = [
   // „Check durchführen".
   {
     key: "entnahme", title: "Entnahme", href: "/helfer", ikon: "entnahme", abschnitt: AM_REGAL,
-    stichworte: ["Verbrauch", "Ausgabe", "herausnehmen"],
+    stichworte: ["Ausgabe", "herausnehmen"],
   },
   /*
    * DRK-313 — DER EINZIGE WEG IN DIE AUFFUELLANSICHT, und das ist Absicht.
@@ -156,7 +156,10 @@ export const LAGERBUCH_NAV: SuiteNavItem[] = [
    * über Monate. Sie steht UNTER dem Journal, weil sie aus genau denselben
    * Zeilen gerechnet wird; wer eine Zahl nicht glaubt, findet die Buchungen
    * einen Eintrag darüber. */
-  { key: "statistik", title: "Statistik", href: "/verwaltung/statistik", ikon: "statistik", abschnitt: "Protokoll", stichworte: ["Auswertung", "Verbrauch"] },
+  { key: "statistik", title: "Statistik", href: "/verwaltung/statistik", ikon: "statistik", abschnitt: "Protokoll", stichworte: ["Auswertung", "Monate"] },
+  /* IDA-479 — Verbrauch tagesgenau je Ort und Artikel, für „was ist beim Einsatz am Samstag
+   * weggegangen?". Neben der Statistik, weil beide dieselbe Zuordnung rechnen. */
+  { key: "verbrauch", title: "Verbrauch", href: "/verwaltung/verbrauch", ikon: "verbrauch", abschnitt: "Protokoll", stichworte: ["Einsatz", "Fehlmenge", "verbraucht"] },
 
   /* DRK-312 — die QR-Karte je Handlager bzw. Einheit.
    *

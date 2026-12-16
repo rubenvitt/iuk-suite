@@ -196,6 +196,7 @@ import lagerbuchInventurBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/
 import lagerbuchVerfallJeLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-verfall-je-lager";
 import lagerbuchReihenfolgeSelbstFestlegen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-14-reihenfolge-selbst-festlegen";
 import lagerbuchFesterLagerplatz from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-14-fester-lagerplatz";
+import lagerbuchVerbrauchImZeitraum from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-16-verbrauch-im-zeitraum";
 import lagerbuchWartungsgeraeteAmFahrzeug from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-16-wartungsgeraete-am-fahrzeug";
 import lagerbuchGeraeteFristen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-geraete-fristen";
 import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
@@ -427,6 +428,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchZaehlen,
   lagerbuchReihenfolgeSelbstFestlegen,
   lagerbuchFesterLagerplatz,
+  lagerbuchVerbrauchImZeitraum,
   lagerbuchWartungsgeraeteAmFahrzeug,
   kontrolleStornieren,
   ruecklaufVomFahrzeug,
