@@ -44,7 +44,8 @@ import { CheckDurchfuehrenKnopf } from "../CheckDurchfuehrenKnopf";
 import { ChecklisteKnopf } from "../ChecklisteKnopf";
 import { AufladenDialog } from "./AufladenDialog";
 import { SauerstoffAmFahrzeug } from "./SauerstoffAmFahrzeug";
-import FahrzeugBlatt, { dynamic, fahrzeugInhalt, verfallKennzahlen } from "./page";
+import { renderToStaticMarkup } from "react-dom/server";
+import FahrzeugBlatt, { dynamic, fahrzeugInhalt, verfallKennzahlen, WartungsgeraeteImFach } from "./page";
 
 const mocks = vi.hoisted(() => ({
   setAktiv: vi.fn(),
@@ -923,5 +924,18 @@ describe("FahrzeugAktivToggle und echter Loeschdialog", () => {
     expect(quelle).toContain("pruefeLoeschbar");
     expect(quelle).toContain("loescheElement");
     expect(quelle).toContain("deaktiviereElement");
+  });
+});
+
+describe("Fahrzeugblatt — Geräte aus der Wartung", () => {
+  it("zeigt sie unter ihrem Fach und ohne Geräte nichts", () => {
+    const html = renderToStaticMarkup(
+      <WartungsgeraeteImFach gruppen={[{ fach: "G3", namen: ["Stromerzeuger"] }, { fach: "", namen: ["Kochplatte"] }]} />,
+    );
+    expect(html).toContain("Geräte aus der Wartung");
+    expect(html).toContain("G3");
+    expect(html).toContain("Stromerzeuger");
+    expect(html).toContain("Ohne Fach");
+    expect(renderToStaticMarkup(<WartungsgeraeteImFach gruppen={[]} />)).toBe("");
   });
 });
