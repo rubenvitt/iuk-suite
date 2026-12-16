@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { aktiverEintrag } from "@/core/shell/SuiteNav";
 import { LAGERBUCH_NAV } from "./nav";
 
-describe("LAGERBUCH_NAV: die fünfundzwanzig Ziele", () => {
-  it("führt genau die 25 Einträge in Abschnitten, in dieser Reihenfolge", () => {
+describe("LAGERBUCH_NAV: die sechsundzwanzig Ziele", () => {
+  it("führt genau die 26 Einträge in Abschnitten, in dieser Reihenfolge", () => {
     // Die Stichworte stehen im eigenen Fall unten — hier geht es um das, was SICHTBAR ist.
     expect(LAGERBUCH_NAV.map((e) => {
       const sichtbar = { ...e };
@@ -48,6 +48,7 @@ describe("LAGERBUCH_NAV: die fünfundzwanzig Ziele", () => {
       { key: "journal", title: "Journal", href: "/verwaltung/journal", ikon: "journal", abschnitt: "Protokoll" },
       // IDA-261: die Verdichtung des Journals, deshalb direkt darunter.
       { key: "statistik", title: "Statistik", href: "/verwaltung/statistik", ikon: "statistik", abschnitt: "Protokoll" },
+      { key: "verbrauch", title: "Verbrauch", href: "/verwaltung/verbrauch", ikon: "verbrauch", abschnitt: "Protokoll" },
       // DRK-312: die QR-Karte je Handlager bzw. Einheit. EIGENES Zeichen —
       // „Artikeletiketten" steht im selben Abschnitt, und zwei gleiche Zeichen
       // waeren dort nicht auseinanderzuhalten (Begruendung an
@@ -92,8 +93,8 @@ describe("LAGERBUCH_NAV: die fünfundzwanzig Ziele", () => {
   });
 
   it("hat eindeutige Schluessel und eindeutige Ziele", () => {
-    expect(new Set(LAGERBUCH_NAV.map((e) => e.key)).size).toBe(25);
-    expect(new Set(LAGERBUCH_NAV.map((e) => e.href)).size).toBe(25);
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.key)).size).toBe(26);
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.href)).size).toBe(26);
   });
 
   it("fuehrt weder kein-zugriff noch identitaeten", () => {

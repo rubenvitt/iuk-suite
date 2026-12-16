@@ -92,6 +92,10 @@ export type NavIkonName =
   // (history) meint die einzelnen Buchungen, `uebersicht` (apps) den Tagesstand; die
   // Statistik verdichtet Monate zu Diagrammen und braucht ein eigenes Bild dafür.
   | "statistik"
+  // IDA-479: der Verbrauch des Lagerbuchs im frei gewählten Zeitraum. KEIN geliehener Name —
+  // `statistik` (bar-chart) meint Monatsdiagramme, `entnahme` (receive) die Handlung am Regal;
+  // die Liste zeigt, was aus der Kiste weggegangen ist: die offene Schachtel.
+  | "verbrauch"
   // IDA-298: die gemeldeten Mängel des Lagerbuchs. KEIN geliehener Name — `checks` meint die
   // Prüfung einer Einheit, `pruefen` ihre Durchführung; ein Mangel ist eine Meldung, die jemand
   // beheben muss. Der Schraubenschlüssel trägt das Beheben.
