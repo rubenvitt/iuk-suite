@@ -17,7 +17,7 @@ describe("Unterschriftfläche", () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     const ctx = { scale() {}, beginPath: vi.fn(), moveTo() {}, lineTo() {}, stroke: vi.fn(), save() {}, restore() {}, setTransform() {}, clearRect() {} };
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
-    // jsdom kennt kein Pointer Capture.
+    // Ältere jsdom kennen kein Pointer Capture; ab 31.2 stubbt vitest.setup.ts.
     HTMLCanvasElement.prototype.setPointerCapture ??= () => {};
     const onLeer = vi.fn();
     const ref = createRef<Unterschriftflaeche>();
