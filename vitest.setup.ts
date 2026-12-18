@@ -63,6 +63,7 @@ if (typeof window !== "undefined") {
 
   bewegungAbschalten();
   fokusKorrekturOhneFalscheUhr();
+  zeigerFangOhnePruefung();
   vi.setConfig({ testTimeout: DOM_ZEITBUDGET_MS });
 }
 
@@ -86,6 +87,25 @@ function fokusKorrekturOhneFalscheUhr(): void {
   w._requestFocusFixup = () => {
     if (!vi.isFakeTimers()) original();
   };
+}
+
+/**
+ * ZEIGERFANG OHNE PRÜFUNG — sonst wirft jeder nachgestellte Zeigerdruck mit
+ * `NotFoundError: No active pointer with the given id (…)`.
+ *
+ * jsdom 31.2 kennt `setPointerCapture`/`releasePointerCapture`, lässt aber nur die
+ * Maus-Zeiger-ID gelten: ein Finger (`pointerId` 2 …) oder ein `MouseEvent` ohne
+ * `pointerId` ist für jsdom nie „aktiv", weil kein echtes Gerät dahintersteht. Bis
+ * 31.1 gab es die Methoden gar nicht; die Komponenten riefen sie per `?.` oder die
+ * Tests stubbten sie. Wir machen sie wieder zu No-ops — das Fangen selbst hat ohne
+ * Layout-Engine ohnehin keine Wirkung. Ein Test, der den Aufruf prüfen will,
+ * überschreibt die Methode am Element (Vorbild `kommplan/_ui/betrachter/Flaeche.test.tsx`).
+ */
+function zeigerFangOhnePruefung(): void {
+  const proto = window.Element.prototype as unknown as Record<string, unknown>;
+  for (const name of ["setPointerCapture", "releasePointerCapture"]) {
+    if (typeof proto[name] === "function") proto[name] = () => {};
+  }
 }
 
 /**
