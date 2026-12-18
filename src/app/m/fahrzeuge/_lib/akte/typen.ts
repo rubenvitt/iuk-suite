@@ -99,7 +99,7 @@ export interface AkteDTO {
 export interface PruefStand {
   pruefung: PruefungDTO;
   stufe: Stufe;
-  /** „seit 7 Tagen fällig“, „in 12 Tagen“, „heute fällig“, „noch 800 km“, „bis 03/2027“, „nicht erfasst“. */
+  /** „seit 7 Tagen“, „seit 08/2026“, „in 12 Tagen“, „heute fällig“, „noch 800 km“, „bis 03/2027“, „nicht erfasst“. */
   text: string;
   faelligAm: string | null;
   /** Kilometerstand, bei dem die Prüfung fällig wird; `null` ohne `kmAbstand` oder ohne `zuletztKm`. */

@@ -28,7 +28,7 @@ describe("Hallentafel", () => {
     const zeilen = queryAll("tbody tr");
     expect(zeilen.map((z) => z.getAttribute("data-stufe"))).toEqual(["ueberfaellig", "ok"]);
     expect(zeilen[0]!.textContent).toContain("RTW 11-83-1");
-    expect(zeilen[0]!.textContent).toContain("seit 7 Tagen fällig");
+    expect(zeilen[0]!.textContent).toContain("seit 7 Tagen");
     expect(zeilen[0]!.textContent).toContain("Winter drauf");
     expect(zeilen[0]!.textContent).toContain("HU (TÜV)05.11.2026");
     expect(zeilen[1]!.textContent).toContain("nicht erfasst");

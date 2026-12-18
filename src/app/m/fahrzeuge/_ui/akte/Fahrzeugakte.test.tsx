@@ -50,7 +50,7 @@ describe("Fahrzeugakte: lesen", () => {
     const termine = karte("pruefungen").textContent ?? "";
     expect(termine).toContain("HU (TÜV)");
     expect(termine).toContain("alle 24 Monate");
-    expect(termine).toContain("seit 7 Tagen fällig");
+    expect(termine).toContain("seit 7 Tagen");
     expect(termine).toContain("alle 12 Monate oder 20.000 km");
     expect(termine).toContain("bei 133.140 km");
     expect(termine).toContain("oder bei 153.140 km");

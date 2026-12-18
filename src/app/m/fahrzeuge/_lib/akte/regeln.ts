@@ -27,7 +27,7 @@ export const REIFEN_GELB_JAHRE = 6;
 export const REIFEN_ROT_JAHRE = 8;
 /** Mit der Besonderheit „Tempo 100“ dürfen die Reifen nicht älter als sechs Jahre sein. */
 export const REIFEN_ROT_JAHRE_TEMPO_100 = 6;
-/** Ab so vielen Tagen steht statt „in N Tagen“ der Monat („bis 03/2027“). */
+/** Ab so vielen Tagen steht statt „in N Tagen“ der Monat („bis 03/2027“), ebenso überfällig („seit 08/2026“). */
 const MONAT_AB_TAGEN = 90;
 
 /** Die schlimmere der beiden Stufen nach `STUFEN` (`typen.ts`). */
@@ -86,8 +86,9 @@ export function pruefStand(pruefung: PruefungDTO, km: number | null, heute: stri
   let text: string;
   if (rest < 0 || (kmRest != null && kmRest <= 0)) {
     stufe = "ueberfaellig";
-    if (rest < 0) text = `seit ${tage(-rest)} fällig`;
-    else text = kmRest === 0 ? "Kilometergrenze erreicht" : `${kmText(-kmRest!)} drüber`;
+    // Ohne „fällig“ und ab 91 Tagen als Monat, wie „in 12 Tagen“/„bis 03/2027“: sonst ragt die Tafel bei 1280px über (IDA-474).
+    if (rest < 0) text = -rest > MONAT_AB_TAGEN ? `seit ${faelligAm.slice(5, 7)}/${faelligAm.slice(0, 4)}` : `seit ${tage(-rest)}`;
+    else text = kmRest === 0 ? "km-Grenze erreicht" : `${kmText(-kmRest!)} drüber`; // „Kilometergrenze erreicht“ ragte 17px über (IDA-474)
   } else if (rest <= GELB_TAGE || (kmRest != null && kmRest <= GELB_KM)) {
     stufe = "bald";
     if (rest > GELB_TAGE) text = `noch ${kmText(kmRest)}`;

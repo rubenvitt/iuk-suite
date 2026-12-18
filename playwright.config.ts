@@ -185,8 +185,12 @@ export default cloudTauglich(defineConfig({
        * kein Boot-Seed, also legt erst diese Zeile die Beispielpläne an, die `e2e/kommplan.spec.ts`
        * über ihre festen IDs öffnet.
        */
+      /*
+       * `e2e/seed-fahrzeuge.ts` (IDA-474): ein Fahrzeug mit Terminen, die seit über 1000 Tagen fällig
+       * sind, damit `e2e/tabellen-desktop.spec.ts` Fahrzeugtafel und Akte mit dem längsten Ampeltext misst.
+       */
       command:
-        `rm -rf ./.data/e2e && pnpm exec tsx e2e/seed-lagerbuch.ts && pnpm exec tsx scripts/seed-lokal.ts aufgaben && pnpm exec tsx scripts/seed-lokal.ts radio && pnpm exec tsx scripts/seed-lokal.ts uav && pnpm exec tsx scripts/seed-lokal.ts kommplan && pnpm exec tsx e2e/seed-einsatzbuch.ts && ${nextServerBefehl(E2E_PORTS.web)}`,
+        `rm -rf ./.data/e2e && pnpm exec tsx e2e/seed-lagerbuch.ts && pnpm exec tsx scripts/seed-lokal.ts aufgaben && pnpm exec tsx scripts/seed-lokal.ts radio && pnpm exec tsx scripts/seed-lokal.ts uav && pnpm exec tsx scripts/seed-lokal.ts kommplan && pnpm exec tsx e2e/seed-einsatzbuch.ts && pnpm exec tsx e2e/seed-fahrzeuge.ts && ${nextServerBefehl(E2E_PORTS.web)}`,
       /*
        * WARTET AUF DIE ANMELDESEITE, nicht auf `/api/health` — und uebersetzt sie
        * damit, bevor der erste Test laeuft. Zweck ist beides: der Server steht

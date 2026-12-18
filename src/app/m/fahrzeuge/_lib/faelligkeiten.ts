@@ -38,8 +38,10 @@ const meldet = (s: Stufe) => s === "ueberfaellig" || s === "bald";
 /** Der Zustand einer Prüfung in Worten; bei „Weitere“ steht der Name vorn, weil die Art nur „Prüfung“ sagt. */
 function zustand(s: PruefStand, heute: string): string {
   const vorn = s.pruefung.art === "Weitere" ? `${s.pruefung.name}: ` : "";
-  if (s.stufe === "ueberfaellig" || !s.faelligAm) return vorn + s.text;
+  if (!s.faelligAm) return vorn + s.text;
   const rest = tageBis(s.faelligAm, heute);
+  if (rest < 0) return `${vorn}fällig ${s.text}`; // „seit 7 Tagen“ trägt das Wort nicht (IDA-474)
+  if (s.stufe === "ueberfaellig") return vorn + s.text; // Kilometer drüber
   if (rest === 0) return vorn + s.text; // „heute fällig“
   // Die Kilometer kommen zuerst: der Termin steht dahinter, damit niemand ihn für den Anlass hält.
   if (rest > GELB_TAGE) return `${vorn}${s.text}, Termin ${datum(s.faelligAm)}`;

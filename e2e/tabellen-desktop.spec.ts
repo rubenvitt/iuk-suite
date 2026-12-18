@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { devLogin, E2E_PORT, warteAufSpaltenaufteilung } from "./fixtures";
+import { E2E_TAFEL_FAHRZEUG_ID } from "./helpers/fahrzeuge";
 
 /*
  * KEINE TABELLE RAGT BEI 1280PX ÜBER IHREN RAHMEN (IDA-393).
@@ -37,7 +38,8 @@ const SEITEN: Record<string, readonly (string | { pfad: string; klick: string })
   ],
   gemeinschaft: ["/mitglieder", "/vermietung/anfragen", "/projekte"],
   files: ["/", "/posteingang", "/zugangslinks"],
-  fahrzeuge: ["/", "/erstimport"],
+  // Tafel und Akte mit dem Fahrzeug aus `seed-fahrzeuge.ts`: Termine bis über 1000 Tage überfällig (IDA-474).
+  fahrzeuge: ["/", "/erstimport", "/tafel", `/fahrzeug/${E2E_TAFEL_FAHRZEUG_ID}`],
   helfer: ["/abgleich"],
   wartung: ["/geraete", "/pruefungen", "/maengel", "/gruppen", "/pruefarten", "/arten"],
   verpflegung: ["/artikel", "/bestand", "/mhd", "/buchungen", "/orte", "/links"],
@@ -52,7 +54,7 @@ const SEITEN: Record<string, readonly (string | { pfad: string; klick: string })
 
 /** Seiten, die mit der E2E-Datenbank eine Leerkarte statt einer Tabelle zeigen (Stand 10.11.2026). */
 const OHNE_TABELLE = new Set<string>([
-  "aufgaben/archiv", "einsatzbuch/rechner", "einsatzbuch/stammdaten", "fahrzeuge/", "files/",
+  "aufgaben/archiv", "einsatzbuch/rechner", "einsatzbuch/stammdaten", "files/",
   "files/posteingang", "files/zugangslinks", "gemeinschaft/mitglieder", "gemeinschaft/projekte",
   "helfer/abgleich", "kommplan/archiv", "lagerbuch/verwaltung/bz",
   "lagerbuch/verwaltung/checklisten", "lagerbuch/verwaltung/fahrzeuge/e2e-box-fahrzeug",
