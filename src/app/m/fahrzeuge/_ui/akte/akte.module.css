@@ -36,8 +36,8 @@
    Namen und Aufzählungen brechen deshalb in der Zelle um, statt die Spalte aufzuschieben. Auf der Karte
    am Telefon gilt das nicht: dort hat der Text die ganze Breite. */
 @media (min-width: 768px) {
-  .namenszelle { max-width: 160px; }
-  .schmal { max-width: 140px; }
+  .namenszelle { max-width: 144px; }
+  .schmal { max-width: 124px; }
 }
 
 /* Kennzahl-Kacheln der Tafel: Knöpfe, die filtern. Haarlinie statt Kiste, der Befund als Punkt vor dem Wort. */
