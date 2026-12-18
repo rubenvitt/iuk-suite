@@ -1,0 +1,78 @@
+/**
+ * WAS DAS LAGERBUCH FÜR ANDERE MODULE VERÖFFENTLICHT (IDA-477): seine Geräte, damit die Gerätewartung sie
+ * ohne doppelte Pflege prüfen kann. Dieselbe Bauform wie `fahrzeuge/_lib/bereitstellung.ts` — ein anderes
+ * Modul liest weder diese Datenbank noch ihr Schema, sondern nur, was hier herausgegeben wird.
+ *
+ * Herausgegeben werden ALLE Geräte, auch die deaktivierten: der Empfänger muss unterscheiden können, ob ein
+ * Gerät ausgemustert ist (bei sich ausmustern) oder es nie gab. Barcode, Anmerkung, Selbsttest und Pflichtgerät
+ * bleiben hier — sie gehören zum Fahrzeug-Check, nicht zur Prüffrist.
+ *
+ * Der einzige Weg, auf dem ein anderes Modul hier SCHREIBT, ist die MTK-Frist aus der Gerätewartung
+ * (`mtkAusWartung`). Wer hier ein Feld ergänzt, prüft zuerst, ob ein Empfänger es braucht;
+ * `bereitstellung.test.ts` hält die Feldliste fest.
+ */
+import { and, eq, ne, or, isNull } from "drizzle-orm";
+import { getDb, type DB } from "../_db/client";
+import { geraete, lagerorte } from "../_db/schema";
+import { ENTNAHMEBOX_ID, istEchterKalendertag, TAG_REGEX } from "./konstanten";
+
+export interface BereitgestelltesGeraet {
+  id: string;
+  typ: "medizin" | "objekt";
+  name: string;
+  /** Die Einheit, auf der es steht: das Fahrzeug, die Tasche oder das Lager (bei einem Schrank dessen Lager). */
+  einheit: {
+    name: string;
+    /** `fahrzeug` auch bei einer Tasche — sie fährt mit wie ein Fahrzeug. */
+    typ: "lager" | "fahrzeug";
+    /** Das Stammfahrzeug der Fahrzeugverwaltung, wenn die Einheit eines ist. */
+    fahrzeugId: string | null;
+  };
+  /** Das Fach auf der Einheit; `null` im Lager oder wenn keins angegeben ist. */
+  fachLabel: string | null;
+  /** Ausgemustert heißt: das Gerät selbst oder seine Einheit ist nicht mehr im Dienst. */
+  aktiv: boolean;
+  /** `JJJJ-MM-TT`, nur bei Medizingeräten. */
+  mtkFaellig: string | null;
+}
+
+export function bereitgestellteGeraete(db: DB = getDb()): BereitgestelltesGeraet[] {
+  const orte = new Map(db.select({
+    id: lagerorte.id, name: lagerorte.name, typ: lagerorte.typ, aktiv: lagerorte.aktiv, parentId: lagerorte.parentId,
+    einheitenart: lagerorte.einheitenart, stammId: lagerorte.stammId,
+  }).from(lagerorte).all().map((o) => [o.id, o]));
+  // Ein Schrank gehört zu seinem Lager; die Einheit ist der oberste Ort.
+  const einheitVon = (id: string) => {
+    let o = orte.get(id);
+    for (let tiefe = 0; o?.parentId && tiefe < 8; tiefe++) o = orte.get(o.parentId) ?? o;
+    return o;
+  };
+  return db.select().from(geraete).all().map((g) => {
+    const o = einheitVon(g.lagerortId);
+    const typ = o?.typ === "fahrzeug" ? "fahrzeug" : "lager";
+    return {
+      id: g.id, typ: g.typ, name: g.name,
+      einheit: {
+        name: o?.name ?? "",
+        typ,
+        fahrzeugId: typ === "fahrzeug" && o?.einheitenart === "fahrzeug" ? o.stammId ?? null : null,
+      },
+      fachLabel: typ === "fahrzeug" ? g.fachLabel : null,
+      aktiv: g.aktiv && (o?.aktiv ?? false) && g.lagerortId !== ENTNAHMEBOX_ID,
+      mtkFaellig: g.typ === "medizin" ? g.mtkFaellig : null,
+    };
+  });
+}
+
+/**
+ * Die MTK-Frist eines Medizingeräts aus der Gerätewartung übernehmen (IDA-477): sie wird dort geführt und nur
+ * hierher gespiegelt, damit Fahrzeug-Check und „Was steht an“ des Lagerbuchs sie weiter sehen. Schreibt nur, wenn
+ * sich etwas ändert; liefert, ob es geschrieben hat.
+ */
+export function mtkAusWartung(geraetId: string, faellig: string, db: DB = getDb()): boolean {
+  if (!TAG_REGEX.test(faellig) || !istEchterKalendertag(faellig)) throw new Error(`MTK-Frist ungültig: ${faellig}`);
+  const r = db.update(geraete).set({ mtkFaellig: faellig })
+    .where(and(eq(geraete.id, geraetId), eq(geraete.typ, "medizin"), or(isNull(geraete.mtkFaellig), ne(geraete.mtkFaellig, faellig))))
+    .run();
+  return r.changes > 0;
+}

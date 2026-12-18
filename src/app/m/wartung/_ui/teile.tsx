@@ -30,10 +30,11 @@ export function ZustandChip({ z }: { z: Zustand }) {
   return <Chip farbe={ZUSTAND_FARBE[z]}>{ZUSTAND_TEXT[z]}</Chip>;
 }
 
-export function OrtText({ ortArt, ort }: { ortArt: "lager" | "fahrzeug"; ort: string }) {
+/** Ort und, auf dem Fahrzeug, das Fach (IDA-477). */
+export function OrtText({ ortArt, ort, fach = "" }: { ortArt: "lager" | "fahrzeug"; ort: string; fach?: string }) {
   return (
     <span className={s.reihe} style={{ display: "inline-flex", gap: 4 }}>
-      <Icons8Ikone name={ortArt === "fahrzeug" ? "truck" : "warehouse"} groesse={16} /> {ort}
+      <Icons8Ikone name={ortArt === "fahrzeug" ? "truck" : "warehouse"} groesse={16} /> {ort}{ortArt === "fahrzeug" && fach ? `, Fach ${fach}` : ""}
     </span>
   );
 }

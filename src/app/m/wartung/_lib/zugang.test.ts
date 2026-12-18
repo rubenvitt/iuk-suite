@@ -45,7 +45,7 @@ describe("Rechte der Gerätewartung", () => {
 
   it("Admins und der Suite-Admin verwalten alles; ohne Zuordnung nur prüfen", () => {
     const db = mitVerwalter();
-    expect(rechteAus(db, ["wartung-admin"], null, ENV).gruppen.sort()).toEqual([START.gruppe.iuk, START.gruppe.technik].sort());
+    expect(rechteAus(db, ["wartung-admin"], null, ENV).gruppen.sort()).toEqual([START.gruppe.iuk, START.gruppe.technik, START.gruppe.sanitaet].sort());
     expect(rechteAus(db, ["suite-admin"], null, { ADMIN_GROUP: "suite-admin" }).admin).toBe(true);
     const helfer = rechteAus(db, ["wartung-nutzer"], "sub-helfer", ENV);
     expect(istVerwalter(helfer)).toBe(false);
@@ -61,7 +61,7 @@ describe("Rechte der Gerätewartung", () => {
     const admin = rechteAus(db, ["wartung-admin"], null, ENV);
     const a = gruppenAuswahl(admin, alle, START.gruppe.iuk);
     expect(a.gruppen).toEqual([START.gruppe.iuk]);
-    expect(a.wahl).toHaveLength(2);
+    expect(a.wahl).toHaveLength(3);
   });
 });
 

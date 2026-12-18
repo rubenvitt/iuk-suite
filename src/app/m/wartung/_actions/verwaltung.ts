@@ -12,7 +12,7 @@ import { entferneUnterlage } from "../_lib/unterlagen";
 import type { Ergebnis, PersonVorschlag } from "../_lib/typen";
 import {
   artLoeschenVorgang, artSpeichernVorgang, ausfuehren, erledigtEintragenVorgang, geraetAendernVorgang, geraetAktivVorgang,
-  geraetAnlegenVorgang, geraetLoeschenVorgang, gruppeLoeschenVorgang, gruppeSpeichernVorgang, inhaltSpeichernVorgang, mangelBehebenVorgang,
+  geraetAnlegenVorgang, geraetLoeschenVorgang, gruppeLoeschenVorgang, lagerbuchUebernehmenVorgang, gruppeSpeichernVorgang, inhaltSpeichernVorgang, mangelBehebenVorgang,
   pruefartLoeschenVorgang, pruefartSpeichernVorgang, pruefartVerschiebenVorgang, pruefplanSpeichernVorgang, UNGUELTIG,
   verwalterEntfernenVorgang, verwalterHinzufuegenVorgang,
 } from "../_lib/vorgaenge";
@@ -37,6 +37,11 @@ async function schreibe(stufe: Stufe, vorgang: (z: Akteur) => Promise<Ergebnis>)
 
 export async function geraetAnlegenAction(eingabe: unknown): Promise<Ergebnis> {
   return schreibe("verwalter", (z) => geraetAnlegenVorgang(z, eingabe));
+}
+
+/** Geräte aus dem Lagerbuch übernehmen (IDA-477). */
+export async function lagerbuchUebernehmenAction(eingabe: unknown): Promise<Ergebnis> {
+  return schreibe("verwalter", (z) => lagerbuchUebernehmenVorgang(z, eingabe));
 }
 
 export async function geraetAendernAction(id: string, eingabe: unknown): Promise<Ergebnis> {

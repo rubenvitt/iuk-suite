@@ -41,6 +41,8 @@ export type IkonName =
   | "scannen" | "qr" | "schluessel" | "taschenlampe" | "auf-ab"
   // DRK-299: Aufklappknopf der Inventurzeile.
   | "aufklappen" | "zuklappen"
+  // IDA-476: eine Zeile in einer von Hand gelegten Reihenfolge verschieben.
+  | "nach-oben" | "nach-unten"
   // ── 9 Fachzeichen (Spec 6.5.4) ───────────────────────────────────────────
   | "warnung" | "medizin" | "objekt" | "sauerstoff" | "akku" | "verfall"
   | "handlager-griff" | "fahrzeug"
@@ -88,6 +90,8 @@ export const ZEICHEN: Record<IkonName, Icons8Name> = {
   "auf-ab": "sort",
   aufklappen: "chevron-down",
   zuklappen: "chevron-up",
+  "nach-oben": "arrow-up",
+  "nach-unten": "arrow-down",
   // ── Fachzeichen (Spec 6.5.4) ─────────────────────────────────────────────
   warnung: "warning",
   medizin: "heart-pulse",

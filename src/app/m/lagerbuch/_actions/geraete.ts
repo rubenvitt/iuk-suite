@@ -18,6 +18,8 @@ import {
 import { geraetByBarcode } from "../_lib/lesepfade/geraete";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
+import { lagerbuchAbgleichen } from "@/app/m/wartung/_lib/lagerbuchLauf";
+import { wartungsakteZuLagerbuch } from "@/app/m/wartung/_lib/bereitstellung";
 
 const LISTENPFAD = "/m/lagerbuch/verwaltung/geraete";
 const LAGERORT_FEHLER = "Lagerort nicht gefunden oder inaktiv.";
@@ -101,6 +103,8 @@ function orNull(value: string | undefined): string | null {
 }
 
 function revalidate(id: string) {
+  // IDA-477: die Gerätewartung zieht Name, Ort, Fach und Ausmustern sofort nach; wirft nie.
+  lagerbuchAbgleichen();
   revalidatePath(LISTENPFAD);
   revalidatePath(verwaltungDetailPfadIntern("geraete", id));
 }
@@ -162,13 +166,15 @@ export async function geraetSpeichern(
       }
 
       const istMedizin = v.typ === "medizin";
+      // IDA-477: mit einer Akte in der Gerätewartung führt die Wartung die MTK; das Formular sperrt das Feld.
+      const mtkAusWartung = v.id !== undefined && istMedizin && wartungsakteZuLagerbuch(v.id) !== null;
       const felder = {
         typ: v.typ,
         name: v.name,
         barcode,
         lagerortId: v.lagerortId,
         anmerkung: orNull(v.anmerkung),
-        mtkFaellig: istMedizin ? orNull(v.mtkFaellig) : null,
+        ...(mtkAusWartung ? {} : { mtkFaellig: istMedizin ? orNull(v.mtkFaellig) : null }),
         beschreibung: istMedizin ? null : orNull(v.beschreibung),
         ablaufdatum: istMedizin ? null : orNull(v.ablaufdatum),
         ...(v.selbsttest !== undefined ? { selbsttest: v.selbsttest } : {}),

@@ -282,10 +282,13 @@ export function artLoeschen(db: WartungDb, id: string): void {
 
 // ---------------------------------------------------------------- Geräte
 
+/** Im Lager gibt es kein Fach (IDA-477). */
+const mitFach = (e: GeraetEingabe): GeraetEingabe => (e.ortArt === "fahrzeug" ? e : { ...e, fach: "" });
+
 export function geraetAnlegen(db: WartungDb, e: GeraetEingabe, jetzt: number): string {
   if (!db.select({ id: art.id }).from(art).where(eq(art.id, e.artId)).get()) throw new Abgelehnt("Diese Geräteart gibt es nicht mehr.", "artId");
   const id = neueId();
-  db.insert(geraet).values({ id, ...e, aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt }).run();
+  db.insert(geraet).values({ id, ...mitFach(e), aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt }).run();
   return id;
 }
 
@@ -293,9 +296,13 @@ export function geraetAendern(db: WartungDb, id: string, e: GeraetEingabe, jetzt
   if (!db.select({ id: art.id }).from(art).where(eq(art.id, e.artId)).get()) throw new Abgelehnt("Diese Geräteart gibt es nicht mehr.", "artId");
   db.transaction((tx) => {
     // Eine andere Art würde eine offene Entnahme verwaisen lassen (Kiste ↔ Gerät kehrt den Rückweg um).
-    const alt = tx.select({ artId: geraet.artId }).from(geraet).where(eq(geraet.id, id)).get();
+    const alt = tx.select({
+      artId: geraet.artId, lagerbuchId: geraet.lagerbuchId, name: geraet.name, ortArt: geraet.ortArt, ort: geraet.ort, fahrzeugId: geraet.fahrzeugId, fach: geraet.fach,
+    }).from(geraet).where(eq(geraet.id, id)).get();
     if (alt && alt.artId !== e.artId && hatOffeneEntnahme(tx, id)) throw new Abgelehnt("Erst zurücklegen: Es ist noch etwas unterwegs.", "artId");
-    const r = tx.update(geraet).set({ ...e, aktualisiertAm: jetzt }).where(eq(geraet.id, id)).run();
+    // IDA-477: aus dem Lagerbuch kommen Name, Ort und Fach von dort (`_lib/lagerbuch.ts`), auch über MCP.
+    const stamm = alt?.lagerbuchId ? { name: alt.name, ortArt: alt.ortArt, ort: alt.ort, fahrzeugId: alt.fahrzeugId, fach: alt.fach } : {};
+    const r = tx.update(geraet).set({ ...mitFach(e), ...stamm, aktualisiertAm: jetzt }).where(eq(geraet.id, id)).run();
     if (r.changes === 0) throw new Abgelehnt("Dieses Gerät gibt es nicht mehr.");
     // Eine andere Art bringt andere Prüfarten mit; die Abweichungen bleiben und müssen weiter zusammenpassen.
     pruefeRegeln(tx);
@@ -317,9 +324,11 @@ export function geraetAktiv(db: WartungDb, id: string, aktiv: boolean, jetzt: nu
  */
 export function geraetLoeschen(db: WartungDb, id: string): { unterlagen: { id: string; typ: "pdf" | "bild" }[] } {
   return db.transaction((tx) => {
-    const g = tx.select({ aktiv: geraet.aktiv }).from(geraet).where(eq(geraet.id, id)).get();
+    const g = tx.select({ aktiv: geraet.aktiv, lagerbuchId: geraet.lagerbuchId }).from(geraet).where(eq(geraet.id, id)).get();
     if (!g) throw new Abgelehnt("Dieses Gerät gibt es nicht mehr.");
     if (g.aktiv) throw new Abgelehnt("Nur ausgemusterte Akten lassen sich endgültig löschen.");
+    // Gelöscht käme ein Medizingerät beim nächsten Abgleich wieder (IDA-477).
+    if (g.lagerbuchId) throw new Abgelehnt("Diese Akte kommt aus dem Lagerbuch und bleibt ausgemustert.");
     if (hatVerlauf(tx, id)) throw new Abgelehnt("Diese Akte hat einen Verlauf. Bitte ausgemustert lassen.");
     const unterlagen = tx.select({ id: unterlage.id, typ: unterlage.typ }).from(unterlage).where(eq(unterlage.geraetId, id)).all();
     tx.delete(geraet).where(eq(geraet.id, id)).run();

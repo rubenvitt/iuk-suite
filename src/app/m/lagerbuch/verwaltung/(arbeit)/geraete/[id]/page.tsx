@@ -15,6 +15,19 @@ import { Kennzahlen } from "@/core/kennzahl/Kennzahl";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { GeraetAktivToggle } from "./GeraetAktivToggle";
 import { GeraetForm } from "./GeraetForm";
+import { moduleUrl } from "@/core/shell/moduleUrl";
+import { wartungsakteZuLagerbuch } from "@/app/m/wartung/_lib/bereitstellung";
+
+/** IDA-477: die Akte in der Gerätewartung, wenn es eine gibt; ohne Adresse der Wartung kein Verweis. */
+function wartungsakte(id: string): string | null {
+  try {
+    const akte = wartungsakteZuLagerbuch(id);
+    const basis = moduleUrl("wartung");
+    return akte && basis ? `${basis.replace(/\/$/, "")}/geraete/${akte}` : null;
+  } catch {
+    return null;
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -101,6 +114,7 @@ export function geraetSeitenInhalt(db: DB, id: string, jetzt: Date): ReactNode {
           fachLabel: geraet.fachLabel,
         }}
         lagerorte={lagerortOptionen(db)}
+        wartungsakte={geraet.typ === "medizin" ? wartungsakte(geraet.id) : null}
       />
     </Seite>
   );

@@ -21,6 +21,11 @@ vi.mock("../_db/client", () => ({
   getDb: () => { throw new Error("getDb() im Test - jeder Aufruf uebergibt t.db"); },
 }));
 
+// IDA-477: der Abgleich mit der Gerätewartung hat eigene Tests (`wartung/_lib/lagerbuch.test.ts`).
+const { wartungsakte } = vi.hoisted(() => ({ wartungsakte: vi.fn<(id: string) => string | null>(() => null) }));
+vi.mock("@/app/m/wartung/_lib/lagerbuchLauf", () => ({ lagerbuchAbgleichen: () => null }));
+vi.mock("@/app/m/wartung/_lib/bereitstellung", () => ({ wartungsakteZuLagerbuch: (id: string) => wartungsakte(id) }));
+
 import {
   geraetSpeichern,
   geraetUmsetzen,
@@ -131,6 +136,21 @@ describe("geraetSpeichern", () => {
       aktiv: true,
     });
     expect(revalidiert).toEqual(erwartetePfade(id));
+  });
+
+  it("lässt die MTK stehen, wenn die Gerätewartung eine Akte führt", async () => {
+    const erg = await geraetSpeichern({ typ: "medizin", name: "C3", lagerortId: "ort-aktiv", mtkFaellig: "2027-05-31" }, t.db);
+    const id = wertVon<{ id: string }>(erg).id;
+    wartungsakte.mockImplementation((g) => (g === id ? "akte-1" : null));
+    try {
+      await geraetSpeichern({ id, typ: "medizin", name: "C3 neu", lagerortId: "ort-aktiv", mtkFaellig: "2020-01-01" }, t.db);
+    } finally {
+      wartungsakte.mockImplementation(() => null);
+    }
+    expect(t.db.select().from(geraete).where(eq(geraete.id, id)).get()).toMatchObject({
+      name: "C3 neu",
+      mtkFaellig: "2027-05-31",
+    });
   });
 
   it("nullt beim Typwechsel in beide Richtungen jedes typfremde Feld", async () => {

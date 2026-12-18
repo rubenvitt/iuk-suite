@@ -1694,8 +1694,11 @@
  * Breite seines Kalenderzeichens zusammen (`.verfallZeile input` trägt `min-width: 0`).
  */
 .kastenStand { flex: 1 0 100% }
-/* Der Ort im Handlager ist ein Wort zum Lesen, kein Code: Textschrift statt Mono. */
-.nfWoher .fach { font-family: inherit; font-size: 13px }
+/*
+ * Der Ort im Handlager ist ein Wort zum Lesen, kein Code: Textschrift statt Mono. IDA-476: ein Platz mit
+ * Schrank und Ebene ist länger als ein Fach und darf bei 320 px umbrechen.
+ */
+.nfWoher .fach { font-family: inherit; font-size: 13px; white-space: normal; overflow-wrap: anywhere }
 /*
  * Zeilen mit Stepper brechen am Telefon um: der Name bekommt die volle Breite, der Stepper steht
  * rechts darunter. Vorher brach „Händedesinfektion" bei 320 px mitten im Wort.

@@ -79,6 +79,7 @@ import wartungPruefarten from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2
 import wartungEntnehmen from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2026-11-08-entnehmen";
 import wartungMaengelAmQr from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2026-11-10-maengel-am-qr-code";
 import wartungGrosseUnterlagen from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2026-12-03-grosse-unterlagen";
+import wartungGeraeteAusDemLagerbuch from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2026-12-14-geraete-aus-dem-lagerbuch";
 import wartungVorUndNachDemEinsatz from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2026-11-06-vor-und-nach-dem-einsatz";
 import verpflegungVerpflegungslager from "@/app/m/portal/_lib/neuigkeiten/notizen/verpflegung/2026-11-04-verpflegungslager";
 import verpflegungZugangscodes from "@/app/m/portal/_lib/neuigkeiten/notizen/verpflegung/2026-11-10-verpflegung-zugangscodes";
@@ -193,6 +194,10 @@ import lagerbuchBundLagerOrtsetiketten from "@/app/m/portal/_lib/neuigkeiten/not
 import lagerbuchEntnahmeAusBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-entnahme-aus-bund-lager";
 import lagerbuchInventurBundLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-inventur-bund-lager";
 import lagerbuchVerfallJeLager from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-10-verfall-je-lager";
+import lagerbuchReihenfolgeSelbstFestlegen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-14-reihenfolge-selbst-festlegen";
+import lagerbuchFesterLagerplatz from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-14-fester-lagerplatz";
+import lagerbuchVerbrauchImZeitraum from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-16-verbrauch-im-zeitraum";
+import lagerbuchWartungsgeraeteAmFahrzeug from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-16-wartungsgeraete-am-fahrzeug";
 import lagerbuchGeraeteFristen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-geraete-fristen";
 import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
 import lagerbuchSauerstoffVerfall from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-sauerstoff-verfall";
@@ -295,6 +300,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   wartungMaengelAmQr,
   wartungVorUndNachDemEinsatz,
   wartungGrosseUnterlagen,
+  wartungGeraeteAusDemLagerbuch,
   verpflegungVerpflegungslager,
   verpflegungBestandJeArtikel,
   unterkunftUndZelteBerechnen,
@@ -420,6 +426,10 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchKurzcheckAllePlomben,
   lagerbuchBzGeraeteImCheck,
   lagerbuchZaehlen,
+  lagerbuchReihenfolgeSelbstFestlegen,
+  lagerbuchFesterLagerplatz,
+  lagerbuchVerbrauchImZeitraum,
+  lagerbuchWartungsgeraeteAmFahrzeug,
   kontrolleStornieren,
   ruecklaufVomFahrzeug,
   checksLaufend,

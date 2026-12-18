@@ -9,12 +9,14 @@ import { artikel, newId } from "../_db/schema";
 import { type ActionErgebnis, zodFehler } from "../_lib/actionErgebnis";
 import { KATEGORIE_MAX_LAENGE, kategorieNormalisieren } from "../_lib/kategorie";
 import { pruefePackung } from "../_lib/packung";
+import { PlatzFelder, platzAenderung, pruefePlatzSchraenke } from "../_lib/lagerplatzEingabe";
 import {
   idBloecke,
   SAMMEL_MAX_ARTIKEL,
   type SammelAenderung,
 } from "../_lib/sammelAenderung";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { HANDLAGER_ID } from "../_lib/konstanten";
 
 const ARTIKEL_PFAD = "/m/lagerbuch/verwaltung/artikel";
 
@@ -57,6 +59,8 @@ const CreateSchema = z.object({
   packungMenge: PackungMengeFeld,
   /** IDA-378 — die Warnung „gibt es schon" ist mit „Trotzdem anlegen" beantwortet. */
   dublettBestaetigt: z.literal(true).optional(),
+  /** IDA-476 — Stammplatz (Schrank, Ebene) und Nachfüllplatz im Handlager. */
+  ...PlatzFelder,
 });
 
 /**
@@ -91,6 +95,7 @@ const UpdateSchema = z.object({
   kategorie: KategorieFeld,
   packungEinheit: PackungEinheitFeld,
   packungMenge: PackungMengeFeld,
+  ...PlatzFelder,
 });
 
 const AktivSchema = z.object({
@@ -140,6 +145,8 @@ export async function createArtikel(
 
     const packung = pruefePackung(v, v.einheit);
     if (!packung.ok) return packungsFehler(packung);
+    const platzFehler = pruefePlatzSchraenke(db, HANDLAGER_ID, v);
+    if (platzFehler) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: platzFehler };
 
     if (!v.dublettBestaetigt) {
       const treffer = gleichnamige(db, v.name);
@@ -158,6 +165,7 @@ export async function createArtikel(
       kategorie: v.kategorie ?? null,
       packungEinheit: packung.packung?.einheit ?? null,
       packungMenge: packung.packung?.menge ?? null,
+      ...platzAenderung(v),
       aktiv: true,
       createdAt: new Date(),
     }).run();
@@ -190,6 +198,9 @@ export async function updateArtikel(
     if (v.fach !== undefined) aenderung.fach = v.fach;
     if (v.einheit !== undefined) aenderung.einheit = v.einheit;
     if (v.kategorie !== undefined) aenderung.kategorie = v.kategorie;
+    const platzFehler = pruefePlatzSchraenke(db, HANDLAGER_ID, v);
+    if (platzFehler) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: platzFehler };
+    Object.assign(aenderung, platzAenderung(v));
 
     /*
      * IDA-445: geprüft wird der Stand NACH dem Speichern — wer nur die Einheit ändert, darf sie

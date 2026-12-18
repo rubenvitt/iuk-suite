@@ -169,7 +169,7 @@ export function Seitenkopf({
         {aktionen ? (
           <div
             data-testid="seitenkopf-aktionen"
-            style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}
+            style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}
           >
             {aktionen}
           </div>

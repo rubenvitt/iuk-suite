@@ -51,7 +51,7 @@ export default async function KistenEtikettenSeite({ searchParams }: { searchPar
                 <div style={{ minWidth: 0 }}>
                   <div className={k.marke}>Materialkiste · {g.gruppeName}</div>
                   <h2 className={k.name}>{g.name}</h2>
-                  <div className={k.ort}><OrtText ortArt={g.ortArt} ort={g.ort} /></div>
+                  <div className={k.ort}><OrtText ortArt={g.ortArt} ort={g.ort} fach={g.fach} /></div>
                 </div>
                 <div className={k.qr} dangerouslySetInnerHTML={{ __html: qr }} />
               </div>

@@ -13,6 +13,7 @@ import { Kartentabelle, useEntprellt } from "@/core/tabelle";
 import { SPACE } from "@/core/theme/tokens";
 import {
   templatePositionEntfernen,
+  templatePositionenOrdnen,
   templatePositionSetzen,
 } from "../../../../_actions/templates";
 import type { ActionAusgang } from "../../../../_lib/actionErgebnis";
@@ -33,6 +34,7 @@ import {
   type NeuePositionWerte,
 } from "../../../../_ui/Fachgruppen";
 import { Ikone } from "../../../../_ui/ikonen";
+import { ReihenfolgeDialog } from "../../../../_ui/ReihenfolgeDialog";
 
 export { fachFilter, type ArtikelOption } from "../../../../_lib/positionen";
 
@@ -80,6 +82,7 @@ export function TemplatePosEditor({
   const [spiegelMax, setSpiegelMax] = useState<Record<string, number | null>>({});
   const [pflicht, setPflicht] = useState<Record<string, boolean>>({});
   const [fehler, setFehler] = useState<string | null>(null);
+  const [ordnen, setOrdnen] = useState<string | null>(null);
   const [laeuft, startTransition] = useTransition();
   // Zum Timer gehoert sein Rumpf: nur so kann `onBlur` den ausstehenden
   // Schreibvorgang VORZIEHEN, statt ihn nur abzuraeumen. Ohne das verliert das
@@ -421,6 +424,14 @@ export function TemplatePosEditor({
           offene={fach.offene}
           onOffene={fach.setOffene}
           inhalt={(gruppe) => (
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm }}>
+            {bearbeiten && gruppe.positionen.length > 1 ? (
+              <div>
+                <Button icon={<Ikone name="auf-ab" groesse={16} />} onClick={() => setOrdnen(gruppe.fach)}>
+                  Reihenfolge
+                </Button>
+              </div>
+            ) : null}
             <Kartentabelle<TemplatePositionZeile>
               rowKey="id"
               aria-label={`Vorlagen-Positionen ${gruppe.fach}`}
@@ -432,9 +443,26 @@ export function TemplatePosEditor({
               leer={{ nichts: "Keine Position in diesem Fach." }}
               columns={spalten}
             />
+            </div>
           )}
         />
       )}
+
+      <ReihenfolgeDialog
+        offen={ordnen !== null}
+        titel={`Reihenfolge in ${ordnen ?? ""}`}
+        eintraege={(gruppen.find((g) => g.fach === ordnen)?.positionen ?? [])
+          .map((p) => ({ id: p.id, name: p.artikelName }))}
+        onSchliessen={() => setOrdnen(null)}
+        onSpeichern={async (ids) => {
+          try {
+            const ergebnis = await templatePositionenOrdnen({ templateId, fachLabel: ordnen, ids });
+            return ergebnis.ok ? null : ergebnis.fehler;
+          } catch {
+            return "Reihenfolge konnte nicht gespeichert werden.";
+          }
+        }}
+      />
     </div>
   );
 }

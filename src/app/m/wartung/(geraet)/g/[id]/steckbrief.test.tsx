@@ -24,7 +24,7 @@ function stand(kiste: boolean): typeof daten {
   return {
     g: {
       id: G, name: "Stromerzeuger 1", hersteller: "", typ: "", seriennr: "", gruppeId: "gr", gruppeName: "Technik", artId: "a",
-      artEinzahl: "Gerät", ikone: "", stundenPflicht: false, kiste, ortArt: "lager", ort: "Halle", fahrzeugId: null, stunden: null,
+      artEinzahl: "Gerät", ikone: "", stundenPflicht: false, kiste, ortArt: "lager", ort: "Halle", fahrzeugId: null, fach: "", ausLagerbuch: false, stunden: null,
       hinweise: "", pruefanleitung: "", aktiv: true, zustand: "defekt", plan: [], staende: [], naechste: null, offeneMaengel: 2,
       fehlend: 0, unterwegs: false, imEinsatz: false,
     },

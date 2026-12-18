@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Tag } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
-import { Kartentabelle } from "@/core/tabelle";
+import { Kartentabelle, Zellentext } from "@/core/tabelle";
 import { pruefartLoeschenAction, pruefartSpeichernAction, pruefartVerschiebenAction } from "../_actions/verwaltung";
 import { KURZ_MAX, type PruefartEingabe } from "../_lib/eingabe";
 import { ANLASS_NAME, intervallText, WER_TEXT, type Anlass, type Wer } from "../_lib/fristen";
@@ -52,11 +52,11 @@ export function PruefartenVerwaltung({ pruefarten, artNamen }: { pruefarten: Pru
         columns={[
           {
             title: "Prüfart", key: "name",
-            render: (_: unknown, p: PruefartDTO) => <><strong>{p.name}</strong><div className={s.neben}>{WER_TEXT[p.wer]}</div></>,
+            render: (_: unknown, p: PruefartDTO) => <><strong><Zellentext text={p.name} style={{ maxWidth: "18ch" }} /></strong><div className={s.neben}>{WER_TEXT[p.wer]}</div></>,
           },
           { title: "Fällig", key: "intervall", width: 200, render: (_: unknown, p: PruefartDTO) => intervallText(p) },
           {
-            title: "Gerätearten", key: "arten", width: 260,
+            title: "Gerätearten", key: "arten", width: 220,
             render: (_: unknown, p: PruefartDTO) => p.arten.length === 0 ? "–" : (
               <Space size={[4, 4]} wrap>{p.arten.map((a) => <Tag key={a}>{artNamen[a] ?? "?"}</Tag>)}</Space>
             ),

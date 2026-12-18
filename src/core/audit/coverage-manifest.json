@@ -891,6 +891,10 @@
     "kind": "context",
     "via": "sollPositionSetzen"
   },
+  "src/app/m/lagerbuch/_actions/fahrzeuge.ts#sollPositionenOrdnen": {
+    "kind": "context",
+    "via": "sollPositionenOrdnen"
+  },
   "src/app/m/lagerbuch/_actions/fahrzeuge.ts#sollPositionEntfernen": {
     "kind": "context",
     "via": "sollPositionEntfernen"
@@ -995,6 +999,10 @@
     "kind": "context",
     "via": "fachLoeschen"
   },
+  "src/app/m/lagerbuch/_actions/fachplaene.ts#faecherOrdnen": {
+    "kind": "context",
+    "via": "faecherOrdnen"
+  },
   "src/app/m/lagerbuch/_actions/fachplaene.ts#fachplanZuweisen": {
     "kind": "context",
     "via": "fachplanZuweisen"
@@ -1034,6 +1042,10 @@
   "src/app/m/lagerbuch/_actions/templates.ts#templatePositionSetzen": {
     "kind": "context",
     "via": "templatePositionSetzen"
+  },
+  "src/app/m/lagerbuch/_actions/templates.ts#templatePositionenOrdnen": {
+    "kind": "context",
+    "via": "templatePositionenOrdnen"
   },
   "src/app/m/lagerbuch/_actions/templates.ts#templatePositionEntfernen": {
     "kind": "context",
@@ -1564,6 +1576,7 @@
   "src/app/m/wartung/_actions/verwaltung.ts#gruppeSpeichernAction": { "kind": "context", "via": "schreibe" },
   "src/app/m/wartung/_actions/verwaltung.ts#mangelBehebenAction": { "kind": "context", "via": "schreibe" },
   "src/app/m/wartung/_actions/verwaltung.ts#inhaltSpeichernAction": { "kind": "context", "via": "schreibe" },
+  "src/app/m/wartung/_actions/verwaltung.ts#lagerbuchUebernehmenAction": { "kind": "context", "via": "schreibe" },
   "src/app/m/wartung/_actions/verwaltung.ts#pruefartLoeschenAction": { "kind": "context", "via": "schreibe" },
   "src/app/m/wartung/_actions/verwaltung.ts#pruefartSpeichernAction": { "kind": "context", "via": "schreibe" },
   "src/app/m/wartung/_actions/verwaltung.ts#pruefartVerschiebenAction": { "kind": "context", "via": "schreibe" },

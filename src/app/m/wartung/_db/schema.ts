@@ -20,7 +20,7 @@
  */
 export { auditOutbox } from "@/core/audit/_db/schema";
 import { sql } from "drizzle-orm";
-import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const gruppe = sqliteTable("gruppe", {
   id: text("id").primaryKey(),
@@ -171,11 +171,35 @@ export const geraet = sqliteTable("geraet", {
   aktiv: integer("aktiv", { mode: "boolean" }).notNull().default(true),
   angelegtAm: integer("angelegt_am").notNull(),
   aktualisiertAm: integer("aktualisiert_am").notNull(),
+  /** Das Fach auf dem Fahrzeug (IDA-477), Freitext wie im Lagerbuch; leer im Lager oder wenn unbekannt. */
+  fach: text("fach").notNull().default(""),
+  /**
+   * Das Gerät des Lagerbuchs, aus dem diese Akte kommt (IDA-477). Gesetzt, führt das Lagerbuch Name, Ort, Fach
+   * und ob es noch im Dienst ist (`_lib/lagerbuch.ts`); die Wartung führt Art, Gruppe und Prüfplan. Kein
+   * Fremdschlüssel: das Gerät lebt in der Datenbank des Lagerbuchs.
+   */
+  lagerbuchId: text("lagerbuch_id"),
 }, (t) => [
   index("geraet_gruppe_idx").on(t.gruppeId),
   index("geraet_art_idx").on(t.artId),
+  uniqueIndex("geraet_lagerbuch_idx").on(t.lagerbuchId),
   check("geraet_ort_art", sql`ort_art IN ('lager','fahrzeug')`),
   check("geraet_stunden", sql`stunden IS NULL OR stunden >= 0`),
+]);
+
+/**
+ * Die erste Frist einer Prüfart an einem Gerät, solange es keine Erledigung gibt (IDA-477): das MTK-Datum, das
+ * ein Gerät aus dem Lagerbuch mitbringt. Kein Nachweis — sobald eine Erledigung steht, gilt nur noch sie.
+ */
+export const startfrist = sqliteTable("startfrist", {
+  geraetId: text("geraet_id").notNull().references(() => geraet.id, { onDelete: "cascade" }),
+  pruefartId: text("pruefart_id").notNull().references(() => pruefart.id, { onDelete: "cascade" }),
+  /** Kalendertag `JJJJ-MM-TT`. */
+  faelligAm: text("faellig_am").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.geraetId, t.pruefartId] }),
+  index("startfrist_pruefart_idx").on(t.pruefartId),
+  check("startfrist_faellig_am", sql`faellig_am GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`),
 ]);
 
 /**

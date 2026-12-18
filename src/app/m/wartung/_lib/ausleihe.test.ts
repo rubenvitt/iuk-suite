@@ -12,7 +12,7 @@ import { testDb } from "./testDb";
 import { unterwegsStand } from "./unterwegs";
 
 const K = { jetzt: Date.UTC(2026, 10, 8, 10), heute: "2026-11-08", wer: "Helfer A", nutzer: "sub-a" };
-const basis = { hersteller: "", typ: "", seriennr: "", ortArt: "lager" as const, ort: "Lager", fahrzeugId: null, stunden: null, hinweise: "", pruefanleitung: "" };
+const basis = { hersteller: "", typ: "", seriennr: "", ortArt: "lager" as const, ort: "Lager", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "" };
 
 function setup() {
   const db = testDb();

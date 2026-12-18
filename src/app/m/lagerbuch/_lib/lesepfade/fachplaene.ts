@@ -13,7 +13,11 @@ import { fachplaene, faecher, geraete, lagerorte, o2Flaschen, plomben, bzGeraete
 import { fachSchluessel, laufwegFolge, lageText, type FachLage, type Lagen, type Seite } from "../domain/laufweg";
 import type { Leser } from "./bestand";
 
-export type FachZeile = { id: string; name: string; seite: Seite; reihenfolge: number; lage: string };
+export type FachZeile = {
+  id: string; name: string; seite: Seite; reihenfolge: number; lage: string;
+  /** IDA-476: die Stelle im Laufweg; die Liste kommt schon danach sortiert. */
+  schritt: number;
+};
 
 export type FachplanUebersichtZeile = {
   id: string;
@@ -46,7 +50,9 @@ export function faecherVonPlan(db: Leser, fachplanId: string): FachZeile[] {
     .orderBy(asc(faecher.reihenfolge)).all();
   const lagen: Lagen = new Map(zeilen.map((f) => [fachSchluessel(f.name), f]));
   return zeilen
-    .map((f) => ({ id: f.id, name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, lage: lageText(f) }))
+    .map((f) => ({
+      id: f.id, name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: f.schritt, lage: lageText(f),
+    }))
     .sort((a, b) => laufwegFolge(lagen)(a.name, b.name));
 }
 
@@ -75,7 +81,7 @@ export function lagenFuerEinheit(db: Leser, einheitId: string): Map<string, Fach
     .where(eq(lagerorte.id, einheitId)).get();
   if (!einheit?.fachplanId) return new Map();
   return new Map(db.select().from(faecher).where(eq(faecher.fachplanId, einheit.fachplanId)).all()
-    .map((f) => [fachSchluessel(f.name), { seite: f.seite, reihenfolge: f.reihenfolge }]));
+    .map((f) => [fachSchluessel(f.name), { seite: f.seite, reihenfolge: f.reihenfolge, schritt: f.schritt }]));
 }
 
 /** Die Lagen als Liste für eine Client-Insel — `lagenAlsListe` in `domain/laufweg.ts`. */
@@ -197,7 +203,7 @@ export function fachplanVorschlag<P extends { name: string }>(plaene: readonly P
 export function fachLabelsJeEinheit(db: Leser): Map<string, string[]> {
   const einheiten = db.select({ id: lagerorte.id, fachplanId: lagerorte.fachplanId }).from(lagerorte)
     .where(eq(lagerorte.typ, "fahrzeug")).all();
-  const jePlan = new Map<string, { name: string; seite: Seite; reihenfolge: number }[]>();
+  const jePlan = new Map<string, { name: string; seite: Seite; reihenfolge: number; schritt: number }[]>();
   for (const f of db.select().from(faecher).all()) {
     const liste = jePlan.get(f.fachplanId) ?? [];
     liste.push(f);

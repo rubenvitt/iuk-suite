@@ -86,9 +86,12 @@ export function lagerortFilter(
 export function GeraetForm({
   initial,
   lagerorte,
+  wartungsakte = null,
 }: {
   initial: GeraetInitial;
   lagerorte: Lagerort[];
+  /** IDA-477: Adresse der Akte in der Gerätewartung — dann führt die Wartung die MTK und das Feld ist gesperrt. */
+  wartungsakte?: string | null;
 }) {
   const [form] = Form.useForm<Werte>();
   const router = useRouter();
@@ -216,8 +219,13 @@ export function GeraetForm({
         <FachFeld lagerorte={lagerorte} lagerortId={lagerortId} />
 
         {typ === "medizin" ? (
-          <Form.Item name="mtkFaellig" label="Nächste MTK (optional)">
+          <Form.Item
+            name="mtkFaellig"
+            label={wartungsakte ? "Nächste MTK" : "Nächste MTK (optional)"}
+            extra={wartungsakte ? <a href={wartungsakte}>In der Gerätewartung</a> : undefined}
+          >
             <DatePicker
+              disabled={wartungsakte !== null}
               popupAlign={WAEHLER_IM_BILD}
               aria-label="Nächste MTK"
               allowClear

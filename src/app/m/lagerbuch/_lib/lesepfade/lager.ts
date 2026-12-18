@@ -18,14 +18,24 @@ import {
 import type { EntnahmeZiel } from "../entnahmeZiel";
 import type { HelferZugang } from "../helferZugang";
 import type { Leser } from "./bestand";
-import { lagerVonOrt } from "./orte";
+import { lagerSchraenke, lagerVonOrt } from "./orte";
+import { hatPlatz, platzRang, platzText, type HolPlaetze, type Platz } from "../domain/lagerplatz";
 
 export type LagerZeile = { id: LagerId; name: string };
 
 /** Was ein Artikel in einem Lager trägt. Für den Handlager aus `artikel`, sonst aus `lager_artikel`. */
-export type LagerArtikelDaten = { fach: string; mindestbestand: number; bestelltAt: Date | null };
+export type LagerArtikelDaten = {
+  fach: string; mindestbestand: number; bestelltAt: Date | null;
+  /** IDA-476 — Stammplatz: Schrank und Ebene zum Fach. */
+  schrankId: string | null; ebene: number | null;
+  /** IDA-476 — Nachfüllplatz, alle drei leer = keiner. */
+  nachfuellSchrankId: string | null; nachfuellEbene: number | null; nachfuellFach: string | null;
+};
 
-const OHNE_DATEN: LagerArtikelDaten = { fach: "", mindestbestand: 0, bestelltAt: null };
+const OHNE_DATEN: LagerArtikelDaten = {
+  fach: "", mindestbestand: 0, bestelltAt: null,
+  schrankId: null, ebene: null, nachfuellSchrankId: null, nachfuellEbene: null, nachfuellFach: null,
+};
 
 /** Die Rückfallnamen, wenn die Zeile fehlt (eine Datenbank vor 0035 hat kein Bund-Lager). */
 function rueckfallName(id: LagerId): string {
@@ -81,15 +91,48 @@ export function versorgungslagerJeEinheit(db: Leser): Map<string, LagerId> {
  */
 export function lagerArtikelDaten(db: Leser, lagerId: LagerId): Map<string, LagerArtikelDaten> {
   if (lagerId === HANDLAGER_ID) {
-    return new Map(db.select({
-      id: artikel.id, fach: artikel.fach, mindestbestand: artikel.mindestbestand,
-      bestelltAt: artikel.bestelltAt,
-    }).from(artikel).all().map((a) => [a.id, {
-      fach: a.fach, mindestbestand: a.mindestbestand, bestelltAt: a.bestelltAt,
-    }]));
+    return new Map(db.select().from(artikel).all().map((a) => [a.id, datenAus(a)]));
   }
   return new Map(db.select().from(lagerArtikel).where(eq(lagerArtikel.lagerId, lagerId)).all()
-    .map((z) => [z.artikelId, { fach: z.fach, mindestbestand: z.mindestbestand, bestelltAt: z.bestelltAt }]));
+    .map((z) => [z.artikelId, datenAus(z)]));
+}
+
+function datenAus(z: LagerArtikelDaten): LagerArtikelDaten {
+  return {
+    fach: z.fach, mindestbestand: z.mindestbestand, bestelltAt: z.bestelltAt,
+    schrankId: z.schrankId, ebene: z.ebene, nachfuellSchrankId: z.nachfuellSchrankId,
+    nachfuellEbene: z.nachfuellEbene, nachfuellFach: z.nachfuellFach,
+  };
+}
+
+/**
+ * IDA-476 — DIE PLÄTZE JEDES ARTIKELS IN DIESEM LAGER als Wörter für den Check, samt Bestand am
+ * Stamm-Schrank. Ein Schrank, der nicht (mehr) zu diesem Lager gehört, zählt als keiner — der Platz
+ * fällt dann auf „{Lager}-Fach …“ zurück, statt auf ein fremdes Regal zu schicken.
+ */
+export function holPlaetzeImLager(
+  db: Leser, lager: LagerZeile, daten: Map<string, LagerArtikelDaten>,
+  bestand: Map<string, Map<string, number>>,
+): (artikelId: string) => HolPlaetze {
+  const schraenke = lagerSchraenke(db, lager.id);
+  const rang = new Map(schraenke.map((o, i) => [o.id, i]));
+  const name = new Map(schraenke.map((o) => [o.id, o.name]));
+  const eigen = (id: string | null) => (id !== null && name.has(id) ? id : null);
+  return (artikelId) => {
+    const d = lagerArtikelVon(daten, artikelId);
+    const stammId = eigen(d.schrankId);
+    const stamm: Platz = { schrank: stammId && name.get(stammId)!, ebene: d.ebene, fach: d.fach };
+    const nachId = eigen(d.nachfuellSchrankId);
+    const nach: Platz = { schrank: nachId && name.get(nachId)!, ebene: d.nachfuellEbene, fach: d.nachfuellFach };
+    const mitNach = hatPlatz(nach);
+    return {
+      stammplatz: platzText(lager.name, stamm),
+      stammRang: platzRang(stamm, stammId === null ? null : rang.get(stammId)!),
+      nachfuellplatz: mitNach ? platzText(lager.name, nach) : null,
+      nachfuellRang: mitNach ? platzRang(nach, nachId === null ? null : rang.get(nachId)!) : null,
+      stammBestand: stammId === null ? null : (bestand.get(stammId)?.get(artikelId) ?? 0),
+    };
+  };
 }
 
 /** Der Eintrag eines Artikels aus `lagerArtikelDaten`, mit „kein Fach, Mindestmenge 0" als Rückfall. */

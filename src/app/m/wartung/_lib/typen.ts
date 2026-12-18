@@ -79,6 +79,10 @@ export interface GeraetZeile {
   ortArt: "lager" | "fahrzeug";
   ort: string;
   fahrzeugId: string | null;
+  /** Das Fach auf dem Fahrzeug (IDA-477); leer, wenn unbekannt oder im Lager. */
+  fach: string;
+  /** Kommt aus dem Lagerbuch (IDA-477): Name, Ort, Fach und Ausmustern führt dann das Lagerbuch. */
+  ausLagerbuch: boolean;
   stunden: number | null;
   /** Freitext für den Steckbrief am QR-Code (IDA-300). */
   hinweise: string;

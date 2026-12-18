@@ -32,7 +32,7 @@ function mitLaptop() {
   }, k().jetzt);
   const id = geraetAnlegen(db, {
     gruppeId: START.gruppe.iuk, artId: START.art.it, name: "Laptop 1", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
-    seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, stunden: null,
+    seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
   }, k().jetzt);
   const punkt = (text: string) => db.select().from(checkpunkt).where(eq(checkpunkt.text, text)).get()!.id;
   return { db, id, vorher, nachher, punkt };

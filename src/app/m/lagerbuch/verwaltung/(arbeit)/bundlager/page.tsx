@@ -7,7 +7,8 @@ import { bestandJeArtikelImBereich } from "../../../_lib/lesepfade/bestand";
 import {
   lagerArtikelDaten, lagerArtikelVon, lagerAus, versorgungslagerJeEinheit,
 } from "../../../_lib/lesepfade/lager";
-import { lagerOrte, ortStamm } from "../../../_lib/lesepfade/orte";
+import { lagerOrte, lagerSchraenke, ortStamm } from "../../../_lib/lesepfade/orte";
+import { hatPlatz, platzText } from "../../../_lib/domain/lagerplatz";
 import { braucht } from "../../../_lib/domain/vorschlag";
 import { verwaltungDetailPfad } from "../../../_lib/verwaltungPfad";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
@@ -39,6 +40,12 @@ export function bundlagerInhalt(db: DB) {
   const imBund = bestandJeArtikelImBereich(db, lagerOrte(db, BUNDLAGER_ID));
   const imHand = bestandJeArtikelImBereich(db, lagerOrte(db, HANDLAGER_ID));
   const daten = lagerArtikelDaten(db, BUNDLAGER_ID);
+  // IDA-476: Schränke des Bund-Lagers, als Platz wählbar und für die Spalte „Platz".
+  const schraenke = lagerSchraenke(db, BUNDLAGER_ID).map((o) => ({ id: o.id, name: o.name }));
+  const schrankName = new Map(schraenke.map((o) => [o.id, o.name]));
+  const platzVon = (l: { schrankId: string | null; ebene: number | null; fach: string }) => ({
+    schrank: (l.schrankId && schrankName.get(l.schrankId)) || null, ebene: l.ebene, fach: l.fach,
+  });
 
   const zeilen: BundLagerZeile[] = db.select({
     id: artikel.id, name: artikel.name, einheit: artikel.einheit, kategorie: artikel.kategorie,
@@ -51,6 +58,9 @@ export function bundlagerInhalt(db: DB) {
         fach: l.fach, mindestbestand: l.mindestbestand, bestand,
         handlagerBestand: imHand.get(a.id) ?? 0,
         unterMindest: braucht(bestand, l.mindestbestand),
+        schrankId: l.schrankId, ebene: l.ebene, nachfuellSchrankId: l.nachfuellSchrankId,
+        nachfuellEbene: l.nachfuellEbene, nachfuellFach: l.nachfuellFach,
+        platz: hatPlatz(platzVon(l)) ? platzText("", platzVon(l)).replace(/^-Fach /, "Fach ") : "",
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "de") || a.id.localeCompare(b.id));
@@ -82,7 +92,7 @@ export function bundlagerInhalt(db: DB) {
       />
       <BundLagerListe
         zeilen={zeilen}
-        lager={{ id: lager.id, name: lager.name }}
+        lager={{ id: lager.id, name: lager.name, schraenke }}
         handlager={{ id: handlager.id, name: handlager.name }}
       />
     </>

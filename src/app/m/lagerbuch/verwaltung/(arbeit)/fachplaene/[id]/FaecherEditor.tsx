@@ -5,18 +5,21 @@ import { Alert, Button, Flex, Form, Input, InputNumber, Modal, Popconfirm, Radio
 import { useRouter } from "next/navigation";
 import { Kartentabelle } from "@/core/tabelle";
 import { SPACE } from "@/core/theme/tokens";
-import { fachLoeschen, fachSpeichern } from "../../../../_actions/fachplaene";
+import { faecherOrdnen, fachLoeschen, fachSpeichern } from "../../../../_actions/fachplaene";
 import { SEITE_LABEL, SEITEN, type Seite } from "../../../../_lib/domain/laufweg";
 import { SCHRIFT } from "../../../../_lib/schrift";
 import { Ikone } from "../../../../_ui/ikonen";
+import { ReihenfolgeDialog } from "../../../../_ui/ReihenfolgeDialog";
 
-export type FachEditorZeile = { id: string; name: string; seite: Seite; reihenfolge: number; lage: string };
+export type FachEditorZeile = {
+  id: string; name: string; seite: Seite; reihenfolge: number; lage: string; schritt: number;
+};
 
 type Werte = { name: string; seite: Seite; reihenfolge: number };
 
 const HILFE: Record<Seite, string> = {
   links: "Gezählt von vorn: das vorderste Fach links ist 1.",
-  rechts: "Gezählt von vorn: das vorderste Fach rechts ist 1. Der Check läuft rechts von hinten nach vorn.",
+  rechts: "Gezählt von vorn: das vorderste Fach rechts ist 1.",
   heck: "Gezählt von links.",
   innen: "In der Reihenfolge, in der man den Innenraum abarbeitet.",
   tragbar: "Was man heraustragen kann (Rucksack, Koffer), in der Reihenfolge der Abarbeitung.",
@@ -24,7 +27,8 @@ const HILFE: Record<Seite, string> = {
 
 /**
  * IDA-441 — DIE FÄCHER EINES FACHPLANS: Name, Seite, Reihenfolge. Die Liste steht in Laufweg-Folge,
- * die Zahl vorn ist der Schritt im Check.
+ * die Zahl vorn ist der Schritt im Check. Seit IDA-476 legt „Reihenfolge“ diese Folge frei fest;
+ * Seite und Reihenfolge im Formular sagen nur noch, wo das Fach liegt.
  *
  * Die VORSCHLÄGE sind Fach-Bezeichnungen der Einheiten auf diesem Plan, die im Plan noch fehlen —
  * ein Klick öffnet das Fach mit genau diesem Namen, damit Soll und Plan zueinander finden.
@@ -42,6 +46,7 @@ export function FaecherEditor({
 }) {
   const router = useRouter();
   const [bearbeitet, setBearbeitet] = useState<FachEditorZeile | "neu" | null>(null);
+  const [ordnen, setOrdnen] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, start] = useTransition();
   const [form] = Form.useForm<Werte>();
@@ -130,6 +135,11 @@ export function FaecherEditor({
         <Button type="primary" icon={<Ikone name="plus" groesse={16} />} onClick={() => oeffnen(null)}>
           Neues Fach
         </Button>
+        {faecher.length > 1 ? (
+          <Button icon={<Ikone name="auf-ab" groesse={16} />} onClick={() => setOrdnen(true)}>
+            Reihenfolge
+          </Button>
+        ) : null}
         {fehler && !bearbeitet ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
       </Flex>
       {vorschlaege.length > 0 ? (
@@ -150,6 +160,22 @@ export function FaecherEditor({
         dataSource={faecher}
         leer={{ nichts: "Noch keine Fächer", figur: "lagerbuch", gefiltert: "Kein Fach passt zum Filter." }}
         columns={spalten}
+      />
+      <ReihenfolgeDialog
+        offen={ordnen}
+        titel="Reihenfolge im Check"
+        eintraege={faecher.map((f) => ({ id: f.id, name: f.name, neben: f.lage }))}
+        onSchliessen={() => setOrdnen(false)}
+        onSpeichern={async (ids) => {
+          try {
+            const ergebnis = await faecherOrdnen({ fachplanId, ids });
+            if (!ergebnis.ok) return ergebnis.fehler;
+            router.refresh();
+            return null;
+          } catch {
+            return "Reihenfolge konnte nicht gespeichert werden.";
+          }
+        }}
       />
       <Modal
         open={bearbeitet !== null}

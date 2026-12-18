@@ -7,8 +7,8 @@ import { verfallSchwellen, verfallStatus, type Ampel } from "../_lib/domain/verf
 import { chargeText } from "../_lib/format";
 import { artikelDetail } from "../_lib/lesepfade/artikel";
 import { verteilungJeCharge, type OrtVerteilungEintrag } from "../_lib/lesepfade/bestand";
-import { ortZeile } from "../_lib/konstanten";
-import { handlagerOrte, ortStamm, wareneingangsZiele, zugangsZiele } from "../_lib/lesepfade/orte";
+import { HANDLAGER_ID, ortZeile } from "../_lib/konstanten";
+import { handlagerOrte, lagerSchraenke, ortStamm, wareneingangsZiele, zugangsZiele } from "../_lib/lesepfade/orte";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 
 /** Typ-Exporte verschwinden beim Kompilieren und sind keine Server Actions. */
@@ -62,7 +62,15 @@ export type ArtikelDetailResult = {
     /** IDA-445 — „Dose" zu 50; beide `null` = keine Packung. */
     packungEinheit: string | null;
     packungMenge: number | null;
+    /** IDA-476 — Stammplatz und Nachfüllplatz im Handlager. */
+    schrankId: string | null;
+    ebene: number | null;
+    nachfuellSchrankId: string | null;
+    nachfuellEbene: number | null;
+    nachfuellFach: string | null;
   };
+  /** IDA-476 — die Schränke des Handlagers, die als Platz wählbar sind (auch stillgelegte). */
+  platzSchraenke: { id: string; name: string }[];
   chargen: ArtikelDetailCharge[];
   historie: ArtikelDetailBuchung[];
   mehrVorhanden: boolean;
@@ -159,7 +167,13 @@ export async function getDetail(
         kategorie: detail.artikel.kategorie,
         packungEinheit: detail.artikel.packungEinheit,
         packungMenge: detail.artikel.packungMenge,
+        schrankId: detail.artikel.schrankId,
+        ebene: detail.artikel.ebene,
+        nachfuellSchrankId: detail.artikel.nachfuellSchrankId,
+        nachfuellEbene: detail.artikel.nachfuellEbene,
+        nachfuellFach: detail.artikel.nachfuellFach,
       },
+      platzSchraenke: lagerSchraenke(db, HANDLAGER_ID).map((o) => ({ id: o.id, name: o.name })),
       chargen: chargenErgebnis,
       historie: detail.buchungen.map((buchung) => ({
         id: buchung.id,

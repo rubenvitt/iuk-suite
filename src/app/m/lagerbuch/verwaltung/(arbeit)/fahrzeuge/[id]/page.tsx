@@ -50,6 +50,7 @@ import {
 } from "../../../../_lib/lesepfade/fachplaene";
 import { lagenAlsListe } from "../../../../_lib/domain/laufweg";
 import { stammTypen } from "../../../../_lib/stammTypen";
+import { wartungsgeraeteJeFach, type WartungsFachGruppe } from "../../../../_lib/wartungsgeraete";
 import { Lagekarte } from "../../../../_ui/Lagekarte";
 
 export const dynamic = "force-dynamic";
@@ -237,6 +238,8 @@ export function fahrzeugInhalt(
   jetzt: Date,
   /** IDA-441: Stammfahrzeug → Typ, für den Fachplan-Vorschlag (`_lib/stammTypen.ts`). */
   typen: ReadonlyMap<string, string> = new Map(),
+  /** Geräte, die nur in der Gerätewartung stehen, je Fach (`_lib/wartungsgeraete.ts`); nur lesend. */
+  wartungsgeraete: readonly WartungsFachGruppe[] = [],
 ): ReactNode {
   const fahrzeug = db.select().from(lagerorte).where(eq(lagerorte.id, id)).get();
   if (!fahrzeug || fahrzeug.typ !== "fahrzeug") notFound();
@@ -454,14 +457,17 @@ export function fahrzeugInhalt(
             // Dieselbe Zahl wie die Kachel — aus `verfallKennzahlen`.
             zusatz: kennzahlen.abgelaufen > 0 ? `${kennzahlen.abgelaufen} abgelaufen` : undefined,
             inhalt: (
-              <VerfallEditor
-                lagerortId={fahrzeug.id}
-                eintraege={verfall}
-                einheitenart={fahrzeug.einheitenart}
-                // DRK-366 — dieselbe Liste, die die Action prüft: die Seite
-                // bietet nichts an, was die Buchung danach verwirft.
-                ruecklaufZiele={zugangsZiele(db).map(({ id: zielId, name }) => ({ id: zielId, name }))}
-              />
+              <>
+                <VerfallEditor
+                  lagerortId={fahrzeug.id}
+                  eintraege={verfall}
+                  einheitenart={fahrzeug.einheitenart}
+                  // DRK-366 — dieselbe Liste, die die Action prüft: die Seite
+                  // bietet nichts an, was die Buchung danach verwirft.
+                  ruecklaufZiele={zugangsZiele(db).map(({ id: zielId, name }) => ({ id: zielId, name }))}
+                />
+                <WartungsgeraeteImFach gruppen={wartungsgeraete} />
+              </>
             ),
           },
           {
@@ -591,6 +597,30 @@ export function fahrzeugInhalt(
 }
 
 /**
+ * Geräte, die nur in der Gerätewartung stehen, unter ihrem Fach. Nur lesend: gepflegt werden sie in der
+ * Wartung. Ohne Geräte steht hier nichts. Ohne `Typography` (Falle 1: hier ist Server-Code).
+ */
+export function WartungsgeraeteImFach({ gruppen }: { gruppen: readonly WartungsFachGruppe[] }): ReactNode {
+  if (gruppen.length === 0) return null;
+  return (
+    <section data-rolle="wartungsgeraete">
+      <h2 style={{ ...SCHRIFT.abschnitt, marginBlockStart: SPACE.lg, marginBlockEnd: SPACE.sm }}>
+        Geräte aus der Wartung
+      </h2>
+      <Card>
+        <ul style={{ margin: 0, paddingInlineStart: 0, listStyle: "none", display: "grid", gap: SPACE.sm }}>
+          {gruppen.map((g) => (
+            <li key={g.fach} data-fach={g.fach}>
+              <strong>{g.fach || "Ohne Fach"}</strong>{": "}{g.namen.join(", ")}
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
+/**
  * IDA-441 — was an der Einheit noch ohne Lage ist. Altdaten bleiben erlaubt (Gesprächsnotiz
  * 05.12.): das ist eine Warnung, keine Sperre. Ohne `Alert` (Falle 1: hier ist Server-Code).
  */
@@ -628,7 +658,9 @@ export default async function FahrzeugBlatt({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return fahrzeugInhalt(getDb(), id, new Date(), stammTypen());
+  const db = getDb();
+  const stammId = db.select({ stammId: lagerorte.stammId }).from(lagerorte).where(eq(lagerorte.id, id)).get()?.stammId ?? null;
+  return fahrzeugInhalt(db, id, new Date(), stammTypen(), wartungsgeraeteJeFach(stammId));
 }
 
 export const metadata = { title: "Einheit" };

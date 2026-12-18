@@ -46,6 +46,11 @@ vi.mock("../../../../_actions/fahrzeuge", () => ({
   sollPositionWiederherstellen: (...args: unknown[]) => mocks.wiederherstellen(...args),
 }));
 
+const PLAETZE: SollZeile["plaetze"] = {
+  stammplatz: "Handlager-Fach H2", stammRang: [-1, 0, "H2"],
+  nachfuellplatz: null, nachfuellRang: null, stammBestand: null,
+};
+
 const POSITIONEN: SollZeile[] = [
   {
     id: "p-b1",
@@ -63,6 +68,7 @@ const POSITIONEN: SollZeile[] = [
     entfernt: false,
     immerZaehlen: false,
     sollMax: null,
+    plaetze: PLAETZE,
   },
   {
     id: "p-a2",
@@ -80,6 +86,7 @@ const POSITIONEN: SollZeile[] = [
     entfernt: true,
     immerZaehlen: false,
     sollMax: null,
+    plaetze: PLAETZE,
   },
   {
     id: "p-c1",
@@ -97,6 +104,7 @@ const POSITIONEN: SollZeile[] = [
     entfernt: false,
     immerZaehlen: false,
     sollMax: null,
+    plaetze: PLAETZE,
   },
   {
     id: "p-a1",
@@ -114,6 +122,7 @@ const POSITIONEN: SollZeile[] = [
     entfernt: false,
     immerZaehlen: false,
     sollMax: null,
+    plaetze: PLAETZE,
   },
 ];
 

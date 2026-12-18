@@ -23,7 +23,7 @@ function mitStromerzeuger() {
   const db = testDb();
   const id = geraetAnlegen(db, {
     gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Stromerzeuger 8 kVA", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
-    seriennr: "", ortArt: "fahrzeug", ort: "GW-Technik", fahrzeugId: null, stunden: 100,
+    seriennr: "", ortArt: "fahrzeug", ort: "GW-Technik", fahrzeugId: null, fach: "", stunden: 100,
   }, K.jetzt);
   const punkte = db.select().from(checkpunkt).where(eq(checkpunkt.artId, START.art.stromerzeuger)).orderBy(checkpunkt.position).all();
   return { db, id, punkte };
@@ -36,7 +36,7 @@ describe("Prüfanleitung (IDA-372)", () => {
     const db = testDb();
     const id = geraetAnlegen(db, {
       gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "X", hersteller: "", typ: "", hinweise: "",
-      seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, stunden: null,
+      seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
       pruefanleitung: "Kabel auf Knicke ansehen.\nAlles zählen.",
     }, K.jetzt);
     expect(ladeGeraet(db, id, HEUTE)!.pruefanleitung).toBe("Kabel auf Knicke ansehen.\nAlles zählen.");
@@ -44,9 +44,15 @@ describe("Prüfanleitung (IDA-372)", () => {
 });
 
 describe("Startbestand", () => {
-  it("bringt vier Arten mit Prüfarten und Checklisten mit, dazu die Materialkisten", () => {
+  it("bringt vier Arten mit Prüfarten und Checklisten mit, dazu Materialkisten, Medizingeräte und Trinkwasserschläuche", () => {
     const arten = ladeArten(testDb());
-    expect(arten.map((a) => a.name)).toEqual(["Stromerzeuger", "Heizungen", "Akkus und Powerstationen", "IT und Netzwerk", "Materialkisten"]);
+    expect(arten.map((a) => a.name)).toEqual([
+      "Stromerzeuger", "Heizungen", "Akkus und Powerstationen", "IT und Netzwerk", "Materialkisten", "Medizingeräte", "Trinkwasserschläuche",
+    ]);
+    expect(arten.find((a) => a.id === START.art.medizin)!.pruefarten).toEqual([START.pruefart.mtk]);
+    const schlauch = arten.find((a) => a.id === START.art.trinkwasserschlauch)!;
+    expect(schlauch.pruefarten).toEqual([START.pruefart.desinfektion]);
+    expect(schlauch.checkliste).toHaveLength(4);
     const strom = arten[0];
     expect(strom.stundenPflicht).toBe(true);
     expect(strom.pruefarten).toEqual([START.pruefart.quartal, START.pruefart.wartung, START.pruefart.dguv]);
@@ -60,6 +66,9 @@ describe("Startbestand", () => {
       [START.pruefart.wartung, "Wartung", "fachfirma", 12, 100],
       [START.pruefart.dguv, "Elektroprüfung (DGUV V3)", "elektrofachkraft", 12, null],
       [START.pruefart.heizsaison, "Wartung vor der Heizsaison", "fachfirma", 12, null],
+      [START.pruefart.mtk, "Messtechnische Kontrolle (MTK)", "fachfirma", 24, null],
+      [START.pruefart.stk, "Sicherheitstechnische Kontrolle (STK)", "fachfirma", 24, null],
+      [START.pruefart.desinfektion, "Desinfektion", "intern", 6, null],
     ]);
     const arten = ladeArten(db);
     expect(arten.find((a) => a.id === START.art.it)!.pruefarten).toEqual([START.pruefart.quartal, START.pruefart.dguv]);
@@ -262,7 +271,7 @@ describe("Endgültig löschen (IDA-372)", () => {
   const kiste = (db: ReturnType<typeof testDb>, artId: string = START.art.kiste) => {
     const id = geraetAnlegen(db, {
       gruppeId: START.gruppe.iuk, artId, name: "Kiste", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
-      seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, stunden: null,
+      seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
     }, K.jetzt);
     if (artId === START.art.kiste) inhaltSpeichern(db, id, [{ id: null, text: "Kabel", soll: 2, bemerkung: "" }]);
     return id;

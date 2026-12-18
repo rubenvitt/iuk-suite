@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  fachSchluessel, faecherImLaufweg, lageText, lagekarte, laufwegFolge, laufwegFolgeMitPlan, nachLaufweg,
+  fachSchluessel, faecherImLaufweg, lageText, lagekarte, lagenAlsListe, lagenAusListe, laufwegFolge, laufwegFolgeMitPlan, nachLaufweg,
   type FachLage,
 } from "./laufweg";
 
@@ -66,5 +66,27 @@ describe("Laufweg (IDA-441)", () => {
     expect(karte.links.map((f) => f.name)).toEqual(["G1", "G2"]);
     expect(karte.rechts.map((f) => f.name)).toEqual(["R"]);
     expect(karte.heck).toEqual([]);
+  });
+});
+
+describe("freie Fachfolge (IDA-476)", () => {
+  it("folgt `schritt` vor dem alten Rundgang, und ohne `schritt` gilt der Rundgang", () => {
+    const frei = new Map([
+      ["innen", { seite: "innen" as const, reihenfolge: 1, schritt: 1 }],
+      ["links 1", { seite: "links" as const, reihenfolge: 1, schritt: 3 }],
+      ["heck", { seite: "heck" as const, reihenfolge: 1, schritt: 2 }],
+    ]);
+    expect(faecherImLaufweg(["links 1", "heck", "innen"], frei)).toEqual(["innen", "heck", "links 1"]);
+
+    const alt = new Map([
+      ["innen", { seite: "innen" as const, reihenfolge: 1 }],
+      ["links 1", { seite: "links" as const, reihenfolge: 1 }],
+    ]);
+    expect(faecherImLaufweg(["innen", "links 1"], alt)).toEqual(["links 1", "innen"]);
+  });
+
+  it("trägt `schritt` über die RSC-Grenze", () => {
+    const lagen = new Map([["a", { seite: "links" as const, reihenfolge: 2, schritt: 5 }]]);
+    expect(lagenAusListe(lagenAlsListe(lagen))).toEqual(lagen);
   });
 });

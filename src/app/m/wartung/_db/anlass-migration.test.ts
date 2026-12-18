@@ -15,6 +15,20 @@ const ORDNER = "src/app/m/wartung/_db/migrations";
 const tmp = mkdtempSync(join(tmpdir(), "wartung-0007-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
+/**
+ * Bis vor `tag` (IDA-477): ab `0009_lagerbuch.sql` kommt Startbestand hinzu, der seine Zeilen ins Protokoll schreibt;
+ * die Prüfung hier gilt dieser Migration und dem, was bis dahin auf ihr aufbaut.
+ */
+function bisVor(tag: string, name: string): string {
+  const ziel = join(tmp, name);
+  cpSync(ORDNER, ziel, { recursive: true });
+  const journal = JSON.parse(readFileSync(join(ziel, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
+  for (const e of journal.entries) if (e.tag >= tag) rmSync(join(ziel, `${e.tag}.sql`));
+  journal.entries = journal.entries.filter((e) => e.tag < tag);
+  writeFileSync(join(ziel, "meta/_journal.json"), JSON.stringify(journal));
+  return ziel;
+}
+
 function bisVor0007(): string {
   const ziel = join(tmp, "migrations");
   cpSync(ORDNER, ziel, { recursive: true });
@@ -47,7 +61,7 @@ describe("Migration 0007: Prüfarten auf Anlass", () => {
     };
     roh.prepare("DELETE FROM audit_outbox").run();
 
-    migrate(db, { migrationsFolder: ORDNER });
+    migrate(db, { migrationsFolder: bisVor("0009", "bis-0009") });
 
     expect(roh.prepare("SELECT * FROM art_pruefart ORDER BY art_id, pruefart_id").all()).toEqual(vorher.arten);
     expect(roh.prepare("SELECT id, name, wer, monate, stunden, position FROM pruefart ORDER BY id").all()).toEqual(vorher.katalog);
