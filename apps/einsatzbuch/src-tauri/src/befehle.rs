@@ -26,7 +26,7 @@ use einsatzbuch_kern::krypto::SystemZufall;
 use einsatzbuch_kern::loopback::{self, Listener, Rueckruf};
 use einsatzbuch_kern::suite::{self, AnkerErgebnis, StammdatenErgebnis, SuiteFehler};
 use einsatzbuch_kern::tresor::konto_fuer;
-use einsatzbuch_kern::vertrag::{EinrichtenAntwort, Schluesselposten, TauschAntwort, UmsystemEinsatzAuswahl};
+use einsatzbuch_kern::vertrag::{AdressenAntwort, EinrichtenAntwort, Schluesselposten, TauschAntwort, UmsystemEinsatzAuswahl};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
@@ -963,6 +963,26 @@ pub fn hole_umsysteme_jetzt(z: &Zustand) -> Result<Vec<UmsystemEinsatzAuswahl>, 
     }
 }
 
+/// Orte und Straßen einer Postleitzahl für die Vorschläge im Formular (IDA-480). Ohne Netz zur
+/// Suite oder ohne Antwort des Straßenverzeichnisses `None`: Das Formular bleibt dann ohne
+/// Vorschläge und zeigt keinen Fehler. Ein Widerruf wird vermerkt wie bei den Umsystemen.
+pub fn hole_adressen_jetzt(z: &Zustand, plz: &str) -> Result<Option<AdressenAntwort>, String> {
+    let g = abgleichsgrundlage(z)?;
+    match suite::hole_adressen(&*z.transport, &g.suite_url, &g.geraet, plz) {
+        Ok(a) => Ok(Some(a)),
+        Err(SuiteFehler::Widerrufen) => {
+            let mut buch = z.buch_zum_schreiben()?;
+            if let Some(offen) = buch.as_mut() {
+                if offen.anbindung().map_err(buch_fehler_text)?.map(|a| a.rechner_id) == Some(g.rechner_id) {
+                    offen.widerrufen_setzen(true).map_err(buch_fehler_text)?;
+                }
+            }
+            Err(SuiteFehler::Widerrufen.to_string())
+        }
+        Err(_) => Ok(None),
+    }
+}
+
 /// Beendet den Testbetrieb. Das Buch wird nur im Testbetrieb aus dem Zustand genommen: Der
 /// Kern verbraucht es auch im Fehlerfall, bei `Echt` wäre es sonst weg, obwohl nichts gelöscht
 /// wurde. Danach sieht die Frist-Uhr `None`, und die App steht wieder bei „nicht eingerichtet“.
@@ -1221,6 +1241,11 @@ pub async fn stammdaten_abgleichen(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn umsysteme(app: AppHandle) -> Result<Vec<UmsystemEinsatzAuswahl>, String> {
     blockierend(app, hole_umsysteme_jetzt).await
+}
+
+#[tauri::command]
+pub async fn adressen(app: AppHandle, plz: String) -> Result<Option<AdressenAntwort>, String> {
+    blockierend(app, move |z| hole_adressen_jetzt(z, &plz)).await
 }
 
 /// Ob die App beim Anmelden am Betriebssystem startet. Eingeschaltet wird das bei der echten

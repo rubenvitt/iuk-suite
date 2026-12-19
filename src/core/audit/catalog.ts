@@ -501,6 +501,10 @@ export const AUDIT_TABLES = {
       "mode": "excluded",
       "reason": "Hash-Meldungen des Rechners, keine Inhalte; Abweichungen stehen auditiert in anker_abweichung."
     },
+    "plz_verzeichnis": {
+      "mode": "excluded",
+      "reason": "Zwischenspeicher der Straßen je Postleitzahl aus der OpenPLZ API; keine Eingaben der Verwaltung."
+    },
     "umsystem_verknuepfung": {
       "mode": "excluded",
       "reason": "Meldungen des Rechners, welche Umsystem-Einsätze ein versiegelter Block nennt; keine Eingaben der Verwaltung."

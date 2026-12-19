@@ -1,0 +1,8 @@
+{
+  "plz": "29525",
+  "orte": ["Uelzen"],
+  "strassen": [
+    { "name": "Bahnhofstraße", "ort": "Uelzen" },
+    { "name": "Am Alten Kreishaus", "ort": "Uelzen" }
+  ]
+}

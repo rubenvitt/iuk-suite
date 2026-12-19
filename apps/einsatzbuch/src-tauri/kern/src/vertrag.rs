@@ -151,6 +151,24 @@ pub struct UmsystemeAntwort {
     pub einsaetze: Vec<UmsystemEinsatzAuswahl>,
 }
 
+/// Eine Straße zur Postleitzahl (IDA-480); `ort` ist einer der `orte` der Antwort.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Strasse {
+    pub name: String,
+    pub ort: String,
+}
+
+/// Antwort von `GET /api/adressen?plz=…` (IDA-480, `adressenAntwort` in `vertrag.ts`): Orte und
+/// Straßen einer Postleitzahl für die Vorschläge im Formular.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AdressenAntwort {
+    pub plz: String,
+    pub orte: Vec<String>,
+    pub strassen: Vec<Strasse>,
+}
+
 /// Ein Eintrag der Anfrage an `POST /api/schluessel/freigeben` — der Körper ist ein nacktes
 /// Array dieser Einträge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

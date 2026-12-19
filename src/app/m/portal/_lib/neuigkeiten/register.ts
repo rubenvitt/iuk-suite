@@ -112,6 +112,7 @@ import anleitungFuerDenRechner from "@/app/m/portal/_lib/neuigkeiten/notizen/ein
 import beginnUndEndeNachtragen from "@/app/m/portal/_lib/neuigkeiten/notizen/einsatzbuch/2026-10-29-beginn-und-ende-nachtragen";
 import heisstJetztEinsatztagebuch from "@/app/m/portal/_lib/neuigkeiten/notizen/einsatzbuch/2026-11-04-heisst-jetzt-einsatztagebuch";
 import suchlageEinsatzVerknuepfen from "@/app/m/portal/_lib/neuigkeiten/notizen/einsatzbuch/2026-11-05-suchlage-einsatz-verknuepfen";
+import strassenZurPlz from "@/app/m/portal/_lib/neuigkeiten/notizen/einsatzbuch/2026-12-19-strassen-zur-plz";
 import anleitungJeAnsicht from "@/app/m/portal/_lib/neuigkeiten/notizen/aufgaben/2026-08-16-anleitung-je-ansicht";
 import verteilenZweiAnsichten from "@/app/m/portal/_lib/neuigkeiten/notizen/aufgaben/2026-08-16-verteilen-zwei-ansichten";
 import aufgabenBearbeiten from "@/app/m/portal/_lib/neuigkeiten/notizen/aufgaben/2026-09-27-aufgaben-bearbeiten";
@@ -330,6 +331,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   beginnUndEndeNachtragen,
   heisstJetztEinsatztagebuch,
   suchlageEinsatzVerknuepfen,
+  strassenZurPlz,
   anleitungJeAnsicht,
   verteilenZweiAnsichten,
   aufgabenBearbeiten,
