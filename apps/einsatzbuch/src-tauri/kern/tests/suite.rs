@@ -822,3 +822,33 @@ fn hole_umsysteme_401_ist_widerrufen_und_die_ablehnung_von_suchlage_behaelt_ihre
     let t = FakeTransport::neu(|_| antwort(502, "<html>"));
     assert!(matches!(suite::hole_umsysteme(&t, SUITE, "geraet"), Err(SuiteFehler::NichtErreichbar(_))));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Adressen zur Postleitzahl (IDA-480)
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn hole_adressen_liest_orte_und_strassen_mit_dem_geraete_token() {
+    let t = FakeTransport::neu(|_| antwort(200, &fixture("adressen.json")));
+    let a = suite::hole_adressen(&t, SUITE, "geraet", "29525").unwrap();
+    assert_eq!(a.orte, ["Uelzen"]);
+    assert_eq!((a.strassen[0].name.as_str(), a.strassen[0].ort.as_str()), ("Bahnhofstraße", "Uelzen"));
+    let anfrage = &t.anfragen()[0];
+    assert_eq!((anfrage.methode, anfrage.url.as_str()), ("GET", "https://suite.example/m/einsatzbuch/api/adressen?plz=29525"));
+    assert_eq!(anfrage.bearer.as_deref(), Some("geraet"));
+}
+
+#[test]
+fn hole_adressen_fragt_nur_mit_fuenf_ziffern_und_eine_alte_suite_ist_nicht_erreichbar() {
+    let t = FakeTransport::neu(|_| antwort(200, &fixture("adressen.json")));
+    for falsch in ["2952", "295255", "29a25", "../x"] {
+        assert!(matches!(suite::hole_adressen(&t, SUITE, "geraet", falsch), Err(SuiteFehler::Antwort(_))));
+    }
+    assert!(t.anfragen().is_empty());
+    let t = FakeTransport::neu(|_| antwort(404, "<html>"));
+    assert!(matches!(suite::hole_adressen(&t, SUITE, "geraet", "29525"), Err(SuiteFehler::NichtErreichbar(_))));
+    let t = FakeTransport::neu(|_| fehler(401, "geraet_ungueltig", "Das Geräte-Token gilt nicht mehr."));
+    assert_eq!(suite::hole_adressen(&t, SUITE, "geraet", "29525"), Err(SuiteFehler::Widerrufen));
+    let t = FakeTransport::neu(|_| fehler(503, "adressen_nicht_erreichbar", "Das Straßenverzeichnis antwortet gerade nicht."));
+    assert!(matches!(suite::hole_adressen(&t, SUITE, "geraet", "29525"), Err(SuiteFehler::Abgelehnt { status: 503, .. })));
+}

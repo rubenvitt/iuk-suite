@@ -80,7 +80,7 @@ test("Anleitung für den Einsatztagebuch-Rechner erzeugen", async ({ page }) => 
   await page.getByLabel("Ende · Datum").fill("2026-10-24");
   await page.getByLabel("Ende · Uhrzeit").fill("15:20");
   await page.getByLabel("Straße, Hausnummer").fill("Bahnhofstraße 12");
-  await page.getByLabel("PLZ, Ort").fill("29525 Uelzen");
+  await page.getByLabel("Ort", { exact: true }).fill("Uelzen");
   await page.getByLabel("Objekt, Lage vor Ort").fill("Sporthalle, Zufahrt über Hof");
   await bild(page, bilder, "3-ort", [karte("Zeit und Einsatzort")], karte("Zeit und Einsatzort"));
 

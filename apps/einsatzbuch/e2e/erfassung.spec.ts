@@ -34,7 +34,7 @@ async function erfasseUndSendeAb(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Einsatz absenden" })).toBeDisabled();
   await page.getByRole("button", { name: "RD 2" }).click();
   await trageZeitenEin(page);
-  await page.getByLabel("PLZ, Ort").fill("29525 Uelzen");
+  await page.getByLabel("Ort", { exact: true }).fill("Uelzen");
   await page.getByLabel("Fahrzeug suchen").fill("83-1");
   await page.getByLabel("Fahrzeug suchen").press("Enter");
   await page.getByLabel("Person suchen").fill("Dierks");
@@ -87,7 +87,7 @@ test("ein Ende nur mit Datum sperrt das Absenden, mit Uhrzeit geht es", async ({
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "RD 2" }).click();
   await trageZeitenEin(page, false);
-  await page.getByLabel("PLZ, Ort").fill("29525 Uelzen");
+  await page.getByLabel("Ort", { exact: true }).fill("Uelzen");
   await page.getByLabel("Ende · Datum").fill("2026-09-24");
 
   await expect(page.getByText("Ende nur mit Datum und Uhrzeit angeben.")).toBeVisible();
@@ -207,7 +207,7 @@ test("je Patient eine Zeile: Einsatznummer und wer transportiert hat gehen mit a
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "RD 2" }).click();
   await trageZeitenEin(page);
-  await page.getByLabel("PLZ, Ort").fill("29525 Uelzen");
+  await page.getByLabel("Ort", { exact: true }).fill("Uelzen");
   await page.getByLabel("Fahrzeug suchen").fill("83-1");
   await page.getByLabel("Fahrzeug suchen").press("Enter");
 
@@ -234,3 +234,19 @@ test("je Patient eine Zeile: Einsatznummer und wer transportiert hat gehen mit a
     { art: "transport", einsatznummer: "2608-0194", durch: "" },
   ]);
 });
+
+test("Einsatzort: PLZ 29525 steht vorn, ihre Straßen werden vorgeschlagen, die Straße setzt den Ort", async ({ page }) => {
+  await installiereStub(page, { betrieb: "test", fristSekunden: 60 });
+  await page.goto("/");
+  await expect(page.getByText("TESTBETRIEB — nichts hiervon ist ein echter Einsatz")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Neuer Einsatz" })).toBeVisible();
+  await expect(page.getByLabel("PLZ", { exact: true })).toHaveValue("29525");
+  await expect(page.locator("#strassen-vorschlaege option")).toHaveCount(2);
+  await page.getByLabel("Straße, Hausnummer").fill("Bahnhofstraße 12");
+  await expect(page.getByLabel("Ort", { exact: true })).toHaveValue("Uelzen");
+  await page.getByLabel("PLZ", { exact: true }).fill("29559");
+  await expect(page.locator("#strassen-vorschlaege option")).toHaveCount(0);
+  await expect(page.getByLabel("Ort", { exact: true })).toHaveValue("Uelzen");
+});
+

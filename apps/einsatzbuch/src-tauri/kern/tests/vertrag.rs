@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use einsatzbuch_kern::format::Umgebung;
 use einsatzbuch_kern::vertrag::{
-    EinrichtenAntwort, Fehlerkoerper, Freigabeposten, KettenankerAntwort, Schluesselposten, TauschAntwort,
+    AdressenAntwort, EinrichtenAntwort, Fehlerkoerper, Freigabeposten, KettenankerAntwort, Schluesselposten, TauschAntwort,
     UmsystemeAntwort,
 };
 use serde::Serialize;
@@ -82,6 +82,7 @@ fn jede_fixture_liest_sich_mit_ihrem_typ_und_lehnt_fremde_felder_ab() {
     assert_eq!(
         dateien,
         [
+            "adressen.json",
             "anker-lesen.json",
             "einrichten.json",
             "fehler-echt-vorhanden.json",
@@ -94,6 +95,7 @@ fn jede_fixture_liest_sich_mit_ihrem_typ_und_lehnt_fremde_felder_ab() {
     );
     for datei in &dateien {
         match datei.as_str() {
+            "adressen.json" => pruefe::<AdressenAntwort>(datei),
             "anker-lesen.json" => pruefe::<KettenankerAntwort>(datei),
             "einrichten.json" => pruefe::<EinrichtenAntwort>(datei),
             "fehler-echt-vorhanden.json" => pruefe::<Fehlerkoerper>(datei),

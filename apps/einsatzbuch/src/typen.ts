@@ -31,6 +31,13 @@ export interface UmsystemEinsatzAuswahl extends UmsystemEinsatz {
   ende: string | null;
 }
 
+/** Spiegel von `AdressenAntwort` (`kern/src/vertrag.rs`): Orte und Straßen einer Postleitzahl (IDA-480). */
+export interface Adressen {
+  plz: string;
+  orte: string[];
+  strassen: { name: string; ort: string }[];
+}
+
 export interface Entwurf {
   stichwort: string;
   beginnDatum: string;

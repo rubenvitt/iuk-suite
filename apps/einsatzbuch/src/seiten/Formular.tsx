@@ -38,7 +38,9 @@ import {
   verknuepfterEinsatz,
   waehleErstenTreffer,
 } from "../logik/formular";
+import { fuegeOrt, ortZurStrasse, plzEingabe, startPlz, strassenNamen, teileOrt } from "../logik/adresse";
 import type { Entwurf, Stammdatenpaket, UmsystemEinsatzAuswahl } from "../typen";
+import { useAdressen } from "./useAdressen";
 
 interface FormularProps {
   entwurf: Entwurf;
@@ -72,6 +74,9 @@ const ZAEHLER: { feld: Zaehler; titel: string; hilfe: string; minus: string; plu
 
 /** `<datalist>` der Vorschläge für „Transportiert durch“. */
 const VORSCHLAEGE_ID = "transport-vorschlaege";
+/** `<datalist>`s der Straßen und Orte zur Postleitzahl (IDA-480). */
+const STRASSEN_ID = "strassen-vorschlaege";
+const ORTE_ID = "orte-vorschlaege";
 
 /** Der Dauer-Hinweis rechnet mit Wanduhrzeiten; ein halb getipptes Feld darf die Seite nicht umwerfen. */
 function sichererDauerHinweis(e: Entwurf, zeitzone: string): string {
@@ -90,6 +95,26 @@ export function Formular({ entwurf: e, paket, umsysteme, umsystemFehler, bearbei
   const [peFilter, setPeFilter] = useState("Alle");
 
   const setze = (feld: Textfeld) => (wert: string) => beiAenderung({ ...e, [feld]: wert });
+
+  // Die PLZ steht vorn im Ort (`logik/adresse.ts`); halb getippt lebt sie nur hier. Ändert sich der
+  // Ort von außen (Entwurf geladen, Umsystem gewählt), kommt seine PLZ ins Feld.
+  const [plz, setzePlzFeld] = useState(() => startPlz(e.ort));
+  const [ortZuletzt, setzeOrtZuletzt] = useState(e.ort);
+  const ortTeile = teileOrt(e.ort);
+  if (e.ort !== ortZuletzt) {
+    setzeOrtZuletzt(e.ort);
+    if (ortTeile.plz !== null && ortTeile.plz !== plz) setzePlzFeld(ortTeile.plz);
+  }
+  const adressen = useAdressen(plz);
+  const setzePlz = (wert: string) => {
+    const neu = plzEingabe(wert);
+    setzePlzFeld(neu);
+    if (ortTeile.name.trim()) beiAenderung({ ...e, ort: fuegeOrt(neu, ortTeile.name) });
+  };
+  const setzeStrasse = (wert: string) => {
+    const ort = ortTeile.name.trim() ? null : ortZurStrasse(wert, adressen);
+    beiAenderung({ ...e, strasse: wert, ...(ort ? { ort: fuegeOrt(plz, ort) } : {}) });
+  };
   const unvollstaendig = !kannAbsenden(e);
 
   const fzMap = new Map(fahrzeuge.map((f) => [f.id, f]));
@@ -255,16 +280,37 @@ export function Formular({ entwurf: e, paket, umsysteme, umsystemFehler, bearbei
               <Feld label="Ende · Uhrzeit" type="time" wert={e.endeZeit} beiAenderung={setze("endeZeit")} />
             </div>
             <div className="neben zahlen">{sichererDauerHinweis(e, paket.zeitzone)}</div>
-            <div className="raster raster-260">
+            <div className="raster raster-adresse">
+              <Feld label="PLZ" wert={plz} beiAenderung={setzePlz} inputMode="numeric" autoComplete="off" maxLength={5} />
               <Feld
-                label="Straße, Hausnummer"
-                wert={e.strasse}
-                beiAenderung={setze("strasse")}
-                placeholder="z. B. Bahnhofstraße 12"
-                maxLength={HOECHSTLAENGE.strasse}
+                label="Ort"
+                wert={ortTeile.name}
+                beiAenderung={(name) => beiAenderung({ ...e, ort: fuegeOrt(plz, name) })}
+                placeholder="z. B. Uelzen"
+                list={ORTE_ID}
+                autoComplete="off"
+                maxLength={HOECHSTLAENGE.ort - 6}
               />
-              <Feld label="PLZ, Ort" wert={e.ort} beiAenderung={setze("ort")} placeholder="z. B. 29525 Uelzen" maxLength={HOECHSTLAENGE.ort} />
             </div>
+            <Feld
+              label="Straße, Hausnummer"
+              wert={e.strasse}
+              beiAenderung={setzeStrasse}
+              placeholder="z. B. Bahnhofstraße 12"
+              list={STRASSEN_ID}
+              autoComplete="off"
+              maxLength={HOECHSTLAENGE.strasse}
+            />
+            <datalist id={ORTE_ID}>
+              {(adressen?.orte ?? []).map((o) => (
+                <option key={o} value={o} />
+              ))}
+            </datalist>
+            <datalist id={STRASSEN_ID}>
+              {strassenNamen(adressen).map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
             <Feld
               label="Objekt, Lage vor Ort"
               wert={e.objekt}

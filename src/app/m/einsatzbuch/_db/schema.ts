@@ -81,6 +81,16 @@ export const umsystemVerknuepfung = sqliteTable("umsystem_verknuepfung", {
   weitergegebenAm: integer("weitergegeben_am", { mode: "timestamp" }),
 }, (t) => [primaryKey({ columns: [t.system, t.einsatzId] })]);
 /**
+ * Straßen und Orte je Postleitzahl (IDA-480), zwischengespeichert aus der OpenPLZ API für die
+ * Vorschläge im Formular (`api/adressen`). `inhalt` ist die Antwort an den Rechner als JSON
+ * (`adressenAntwort`). Nicht auditiert: kein Eingang der Verwaltung.
+ */
+export const plzVerzeichnis = sqliteTable("plz_verzeichnis", {
+  plz: text("plz").primaryKey(),
+  inhalt: text("inhalt").notNull(),
+  abgerufenAm: integer("abgerufen_am", { mode: "timestamp" }).notNull(),
+});
+/**
  * Spec §5.1 + §12: `rechnerId` NULL = das echte Paar (genau eines), sonst ein Test-Paar.
  * Der Fremdschlüssel auf `rechner` ist eine Konsistenzregel per Trigger (Stufe 5, kein FK:
  * Neuaufbau der Tabelle müsste sonst alle Audit-Trigger neu anlegen). `privatVerschluesselt` ist

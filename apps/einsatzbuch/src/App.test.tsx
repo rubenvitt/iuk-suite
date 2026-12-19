@@ -32,6 +32,7 @@ const befehle = vi.hoisted(() => ({
   ankerAbgleichen: vi.fn(),
   stammdatenAbgleichen: vi.fn(),
   umsysteme: vi.fn(),
+  adressen: vi.fn(),
   exportSpeichern: vi.fn(),
   drucken: vi.fn(),
   readerOeffnen: vi.fn(),
@@ -227,6 +228,7 @@ beforeEach(() => {
   befehle.beiUpdateStand.mockResolvedValue(() => {});
   befehle.startbildschirmMelden.mockResolvedValue(undefined);
   befehle.umsysteme.mockResolvedValue([]);
+  befehle.adressen.mockResolvedValue(null);
   befehle.ankerAbgleichen.mockResolvedValue({
     bestaetigtBis: 3, hash: BLOECKE[2].hash, gemeldetAm: "2026-09-25T10:00:00+02:00", abweichung: null, offline: false, widerrufen: false,
   });
@@ -966,13 +968,50 @@ describe("Formular", () => {
     await starte(status());
     await clickElement(knopf("Einsatz öffnen")!);
     expect(feld("Straße, Hausnummer")?.maxLength).toBe(200);
-    expect(feld("PLZ, Ort")?.maxLength).toBe(200);
+    expect(feld("PLZ")?.maxLength).toBe(5);
+    expect(feld("Ort")?.maxLength).toBe(194);
     expect(feld("Objekt, Lage vor Ort")?.maxLength).toBe(500);
     const leitstelle = queryAll<HTMLLabelElement>("label")
       .find((l) => l.querySelector(".feld-label")?.textContent === "Einsatznummer der Leitstelle")
       ?.querySelector("input");
     expect(leitstelle?.maxLength).toBe(40);
     expect(queryAll<HTMLTextAreaElement>("textarea")[0]?.maxLength).toBe(20_000);
+  });
+
+  it("startet mit PLZ 29525, schlägt deren Straßen vor und setzt den Ort zur gewählten Straße", async () => {
+    befehle.adressen.mockImplementation(async (plz: string) =>
+      plz === "29525" ? { plz, orte: ["Uelzen"], strassen: [{ name: "Bahnhofstraße", ort: "Uelzen" }, { name: "Achterstraße", ort: "Uelzen" }] } : null,
+    );
+    await starte(status({ entwurf: entwurf({ strasse: "", ort: "" }) }));
+    await clickElement(knopf("Einsatz öffnen")!);
+    expect(feld("PLZ")?.value).toBe("29525");
+    expect(feld("Ort")?.value).toBe("");
+    expect(befehle.adressen).toHaveBeenCalledWith("29525");
+    await warteBis(() => queryAll("#strassen-vorschlaege option").length === 2, "Straßenvorschläge");
+    expect(feld("Straße, Hausnummer")?.getAttribute("list")).toBe("strassen-vorschlaege");
+    expect(knopf("Einsatz absenden")?.disabled).toBe(true);
+
+    await fillElement(feld("Straße, Hausnummer")!, "Bahnhofstraße 12");
+    expect(feld("Ort")?.value).toBe("Uelzen");
+    const vorher = befehle.entwurfSpeichern.mock.calls.length;
+    await warteBis(() => befehle.entwurfSpeichern.mock.calls.length > vorher, "Entwurf gespeichert");
+    const gespeichert = befehle.entwurfSpeichern.mock.calls.at(-1)![0] as Entwurf;
+    expect([gespeichert.strasse, gespeichert.ort]).toEqual(["Bahnhofstraße 12", "29525 Uelzen"]);
+
+    await fillElement(feld("PLZ")!, "29559");
+    expect(befehle.adressen).toHaveBeenCalledWith("29559");
+    expect(feld("Ort")?.value).toBe("Uelzen");
+    await warteBis(() => (befehle.entwurfSpeichern.mock.calls.at(-1)![0] as Entwurf).ort === "29559 Uelzen", "Ort mit neuer PLZ");
+  });
+
+  it("liest die PLZ aus einem gespeicherten Ort und lässt einen Ort ohne PLZ, wie er ist", async () => {
+    await starte(status({ entwurf: entwurf({ ort: "29559 Wrestedt" }) }));
+    await clickElement(knopf("Einsatz öffnen")!);
+    expect([feld("PLZ")?.value, feld("Ort")?.value]).toEqual(["29559", "Wrestedt"]);
+    await unmount();
+    await starte(status({ entwurf: entwurf({ ort: "Uelzen" }) }));
+    await clickElement(knopf("Einsatz öffnen")!);
+    expect([feld("PLZ")?.value, feld("Ort")?.value]).toEqual(["", "Uelzen"]);
   });
 
   it("nimmt das Alarmstichwort als Freitext: Antippen füllt das Feld vor, Tippen ergänzt oder ersetzt", async () => {

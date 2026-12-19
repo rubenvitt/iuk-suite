@@ -112,6 +112,18 @@ export const umsystemeAntwort = z.object({ einsaetze: z.array(umsystemEinsatzAus
 export type UmsystemeAntwort = z.infer<typeof umsystemeAntwort>;
 
 /**
+ * Antwort von `GET /api/adressen?plz=…` (IDA-480): Orte und Straßen einer Postleitzahl für die
+ * Vorschläge im Formular. `ort` einer Straße ist einer der `orte`. Eine unbekannte Postleitzahl
+ * liefert zwei leere Listen.
+ */
+export const adressenAntwort = z.object({
+  plz: z.string().regex(/^\d{5}$/),
+  orte: z.array(z.string().min(1).max(200)).max(200),
+  strassen: z.array(z.object({ name: z.string().min(1).max(200), ort: z.string().min(1).max(200) }).strict()).max(5000),
+}).strict();
+export type AdressenAntwort = z.infer<typeof adressenAntwort>;
+
+/**
  * Kopf und Umschlag so streng wie im Reader (`exportinhaltSchema`). Bewusst ohne `.max(200)`:
  * mehr als 200 Einträge sind `413 zu_viele` (`gibFrei`), keine `400 validation_error`.
  */

@@ -18,7 +18,7 @@ use crate::buch::{Ankerabweichung, Buch, BuchFehler};
 use crate::einrichtung::Stammdatenpaket;
 use crate::format::{Block, Umgebung};
 use crate::vertrag::{
-    AnkerAnfrage, EinrichtenAnfrage, EinrichtenAntwort, Fehlerkoerper, Freigabeposten, KettenankerAntwort,
+    AdressenAntwort, AnkerAnfrage, EinrichtenAnfrage, EinrichtenAntwort, Fehlerkoerper, Freigabeposten, KettenankerAntwort,
     Schluesselposten, SicherungAnfrage, TauschAnfrage, TauschAntwort, UmsystemEinsatzAuswahl, UmsystemeAntwort,
 };
 
@@ -504,6 +504,32 @@ pub fn hole_umsysteme(t: &dyn Transport, suite: &str, geraet: &str) -> Result<Ve
     match a.status {
         200 => Ok(lies_json::<UmsystemeAntwort>(&a)?.einsaetze),
         401 => Err(SuiteFehler::Widerrufen),
+        _ => Err(abgelehnt_oder_offline(&a)),
+    }
+}
+
+/// `GET /api/adressen?plz=…` mit dem Geräte-Token (IDA-480): Orte und Straßen einer Postleitzahl
+/// für die Vorschläge im Formular. Eine Suite, die die Schnittstelle noch nicht kennt (404), und
+/// ein Straßenverzeichnis, das gerade nicht antwortet (5xx), sind „nicht erreichbar“; 401 heißt
+/// Widerrufen wie bei den anderen Geräte-Schnittstellen.
+pub fn hole_adressen(t: &dyn Transport, suite: &str, geraet: &str, plz: &str) -> Result<AdressenAntwort, SuiteFehler> {
+    if plz.len() != 5 || !plz.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(SuiteFehler::Antwort("keine Postleitzahl".into()));
+    }
+    let a = sende(
+        t,
+        Anfrage {
+            methode: "GET",
+            url: modul_url(suite, &format!("/api/adressen?plz={plz}")),
+            bearer: Some(geraet),
+            if_none_match: None,
+            json: None,
+        },
+    )?;
+    match a.status {
+        200 => lies_json::<AdressenAntwort>(&a),
+        401 => Err(SuiteFehler::Widerrufen),
+        404 => Err(SuiteFehler::NichtErreichbar("HTTP 404".into())),
         _ => Err(abgelehnt_oder_offline(&a)),
     }
 }

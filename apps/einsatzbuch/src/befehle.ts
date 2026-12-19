@@ -10,6 +10,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Block } from "@kern/format";
 
 import type {
+  Adressen,
   Ankerstand,
   Ausstehend,
   Entwurf,
@@ -52,6 +53,8 @@ export const befehle = {
   stammdatenAbgleichen: () => invoke<void>("stammdaten_abgleichen"),
   /** Einsätze der Umsysteme, mit denen die Suite verbunden ist (heute Suchlage); ohne Verbindung leer. */
   umsysteme: () => invoke<UmsystemEinsatzAuswahl[]>("umsysteme"),
+  /** Orte und Straßen einer Postleitzahl (IDA-480); `null` ohne Netz oder Antwort. */
+  adressen: (plz: string) => invoke<Adressen | null>("adressen", { plz }),
   /** Ob die App beim Anmelden am Betriebssystem startet (`autostart_status`); synchron in Rust. */
   autostartStatus: () => invoke<boolean>("autostart_status"),
   /** Schaltet den Autostart (`autostart_setzen`); die Verwaltung bietet das nur im Echtbetrieb an. */

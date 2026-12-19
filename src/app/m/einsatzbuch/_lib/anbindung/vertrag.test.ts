@@ -11,7 +11,7 @@ import { testDb } from "../testDb";
 import { gibFrei } from "./freigabe";
 import { erzeugeSitzung, sitzungAus } from "./sitzung";
 import {
-  ankerAnfrage, einrichtenAnfrage, einrichtenAntwort, fehler, fehlerKoerper, freigabeAnfrage, freigabeAntwort,
+  adressenAntwort, ankerAnfrage, einrichtenAnfrage, einrichtenAntwort, fehler, fehlerKoerper, freigabeAnfrage, freigabeAntwort,
   kettenankerAntwort, sicherungAnfrage, stammdatenpaketSchema, tauschAnfrage, tauschAntwort, umsystemeAntwort,
 } from "./vertrag";
 
@@ -25,6 +25,7 @@ const SCHEMA: Record<string, z.ZodType> = {
   "fehler-echt-vorhanden.json": fehlerKoerper,
   "anker-lesen.json": kettenankerAntwort,
   "umsysteme.json": umsystemeAntwort,
+  "adressen.json": adressenAntwort,
 };
 const lies = (datei: string): unknown => JSON.parse(readFileSync(join(ORDNER, datei), "utf8"));
 

@@ -575,6 +575,10 @@ export async function installiereStub(page: Page, optionen: StubOptionen = {}): 
           return stammdatenAbgleichen();
         case "umsysteme":
           return [];
+        case "adressen":
+          return args.plz === "29525"
+            ? { plz: "29525", orte: ["Uelzen"], strassen: [{ name: "Achterstraße", ort: "Uelzen" }, { name: "Bahnhofstraße", ort: "Uelzen" }] }
+            : null;
         case "export_speichern":
           return exportSpeichern(args.inhalt as string, args.dateiname as string);
         case "drucken":
