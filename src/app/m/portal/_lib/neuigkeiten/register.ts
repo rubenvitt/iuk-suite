@@ -46,6 +46,7 @@ import freieStellen from "@/app/m/portal/_lib/neuigkeiten/notizen/kommplan/2026-
 import verweisAufPlan from "@/app/m/portal/_lib/neuigkeiten/notizen/kommplan/2026-11-05-verweis-auf-plan";
 import geteilterPlanAlsListe from "@/app/m/portal/_lib/neuigkeiten/notizen/kommplan/2026-11-10-geteilter-plan-als-liste";
 import baukastenFachaufgaben from "@/app/m/portal/_lib/neuigkeiten/notizen/kommplan/2026-11-11-baukasten-fachaufgaben";
+import druckauswahl from "@/app/m/portal/_lib/neuigkeiten/notizen/kommplan/2026-12-21-druckauswahl";
 import helferAusHiorg from "@/app/m/portal/_lib/neuigkeiten/notizen/helfer/2026-10-20-helfer-aus-hiorg";
 import helferAusExcel from "@/app/m/portal/_lib/neuigkeiten/notizen/helfer/2026-10-24-helfer-aus-excel";
 import zugangLifeline from "@/app/m/portal/_lib/neuigkeiten/notizen/helfer/2026-11-25-zugang-lifeline";
@@ -509,6 +510,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   verweisAufPlan,
   geteilterPlanAlsListe,
   baukastenFachaufgaben,
+  druckauswahl,
 ];
 
 /**

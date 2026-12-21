@@ -11,6 +11,8 @@ import { SvgHerunterladen } from "./SvgHerunterladen";
 export interface DruckseiteDaten {
   format: Papierformat; blaetter: Blatt[] | null; rahmen: Rahmen; symbole: Symbolsatz; qrSatz: string | null;
   /** Nur intern (Entscheidung 15): Titel und Tag für den Dateinamen; `null` = kein SVG-Knopf (Token-Druck). */
+  /** Nur intern: die Stellen zur Wahl und die gerade ausgeblendeten; `null` = keine Auswahl (Token-Druck). */
+  auswahl: { stellen: { id: string; titel: string; tiefe: number }[]; aus: string[] } | null;
   svgExport: { titel: string; tag: string } | null;
 }
 
@@ -27,6 +29,22 @@ export function Druckseite({ daten, schrift, automatisch = true }: { daten: Druc
   return (
     <main className={`kp-druck ${schrift.klasse}`} data-format={daten.format}>
       <Drucken automatisch={automatisch} />
+      {daten.auswahl && daten.auswahl.stellen.length > 1 ? (
+        <details className="noprint kp-druck-auswahl" open={daten.auswahl.aus.length > 0}>
+          <summary>Stellen für den Druck auswählen</summary>
+          <form method="get">
+            <p>Abgewählte Stellen werden samt allem darunter nicht gedruckt. Der Plan selbst bleibt unverändert.</p>
+            <ul>
+              {daten.auswahl.stellen.map((s) => (
+                <li key={s.id} style={{ marginInlineStart: s.tiefe * 16 }}>
+                  <label><input type="checkbox" name="aus" value={s.id} defaultChecked={daten.auswahl!.aus.includes(s.id)} /> nicht drucken: {s.titel || "(ohne Titel)"}</label>
+                </li>
+              ))}
+            </ul>
+            <button type="submit">Vorschau aktualisieren</button>
+          </form>
+        </details>
+      ) : null}
       {daten.qrSatz ? <p className="noprint kp-druck-qr-satz" data-qr-satz="">{daten.qrSatz}</p> : null}
       <Druckblaetter format={daten.format} blaetter={daten.blaetter} rahmen={daten.rahmen} symbole={daten.symbole} schrift={schrift.familie}
         vorBlatt={daten.svgExport ? (b) => (

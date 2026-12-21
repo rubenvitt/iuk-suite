@@ -4,6 +4,8 @@ import { moduleUrl } from "@/core/shell/moduleUrl";
 import type { KommplanDb } from "../_db/client";
 import type { DruckseiteDaten } from "../_ui/druck/Druckseite";
 import { msZuTag } from "./angaben";
+import { blendeAus } from "./plan/ausblenden";
+import { baueBaum, tiefensuche } from "./plan/baum";
 import type { PlanInhalt } from "./plan/schema";
 import { kopfFuerZeichnung } from "./briefkopf";
 import { tokenUrl, waehleQrFreigabe } from "./freigabe/regeln";
@@ -21,7 +23,7 @@ import { symboleFuerPlan } from "./zeichen/symbole";
  * DIE DATEN EINER DRUCKSEITE (Umsetzungsplan Phase 5, Entscheidung 13) — nur Server (Rezept-Generat, eigene Zeichen).
  * Gleich für die internen und die Token-Druckrouten; was sich unterscheidet (QR-Ziel, SVG-Export), kommt als Auftrag.
  */
-export interface DruckAuftrag { format: Papierformat; qrUrl: string | null; qrSatz?: string | null; mitSvgExport?: boolean }
+export interface DruckAuftrag { format: Papierformat; qrUrl: string | null; qrSatz?: string | null; mitSvgExport?: boolean; ausgeblendet?: string[] }
 export interface QrZiel { url: string; notiz: string | null; ablauf: number | null }
 
 /**
@@ -63,8 +65,15 @@ export function blaetterFuer(inhalt: PlanInhalt, format: Papierformat, qr: boole
   return neu;
 }
 
+/** Die Stellen für das Auswahlformular der Druckseite, in Lesereihenfolge, mit Tiefe zum Einrücken. */
+export function auswahlStellen(inhalt: PlanInhalt): { id: string; titel: string; tiefe: number }[] {
+  const baum = baueBaum(inhalt);
+  const tiefe = (id: string): number => { const e = baum.stelle(id)?.eltern; return e ? 1 + tiefe(e) : 0; };
+  return tiefensuche(baum).map((s) => ({ id: s.id, titel: s.titel, tiefe: tiefe(s.id) }));
+}
+
 export async function druckseitenDaten(db: KommplanDb, plan: LesbarerPlan, auftrag: DruckAuftrag): Promise<DruckseiteDaten> {
-  const inhalt = plan.inhalt;
+  const inhalt = plan.inhalt ? blendeAus(plan.inhalt, auftrag.ausgeblendet ?? []) : plan.inhalt;
   const rahmen = rahmenFuer({
     titel: plan.titel, anlass: plan.anlass, datum: plan.datum, aktualisiertAm: plan.aktualisiertAm,
     aktualisiertVon: plan.aktualisiertVon, vermerkVsNfD: inhalt?.optionen.vermerkVsNfD ?? false, kopf: kopfFuerZeichnung(db),
@@ -75,6 +84,7 @@ export async function druckseitenDaten(db: KommplanDb, plan: LesbarerPlan, auftr
     format: auftrag.format,
     blaetter: inhalt ? blaetterFuer(inhalt, auftrag.format, qr !== null) : null,
     rahmen: { ...rahmen, qr, schwarzweiss: sw },
+    auswahl: auftrag.mitSvgExport && plan.inhalt ? { stellen: auswahlStellen(plan.inhalt), aus: auftrag.ausgeblendet ?? [] } : null,
     symbole: inhalt ? symboleFuerPlan(db, inhalt, { schwarzweiss: sw }) : {},
     qrSatz: qr ? auftrag.qrSatz ?? null : null,
     svgExport: auftrag.mitSvgExport
@@ -89,8 +99,8 @@ export async function druckseitenDaten(db: KommplanDb, plan: LesbarerPlan, auftr
  * (`riegel.test.ts`).
  */
 export async function interneDruckdaten(
-  db: KommplanDb, plan: LesbarerPlan, darfVerwalten: boolean, format: Papierformat, jetzt: number, basis: string | null = moduleUrl("kommplan"),
+  db: KommplanDb, plan: LesbarerPlan, darfVerwalten: boolean, format: Papierformat, jetzt: number, basis: string | null = moduleUrl("kommplan"), ausgeblendet: string[] = [],
 ): Promise<DruckseiteDaten> {
   const ziel = qrZielIntern(db, plan, darfVerwalten, jetzt, basis);
-  return druckseitenDaten(db, plan, { format, qrUrl: ziel?.url ?? null, qrSatz: ziel ? qrZielSatz(ziel) : null, mitSvgExport: true });
+  return druckseitenDaten(db, plan, { format, qrUrl: ziel?.url ?? null, qrSatz: ziel ? qrZielSatz(ziel) : null, mitSvgExport: true, ausgeblendet });
 }
