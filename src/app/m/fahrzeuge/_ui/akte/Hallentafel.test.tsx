@@ -7,6 +7,7 @@ const refresh = vi.hoisted(() => vi.fn());
 const router = vi.hoisted(() => ({ refresh }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
+import { SEITE_MS, ZEILE_PX, zeilenProSeite } from "./HallenSeiten";
 import { HALLE_TAKT_MS, HALLE_VERALTET_MS } from "./HallenUhr";
 import { Hallentafel } from "./Hallentafel";
 import { leereAkte, ruhigeAkte, volleAkte } from "./fixtures";
@@ -79,5 +80,41 @@ describe("Hallentafel", () => {
     await act(async () => { vi.advanceTimersByTime(HALLE_TAKT_MS); });
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(queryAll('[role="status"]')).toEqual([]);
+  });
+
+  it("kennzeichnet ein Fahrzeug außer Dienst als nicht einsatzbereit und stellt es ans Ende", async () => {
+    const aus = leereAkte({ aktiv: false });
+    await mount(<Hallentafel liste={[aus, ruhigeAkte()]} />);
+    const zeilen = queryAll("tbody tr");
+    expect(zeilen.map((z) => z.getAttribute("data-einsatzbereit"))).toEqual(["ja", "nein"]);
+    expect(zeilen[1]!.textContent).toContain("Nicht einsatzbereit");
+    expect(zeilen[0]!.textContent).not.toContain("Nicht einsatzbereit");
+  });
+
+  it("rechnet die Zeilen je Seite aus der Schirmhöhe, mindestens eine", () => {
+    expect(zeilenProSeite(1080, 120)).toBe(Math.floor((1080 - 120 - 120) / ZEILE_PX));
+    expect(zeilenProSeite(200, 150)).toBe(1);
+  });
+
+  it("blättert im Takt, wenn nicht alle Fahrzeuge auf den Schirm passen", async () => {
+    vi.useFakeTimers();
+    erreichbar(true);
+    vi.stubGlobal("innerHeight", 120 + 2 * ZEILE_PX); // jsdom misst oben = 0: zwei Zeilen
+    const liste = [1, 2, 3].map((n) => leereAkte({ id: `f${n}`, funkrufname: `Florian ${n}`, typ: "", funkkenner: "" }));
+    await mount(<Hallentafel liste={liste} />);
+    expect(queryAll("tbody tr")).toHaveLength(2);
+    expect(query('[data-rolle="hallen-seite"]').textContent).toBe("Seite 1 von 2");
+    await act(async () => { vi.advanceTimersByTime(SEITE_MS); });
+    expect(queryAll("tbody tr")).toHaveLength(1);
+    expect(query('[data-rolle="hallen-seite"]').textContent).toBe("Seite 2 von 2");
+    await act(async () => { vi.advanceTimersByTime(SEITE_MS); });
+    expect(query('[data-rolle="hallen-seite"]').textContent).toBe("Seite 1 von 2");
+  });
+
+  it("zeigt ohne Überlauf alle Fahrzeuge auf einer Seite und keinen Seitenzähler", async () => {
+    vi.stubGlobal("innerHeight", 5000);
+    await mount(<Hallentafel liste={[ruhigeAkte(), volleAkte()]} />);
+    expect(queryAll("tbody tr")).toHaveLength(2);
+    expect(queryAll('[data-rolle="hallen-seite"]')).toEqual([]);
   });
 });
