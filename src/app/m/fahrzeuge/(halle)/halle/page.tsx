@@ -18,7 +18,7 @@ export default async function HallentafelSeite() {
   requireFahrzeugeHost(await headers());
   await requireFahrzeugeZugang();
   const tag = heute();
-  const liste: AkteMitStand[] = ladeAkten(getDb()).map((akte) => ({ akte, stand: auswerten(akte, tag) }));
+  const liste: AkteMitStand[] = ladeAkten(getDb(), { mitInaktiven: true }).map((akte) => ({ akte, stand: auswerten(akte, tag) }));
   return <Hallentafel liste={liste} zurueck />;
 }
 

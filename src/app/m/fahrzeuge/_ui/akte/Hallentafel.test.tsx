@@ -7,6 +7,7 @@ const refresh = vi.hoisted(() => vi.fn());
 const router = vi.hoisted(() => ({ refresh }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
+import { SEITE_MS, ZAEHLER_PX, seitenAufteilen } from "./HallenSeiten";
 import { HALLE_TAKT_MS, HALLE_VERALTET_MS } from "./HallenUhr";
 import { Hallentafel } from "./Hallentafel";
 import { leereAkte, ruhigeAkte, volleAkte } from "./fixtures";
@@ -15,6 +16,7 @@ afterEach(async () => {
   await unmount();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   refresh.mockReset();
 });
 
@@ -79,5 +81,47 @@ describe("Hallentafel", () => {
     await act(async () => { vi.advanceTimersByTime(HALLE_TAKT_MS); });
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(queryAll('[role="status"]')).toEqual([]);
+  });
+
+  it("kennzeichnet ein Fahrzeug außer Dienst als nicht einsatzbereit und stellt es ans Ende", async () => {
+    const aus = leereAkte({ aktiv: false });
+    await mount(<Hallentafel liste={[aus, ruhigeAkte()]} />);
+    const zeilen = queryAll("tbody tr");
+    expect(zeilen.map((z) => z.getAttribute("data-einsatzbereit"))).toEqual(["ja", "nein"]);
+    expect(zeilen[1]!.textContent).toContain("Nicht einsatzbereit");
+    expect(zeilen[0]!.textContent).not.toContain("Nicht einsatzbereit");
+  });
+
+  it("teilt die Zeilen nach ihrer echten Höhe auf Seiten, mindestens eine je Seite", () => {
+    expect(seitenAufteilen([100, 100], 200)).toEqual([0]);
+    expect(seitenAufteilen([100, 100, 100], 200 + ZAEHLER_PX)).toEqual([0, 2]);
+    expect(seitenAufteilen([100, 160, 100, 100], 200 + ZAEHLER_PX)).toEqual([0, 1, 2]);
+    expect(seitenAufteilen([500, 100], 200)).toEqual([0, 1]);
+  });
+
+  it("blättert im Takt, wenn nicht alle Fahrzeuge auf den Schirm passen", async () => {
+    vi.useFakeTimers();
+    erreichbar(true);
+    // jsdom misst nichts: jede Zeile 100 px hoch, Körper oben bei 0, nichts darunter — zwei Zeilen je Seite.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return { height: this.tagName === "TR" ? 100 : 0, top: 0, bottom: 0 } as DOMRect;
+    });
+    vi.stubGlobal("innerHeight", 220 + ZAEHLER_PX); // Luft für den Zeilenabstand, den jsdom meldet
+    const liste = [1, 2, 3].map((n) => leereAkte({ id: `f${n}`, funkrufname: `Florian ${n}`, typ: "", funkkenner: "" }));
+    await mount(<Hallentafel liste={liste} />);
+    expect(queryAll("tbody tr")).toHaveLength(2);
+    expect(query('[data-rolle="hallen-seite"]').textContent).toBe("Seite 1 von 2");
+    await act(async () => { vi.advanceTimersByTime(SEITE_MS); });
+    expect(queryAll("tbody tr")).toHaveLength(1);
+    expect(query('[data-rolle="hallen-seite"]').textContent).toBe("Seite 2 von 2");
+    await act(async () => { vi.advanceTimersByTime(SEITE_MS); });
+    expect(query('[data-rolle="hallen-seite"]').textContent).toBe("Seite 1 von 2");
+  });
+
+  it("zeigt ohne Überlauf alle Fahrzeuge auf einer Seite und keinen Seitenzähler", async () => {
+    vi.stubGlobal("innerHeight", 5000);
+    await mount(<Hallentafel liste={[ruhigeAkte(), volleAkte()]} />);
+    expect(queryAll("tbody tr")).toHaveLength(2);
+    expect(queryAll('[data-rolle="hallen-seite"]')).toEqual([]);
   });
 });

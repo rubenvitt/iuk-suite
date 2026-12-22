@@ -122,3 +122,7 @@
 .halleLeer { margin: 0; font-size: 20px; color: var(--iuk-gedaempft); }
 .halleFuss { margin: 0; font-size: 16px; color: var(--iuk-gedaempft); }
 .halleFuss a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
+/* Nicht einsatzbereit: gedämpfte Zeile mit Marke in Tinte (Rot heißt hier „überfällig“, Falle 3). */
+.halleTabelle tr.halleAus td { opacity: 0.7; }
+.halleAusMarke { display: inline-block; margin-inline-start: 12px; padding: 2px 10px; border-radius: 6px; background: var(--iuk-tinte); color: var(--iuk-grund); font-family: var(--font-sans, inherit); font-size: 16px; font-weight: 600; letter-spacing: 0; vertical-align: middle; }
+.halleTabelle tfoot td { padding: 8px 12px; text-align: end; font-size: 18px; color: var(--iuk-gedaempft); background: transparent; }

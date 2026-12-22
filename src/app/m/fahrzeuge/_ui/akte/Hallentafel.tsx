@@ -2,6 +2,7 @@ import Link from "next/link";
 import { fahrzeugTitel, fahrzeugUnterzeile, pruefungenDerArt, reifenTeil, schlimmstePruefung, schlimmsteZuerst } from "../../_lib/akte/anzeige";
 import { datum } from "../../_lib/akte/regeln";
 import type { AkteMitStand, PruefArt } from "../../_lib/akte/typen";
+import { HallenSeiten } from "./HallenSeiten";
 import { HallenUhr } from "./HallenUhr";
 import { Entfaellt, ohneEintrag, StandZelle, STUFE_KLASSE, StufenChip } from "./teile";
 import s from "./akte.module.css";
@@ -14,12 +15,14 @@ function Zelle({ x, art }: { x: AkteMitStand; art: PruefArt }) {
 
 /**
  * Die Hallentafel (IDA-299): dieselben Stände wie die Fahrzeugtafel, groß und ohne Suite-Rahmen, für
- * einen Bildschirm in der Fahrzeughalle. Schlimmste zuerst. Kein `"use client"` und kein antd — eine
+ * einen Bildschirm in der Fahrzeughalle. Schlimmste zuerst; passt nicht alles auf den Schirm, blättert
+ * `HallenSeiten` selbst weiter. Kein `"use client"` und kein antd — eine
  * schlichte Tabelle; nur Uhr und Takt (`HallenUhr`) laufen im Browser. Den Weg zurück zur Fahrzeugtafel gibt es nur
  * angemeldet (`zurueck`), nicht auf dem Bildschirm mit Hallenlink (IDA-409).
  */
 export function Hallentafel({ liste, zurueck = false }: { liste: AkteMitStand[]; zurueck?: boolean }) {
-  const zeilen = schlimmsteZuerst(liste);
+  // Nicht einsatzbereite (außer Dienst) stehen sichtbar markiert am Ende, nach den einsatzbereiten.
+  const zeilen = [...schlimmsteZuerst(liste)].sort((a, b) => Number(b.akte.fahrzeug.aktiv) - Number(a.akte.fahrzeug.aktiv));
   return (
     <main className={s.halle}>
       <div className={s.halleKopf}>
@@ -32,15 +35,15 @@ export function Hallentafel({ liste, zurueck = false }: { liste: AkteMitStand[];
             <thead>
               <tr><th scope="col">Fahrzeug</th><th scope="col">HU</th><th scope="col">UVV</th><th scope="col">Service</th><th scope="col">Reifen</th><th scope="col">Als Nächstes</th></tr>
             </thead>
-            <tbody>
+            <HallenSeiten>
               {zeilen.map((x) => {
                 const f = x.akte.fahrzeug;
                 const r = x.stand.reifen;
                 const n = x.stand.naechster;
                 return (
-                  <tr key={f.id} className={STUFE_KLASSE[x.stand.stufe]} data-stufe={x.stand.stufe}>
+                  <tr key={f.id} className={`${STUFE_KLASSE[x.stand.stufe]}${f.aktiv ? "" : ` ${s.halleAus}`}`} data-stufe={x.stand.stufe} data-einsatzbereit={f.aktiv ? "ja" : "nein"}>
                     <td>
-                      <div className={s.halleFahrzeug}>{fahrzeugTitel(f)}</div>
+                      <div className={s.halleFahrzeug}>{fahrzeugTitel(f)}{f.aktiv ? null : <span className={s.halleAusMarke}>Nicht einsatzbereit</span>}</div>
                       <div className={s.halleUnter}>{fahrzeugUnterzeile(f)}</div>
                     </td>
                     <td><Zelle x={x} art="HU" /></td>
@@ -58,7 +61,7 @@ export function Hallentafel({ liste, zurueck = false }: { liste: AkteMitStand[];
                   </tr>
                 );
               })}
-            </tbody>
+            </HallenSeiten>
           </table>
         </div>
       )}
