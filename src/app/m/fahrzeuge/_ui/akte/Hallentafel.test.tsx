@@ -7,7 +7,7 @@ const refresh = vi.hoisted(() => vi.fn());
 const router = vi.hoisted(() => ({ refresh }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
-import { SEITE_MS, ZEILE_PX, zeilenProSeite } from "./HallenSeiten";
+import { SEITE_MS, ZAEHLER_PX, seitenAufteilen } from "./HallenSeiten";
 import { HALLE_TAKT_MS, HALLE_VERALTET_MS } from "./HallenUhr";
 import { Hallentafel } from "./Hallentafel";
 import { leereAkte, ruhigeAkte, volleAkte } from "./fixtures";
@@ -16,6 +16,7 @@ afterEach(async () => {
   await unmount();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   refresh.mockReset();
 });
 
@@ -91,15 +92,21 @@ describe("Hallentafel", () => {
     expect(zeilen[0]!.textContent).not.toContain("Nicht einsatzbereit");
   });
 
-  it("rechnet die Zeilen je Seite aus der Schirmhöhe, mindestens eine", () => {
-    expect(zeilenProSeite(1080, 120)).toBe(Math.floor((1080 - 120 - 120) / ZEILE_PX));
-    expect(zeilenProSeite(200, 150)).toBe(1);
+  it("teilt die Zeilen nach ihrer echten Höhe auf Seiten, mindestens eine je Seite", () => {
+    expect(seitenAufteilen([100, 100], 200)).toEqual([0]);
+    expect(seitenAufteilen([100, 100, 100], 200 + ZAEHLER_PX)).toEqual([0, 2]);
+    expect(seitenAufteilen([100, 160, 100, 100], 200 + ZAEHLER_PX)).toEqual([0, 1, 2]);
+    expect(seitenAufteilen([500, 100], 200)).toEqual([0, 1]);
   });
 
   it("blättert im Takt, wenn nicht alle Fahrzeuge auf den Schirm passen", async () => {
     vi.useFakeTimers();
     erreichbar(true);
-    vi.stubGlobal("innerHeight", 120 + 2 * ZEILE_PX); // jsdom misst oben = 0: zwei Zeilen
+    // jsdom misst nichts: jede Zeile 100 px hoch, Körper oben bei 0, nichts darunter — zwei Zeilen je Seite.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return { height: this.tagName === "TR" ? 100 : 0, top: 0, bottom: 0 } as DOMRect;
+    });
+    vi.stubGlobal("innerHeight", 220 + ZAEHLER_PX); // Luft für den Zeilenabstand, den jsdom meldet
     const liste = [1, 2, 3].map((n) => leereAkte({ id: `f${n}`, funkrufname: `Florian ${n}`, typ: "", funkkenner: "" }));
     await mount(<Hallentafel liste={liste} />);
     expect(queryAll("tbody tr")).toHaveLength(2);

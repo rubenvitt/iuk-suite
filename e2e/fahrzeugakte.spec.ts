@@ -71,7 +71,9 @@ test("Prüfung anlegen und erledigt eintragen, Ampel auf Tafel und Hallentafel",
   await expect(tafelZeile).toContainText(/bis \d{2}\/\d{4}/);
   await expect(tafelZeile.getByRole("link").first()).toHaveAttribute("href", akte);
 
-  // Die Hallentafel steht ohne Suite-Rahmen da.
+  // Die Hallentafel steht ohne Suite-Rahmen da. Ein hoher Schirm, damit sie nicht blättert und die Zeile
+  // nicht auf einer späteren Seite steht.
+  await page.setViewportSize({ width: 1280, height: 4000 });
   await oeffne(page, "/halle");
   await expect(page.getByRole("heading", { name: "Fahrzeuge · Termine" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: kenner })).toHaveCount(1);
