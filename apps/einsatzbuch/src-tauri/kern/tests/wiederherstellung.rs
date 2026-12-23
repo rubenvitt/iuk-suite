@@ -250,7 +250,7 @@ fn block_mit_klartext(klartext: &str) -> (Block, [u8; 32]) {
     let daten = Aes256Gcm::new(&cek.into())
         .encrypt(&iv.into(), Payload { msg: klartext.as_bytes(), aad: aad.as_bytes() })
         .unwrap();
-    let umschlag = Umschlag { epk: String::new(), iv: String::new(), ct: String::new() };
+    let umschlag = Umschlag { epk: String::new(), kem: None, iv: String::new(), ct: String::new() };
     (Block { kopf, iv: krypto::b64(&iv), daten: krypto::b64(&daten), umschlag, hash: String::new() }, cek)
 }
 

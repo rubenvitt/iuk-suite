@@ -119,6 +119,11 @@ pub struct Blockkopf {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Umschlag {
     pub epk: String,
+    /// Nur Umschlag v2 (hybrid P-256 + ML-KEM-768, IDA-481): die ML-KEM-Kapsel, 1088 Byte in
+    /// Base64. Fehlt sie, ist es v1; dann fehlt sie auch im JCS und damit im Blockhash, sodass
+    /// jeder v1-Block byte-gleich bleibt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kem: Option<String>,
     pub iv: String,
     pub ct: String,
 }

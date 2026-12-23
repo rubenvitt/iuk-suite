@@ -1,0 +1,215 @@
+{
+  "suite": {
+    "privat": {
+      "key_ops": [
+        "deriveBits"
+      ],
+      "ext": true,
+      "kty": "EC",
+      "x": "DVm8k8o69ZOmIthphe3JbX7nrvgtBNmOJ2PuSiYyuz0",
+      "y": "5YfP1O2mDSHW_1x2y3jdKdxEGnajRQ7G6BVboDY5Yi4",
+      "crv": "P-256",
+      "d": "HeAuNXYweMwTGRgguOneeqtDX9nbKeZ4X67fO9Y9GMo"
+    },
+    "oeffentlichSpki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDVm8k8o69ZOmIthphe3JbX7nrvgtBNmOJ2PuSiYyuz3lh8/U7aYNIdb/XHbLeN0p3EQadqNFDsboFVugNjliLg==",
+    "mlkemSeed": "8SEjmCUdwgp6qCTqJnmBBM5BbXAKwp7QR9fsfNaSZB0LRaJOlQ+YZ2tLiNeayp6l2YorlYS62c/aLqvNcNaVFQ=="
+  },
+  "einsaetze": [
+    {
+      "v": 1,
+      "nummer": "2026-041",
+      "stichwort": "RD 2",
+      "beginnDatum": "2026-08-22",
+      "beginnZeit": "03:12",
+      "endeDatum": "2026-08-22",
+      "endeZeit": "04:40",
+      "strasse": "Lindenstraße 8",
+      "ort": "29525 Uelzen",
+      "objekt": "",
+      "fahrzeuge": [
+        {
+          "id": "11-83-1",
+          "typ": "RTW",
+          "kennung": "11-83-1",
+          "ruf": "Rotkreuz Uelzen 11-83-1",
+          "standort": "Uelzen"
+        }
+      ],
+      "personal": [
+        {
+          "id": "p4",
+          "name": "Dierks, Malte",
+          "quali": "NotSan",
+          "ov": "Uelzen",
+          "fahrzeugId": "11-83-1"
+        },
+        {
+          "id": "p8",
+          "name": "Hansen, Ole",
+          "quali": "RS",
+          "ov": "Uelzen",
+          "fahrzeugId": "11-83-1"
+        }
+      ],
+      "vorOrt": 0,
+      "transport": 1,
+      "notizen": "",
+      "patienten": [
+        {
+          "art": "transport",
+          "einsatznummer": "2608-0193",
+          "durch": "Rotkreuz Uelzen 11-83-1"
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "nummer": "2026-042",
+      "stichwort": "SanD",
+      "beginnDatum": "2026-08-29",
+      "beginnZeit": "13:00",
+      "endeDatum": null,
+      "endeZeit": null,
+      "strasse": "Am Sportzentrum",
+      "ort": "29549 Bad Bevensen",
+      "objekt": "Stadtfest, ca. 2.500 Besucher",
+      "fahrzeuge": [
+        {
+          "id": "12-19-1",
+          "typ": "MTF",
+          "kennung": "12-19-1",
+          "ruf": "Rotkreuz Bad Bevensen 12-19-1",
+          "standort": "Bad Bevensen"
+        }
+      ],
+      "personal": [
+        {
+          "id": "p11",
+          "name": "Kruse, Marie",
+          "quali": "SanH",
+          "ov": "Bad Bevensen",
+          "fahrzeugId": null
+        }
+      ],
+      "vorOrt": 11,
+      "transport": 2,
+      "notizen": "Zwei Transporte durch den Regel-RD übernommen.",
+      "leitstellenNummer": "RD 2026-08-1234"
+    },
+    {
+      "v": 1,
+      "nummer": "2026-043",
+      "stichwort": "MANV 10",
+      "beginnDatum": "2026-09-23",
+      "beginnZeit": "18:42",
+      "endeDatum": "2026-09-23",
+      "endeZeit": "21:05",
+      "strasse": "B4, Abfahrt Uelzen-Nord",
+      "ort": "29525 Uelzen",
+      "objekt": "VU Reisebus / Pkw",
+      "fahrzeuge": [
+        {
+          "id": "11-11-1",
+          "typ": "ELW 1",
+          "kennung": "11-11-1",
+          "ruf": "Rotkreuz Uelzen 11-11-1",
+          "standort": "Uelzen"
+        },
+        {
+          "id": "11-64-1",
+          "typ": "GW-San",
+          "kennung": "11-64-1",
+          "ruf": "Rotkreuz Uelzen 11-64-1",
+          "standort": "Uelzen"
+        }
+      ],
+      "personal": [
+        {
+          "id": "p1",
+          "name": "Albers, Jana",
+          "quali": "ZF",
+          "ov": "Uelzen",
+          "fahrzeugId": "11-11-1"
+        },
+        {
+          "id": "p13",
+          "name": "Meyer, Hanna",
+          "quali": "BtH",
+          "ov": "Rosche",
+          "fahrzeugId": "11-64-1"
+        }
+      ],
+      "vorOrt": 7,
+      "transport": 3,
+      "notizen": "Übergabe an OrgL RD um 19:05 Uhr.\n„Behandlungsplatz\" am GW-San aufgebaut. 😀\tTab \u0001    Ende",
+      "umsysteme": [
+        {
+          "system": "suchlage",
+          "id": "17",
+          "name": "Personensuche „Waldweg\" Ebstorf"
+        }
+      ]
+    }
+  ],
+  "bloecke": [
+    {
+      "versiegelt": "2026-08-22T04:43:00+02:00",
+      "cek": "kMWifpTza6JFqjEaPiCYlhIIcaLFu6kX/YJqiotuock=",
+      "iv": "hniLTRCmajfmb0R6",
+      "umschlag": {
+        "ephemer": {
+          "key_ops": [
+            "deriveBits"
+          ],
+          "ext": true,
+          "kty": "EC",
+          "x": "BI0bGpIKkDtYHjqFZPq7Xa-rkDUPh2ef6Wg2631tyw0",
+          "y": "qIs2OWsMz-F2uc10bUeUsZNa822x2QN4RJBjvaX8hY4",
+          "crv": "P-256",
+          "d": "fxmOhq7EdHQufLxw9NfgOnlN5sotazAQViWyRC5PMsA"
+        },
+        "iv": "cUEuImSXNJssa6KZ"
+      }
+    },
+    {
+      "versiegelt": "2026-08-29T19:33:00+02:00",
+      "cek": "rphddpeQmBizUqf2SENSJoQ5ueA6qaWKZq4WpsMTuHE=",
+      "iv": "VuOr/vtXJa3IZ6u5",
+      "umschlag": {
+        "ephemer": {
+          "key_ops": [
+            "deriveBits"
+          ],
+          "ext": true,
+          "kty": "EC",
+          "x": "HGIqj1eKXML8lgvbVi2QS9wtmegl3wqdjkDwFFJ438E",
+          "y": "0hof3yIHcZUZv6X5fSjucHtANyer7y6klQrn87SqyOo",
+          "crv": "P-256",
+          "d": "_REg237xRgzDfI6QjMqojAA58CZx-a230P4uEBTm5SU"
+        },
+        "iv": "vrqj1d7U50+qiFcu",
+        "kem": "rXrD+qaZ1AZJrqXCa5MTdWID5zMhm7dK+bEhUCD+NSg="
+      }
+    },
+    {
+      "versiegelt": "2026-09-23T21:08:00+02:00",
+      "cek": "cML5oL6iSIUpzNxtSUxKUF7EpdOjZVtkacrVzDVLusg=",
+      "iv": "x2ktcR1faw0hoUHq",
+      "umschlag": {
+        "ephemer": {
+          "key_ops": [
+            "deriveBits"
+          ],
+          "ext": true,
+          "kty": "EC",
+          "x": "LhnSvAWJiC8BxiOSa2GnrGOsZ6tFRHPjpeBZ_3uMuBw",
+          "y": "OhNIQwM54mWG2NQdO69OOypl_TfWsBwWwdHNm6IVVyU",
+          "crv": "P-256",
+          "d": "PMV3ZR7tF8knAqdHFt-V0iiGzH-SKTS7e_gTnqK-3s4"
+        },
+        "iv": "gTEMzWvdEsot4Pc/",
+        "kem": "gEBNT1UiTadVVVZpBTLwkkTQZwg98rtvs3Sa02ao08Q="
+      }
+    }
+  ]
+}

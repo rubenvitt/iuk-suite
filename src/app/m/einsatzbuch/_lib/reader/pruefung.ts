@@ -47,7 +47,8 @@ export const einsatzSchema = z.object({
 /** Kopf, Umschlag und CEK einzeln exportiert: `anbindung/vertrag.ts` prüft `schluessel/freigeben` damit gleich streng. */
 export const cekSchema = z.string().refine((s) => { try { return ausBase64(s).length === 32; } catch { return false; } });
 export const kopfSchema = z.object({ v: z.literal(1), block: z.number().int().min(1), prev: hex(64), versiegelt: zeitpunkt, schluesselId: hex(16), umgebung: z.enum(["echt", "test"]) }).strict();
-export const umschlagSchema = z.object({ epk: z.string(), iv: z.string(), ct: z.string() }).strict();
+/** Ohne `kem` Umschlag v1, mit `kem` v2 (hybrid P-256 + ML-KEM-768). */
+export const umschlagSchema = z.object({ epk: z.string(), kem: z.string().optional(), iv: z.string(), ct: z.string() }).strict();
 const block = z.object({ kopf: kopfSchema, iv: z.string(), daten: z.string(), hash: hex(64), umschlag: umschlagSchema }).strict();
 
 export const exportinhaltSchema = z.object({

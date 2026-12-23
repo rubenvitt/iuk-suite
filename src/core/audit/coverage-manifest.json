@@ -357,6 +357,10 @@
     "kind": "context",
     "via": "POST"
   },
+  "src/app/m/einsatzbuch/api/schluessel/quantensicher/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Read-only lookup, health, discovery or legacy redirect; no business mutation or export."
+  },
   "src/app/m/einsatzbuch/api/sicherung/route.ts#POST": {
     "kind": "context",
     "via": "POST"

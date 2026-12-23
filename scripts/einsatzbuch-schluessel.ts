@@ -1,6 +1,10 @@
 /**
  * pnpm einsatzbuch:schluessel erzeugen [--ausgabe <ordner>]
+ * pnpm einsatzbuch:schluessel quantensicher [--ausgabe <ordner>]
  * pnpm einsatzbuch:schluessel wiederherstellen <notfalldatei.json>
+ *
+ * `quantensicher` (IDA-481) ergänzt ein bestehendes echtes Paar um den ML-KEM-768-Teil und
+ * schreibt dazu eine neue Notfall-Sicherung (Version 2), die die alte ersetzt.
  *
  * Läuft aus einem Checkout DESSELBEN Stands wie die laufende Suite, gegen DATA_DIR
  * (Runbook docs/runbooks/einsatzbuch-schluessel.md; Plan Stufe 2, Entscheidung 9, in
@@ -18,7 +22,9 @@ import * as schema from "@/app/m/einsatzbuch/_db/schema";
 import { istEntwicklungsKek, kekAusUmgebung, KEK_VARIABLE } from "@/app/m/einsatzbuch/_lib/schluessel/kek";
 import { istNotfalldatei, notfallDruckseite } from "@/app/m/einsatzbuch/_lib/schluessel/notfall";
 import { echtesPaar } from "@/app/m/einsatzbuch/_lib/schluessel/paar";
-import { bereiteEchtesPaarVor, EchtesPaarVorhanden, stelleEchtesPaarWiederHer } from "@/app/m/einsatzbuch/_lib/schluessel/verwaltung";
+import {
+  bereiteEchtesPaarVor, bereiteQuantenteilVor, EchtesPaarVorhanden, KeinEchtesPaar, QuantenteilVorhanden, stelleEchtesPaarWiederHer,
+} from "@/app/m/einsatzbuch/_lib/schluessel/verwaltung";
 import type { Db } from "@/app/m/einsatzbuch/_lib/stammdaten/daten";
 
 /** Schluckt jede Ausgabe. Damit gibt `readline` beim Bearbeiten der Zeile (Tastendruck,
@@ -135,12 +141,12 @@ async function ablauf(argv: string[], db: Db | undefined, ea: SkriptEA): Promise
     return 2;
   }
 
-  if (befehl === "erzeugen") {
+  if (befehl === "erzeugen" || befehl === "quantensicher") {
     // Aufruffehler VOR jedem Schreiben prüfen: sonst entstünde bei `--ausgabe` ohne Wert ein
     // TypeError erst mitten im Ablauf, ggf. nach dem Kennwort-Dialog (DRK-471).
     const i = rest.indexOf("--ausgabe");
     if (i >= 0 && rest[i + 1] === undefined) {
-      console.error("--ausgabe braucht einen Ordner. Aufruf: pnpm einsatzbuch:schluessel erzeugen [--ausgabe <ordner>]");
+      console.error(`--ausgabe braucht einen Ordner. Aufruf: pnpm einsatzbuch:schluessel ${befehl} [--ausgabe <ordner>]`);
       return 2;
     }
     const ordner = i >= 0 ? rest[i + 1] : process.cwd();
@@ -152,10 +158,18 @@ async function ablauf(argv: string[], db: Db | undefined, ea: SkriptEA): Promise
       return 2;
     }
     // Vor dem Kennwortdialog: sonst tippt man das Kennwort zweimal, um dann zu erfahren, dass
-    // es schon ein Paar gibt. `speichere()` prüft unmittelbar vor dem Einfügen noch einmal.
+    // es schon ein Paar gibt. `speichere()` prüft unmittelbar vor dem Schreiben noch einmal.
     const vorhanden = echtesPaar(echtDb);
-    if (vorhanden) {
+    if (befehl === "erzeugen" && vorhanden) {
       console.error(new EchtesPaarVorhanden(vorhanden.schluesselId).message);
+      return 2;
+    }
+    if (befehl === "quantensicher" && !vorhanden) {
+      console.error(new KeinEchtesPaar().message);
+      return 2;
+    }
+    if (befehl === "quantensicher" && vorhanden && vorhanden.mlkemOeffentlich !== null) {
+      console.error(new QuantenteilVorhanden(vorhanden.schluesselId).message);
       return 2;
     }
 
@@ -173,11 +187,21 @@ async function ablauf(argv: string[], db: Db | undefined, ea: SkriptEA): Promise
     // Reihenfolge ist bewusst so: erst die Sicherung auf die Platte (json + html), ERST DANACH
     // die DB-Zeile (DRK-471). Scheitert das Schreiben (volle Platte, Ordner nachträglich
     // schreibgeschützt), wird `speichere()` nie aufgerufen — es existiert dann kein echtes Paar
-    // ohne Sicherung. Scheitert umgekehrt `speichere()`, gehören die geschriebenen Dateien zu
-    // einem Paar, das es nicht gibt, und werden wieder entfernt.
-    const { notfall, speichere } = await bereiteEchtesPaarVor(echtDb, { kennwort: await kennwort(true, ea), jetzt: new Date() });
-    const json = path.join(ordner, `einsatzbuch-notfall-${notfall.kopf.schluesselId}.json`);
-    const html = path.join(ordner, `einsatzbuch-notfall-${notfall.kopf.schluesselId}.html`);
+    // (bzw. kein ML-KEM-Teil) ohne Sicherung. Scheitert umgekehrt `speichere()`, gehören die
+    // geschriebenen Dateien zu einem Stand, den es nicht gibt, und werden wieder entfernt.
+    const kw = await kennwort(true, ea);
+    const { notfall, speichere } = befehl === "erzeugen"
+      ? await bereiteEchtesPaarVor(echtDb, { kennwort: kw, jetzt: new Date() })
+      : await bereiteQuantenteilVor(echtDb, { kek: k.kek, kennwort: kw, jetzt: new Date() });
+    // Eigener Name für die Version 2 eines bestehenden Paars: die alte Sicherung im selben Ordner
+    // bleibt stehen, bis jemand sie bewusst ersetzt.
+    const name = `einsatzbuch-notfall-${notfall.kopf.schluesselId}${befehl === "quantensicher" ? "-quantensicher" : ""}`;
+    const json = path.join(ordner, `${name}.json`);
+    const html = path.join(ordner, `${name}.html`);
+    const entstanden = () => {
+      const p = echtesPaar(echtDb);
+      return p?.schluesselId === notfall.kopf.schluesselId && (befehl === "erzeugen" || p.mlkemOeffentlich !== null);
+    };
     let schluesselId: string;
     let geschrieben = false;
     try {
@@ -186,21 +210,23 @@ async function ablauf(argv: string[], db: Db | undefined, ea: SkriptEA): Promise
       geschrieben = true;
       ({ schluesselId } = await speichere(k.kek));
     } catch (e) {
-      // Nur verwerfen, wenn wirklich kein Paar mit DIESER schluesselId entstanden ist: sonst
-      // entstünde genau der verbotene Zustand, ein echtes Paar ohne Sicherung.
-      if (echtesPaar(echtDb)?.schluesselId === notfall.kopf.schluesselId) throw e;
+      // Nur verwerfen, wenn wirklich nichts entstanden ist: sonst entstünde genau der verbotene
+      // Zustand, ein Schlüssel ohne Sicherung.
+      if (entstanden()) throw e;
       entferne(json);
       entferne(html);
       const grund = e instanceof Error ? e.message : String(e);
       console.error(
         geschrieben
-          ? `${grund}\nNotfall-Sicherung verworfen, weil das Paar nicht gespeichert wurde.`
-          : `Die Notfall-Sicherung ließ sich nicht schreiben: ${grund}\nEs wurde kein Schlüsselpaar angelegt.`,
+          ? `${grund}\nNotfall-Sicherung verworfen, weil ${befehl === "erzeugen" ? "das Paar" : "der ML-KEM-Teil"} nicht gespeichert wurde.`
+          : `Die Notfall-Sicherung ließ sich nicht schreiben: ${grund}\n${befehl === "erzeugen" ? "Es wurde kein Schlüsselpaar angelegt." : "Das Paar bleibt, wie es war."}`,
       );
       return 1;
     }
     console.log(
-      `Schlüsselpaar ${schluesselId} angelegt.\nNotfall-Sicherung: ${json}\nZum Ausdrucken:    ${html}\nBeide Dateien in den Tresor, danach von diesem Rechner löschen.`,
+      befehl === "erzeugen"
+        ? `Schlüsselpaar ${schluesselId} angelegt (quantensicher).\nNotfall-Sicherung: ${json}\nZum Ausdrucken:    ${html}\nBeide Dateien in den Tresor, danach von diesem Rechner löschen.`
+        : `Schlüsselpaar ${schluesselId} ist jetzt quantensicher.\nNeue Notfall-Sicherung: ${json}\nZum Ausdrucken:         ${html}\nBeide Dateien in den Tresor und die alte Sicherung dort ersetzen, danach von diesem Rechner löschen.`,
     );
     return 0;
   }
@@ -229,7 +255,7 @@ async function ablauf(argv: string[], db: Db | undefined, ea: SkriptEA): Promise
     );
     return 0;
   }
-  console.error("Aufruf: pnpm einsatzbuch:schluessel erzeugen [--ausgabe <ordner>] | wiederherstellen <datei>");
+  console.error("Aufruf: pnpm einsatzbuch:schluessel erzeugen [--ausgabe <ordner>] | quantensicher [--ausgabe <ordner>] | wiederherstellen <datei>");
   return 2;
 }
 

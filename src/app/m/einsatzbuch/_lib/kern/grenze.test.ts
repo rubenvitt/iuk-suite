@@ -11,8 +11,11 @@ import { describe, expect, it } from "vitest";
  * beide mit eigenem Alias in `apps/einsatzbuch/vite.config.ts`. Verboten sind
  * auch relative Pfade, die aus `kern/` herausführen — die Desktop-App löst sie über den
  * echten Pfad auf und würde einem solchen Import in die Suite folgen.
+ * Von außen erlaubt ist nur `@noble/post-quantum/ml-kem.js` (ML-KEM-768 für den Umschlag v2):
+ * reines JavaScript ohne Node, WebCrypto kann ML-KEM in den Browsern noch nicht.
  */
 const ERLAUBT_AUS_SUITE = new Set(["@/core/theme/tokens", "@/core/ikonen/Icons8Ikone"]);
+const ERLAUBT_PAKETE = new Set(["@noble/post-quantum/ml-kem.js"]);
 
 function dateien(ordner: string): string[] {
   return readdirSync(ordner).filter((n) => n !== "node_modules").flatMap((n) => {
@@ -34,7 +37,7 @@ describe("Grenze des geteilten Kerns", () => {
         const ziel = path.resolve(path.dirname(datei), z);
         return !(ziel === __dirname || ziel.startsWith(__dirname + path.sep));
       }
-      if (ERLAUBT_AUS_SUITE.has(z)) return false;
+      if (ERLAUBT_AUS_SUITE.has(z) || ERLAUBT_PAKETE.has(z)) return false;
       if (z === "react" || z.startsWith("react/")) return false;
       return true;
     });

@@ -73,7 +73,11 @@ export interface Blockkopf {
   umgebung: Umgebung;
 }
 
-export interface Umschlag { epk: string; iv: string; ct: string }
+/**
+ * Der für die Suite eingepackte CEK. Ohne `kem` Form v1 (ECDH-ES P-256), mit `kem` Form v2
+ * (hybrid P-256 + ML-KEM-768, `kem` = ML-KEM-Kapsel, 1088 Byte). Der Blockhash deckt `kem` mit ab.
+ */
+export interface Umschlag { epk: string; iv: string; ct: string; kem?: string }
 
 export interface Block {
   kopf: Blockkopf;
@@ -122,6 +126,7 @@ const PATIENT_SCHLUESSEL = ["art", "einsatznummer", "durch"] as const;
 const UMSYSTEM_SCHLUESSEL = ["system", "id", "name"] as const;
 const BLOCKKOPF_SCHLUESSEL = ["v", "block", "prev", "versiegelt", "schluesselId", "umgebung"] as const;
 const UMSCHLAG_SCHLUESSEL = ["epk", "iv", "ct"] as const;
+const UMSCHLAG_SCHLUESSEL_V2 = ["epk", "kem", "iv", "ct"] as const;
 const BLOCK_SCHLUESSEL = ["kopf", "iv", "daten", "umschlag", "hash"] as const;
 const EXPORTANKER_SCHLUESSEL = ["block", "hash", "gemeldetAm"] as const;
 const EXPORTINHALT_SCHLUESSEL = ["bloecke", "schluessel", "exportiertVon", "quelle", "anker"] as const;
@@ -194,7 +199,9 @@ function istBlockkopf(x: unknown): x is Blockkopf {
 }
 
 function istUmschlag(x: unknown): x is Umschlag {
-  return istObjekt(x) && hatGenauSchluessel(x, UMSCHLAG_SCHLUESSEL) && UMSCHLAG_SCHLUESSEL.every((k) => typeof x[k] === "string");
+  if (!istObjekt(x)) return false;
+  const form = "kem" in x ? UMSCHLAG_SCHLUESSEL_V2 : UMSCHLAG_SCHLUESSEL;
+  return hatGenauSchluessel(x, form) && form.every((k) => typeof x[k] === "string");
 }
 
 /**

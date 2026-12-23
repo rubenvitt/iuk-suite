@@ -205,9 +205,9 @@ describe("gibFrei — Cache des geöffneten Privatschlüssels je Anfrage", () =>
     vi.restoreAllMocks();
   });
 
-  it("200 Einträge mit demselben Schlüssel: entschluesselePrivat läuft genau einmal", async () => {
+  it("200 Einträge mit demselben Schlüssel: der private Schlüssel wird genau einmal geöffnet", async () => {
     const { db, t1 } = await aufbau();
-    const spion = vi.spyOn(paarModul, "entschluesselePrivat");
+    const spion = vi.spyOn(paarModul, "oeffnePaar");
     const nummern = Array.from({ length: 200 }, (_, i) => i + 1);
     const { anfrage: a } = await anfrage(t1, nummern, "test");
     const e = await gibFrei(db, sitzungMit(db, "r1"), a, { jetzt: JETZT, env });
@@ -220,7 +220,7 @@ describe("gibFrei — Cache des geöffneten Privatschlüssels je Anfrage", () =>
     // Ein zweites Test-Paar für denselben Rechner „r1" — nur für diese Probe, die normale
     // Einrichtung legt je Test-Rechner genau ein Paar an.
     const t1b = await legePaarAn(db, { art: "test", rechnerId: "r1", kek, jetzt: JETZT });
-    const spion = vi.spyOn(paarModul, "entschluesselePrivat");
+    const spion = vi.spyOn(paarModul, "oeffnePaar");
     const eins = await anfrage(t1, [1], "test");
     const zwei = await anfrage(t1b, [2], "test");
     const e = await gibFrei(db, sitzungMit(db, "r1"), [...eins.anfrage, ...zwei.anfrage], { jetzt: JETZT, env });

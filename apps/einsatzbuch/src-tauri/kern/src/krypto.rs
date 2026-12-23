@@ -14,6 +14,7 @@ use std::fmt::Write as _;
 
 use aes_gcm::aead::{Aead, Payload};
 use aes_gcm::{Aes256Gcm, KeyInit};
+use ml_kem::{EncapsulationKey, MlKem768};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
 use hkdf::Hkdf;
@@ -27,6 +28,11 @@ use crate::format::{Block, Blockkopf, Einsatz, Umschlag};
 
 /// HKDF-Info des Umschlags — fest, wie `INFO` in `umschlag.ts`.
 pub const UMSCHLAG_INFO: &[u8] = b"einsatzbuch/v1/umschlag";
+/// Anfang der HKDF-Info des Umschlags v2; dahinter folgt SHA-256(kem ‖ epk ‖ suitePunkt), wie
+/// `INFO_V2` und `kekHybrid` in `umschlag.ts`.
+pub const UMSCHLAG_INFO_V2: &[u8] = b"einsatzbuch/v2/umschlag";
+/// Länge des öffentlichen ML-KEM-768-Schlüssels (Kapselungsschlüssel), FIPS 203.
+pub const MLKEM_OEFFENTLICH_BYTES: usize = 1184;
 
 #[derive(Debug, thiserror::Error)]
 pub enum KryptoFehler {
@@ -50,6 +56,19 @@ pub enum KryptoFehler {
     KeinKanonischesJson,
     #[error("Klartext ist kein Einsatz im Format v1")]
     KeinEinsatz,
+    #[error("ungültiger öffentlicher ML-KEM-768-Schlüssel")]
+    UngueltigerMlkemSchluessel,
+}
+
+/// Liest den öffentlichen ML-KEM-768-Schlüssel (1184 Byte), wie ihn die Suite unter
+/// `schluessel/quantensicher` ausgibt. Prüft Länge und Kodierung (FIPS 203, Modulus-Prüfung).
+pub fn mlkem_oeffentlich(bytes: &[u8]) -> Result<EncapsulationKey<MlKem768>, KryptoFehler> {
+    let feld = bytes.try_into().map_err(|_| KryptoFehler::FalscheLaenge {
+        was: "ML-KEM-Schlüssel",
+        soll: MLKEM_OEFFENTLICH_BYTES,
+        ist: bytes.len(),
+    })?;
+    EncapsulationKey::<MlKem768>::new(feld).map_err(|_| KryptoFehler::UngueltigerMlkemSchluessel)
 }
 
 /// Zufallsquelle für einen Versiegelungsvorgang — austauschbar, damit Tests deterministisch
@@ -117,6 +136,8 @@ pub struct Blockzufall {
     iv: [u8; 12],
     ephemer: SecretKey,
     umschlag_iv: [u8; 12],
+    /// Zufall `m` der ML-KEM-Kapselung (Umschlag v2). Ein v1-Umschlag lässt ihn ungenutzt.
+    kem_m: [u8; 32],
 }
 
 impl Blockzufall {
@@ -141,14 +162,23 @@ impl Blockzufall {
                 break schluessel;
             }
         };
-        Blockzufall { cek, iv, ephemer, umschlag_iv }
+        // Zuletzt gezogen, damit die Reihenfolge der übrigen Ziehungen bleibt, wie sie war.
+        let mut kem_m = [0u8; 32];
+        z.fuelle(&mut kem_m);
+        Blockzufall { cek, iv, ephemer, umschlag_iv, kem_m }
     }
 
     /// Fester Zufall für die Testvektoren (`tests/vektoren.rs`) und andere Tests. Nur mit dem
     /// Merkmal `testhilfe`, das allein die Tests des Kerns einschalten.
     #[cfg(feature = "testhilfe")]
     pub fn fest(cek: [u8; 32], iv: [u8; 12], ephemer: SecretKey, umschlag_iv: [u8; 12]) -> Blockzufall {
-        Blockzufall { cek, iv, ephemer, umschlag_iv }
+        Blockzufall { cek, iv, ephemer, umschlag_iv, kem_m: [0u8; 32] }
+    }
+
+    /// Wie `fest`, mit festem Zufall der ML-KEM-Kapselung (Testvektoren v2).
+    #[cfg(feature = "testhilfe")]
+    pub fn fest_hybrid(cek: [u8; 32], iv: [u8; 12], ephemer: SecretKey, umschlag_iv: [u8; 12], kem_m: [u8; 32]) -> Blockzufall {
+        Blockzufall { cek, iv, ephemer, umschlag_iv, kem_m }
     }
 }
 
@@ -159,6 +189,7 @@ impl Drop for Blockzufall {
     /// Geheimnis und bleiben unverändert.
     fn drop(&mut self) {
         self.cek.zeroize();
+        self.kem_m.zeroize();
     }
 }
 
@@ -173,6 +204,30 @@ pub fn versiegele(
     einsatz: &Einsatz,
     kopf: &Blockkopf,
     suite: &PublicKey,
+    z: Blockzufall,
+) -> Result<Block, KryptoFehler> {
+    versiegele_mit(einsatz, kopf, suite, None, z)
+}
+
+/// Wie `versiegele`, aber mit Umschlag v2 (hybrid P-256 + ML-KEM-768, IDA-481): Der KEK hängt an
+/// beiden Geheimnissen, `HKDF-SHA256(ikm = ssMlkem ‖ ssEcdh, salt = leer, info =
+/// "einsatzbuch/v2/umschlag" ‖ SHA-256(kem ‖ epk ‖ suitePunkt))` wie `kekHybrid` in
+/// `umschlag.ts`. Bricht ein Quantenrechner P-256, schützt ML-KEM den CEK weiter, und umgekehrt.
+pub fn versiegele_hybrid(
+    einsatz: &Einsatz,
+    kopf: &Blockkopf,
+    suite: &PublicKey,
+    mlkem: &EncapsulationKey<MlKem768>,
+    z: Blockzufall,
+) -> Result<Block, KryptoFehler> {
+    versiegele_mit(einsatz, kopf, suite, Some(mlkem), z)
+}
+
+fn versiegele_mit(
+    einsatz: &Einsatz,
+    kopf: &Blockkopf,
+    suite: &PublicKey,
+    mlkem: Option<&EncapsulationKey<MlKem768>>,
     z: Blockzufall,
 ) -> Result<Block, KryptoFehler> {
     let spki = suite.to_public_key_der().map_err(|_| KryptoFehler::UngueltigerOeffentlicherSchluessel)?;
@@ -207,18 +262,46 @@ pub fn versiegele(
     //   (PRK ⊕ ipad/opad) aus `hmac::utils::get_der_key` in `HmacCore::new_from_slice` sowie
     //   `output`/`prev` in `hkdf::GenericHkdf::expand_multi_info` — bei 32 Byte Ausgabe ist
     //   `output` der KEK selbst.
+    //
+    // Umschlag v2: `ikm` ist `ssMlkem ‖ ssEcdh` in `Zeroizing`; das gemeinsame ML-KEM-Geheimnis
+    // (`SharedKey`, ein `hybrid_array::Array`) wischt sich mit `hybrid-array/zeroize` nicht von
+    // selbst und wird deshalb gleich in den gewischten `ikm` kopiert und dann selbst überschrieben.
     let geteilt = ecdh::diffie_hellman(z.ephemer.to_nonzero_scalar(), suite.as_affine());
+    let epk = z.ephemer.public_key().to_sec1_point(false); // 65 Byte, 0x04‖x‖y
     let mut kek = Zeroizing::new([0u8; 32]);
-    let (prk, hkdf) = Hkdf::<Sha256>::extract(None, geteilt.raw_secret_bytes());
-    let _prk = Zeroizing::new(prk);
-    hkdf.expand(UMSCHLAG_INFO, kek.as_mut()).map_err(|_| KryptoFehler::HkdfFehlgeschlagen)?;
+    let kem = match mlkem {
+        None => {
+            let (prk, hkdf) = Hkdf::<Sha256>::extract(None, geteilt.raw_secret_bytes());
+            let _prk = Zeroizing::new(prk);
+            hkdf.expand(UMSCHLAG_INFO, kek.as_mut()).map_err(|_| KryptoFehler::HkdfFehlgeschlagen)?;
+            None
+        }
+        Some(ek) => {
+            let (kapsel, mut ss_mlkem) = ek.encapsulate_deterministic(&z.kem_m.into());
+            let mut ikm = Zeroizing::new([0u8; 64]);
+            ikm[..32].copy_from_slice(ss_mlkem.as_slice());
+            ss_mlkem.as_mut_slice().zeroize();
+            ikm[32..].copy_from_slice(geteilt.raw_secret_bytes());
+            let suite_punkt = suite.to_sec1_point(false);
+            let mut kontext = Sha256::new();
+            kontext.update(kapsel.as_slice());
+            kontext.update(epk.as_bytes());
+            kontext.update(suite_punkt.as_bytes());
+            let mut info = Vec::with_capacity(UMSCHLAG_INFO_V2.len() + 32);
+            info.extend_from_slice(UMSCHLAG_INFO_V2);
+            info.extend_from_slice(kontext.finalize().as_slice());
+            let (prk, hkdf) = Hkdf::<Sha256>::extract(None, ikm.as_ref());
+            let _prk = Zeroizing::new(prk);
+            hkdf.expand(&info, kek.as_mut()).map_err(|_| KryptoFehler::HkdfFehlgeschlagen)?;
+            Some(b64(kapsel.as_slice()))
+        }
+    };
     let ct = Aes256Gcm::new_from_slice(kek.as_ref())
         .map_err(|_| KryptoFehler::Verschluesselung)?
         .encrypt(&z.umschlag_iv.into(), Payload { msg: &z.cek, aad: aad.as_bytes() })
         .map_err(|_| KryptoFehler::Verschluesselung)?;
-    let epk = z.ephemer.public_key().to_sec1_point(false); // 65 Byte, 0x04‖x‖y
 
-    let umschlag = Umschlag { epk: b64(epk.as_bytes()), iv: b64(&z.umschlag_iv), ct: b64(&ct) };
+    let umschlag = Umschlag { epk: b64(epk.as_bytes()), kem, iv: b64(&z.umschlag_iv), ct: b64(&ct) };
     let ohne_hash = serde_json::json!({ "kopf": kopf, "iv": b64(&z.iv), "daten": b64(&daten), "umschlag": umschlag });
     let hash = sha256_hex(crate::jcs::kanonisch(&ohne_hash)?.as_bytes());
     Ok(Block { kopf: kopf.clone(), iv: b64(&z.iv), daten: b64(&daten), umschlag, hash })
@@ -321,6 +404,7 @@ mod tests {
             iv: [0u8; 12],
             ephemer: SecretKey::from_slice(&[4u8; 32]).unwrap(),
             umschlag_iv: [0u8; 12],
+            kem_m: [0u8; 32],
         };
         let ergebnis = versiegele(&leerer_einsatz(), &kopf, &oeffentlich, z);
         assert!(matches!(ergebnis, Err(KryptoFehler::SchluesselIdPasstNicht)), "{ergebnis:?}");
@@ -372,6 +456,7 @@ mod tests {
             vec![2u8; 12], // umschlag_iv
             vec![0u8; 32], // 1. Versuch: Nullskalar, ungültig — muss verworfen werden
             vec![9u8; 32], // 2. Versuch: gültiger Skalar
+            vec![5u8; 32], // kem_m
         ]));
         let z = Blockzufall::ziehe(&mut skript);
         let erwartet = SecretKey::from_slice(&[9u8; 32]).unwrap();

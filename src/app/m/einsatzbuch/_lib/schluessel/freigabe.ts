@@ -1,11 +1,10 @@
 import type { Bytes } from "../kern/bytes";
-import { zuBase64 } from "../kern/bytes";
 import type { Blockkopf, Umschlag } from "../kern/format";
-import { importierePrivat, packeAus } from "../kern/umschlag";
+import { packeAus, QuantenteilFehlt, type Suiteprivat } from "../kern/umschlag";
 import { getDb } from "../../_db/client";
 import type { Db } from "../stammdaten/daten";
 import { kekAusUmgebung } from "./kek";
-import { entschluesselePrivat, paarZuId } from "./paar";
+import { oeffnePaar, paarZuId } from "./paar";
 
 export type FreigabeCode =
   | "kek_fehlt"
@@ -14,6 +13,7 @@ export type FreigabeCode =
   | "schluessel_unbekannt"
   | "schluessel_passt_nicht"
   | "umgebung_passt_nicht"
+  | "quantenteil_fehlt"
   | "umschlag_ungueltig";
 
 export type Freigabe =
@@ -39,7 +39,7 @@ export async function packeAusFuer(
   schluesselId: string,
   umschlag: Umschlag,
   kopf: Blockkopf,
-  o: { db?: Db; env?: Record<string, string | undefined>; privat?: CryptoKey } = {},
+  o: { db?: Db; env?: Record<string, string | undefined>; privat?: Suiteprivat } = {},
 ): Promise<Freigabe> {
   // Zuerst die angefragte ID nachschlagen (der Aufrufer fragt „gib mir den CEK für diese ID"),
   // erst danach den Kopf gegen die Anfrage prüfen — eine unbekannte ID bleibt so auch dann
@@ -56,7 +56,7 @@ export async function packeAusFuer(
       `Ein ${paar.art === "echt" ? "echter" : "Test-"}Schlüssel öffnet keinen Block mit Umgebung „${kopf.umgebung}"`,
     );
   }
-  let privat: CryptoKey;
+  let privat: Suiteprivat;
   if (o.privat) {
     privat = o.privat;
   } else {
@@ -64,14 +64,17 @@ export async function packeAusFuer(
     if (k.status === "fehlt") return fehler(503, "kek_fehlt", "EINSATZBUCH_SCHLUESSEL_KEK ist nicht gesetzt");
     if (k.status === "ungueltig") return fehler(503, "kek_ungueltig", "EINSATZBUCH_SCHLUESSEL_KEK ist kein 32-Byte-Wert in Base64");
     try {
-      privat = await importierePrivat(zuBase64(await entschluesselePrivat(paar.privatVerschluesselt, paar.schluesselId, k.kek)));
+      privat = await oeffnePaar(paar, k.kek);
     } catch {
       return fehler(503, "privat_unlesbar", "Der private Schlüssel lässt sich mit diesem KEK nicht lesen");
     }
   }
   try {
     return { ok: true, cek: await packeAus(umschlag, kopf, privat), art: paar.art, rechnerId: paar.rechnerId };
-  } catch {
+  } catch (e) {
+    if (e instanceof QuantenteilFehlt) {
+      return fehler(503, "quantenteil_fehlt", `Block ${kopf.block} ist quantensicher verpackt, Schlüssel ${schluesselId} hat in der Suite keinen ML-KEM-Teil`);
+    }
     return fehler(422, "umschlag_ungueltig", `Block ${kopf.block} lässt sich nicht auspacken`);
   }
 }
