@@ -50,13 +50,14 @@ fn oeffne_v2(block: &Block, eingaben: &serde_json::Value) -> Einsatz {
     ikm.extend_from_slice(ss_ecdh.raw_secret_bytes());
     let mut info = b"einsatzbuch/v2/umschlag".to_vec();
     info.extend_from_slice(&kontext);
-    let mut kek = [0u8; 32];
-    Hkdf::<Sha256>::new(None, &ikm).expand(&info, &mut kek).unwrap();
+    // Ein leerer Puffer, den HKDF füllt; kein fester Schlüssel.
+    let mut kek = aes_gcm::Key::<Aes256Gcm>::default();
+    Hkdf::<Sha256>::new(None, &ikm).expand(&info, kek.as_mut_slice()).unwrap();
 
     let kopf = &block.kopf;
     let aad = kopf.kanonisch().unwrap();
     let iv: [u8; 12] = krypto::aus_b64(&u.iv).unwrap().try_into().unwrap();
-    let cek = Aes256Gcm::new(&kek.into())
+    let cek = Aes256Gcm::new(&kek)
         .decrypt(&iv.into(), Payload { msg: &krypto::aus_b64(&u.ct).unwrap(), aad: aad.as_bytes() })
         .expect("Umschlag v2 öffnet sich mit beiden privaten Teilen");
     let iv: [u8; 12] = krypto::aus_b64(&block.iv).unwrap().try_into().unwrap();
