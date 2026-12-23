@@ -1,7 +1,7 @@
 /**
  * Schnittstelle 7 der Anbindung: Die Verwaltung fragt die CEKs freigegebener Blöcke an. `gibFrei`
  * entscheidet die Obergrenze (`HOECHSTENS_FREIGABEN`, 413 `zu_viele`) selbst — das Anfrageschema
- * hat deshalb bewusst kein `.max(200)`. Die Körpergrenze hier (256 KiB) ist eine
+ * hat deshalb bewusst kein `.max(200)`. Die Körpergrenze hier (512 KiB) ist eine
  * zweite, unabhängige Bremse: Ein RIESIGES Array wird nie ganz geparst, ganz gleich, wie die
  * Anzahl der Einträge am Ende ausfällt.
  */
@@ -16,8 +16,9 @@ import { fehler, freigabeAnfrage } from "../../../_lib/anbindung/vertrag";
 
 export const dynamic = "force-dynamic";
 
-// 256 KiB (Plan Stufe 5, Task 3): `freigabeAnfrage` begrenzt die Anzahl nicht selbst.
-const MAX_BODY_BYTES = 256 * 1024;
+// 512 KiB: `freigabeAnfrage` begrenzt die Anzahl nicht selbst. Ein Umschlag v2 (IDA-482) trägt die
+// ML-KEM-Kapsel mit, ein Posten wiegt damit rund 1,9 KB statt 0,4 KB; 200 davon sind etwa 370 KB.
+const MAX_BODY_BYTES = 512 * 1024;
 
 export async function POST(req: Request) {
   const ab = hostAbweisung(req); if (ab) return ab;

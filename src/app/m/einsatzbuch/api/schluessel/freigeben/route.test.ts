@@ -43,14 +43,16 @@ async function rechnerMitSitzung(o: { art?: "echt" | "test"; name?: string; jetz
 }
 
 /** `paar` ist entweder eine `EinrichtenAntwort` (`oeffentlichSpki`) oder ein `NeuesPaar` (`oeffentlich`). */
-async function eintragFuer(paar: { schluesselId: string; oeffentlich?: string; oeffentlichSpki?: string }, block: number, umgebung: "echt" | "test") {
-  const { zufall, zuBase64 } = await import("../../../_lib/kern/bytes");
+/** Mit `mlkem` (öffentlicher ML-KEM-Teil, Base64) im Umschlag v2 (IDA-482). */
+async function eintragFuer(paar: { schluesselId: string; oeffentlich?: string; oeffentlichSpki?: string }, block: number, umgebung: "echt" | "test", mlkem?: string) {
+  const { ausBase64, zufall, zuBase64 } = await import("../../../_lib/kern/bytes");
   const { kopf } = await import("../../../_lib/kern/testhilfe");
-  const { importiereOeffentlich, packeEin } = await import("../../../_lib/kern/umschlag");
+  const { importiereOeffentlich, packeEin, packeEinHybrid } = await import("../../../_lib/kern/umschlag");
   const oeffentlich = paar.oeffentlich ?? paar.oeffentlichSpki!;
   const cek = zufall(32);
   const k = kopf(block, PREV, paar.schluesselId, umgebung);
-  const umschlag = await packeEin(cek, k, await importiereOeffentlich(oeffentlich));
+  const suite = await importiereOeffentlich(oeffentlich);
+  const umschlag = mlkem === undefined ? await packeEin(cek, k, suite) : await packeEinHybrid(cek, k, suite, ausBase64(mlkem));
   return { eintrag: { kopf: k, umschlag }, cek: zuBase64(cek) };
 }
 
@@ -166,6 +168,24 @@ describe("POST /api/schluessel/freigeben", () => {
     expect(zu_viel.status).toBe(413);
     expect((await zu_viel.json()).error.code).toBe("zu_viele");
   }, 20_000);
+
+  it("Paketgrenze mit Umschlag v2: 200 Einträge passen unter die Körpergrenze (IDA-482)", async () => {
+    const env = await umgebung();
+    const jetzt = new Date();
+    const { db, token, antwort } = await rechnerMitSitzung({ jetzt, env });
+    const { eq } = await import("drizzle-orm");
+    const { schluesselpaar } = await import("../../../_db/schema");
+    const paar = db.select().from(schluesselpaar).where(eq(schluesselpaar.schluesselId, antwort.schluesselId)).get();
+    expect(paar?.mlkemOeffentlich).toBeTruthy();
+    const zweihundert = await Promise.all(Array.from({ length: 200 }, (_, i) => eintragFuer(antwort, i + 1, "test", paar!.mlkemOeffentlich!)));
+    const koerper = JSON.stringify(zweihundert.map((x) => x.eintrag));
+    expect(koerper.length).toBeGreaterThan(256 * 1024);
+    const { POST } = await import("./route");
+    const res = await POST(req({ bearer: token, body: zweihundert.map((x) => x.eintrag) }));
+    expect(res.status).toBe(200);
+    const cek = (await res.json()) as { block: number; cek: string }[];
+    expect(cek.map((c) => c.cek)).toEqual(zweihundert.map((x) => x.cek));
+  }, 30_000);
 
   it("Review Focus 2: die Sitzung gibt nach Widerruf des gebundenen Rechners nichts mehr frei", async () => {
     const env = await umgebung();

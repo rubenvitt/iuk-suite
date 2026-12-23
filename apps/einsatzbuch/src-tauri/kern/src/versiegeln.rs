@@ -96,6 +96,8 @@ impl Buch {
         verfallen_wenn_entwurf: bool,
     ) -> Result<Option<Versiegelung>, ErfassungFehler> {
         let einrichtung = self.einrichtung()?.ok_or(ErfassungFehler::NichtEingerichtet)?;
+        // Umschlag v2 (IDA-482), sobald die Suite ihren ML-KEM-Teil ausgereicht hat; sonst v1.
+        let quantenteil = self.quantenteil()?;
         // Vor `self.transaktion()` gelesen: `Betrieb` ist `Copy`, `tx` leiht `self` aber
         // veränderlich, solange sie lebt — ein späterer `self.betrieb()`-Aufruf ginge nicht mehr.
         let betrieb = self.betrieb();
@@ -176,7 +178,13 @@ impl Buch {
         let suite_spki = krypto::aus_b64(&einrichtung.oeffentlich_spki)?;
         let suite_oeffentlich = krypto::oeffentlich_aus_spki(&suite_spki)?;
         let zufall = Blockzufall::ziehe(z);
-        let block = krypto::versiegele(&einsatz, &kopf, &suite_oeffentlich, zufall)?;
+        let block = match &quantenteil {
+            Some(b64) => {
+                let mlkem = krypto::mlkem_oeffentlich(&krypto::aus_b64(b64)?)?;
+                krypto::versiegele_hybrid(&einsatz, &kopf, &suite_oeffentlich, &mlkem, zufall)?
+            }
+            None => krypto::versiegele(&einsatz, &kopf, &suite_oeffentlich, zufall)?,
+        };
 
         tx.execute(
             "INSERT INTO bloecke (block, json, hash, versiegelt) VALUES (?1, ?2, ?3, ?4)",

@@ -27,7 +27,8 @@ const SCHEMA: &str = include_str!("schema.sql");
 const SCHEMA_V2: &str = include_str!("schema_v2.sql");
 const SCHEMA_V3: &str = include_str!("schema_v3.sql");
 const SCHEMA_V4: &str = include_str!("schema_v4.sql");
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_V5: &str = include_str!("schema_v5.sql");
+const SCHEMA_VERSION: i64 = 5;
 
 #[derive(Debug, thiserror::Error)]
 pub enum BuchFehler {
@@ -257,18 +258,19 @@ pub struct Anbindung {
 }
 
 /// Hebt die Datenbank in **einer** Transaktion auf `SCHEMA_VERSION`: Eine frische Datei
-/// (`user_version = 0`) bekommt v1 bis v4, eine v1-Datei (aus der Zeit vor der Anbindung an
-/// die Suite) v2 bis v4, eine v2-Datei (Stufe 5) v3 und v4, eine v3-Datei nur v4 (IDA-359).
-/// `user_version` wird im selben Zug
+/// (`user_version = 0`) bekommt v1 bis v5, eine v1-Datei (aus der Zeit vor der Anbindung an
+/// die Suite) v2 bis v5, eine v2-Datei (Stufe 5) v3 bis v5, eine v3-Datei v4 und v5 (IDA-359),
+/// eine v4-Datei nur v5 (IDA-482). `user_version` wird im selben Zug
 /// gesetzt. Eine schon aktuelle Version wird übersprungen, eine unbekannte höhere verweigert —
 /// dieser Rechner kennt kein Rückwärtsschema.
 fn richte_schema_ein(conn: &mut Connection) -> Result<(), BuchFehler> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     let schritte: &[&str] = match version {
-        0 => &[SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4],
-        1 => &[SCHEMA_V2, SCHEMA_V3, SCHEMA_V4],
-        2 => &[SCHEMA_V3, SCHEMA_V4],
-        3 => &[SCHEMA_V4],
+        0 => &[SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5],
+        1 => &[SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5],
+        2 => &[SCHEMA_V3, SCHEMA_V4, SCHEMA_V5],
+        3 => &[SCHEMA_V4, SCHEMA_V5],
+        4 => &[SCHEMA_V5],
         v if v == SCHEMA_VERSION => return Ok(()),
         gefunden => return Err(BuchFehler::UnbekannteSchemaversion { gefunden, bekannt: SCHEMA_VERSION }),
     };
@@ -643,6 +645,37 @@ impl Buch {
         if geaenderte_zeilen == 0 {
             return Err(BuchFehler::NichtEingerichtet);
         }
+        Ok(())
+    }
+
+    /// Der öffentliche ML-KEM-768-Teil des Suite-Schlüssels (IDA-482), Base64 — aber nur, wenn er
+    /// zur `schluessel_id` der Einrichtung gehört. Sonst `None`, und der Rechner versiegelt v1.
+    pub fn quantenteil(&self) -> Result<Option<String>, BuchFehler> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT q.mlkem_oeffentlich FROM quantenteil q JOIN einrichtung e \
+                 ON e.id = 1 AND e.schluessel_id = q.schluessel_id WHERE q.id = 1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Übernimmt die Antwort von `GET /api/schluessel/quantensicher` (IDA-482). Prüft, dass sie
+    /// die gepinnte `schluessel_id` der Einrichtung nennt und ein gültiger öffentlicher
+    /// ML-KEM-768-Schlüssel ist; sonst bleibt alles, wie es war.
+    pub fn uebernehme_quantenteil(&mut self, schluessel_id: &str, mlkem_oeffentlich: &str) -> Result<(), BuchFehler> {
+        let e = self.einrichtung()?.ok_or(BuchFehler::NichtEingerichtet)?;
+        if schluessel_id != e.schluessel_id {
+            return Err(BuchFehler::AndererSchluessel { gepinnt: e.schluessel_id, neu: schluessel_id.to_string() });
+        }
+        let bytes = krypto::aus_b64(mlkem_oeffentlich).map_err(BuchFehler::UngueltigerSchluessel)?;
+        krypto::mlkem_oeffentlich(&bytes).map_err(BuchFehler::UngueltigerSchluessel)?;
+        self.conn.execute(
+            "INSERT OR REPLACE INTO quantenteil (id, schluessel_id, mlkem_oeffentlich) VALUES (1, ?1, ?2)",
+            params![schluessel_id, mlkem_oeffentlich],
+        )?;
         Ok(())
     }
 

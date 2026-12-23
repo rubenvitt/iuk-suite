@@ -173,7 +173,8 @@ mod tests {
         suite.anfragen().iter().map(|a| format!("{} {}", a.methode, a.pfad())).collect()
     }
 
-    /// Start: Stammdaten, dann Anker. Signal: nur Anker. Ablauf des Takts: beides.
+    /// Start: Stammdaten (samt ML-KEM-Teil, solange er fehlt), dann Anker. Signal: nur Anker. Ablauf
+    /// des Takts: beides.
     #[test]
     fn start_signal_und_takt() {
         let ordner = tempfile::tempdir().unwrap();
@@ -185,8 +186,8 @@ mod tests {
 
         let z2 = Arc::clone(&z);
         let faden = std::thread::spawn(move || schleife(&z2, &rx, Duration::from_secs(3600)));
-        warte_bis(|| suite.anfragen().len() >= 2);
-        assert_eq!(pfade(&suite), ["GET /api/stammdaten", "POST /api/anker"]);
+        warte_bis(|| suite.anfragen().len() >= 3);
+        assert_eq!(pfade(&suite), ["GET /api/stammdaten", "GET /api/schluessel/quantensicher", "POST /api/anker"]);
 
         suite.leere();
         tx.send(Anstoss::NeuerBlock).unwrap();
@@ -212,8 +213,8 @@ mod tests {
 
         let z2 = Arc::clone(&z);
         let faden = std::thread::spawn(move || schleife(&z2, &rx, Duration::from_secs(3600)));
-        warte_bis(|| suite.anfragen().len() >= 3);
-        assert_eq!(pfade(&suite), ["POST /api/sicherung", "GET /api/stammdaten", "POST /api/anker"]);
+        warte_bis(|| suite.anfragen().len() >= 4);
+        assert_eq!(pfade(&suite), ["POST /api/sicherung", "GET /api/stammdaten", "GET /api/schluessel/quantensicher", "POST /api/anker"]);
         assert!(ziel.path().join(einsatzbuch_kern::sicherung::DATEI).exists());
 
         drop(tx);

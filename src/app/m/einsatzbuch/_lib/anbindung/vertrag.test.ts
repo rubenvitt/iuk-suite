@@ -12,7 +12,7 @@ import { gibFrei } from "./freigabe";
 import { erzeugeSitzung, sitzungAus } from "./sitzung";
 import {
   adressenAntwort, ankerAnfrage, einrichtenAnfrage, einrichtenAntwort, fehler, fehlerKoerper, freigabeAnfrage, freigabeAntwort,
-  kettenankerAntwort, sicherungAnfrage, stammdatenpaketSchema, tauschAnfrage, tauschAntwort, umsystemeAntwort,
+  kettenankerAntwort, quantenteilAntwort, sicherungAnfrage, stammdatenpaketSchema, tauschAnfrage, tauschAntwort, umsystemeAntwort,
 } from "./vertrag";
 
 const ORDNER = join(__dirname, "vertrag");
@@ -26,6 +26,7 @@ const SCHEMA: Record<string, z.ZodType> = {
   "anker-lesen.json": kettenankerAntwort,
   "umsysteme.json": umsystemeAntwort,
   "adressen.json": adressenAntwort,
+  "quantensicher.json": quantenteilAntwort,
 };
 const lies = (datei: string): unknown => JSON.parse(readFileSync(join(ORDNER, datei), "utf8"));
 

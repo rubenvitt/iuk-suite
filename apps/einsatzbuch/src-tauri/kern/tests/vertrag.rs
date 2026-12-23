@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use einsatzbuch_kern::format::Umgebung;
 use einsatzbuch_kern::vertrag::{
-    AdressenAntwort, EinrichtenAntwort, Fehlerkoerper, Freigabeposten, KettenankerAntwort, Schluesselposten, TauschAntwort,
-    UmsystemeAntwort,
+    AdressenAntwort, EinrichtenAntwort, Fehlerkoerper, Freigabeposten, KettenankerAntwort, QuantenteilAntwort, Schluesselposten,
+    TauschAntwort, UmsystemeAntwort,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -88,6 +88,7 @@ fn jede_fixture_liest_sich_mit_ihrem_typ_und_lehnt_fremde_felder_ab() {
             "fehler-echt-vorhanden.json",
             "freigeben-anfrage.json",
             "freigeben.json",
+            "quantensicher.json",
             "stammdaten.json",
             "tausch.json",
             "umsysteme.json",
@@ -101,6 +102,7 @@ fn jede_fixture_liest_sich_mit_ihrem_typ_und_lehnt_fremde_felder_ab() {
             "fehler-echt-vorhanden.json" => pruefe::<Fehlerkoerper>(datei),
             "freigeben-anfrage.json" => pruefe::<Vec<Freigabeposten>>(datei),
             "freigeben.json" => pruefe::<Vec<Schluesselposten>>(datei),
+            "quantensicher.json" => pruefe::<QuantenteilAntwort>(datei),
             "stammdaten.json" => pruefe::<einsatzbuch_kern::einrichtung::Stammdatenpaket>(datei),
             "tausch.json" => pruefe::<TauschAntwort>(datei),
             "umsysteme.json" => pruefe::<UmsystemeAntwort>(datei),

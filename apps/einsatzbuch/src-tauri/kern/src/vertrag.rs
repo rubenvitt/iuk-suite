@@ -169,6 +169,16 @@ pub struct AdressenAntwort {
     pub strassen: Vec<Strasse>,
 }
 
+/// Antwort von `GET /api/schluessel/quantensicher` (IDA-481/482, `quantenteilAntwort` in
+/// `vertrag.ts`): der öffentliche ML-KEM-768-Teil des Suite-Schlüssels, 1184 Byte in Base64. Damit
+/// versiegelt der Rechner im Umschlag v2.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct QuantenteilAntwort {
+    pub schluessel_id: String,
+    pub mlkem_oeffentlich: String,
+}
+
 /// Ein Eintrag der Anfrage an `POST /api/schluessel/freigeben` — der Körper ist ein nacktes
 /// Array dieser Einträge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

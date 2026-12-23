@@ -18,7 +18,7 @@ use crate::buch::{Ankerabweichung, Buch, BuchFehler};
 use crate::einrichtung::Stammdatenpaket;
 use crate::format::{Block, Umgebung};
 use crate::vertrag::{
-    AdressenAntwort, AnkerAnfrage, EinrichtenAnfrage, EinrichtenAntwort, Fehlerkoerper, Freigabeposten, KettenankerAntwort,
+    AdressenAntwort, AnkerAnfrage, EinrichtenAnfrage, EinrichtenAntwort, Fehlerkoerper, Freigabeposten, KettenankerAntwort, QuantenteilAntwort,
     Schluesselposten, SicherungAnfrage, TauschAnfrage, TauschAntwort, UmsystemEinsatzAuswahl, UmsystemeAntwort,
 };
 
@@ -533,3 +533,28 @@ pub fn hole_adressen(t: &dyn Transport, suite: &str, geraet: &str, plz: &str) ->
         _ => Err(abgelehnt_oder_offline(&a)),
     }
 }
+
+/// `GET /api/schluessel/quantensicher` mit dem Geräte-Token (IDA-482): der öffentliche
+/// ML-KEM-768-Teil des Suite-Schlüssels für den Umschlag v2. `None`, solange die Suite keinen hat:
+/// 404 heißt entweder „Paar noch nicht nachgerüstet“ (`quantenteil_fehlt`) oder eine Suite, die die
+/// Schnittstelle noch nicht kennt. In beiden Fällen versiegelt der Rechner weiter v1. 401 heißt
+/// Widerrufen wie bei den anderen Geräte-Schnittstellen.
+pub fn hole_quantenteil(t: &dyn Transport, suite: &str, geraet: &str) -> Result<Option<QuantenteilAntwort>, SuiteFehler> {
+    let a = sende(
+        t,
+        Anfrage {
+            methode: "GET",
+            url: modul_url(suite, "/api/schluessel/quantensicher"),
+            bearer: Some(geraet),
+            if_none_match: None,
+            json: None,
+        },
+    )?;
+    match a.status {
+        200 => Ok(Some(lies_json::<QuantenteilAntwort>(&a)?)),
+        401 => Err(SuiteFehler::Widerrufen),
+        404 => Ok(None),
+        _ => Err(abgelehnt_oder_offline(&a)),
+    }
+}
+
