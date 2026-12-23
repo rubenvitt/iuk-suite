@@ -924,20 +924,40 @@ pub fn hole_stammdaten_jetzt(z: &Zustand) -> Result<(), String> {
     let abgerufen = formatiere_zeitpunkt(z.uhr.jetzt(), &g.zeitzone);
     let mut buch = z.buch_zum_schreiben()?;
     let offen = buch.as_mut().ok_or(NICHT_EINGERICHTET)?;
-    if offen.anbindung().map_err(buch_fehler_text)?.map(|a| a.rechner_id) != Some(g.rechner_id) {
+    if offen.anbindung().map_err(buch_fehler_text)?.map(|a| a.rechner_id) != Some(g.rechner_id.clone()) {
         return Ok(());
     }
     match ergebnis {
         Ok(StammdatenErgebnis::Neu { paket, etag }) => {
-            offen.uebernehme_stammdaten(&paket, etag.as_deref(), &abgerufen).map_err(buch_fehler_text)
+            offen.uebernehme_stammdaten(&paket, etag.as_deref(), &abgerufen).map_err(buch_fehler_text)?
         }
-        Ok(StammdatenErgebnis::Unveraendert) => offen.stammdaten_bestaetigt(&abgerufen).map_err(buch_fehler_text),
+        Ok(StammdatenErgebnis::Unveraendert) => offen.stammdaten_bestaetigt(&abgerufen).map_err(buch_fehler_text)?,
         Err(SuiteFehler::Widerrufen) => {
             offen.widerrufen_setzen(true).map_err(buch_fehler_text)?;
-            Err(SuiteFehler::Widerrufen.to_string())
+            return Err(SuiteFehler::Widerrufen.to_string());
         }
-        Err(e) => Err(e.to_string()),
+        Err(e) => return Err(e.to_string()),
     }
+    let fehlt = offen.quantenteil().map_err(buch_fehler_text)?.is_none();
+    drop(buch);
+    if fehlt {
+        hole_quantenteil_jetzt(z, &g);
+    }
+    Ok(())
+}
+
+/// Holt den öffentlichen ML-KEM-768-Teil des Suite-Schlüssels (IDA-482), solange der Rechner noch
+/// keinen hat, im Anschluss an einen gelungenen Stammdatenabgleich. Danach versiegelt er im
+/// Umschlag v2. Jeder Fehler bleibt still: Ohne den Teil versiegelt der Rechner weiter v1, und der
+/// nächste Abgleich fragt wieder. Einen Widerruf hat der Stammdatenabruf davor schon gemeldet.
+fn hole_quantenteil_jetzt(z: &Zustand, g: &Abgleichsgrundlage) {
+    let Ok(Some(antwort)) = suite::hole_quantenteil(&*z.transport, &g.suite_url, &g.geraet) else { return };
+    let Ok(mut buch) = z.buch_zum_schreiben() else { return };
+    let Some(offen) = buch.as_mut() else { return };
+    if offen.anbindung().ok().flatten().map(|a| a.rechner_id).as_ref() != Some(&g.rechner_id) {
+        return;
+    }
+    let _ = offen.uebernehme_quantenteil(&antwort.schluessel_id, &antwort.mlkem_oeffentlich);
 }
 
 /// Die Einsätze der Umsysteme, mit denen die Suite verbunden ist (IDA-359), heute nur Suchlage,
@@ -1449,6 +1469,8 @@ pub(crate) mod tests {
             ),
             ("POST", "/api/einrichten") => antwort(200, &einrichten_antwort(a, "r-neu", "geraet-neu").to_string()),
             ("GET", "/api/stammdaten") => antwort(304, ""),
+            // Wie eine Suite, deren Paar noch keinen ML-KEM-Teil hat: Der Rechner bleibt bei v1.
+            ("GET", "/api/schluessel/quantensicher") => fehler(404, "quantenteil_fehlt", "Das Schlüsselpaar hat noch keinen quantensicheren Teil."),
             ("POST", "/api/anker") => antwort(204, ""),
             ("POST", "/api/sicherung") => antwort(204, ""),
             ("POST", "/api/schluessel/freigeben") => {
@@ -2547,6 +2569,47 @@ pub(crate) mod tests {
         let s = lies_status(&z).unwrap();
         assert!(s.widerrufen);
         assert_eq!(serde_json::to_value(&s).unwrap()["widerrufen"], true);
+    }
+
+    /// IDA-482: Nach dem Stammdatenabgleich holt der Rechner den ML-KEM-Teil der Suite, solange er
+    /// keinen hat, und versiegelt danach im Umschlag v2. 404 heißt „noch keiner“ und lässt ihn bei v1;
+    /// ein gespeicherter Teil wird nicht wieder abgefragt.
+    #[test]
+    fn stammdatenabgleich_holt_den_quantenteil_und_danach_wird_v2_versiegelt() {
+        let ordner = tempfile::tempdir().unwrap();
+        let (z, suite) = eingerichteter_testrechner(ordner.path(), &Stelluhr::neu());
+        suite.leere();
+        suite.setze(|a| match a.pfad() {
+            "/api/stammdaten" => antwort(304, ""),
+            _ => fehler(404, "quantenteil_fehlt", "noch keiner"),
+        });
+        hole_stammdaten_jetzt(&z).unwrap();
+        let pfade: Vec<String> = suite.anfragen().iter().map(|a| a.pfad().to_string()).collect();
+        assert_eq!(pfade, ["/api/stammdaten", "/api/schluessel/quantensicher"]);
+        assert_eq!(suite.anfragen()[1].bearer.as_deref(), Some("geraet-neu"));
+        assert_eq!(versiegele_einen(&z).block, 1);
+        assert!(block_json(&z, 1).contains("\"epk\""));
+        assert!(!block_json(&z, 1).contains("\"kem\""), "ohne Teil bleibt v1");
+
+        let teil = fixture("quantensicher.json").to_string();
+        suite.leere();
+        suite.setze(move |a| match a.pfad() {
+            "/api/stammdaten" => antwort(304, ""),
+            _ => antwort(200, &teil),
+        });
+        hole_stammdaten_jetzt(&z).unwrap();
+        assert_eq!(suite.anfragen().len(), 2);
+        assert_eq!(versiegele_einen(&z).block, 2);
+        assert!(block_json(&z, 2).contains("\"kem\""), "mit Teil versiegelt der Rechner v2");
+
+        suite.leere();
+        hole_stammdaten_jetzt(&z).unwrap();
+        assert_eq!(suite.anfragen().len(), 1, "ein gespeicherter Teil wird nicht wieder abgefragt");
+    }
+
+    fn block_json(z: &Zustand, block: i64) -> String {
+        let buch = z.buch_zum_schreiben().unwrap();
+        buch.as_ref().unwrap().verbindung().query_row("SELECT json FROM bloecke WHERE block = ?1", [block], |r| r.get(0)).unwrap()
     }
 
     /// Spec §8: Ein widerrufener Rechner erfasst und versiegelt weiter — nur die Anbindung ruht.

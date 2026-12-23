@@ -108,7 +108,7 @@ fn erneutes_oeffnen_derselben_datei_behaelt_schemaversion_und_einrichtung() {
     }
     let buch = Buch::oeffne(ordner.path(), Betrieb::Test).unwrap();
     let version: i64 = buch.verbindung().query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
     let einrichtung = buch.einrichtung().unwrap();
     assert!(einrichtung.is_some());
     assert_eq!(einrichtung.unwrap().paket.zeitzone, "Europe/Berlin");
@@ -122,11 +122,11 @@ fn unbekannte_hoehere_schemaversion_wird_beim_oeffnen_verweigert() {
     drop(Buch::oeffne(ordner.path(), Betrieb::Test).unwrap());
     {
         let conn = rusqlite::Connection::open(ordner.path().join(Betrieb::Test.datei())).unwrap();
-        conn.pragma_update(None, "user_version", 5).unwrap();
+        conn.pragma_update(None, "user_version", 6).unwrap();
     }
     assert!(matches!(
         Buch::oeffne(ordner.path(), Betrieb::Test),
-        Err(BuchFehler::UnbekannteSchemaversion { gefunden: 5, bekannt: 4 })
+        Err(BuchFehler::UnbekannteSchemaversion { gefunden: 6, bekannt: 5 })
     ));
 }
 
@@ -158,7 +158,7 @@ fn migration_von_v1_auf_v4_behaelt_die_einrichtung_und_liefert_leere_rechner_id(
 
     let buch = Buch::oeffne(ordner.path(), Betrieb::Test).unwrap();
     let version: i64 = buch.verbindung().query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
     let einrichtung = buch.einrichtung().unwrap().expect("die v1-Einrichtung muss erhalten bleiben");
     assert_eq!(einrichtung.suite_url, "https://iuk-ue.example");
     let anbindung = buch.anbindung().unwrap().expect("eine Einrichtung liegt vor, also auch eine Anbindung");
@@ -512,15 +512,17 @@ fn hash_eines_blocks_nach_nummer() {
     assert_eq!(buch.hash_von(3).unwrap(), None);
 }
 
-/// Eine frische Datei landet unmittelbar bei Schema v4 — samt Tabelle `unquittiert`, den
-/// Spalten `anker_gemeldet_am` und `sicherung_fehler` und der Tabelle `umsystem_meldung`.
+/// Eine frische Datei landet unmittelbar bei Schema v5 — samt Tabelle `unquittiert`, den
+/// Spalten `anker_gemeldet_am` und `sicherung_fehler` und den Tabellen `umsystem_meldung` und
+/// `quantenteil`.
 #[test]
-fn frische_datei_landet_direkt_bei_schema_v4() {
+fn frische_datei_landet_direkt_bei_schema_v5() {
     let ordner = tempfile::tempdir().unwrap();
     let buch = Buch::oeffne(ordner.path(), Betrieb::Echt).unwrap();
     let c = buch.verbindung();
-    assert_eq!(c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 4);
+    assert_eq!(c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 5);
     assert_eq!(c.query_row("SELECT COUNT(*) FROM unquittiert", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+    assert_eq!(c.query_row("SELECT COUNT(*) FROM quantenteil", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
     assert_eq!(c.query_row("SELECT COUNT(*) FROM umsystem_meldung", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
     c.prepare("SELECT anker_gemeldet_am, sicherung_fehler FROM einrichtung").unwrap();
     assert_eq!(buch.unquittiert().unwrap(), None);
@@ -577,7 +579,7 @@ fn migration_von_v2_auf_v3_behaelt_einrichtung_und_bloecke() {
 
     let buch = Buch::oeffne(ordner.path(), Betrieb::Echt).unwrap();
     let version: i64 = buch.verbindung().query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
     assert!(buch.umsysteme_von(1).unwrap().is_empty(), "ein alter Block nennt kein Umsystem");
     let einrichtung = buch.einrichtung().unwrap().expect("die v2-Einrichtung muss erhalten bleiben");
     assert_eq!(einrichtung.suite_url, "https://iuk-ue.example");

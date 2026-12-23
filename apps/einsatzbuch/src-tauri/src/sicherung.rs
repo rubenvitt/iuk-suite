@@ -563,7 +563,7 @@ mod tests {
         runde(&z, Lauf::STUENDLICH);
         assert_eq!(std::fs::read(datei_in(ziel.path())).unwrap(), vorher, "nicht neu geschrieben");
         assert_eq!(namen_in(ziel.path()), [kern_sicherung::DATEI], "nicht rotiert");
-        assert_eq!(pfade(&suite), ["POST /api/sicherung", "GET /api/stammdaten", "POST /api/anker"]);
+        assert_eq!(pfade(&suite), ["POST /api/sicherung", "GET /api/stammdaten", "GET /api/schluessel/quantensicher", "POST /api/anker"]);
         let s = stand(&z);
         assert_ne!(s.letzte.as_deref(), Some(erste.as_str()), "letzte aufgefrischt");
         assert_eq!(s.stufe, Sicherungsstufe::Ok);

@@ -181,9 +181,9 @@ Beide Dateien in den Tresor und die alte Sicherung dort ersetzen, danach von die
   `wiederherstellen` lehnt eine v1-Sicherung für ein Paar mit ML-KEM-Teil ab, weil mit ihr alle
   v2-Blöcke verloren wären.
 - Ein zweiter Aufruf meldet „ist schon quantensicher“ und ändert nichts.
-- Die Suite liest den Umschlag v2 ab diesem Stand. Die App versiegelt erst in v2, wenn sie den
-  öffentlichen ML-KEM-Schlüssel kennt (folgendes Release, Runbook `einsatzbuch-release.md`,
-  Zwei-Release-Regel). Bis dahin ändert sich an den Rechnern nichts.
+- Die Rechner holen den öffentlichen ML-KEM-Teil beim nächsten Stammdatenabgleich von selbst
+  (ab App-Version 1.17, IDA-482) und versiegeln danach im Umschlag v2. Bis dahin, und solange das
+  Paar keinen Teil hat, versiegeln sie weiter v1; beides liest die Suite.
 
 ## Notfall-Sicherung ablegen
 
