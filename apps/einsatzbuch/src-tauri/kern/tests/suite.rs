@@ -104,7 +104,7 @@ fn block(n: u64) -> Block {
         },
         iv: "aXY=".into(),
         daten: "ZA==".into(),
-        umschlag: Umschlag { epk: format!("epk{n}"), iv: "aXY=".into(), ct: "Y3Q=".into() },
+        umschlag: Umschlag { epk: format!("epk{n}"), kem: None, iv: "aXY=".into(), ct: "Y3Q=".into() },
         hash: format!("{n:064x}"),
     }
 }

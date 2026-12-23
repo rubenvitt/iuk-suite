@@ -8,14 +8,35 @@ import { eq } from "drizzle-orm";
 import { schluesselpaar } from "../../_db/schema";
 import type { Bytes } from "../kern/bytes";
 import { zuBase64, sha256Hex } from "../kern/bytes";
-import { erzeugeSchluesselpaar } from "../kern/umschlag";
+import { erzeugeMlkemSeed, erzeugeSchluesselpaar, mlkemOeffentlichAusSeed } from "../kern/umschlag";
 import type { Db } from "../stammdaten/daten";
 import { erzeugeNotfalldatei, oeffneNotfalldatei, type Notfalldatei } from "./notfall";
-import { echtesPaar, legePaarAn, verschluesselePrivat } from "./paar";
+import { echtesPaar, entschluesselePrivat, legePaarAn, verschluesseleMlkem, verschluesselePrivat } from "./paar";
 
 export class EchtesPaarVorhanden extends Error {
   constructor(id: string) {
     super(`Es gibt schon ein echtes Schlüsselpaar (${id}). Schlüsselwechsel gehört nicht zu v2.0.`);
+  }
+}
+/** `quantensicher` auf einem Paar, das den ML-KEM-Teil schon hat. */
+export class QuantenteilVorhanden extends Error {
+  constructor(id: string) {
+    super(`Das echte Paar ${id} ist schon quantensicher.`);
+  }
+}
+/** Kein echtes Paar, dem ein quantensicherer Teil fehlen könnte. */
+export class KeinEchtesPaar extends Error {
+  constructor() {
+    super("Es gibt noch kein echtes Schlüsselpaar. Leg es mit „erzeugen“ an, es ist dann gleich quantensicher.");
+  }
+}
+/** Wiederherstellen aus einer Sicherung Version 1, obwohl das Paar schon einen ML-KEM-Teil hat. */
+export class SicherungZuAlt extends Error {
+  constructor(id: string) {
+    super(
+      `Das Paar ${id} ist quantensicher, diese Sicherung ist älter und enthält den ML-KEM-Teil nicht. ` +
+        "Nimm die Notfall-Sicherung Version 2.",
+    );
   }
 }
 export class AnderesPaarVorhanden extends Error {
@@ -63,15 +84,52 @@ export async function bereiteEchtesPaarVor(
   const p = await erzeugeSchluesselpaar();
   const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", p.privateKey));
   const spki = new Uint8Array(await crypto.subtle.exportKey("spki", p.publicKey));
+  const mlkemSeed = erzeugeMlkemSeed();
   const kopf = { schluesselId: (await sha256Hex(spki)).slice(0, 16), oeffentlich: zuBase64(spki), erstellt: mitOffset(o.jetzt) };
-  const notfall = await erzeugeNotfalldatei(pkcs8, kopf, o.kennwort);
+  const notfall = await erzeugeNotfalldatei(pkcs8, kopf, o.kennwort, mlkemSeed);
   return {
     notfall,
     async speichere(kek: Bytes) {
       const nochVorhanden = echtesPaar(db);
       if (nochVorhanden) throw new EchtesPaarVorhanden(nochVorhanden.schluesselId);
-      const neu = await legePaarAn(db, { art: "echt", rechnerId: null, kek, jetzt: o.jetzt, paar: { pkcs8, oeffentlich: kopf.oeffentlich } });
+      const neu = await legePaarAn(db, { art: "echt", rechnerId: null, kek, jetzt: o.jetzt, paar: { pkcs8, oeffentlich: kopf.oeffentlich, mlkemSeed } });
       return { schluesselId: neu.schluesselId };
+    },
+  };
+}
+
+/**
+ * Ergänzt das bestehende echte Paar um den quantensicheren Teil (IDA-481): erzeugt einen
+ * ML-KEM-768-Seed und eine Notfall-Sicherung Version 2 mit beiden privaten Teilen. Die DB-Zeile
+ * ändert erst `speichere`, nachdem die Sicherung weggeschrieben ist, aus demselben Grund wie bei
+ * `bereiteEchtesPaarVor`: ohne gedruckte Sicherung wäre ein verlorener Seed unwiderruflich, und
+ * jeder v2-Block danach unlesbar. Die `schluesselId` bleibt; es ist kein Schlüsselwechsel.
+ */
+export async function bereiteQuantenteilVor(
+  db: Db,
+  o: { kek: Bytes; kennwort: string; jetzt: Date },
+): Promise<EchtesPaarVorbereitung> {
+  const paar = echtesPaar(db);
+  if (!paar) throw new KeinEchtesPaar();
+  if (paar.mlkemOeffentlich !== null) throw new QuantenteilVorhanden(paar.schluesselId);
+  const pkcs8 = await entschluesselePrivat(paar.privatVerschluesselt, paar.schluesselId, o.kek);
+  const mlkemSeed = erzeugeMlkemSeed();
+  const kopf = { schluesselId: paar.schluesselId, oeffentlich: paar.oeffentlich, erstellt: mitOffset(o.jetzt) };
+  const notfall = await erzeugeNotfalldatei(pkcs8, kopf, o.kennwort, mlkemSeed);
+  return {
+    notfall,
+    async speichere(kek: Bytes) {
+      const jetzt = echtesPaar(db);
+      if (!jetzt || jetzt.id !== paar.id) throw new KeinEchtesPaar();
+      if (jetzt.mlkemOeffentlich !== null) throw new QuantenteilVorhanden(jetzt.schluesselId);
+      db.update(schluesselpaar)
+        .set({
+          mlkemOeffentlich: zuBase64(mlkemOeffentlichAusSeed(mlkemSeed)),
+          mlkemVerschluesselt: await verschluesseleMlkem(mlkemSeed, jetzt.schluesselId, kek),
+        })
+        .where(eq(schluesselpaar.id, jetzt.id))
+        .run();
+      return { schluesselId: jetzt.schluesselId };
     },
   };
 }
@@ -95,17 +153,27 @@ export async function stelleEchtesPaarWiederHer(
   db: Db,
   o: { kek: Bytes; notfall: Notfalldatei; kennwort: string },
 ): Promise<{ schluesselId: string; ersetzt: boolean }> {
-  const pkcs8 = await oeffneNotfalldatei(o.notfall, o.kennwort);
+  const { pkcs8, mlkemSeed } = await oeffneNotfalldatei(o.notfall, o.kennwort);
   const id = o.notfall.kopf.schluesselId;
   const vorhanden = echtesPaar(db);
   if (vorhanden && vorhanden.schluesselId !== id) throw new AnderesPaarVorhanden(vorhanden.schluesselId, id);
   if (vorhanden) {
+    // Nach einem KEK-Wechsel wäre der alte ML-KEM-Teil unlesbar, jeder v2-Block mit ihm.
+    if (vorhanden.mlkemOeffentlich !== null && !mlkemSeed) throw new SicherungZuAlt(id);
+    if (mlkemSeed && vorhanden.mlkemOeffentlich !== null && zuBase64(mlkemOeffentlichAusSeed(mlkemSeed)) !== vorhanden.mlkemOeffentlich) {
+      throw new Error(`Der ML-KEM-Teil der Sicherung passt nicht zum Paar ${id} in der Suite.`);
+    }
     db.update(schluesselpaar)
-      .set({ privatVerschluesselt: await verschluesselePrivat(pkcs8, id, o.kek) })
+      .set({
+        privatVerschluesselt: await verschluesselePrivat(pkcs8, id, o.kek),
+        ...(mlkemSeed
+          ? { mlkemOeffentlich: zuBase64(mlkemOeffentlichAusSeed(mlkemSeed)), mlkemVerschluesselt: await verschluesseleMlkem(mlkemSeed, id, o.kek) }
+          : {}),
+      })
       .where(eq(schluesselpaar.id, vorhanden.id))
       .run();
     return { schluesselId: id, ersetzt: true };
   }
-  await legePaarAn(db, { art: "echt", rechnerId: null, kek: o.kek, jetzt: new Date(), paar: { pkcs8, oeffentlich: o.notfall.kopf.oeffentlich } });
+  await legePaarAn(db, { art: "echt", rechnerId: null, kek: o.kek, jetzt: new Date(), paar: { pkcs8, oeffentlich: o.notfall.kopf.oeffentlich, mlkemSeed } });
   return { schluesselId: id, ersetzt: false };
 }

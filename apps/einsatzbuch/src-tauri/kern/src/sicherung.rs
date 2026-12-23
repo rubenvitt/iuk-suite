@@ -366,7 +366,7 @@ mod tests {
             },
             iv: "AAAAAAAAAAAAAAAA".into(),
             daten: "AAAA".into(),
-            umschlag: Umschlag { epk: "BA==".into(), iv: "AAAAAAAAAAAAAAAA".into(), ct: "AAAA".into() },
+            umschlag: Umschlag { epk: "BA==".into(), kem: None, iv: "AAAAAAAAAAAAAAAA".into(), ct: "AAAA".into() },
             hash: format!("{n:064x}"),
         }
     }

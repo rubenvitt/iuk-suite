@@ -300,3 +300,118 @@ describe("main: der Entwicklungs-KEK taugt nicht für das echte Paar", () => {
     expect(existsSync(datei)).toBe(true);
   });
 });
+
+describe("main quantensicher: ML-KEM-Teil für ein bestehendes echtes Paar (IDA-481)", () => {
+  let vorherKek: string | undefined;
+  let vorherKennwort: string | undefined;
+  const wegwerfOrdner: string[] = [];
+  const kek = Buffer.alloc(32, 7);
+
+  beforeEach(() => {
+    vorherKek = process.env.EINSATZBUCH_SCHLUESSEL_KEK;
+    vorherKennwort = process.env.EINSATZBUCH_NOTFALL_KENNWORT;
+    process.env.EINSATZBUCH_SCHLUESSEL_KEK = KEK_BASE64;
+    process.env.EINSATZBUCH_NOTFALL_KENNWORT = NOTFALL_KENNWORT;
+  });
+
+  afterEach(() => {
+    stelleZurueck("EINSATZBUCH_SCHLUESSEL_KEK", vorherKek);
+    stelleZurueck("EINSATZBUCH_NOTFALL_KENNWORT", vorherKennwort);
+    vi.restoreAllMocks();
+    for (const o of wegwerfOrdner.splice(0)) rmSync(o, { recursive: true, force: true });
+  });
+
+  /** Ein echtes Paar wie vor IDA-481: ohne ML-KEM-Teil. */
+  async function altesPaar(db: TestDb) {
+    const { erzeugeSchluesselpaar } = await import("@/app/m/einsatzbuch/_lib/kern/umschlag");
+    const p = await erzeugeSchluesselpaar();
+    const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", p.privateKey));
+    const oeffentlich = Buffer.from(await crypto.subtle.exportKey("spki", p.publicKey)).toString("base64");
+    return legePaarAn(db, { art: "echt", rechnerId: null, kek: new Uint8Array(kek), jetzt: new Date(), paar: { pkcs8, oeffentlich, mlkemSeed: null } });
+  }
+
+  const zeile = (db: TestDb) => db.select().from(schluesselpaar).get()!;
+
+  it("ergänzt den Teil, schreibt eine Sicherung Version 2 und behält die schluesselId", async () => {
+    const db = testDb();
+    const alt = await altesPaar(db);
+    expect(zeile(db).mlkemOeffentlich).toBeNull();
+    const ordner = mkdtempSync(path.join(tmpdir(), "eb-schluessel-pq-"));
+    wegwerfOrdner.push(ordner);
+
+    const exit = await main(["quantensicher", "--ausgabe", ordner], db);
+
+    expect(exit).toBe(0);
+    expect(zaehlerSchluesselpaar(db)).toBe(1);
+    expect(zeile(db).schluesselId).toBe(alt.schluesselId);
+    expect(zeile(db).mlkemOeffentlich).not.toBeNull();
+    expect(zeile(db).mlkemVerschluesselt).not.toBeNull();
+    const json = readdirSync(ordner).find((d) => d.endsWith("-quantensicher.json"));
+    expect(json).toBeDefined();
+    const { readFileSync } = await import("node:fs");
+    const notfall = JSON.parse(readFileSync(path.join(ordner, json!), "utf8"));
+    expect(notfall.version).toBe(2);
+    expect(notfall.kopf.schluesselId).toBe(alt.schluesselId);
+  });
+
+  it("ein zweiter Aufruf bricht vor dem Kennwortdialog ab", async () => {
+    const db = testDb();
+    await altesPaar(db);
+    const ordner = mkdtempSync(path.join(tmpdir(), "eb-schluessel-pq2-"));
+    wegwerfOrdner.push(ordner);
+    expect(await main(["quantensicher", "--ausgabe", ordner], db)).toBe(0);
+    const vorher = zeile(db).mlkemVerschluesselt;
+    const fehler = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["quantensicher", "--ausgabe", ordner], db)).toBe(2);
+    expect(fehler.mock.calls.flat().join("\n")).toContain("schon quantensicher");
+    expect(zeile(db).mlkemVerschluesselt).toBe(vorher);
+  });
+
+  it("ohne echtes Paar: Exit 2 mit Hinweis auf „erzeugen“", async () => {
+    const db = testDb();
+    const fehler = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["quantensicher"], db)).toBe(2);
+    expect(fehler.mock.calls.flat().join("\n")).toContain("erzeugen");
+  });
+
+  it("Schreibfehler: der ML-KEM-Teil bleibt aus, keine Datei", async () => {
+    const db = testDb();
+    await altesPaar(db);
+    const ordner = mkdtempSync(path.join(tmpdir(), "eb-schluessel-pq3-"));
+    wegwerfOrdner.push(ordner);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const schreibe = vi.fn<NonNullable<SkriptEA["schreibe"]>>(() => {
+      throw new Error("ENOSPC");
+    });
+    expect(await main(["quantensicher", "--ausgabe", ordner], db, { schreibe })).toBe(1);
+    expect(zeile(db).mlkemOeffentlich).toBeNull();
+    expect(readdirSync(ordner)).toEqual([]);
+  });
+
+  it("wiederherstellen aus Version 2 bringt den Teil zurück, aus Version 1 wird danach abgelehnt", async () => {
+    const db = testDb();
+    const alt = await altesPaar(db);
+    const ordner = mkdtempSync(path.join(tmpdir(), "eb-schluessel-pq4-"));
+    wegwerfOrdner.push(ordner);
+    expect(await main(["quantensicher", "--ausgabe", ordner], db)).toBe(0);
+    const v2 = path.join(ordner, readdirSync(ordner).find((d) => d.endsWith("-quantensicher.json"))!);
+    const erwartet = zeile(db).mlkemOeffentlich;
+
+    // KEK-Wechsel: neuer KEK, Wiederherstellen aus der Sicherung Version 2.
+    process.env.EINSATZBUCH_SCHLUESSEL_KEK = Buffer.alloc(32, 9).toString("base64");
+    expect(await main(["wiederherstellen", v2], db)).toBe(0);
+    expect(zeile(db).mlkemOeffentlich).toBe(erwartet);
+    const { oeffnePaar } = await import("@/app/m/einsatzbuch/_lib/schluessel/paar");
+    const geoeffnet = await oeffnePaar(zeile(db), new Uint8Array(Buffer.alloc(32, 9)));
+    expect(geoeffnet.mlkemSeed).not.toBeNull();
+
+    // Eine Sicherung Version 1 desselben Paars öffnet den P-256-Teil, ließe aber den ML-KEM-Teil
+    // unter dem alten KEK zurück: abgelehnt.
+    const { entschluesselePrivat } = await import("@/app/m/einsatzbuch/_lib/schluessel/paar");
+    const pkcs8 = await entschluesselePrivat(zeile(db).privatVerschluesselt, alt.schluesselId, new Uint8Array(Buffer.alloc(32, 9)));
+    const v1 = await erzeugeNotfalldatei(pkcs8, { schluesselId: alt.schluesselId, oeffentlich: alt.oeffentlich, erstellt: "2026-09-24T10:00:00+02:00" }, NOTFALL_KENNWORT);
+    const v1Datei = path.join(ordner, "v1.json");
+    writeFileSync(v1Datei, JSON.stringify(v1));
+    await expect(main(["wiederherstellen", v1Datei], db)).rejects.toThrow("Version 2");
+  });
+});

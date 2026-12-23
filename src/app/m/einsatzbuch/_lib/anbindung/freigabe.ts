@@ -10,10 +10,10 @@ import { auditActor, withAuditContext } from "@/core/audit/server";
 import { freigabe, rechner } from "../../_db/schema";
 import { zuBase64 } from "../kern/bytes";
 import type { Blockkopf, Umschlag } from "../kern/format";
-import { importierePrivat } from "../kern/umschlag";
+import type { Suiteprivat } from "../kern/umschlag";
 import { packeAusFuer } from "../schluessel/freigabe";
 import { kekAusUmgebung } from "../schluessel/kek";
-import { entschluesselePrivat, paarZuId } from "../schluessel/paar";
+import { oeffnePaar, paarZuId } from "../schluessel/paar";
 import type { Db } from "../stammdaten/daten";
 import type { SitzungZeile } from "./sitzung";
 
@@ -58,7 +58,7 @@ export async function gibFrei(
   // öffnete ihn sonst bis zu 200-mal. `packeAusFuer` bekommt ihn schon geöffnet und entschlüsselt
   // dann selbst nichts mehr. Verworfen wird der Cache am Ende der Anfrage (`finally`), erfolgreich
   // oder nicht — er trägt nichts, was über diese eine Anfrage hinaus leben soll.
-  const privatCache = new Map<string, CryptoKey>();
+  const privatCache = new Map<string, Suiteprivat>();
   try {
     const schluessel: { block: number; cek: string }[] = [];
     for (const { kopf, umschlag } of anfrage) {
@@ -79,7 +79,7 @@ export async function gibFrei(
       let privat = privatCache.get(paar.schluesselId);
       if (!privat) {
         try {
-          privat = await importierePrivat(zuBase64(await entschluesselePrivat(paar.privatVerschluesselt, paar.schluesselId, k.kek)));
+          privat = await oeffnePaar(paar, k.kek);
         } catch {
           return ablehnung(503, "privat_unlesbar", "Der private Schlüssel lässt sich mit diesem KEK nicht lesen.");
         }
@@ -101,6 +101,7 @@ export async function gibFrei(
     }
     return { ok: true, schluessel };
   } finally {
+    for (const p of privatCache.values()) p.mlkemSeed?.fill(0);
     privatCache.clear();
   }
 }

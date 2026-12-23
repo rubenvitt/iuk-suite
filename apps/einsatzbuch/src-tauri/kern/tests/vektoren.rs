@@ -258,3 +258,71 @@ fn umsysteme_sind_optional_und_nie_leer() {
     block.daten = krypto::b64(&daten);
     assert!(matches!(krypto::oeffne_block(&block, &cek), Err(krypto::KryptoFehler::KeinEinsatz)));
 }
+
+/// Umschlag v2 (hybrid P-256 + ML-KEM-768, IDA-481): `eingaben-v2.json`/`erwartet-v2.json` aus
+/// `testvektoren/hybrid.ts`. Block 1 ist v1, Blöcke 2 und 3 sind v2 — dieselbe Kette mischt beide.
+#[test]
+fn versiegelt_die_hybrid_vektoren_byte_genau() {
+    use ml_kem::{DecapsulationKey, KeyExport, MlKem768, Seed};
+
+    let eingaben = hilfe::vektor("eingaben-v2.json");
+    let erwartet = hilfe::vektor("erwartet-v2.json");
+    let spki = b64(eingaben["suite"]["oeffentlichSpki"].as_str().unwrap());
+    let suite = krypto::oeffentlich_aus_spki(&spki).unwrap();
+    let schluessel_id = krypto::schluessel_id(&spki);
+    assert_eq!(schluessel_id, erwartet["schluesselId"].as_str().unwrap());
+
+    let seed = Seed::try_from(b64(eingaben["suite"]["mlkemSeed"].as_str().unwrap()).as_slice()).unwrap();
+    let dk = DecapsulationKey::<MlKem768>::from_seed(seed);
+    let ek_bytes = dk.encapsulation_key().to_bytes();
+    assert_eq!(krypto::b64(ek_bytes.as_slice()), erwartet["mlkemOeffentlich"].as_str().unwrap(), "öffentlicher ML-KEM-Schlüssel aus dem Seed");
+    // So kommt der Schlüssel in der App an: als Bytes von der Suite, geprüft eingelesen.
+    let mlkem = krypto::mlkem_oeffentlich(ek_bytes.as_slice()).unwrap();
+
+    let einsaetze: Vec<Einsatz> = serde_json::from_value(eingaben["einsaetze"].clone()).unwrap();
+    let soll_bloecke = erwartet["bloecke"].as_array().unwrap();
+    assert_eq!(einsaetze.len(), 3, "die v2-Vektoren haben drei Blöcke");
+    assert_eq!(einsaetze.len(), soll_bloecke.len());
+    let mut prev = GENESIS.to_string();
+    let mut v2 = 0;
+    for (i, einsatz) in einsaetze.iter().enumerate() {
+        let z = &eingaben["bloecke"][i];
+        let kopf = Blockkopf {
+            v: 1,
+            block: i as u64 + 1,
+            prev: prev.clone(),
+            versiegelt: z["versiegelt"].as_str().unwrap().into(),
+            schluessel_id: schluessel_id.clone(),
+            umgebung: Umgebung::Echt,
+        };
+        let cek = b64(z["cek"].as_str().unwrap()).try_into().unwrap();
+        let iv = b64(z["iv"].as_str().unwrap()).try_into().unwrap();
+        let ephemer = p256::SecretKey::from_slice(&b64url(z["umschlag"]["ephemer"]["d"].as_str().unwrap())).unwrap();
+        let umschlag_iv = b64(z["umschlag"]["iv"].as_str().unwrap()).try_into().unwrap();
+        let block: Block = match z["umschlag"]["kem"].as_str() {
+            None => krypto::versiegele(einsatz, &kopf, &suite, Blockzufall::fest(cek, iv, ephemer, umschlag_iv)).unwrap(),
+            Some(m) => {
+                v2 += 1;
+                let zufall = Blockzufall::fest_hybrid(cek, iv, ephemer, umschlag_iv, b64(m).try_into().unwrap());
+                krypto::versiegele_hybrid(einsatz, &kopf, &suite, &mlkem, zufall).unwrap()
+            }
+        };
+        let soll = &soll_bloecke[i];
+        assert_eq!(block.umschlag.kem.as_deref(), soll["umschlag"]["kem"].as_str(), "Kapsel Block {}", i + 1);
+        assert_eq!(block.umschlag.ct, soll["umschlag"]["ct"].as_str().unwrap(), "Umschlag-Chiffrat Block {}", i + 1);
+        assert_eq!(block.hash, soll["hash"].as_str().unwrap(), "Hash Block {}", i + 1);
+        assert_eq!(serde_json::to_value(&block).unwrap(), *soll, "ganzer Block {}", i + 1);
+        // Und zurück: der v2-Block der Suite geht durch den strengen Leser der App.
+        let gelesen: Block = serde_json::from_value(soll.clone()).unwrap();
+        assert_eq!(gelesen.hash, block.hash);
+        prev = block.hash;
+    }
+    assert_eq!(v2, 2, "zwei der drei Blöcke tragen den Umschlag v2");
+}
+
+#[test]
+fn falscher_mlkem_schluessel_wird_abgelehnt() {
+    assert!(matches!(krypto::mlkem_oeffentlich(&[0u8; 100]), Err(krypto::KryptoFehler::FalscheLaenge { .. })));
+    // Koeffizienten ≥ q (alle Bits gesetzt) verletzen die Modulus-Prüfung aus FIPS 203, 7.2.
+    assert!(matches!(krypto::mlkem_oeffentlich(&[0xffu8; krypto::MLKEM_OEFFENTLICH_BYTES]), Err(krypto::KryptoFehler::UngueltigerMlkemSchluessel)));
+}

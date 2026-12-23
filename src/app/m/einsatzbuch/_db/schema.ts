@@ -103,6 +103,13 @@ export const schluesselpaar = sqliteTable("schluesselpaar", {
   schluesselId: text("schluessel_id").notNull().unique(),
   oeffentlich: text("oeffentlich").notNull(),
   privatVerschluesselt: text("privat_verschluesselt").notNull(),
+  /**
+   * Quantensicherer Teil (IDA-481, Umschlag v2): öffentlicher ML-KEM-768-Schlüssel (Base64, 1184
+   * Byte) und der Seed, verschlüsselt wie `privatVerschluesselt` (AAD `einsatzbuch/v2/mlkem/<id>`).
+   * Beide fehlen bei Paaren von vor IDA-481, bis `einsatzbuch:schluessel quantensicher` sie ergänzt.
+   */
+  mlkemOeffentlich: text("mlkem_oeffentlich"),
+  mlkemVerschluesselt: text("mlkem_verschluesselt"),
   erzeugtAm: integer("erzeugt_am", { mode: "timestamp" }).notNull(),
 }, (t) => [
   uniqueIndex("schluesselpaar_echt_einzig").on(t.art).where(sql`art = 'echt'`),

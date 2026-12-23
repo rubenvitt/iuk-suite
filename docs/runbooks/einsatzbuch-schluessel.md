@@ -96,7 +96,7 @@ Rechten auf dem jeweiligen Zielhost ab und ist hier nicht geprüft — verweiger
 den Container-Weg nehmen. Erwartete Ausgabe:
 
 ```
-Schlüsselpaar <schluesselId> angelegt.
+Schlüsselpaar <schluesselId> angelegt (quantensicher).
 Notfall-Sicherung: <ausgabeordner>/einsatzbuch-notfall-<schluesselId>.json
 Zum Ausdrucken:    <ausgabeordner>/einsatzbuch-notfall-<schluesselId>.html
 Beide Dateien in den Tresor, danach von diesem Rechner löschen.
@@ -152,6 +152,38 @@ anderes Skript, hier auf `su-exec` statt `corepack enable` angepasst, weil Node 
 mehr mitbringt). `HOME=/tmp` gibt der abgesenkten uid 1001 ein beschreibbares Zuhause, das Alpine
 ihr sonst nicht zuweist. Die Ausgabe landet über den eigenen Mount `~/einsatzbuch-schluessel` auf
 dem Host, nicht im Datenvolume.
+
+## Bestehendes Paar quantensicher machen (Umschlag v2)
+
+Seit IDA-481 hat ein Schlüsselpaar zusätzlich zu P-256 einen ML-KEM-768-Teil. Ein Rechner, der in
+den Umschlag v2 versiegelt, verschlüsselt jeden CEK so, dass ein späterer Quantenrechner, der P-256
+bricht, mitgeschnittene Blöcke trotzdem nicht öffnen kann. `erzeugen` legt neue Paare gleich so an.
+Ein **vorher** angelegtes Paar bekommt den Teil einmalig nachgerüstet — derselbe Ablauf und dieselbe
+Umgebung wie beim Host- oder Container-Weg oben, nur mit `quantensicher` statt `erzeugen`:
+
+```
+pnpm einsatzbuch:schluessel quantensicher --ausgabe /opt/einsatzbuch-schluessel/ausgabe
+```
+
+Erwartete Ausgabe:
+
+```
+Schlüsselpaar <schluesselId> ist jetzt quantensicher.
+Neue Notfall-Sicherung: <ausgabeordner>/einsatzbuch-notfall-<schluesselId>-quantensicher.json
+Zum Ausdrucken:         <ausgabeordner>/einsatzbuch-notfall-<schluesselId>-quantensicher.html
+Beide Dateien in den Tresor und die alte Sicherung dort ersetzen, danach von diesem Rechner löschen.
+```
+
+- Die `schluesselId` bleibt dieselbe; es ist **kein** Schlüsselwechsel, die Rechner müssen nicht neu
+  eingerichtet werden, und alle bisherigen Blöcke bleiben lesbar.
+- Der ML-KEM-Teil hängt **nicht** am P-256-Schlüssel (sonst bräche ein Quantenangriff beide). Er
+  steht deshalb nur in der **neuen** Notfall-Sicherung (Format v2). Die alte Sicherung ersetzen:
+  `wiederherstellen` lehnt eine v1-Sicherung für ein Paar mit ML-KEM-Teil ab, weil mit ihr alle
+  v2-Blöcke verloren wären.
+- Ein zweiter Aufruf meldet „ist schon quantensicher“ und ändert nichts.
+- Die Suite liest den Umschlag v2 ab diesem Stand. Die App versiegelt erst in v2, wenn sie den
+  öffentlichen ML-KEM-Schlüssel kennt (folgendes Release, Runbook `einsatzbuch-release.md`,
+  Zwei-Release-Regel). Bis dahin ändert sich an den Rechnern nichts.
 
 ## Notfall-Sicherung ablegen
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { utf8 } from "../kern/bytes";
 import { KennwortFalsch } from "../kern/export";
-import { erzeugeSchluesselpaar } from "../kern/umschlag";
+import { erzeugeMlkemSeed, erzeugeSchluesselpaar } from "../kern/umschlag";
 import { erzeugeNotfalldatei, istNotfalldatei, notfallDruckseite, notfallText, oeffneNotfalldatei } from "./notfall";
 
 async function paar() {
@@ -20,7 +20,7 @@ describe("Notfall-Sicherung", () => {
     const d = await erzeugeNotfalldatei(pkcs8, kopf, KW);
     expect(d.kdf.iterationen).toBe(600000);
     expect(istNotfalldatei(JSON.parse(JSON.stringify(d)))).toBe(true);
-    expect(await oeffneNotfalldatei(d, KW)).toEqual(pkcs8);
+    expect(await oeffneNotfalldatei(d, KW)).toEqual({ pkcs8, mlkemSeed: null });
   });
   it("falsches Kennwort → KennwortFalsch; kurzes Kennwort wird beim Erzeugen abgelehnt", async () => {
     const { pkcs8, spki } = await paar();
@@ -46,5 +46,22 @@ describe("Notfall-Sicherung", () => {
     const html = await notfallDruckseite(d);
     expect(html).toContain("<svg");
     expect(html).toContain(kopf.schluesselId);
+  });
+  it("Version 2 sichert den ML-KEM-Seed mit, prüft ihn gegen den Kopf und passt weiter in den QR-Code", async () => {
+    const { pkcs8, spki } = await paar();
+    const { zuBase64, sha256Hex } = await import("../kern/bytes");
+    const kopf = { schluesselId: (await sha256Hex(spki)).slice(0, 16), oeffentlich: zuBase64(spki), erstellt: "2026-12-23T10:00:00+01:00" };
+    const seed = erzeugeMlkemSeed();
+    const d = await erzeugeNotfalldatei(pkcs8, kopf, KW, seed);
+    expect(d.version).toBe(2);
+    expect(d.kopf.mlkem).toMatch(/^[0-9a-f]{64}$/);
+    expect(istNotfalldatei(JSON.parse(JSON.stringify(d)))).toBe(true);
+    expect(await oeffneNotfalldatei(d, KW)).toEqual({ pkcs8, mlkemSeed: seed });
+    expect(utf8(notfallText(d)).length).toBeLessThan(1273);
+    // Ein ausgetauschter ML-KEM-Fingerabdruck im Kopf bricht die AAD; ohne `mlkem` ist es keine Version 2.
+    await expect(oeffneNotfalldatei({ ...d, kopf: { ...d.kopf, mlkem: "0".repeat(64) } }, KW)).rejects.toBeInstanceOf(KennwortFalsch);
+    const { mlkem: _weg, ...ohne } = d.kopf;
+    expect(istNotfalldatei({ ...d, kopf: ohne })).toBe(false);
+    expect(istNotfalldatei({ ...d, version: 1 })).toBe(false);
   });
 });

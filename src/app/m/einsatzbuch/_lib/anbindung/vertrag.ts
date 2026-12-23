@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { cekSchema, istEchterZeitpunkt, kopfSchema, umschlagSchema } from "../reader/pruefung";
+import { ausBase64 } from "../kern/bytes";
 import { GEHEIMNIS } from "./token";
 
 const geheimnis = z.string().regex(GEHEIMNIS);
@@ -57,6 +58,19 @@ export const einrichtenAntwort = z.object({
   eingerichtetVon: z.string(),
 }).strict();
 export type EinrichtenAntwort = z.infer<typeof einrichtenAntwort>;
+
+/**
+ * `GET schluessel/quantensicher` (IDA-481): der öffentliche ML-KEM-768-Teil des Suite-Schlüssels,
+ * mit dem der Rechner Umschläge v2 (hybrid) versiegelt. Eigene Schnittstelle statt eines Felds im
+ * Stammdatenpaket: das Paket ist in Rust `deny_unknown_fields`, ein neues Feld bräche jede
+ * ausgelieferte App. `schluesselId` nennt das Paar, zu dem der Teil gehört; der Rechner nimmt ihn
+ * nur, wenn sie zu seiner eigenen passt.
+ */
+export const quantenteilAntwort = z.object({
+  schluesselId: hex(16),
+  mlkemOeffentlich: z.string().refine((s) => { try { return ausBase64(s).length === 1184; } catch { return false; } }),
+}).strict();
+export type QuantenteilAntwort = z.infer<typeof quantenteilAntwort>;
 
 /** Suchlage zählt ihre Einsätze ganzzahlig; eine andere Kennung fände sie nie (404 schlösse die Meldung). */
 const umsystemVerweis = z.object({ system: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/), id: z.string().min(1).max(80) }).strict()
