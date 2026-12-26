@@ -70,4 +70,6 @@ export async function register(): Promise<void> {
   const { leseWartungshinweis } = await import("@/app/m/portal/_lib/einstellungen");
   const { setzeAktivenWartungshinweis } = await import("@/core/wartungshinweis");
   setzeAktivenWartungshinweis(leseWartungshinweis());
+  // Fachliche Kennzahlen für Grafana (IDA-483), nur mit `SUITE_METRIKEN_PORT`; liest Modultabellen, also zuletzt.
+  (await import("@/app/m/portal/_lib/metriken/server")).starteMetriken();
 }

@@ -85,6 +85,8 @@ services:
       - POCKET_ID_CLIENT_ID=${POCKET_ID_CLIENT_ID}
       - POCKET_ID_CLIENT_SECRET=${POCKET_ID_CLIENT_SECRET}
       - POCKET_ID_SCOPES=${POCKET_ID_SCOPES:-openid profile email groups}
+      # Fachliche Kennzahlen (IDA-483): eigener Port, Traefik leitet ihn nicht weiter; Alloy holt ihn über `proxy`.
+      - SUITE_METRIKEN_PORT=9464
       # ADMIN_GROUP, SUITE_HOST_* und POCKET_ID_API_KEY kommen über env_file
       # (siehe oben) — nicht hier eintragen. Beim API-Key ist das mehr als
       # Konvention: ein Geheimnis gehört nicht in eine versionierte Datei, und
