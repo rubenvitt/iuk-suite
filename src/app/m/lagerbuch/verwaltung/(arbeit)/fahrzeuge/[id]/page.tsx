@@ -45,7 +45,7 @@ import { FachplanWahl } from "./FachplanWahl";
 import { VersorgungsWahl } from "./VersorgungsWahl";
 import { lagerListe, versorgungslager } from "../../../../_lib/lesepfade/lager";
 import {
-  fachAuswahlFuerEinheit, fachplanOptionen, fachplanVorschlag, faecherVonPlan, lagenFuerEinheit, lageWarnungen,
+  eigenerPlanVorschlaegeFuerEinheit, fachAuswahlFuerEinheit, fachplanOptionen, fachplanVorschlag, faecherVonPlan, lagenFuerEinheit, lageWarnungen,
   typFuerEinheit,
 } from "../../../../_lib/lesepfade/fachplaene";
 import { lagenAlsListe } from "../../../../_lib/domain/laufweg";
@@ -289,7 +289,7 @@ export function fahrzeugInhalt(
     .filter((flasche) => flasche.status?.wechseln || flasche.verfallStatus?.abgelaufen).length;
   const o2AlleGemessen = aktiveFlaschen.every((flasche) => flasche.status !== null);
   // IDA-441: Fachplan, Vorschlag aus dem Typ und was an der Einheit noch ohne Lage ist.
-  const plaene = fachplanOptionen(db);
+  const plaene = fachplanOptionen(db, id);
   const lageStand = lageWarnungen(db, id);
   const planFaecher = fahrzeug.fachplanId ? faecherVonPlan(db, fahrzeug.fachplanId) : [];
   const lageHinweise = lageStand.ohneLage.length + lageStand.ohneFach.length;
@@ -553,7 +553,8 @@ export function fahrzeugInhalt(
                     einheitId={fahrzeug.id}
                     aktuell={fahrzeug.fachplanId}
                     plaene={plaene}
-                    vorschlag={fahrzeug.fachplanId ? null : fachplanVorschlag(plaene, typFuerEinheit(fahrzeug, typen))}
+                    vorschlag={fahrzeug.fachplanId ? null : fachplanVorschlag(plaene.filter((p) => !p.eigen), typFuerEinheit(fahrzeug, typen))}
+                    eigeneVorschlaege={eigenerPlanVorschlaegeFuerEinheit(db, id, typen)}
                   />
                   <LageHinweise stand={lageStand} />
                   {planFaecher.length > 0 ? (

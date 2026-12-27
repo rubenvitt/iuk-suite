@@ -158,8 +158,17 @@ export const fachplaene = sqliteTable(
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+    /**
+     * IDA-484 — DER EIGENE PLAN GENAU EINER EINHEIT. Gesetzt: nur diese Einheit nutzt ihn; er steht
+     * weder in der Liste der gemeinsamen Pläne noch in der Wahl anderer Einheiten. `null` ist der
+     * gemeinsame Plan je Fahrzeugtyp. Angelegt aus einem Vorschlag (`_lib/domain/eigenerPlan.ts`).
+     */
+    einheitId: text("einheit_id").references((): AnySQLiteColumn => lagerorte.id),
   },
-  (t) => [uniqueIndex("idx_fachplaene_name").on(sql`lower(trim(${t.name}))`)],
+  (t) => [
+    uniqueIndex("idx_fachplaene_name").on(sql`lower(trim(${t.name}))`),
+    uniqueIndex("idx_fachplaene_einheit").on(t.einheitId).where(sql`${t.einheitId} is not null`),
+  ],
 );
 
 /**

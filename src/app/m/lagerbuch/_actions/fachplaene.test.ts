@@ -17,12 +17,13 @@ vi.mock("next/cache", () => ({
 vi.mock("../_lib/zugang", () => ({
   requireLagerbuchAdmin: () => adminRiegel(),
 }));
+vi.mock("../_lib/stammTypen", () => ({ stammTypen: () => new Map() }));
 vi.mock("../_db/client", () => ({
   getDb: () => { throw new Error("getDb() im Test - jeder Aufruf uebergibt t.db"); },
 }));
 
 import {
-  fachLoeschen, fachplanAnlegen, fachplanLoeschen, fachplanUmbenennen, fachplanZuweisen, fachSpeichern,
+  eigenenFachplanAnlegen, fachLoeschen, fachplanAnlegen, fachplanLoeschen, fachplanUmbenennen, fachplanZuweisen, fachSpeichern,
   faecherOrdnen,
 } from "./fachplaene";
 
@@ -56,10 +57,10 @@ async function plan(name = "RTW") {
 }
 
 describe("Bauform und Riegel", () => {
-  it("exportiert genau die sieben bewachten Actions", async () => {
+  it("exportiert genau die acht bewachten Actions", async () => {
     const mod = await import("./fachplaene");
     expect(Object.keys(mod).sort()).toEqual([
-      "fachLoeschen", "fachSpeichern", "fachplanAnlegen", "fachplanLoeschen", "fachplanUmbenennen",
+      "eigenenFachplanAnlegen", "fachLoeschen", "fachSpeichern", "fachplanAnlegen", "fachplanLoeschen", "fachplanUmbenennen",
       "fachplanZuweisen", "faecherOrdnen",
     ]);
   });
@@ -242,5 +243,62 @@ describe("Freie Fachfolge (IDA-476)", () => {
     expect(await faecherOrdnen({ fachplanId: id, ids: [a] }, t.db))
       .toEqual({ ok: false, fehler: "Die Liste hat sich inzwischen geändert. Lade die Seite neu." });
     expect(folge(id)).toEqual(["A", "B"]);
+  });
+});
+
+describe("eigener Fachplan je Einheit (IDA-484)", () => {
+  async function gemeinsamerPlan() {
+    const id = await plan("RTW");
+    await fachSpeichern({ fachplanId: id, name: "Fach 1", seite: "links", reihenfolge: 1 }, t.db);
+    await fachSpeichern({ fachplanId: id, name: "Fach 2", seite: "rechts", reihenfolge: 1 }, t.db);
+    return id;
+  }
+
+  it("kopiert den zugewiesenen Plan, weist den eigenen zu und hält ihn aus der Liste anderer", async () => {
+    const gemeinsam = await gemeinsamerPlan();
+    einheit("RTW 1", { fachplanId: gemeinsam });
+    einheit("RTW 2", { fachplanId: gemeinsam });
+    const { id } = wertVon<{ id: string }>(await eigenenFachplanAnlegen({ einheitId: "RTW 1", art: "kopie" }, t.db));
+
+    const eigener = t.db.select().from(fachplaene).where(eq(fachplaene.id, id)).get();
+    expect(eigener).toMatchObject({ name: "RTW 1", einheitId: "RTW 1" });
+    expect(t.db.select({ name: faecher.name, seite: faecher.seite, schritt: faecher.schritt }).from(faecher)
+      .where(eq(faecher.fachplanId, id)).orderBy(asc(faecher.schritt)).all()).toEqual([
+      { name: "Fach 1", seite: "links", schritt: 1 },
+      { name: "Fach 2", seite: "rechts", schritt: 2 },
+    ]);
+    expect(t.db.select({ p: lagerorte.fachplanId }).from(lagerorte).where(eq(lagerorte.id, "RTW 1")).get()?.p).toBe(id);
+    // Der gemeinsame Plan bleibt unberührt.
+    expect(t.db.select().from(faecher).where(eq(faecher.fachplanId, gemeinsam)).all()).toHaveLength(2);
+
+    expect(await fachplanZuweisen({ einheitId: "RTW 2", fachplanId: id }, t.db))
+      .toEqual({ ok: false, fehler: "Dieser Fachplan gehört zu einer anderen Einheit." });
+    expect(await eigenenFachplanAnlegen({ einheitId: "RTW 1", art: "leer" }, t.db))
+      .toEqual({ ok: false, fehler: "Diese Einheit hat schon einen eigenen Fachplan." });
+  });
+
+  it("legt aus den Fächern der Einheit an, wenn es keinen gemeinsamen Plan gibt", async () => {
+    einheit("KTW 1");
+    t.db.insert(artikel).values({ id: "art", name: "Mullbinde", einheit: "Stk", fach: "A", createdAt: JETZT }).run();
+    t.db.insert(sollPositionen).values([
+      { id: "s1", fahrzeugId: "KTW 1", artikelId: "art", fachLabel: "Notfallrucksack", soll: 1 },
+      { id: "s2", fahrzeugId: "KTW 1", artikelId: "art", fachLabel: "Fach 3", soll: 1 },
+    ]).run();
+    expect(await eigenenFachplanAnlegen({ einheitId: "KTW 1", art: "kopie" }, t.db))
+      .toEqual({ ok: false, fehler: "Diesen Vorschlag gibt es für diese Einheit nicht." });
+    const { id } = wertVon<{ id: string }>(await eigenenFachplanAnlegen({ einheitId: "KTW 1", art: "faecher" }, t.db));
+    expect(t.db.select({ name: faecher.name, seite: faecher.seite }).from(faecher)
+      .where(eq(faecher.fachplanId, id)).orderBy(asc(faecher.schritt)).all()).toEqual([
+      { name: "Fach 3", seite: "innen" },
+      { name: "Notfallrucksack", seite: "tragbar" },
+    ]);
+  });
+
+  it("Löschen des eigenen Plans nimmt ihn der Einheit weg", async () => {
+    einheit("RTW 3");
+    const { id } = wertVon<{ id: string }>(await eigenenFachplanAnlegen({ einheitId: "RTW 3", art: "leer" }, t.db));
+    expect(await fachplanLoeschen({ id }, t.db)).toEqual({ ok: true });
+    expect(t.db.select({ p: lagerorte.fachplanId }).from(lagerorte).where(eq(lagerorte.id, "RTW 3")).get()?.p).toBeNull();
+    expect(t.db.select().from(fachplaene).all()).toHaveLength(0);
   });
 });

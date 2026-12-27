@@ -97,12 +97,6 @@
   max-inline-size: 720px;
 }
 
-.legende {
-  color: var(--lb-stahl);
-  font-size: 13px;
-  margin: 0;
-}
-
 @media (max-width: 767.98px) {
   .grundriss {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

@@ -201,6 +201,8 @@ import lagerbuchReihenfolgeSelbstFestlegen from "@/app/m/portal/_lib/neuigkeiten
 import lagerbuchFesterLagerplatz from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-14-fester-lagerplatz";
 import lagerbuchVerbrauchImZeitraum from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-16-verbrauch-im-zeitraum";
 import lagerbuchWartungsgeraeteAmFahrzeug from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-16-wartungsgeraete-am-fahrzeug";
+import lagerbuchEigenerFachplan from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-eigener-fachplan";
+import lagerbuchGeraeteImFach from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-geraete-im-fach";
 import lagerbuchGeraeteFristen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-geraete-fristen";
 import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
 import lagerbuchSauerstoffVerfall from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-sauerstoff-verfall";
@@ -435,6 +437,8 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchFesterLagerplatz,
   lagerbuchVerbrauchImZeitraum,
   lagerbuchWartungsgeraeteAmFahrzeug,
+  lagerbuchEigenerFachplan,
+  lagerbuchGeraeteImFach,
   kontrolleStornieren,
   ruecklaufVomFahrzeug,
   checksLaufend,

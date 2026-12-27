@@ -11,6 +11,7 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { fachplaene, faecher, geraete, lagerorte, o2Flaschen, plomben, bzGeraete, sollPositionen } from "../../_db/schema";
 import { fachSchluessel, laufwegFolge, lageText, type FachLage, type Lagen, type Seite } from "../domain/laufweg";
+import { eigenerPlanVorschlaege, type EigenerPlanVorschlag } from "../domain/eigenerPlan";
 import type { Leser } from "./bestand";
 
 export type FachZeile = {
@@ -27,8 +28,9 @@ export type FachplanUebersichtZeile = {
   einheiten: { id: string; name: string }[];
 };
 
+/** Die gemeinsamen Pläne; ein eigener Plan einer Einheit (IDA-484) steht nur an ihr. */
 export function fachplanListe(db: Leser): FachplanUebersichtZeile[] {
-  const plaene = db.select().from(fachplaene).all();
+  const plaene = db.select().from(fachplaene).all().filter((p) => p.einheitId === null);
   const alleFaecher = db.select({ fachplanId: faecher.fachplanId }).from(faecher).all();
   const einheiten = db.select({ id: lagerorte.id, name: lagerorte.name, fachplanId: lagerorte.fachplanId })
     .from(lagerorte).where(eq(lagerorte.typ, "fahrzeug")).all();
@@ -61,6 +63,8 @@ export type FachplanDetail = {
   name: string;
   faecher: FachZeile[];
   einheiten: { id: string; name: string }[];
+  /** IDA-484: gesetzt, wenn das der eigene Plan genau dieser Einheit ist. */
+  eigenVon: { id: string; name: string } | null;
 };
 
 export function fachplanDetail(db: Leser, id: string): FachplanDetail | null {
@@ -69,7 +73,10 @@ export function fachplanDetail(db: Leser, id: string): FachplanDetail | null {
   const einheiten = db.select({ id: lagerorte.id, name: lagerorte.name }).from(lagerorte)
     .where(eq(lagerorte.fachplanId, id)).all()
     .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
-  return { id: p.id, name: p.name, faecher: faecherVonPlan(db, id), einheiten };
+  const eigenVon = p.einheitId
+    ? db.select({ id: lagerorte.id, name: lagerorte.name }).from(lagerorte).where(eq(lagerorte.id, p.einheitId)).get() ?? null
+    : null;
+  return { id: p.id, name: p.name, faecher: faecherVonPlan(db, id), einheiten, eigenVon };
 }
 
 /**
@@ -109,18 +116,7 @@ export function lageWarnungen(db: Leser, einheitId: string): LageWarnungen {
       .where(eq(fachplaene.id, einheit.fachplanId)).get() ?? null
     : null;
   const lagen = lagenFuerEinheit(db, einheitId);
-  const g = db.select().from(geraete).where(eq(geraete.lagerortId, einheitId)).all().filter((x) => x.aktiv);
-  const f = db.select().from(o2Flaschen).where(eq(o2Flaschen.lagerortId, einheitId)).all().filter((x) => x.aktiv);
-  const labels = [
-    ...db.select({ l: sollPositionen.fachLabel, entfernt: sollPositionen.entfernt }).from(sollPositionen)
-      .where(eq(sollPositionen.fahrzeugId, einheitId)).all().filter((x) => !x.entfernt).map((x) => x.l),
-    ...db.select({ l: plomben.fachLabel, aktiv: plomben.aktiv }).from(plomben)
-      .where(eq(plomben.lagerortId, einheitId)).all().filter((x) => x.aktiv).map((x) => x.l),
-    ...db.select({ l: bzGeraete.fachLabel, aktiv: bzGeraete.aktiv }).from(bzGeraete)
-      .where(eq(bzGeraete.lagerortId, einheitId)).all().filter((x) => x.aktiv).map((x) => x.l),
-    ...g.map((x) => x.fachLabel),
-    ...f.map((x) => x.fachLabel),
-  ].filter((l): l is string => l !== null);
+  const { labels, g, f } = labelsDerEinheit(db, einheitId);
   const ohneLage = plan
     ? [...new Map(labels.filter((l) => !lagen.has(fachSchluessel(l))).map((l) => [fachSchluessel(l), l])).values()]
       .sort((a, b) => a.localeCompare(b, "de", { numeric: true }))
@@ -133,6 +129,47 @@ export function lageWarnungen(db: Leser, einheitId: string): LageWarnungen {
       ...f.filter((x) => x.fachLabel === null).map((x) => ({ art: "flasche" as const, id: x.id, name: x.name })),
     ],
   };
+}
+
+/** Jedes Fach-Label, das an der Einheit vorkommt: Soll, Plomben, BZ-Geräte, Geräte, Flaschen. */
+function labelsDerEinheit(db: Leser, einheitId: string) {
+  const g = db.select().from(geraete).where(eq(geraete.lagerortId, einheitId)).all().filter((x) => x.aktiv);
+  const f = db.select().from(o2Flaschen).where(eq(o2Flaschen.lagerortId, einheitId)).all().filter((x) => x.aktiv);
+  const labels = [
+    ...db.select({ l: sollPositionen.fachLabel, entfernt: sollPositionen.entfernt }).from(sollPositionen)
+      .where(eq(sollPositionen.fahrzeugId, einheitId)).all().filter((x) => !x.entfernt).map((x) => x.l),
+    ...db.select({ l: plomben.fachLabel, aktiv: plomben.aktiv }).from(plomben)
+      .where(eq(plomben.lagerortId, einheitId)).all().filter((x) => x.aktiv).map((x) => x.l),
+    ...db.select({ l: bzGeraete.fachLabel, aktiv: bzGeraete.aktiv }).from(bzGeraete)
+      .where(eq(bzGeraete.lagerortId, einheitId)).all().filter((x) => x.aktiv).map((x) => x.l),
+    ...g.map((x) => x.fachLabel),
+    ...f.map((x) => x.fachLabel),
+  ].filter((l): l is string => l !== null);
+  return { labels, g, f };
+}
+
+/**
+ * IDA-484 — die Vorschläge für den eigenen Plan einer Einheit (`domain/eigenerPlan.ts`). Kopiert
+ * wird vom gemeinsamen Plan, den sie hat, sonst vom Plan, der zu ihrem Typ passt. `null`, wenn die
+ * Einheit schon einen eigenen Plan hat oder keine ist.
+ */
+export function eigenerPlanVorschlaegeFuerEinheit(
+  db: Leser,
+  einheitId: string,
+  stammTypen: ReadonlyMap<string, string> = new Map(),
+): EigenerPlanVorschlag[] | null {
+  const einheit = db.select({ name: lagerorte.name, stammId: lagerorte.stammId, typ: lagerorte.typ, fachplanId: lagerorte.fachplanId })
+    .from(lagerorte).where(eq(lagerorte.id, einheitId)).get();
+  if (!einheit || einheit.typ !== "fahrzeug") return null;
+  if (db.select({ id: fachplaene.id }).from(fachplaene).where(eq(fachplaene.einheitId, einheitId)).get()) return null;
+  const gemeinsam = fachplanOptionen(db);
+  const vorlage = (einheit.fachplanId ? gemeinsam.find((p) => p.id === einheit.fachplanId) : undefined)
+    ?? fachplanVorschlag(gemeinsam, typFuerEinheit(einheit, stammTypen));
+  return eigenerPlanVorschlaege({
+    vorlage: vorlage ? { name: vorlage.name, faecher: faecherVonPlan(db, vorlage.id) } : null,
+    labels: labelsDerEinheit(db, einheitId).labels,
+    lagen: lagenFuerEinheit(db, einheitId),
+  });
 }
 
 /**
@@ -158,10 +195,15 @@ export function fachAuswahlFuerEinheit(db: Leser, einheitId: string): { wert: st
   ];
 }
 
-/** Für die Wahl an der Einheit: alle Pläne nach Namen. */
-export function fachplanOptionen(db: Leser): { id: string; name: string }[] {
-  return db.select({ id: fachplaene.id, name: fachplaene.name }).from(fachplaene).all()
-    .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
+/**
+ * Für die Wahl an der Einheit: die gemeinsamen Pläne nach Namen. Mit `einheitId` steht ihr eigener
+ * Plan (IDA-484) vorn, die eigenen Pläne anderer Einheiten nie.
+ */
+export function fachplanOptionen(db: Leser, einheitId?: string): { id: string; name: string; eigen: boolean }[] {
+  const alle = db.select({ id: fachplaene.id, name: fachplaene.name, einheitId: fachplaene.einheitId }).from(fachplaene).all();
+  const eigen = einheitId ? alle.filter((p) => p.einheitId === einheitId).map((p) => ({ id: p.id, name: p.name, eigen: true })) : [];
+  return [...eigen, ...alle.filter((p) => p.einheitId === null).map((p) => ({ id: p.id, name: p.name, eigen: false }))
+    .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }))];
 }
 
 /** Die Einheiten auf einem der Pläne — für die Umbenennen-Kaskade. */

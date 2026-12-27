@@ -13,7 +13,18 @@ type Werte = { name: string };
  * IDA-441 — Umbenennen und Löschen eines Fachplans im Seitenkopf. Löschen ohne Rot (Falle 3) und
  * nur, solange keine Einheit den Plan nutzt; die Action prüft das ein zweites Mal.
  */
-export function FachplanAktionen({ id, name, einheiten }: { id: string; name: string; einheiten: number }) {
+export function FachplanAktionen({
+  id,
+  name,
+  einheiten,
+  eigenVon = null,
+}: {
+  id: string;
+  name: string;
+  einheiten: number;
+  /** IDA-484: der eigene Plan dieser Einheit — Löschen nimmt ihn ihr weg und führt dorthin zurück. */
+  eigenVon?: { name: string; href: string } | null;
+}) {
   const router = useRouter();
   const [offen, setOffen] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -42,7 +53,7 @@ export function FachplanAktionen({ id, name, einheiten }: { id: string; name: st
         setFehler(ergebnis.fehler);
         return;
       }
-      router.push("/verwaltung/fachplaene");
+      router.push(eigenVon?.href ?? "/verwaltung/fachplaene");
     });
   }
 
@@ -55,7 +66,9 @@ export function FachplanAktionen({ id, name, einheiten }: { id: string; name: st
         {einheiten === 0 ? (
           <Popconfirm
             title={`Fachplan „${name}“ löschen?`}
-            description="Die Fächer gehen mit. Die Bezeichnungen an Soll und Geräten bleiben stehen."
+            description={eigenVon
+              ? `${eigenVon.name} hat danach keinen Fachplan. Die Bezeichnungen an Soll und Geräten bleiben stehen.`
+              : "Die Fächer gehen mit. Die Bezeichnungen an Soll und Geräten bleiben stehen."}
             okText="Löschen"
             cancelText="Abbrechen"
             onConfirm={loeschen}

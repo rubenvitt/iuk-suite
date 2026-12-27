@@ -57,10 +57,6 @@ export function Lagekarte({ faecher, titel = "Lagekarte" }: { faecher: readonly 
           {liste("tragbar")}
         </section>
       ) : null}
-      <figcaption className={s.legende}>
-        Der Check beginnt vorn links, geht links nach hinten, über das Heck, rechts wieder nach vorn,
-        dann in den Innenraum und zuletzt zu dem, was man heraustragen kann.
-      </figcaption>
     </figure>
   );
 }

@@ -526,6 +526,24 @@ export function CheckFlow({
    */
   const ehGeraete = fahrzeugPruefung?.art === "fahrzeug" ? geraeteAlle.filter((g) => istErsteHilfeKasten(g.name)) : [];
   const geraete = geraeteAlle.filter((g) => !ehGeraete.includes(g));
+  /*
+   * IDA-484 — GERÄTE MIT FACH STEHEN IM ZÄHLSCHRITT IN IHREM FACH (Ruben 27.12.2026), wie die
+   * BZ-Geräte (IDA-433), und ein Fach ist erst gezählt, wenn jedes seiner Geräte eine Antwort hat.
+   * Der Schritt „Geräte“ bleibt nur für Geräte ohne Fach (Altdaten). Antworten, Selbsttest und Scan
+   * sind dieselben wie vorher.
+   */
+  /** Der Sprungschlüssel einer Gerätezeile im Fach — neben Position, Plombe und BZ-Gerät. */
+  const geraetSchluessel = (id: string) => `geraet-zeile:${id}`;
+  const geraetFach = (g: CheckGeraet) => g.fachLabel?.trim() ? g.fachLabel : null;
+  /*
+   * Ein im Schritt „Geräte“ gescanntes Gerät (IDA-447) bleibt dort, wo es gescannt wurde, auch mit
+   * Fach — sonst verschwände es nach dem Scan in einen Schritt, den man schon hinter sich hat. Gibt es
+   * den Schritt nicht, steht der Scan im Zählschritt und das Gerät kommt in sein Fach.
+   */
+  const hatGeraeteSchritt = geraete.some((g) => geraetFach(g) === null);
+  const geraeteImFach = geraete.filter((g) => geraetFach(g) !== null
+    && !(hatGeraeteSchritt && geraeteDazu.some((d) => d.id === g.id) && !geraeteVorgabe.some((v) => v.id === g.id)));
+  const geraeteOhneFach = geraete.filter((g) => !geraeteImFach.includes(g));
   /** IDA-433: je BZ-Gerät `true` = da, `false` = fehlt; fehlt der Eintrag, ist es nicht geprüft. */
   const [bzDa, setBzDa] = useState<Record<string, boolean>>({});
   const [druck, setDruck] = useState<Record<string, number>>({});
@@ -737,6 +755,7 @@ export function CheckFlow({
     const roh = [...new Set([
       ...soll.map((p) => p.fachLabel),
       ...bzImCheck.map(bzFach),
+      ...geraeteImFach.map((g) => geraetFach(g)!),
       ...ablesen.map(plombeFach),
       ...setzen.map(plombeFach),
     ])];
@@ -847,13 +866,15 @@ export function CheckFlow({
     ablesenImFach: ablesen.filter((p) => plombeFach(p) === fach),
     imFach: zaehlFolge.filter((p) => p.fachLabel === fach),
     bzImFach: bzImCheck.filter((b) => bzFach(b) === fach),
+    geraeteImFach: geraeteImFach.filter((g) => geraetFach(g) === fach),
     setzenImFach: setzen.filter((p) => plombeFach(p) === fach),
   });
   const fachRest = (fach: string) => {
     const f = fachInhalt(fach);
     return f.ablesenImFach.filter((p) => !plombeErfasst(p)).length
       + f.imFach.filter((p) => !gezaehlt(p)).length
-      + f.bzImFach.filter((b) => bzDa[b.id] === undefined).length;
+      + f.bzImFach.filter((b) => bzDa[b.id] === undefined).length
+      + f.geraeteImFach.filter((g) => !geraetBeantwortet(geraeteState[g.id], g.selbsttest === true)).length;
   };
   const fachAufgedeckt = (fach: string) => fachStand[fach] !== undefined && fachRest(fach) === 0;
   const fachErledigt = (fach: string) => fachStand[fach] === "fertig" && fachRest(fach) === 0;
@@ -894,9 +915,9 @@ export function CheckFlow({
    * verplombt wird je Fach, gleich nach dem Aufdecken.
    */
   const schrittFolge: Phase[] = [
-    ...(hatArtikel || bzImCheck.length > 0 || ablesen.length > 0 || setzen.length > 0
+    ...(hatArtikel || bzImCheck.length > 0 || geraeteImFach.length > 0 || ablesen.length > 0 || setzen.length > 0
       ? (["zaehlen"] as const) : []),
-    ...(geraete.length > 0 ? (["geraete"] as const) : []),
+    ...(geraeteOhneFach.length > 0 ? (["geraete"] as const) : []),
     ...(flaschen.length > 0 ? (["sauerstoff"] as const) : []),
     // IDA-449: als letzter Schritt (Entscheidung 05.12.2026), im Kurz- wie im Vollcheck.
     ...(fahrzeugPruefung ? (["fahrzeug"] as const) : []),
@@ -935,8 +956,148 @@ export function CheckFlow({
   const geraetE = (id: string): CheckGeraetAntwort => geraeteState[id] ?? {};
   const setGeraet = (id: string, patch: Partial<CheckGeraetAntwort>) =>
     setGeraeteState((v) => ({ ...v, [id]: { ...(v[id] ?? {}), ...patch } }));
-  const geraeteOffen = geraete
+  /** IDA-484: nur die Geräte des Schritts „Geräte“; die mit Fach zählen im Fach (`fachRest`). */
+  const geraeteOffen = geraeteOhneFach
     .filter((g) => !geraetBeantwortet(geraeteState[g.id], g.selbsttest === true)).length;
+
+  /**
+   * Eine Gerätezeile — im Schritt „Geräte“ und (IDA-484) im Zählschritt in ihrem Fach. Im Fach
+   * steht keine Fach-Angabe darunter, und der erste Knopf ist das Sprungziel von „Nächste offene“.
+   */
+  function geraetZeile(g: CheckGeraet, imFach: boolean) {
+    const e = geraetE(g.id);
+    // IDA-434: dreiwertig wie beim Zaehlen — neutral, bis das Geraet beantwortet ist.
+    const kreis = geraetAuffaellig(e)
+      ? s.pruefKreisFehl
+      : geraetBeantwortet(e, g.selbsttest === true) ? s.pruefKreisOk : "";
+    return (
+      <div
+        className={imFach ? `${s.zeile} ${s.zaehlZeile}` : s.zeile}
+        key={imFach ? geraetSchluessel(g.id) : g.id}
+        style={{ alignItems: "flex-start" }}
+        data-rolle="geraet"
+      >
+        <div className={`${s.pruefKreis} ${kreis}`} />
+        <div className={s.zeileHaupt}>
+          <div className={s.zeileName}>
+            {g.name}
+            {gescannt.includes(g.id) && (
+              <>{" "}<HelferChip ton="ok"><Ikone name="haken" groesse={13} />Nummer passt</HelferChip></>
+            )}
+          </div>
+          {!imFach && fachAngabe(g.fachLabel)}
+          {g.grund && <div className={s.grundZeile} data-rolle="geraet-grund">{g.grund}</div>}
+          <div className={s.wahlReihe}>
+            {/* ⚠️ `aria-pressed` UND der Haken sind die Zusage, dass die
+                Auswahl nicht allein auf der Farbe steht: der Chiptext ist
+                im gewaehlten wie im ungewaehlten Fall derselbe.
+                IDA-434: kein Knopf „vorhanden" mehr — allein beantwortete er
+                nichts; ein Zustand sagt es mit. */}
+            {/* IDA-459: ein Fehltipp ist zurücknehmbar — ein zweiter Tipp auf „fehlt" macht das
+                Gerät wieder unbeantwortet, und die Zustände bleiben daneben stehen. */}
+            <button
+              type="button"
+              aria-pressed={e.vorhanden === false}
+              data-rolle="geraet-fehlt"
+              className={s.chipKnopf}
+              ref={imFach ? (el) => {
+                if (el) zaehlFelder.current.set(geraetSchluessel(g.id), el);
+                else zaehlFelder.current.delete(geraetSchluessel(g.id));
+              } : undefined}
+              onClick={() => setGeraet(g.id, {
+                vorhanden: e.vorhanden === false ? undefined : false, zustand: undefined, selbsttest: undefined,
+              })}
+            >
+              <HelferChip ton={e.vorhanden === false ? "rot" : "grau"}>
+                {e.vorhanden === false && <Ikone name="haken" groesse={13} />}fehlt
+              </HelferChip>
+            </button>
+            {/* Ein Zustand sagt zugleich „vorhanden" — ein Tipp statt zwei, auch nach „fehlt". */}
+            {ZUSTAENDE.map((z) => (
+                <button
+                  key={z}
+                  type="button"
+                  aria-pressed={e.zustand === z}
+                  data-rolle="geraet-zustand"
+                  className={s.chipKnopf}
+                  onClick={() => setGeraet(g.id, { vorhanden: true, zustand: z })}
+                >
+                  <HelferChip ton={e.zustand === z ? zustandTon(z) : "grau"}>
+                    {e.zustand === z && <Ikone name="haken" groesse={13} />}
+                    {z}
+                  </HelferChip>
+                </button>
+              ))}
+          </div>
+          {/* IDA-411: nur bei Geräten mit Selbsttest-Frage, und nur, wenn das Gerät da ist. */}
+          {g.selbsttest === true && e.vorhanden !== false && (
+            <div className={s.wahlReihe} data-rolle="geraet-selbsttest">
+              <span className={s.wahlLabel}>Selbsttest</span>
+              {([true, false] as const).map((ok) => (
+                <button
+                  key={String(ok)}
+                  type="button"
+                  aria-pressed={e.selbsttest === ok}
+                  aria-label={`${g.name}: Selbsttest ${ok ? "bestanden" : "nicht bestanden"}`}
+                  data-rolle={ok ? "geraet-selbsttest-ok" : "geraet-selbsttest-nicht-ok"}
+                  className={s.chipKnopf}
+                  onClick={() => setGeraet(g.id, { vorhanden: true, selbsttest: ok })}
+                >
+                  <HelferChip ton={e.selbsttest === ok ? (ok ? "ok" : "rot") : "grau"}>
+                    {e.selbsttest === ok && <Ikone name="haken" groesse={13} />}
+                    {ok ? "bestanden" : "nicht bestanden"}
+                  </HelferChip>
+                </button>
+              ))}
+            </div>
+          )}
+          <input
+            className={s.feld}
+            placeholder="Bemerkung (optional)"
+            aria-label={`Bemerkung ${g.name}`}
+            value={e.bemerkung ?? ""}
+            onChange={(ev) => setGeraet(g.id, { bemerkung: ev.target.value })}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  /**
+   * IDA-447 — Scan und falsche Geräte. Im Schritt „Geräte“; gibt es den nicht, weil jedes Gerät ein
+   * Fach hat (IDA-484), am Ende des Zählschritts.
+   */
+  function geraeteScan() {
+    return (
+      <>
+        <CheckGeraetScan fahrzeugId={fahrzeug.id} onTreffer={geraetGescannt} />
+        {scanMeldung && (
+          <p className={s.fussnote} role="status" data-rolle="geraet-scan-meldung">{scanMeldung}</p>
+        )}
+        {/* IDA-447: ein Gerät einer anderen Einheit — gemeldet wird es erst mit dem Abschluss. */}
+        {fremdeGeraete.map((f) => (
+          // Dieselbe Bauform wie der Hinweis „Dein Scan gilt hier nicht" (DRK-373): gelbe Kante, Tinte im Text.
+          <div className={`${s.karte} ${s.scanHinweis}`} key={f.id} data-rolle="geraet-fremd">
+            <div className={s.scanHinweisKopf}>
+              <span className={s.scanHinweisZeichen}><Ikone name="warnung" /></span>
+              {f.name} gehört zu {f.ort}
+            </div>
+            <p className={s.fussnote} style={{ margin: "0 0 8px" }}>
+              Falsches Gerät. Der Check meldet es der Verwaltung, umgebucht wird es nicht.
+            </p>
+            <button
+              type="button"
+              className={`${s.knopf} ${s.knopfGeist}`}
+              data-rolle="geraet-fremd-entfernen"
+              onClick={() => setFremdeGeraete((v) => v.filter((x) => x.id !== f.id))}
+            >
+              Nicht melden
+            </button>
+          </div>
+        ))}
+      </>
+    );
+  }
 
   /*
    * IDA-447 — EIN SCAN IM GERÄTESCHRITT. Passt die Nummer zu einem Gerät der Liste, bekommt es den
@@ -1727,6 +1888,10 @@ export function CheckFlow({
         ...f.imFach.map((p) => ({ key: p.id, offen: !gezaehlt(p) })),
         // IDA-433: nach dem Material die BZ-Geräte.
         ...f.bzImFach.map((b) => ({ key: bzSchluessel(b.id), offen: bzDa[b.id] === undefined })),
+        // IDA-484: zuletzt die Geräte des Fachs.
+        ...f.geraeteImFach.map((g) => ({
+          key: geraetSchluessel(g.id), offen: !geraetBeantwortet(geraeteState[g.id], g.selbsttest === true),
+        })),
       ];
     };
     /** Der Schlüssel des Knopfs am Fachende („Fach gezählt" bzw. „Fach fertig"). */
@@ -1920,7 +2085,7 @@ export function CheckFlow({
     /** Der Stand eines Fachs — rechts im Fachkopf und in der Fachleiste derselbe Text (IDA-446). */
     const standText = (fach: string) => {
       const f = fachInhalt(fach);
-      const zeilen = f.ablesenImFach.length + f.imFach.length + f.bzImFach.length;
+      const zeilen = f.ablesenImFach.length + f.imFach.length + f.bzImFach.length + f.geraeteImFach.length;
       // IDA-458: ein fertiges Fach, in dem noch etwas fehlt, sagt es — die Holliste nimmt es mit.
       const fehlen = f.imFach.reduce((z, p) => z + nochOffen(p), 0);
       if (fachErledigt(fach)) return fehlen > 0 ? `${fehlen} ${fehlen === 1 ? "fehlt" : "fehlen"} noch` : "fertig";
@@ -2019,7 +2184,7 @@ export function CheckFlow({
         </div>
         <div className={s.zaehlSpalte}>
         <div className={s.fachraster} data-rolle="zaehlliste">
-          {nachFach.map(({ fach, lage, ablesenImFach: plombenImFach, imFach, bzImFach, setzenImFach }) => {
+          {nachFach.map(({ fach, lage, ablesenImFach: plombenImFach, imFach, bzImFach, geraeteImFach: geraeteHier, setzenImFach }) => {
             const auf = aktivesFach === fach;
             const rest = fachRest(fach);
             const aufgedecktHier = fachAufgedeckt(fach);
@@ -2501,6 +2666,8 @@ export function CheckFlow({
                       </div>
                     );
                   })}
+                  {/* IDA-484 — GERÄTE IM FACH, mit denselben Knöpfen wie im Schritt „Geräte“. */}
+                  {geraeteHier.map((g) => geraetZeile(g, true))}
                     {aufgedecktHier && setzenImFach.map(plombeSetzenZeile)}
                     {/*
                       DER KNOPF AM FACHENDE. Solange gezählt wird, steht er erst da, wenn das Fach
@@ -2555,6 +2722,20 @@ export function CheckFlow({
         {knappHinweis}
         </div>
         </div>
+
+        {/* IDA-484: ohne Schritt „Geräte“ stehen Scan und Kurzcheck-Satz hier. */}
+        {!schrittFolge.includes("geraete") && geraeteImFach.length > 0 && (
+          <>
+            {geraeteUebrig > 0 && (
+              <p className={s.fussnote} data-rolle="geraete-uebrig">
+                Heute {geraeteVorgabe.length === 1 ? "ist 1 Gerät" : `sind ${geraeteVorgabe.length} Geräte`} dran.
+                {" "}{geraeteUebrig === 1 ? "Das übrige kommt" : `Die übrigen ${geraeteUebrig} kommen`} bei den
+                nächsten Kurzchecks an die Reihe.
+              </p>
+            )}
+            {geraeteScan()}
+          </>
+        )}
 
         {fehlerBereich}
 
@@ -2632,121 +2813,9 @@ export function CheckFlow({
             </p>
           )}
         </div>
-        <CheckGeraetScan fahrzeugId={fahrzeug.id} onTreffer={geraetGescannt} />
-        {scanMeldung && (
-          <p className={s.fussnote} role="status" data-rolle="geraet-scan-meldung">{scanMeldung}</p>
-        )}
-        {/* IDA-447: ein Gerät einer anderen Einheit — gemeldet wird es erst mit dem Abschluss. */}
-        {fremdeGeraete.map((f) => (
-          // Dieselbe Bauform wie der Hinweis „Dein Scan gilt hier nicht" (DRK-373): gelbe Kante, Tinte im Text.
-          <div className={`${s.karte} ${s.scanHinweis}`} key={f.id} data-rolle="geraet-fremd">
-            <div className={s.scanHinweisKopf}>
-              <span className={s.scanHinweisZeichen}><Ikone name="warnung" /></span>
-              {f.name} gehört zu {f.ort}
-            </div>
-            <p className={s.fussnote} style={{ margin: "0 0 8px" }}>
-              Falsches Gerät. Der Check meldet es der Verwaltung, umgebucht wird es nicht.
-            </p>
-            <button
-              type="button"
-              className={`${s.knopf} ${s.knopfGeist}`}
-              data-rolle="geraet-fremd-entfernen"
-              onClick={() => setFremdeGeraete((v) => v.filter((x) => x.id !== f.id))}
-            >
-              Nicht melden
-            </button>
-          </div>
-        ))}
+        {geraeteScan()}
         <div className={s.karte}>
-          {geraete.map((g) => {
-            const e = geraetE(g.id);
-            // IDA-434: dreiwertig wie beim Zaehlen — neutral, bis das Geraet beantwortet ist.
-            const kreis = geraetAuffaellig(e)
-              ? s.pruefKreisFehl
-              : geraetBeantwortet(e, g.selbsttest === true) ? s.pruefKreisOk : "";
-            return (
-              <div className={s.zeile} key={g.id} style={{ alignItems: "flex-start" }} data-rolle="geraet">
-                <div className={`${s.pruefKreis} ${kreis}`} />
-                <div className={s.zeileHaupt}>
-                  <div className={s.zeileName}>
-                    {g.name}
-                    {gescannt.includes(g.id) && (
-                      <>{" "}<HelferChip ton="ok"><Ikone name="haken" groesse={13} />Nummer passt</HelferChip></>
-                    )}
-                  </div>
-                  {fachAngabe(g.fachLabel)}
-                  {g.grund && <div className={s.grundZeile} data-rolle="geraet-grund">{g.grund}</div>}
-                  <div className={s.wahlReihe}>
-                    {/* ⚠️ `aria-pressed` UND der Haken sind die Zusage, dass die
-                        Auswahl nicht allein auf der Farbe steht: der Chiptext ist
-                        im gewaehlten wie im ungewaehlten Fall derselbe.
-                        IDA-434: kein Knopf „vorhanden" mehr — allein beantwortete er
-                        nichts; ein Zustand sagt es mit. */}
-                    {/* IDA-459: ein Fehltipp ist zurücknehmbar — ein zweiter Tipp auf „fehlt" macht das
-                        Gerät wieder unbeantwortet, und die Zustände bleiben daneben stehen. */}
-                    <button
-                      type="button"
-                      aria-pressed={e.vorhanden === false}
-                      data-rolle="geraet-fehlt"
-                      className={s.chipKnopf}
-                      onClick={() => setGeraet(g.id, {
-                        vorhanden: e.vorhanden === false ? undefined : false, zustand: undefined, selbsttest: undefined,
-                      })}
-                    >
-                      <HelferChip ton={e.vorhanden === false ? "rot" : "grau"}>
-                        {e.vorhanden === false && <Ikone name="haken" groesse={13} />}fehlt
-                      </HelferChip>
-                    </button>
-                    {/* Ein Zustand sagt zugleich „vorhanden" — ein Tipp statt zwei, auch nach „fehlt". */}
-                    {ZUSTAENDE.map((z) => (
-                        <button
-                          key={z}
-                          type="button"
-                          aria-pressed={e.zustand === z}
-                          data-rolle="geraet-zustand"
-                          className={s.chipKnopf}
-                          onClick={() => setGeraet(g.id, { vorhanden: true, zustand: z })}
-                        >
-                          <HelferChip ton={e.zustand === z ? zustandTon(z) : "grau"}>
-                            {e.zustand === z && <Ikone name="haken" groesse={13} />}
-                            {z}
-                          </HelferChip>
-                        </button>
-                      ))}
-                  </div>
-                  {/* IDA-411: nur bei Geräten mit Selbsttest-Frage, und nur, wenn das Gerät da ist. */}
-                  {g.selbsttest === true && e.vorhanden !== false && (
-                    <div className={s.wahlReihe} data-rolle="geraet-selbsttest">
-                      <span className={s.wahlLabel}>Selbsttest</span>
-                      {([true, false] as const).map((ok) => (
-                        <button
-                          key={String(ok)}
-                          type="button"
-                          aria-pressed={e.selbsttest === ok}
-                          aria-label={`${g.name}: Selbsttest ${ok ? "bestanden" : "nicht bestanden"}`}
-                          data-rolle={ok ? "geraet-selbsttest-ok" : "geraet-selbsttest-nicht-ok"}
-                          className={s.chipKnopf}
-                          onClick={() => setGeraet(g.id, { vorhanden: true, selbsttest: ok })}
-                        >
-                          <HelferChip ton={e.selbsttest === ok ? (ok ? "ok" : "rot") : "grau"}>
-                            {e.selbsttest === ok && <Ikone name="haken" groesse={13} />}
-                            {ok ? "bestanden" : "nicht bestanden"}
-                          </HelferChip>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <input
-                    className={s.feld}
-                    placeholder="Bemerkung (optional)"
-                    aria-label={`Bemerkung ${g.name}`}
-                    value={e.bemerkung ?? ""}
-                    onChange={(ev) => setGeraet(g.id, { bemerkung: ev.target.value })}
-                  />
-                </div>
-              </div>
-            );
-          })}
+          {geraeteOhneFach.map((g) => geraetZeile(g, false))}
         </div>
 
         {fehlerBereich}
@@ -2756,8 +2825,8 @@ export function CheckFlow({
           <div className={s.abschlussInfo}>
             <b>
               {geraeteOffen > 0
-                ? `Noch ${geraeteOffen} von ${geraete.length} offen`
-                : `${mehrzahl(geraete.length, "Gerät", "Geräte")} geprüft`}
+                ? `Noch ${geraeteOffen} von ${geraeteOhneFach.length} offen`
+                : `${mehrzahl(geraeteOhneFach.length, "Gerät", "Geräte")} geprüft`}
             </b>
             <div>
               {istLetzter ? "Quittieren schließt den Check ab" : `Danach: ${PHASE_LABEL[naechste]}`}

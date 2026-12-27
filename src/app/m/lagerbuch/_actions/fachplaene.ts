@@ -25,6 +25,9 @@ import {
 } from "../_db/schema";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { fachSchluessel, SEITEN } from "../_lib/domain/laufweg";
+import { eigenerPlanName, VORSCHLAG_ARTEN } from "../_lib/domain/eigenerPlan";
+import { eigenerPlanVorschlaegeFuerEinheit } from "../_lib/lesepfade/fachplaene";
+import { stammTypen } from "../_lib/stammTypen";
 import { naechsteSortierung, REIHENFOLGE_VERALTET, vollstaendigeReihenfolge } from "../_lib/reihenfolge";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
@@ -93,22 +96,28 @@ export async function fachplanUmbenennen(eingabe: unknown, db: DB = getDb()): Pr
 
 const IdSchema = z.object({ id: z.string().min(1) });
 
-/** Löscht einen Plan samt Fächern — nur, solange keine Einheit ihn nutzt. */
+/**
+ * Löscht einen Plan samt Fächern — nur, solange keine Einheit ihn nutzt. Ein eigener Plan (IDA-484)
+ * nimmt seine Einheit mit zurück auf „kein Fachplan“; eine andere Einheit kann ihn nicht nutzen.
+ */
 export async function fachplanLoeschen(eingabe: unknown, db: DB = getDb()): Promise<ActionErgebnis> {
   const viewer = await requireLagerbuchAdmin();
   return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis> => {
     const geparst = IdSchema.safeParse(eingabe);
     if (!geparst.success) return validierungsFehler(geparst.error);
     const { id } = geparst.data;
-    const genutzt = db.select({ id: lagerorte.id }).from(lagerorte).where(eq(lagerorte.fachplanId, id)).all();
+    const eigenVon = db.select({ einheitId: fachplaene.einheitId }).from(fachplaene).where(eq(fachplaene.id, id)).get()?.einheitId ?? null;
+    const genutzt = db.select({ id: lagerorte.id }).from(lagerorte).where(eq(lagerorte.fachplanId, id)).all()
+      .filter((e) => e.id !== eigenVon);
     if (genutzt.length > 0) {
       return festerFehler(`Noch ${genutzt.length} ${genutzt.length === 1 ? "Einheit nutzt" : "Einheiten nutzen"} diesen Fachplan.`);
     }
     db.transaction((tx) => {
+      if (eigenVon) tx.update(lagerorte).set({ fachplanId: null }).where(eq(lagerorte.fachplanId, id)).run();
       tx.delete(faecher).where(eq(faecher.fachplanId, id)).run();
       tx.delete(fachplaene).where(eq(fachplaene.id, id)).run();
     });
-    revalidate();
+    revalidate(undefined, eigenVon ? [eigenVon] : []);
     return { ok: true };
   });
 }
@@ -252,11 +261,59 @@ export async function fachplanZuweisen(eingabe: unknown, db: DB = getDb()): Prom
     const einheit = db.select({ typ: lagerorte.typ }).from(lagerorte).where(eq(lagerorte.id, einheitId)).get();
     if (!einheit || einheit.typ !== "fahrzeug") return festerFehler("Einheit nicht gefunden.");
     if (fachplanId) {
-      const plan = db.select({ id: fachplaene.id }).from(fachplaene).where(eq(fachplaene.id, fachplanId)).get();
+      const plan = db.select({ id: fachplaene.id, einheitId: fachplaene.einheitId }).from(fachplaene)
+        .where(eq(fachplaene.id, fachplanId)).get();
       if (!plan) return festerFehler("Fachplan nicht gefunden.");
+      if (plan.einheitId !== null && plan.einheitId !== einheitId) {
+        return festerFehler("Dieser Fachplan gehört zu einer anderen Einheit.");
+      }
     }
     db.update(lagerorte).set({ fachplanId }).where(eq(lagerorte.id, einheitId)).run();
     revalidate(fachplanId ?? undefined, [einheitId]);
     return { ok: true };
+  });
+}
+
+const EigenerPlanSchema = z.object({
+  einheitId: z.string().min(1),
+  art: z.enum(VORSCHLAG_ARTEN),
+});
+
+/**
+ * IDA-484 — DER EIGENE PLAN EINER EINHEIT, angelegt aus einem Vorschlag (Kopie des gemeinsamen
+ * Plans, aus den Fächern der Einheit, oder leer) und gleich zugewiesen. Danach ist er ein
+ * gewöhnlicher Plan: Fächer, Lage und Reihenfolge im Check ändert der Editor.
+ *
+ * ⚠️ Der Vorschlag wird HIER neu gerechnet; der Client nennt nur die Art (`domain/eigenerPlan.ts`).
+ */
+export async function eigenenFachplanAnlegen(eingabe: unknown, db: DB = getDb()): Promise<ActionErgebnis<{ id: string }>> {
+  const viewer = await requireLagerbuchAdmin();
+  return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis<{ id: string }>> => {
+    const geparst = EigenerPlanSchema.safeParse(eingabe);
+    if (!geparst.success) return validierungsFehler(geparst.error);
+    const { einheitId, art } = geparst.data;
+    const einheit = db.select({ name: lagerorte.name, typ: lagerorte.typ }).from(lagerorte)
+      .where(eq(lagerorte.id, einheitId)).get();
+    if (!einheit || einheit.typ !== "fahrzeug") return festerFehler("Einheit nicht gefunden.");
+    const vorschlaege = eigenerPlanVorschlaegeFuerEinheit(db, einheitId, stammTypen());
+    if (!vorschlaege) return festerFehler("Diese Einheit hat schon einen eigenen Fachplan.");
+    const vorschlag = vorschlaege.find((v) => v.art === art);
+    if (!vorschlag) return festerFehler("Diesen Vorschlag gibt es für diese Einheit nicht.");
+    const vergeben = new Set(db.select({ name: fachplaene.name }).from(fachplaene).all().map((p) => fachSchluessel(p.name)));
+    const id = newId();
+    try {
+      db.transaction((tx) => {
+        tx.insert(fachplaene).values({ id, name: eigenerPlanName(einheit.name, vergeben), createdAt: new Date(), einheitId }).run();
+        for (const f of vorschlag.faecher) {
+          tx.insert(faecher).values({ id: newId(), fachplanId: id, ...f }).run();
+        }
+        tx.update(lagerorte).set({ fachplanId: id }).where(eq(lagerorte.id, einheitId)).run();
+      });
+    } catch (e) {
+      if (istEindeutigkeit(e)) return festerFehler("Diese Einheit hat schon einen eigenen Fachplan.");
+      return festerFehler("Fachplan konnte nicht angelegt werden.");
+    }
+    revalidate(id, [einheitId]);
+    return { ok: true, wert: { id } };
   });
 }
