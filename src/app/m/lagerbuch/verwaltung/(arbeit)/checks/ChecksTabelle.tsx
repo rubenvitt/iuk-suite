@@ -198,7 +198,7 @@ export function ChecksTabelle({ zeilen, leertext }: ChecksTabelleProps) {
   return (
     <Kartentabelle<CheckAnzeigeZeile>
       rowKey="id"
-      aria-label="Checks"
+      aria-label="Durchgeführte Checks"
       dataSource={zeilen}
       leer={{ nichts: leertext, gefiltert: "Kein Check passt zum Filter." }}
       columns={spaltenliste}
