@@ -854,6 +854,10 @@
     "kind": "context",
     "via": "verwaltungscheckAbschluss"
   },
+  "src/app/m/lagerbuch/_actions/zaehlzettel.ts#zaehlzettelSpeichern": {
+    "kind": "context",
+    "via": "zaehlzettelSpeichern"
+  },
   "src/app/m/lagerbuch/_actions/csv.ts#importArtikelCsv": {
     "kind": "context",
     "via": "importArtikelCsv"

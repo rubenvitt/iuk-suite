@@ -124,7 +124,10 @@ export type NavIkonName =
   // IDA-450: das Bund-Lager — ein zweites Lager neben dem Handlager, aus dem die Bund-KTWs versorgt
   // werden. KEIN geliehener Name — `lagerorte` (lockers) meint die Schränke, `entnahmebox` (inbox) die
   // Kiste, und alle drei stehen im selben Abschnitt „Bestand". Die Halle trägt das ganze Lager.
-  | "bundlager";
+  | "bundlager"
+  // IDA-485: „Zählung erfassen" — der Zählzettel vom Papier. KEIN geliehener Name: `inventur`
+  // (clipboard) zählt das Lager, `pruefen` (edit-note) ist der Check am Fahrzeug. Das Blatt trägt es.
+  | "zaehlung";
 
 /**
  * Ein Eintrag der EINEN Einstiegsliste — Suite-Modul oder externer Dienst.

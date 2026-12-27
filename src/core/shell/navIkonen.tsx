@@ -30,6 +30,7 @@ export const NAV_IKONEN: Record<NavIkonName, Icons8Name> = {
   tokens: "key",
   etiketten: "qr-code",
   import: "upload",
+  zaehlung: "document",
   // Drei Zeichen fuer die Verwaltung des Moduls `radio` (Spec:4218-4221). Sie stehen in
   // dieser Map UND in der Union `NavIkonName` — `Record<NavIkonName, Icons8Name>` erzwingt
   // beide Haelften typseitig, ein Union-Mitglied ohne Eintrag hier ist ein typecheck-Fehler.
