@@ -310,4 +310,4 @@ export default async function ChecksSeite({
   return checksInhalt(getDb(), await searchParams);
 }
 
-export const metadata = { title: "Checks" };
+export const metadata = { title: "Durchgeführte Checks" };

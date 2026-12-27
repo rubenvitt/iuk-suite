@@ -222,7 +222,7 @@ export function checkDetailInhalt(
     <>
       <SeitenKopf
         titel={kopfEinheitTitel}
-        zurueck={{ titel: "Checks", href: "/verwaltung/checks" }}
+        zurueck={{ titel: "Durchgeführte Checks", href: "/verwaltung/checks" }}
         beschreibung={(
           <>
             {/*
