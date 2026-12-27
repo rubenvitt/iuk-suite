@@ -20,7 +20,6 @@ const werte = {
   unterzeile: marke.unterzeile,
   domain: marke.domain,
   repo: marke.repo,
-  lizenz: marke.lizenz,
   jahr: String(new Date().getFullYear()),
 };
 for (const [k, v] of Object.entries(marke.farben)) werte[`farbe.${k}`] = v;

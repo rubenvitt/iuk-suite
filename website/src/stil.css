@@ -213,7 +213,7 @@ figure { margin: 0; }
 .raster h3 { font-size: 18px; letter-spacing: -0.015em; margin-bottom: 8px; }
 .raster p { color: var(--stahl); font-size: 15px; line-height: 1.55; }
 
-/* Open Source */
+/* Quellcode und Lizenz */
 .offen { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 72px); padding-top: 40px; border-top: 1px solid var(--linie); }
 .offen-text { display: grid; gap: 18px; font-size: 18px; }
 .offen-text p { color: var(--stahl); }
