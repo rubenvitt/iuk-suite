@@ -1,0 +1,21 @@
+{
+  "name": "Bereitstand",
+  "unterzeile": "Werkzeuge der Bereitschaft",
+  "domain": "bereitstand.de",
+  "repo": "https://github.com/rubenvitt/iuk-suite",
+  "lizenz": "CC BY-NC-SA 4.0",
+  "farben": {
+    "tinte": "#18181b",
+    "stahl": "#62626b",
+    "linie": "#e7e7e4",
+    "papier": "#fafaf9",
+    "karte": "#ffffff",
+    "signal": "#c8000f",
+    "nacht": "#09090b",
+    "nachtKarte": "#111113",
+    "nachtLinie": "#26262a",
+    "tinteAufDunkel": "#fafafa",
+    "stahlAufDunkel": "#a1a1aa",
+    "signalAufDunkel": "#e45a66"
+  }
+}
