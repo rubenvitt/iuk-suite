@@ -67,7 +67,7 @@ export function OeffentlicherRahmen({
         <header className="fp-kopf">
           <p className="fp-kicker">
             {kicker}
-            <span className="fp-wortzeichen">Einsatzbereit</span>
+            <span className="fp-wortzeichen">Bereitstand</span>
           </p>
         </header>
         {children}

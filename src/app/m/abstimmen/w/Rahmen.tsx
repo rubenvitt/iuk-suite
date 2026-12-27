@@ -16,7 +16,7 @@ export function Rahmen({ kicker, titel, children }: { kicker: string; titel: str
         <header className="ab-kopf">
           <p className="ab-kicker">
             {kicker}
-            <span className="ab-wortzeichen">Einsatzbereit</span>
+            <span className="ab-wortzeichen">Bereitstand</span>
           </p>
           <h1 className="ab-titel">{titel}</h1>
         </header>

@@ -94,7 +94,7 @@ export function Huelle({
         <header className={`${s.kopf} ${s.aufbau}`}>
           <p className={s.kicker}>
             {kicker}
-            <span className={s.wortzeichen}>Einsatzbereit</span>
+            <span className={s.wortzeichen}>Bereitstand</span>
           </p>
           {vorTitel}
           <h1 className={gross ? `${s.titel} ${s.gross}` : s.titel}>{titel}</h1>

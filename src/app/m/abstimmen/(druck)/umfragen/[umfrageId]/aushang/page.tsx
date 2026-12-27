@@ -59,7 +59,7 @@ export default async function Aushang({ params }: { params: Promise<{ umfrageId:
           <footer className={s.fuss}>
             <span>Keine Anmeldung nötig.</span>
             {/* Die zweite Stelle mit Rot: das Wortzeichen. */}
-            <span className={s.wortzeichen}>Einsatzbereit</span>
+            <span className={s.wortzeichen}>Bereitstand</span>
           </footer>
         </article>
       </div>

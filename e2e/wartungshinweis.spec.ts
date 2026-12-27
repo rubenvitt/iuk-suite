@@ -9,7 +9,7 @@ import { E2E_PORT, devLogin, klickeWennRuhig } from "./fixtures";
  */
 
 const PORTAL = `http://portal.localtest.me:${E2E_PORT}`;
-const TEXT = "Wartung heute ab 18 Uhr: Einsatzbereit ist dann für einige Stunden nicht erreichbar.";
+const TEXT = "Wartung heute ab 18 Uhr: Bereitstand ist dann für einige Stunden nicht erreichbar.";
 
 async function speichere(page: Page, an: boolean, text?: string): Promise<void> {
   const formular = page.getByTestId("wartungshinweis-form");

@@ -11,7 +11,7 @@
  */
 
 export const STANDARD_WARTUNGSTEXT =
-  "Demnächst Wartungsarbeiten: Einsatzbereit ist dann für einige Stunden nicht erreichbar.";
+  "Demnächst Wartungsarbeiten: Bereitstand ist dann für einige Stunden nicht erreichbar.";
 
 /** Längere Texte passen auf dem Telefon nicht mehr in die Leiste. */
 export const WARTUNGSTEXT_MAX = 200;

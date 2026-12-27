@@ -107,7 +107,7 @@ export function Beamer({ wahl, anfang, codeAdresse }: { wahl: BeamerWahl; anfang
         <header className={s.kopf}>
           <p className={s.kicker}>
             <span>{ergebnis ? "Ergebnis der Wahl" : "Geheime Wahl"}</span>
-            <span className={s.wortzeichen}>Einsatzbereit</span>
+            <span className={s.wortzeichen}>Bereitstand</span>
           </p>
           <h1 className={s.titel}>{wahl.titel}</h1>
         </header>

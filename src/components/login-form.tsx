@@ -121,7 +121,7 @@ export function LoginForm({
         <div className={styles.inhalt}>
           <div className={styles.marke}>
             <IdaLogo className={styles.markeZeichen} />
-            <span>Einsatzbereit</span>
+            <span>Bereitstand</span>
             {/* Haarlinien-Figur der Anmeldung (IDA-347, Etappe 3): eine Antenne, die dem Zeiger folgt. */}
             <RuheFigur figur="anmeldung" className={styles.figur} />
           </div>
