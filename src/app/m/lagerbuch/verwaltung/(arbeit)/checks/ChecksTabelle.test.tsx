@@ -109,7 +109,7 @@ describe("ChecksTabelle", () => {
       // sind dieselbe Frage an dieselbe Zeile.
       .toEqual(["Einheit", "Abgeschlossen", "Wer", "Ergebnis", "Positionen"]);
     const tabelle = query("table");
-    expect(tabelle.getAttribute("aria-label")).toBe("Checks");
+    expect(tabelle.getAttribute("aria-label")).toBe("Durchgeführte Checks");
     const zeile = query("tr[data-row-key='check-42']");
     expect(zeile.textContent).toContain("RTW 1");
     // DRK-309, IDA-393: Der Link nennt den Namen, Art und Kennung stehen

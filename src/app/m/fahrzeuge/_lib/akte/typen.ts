@@ -29,6 +29,17 @@ export type PruefArt = (typeof PRUEF_ARTEN)[number];
 export const REIFEN_ARTEN = ["Winter", "Sommer", "Ganzjahres"] as const;
 export type ReifenArt = (typeof REIFEN_ARTEN)[number];
 
+/** Antriebsart; der Wert steht in der Datenbank, der Text auf dem Bildschirm. */
+export const MOTORARTEN = [
+  { wert: "diesel", text: "Diesel" },
+  { wert: "benzin", text: "Benzin" },
+  { wert: "diesel-hybrid", text: "Diesel-Hybrid" },
+  { wert: "benzin-hybrid", text: "Benzin-Hybrid" },
+  { wert: "elektro", text: "Elektro" },
+  { wert: "sonstiges", text: "Sonstiges" },
+] as const;
+export type Motorart = (typeof MOTORARTEN)[number]["wert"];
+
 export const FUEHRERSCHEINE = ["B", "BE", "C1", "C1E", "C", "CE"] as const;
 export type Fuehrerschein = (typeof FUEHRERSCHEINE)[number];
 
@@ -51,6 +62,12 @@ export interface TechnikDTO {
   staerke: [number, number, number] | null;
   sitze: number | null;
   tragen: number | null;
+  motorArt: Motorart | null;
+  tueren: number | null;
+  /** Motorleistung in Kilowatt. */
+  leistungKw: number | null;
+  /** Je Achse von vorn die Zahl der Reifen (2, bei Zwillingsbereifung 4); die Länge ist die Zahl der Achsen. */
+  reifenJeAchse: number[] | null;
   fuehrerschein: Fuehrerschein | null;
   besonderheiten: string[];
 }

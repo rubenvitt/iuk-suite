@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { aktiverEintrag } from "@/core/shell/SuiteNav";
 import { LAGERBUCH_NAV } from "./nav";
 
-describe("LAGERBUCH_NAV: die sechsundzwanzig Ziele", () => {
-  it("führt genau die 26 Einträge in Abschnitten, in dieser Reihenfolge", () => {
+describe("LAGERBUCH_NAV: die siebenundzwanzig Ziele", () => {
+  it("führt genau die 27 Einträge in Abschnitten, in dieser Reihenfolge", () => {
     // Die Stichworte stehen im eigenen Fall unten — hier geht es um das, was SICHTBAR ist.
     expect(LAGERBUCH_NAV.map((e) => {
       const sichtbar = { ...e };
@@ -37,13 +37,15 @@ describe("LAGERBUCH_NAV: die sechsundzwanzig Ziele", () => {
       { key: "entnahmebox", title: "Entnahmebox", href: "/verwaltung/entnahmebox", ikon: "entnahmebox", abschnitt: "Bestand" },
       { key: "fahrzeuge", title: "Fahrzeuge & Taschen", href: "/verwaltung/fahrzeuge", ikon: "fahrzeuge", abschnitt: "Einheiten & Geräte" },
       { key: "vorlagen", title: "Vorlagen", href: "/verwaltung/vorlagen", ikon: "vorlagen", abschnitt: "Einheiten & Geräte" },
+      // IDA-485: der Zählzettel vom Papier, direkt unter den Vorlagen — beide pflegen das Soll.
+      { key: "zaehlung", title: "Zählung erfassen", href: "/verwaltung/zaehlung", ikon: "zaehlung", abschnitt: "Einheiten & Geräte" },
       // IDA-441: wo welches Fach liegt, direkt unter dem, was hineingehört.
       { key: "fachplaene", title: "Fachpläne", href: "/verwaltung/fachplaene", ikon: "fachplaene", abschnitt: "Einheiten & Geräte" },
       { key: "geraete", title: "Geräte", href: "/verwaltung/geraete", ikon: "geraete", abschnitt: "Einheiten & Geräte" },
       { key: "sauerstoff", title: "Sauerstoff", href: "/verwaltung/sauerstoff", ikon: "sauerstoff", abschnitt: "Einheiten & Geräte" },
       // IDA-298: die gemeldeten Mängel, vor den Checks — sie sind das, was jemand jetzt tun muss.
       { key: "maengel", title: "Mängel", href: "/verwaltung/maengel", ikon: "maengel", abschnitt: "Prüfungen" },
-      { key: "checks", title: "Checks", href: "/verwaltung/checks", ikon: "checks", abschnitt: "Prüfungen" },
+      { key: "checks", title: "Durchgeführte Checks", href: "/verwaltung/checks", ikon: "checks", abschnitt: "Prüfungen" },
       { key: "bz", title: "BZ-Kontrolle", href: "/verwaltung/bz", ikon: "bz", abschnitt: "Prüfungen" },
       { key: "journal", title: "Journal", href: "/verwaltung/journal", ikon: "journal", abschnitt: "Protokoll" },
       // IDA-261: die Verdichtung des Journals, deshalb direkt darunter.
@@ -93,8 +95,8 @@ describe("LAGERBUCH_NAV: die sechsundzwanzig Ziele", () => {
   });
 
   it("hat eindeutige Schluessel und eindeutige Ziele", () => {
-    expect(new Set(LAGERBUCH_NAV.map((e) => e.key)).size).toBe(26);
-    expect(new Set(LAGERBUCH_NAV.map((e) => e.href)).size).toBe(26);
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.key)).size).toBe(27);
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.href)).size).toBe(27);
   });
 
   it("fuehrt weder kein-zugriff noch identitaeten", () => {

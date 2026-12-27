@@ -5,7 +5,7 @@ import { Button, Drawer, Form, Input, InputNumber, Select } from "antd";
 import { flyinBreite } from "@/core/theme/flyin";
 import { technikSpeichernAction } from "../../_actions/akte";
 import { cmAlsMeter, kgText, meterAlsCm } from "../../_lib/akte/anzeige";
-import { BESONDERHEITEN, FUEHRERSCHEINE, type AkteDTO, type Fuehrerschein, type TechnikEingabe } from "../../_lib/akte/typen";
+import { BESONDERHEITEN, FUEHRERSCHEINE, MOTORARTEN, type Motorart, type AkteDTO, type Fuehrerschein, type TechnikEingabe } from "../../_lib/akte/typen";
 import { feldHilfe, useAktion } from "./useAktion";
 import s from "./akte.module.css";
 
@@ -19,7 +19,7 @@ const MASSE = [
 ] as const;
 type Massfeld = (typeof MASSE)[number]["feld"];
 
-type Zahlfeld = "baujahr" | "zggKg" | "leerKg" | "sitze" | "tragen";
+type Zahlfeld = "baujahr" | "zggKg" | "leerKg" | "sitze" | "tragen" | "tueren" | "leistungKw";
 
 /**
  * „Technische Daten bearbeiten“ (IDA-299). Maße tippst du in Metern mit Komma („5,30“), gespeichert
@@ -55,6 +55,8 @@ export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: 
       laengeCm: cm.laengeCm ?? null, breiteCm: cm.breiteCm ?? null, hoeheCm: cm.hoeheCm ?? null,
       // Ganz leer heißt „nicht erfasst“; ist eine Zahl da, zählen die leeren als 0.
       staerke: anhaenger || staerke.every((n) => n === null) ? null : [staerke[0] ?? 0, staerke[1] ?? 0, staerke[2] ?? 0],
+      // Ein Anhänger hat keinen Motor.
+      motorArt: anhaenger ? null : w.motorArt, leistungKw: anhaenger ? null : w.leistungKw,
     };
     fuehreAus(() => technikSpeichernAction(akte.fahrzeug.id, eingabe), "Technische Daten gespeichert.", schliessen);
   }
@@ -134,6 +136,27 @@ export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: 
         <div className={s.raster}>
           {zahl("sitze", "Sitzplätze", { max: 20 })}
           {zahl("tragen", "Tragen", { max: 8 })}
+          {!anhaenger && (
+            <>
+              <Form.Item label="Art des Motors" htmlFor="fz-technik-motorArt" {...hilfe("motorArt")}>
+                <Select<Motorart>
+                  id="fz-technik-motorArt"
+                  allowClear
+                  value={w.motorArt ?? undefined}
+                  onChange={(v) => setW({ ...w, motorArt: v ?? null })}
+                  options={MOTORARTEN.map((m) => ({ value: m.wert, label: m.text }))}
+                />
+              </Form.Item>
+              {zahl("leistungKw", "Motorleistung (kW)", { max: 2000 })}
+            </>
+          )}
+          {zahl("tueren", "Türen", { max: 9 })}
+          <Form.Item label="Achsen" htmlFor="fz-technik-achsen" {...hilfe("reifenJeAchse")}>
+            <InputNumber
+              id="fz-technik-achsen" min={1} max={6} precision={0} style={{ width: "100%" }} value={w.reifenJeAchse?.length ?? undefined}
+              onChange={(v) => setW({ ...w, reifenJeAchse: v ? Array.from({ length: v }, (_, i) => w.reifenJeAchse?.[i] ?? 2) : null })}
+            />
+          </Form.Item>
           <Form.Item label="Führerschein" htmlFor="fz-technik-fuehrerschein" {...hilfe("fuehrerschein")}>
             <Select<Fuehrerschein>
               id="fz-technik-fuehrerschein"
@@ -144,6 +167,22 @@ export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: 
             />
           </Form.Item>
         </div>
+
+        {w.reifenJeAchse && (
+          <>
+            <p className={`${s.kicker} ${s.gruppe}`}>Reifen je Achse, von vorn</p>
+            <div className={s.raster}>
+              {w.reifenJeAchse.map((n, i) => (
+                <Form.Item key={i} label={`Achse ${i + 1}`} htmlFor={`fz-technik-reifen-${i}`}>
+                  <InputNumber
+                    id={`fz-technik-reifen-${i}`} min={1} max={8} step={2} precision={0} style={{ width: "100%" }} value={n}
+                    onChange={(v) => setW({ ...w, reifenJeAchse: (w.reifenJeAchse ?? []).map((alt, j) => (j === i ? (v ?? 2) : alt)) })}
+                  />
+                </Form.Item>
+              ))}
+            </div>
+          </>
+        )}
 
         <Form.Item label="Besonderheiten" htmlFor="fz-technik-besonderheiten" {...hilfe("besonderheiten")}>
           <Select

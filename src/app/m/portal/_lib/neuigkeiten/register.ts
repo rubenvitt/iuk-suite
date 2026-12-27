@@ -54,6 +54,7 @@ import fahrzeugeAlsStammdaten from "@/app/m/portal/_lib/neuigkeiten/notizen/fahr
 import fahrzeugeFahrzeugakte from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-11-12-fahrzeugakte";
 import fahrzeugeHallentafelOhneAnmeldung from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-10-hallentafel-ohne-anmeldung";
 import fahrzeugeHallentafelBlaettert from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-22-hallentafel-blaettert";
+import fahrzeugeMotordatenUndLoeschen from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-28-motordaten-und-loeschen";
 import schichtenImVorausPlanen from "@/app/m/portal/_lib/neuigkeiten/notizen/schichtplan/2026-11-01-schichten-im-voraus-planen";
 import schichtplanAustausch from "@/app/m/portal/_lib/neuigkeiten/notizen/schichtplan/2026-11-08-austausch-mit-lifeline-hub";
 import planungZuVeranstaltungUndEinsatz from "@/app/m/portal/_lib/neuigkeiten/notizen/schichtplan/2026-11-25-planung-zu-veranstaltung-und-einsatz";
@@ -204,6 +205,7 @@ import lagerbuchWartungsgeraeteAmFahrzeug from "@/app/m/portal/_lib/neuigkeiten/
 import lagerbuchEigenerFachplan from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-eigener-fachplan";
 import lagerbuchGeraeteImFach from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-geraete-im-fach";
 import lagerbuchLagekarteZeichnen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-lagekarte-zeichnen";
+import lagerbuchZaehlzettelErfassen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-zaehlzettel-erfassen";
 import lagerbuchGeraeteFristen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-geraete-fristen";
 import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
 import lagerbuchSauerstoffVerfall from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-sauerstoff-verfall";
@@ -277,6 +279,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   fahrzeugeFahrzeugakte,
   fahrzeugeHallentafelOhneAnmeldung,
   fahrzeugeHallentafelBlaettert,
+  fahrzeugeMotordatenUndLoeschen,
   schichtenImVorausPlanen,
   planungZuVeranstaltungUndEinsatz,
   veranstaltungenPflegen,
@@ -441,6 +444,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchEigenerFachplan,
   lagerbuchGeraeteImFach,
   lagerbuchLagekarteZeichnen,
+  lagerbuchZaehlzettelErfassen,
   kontrolleStornieren,
   ruecklaufVomFahrzeug,
   checksLaufend,

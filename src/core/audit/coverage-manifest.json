@@ -205,6 +205,7 @@
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#aktivSetzenAction": { "kind": "context", "via": "aktivSetzenAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#erstimportAction": { "kind": "context", "via": "erstimportAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#fahrzeugSpeichernAction": { "kind": "context", "via": "fahrzeugSpeichernAction" },
+  "src/app/m/fahrzeuge/_actions/verwaltung.ts#fahrzeugLoeschenAction": { "kind": "context", "via": "fahrzeugLoeschenAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#hallenlinkAnlegenAction": { "kind": "context", "via": "hallenlinkAnlegenAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#hallenlinkWiderrufenAction": { "kind": "context", "via": "hallenlinkWiderrufenAction" },
   "src/app/m/schichtplan/_actions/planung.ts#austragenAction": { "kind": "context", "via": "aendere" },
@@ -852,6 +853,10 @@
   "src/app/m/lagerbuch/_actions/verwaltungscheck.ts#verwaltungscheckAbschluss": {
     "kind": "context",
     "via": "verwaltungscheckAbschluss"
+  },
+  "src/app/m/lagerbuch/_actions/zaehlzettel.ts#zaehlzettelSpeichern": {
+    "kind": "context",
+    "via": "zaehlzettelSpeichern"
   },
   "src/app/m/lagerbuch/_actions/csv.ts#importArtikelCsv": {
     "kind": "context",

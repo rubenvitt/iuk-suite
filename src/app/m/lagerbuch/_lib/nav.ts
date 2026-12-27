@@ -140,6 +140,9 @@ export const LAGERBUCH_NAV: SuiteNavItem[] = [
    * es bereits an „Verknüpfte Einheiten" und „Einheit wählen". */
   { key: "fahrzeuge", title: "Fahrzeuge & Taschen", href: "/verwaltung/fahrzeuge", ikon: "fahrzeuge", abschnitt: "Einheiten & Geräte", stichworte: ["Einheit", "Beladung", "Plombe"] },
   { key: "vorlagen", title: "Vorlagen", href: "/verwaltung/vorlagen", ikon: "vorlagen", abschnitt: "Einheiten & Geräte", stichworte: ["Soll", "Beladeliste"] },
+  /* IDA-485: der Zählzettel vom Papier, gegen das Soll der Einheit. Unter den Vorlagen, weil er
+   * dasselbe Soll pflegt, nur von der gezählten Seite her. */
+  { key: "zaehlung", title: "Zählung erfassen", href: "/verwaltung/zaehlung", ikon: "zaehlung", abschnitt: "Einheiten & Geräte", stichworte: ["Zählzettel", "Papier", "Beladeliste", "abgleichen"] },
   /* IDA-441: wo welches Fach am Fahrzeug liegt — der Laufweg des Checks. Direkt unter den
    * Vorlagen: die sagen, WAS in ein Fach gehört, der Fachplan, WO es liegt. */
   { key: "fachplaene", title: "Fachpläne", href: "/verwaltung/fachplaene", ikon: "fachplaene", abschnitt: "Einheiten & Geräte", stichworte: ["Fach", "Lage", "Laufweg", "Seite"] },
@@ -148,7 +151,7 @@ export const LAGERBUCH_NAV: SuiteNavItem[] = [
 
   /* IDA-298 — von Helfern nach dem Scan eines Ortsetiketts gemeldet. */
   { key: "maengel", title: "Mängel", href: "/verwaltung/maengel", ikon: "maengel", abschnitt: "Prüfungen", stichworte: ["defekt", "Schaden", "Meldung"] },
-  { key: "checks", title: "Checks", href: "/verwaltung/checks", ikon: "checks", abschnitt: "Prüfungen", stichworte: ["Fahrzeugcheck", "Prüfprotokoll"] },
+  { key: "checks", title: "Durchgeführte Checks", href: "/verwaltung/checks", ikon: "checks", abschnitt: "Prüfungen", stichworte: ["Fahrzeugcheck", "Prüfprotokoll"] },
   { key: "bz", title: "BZ-Kontrolle", href: "/verwaltung/bz", ikon: "bz", abschnitt: "Prüfungen", stichworte: ["Blutzucker", "BZ-Gerät"] },
 
   { key: "journal", title: "Journal", href: "/verwaltung/journal", ikon: "journal", abschnitt: "Protokoll", stichworte: ["Buchungen", "Verlauf"] },

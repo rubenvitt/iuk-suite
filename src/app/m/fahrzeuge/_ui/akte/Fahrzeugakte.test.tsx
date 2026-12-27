@@ -124,6 +124,25 @@ describe("Fahrzeugakte: leer", () => {
     expect(knoepfe()).not.toContain("Kilometerstand eintragen");
   });
 
+  it("ein Anhänger hat keinen Motor, aber Türen und Achsen", async () => {
+    await zeige(leereAkte({ art: "anhaenger" }), true);
+    await clickElement(knopf("Technische Daten bearbeiten"));
+    expect(existsPortal("#fz-technik-motorArt")).toBe(false);
+    expect(existsPortal("#fz-technik-leistungKw")).toBe(false);
+    expect(existsPortal("#fz-technik-achsen")).toBe(true);
+    expect(existsPortal("#fz-technik-reifen-0")).toBe(false);
+  });
+
+  it("je Achse eine eigene Reifenzahl, etwa Zwillingsbereifung hinten", async () => {
+    await zeige(leereAkte(), true);
+    await clickElement(knopf("Technische Daten bearbeiten"));
+    await fillElement(queryPortal<HTMLInputElement>("#fz-technik-achsen"), "2");
+    await fillElement(queryPortal<HTMLInputElement>("#fz-technik-reifen-1"), "4");
+    await clickElement(dialogKnopf("Speichern"));
+    await warte();
+    expect(aktionen.technikSpeichernAction).toHaveBeenCalledWith("fz-neu", expect.objectContaining({ reifenJeAchse: [2, 4] }));
+  });
+
   it("eine neue Prüfung beginnt bei der HU und geht mit Art und Abstand an die Action", async () => {
     await zeige(leereAkte(), true);
     await clickElement(knopf("Prüfung hinzufügen"));
@@ -203,7 +222,8 @@ describe("Fahrzeugakte: Dialoge", () => {
     await warte();
     expect(aktionen.technikSpeichernAction).toHaveBeenCalledWith("fz-rtw", {
       modell: "Mercedes Sprinter 519", baujahr: 2016, laengeCm: 702, breiteCm: 230, hoeheCm: 285, zggKg: 5000, leerKg: 4120,
-      staerke: [0, 1, 1], sitze: 4, tragen: 1, fuehrerschein: "C1", besonderheiten: ["Sondersignal", "Landstrom"],
+      staerke: [0, 1, 1], sitze: 4, tragen: 1, motorArt: "diesel", tueren: 4, leistungKw: 140, reifenJeAchse: [2, 2],
+      fuehrerschein: "C1", besonderheiten: ["Sondersignal", "Landstrom"],
     });
   });
 });

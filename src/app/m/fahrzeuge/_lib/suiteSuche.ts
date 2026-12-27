@@ -11,6 +11,7 @@
  *
  * Die Liste kennt keine Einzelseite je Fahrzeug, der Treffer führt deshalb auf die Liste.
  */
+import { isNull } from "drizzle-orm";
 import type { Session } from "next-auth";
 import { falte, kappe, merkmale, trifft, type SuchAntwort } from "@/core/suche";
 import { getDb, type FahrzeugeDb } from "../_db/client";
@@ -24,7 +25,7 @@ export function suiteSuche(begriff: string, sitzung: Session | null, db?: Fahrze
     id: stammfahrzeug.id, art: stammfahrzeug.art, typ: stammfahrzeug.typ, funkrufname: stammfahrzeug.funkrufname,
     funkkenner: stammfahrzeug.funkkenner, kennzeichen: stammfahrzeug.kennzeichen, standort: stammfahrzeug.standort,
     aktiv: stammfahrzeug.aktiv,
-  }).from(stammfahrzeug).orderBy(stammfahrzeug.funkrufname).all();
+  }).from(stammfahrzeug).where(isNull(stammfahrzeug.geloeschtAm)).orderBy(stammfahrzeug.funkrufname).all();
 
   return kappe(
     zeilen
