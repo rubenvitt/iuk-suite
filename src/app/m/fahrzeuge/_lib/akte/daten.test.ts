@@ -20,7 +20,7 @@ const anhaenger = (db: TestDb) => fahrzeug(db, { art: "anhaenger", typ: "Anhäng
 
 const technik: TechnikEingabe = {
   modell: "VW T6.1 Kombi", baujahr: 2020, laengeCm: 530, breiteCm: 190, hoeheCm: 199, zggKg: 3200, leerKg: 2510,
-  staerke: [1, 1, 2], sitze: 5, tragen: 0, fuehrerschein: "B", besonderheiten: ["Sondersignal", "Tempo 100"],
+  staerke: [1, 1, 2], sitze: 5, tragen: 0, motorArt: "benzin-hybrid", tueren: 5, leistungKw: 110, reifenJeAchse: [2, 2], fuehrerschein: "B", besonderheiten: ["Sondersignal", "Tempo 100"],
 };
 const pruef = (abweichung: Partial<PruefungEingabe> = {}): PruefungEingabe =>
   ({ art: "Weitere", name: "Feuerlöscher", monate: 24, kmAbstand: null, zuletzt: null, vonHand: null, ...abweichung });
@@ -34,7 +34,7 @@ describe("Lesen", () => {
     const f = fahrzeug(db);
     expect(ladeAkte(db, f.id)).toEqual({
       fahrzeug: f,
-      technik: { modell: null, baujahr: null, laengeCm: null, breiteCm: null, hoeheCm: null, zggKg: null, leerKg: null, staerke: null, sitze: null, tragen: null, fuehrerschein: null, besonderheiten: [] },
+      technik: { modell: null, baujahr: null, laengeCm: null, breiteCm: null, hoeheCm: null, zggKg: null, leerKg: null, staerke: null, sitze: null, tragen: null, motorArt: null, tueren: null, leistungKw: null, reifenJeAchse: null, fuehrerschein: null, besonderheiten: [] },
       km: null, kmAm: null, aufgezogen: null, reifensaetze: [], pruefungen: [],
     });
     expect(db.$client.prepare("SELECT count(*) n FROM fahrzeugakte").get()).toEqual({ n: 0 });

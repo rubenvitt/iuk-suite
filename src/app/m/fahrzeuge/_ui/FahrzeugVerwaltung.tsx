@@ -8,7 +8,7 @@ import { Kartentabelle, Zeilenaktionen, filterAktiv, nachText, trifftWert, werte
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { flyinBreite } from "@/core/theme/flyin";
 import { SPACE } from "@/core/theme/tokens";
-import { aktivSetzenAction } from "../_actions/verwaltung";
+import { aktivSetzenAction, fahrzeugLoeschenAction } from "../_actions/verwaltung";
 import type { FahrzeugDTO } from "../_lib/daten";
 import { ARTEN } from "../_lib/eingabe";
 import { FahrzeugFormular } from "./FahrzeugFormular";
@@ -33,7 +33,7 @@ const ART_TEXT = Object.fromEntries(ARTEN.map((a) => [a.wert, a.text])) as Recor
  * (`darfFahrzeugeVerwalten`) riegelt auf dem Server jede Action.
  */
 export function FahrzeugVerwaltung({ liste, darfVerwalten }: { liste: FahrzeugDTO[]; darfVerwalten: boolean }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [filter, setFilter] = useState<FilterZustand>({});
   const [formular, setFormular] = useState<{ eintrag: FahrzeugDTO | null } | null>(null);
   const [laeuft, setLaeuft] = useState<string | null>(null);
@@ -75,6 +75,29 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten }: { liste: FahrzeugDT
       })
       .catch(() => void message.warning("Der Status ließ sich nicht ändern. Bitte die Seite neu laden."))
       .finally(() => setLaeuft(null));
+  }
+
+  /** Endgültig, deshalb mit Rückfrage; angeboten nur für Fahrzeuge außer Dienst. */
+  function loeschen(f: Pick<FahrzeugDTO, "id" | "funkrufname">): void {
+    modal.confirm({
+      title: `${f.funkrufname} löschen?`,
+      content: "Technik, Prüfungen und Reifensätze werden endgültig gelöscht. Andere Apps führen das Fahrzeug weiter als außer Dienst.",
+      okText: "Löschen",
+      okButtonProps: { danger: true },
+      cancelText: "Abbrechen",
+      onOk: async () => {
+        setLaeuft(f.id);
+        try {
+          const ergebnis = await fahrzeugLoeschenAction(f.id);
+          if (ergebnis.ok) void message.success(`${f.funkrufname} ist gelöscht.`);
+          else void message.warning(ergebnis.fehler);
+        } catch {
+          void message.warning("Das Fahrzeug ließ sich nicht löschen. Bitte die Seite neu laden.");
+        } finally {
+          setLaeuft(null);
+        }
+      },
+    });
   }
 
   const aktiv = liste.filter((f) => f.aktiv).length;
@@ -148,6 +171,7 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten }: { liste: FahrzeugDT
                         disabled: laeuft !== null && laeuft !== f.id,
                         onClick: () => umschalten(f, !f.aktiv),
                       },
+                      ...(f.aktiv ? [] : [{ key: "loeschen", label: "Löschen", disabled: laeuft !== null && laeuft !== f.id, onClick: () => loeschen(f) }]),
                     ]}
                   />
                 ),

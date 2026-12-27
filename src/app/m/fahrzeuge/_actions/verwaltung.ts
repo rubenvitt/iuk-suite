@@ -5,7 +5,7 @@ import { z } from "zod";
 import { auditActor, withAuditContext } from "@/core/audit/server";
 import { getDb } from "../_db/client";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
-import { listeFahrzeuge, NichtGefunden, SchonVergeben, setzeAktiv, speichereFahrzeug, type FahrzeugDTO } from "../_lib/daten";
+import { listeFahrzeuge, loescheFahrzeug, NichtGefunden, NochImDienst, SchonVergeben, setzeAktiv, speichereFahrzeug, type FahrzeugDTO } from "../_lib/daten";
 import { fahrzeugEingabe } from "../_lib/eingabe";
 import { legeHallenlinkAn, widerrufeHallenlink } from "../_lib/hallenlink";
 import { entscheidungenSchema, wendeErstimportAn, zugeordneteSchluessel, type Erstimportergebnis } from "../_lib/erstimport/anwenden";
@@ -26,7 +26,7 @@ function alsErgebnis<T>(schreiben: () => T): ActionErgebnis<T> {
     return { ok: true, wert } as ActionErgebnis<T>;
   } catch (e) {
     if (e instanceof SchonVergeben) return { ok: false, fehler: e.message, feldFehler: { [e.feld]: e.message } };
-    if (e instanceof NichtGefunden) return { ok: false, fehler: e.message };
+    if (e instanceof NichtGefunden || e instanceof NochImDienst) return { ok: false, fehler: e.message };
     throw e;
   }
 }
@@ -42,12 +42,22 @@ export async function fahrzeugSpeichernAction(id: string | null, eingabe: unknow
   return withAuditContext({ actor: auditActor(viewer) }, async () => alsErgebnis(() => speichereFahrzeug(getDb(), id, e.data)));
 }
 
-/** Aktivieren oder deaktivieren. Gelöscht wird nie: andere Apps verweisen auf die Kennung. */
+/** Aktivieren oder deaktivieren. */
 export async function aktivSetzenAction(id: string, aktiv: boolean): Promise<ActionErgebnis> {
   const viewer = await requireFahrzeugeVerwaltenAktion();
   if (!idSchema.safeParse(id).success || typeof aktiv !== "boolean") return { ok: false, fehler: "Unbekanntes Fahrzeug." };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const r = alsErgebnis(() => setzeAktiv(getDb(), id, aktiv));
+    return r.ok ? { ok: true } : r;
+  });
+}
+
+/** Löscht ein Fahrzeug außer Dienst; ein Fahrzeug im Dienst lehnt die Action ab. */
+export async function fahrzeugLoeschenAction(id: string): Promise<ActionErgebnis> {
+  const viewer = await requireFahrzeugeVerwaltenAktion();
+  if (!idSchema.safeParse(id).success) return { ok: false, fehler: "Unbekanntes Fahrzeug." };
+  return withAuditContext({ actor: auditActor(viewer) }, async () => {
+    const r = alsErgebnis(() => loescheFahrzeug(getDb(), id));
     return r.ok ? { ok: true } : r;
   });
 }

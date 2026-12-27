@@ -29,6 +29,13 @@
       "when": 1796924577304,
       "tag": "0003_hallenlink",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798397039137,
+      "tag": "0004_akte_motor_achsen",
+      "breakpoints": true
     }
   ]
 }

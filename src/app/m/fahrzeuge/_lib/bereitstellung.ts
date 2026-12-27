@@ -7,8 +7,8 @@
  * wie `helfer/_lib/bereitstellung.ts`.
  *
  * Herausgegeben werden ALLE Fahrzeuge, auch die deaktivierten, mit ihrem Status: ein Empfänger muss
- * unterscheiden können, ob ein Fahrzeug außer Dienst ist (bei sich deaktivieren) oder es nie gab. Die
- * `bemerkung` bleibt hier — sie ist eine Notiz für die Fahrzeugverwaltung, kein Stammdatum.
+ * unterscheiden können, ob ein Fahrzeug außer Dienst ist (bei sich deaktivieren) oder es nie gab. Ein gelöschtes
+ * (`loescheFahrzeug`) kommt als außer Dienst. Die `bemerkung` bleibt hier — eine Notiz der Verwaltung, kein Stammdatum.
  *
  * Wer hier ein Feld ergänzt, prüft zuerst, ob ein Empfänger es wirklich braucht; `bereitstellung.test.ts`
  * hält die Feldliste fest.
@@ -17,7 +17,7 @@
  * Lagerbuch-Check (`kilometerAusCheck`). Er geht durch dieselbe Regel wie die Eingabe in der Akte
  * (`trageKilometerEin`: nie rückwärts, nie beim Anhänger).
  */
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDb, type FahrzeugeDb } from "../_db/client";
 import { fahrzeugakte, quellzuordnung, stammfahrzeug } from "../_db/schema";
 import { KeinKilometerstand, KilometerRueckwaerts, trageKilometerEin } from "./akte/daten";
@@ -46,8 +46,8 @@ export function bereitgestellteFahrzeuge(db: FahrzeugeDb = getDb()): Fahrzeugber
   const fahrzeuge = db.select({
     id: stammfahrzeug.id, art: stammfahrzeug.art, typ: stammfahrzeug.typ, funkrufname: stammfahrzeug.funkrufname,
     funkkenner: stammfahrzeug.funkkenner, kennzeichen: stammfahrzeug.kennzeichen, standort: stammfahrzeug.standort,
-    aktiv: stammfahrzeug.aktiv,
-  }).from(stammfahrzeug).all();
+    aktiv: stammfahrzeug.aktiv, geloeschtAm: stammfahrzeug.geloeschtAm,
+  }).from(stammfahrzeug).all().map(({ geloeschtAm, ...f }) => ({ ...f, aktiv: f.aktiv && geloeschtAm === null }));
   const juengste = db.select({ am: stammfahrzeug.aktualisiertAm }).from(stammfahrzeug).orderBy(desc(stammfahrzeug.aktualisiertAm)).limit(1).get();
   return { fahrzeuge, stand: juengste?.am.toISOString() ?? null };
 }
@@ -88,7 +88,7 @@ export interface FahrzeugFuerCheck {
 export function fahrzeugFuerCheck(stammId: string, db: FahrzeugeDb = getDb()): FahrzeugFuerCheck | null {
   const f = db.select({ art: stammfahrzeug.art, km: fahrzeugakte.km }).from(stammfahrzeug)
     .leftJoin(fahrzeugakte, eq(fahrzeugakte.stammId, stammfahrzeug.id))
-    .where(eq(stammfahrzeug.id, stammId)).get();
+    .where(and(eq(stammfahrzeug.id, stammId), isNull(stammfahrzeug.geloeschtAm))).get();
   return f ? { art: f.art, km: f.km ?? null } : null;
 }
 
