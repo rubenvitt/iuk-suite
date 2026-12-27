@@ -1,11 +1,12 @@
 /**
- * Lesen und Pflegen des Bestands. Gelöscht wird nicht: ein Fahrzeug, das ausgemustert ist, wird
- * deaktiviert — andere Apps verweisen auf seine Kennung, und versiegelte Einsätze tragen sie.
+ * Lesen und Pflegen des Bestands. Ein ausgemustertes Fahrzeug wird zuerst deaktiviert; nur ein Fahrzeug
+ * außer Dienst lässt sich löschen (`loescheFahrzeug`). Andere Apps führen eigene Zeilen mit der Kennung
+ * und behalten sie — versiegelte Einsätze tragen sie weiter.
  */
 import { asc, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { FahrzeugeDb, FahrzeugeSchreiber } from "../_db/client";
-import { stammfahrzeug } from "../_db/schema";
+import { fahrzeugakte, pruefung, quellzuordnung, reifensatz, stammfahrzeug } from "../_db/schema";
 import type { Art, FahrzeugEingabe } from "./eingabe";
 
 export interface FahrzeugDTO {
@@ -24,6 +25,13 @@ export interface FahrzeugDTO {
 export class NichtGefunden extends Error {
   constructor() {
     super("Dieses Fahrzeug gibt es nicht mehr.");
+  }
+}
+
+/** Gelöscht wird nur, was außer Dienst ist. */
+export class NochImDienst extends Error {
+  constructor() {
+    super("Dieses Fahrzeug ist noch im Dienst. Stell es zuerst außer Dienst.");
   }
 }
 
@@ -77,4 +85,21 @@ export function speichereFahrzeug(db: FahrzeugeSchreiber, id: string | null, e: 
 export function setzeAktiv(db: FahrzeugeDb, id: string, aktiv: boolean, jetzt = new Date()): void {
   const z = db.update(stammfahrzeug).set({ aktiv, aktualisiertAm: jetzt }).where(eq(stammfahrzeug.id, id)).returning({ id: stammfahrzeug.id }).get();
   if (!z) throw new NichtGefunden();
+}
+
+/**
+ * Löscht ein Fahrzeug außer Dienst samt Akte, Prüfungen und Reifensätzen. Die Zuordnungen aus dem Erstimport
+ * bleiben als „entschieden: kein Fahrzeug“ stehen, damit der Erstimport es nicht wieder vorschlägt.
+ */
+export function loescheFahrzeug(db: FahrzeugeDb, id: string): void {
+  db.transaction((tx) => {
+    const f = tx.select({ aktiv: stammfahrzeug.aktiv }).from(stammfahrzeug).where(eq(stammfahrzeug.id, id)).get();
+    if (!f) throw new NichtGefunden();
+    if (f.aktiv) throw new NochImDienst();
+    tx.update(quellzuordnung).set({ stammId: null }).where(eq(quellzuordnung.stammId, id)).run();
+    tx.delete(pruefung).where(eq(pruefung.stammId, id)).run();
+    tx.delete(reifensatz).where(eq(reifensatz.stammId, id)).run();
+    tx.delete(fahrzeugakte).where(eq(fahrzeugakte.stammId, id)).run();
+    tx.delete(stammfahrzeug).where(eq(stammfahrzeug.id, id)).run();
+  });
 }

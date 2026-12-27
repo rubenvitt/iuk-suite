@@ -9,7 +9,7 @@ import { Kartentabelle, Zeilenaktionen } from "@/core/tabelle";
 import { pruefungEntfernenAction, reifensatzEntfernenAction } from "../../_actions/akte";
 import { abstandText, cmAlsMeter, dotAlterJahre, jahreText, kgText } from "../../_lib/akte/anzeige";
 import { datum, kmText, REIFEN_GELB_JAHRE, REIFEN_ROT_JAHRE, REIFEN_ROT_JAHRE_TEMPO_100 } from "../../_lib/akte/regeln";
-import { TEMPO_100, type AkteMitStand, type PruefStand, type PruefungDTO, type ReifensatzDTO, type TechnikDTO } from "../../_lib/akte/typen";
+import { TEMPO_100, type AkteMitStand, type PruefStand, type PruefungDTO, type ReifensatzDTO, MOTORARTEN, type TechnikDTO } from "../../_lib/akte/typen";
 import type { AkteVerweis, AkteVerweise } from "../../_lib/akte/verweise";
 import { ErledigtDialog, KilometerDialog, PruefungDialog, ReifensatzDialog, ReifenwechselDialog } from "./Dialoge";
 import { karteAus } from "./karten";
@@ -28,7 +28,7 @@ type Offen =
 const NICHT_ERFASST = <span className={s.neben}>nicht erfasst</span>;
 
 function technikLeer(t: TechnikDTO): boolean {
-  return [t.modell, t.baujahr, t.laengeCm, t.breiteCm, t.hoeheCm, t.zggKg, t.leerKg, t.staerke, t.sitze, t.tragen, t.fuehrerschein].every((v) => v === null)
+  return [t.modell, t.baujahr, t.laengeCm, t.breiteCm, t.hoeheCm, t.zggKg, t.leerKg, t.staerke, t.sitze, t.tragen, t.motorArt, t.tueren, t.leistungKw, t.achsen, t.reifenProAchse, t.fuehrerschein].every((v) => v === null)
     && t.besonderheiten.length === 0;
 }
 
@@ -300,6 +300,11 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise }: { eint
                 )}
                 <dt>Sitzplätze</dt><dd>{t.sitze ?? NICHT_ERFASST}</dd>
                 {t.tragen ? <><dt>Tragen</dt><dd>{t.tragen}</dd></> : null}
+                <dt>Art des Motors</dt><dd>{MOTORARTEN.find((m) => m.wert === t.motorArt)?.text ?? NICHT_ERFASST}</dd>
+                <dt>Leistung Motor</dt><dd>{t.leistungKw !== null ? `${t.leistungKw} kW` : NICHT_ERFASST}</dd>
+                <dt>Türen</dt><dd>{t.tueren ?? NICHT_ERFASST}</dd>
+                <dt>Achsen</dt><dd>{t.achsen ?? NICHT_ERFASST}</dd>
+                <dt>Reifen pro Achse</dt><dd>{t.reifenProAchse ?? NICHT_ERFASST}</dd>
                 <dt>Besonderheiten</dt>
                 <dd>{t.besonderheiten.length > 0 ? <div className={s.merkmale}>{t.besonderheiten.map((b) => <Tag key={b} style={{ marginInlineEnd: 0 }}>{b}</Tag>)}</div> : "—"}</dd>
               </dl>

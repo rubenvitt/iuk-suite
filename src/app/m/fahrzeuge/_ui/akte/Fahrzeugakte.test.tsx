@@ -203,7 +203,8 @@ describe("Fahrzeugakte: Dialoge", () => {
     await warte();
     expect(aktionen.technikSpeichernAction).toHaveBeenCalledWith("fz-rtw", {
       modell: "Mercedes Sprinter 519", baujahr: 2016, laengeCm: 702, breiteCm: 230, hoeheCm: 285, zggKg: 5000, leerKg: 4120,
-      staerke: [0, 1, 1], sitze: 4, tragen: 1, fuehrerschein: "C1", besonderheiten: ["Sondersignal", "Landstrom"],
+      staerke: [0, 1, 1], sitze: 4, tragen: 1, motorArt: "diesel", tueren: 4, leistungKw: 140, achsen: 2, reifenProAchse: 2,
+      fuehrerschein: "C1", besonderheiten: ["Sondersignal", "Landstrom"],
     });
   });
 });

@@ -23,7 +23,7 @@ function akte(teil: Partial<Omit<AkteDTO, "technik" | "fahrzeug">> & { besonderh
     },
     technik: {
       modell: null, baujahr: null, laengeCm: null, breiteCm: null, hoeheCm: null, zggKg: null, leerKg: null,
-      staerke: null, sitze: null, tragen: null, fuehrerschein: null, besonderheiten,
+      staerke: null, sitze: null, tragen: null, motorArt: null, tueren: null, leistungKw: null, achsen: null, reifenProAchse: null, fuehrerschein: null, besonderheiten,
     },
     km: null, kmAm: null, aufgezogen: null, reifensaetze: [], pruefungen: [],
     ...rest,

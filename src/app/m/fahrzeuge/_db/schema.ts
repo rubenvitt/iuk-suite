@@ -85,6 +85,14 @@ export const fahrzeugakte = sqliteTable("fahrzeugakte", {
   staerkeM: integer("staerke_m"),
   sitze: integer("sitze"),
   tragen: integer("tragen"),
+  /** Antriebsart (`MOTORARTEN` in `_lib/akte/typen.ts`, geprüft in `eingabe.ts`); `null` = nicht erfasst. */
+  motorArt: text("motor_art"),
+  tueren: integer("tueren"),
+  /** Motorleistung in Kilowatt. */
+  leistungKw: integer("leistung_kw"),
+  achsen: integer("achsen"),
+  /** Reifen je Achse (2 einfach, 4 Zwillingsbereifung). */
+  reifenProAchse: integer("reifen_pro_achse"),
   fuehrerschein: text("fuehrerschein"),
   /** JSON-Array aus Zeichenketten; „Tempo 100“ ändert die Reifenregel (`_lib/akte/typen.ts`, `TEMPO_100`). */
   besonderheiten: text("besonderheiten", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),

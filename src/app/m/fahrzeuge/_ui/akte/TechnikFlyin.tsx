@@ -5,7 +5,7 @@ import { Button, Drawer, Form, Input, InputNumber, Select } from "antd";
 import { flyinBreite } from "@/core/theme/flyin";
 import { technikSpeichernAction } from "../../_actions/akte";
 import { cmAlsMeter, kgText, meterAlsCm } from "../../_lib/akte/anzeige";
-import { BESONDERHEITEN, FUEHRERSCHEINE, type AkteDTO, type Fuehrerschein, type TechnikEingabe } from "../../_lib/akte/typen";
+import { BESONDERHEITEN, FUEHRERSCHEINE, MOTORARTEN, type Motorart, type AkteDTO, type Fuehrerschein, type TechnikEingabe } from "../../_lib/akte/typen";
 import { feldHilfe, useAktion } from "./useAktion";
 import s from "./akte.module.css";
 
@@ -19,7 +19,7 @@ const MASSE = [
 ] as const;
 type Massfeld = (typeof MASSE)[number]["feld"];
 
-type Zahlfeld = "baujahr" | "zggKg" | "leerKg" | "sitze" | "tragen";
+type Zahlfeld = "baujahr" | "zggKg" | "leerKg" | "sitze" | "tragen" | "tueren" | "leistungKw" | "achsen" | "reifenProAchse";
 
 /**
  * „Technische Daten bearbeiten“ (IDA-299). Maße tippst du in Metern mit Komma („5,30“), gespeichert
@@ -134,6 +134,19 @@ export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: 
         <div className={s.raster}>
           {zahl("sitze", "Sitzplätze", { max: 20 })}
           {zahl("tragen", "Tragen", { max: 8 })}
+          <Form.Item label="Art des Motors" htmlFor="fz-technik-motorArt" {...hilfe("motorArt")}>
+            <Select<Motorart>
+              id="fz-technik-motorArt"
+              allowClear
+              value={w.motorArt ?? undefined}
+              onChange={(v) => setW({ ...w, motorArt: v ?? null })}
+              options={MOTORARTEN.map((m) => ({ value: m.wert, label: m.text }))}
+            />
+          </Form.Item>
+          {zahl("leistungKw", "Leistung Motor (kW)", { max: 2000 })}
+          {zahl("tueren", "Türen", { max: 9 })}
+          {zahl("achsen", "Achsen", { max: 6 })}
+          {zahl("reifenProAchse", "Reifen pro Achse", { max: 8 })}
           <Form.Item label="Führerschein" htmlFor="fz-technik-fuehrerschein" {...hilfe("fuehrerschein")}>
             <Select<Fuehrerschein>
               id="fz-technik-fuehrerschein"

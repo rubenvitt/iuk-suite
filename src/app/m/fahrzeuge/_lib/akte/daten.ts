@@ -15,6 +15,7 @@ import type { FahrzeugeDb, FahrzeugeSchreiber } from "../../_db/client";
 import { fahrzeugakte, pruefung, reifensatz, stammfahrzeug } from "../../_db/schema";
 import { listeFahrzeuge, NichtGefunden, type FahrzeugDTO } from "../daten";
 import {
+  MOTORARTEN, type Motorart,
   FUEHRERSCHEINE, PRUEF_ARTEN, REIFEN_ARTEN,
   type AkteDTO, type ErledigtEingabe, type Fuehrerschein, type KilometerEingabe, type PruefArt, type PruefungDTO, type PruefungEingabe,
   type ReifenArt, type ReifensatzDTO, type ReifensatzEingabe, type ReifenwechselEingabe, type TechnikDTO, type TechnikEingabe,
@@ -97,18 +98,24 @@ type ReifenZeile = typeof reifensatz.$inferSelect;
 
 const LEERE_TECHNIK: TechnikDTO = {
   modell: null, baujahr: null, laengeCm: null, breiteCm: null, hoeheCm: null, zggKg: null, leerKg: null,
-  staerke: null, sitze: null, tragen: null, fuehrerschein: null, besonderheiten: [],
+  staerke: null, sitze: null, tragen: null,
+  motorArt: null, tueren: null, leistungKw: null, achsen: null, reifenProAchse: null, fuehrerschein: null, besonderheiten: [],
 };
 
 const alsFuehrerschein = (s: string | null): Fuehrerschein | null =>
   (FUEHRERSCHEINE as readonly string[]).includes(s ?? "") ? (s as Fuehrerschein) : null;
+
+const alsMotorart = (s: string | null): Motorart | null =>
+  MOTORARTEN.some((m) => m.wert === s) ? (s as Motorart) : null;
 
 function alsTechnik(z: AkteZeile | undefined): TechnikDTO {
   if (!z) return { ...LEERE_TECHNIK, besonderheiten: [] };
   return {
     modell: z.modell, baujahr: z.baujahr, laengeCm: z.laengeCm, breiteCm: z.breiteCm, hoeheCm: z.hoeheCm, zggKg: z.zggKg, leerKg: z.leerKg,
     staerke: z.staerkeF !== null && z.staerkeU !== null && z.staerkeM !== null ? [z.staerkeF, z.staerkeU, z.staerkeM] : null,
-    sitze: z.sitze, tragen: z.tragen, fuehrerschein: alsFuehrerschein(z.fuehrerschein),
+    sitze: z.sitze, tragen: z.tragen,
+    motorArt: alsMotorart(z.motorArt), tueren: z.tueren, leistungKw: z.leistungKw, achsen: z.achsen, reifenProAchse: z.reifenProAchse,
+    fuehrerschein: alsFuehrerschein(z.fuehrerschein),
     besonderheiten: Array.isArray(z.besonderheiten) ? z.besonderheiten.filter((b): b is string => typeof b === "string") : [],
   };
 }
@@ -190,7 +197,9 @@ export function speichereTechnik(db: FahrzeugeDb, fahrzeugId: string, e: Technik
     schreibeAkte(tx, fahrzeugId, {
       modell: e.modell, baujahr: e.baujahr, laengeCm: e.laengeCm, breiteCm: e.breiteCm, hoeheCm: e.hoeheCm, zggKg: e.zggKg, leerKg: e.leerKg,
       staerkeF: e.staerke?.[0] ?? null, staerkeU: e.staerke?.[1] ?? null, staerkeM: e.staerke?.[2] ?? null,
-      sitze: e.sitze, tragen: e.tragen, fuehrerschein: e.fuehrerschein, besonderheiten: e.besonderheiten,
+      sitze: e.sitze, tragen: e.tragen,
+      motorArt: e.motorArt, tueren: e.tueren, leistungKw: e.leistungKw, achsen: e.achsen, reifenProAchse: e.reifenProAchse,
+      fuehrerschein: e.fuehrerschein, besonderheiten: e.besonderheiten,
     });
   });
 }

@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 import {
-  FUEHRERSCHEINE, PRUEF_ARTEN, REIFEN_ARTEN,
+  FUEHRERSCHEINE, MOTORARTEN, PRUEF_ARTEN, REIFEN_ARTEN, type Motorart,
   type ErledigtEingabe, type KilometerEingabe, type PruefungEingabe, type ReifensatzEingabe, type ReifenwechselEingabe, type TechnikEingabe,
 } from "./typen";
 
@@ -70,6 +70,11 @@ export const technikEingabe = z.object({
   ], { error: "Gib die Stärke als Führer, Unterführer und Mannschaft an." }).nullable(),
   sitze: ganzOderLeer(0, 99, "Gib die Sitzplätze als Zahl von 0 bis 99 an."),
   tragen: ganzOderLeer(0, 20, "Gib die Tragen als Zahl von 0 bis 20 an."),
+  motorArt: z.enum(MOTORARTEN.map((m) => m.wert) as [Motorart, ...Motorart[]], { error: "Wähl die Art des Motors aus der Liste." }).nullable(),
+  tueren: ganzOderLeer(0, 9, "Gib die Anzahl der Türen als Zahl von 0 bis 9 an."),
+  leistungKw: ganzOderLeer(1, 2000, "Gib die Motorleistung in Kilowatt an, von 1 bis 2.000."),
+  achsen: ganzOderLeer(1, 6, "Gib die Anzahl der Achsen als Zahl von 1 bis 6 an."),
+  reifenProAchse: ganzOderLeer(1, 8, "Gib die Reifen je Achse als Zahl von 1 bis 8 an, bei Zwillingsbereifung 4."),
   fuehrerschein: z.enum(FUEHRERSCHEINE, { error: "Wähl eine Führerscheinklasse aus der Liste." }).nullable(),
   besonderheiten: z.array(
     z.string({ error: "Gib jede Besonderheit als Text an." }).trim().max(40, "Kürz die Besonderheit auf höchstens 40 Zeichen."),
