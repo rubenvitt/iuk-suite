@@ -115,6 +115,10 @@ const TABELLEN: Record<
     { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
     { name: "name", typ: "text", notnull: 1, dflt: null, pk: 0 },
     { name: "created_at", typ: "integer", notnull: 1, dflt: null, pk: 0 },
+    /* 0037, IDA-484: eigener Plan genau einer Einheit. */
+    { name: "einheit_id", typ: "text", notnull: 0, dflt: null, pk: 0 },
+    /* 0038, IDA-484: die Zeichnung unter der Lagekarte. */
+    { name: "umriss", typ: "text", notnull: 1, dflt: "'lang'", pk: 0 },
   ],
   faecher: [
     { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
@@ -124,6 +128,11 @@ const TABELLEN: Record<
     { name: "reihenfolge", typ: "integer", notnull: 1, dflt: null, pk: 0 },
     /* 0036, IDA-476: die Stelle im Laufweg, frei geordnet. */
     { name: "schritt", typ: "integer", notnull: 1, dflt: "0", pk: 0 },
+    /* 0038, IDA-484: der Kasten des Fachs auf der Lagekarte. */
+    { name: "x", typ: "integer", notnull: 0, dflt: null, pk: 0 },
+    { name: "y", typ: "integer", notnull: 0, dflt: null, pk: 0 },
+    { name: "breite", typ: "integer", notnull: 0, dflt: null, pk: 0 },
+    { name: "hoehe", typ: "integer", notnull: 0, dflt: null, pk: 0 },
   ],
   fahrzeug_templates: [
     { name: "id", typ: "text", notnull: 1, dflt: null, pk: 1 },
@@ -431,7 +440,7 @@ const INDIZES: Record<string, string[]> = {
   checks: ["idx_checks_fahrzeug_completed"],   // neu, S3 — checks hatte KEINEN Index
   lagerort_verfall: ["idx_lagerort_verfall_ort_artikel"],
   fach_verfall: ["idx_fach_verfall_position"],   // 0028, IDA-412
-  fachplaene: ["idx_fachplaene_name"],   // 0031, IDA-441
+  fachplaene: ["idx_fachplaene_einheit", "idx_fachplaene_name"],   // 0031, IDA-441; 0037, IDA-484
   faecher: ["idx_faecher_name_je_plan"],   // 0031, IDA-441
   lager_artikel: ["idx_lager_artikel_lager_artikel"],   // 0035, IDA-450
   bz_geraete: ["bz_geraete_barcode_unique", "idx_bz_geraete_lagerort"],
@@ -546,9 +555,9 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
     entries: { idx: number; when: number; tag: string }[];
   };
 
-  it("fuehrt siebenunddreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
+  it("fuehrt neununddreissig Eintraege in aufsteigender idx-Reihenfolge", () => {
     expect(journal.entries.map((e) => e.idx))
-      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]);
+      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]);
   });
 
   it("`when` ist STRENG monoton", () => {
@@ -606,6 +615,8 @@ describe("meta/_journal.json — die Eigenschaft, an der ein stiller Migrationsf
         "0034_artikel_packung",
         "0035_bundlager",
         "0036_lagerplatz_fachfolge",
+        "0037_eigener_fachplan",
+        "0038_grundriss",
       ]);
   });
 

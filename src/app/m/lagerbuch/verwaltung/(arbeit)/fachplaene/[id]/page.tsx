@@ -15,6 +15,7 @@ import { Lagekarte } from "../../../../_ui/Lagekarte";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { EinheitenZuweisung } from "./EinheitenZuweisung";
 import { FaecherEditor } from "./FaecherEditor";
+import { GrundrissEditor } from "./GrundrissEditor";
 import { FachplanAktionen } from "./FachplanAktionen";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,8 @@ export function fachplanInhalt(db: DB, id: string, typen: ReadonlyMap<string, st
   if (!plan) notFound();
 
   const planName = new Map(fachplanOptionen(db).map((p) => [p.id, p.name]));
+  // IDA-484: ein eigener Plan gehört genau einer Einheit; er wird von dort aus gepflegt.
+  const eigenHref = plan.eigenVon ? verwaltungDetailPfad("fahrzeuge", plan.eigenVon.id) : null;
   const alle = db.select({
     id: lagerorte.id, name: lagerorte.name, aktiv: lagerorte.aktiv, stammId: lagerorte.stammId,
     fachplanId: lagerorte.fachplanId,
@@ -34,7 +37,7 @@ export function fachplanInhalt(db: DB, id: string, typen: ReadonlyMap<string, st
     id: e.id,
     name: e.name,
     href: verwaltungDetailPfad("fahrzeuge", e.id),
-    andererPlan: e.fachplanId ? planName.get(e.fachplanId) ?? null : null,
+    andererPlan: e.fachplanId ? planName.get(e.fachplanId) ?? "eigener Plan" : null,
     passt: passtZumTyp(plan.name, typFuerEinheit(e, typen)),
   })).sort((a, b) => Number(b.passt) - Number(a.passt));
 
@@ -48,12 +51,23 @@ export function fachplanInhalt(db: DB, id: string, typen: ReadonlyMap<string, st
     <>
       <SeitenKopf
         titel={plan.name}
-        zurueck={{ titel: "Alle Fachpläne", href: "/verwaltung/fachplaene" }}
-        aktionen={<FachplanAktionen id={plan.id} name={plan.name} einheiten={plan.einheiten.length} />}
+        zurueck={plan.eigenVon && eigenHref
+          ? { titel: plan.eigenVon.name, href: eigenHref }
+          : { titel: "Alle Fachpläne", href: "/verwaltung/fachplaene" }}
+        aktionen={(
+          <FachplanAktionen
+            id={plan.id}
+            name={plan.name}
+            einheiten={plan.einheiten.filter((e) => e.id !== plan.eigenVon?.id).length}
+            eigenVon={plan.eigenVon && eigenHref ? { name: plan.eigenVon.name, href: eigenHref } : null}
+          />
+        )}
       />
       <Kennzahlen>
         <Kachel zahl={plan.faecher.length} beschriftung="Fächer" href={plan.faecher.length > 0 ? "#faecher" : undefined} />
-        <Kachel zahl={plan.einheiten.length} beschriftung="Einheiten" href={plan.einheiten.length > 0 ? "#einheiten" : undefined} />
+        {plan.eigenVon ? null : (
+          <Kachel zahl={plan.einheiten.length} beschriftung="Einheiten" href={plan.einheiten.length > 0 ? "#einheiten" : undefined} />
+        )}
         <Kachel
           zahl={vorschlaege.length}
           beschriftung="Fächer ohne Lage"
@@ -63,7 +77,17 @@ export function fachplanInhalt(db: DB, id: string, typen: ReadonlyMap<string, st
       </Kennzahlen>
 
       <Card title="Lagekarte" style={{ marginBlockEnd: SPACE.lg }}>
-        <Lagekarte faecher={plan.faecher} />
+        {plan.faecher.length > 0 ? (
+          <GrundrissEditor
+            // Nach dem Speichern oder einem neuen Fach beginnt der Editor mit dem gespeicherten Stand.
+            key={JSON.stringify([plan.umriss, plan.faecher.map((f) => [f.id, f.kasten, f.seite, f.reihenfolge])])}
+            fachplanId={plan.id}
+            umriss={plan.umriss}
+            faecher={plan.faecher.map((f) => ({ id: f.id, name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, kasten: f.kasten }))}
+          />
+        ) : (
+          <Lagekarte faecher={[]} umriss={plan.umriss} />
+        )}
       </Card>
 
       <Card id="faecher" title="Fächer" style={{ marginBlockEnd: SPACE.lg }}>
@@ -75,13 +99,15 @@ export function fachplanInhalt(db: DB, id: string, typen: ReadonlyMap<string, st
         />
       </Card>
 
-      <Card id="einheiten" title="Einheiten">
-        <EinheitenZuweisung
-          fachplanId={plan.id}
-          zugewiesen={plan.einheiten.map((e) => ({ ...e, href: verwaltungDetailPfad("fahrzeuge", e.id) }))}
-          verfuegbar={verfuegbar}
-        />
-      </Card>
+      {plan.eigenVon ? null : (
+        <Card id="einheiten" title="Einheiten">
+          <EinheitenZuweisung
+            fachplanId={plan.id}
+            zugewiesen={plan.einheiten.map((e) => ({ ...e, href: verwaltungDetailPfad("fahrzeuge", e.id) }))}
+            verfuegbar={verfuegbar}
+          />
+        </Card>
+      )}
     </>
   );
 }

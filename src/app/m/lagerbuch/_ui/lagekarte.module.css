@@ -1,6 +1,7 @@
 /*
- * IDA-441 — die Lagekarte: ein Grundriss der Einheit von oben, vorn ist oben. Eigene Variablen
- * (`--lb-*`), nicht `--ant-*` (Falle 2). Kein `.ant-*`-Selektor (Falle 20).
+ * IDA-441, IDA-484 — die Lagekarte: ein Grundriss der Einheit von oben, vorn ist rechts. Eigene
+ * Variablen (`--lb-*`), nicht `--ant-*` (Falle 2). Kein `.ant-*`-Selektor (Falle 20). Der Editor am
+ * Fachplan (`GrundrissEditor`) benutzt dieselben Klassen.
  */
 .karte {
   margin: 0;
@@ -8,64 +9,102 @@
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
   line-height: normal;
-}
-
-.grundriss {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas:
-    "vorn vorn vorn"
-    "links innen rechts"
-    "heck heck heck";
-  gap: 8px;
   max-inline-size: 720px;
 }
 
-.vorn {
-  grid-area: vorn;
-  text-align: center;
-  color: var(--lb-stahl);
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  border-block-end: 2px solid var(--lb-linie);
-  padding-block-end: 4px;
-}
-
-.seite {
-  border: 1px solid var(--lb-linie);
-  border-radius: 8px;
-  padding: 8px;
-  min-inline-size: 0;
-  background: var(--lb-karte);
-}
-
-.links { grid-area: links; }
-.rechts { grid-area: rechts; }
-.innen { grid-area: innen; background: var(--lb-papier); }
-.heck { grid-area: heck; }
-
-.seitenName {
+.grundriss {
   display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--lb-stahl);
-  margin-block-end: 6px;
+  inline-size: 100%;
+  block-size: auto;
+  font-variant-numeric: tabular-nums;
 }
 
-.faecher {
+.aufbau {
+  fill: var(--lb-karte);
+  stroke: var(--lb-stahl);
+  stroke-width: 1.2;
+}
+
+.kontur {
+  fill: none;
+  stroke: var(--lb-stahl);
+  stroke-width: 1.2;
+}
+
+.weg {
+  fill: none;
+  stroke: var(--lb-stahl);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.fach rect {
+  fill: var(--lb-karte);
+  stroke: var(--lb-stahl);
+  stroke-width: 1;
+  transition: fill 0.2s;
+}
+
+.fach text {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--lb-tinte);
+  pointer-events: none;
+}
+
+.fach[role="button"] {
+  cursor: pointer;
+}
+
+.fach[role="button"]:focus-visible {
+  outline: none;
+}
+
+.fach[role="button"]:focus-visible rect {
+  stroke: var(--lb-tinte);
+  stroke-width: 2.4;
+}
+
+.fach[data-stand="erledigt"] rect {
+  fill: var(--lb-ampel-ok-flaeche);
+  stroke: var(--lb-ampel-ok-text);
+}
+
+.fach[data-stand="erledigt"] text {
+  fill: var(--lb-ampel-ok-text);
+}
+
+.fach[data-stand="aktuell"] rect,
+.fach[data-gewaehlt="true"] rect {
+  stroke: var(--lb-tinte);
+  stroke-width: 2.6;
+}
+
+.fach[data-gewaehlt="true"] rect {
+  fill: var(--lb-papier);
+}
+
+.raster line {
+  stroke: var(--lb-linie);
+  stroke-width: 0.5;
+}
+
+.griff {
+  fill: var(--lb-tinte);
+  cursor: nwse-resize;
+}
+
+.legende {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 4px 16px;
 }
 
-.heck .faecher {
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-}
-
-.fach {
+.legende li {
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -88,28 +127,8 @@
   color: var(--lb-stahl);
 }
 
-.leer {
-  color: var(--lb-stahl);
-  font-size: 13px;
-}
-
-.tragbar {
-  max-inline-size: 720px;
-}
-
-.legende {
-  color: var(--lb-stahl);
-  font-size: 13px;
-  margin: 0;
-}
-
-@media (max-width: 767.98px) {
-  .grundriss {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      "vorn vorn"
-      "links rechts"
-      "innen innen"
-      "heck heck";
+@media (prefers-reduced-motion: reduce) {
+  .fach rect {
+    transition: none;
   }
 }

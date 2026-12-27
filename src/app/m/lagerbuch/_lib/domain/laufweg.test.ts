@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  fachSchluessel, faecherImLaufweg, lageText, lagekarte, lagenAlsListe, lagenAusListe, laufwegFolge, laufwegFolgeMitPlan, nachLaufweg,
+  fachSchluessel, faecherImLaufweg, lageText, lagenAlsListe, lagenAusListe, laufwegFolge, laufwegFolgeMitPlan, nachLaufweg,
   type FachLage,
 } from "./laufweg";
 
@@ -55,17 +55,6 @@ describe("Laufweg (IDA-441)", () => {
   it("schreibt die Lage so, wie man sie am Fahrzeug sagt", () => {
     expect(lageText({ seite: "links", reihenfolge: 3 })).toBe("links, 3. Fach");
     expect(lageText({ seite: "tragbar", reihenfolge: 1 })).toBe("tragbar, 1. Fach");
-  });
-
-  it("die Lagekarte ordnet jede Seite nach Reihenfolge", () => {
-    const karte = lagekarte([
-      { name: "G2", seite: "links", reihenfolge: 2 },
-      { name: "G1", seite: "links", reihenfolge: 1 },
-      { name: "R", seite: "rechts", reihenfolge: 1 },
-    ]);
-    expect(karte.links.map((f) => f.name)).toEqual(["G1", "G2"]);
-    expect(karte.rechts.map((f) => f.name)).toEqual(["R"]);
-    expect(karte.heck).toEqual([]);
   });
 });
 

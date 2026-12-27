@@ -260,6 +260,20 @@
       "when": 1794830400000,
       "tag": "0036_lagerplatz_fachfolge",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1794834000000,
+      "tag": "0037_eigener_fachplan",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1794920400000,
+      "tag": "0038_grundriss",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,8 @@ import {
   bzKontrollen,
   chargen,
   checks,
+  fachplaene,
+  faecher,
   geraete,
   inventurPositionen,
   lagerorte,
@@ -394,6 +396,12 @@ export async function loescheElement(
             // Ein Schrank (`typ: "lager"`) blieb stehen, waehrend die Aktion
             // `{ ok: true }` meldete. Die Zulaessigkeit entscheidet allein
             // `pruefeLagerort` — hier steht danach kein Urteil mehr.
+            // IDA-484: der eigene Fachplan geht mit seiner Einheit; er verweist auf sie.
+            for (const plan of tx.select({ id: fachplaene.id }).from(fachplaene).where(eq(fachplaene.einheitId, i)).all()) {
+              tx.update(lagerorte).set({ fachplanId: null }).where(eq(lagerorte.fachplanId, plan.id)).run();
+              tx.delete(faecher).where(eq(faecher.fachplanId, plan.id)).run();
+              tx.delete(fachplaene).where(eq(fachplaene.id, plan.id)).run();
+            }
             tx.delete(lagerorte).where(eq(lagerorte.id, i)).run();
             break;
           // ——— HIER STAND `case "token"`, UND HIER FEHLT ER ABSICHTLICH ———

@@ -116,21 +116,6 @@ export function nachLaufweg<T extends { fachLabel: string | null; name: string }
 }
 
 /**
- * DIE LAGEKARTE als Daten: je Seite die Fächer in Reihenfolge. Gezeichnet wird daraus ein Grundriss
- * (`_ui/Lagekarte.tsx`) — links und rechts entlang des Fahrzeugs von vorn, das Heck darunter, innen
- * und tragbar daneben.
- */
-export type KartenFach = { name: string; reihenfolge: number };
-export function lagekarte(faecher: readonly (FachLage & { name: string })[]): Record<Seite, KartenFach[]> {
-  const karte = Object.fromEntries(SEITEN.map((s) => [s, [] as KartenFach[]])) as Record<Seite, KartenFach[]>;
-  for (const f of faecher) karte[f.seite].push({ name: f.name, reihenfolge: f.reihenfolge });
-  for (const s of SEITEN) {
-    karte[s].sort((a, b) => a.reihenfolge - b.reihenfolge || fachFolge(a.name, b.name));
-  }
-  return karte;
-}
-
-/**
  * Die Lagen als Liste — für eine Client-Insel, die keine `Map` als Prop bekommen soll (eine Map
  * überquert die RSC-Grenze nicht).
  */
