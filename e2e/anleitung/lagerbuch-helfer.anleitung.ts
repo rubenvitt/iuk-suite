@@ -244,6 +244,7 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   const schritt = (name: string) => page.locator("[data-rolle='schritt']").filter({ hasText: name });
   const MENGE: Record<string, string> = { "Kompressen 10×10 cm, steril": "9", "Mullbinde 6 cm": "22" };
   let plombeGezeigt = false;
+  let geraetGezeigt = false;
   for (let runde = 0; await page.locator("[data-rolle='zaehl-stand']").count() > 0; runde++) {
     expect(runde, "ein Fach im Kurzcheck wird nicht fertig").toBeLessThan(20);
     await expect(page.locator("[data-rolle='fach-aktionen']")).toBeVisible();
@@ -273,6 +274,17 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
     }
     // IDA-433: ein gezogenes BZ-Gerät steht in seinem Fach und braucht „vorhanden".
     for (const da of await page.locator("[data-rolle='bz-vorhanden'][aria-pressed='false']").all()) await da.click();
+    // IDA-484: ein Gerät mit Fach steht in seinem Fach und braucht einen Zustand.
+    for (const geraet of await page.locator("[data-rolle='zaehlliste'] [data-rolle='geraet']").all()) {
+      const ok = geraet.getByRole("button", { name: "In Ordnung", exact: true });
+      if ((await ok.getAttribute("aria-pressed")) === "true") continue;
+      await ok.click();
+      if (!geraetGezeigt) {
+        await expect(ok).toHaveAttribute("aria-pressed", "true");
+        await bild(page, bilder, "c6-geraete", [ok], geraet);
+        geraetGezeigt = true;
+      }
+    }
     const gezaehlt = page.locator("[data-rolle='fach-gezaehlt']");
     await expect(gezaehlt).toBeEnabled();
     if (bildfach) await bild(page, bilder, "c4-zaehlen", [zeilen.first()]);
@@ -290,18 +302,10 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
     await fertig.click();
   }
   expect(plombeGezeigt, "der Kurzcheck am RTW 1 hat keine Plombe mehr").toBe(true);
+  expect(geraetGezeigt, "der Kurzcheck am RTW 1 hat kein Gerät im Fach mehr").toBe(true);
   await expect(weiter).toBeEnabled();
 
-  await weiter.click();
-  await expect(page.getByText("Sind die Geräte da und in Ordnung?")).toBeVisible();
-  // IDA-377: nichts ist vorgewählt. IDA-411: kein Sammelknopf — jedes Gerät einzeln.
-  for (const knopf of await page.getByRole("button", { name: "In Ordnung", exact: true }).all()) {
-    await knopf.click();
-  }
-  const inOrdnung = page.locator("[data-rolle='geraet-zustand']").first();
-  await expect(inOrdnung).toHaveAttribute("aria-pressed", "true");
-  await bild(page, bilder, "c6-geraete", [inOrdnung], schritt("Geräte"));
-
+  // IDA-484: jedes Gerät am RTW 1 hat ein Fach — es gibt keinen Schritt „Geräte“ mehr.
   await weiter.click();
   await expect(page.getByText("Welchen Druck zeigt das Manometer?")).toBeVisible();
   const druck = page.getByRole("textbox", { name: /^Druck O₂/ }).first();
