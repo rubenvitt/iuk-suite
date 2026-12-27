@@ -19,7 +19,7 @@ const MASSE = [
 ] as const;
 type Massfeld = (typeof MASSE)[number]["feld"];
 
-type Zahlfeld = "baujahr" | "zggKg" | "leerKg" | "sitze" | "tragen" | "tueren" | "leistungKw" | "achsen" | "reifenProAchse";
+type Zahlfeld = "baujahr" | "zggKg" | "leerKg" | "sitze" | "tragen" | "tueren" | "leistungKw";
 
 /**
  * „Technische Daten bearbeiten“ (IDA-299). Maße tippst du in Metern mit Komma („5,30“), gespeichert
@@ -151,8 +151,12 @@ export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: 
             </>
           )}
           {zahl("tueren", "Türen", { max: 9 })}
-          {zahl("achsen", "Achsen", { max: 6 })}
-          {zahl("reifenProAchse", "Reifen pro Achse", { max: 8 })}
+          <Form.Item label="Achsen" htmlFor="fz-technik-achsen" {...hilfe("reifenJeAchse")}>
+            <InputNumber
+              id="fz-technik-achsen" min={1} max={6} precision={0} style={{ width: "100%" }} value={w.reifenJeAchse?.length ?? undefined}
+              onChange={(v) => setW({ ...w, reifenJeAchse: v ? Array.from({ length: v }, (_, i) => w.reifenJeAchse?.[i] ?? 2) : null })}
+            />
+          </Form.Item>
           <Form.Item label="Führerschein" htmlFor="fz-technik-fuehrerschein" {...hilfe("fuehrerschein")}>
             <Select<Fuehrerschein>
               id="fz-technik-fuehrerschein"
@@ -163,6 +167,22 @@ export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: 
             />
           </Form.Item>
         </div>
+
+        {w.reifenJeAchse && (
+          <>
+            <p className={`${s.kicker} ${s.gruppe}`}>Reifen je Achse, von vorn</p>
+            <div className={s.raster}>
+              {w.reifenJeAchse.map((n, i) => (
+                <Form.Item key={i} label={`Achse ${i + 1}`} htmlFor={`fz-technik-reifen-${i}`}>
+                  <InputNumber
+                    id={`fz-technik-reifen-${i}`} min={1} max={8} step={2} precision={0} style={{ width: "100%" }} value={n}
+                    onChange={(v) => setW({ ...w, reifenJeAchse: (w.reifenJeAchse ?? []).map((alt, j) => (j === i ? (v ?? 2) : alt)) })}
+                  />
+                </Form.Item>
+              ))}
+            </div>
+          </>
+        )}
 
         <Form.Item label="Besonderheiten" htmlFor="fz-technik-besonderheiten" {...hilfe("besonderheiten")}>
           <Select

@@ -81,7 +81,7 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten }: { liste: FahrzeugDT
   function loeschen(f: Pick<FahrzeugDTO, "id" | "funkrufname">): void {
     modal.confirm({
       title: `${f.funkrufname} löschen?`,
-      content: "Das Fahrzeug samt Technik, Prüfungen und Reifensätzen wird endgültig gelöscht. Andere Apps behalten ihre eigenen Einträge.",
+      content: "Technik, Prüfungen und Reifensätze werden endgültig gelöscht. Andere Apps führen das Fahrzeug weiter als außer Dienst.",
       okText: "Löschen",
       okButtonProps: { danger: true },
       cancelText: "Abbrechen",

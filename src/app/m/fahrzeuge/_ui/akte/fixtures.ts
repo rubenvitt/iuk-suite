@@ -11,7 +11,7 @@ export const HEUTE = "2026-11-12";
 export const LEERE_TECHNIK: TechnikDTO = {
   modell: null, baujahr: null, laengeCm: null, breiteCm: null, hoeheCm: null, zggKg: null, leerKg: null,
   staerke: null, sitze: null, tragen: null,
-  motorArt: null, tueren: null, leistungKw: null, achsen: null, reifenProAchse: null, fuehrerschein: null, besonderheiten: [],
+  motorArt: null, tueren: null, leistungKw: null, reifenJeAchse: null, fuehrerschein: null, besonderheiten: [],
 };
 
 export function fahrzeug(teil: Partial<FahrzeugDTO> = {}): FahrzeugDTO {
@@ -41,7 +41,7 @@ export function volleAkte(): AkteMitStand {
     fahrzeug: fahrzeug(),
     technik: {
       modell: "Mercedes Sprinter 519", baujahr: 2016, laengeCm: 695, breiteCm: 230, hoeheCm: 285, zggKg: 5000, leerKg: 4120,
-      staerke: [0, 1, 1], sitze: 4, tragen: 1, motorArt: "diesel", tueren: 4, leistungKw: 140, achsen: 2, reifenProAchse: 2,
+      staerke: [0, 1, 1], sitze: 4, tragen: 1, motorArt: "diesel", tueren: 4, leistungKw: 140, reifenJeAchse: [2, 2],
       fuehrerschein: "C1", besonderheiten: ["Sondersignal", "Landstrom"],
     },
     km: 152340, kmAm: "2026-11-10", aufgezogen: "Winter", reifensaetze: [WINTER, SOMMER], pruefungen: [hu, service, loescher],

@@ -66,9 +66,8 @@ export interface TechnikDTO {
   tueren: number | null;
   /** Motorleistung in Kilowatt. */
   leistungKw: number | null;
-  achsen: number | null;
-  /** Reifen je Achse: 2, bei Zwillingsbereifung 4. */
-  reifenProAchse: number | null;
+  /** Je Achse von vorn die Zahl der Reifen (2, bei Zwillingsbereifung 4); die Länge ist die Zahl der Achsen. */
+  reifenJeAchse: number[] | null;
   fuehrerschein: Fuehrerschein | null;
   besonderheiten: string[];
 }

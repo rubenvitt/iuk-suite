@@ -28,7 +28,7 @@ type Offen =
 const NICHT_ERFASST = <span className={s.neben}>nicht erfasst</span>;
 
 function technikLeer(t: TechnikDTO): boolean {
-  return [t.modell, t.baujahr, t.laengeCm, t.breiteCm, t.hoeheCm, t.zggKg, t.leerKg, t.staerke, t.sitze, t.tragen, t.motorArt, t.tueren, t.leistungKw, t.achsen, t.reifenProAchse, t.fuehrerschein].every((v) => v === null)
+  return [t.modell, t.baujahr, t.laengeCm, t.breiteCm, t.hoeheCm, t.zggKg, t.leerKg, t.staerke, t.sitze, t.tragen, t.motorArt, t.tueren, t.leistungKw, t.reifenJeAchse, t.fuehrerschein].every((v) => v === null)
     && t.besonderheiten.length === 0;
 }
 
@@ -307,8 +307,8 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise }: { eint
                   </>
                 )}
                 <dt>Türen</dt><dd>{t.tueren ?? NICHT_ERFASST}</dd>
-                <dt>Achsen</dt><dd>{t.achsen ?? NICHT_ERFASST}</dd>
-                <dt>Reifen pro Achse</dt><dd>{t.reifenProAchse ?? NICHT_ERFASST}</dd>
+                <dt>Achsen</dt><dd>{t.reifenJeAchse?.length ?? NICHT_ERFASST}</dd>
+                {t.reifenJeAchse && <><dt>Reifen je Achse</dt><dd>{t.reifenJeAchse.join(" / ")} <span className={`${s.neben} ${s.klein}`}>von vorn</span></dd></>}
                 <dt>Besonderheiten</dt>
                 <dd>{t.besonderheiten.length > 0 ? <div className={s.merkmale}>{t.besonderheiten.map((b) => <Tag key={b} style={{ marginInlineEnd: 0 }}>{b}</Tag>)}</div> : "—"}</dd>
               </dl>

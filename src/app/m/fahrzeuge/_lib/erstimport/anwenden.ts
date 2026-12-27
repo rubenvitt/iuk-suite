@@ -62,7 +62,7 @@ export function wendeErstimportAn(
         const wahl = e.offen[v.schluessel];
         if (wahl?.art === "kein") stammId = null;
         else if (wahl?.art === "vorschlag") stammId = angelegt.get(wahl.schluessel);
-        else if (wahl?.art === "stamm") stammId = tx.select({ id: stammfahrzeug.id }).from(stammfahrzeug).where(eq(stammfahrzeug.id, wahl.id)).get()?.id;
+        else if (wahl?.art === "stamm") stammId = tx.select({ id: stammfahrzeug.id }).from(stammfahrzeug).where(and(eq(stammfahrzeug.id, wahl.id), isNull(stammfahrzeug.geloeschtAm))).get()?.id;
       }
       if (stammId === undefined) continue;
 
@@ -88,10 +88,10 @@ function ordneZu(tx: FahrzeugeSchreiber, k: Kandidat, stammId: string | null, vo
 function ergaenze(tx: FahrzeugeSchreiber, stammId: string, kandidaten: Kandidat[], jetzt: Date): void {
   const kenner = kandidaten.map((k) => kennerAus(k.funkkenner)).find((w) => w !== null) ?? null;
   const zeichen = kandidaten.map((k) => k.kennzeichen?.trim().toUpperCase().replace(/\s+/g, " ") || null).find((w) => w !== null) ?? null;
-  if (kenner && !tx.select({ id: stammfahrzeug.id }).from(stammfahrzeug).where(and(eq(stammfahrzeug.funkkenner, kenner), ne(stammfahrzeug.id, stammId))).get()) {
+  if (kenner && !tx.select({ id: stammfahrzeug.id }).from(stammfahrzeug).where(and(eq(stammfahrzeug.funkkenner, kenner), ne(stammfahrzeug.id, stammId), isNull(stammfahrzeug.geloeschtAm))).get()) {
     tx.update(stammfahrzeug).set({ funkkenner: kenner, aktualisiertAm: jetzt }).where(and(eq(stammfahrzeug.id, stammId), isNull(stammfahrzeug.funkkenner))).run();
   }
-  if (zeichen && zeichen.length <= 20 && !tx.select({ id: stammfahrzeug.id }).from(stammfahrzeug).where(and(eq(stammfahrzeug.kennzeichen, zeichen), ne(stammfahrzeug.id, stammId))).get()) {
+  if (zeichen && zeichen.length <= 20 && !tx.select({ id: stammfahrzeug.id }).from(stammfahrzeug).where(and(eq(stammfahrzeug.kennzeichen, zeichen), ne(stammfahrzeug.id, stammId), isNull(stammfahrzeug.geloeschtAm))).get()) {
     tx.update(stammfahrzeug).set({ kennzeichen: zeichen, aktualisiertAm: jetzt }).where(and(eq(stammfahrzeug.id, stammId), isNull(stammfahrzeug.kennzeichen))).run();
   }
 }

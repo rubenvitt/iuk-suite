@@ -73,8 +73,8 @@ export const technikEingabe = z.object({
   motorArt: z.enum(MOTORARTEN.map((m) => m.wert) as [Motorart, ...Motorart[]], { error: "Wähl die Art des Motors aus der Liste." }).nullable(),
   tueren: ganzOderLeer(0, 9, "Gib die Anzahl der Türen als Zahl von 0 bis 9 an."),
   leistungKw: ganzOderLeer(1, 2000, "Gib die Motorleistung in Kilowatt an, von 1 bis 2.000."),
-  achsen: ganzOderLeer(1, 6, "Gib die Anzahl der Achsen als Zahl von 1 bis 6 an."),
-  reifenProAchse: ganzOderLeer(1, 8, "Gib die Reifen je Achse als Zahl von 1 bis 8 an, bei Zwillingsbereifung 4."),
+  reifenJeAchse: z.array(ganz(1, 8, "Gib die Reifen je Achse als Zahl von 1 bis 8 an, bei Zwillingsbereifung 4."), { error: "Gib die Reifen je Achse an." })
+    .min(1, "Gib mindestens eine Achse an.").max(6, "Gib höchstens 6 Achsen an.").nullable(),
   fuehrerschein: z.enum(FUEHRERSCHEINE, { error: "Wähl eine Führerscheinklasse aus der Liste." }).nullable(),
   besonderheiten: z.array(
     z.string({ error: "Gib jede Besonderheit als Text an." }).trim().max(40, "Kürz die Besonderheit auf höchstens 40 Zeichen."),

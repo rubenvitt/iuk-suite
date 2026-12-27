@@ -3,7 +3,7 @@ import { erledigtEingabe, istDot, istTag, kilometerEingabe, pruefungEingabe, rei
 
 const technik = {
   modell: "VW T6.1 Kombi", baujahr: 2020, laengeCm: 530, breiteCm: 190, hoeheCm: 199, zggKg: 3200, leerKg: 2510,
-  staerke: [1, 1, 2], sitze: 5, tragen: 0, motorArt: "diesel", tueren: 5, leistungKw: 110, achsen: 2, reifenProAchse: 2, fuehrerschein: "B", besonderheiten: ["Sondersignal"],
+  staerke: [1, 1, 2], sitze: 5, tragen: 0, motorArt: "diesel", tueren: 5, leistungKw: 110, reifenJeAchse: [2, 2], fuehrerschein: "B", besonderheiten: ["Sondersignal"],
 };
 const pruefung = { art: "Weitere", name: "Feuerlöscher", monate: 24, kmAbstand: null, zuletzt: null, vonHand: null };
 const erledigt = { am: "2026-11-03", km: null, vonHand: null, bemerkung: "" };
@@ -38,17 +38,18 @@ describe("Tag und DOT", () => {
 describe("Technik", () => {
   it("nimmt eine volle und eine ganz leere Akte", () => {
     expect(technikEingabe.parse(technik)).toEqual(technik);
-    const leer = { modell: null, baujahr: null, laengeCm: null, breiteCm: null, hoeheCm: null, zggKg: null, leerKg: null, staerke: null, sitze: null, tragen: null, motorArt: null, tueren: null, leistungKw: null, achsen: null, reifenProAchse: null, fuehrerschein: null, besonderheiten: [] };
+    const leer = { modell: null, baujahr: null, laengeCm: null, breiteCm: null, hoeheCm: null, zggKg: null, leerKg: null, staerke: null, sitze: null, tragen: null, motorArt: null, tueren: null, leistungKw: null, reifenJeAchse: null, fuehrerschein: null, besonderheiten: [] };
     expect(technikEingabe.parse(leer)).toEqual(leer);
   });
 
-  it("Motorart, Türen, Leistung, Achsen und Reifen pro Achse sind begrenzt", () => {
-    expect(technikEingabe.parse({ ...technik, motorArt: "elektro", achsen: 3, reifenProAchse: 4 })).toMatchObject({ motorArt: "elektro", achsen: 3, reifenProAchse: 4 });
+  it("Motorart, Türen, Leistung und Reifen je Achse sind begrenzt", () => {
+    expect(technikEingabe.parse({ ...technik, motorArt: "elektro", reifenJeAchse: [2, 4, 4] })).toMatchObject({ motorArt: "elektro", reifenJeAchse: [2, 4, 4] });
     expect(technikEingabe.safeParse({ ...technik, motorArt: "wasserstoff" }).success).toBe(false);
-    expect(technikEingabe.safeParse({ ...technik, achsen: 0 }).success).toBe(false);
+    expect(technikEingabe.safeParse({ ...technik, reifenJeAchse: [] }).success).toBe(false);
     expect(technikEingabe.safeParse({ ...technik, tueren: 10 }).success).toBe(false);
     expect(technikEingabe.safeParse({ ...technik, leistungKw: 0 }).success).toBe(false);
-    expect(technikEingabe.safeParse({ ...technik, reifenProAchse: 9 }).success).toBe(false);
+    expect(technikEingabe.safeParse({ ...technik, reifenJeAchse: [2, 9] }).success).toBe(false);
+    expect(technikEingabe.safeParse({ ...technik, reifenJeAchse: [2, 2, 2, 2, 2, 2, 2] }).success).toBe(false);
   });
 
   it("ein leeres Modell wird null", () => {

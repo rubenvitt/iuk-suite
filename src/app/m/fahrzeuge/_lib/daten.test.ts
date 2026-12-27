@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { listeFahrzeuge, loescheFahrzeug, NichtGefunden, NochImDienst, SchonVergeben, setzeAktiv, speichereFahrzeug } from "./daten";
-import { fahrzeugakte, quellzuordnung, reifensatz } from "../_db/schema";
+import { fahrzeugakte, quellzuordnung, reifensatz, stammfahrzeug } from "../_db/schema";
+import { bereitgestellteFahrzeuge, fahrzeugFuerCheck } from "./bereitstellung";
 import { fahrzeugEingabe } from "./eingabe";
 import { testDb } from "./testDb";
 
@@ -90,10 +91,10 @@ describe("Löschen", () => {
     expect(() => loescheFahrzeug(testDb(), "gibts-nicht")).toThrow(NichtGefunden);
   });
 
-  it("entfernt Fahrzeug und Akte, lässt andere stehen und behält die Zuordnung als „kein Fahrzeug“", () => {
+  it("entfernt es aus der Verwaltung samt Akte, lässt andere stehen und behält die Zuordnung", () => {
     const db = testDb();
     const f = speichereFahrzeug(db, null, ein({ aktiv: false }));
-    const andere = speichereFahrzeug(db, null, ein({ funkkenner: "11-83-2" }));
+    const andere = speichereFahrzeug(db, null, ein({ funkkenner: "11-83-2", kennzeichen: "UE-RK 832" }));
     db.insert(fahrzeugakte).values({ stammId: f.id, modell: "Sprinter" }).run();
     db.insert(reifensatz).values({ id: "r1", stammId: f.id, art: "Winter", dot: "3822", lager: "" }).run();
     db.insert(quellzuordnung).values({ quelle: "einsatzbuch", quellId: "q1", stammId: f.id, entschiedenAm: new Date(), entschiedenVon: "x" }).run();
@@ -101,6 +102,27 @@ describe("Löschen", () => {
     expect(listeFahrzeuge(db).map((x) => x.id)).toEqual([andere.id]);
     expect(db.select().from(fahrzeugakte).all()).toEqual([]);
     expect(db.select().from(reifensatz).all()).toEqual([]);
-    expect(db.select().from(quellzuordnung).all()).toMatchObject([{ quellId: "q1", stammId: null }]);
+    expect(db.select().from(quellzuordnung).all()).toMatchObject([{ quellId: "q1", stammId: f.id }]);
+    expect(() => loescheFahrzeug(db, f.id)).toThrow(NichtGefunden);
+    expect(() => setzeAktiv(db, f.id, true)).toThrow(NichtGefunden);
+  });
+
+  it("andere Apps sehen ein gelöschtes Fahrzeug als außer Dienst, auch wenn es vorher wieder aktiv war", () => {
+    const db = testDb();
+    const f = speichereFahrzeug(db, null, ein({ aktiv: false }));
+    loescheFahrzeug(db, f.id);
+    db.update(stammfahrzeug).set({ aktiv: true }).run();
+    expect(bereitgestellteFahrzeuge(db).fahrzeuge).toMatchObject([{ id: f.id, aktiv: false }]);
+    expect(fahrzeugFuerCheck(f.id, db)).toBeNull();
+  });
+
+  it("Funkkenner und Kennzeichen eines gelöschten Fahrzeugs sind wieder frei", () => {
+    const db = testDb();
+    const alt = speichereFahrzeug(db, null, ein({ aktiv: false }));
+    loescheFahrzeug(db, alt.id);
+    const neu = speichereFahrzeug(db, null, ein());
+    expect(neu.funkkenner).toBe(alt.funkkenner);
+    expect(neu.kennzeichen).toBe(alt.kennzeichen);
+    expect(() => speichereFahrzeug(db, null, ein())).toThrow(SchonVergeben);
   });
 });

@@ -8,7 +8,7 @@ const notiz: Releasenotiz = {
   titel: "Motordaten erfassen und Fahrzeuge löschen",
   inhalt: [
     absatz(
-      "In den technischen Daten einer Fahrzeugakte trägst du jetzt die Art des Motors, die Leistung in Kilowatt, die Türen, die Achsen und die Reifen pro Achse ein. " +
+      "In den technischen Daten einer Fahrzeugakte trägst du jetzt die Art des Motors, die Leistung in Kilowatt, die Türen und die Achsen mit ihren Reifen ein. " +
         "Du findest sie über Technische Daten bearbeiten.",
     ),
     absatz(

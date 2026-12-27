@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fc5899cf-e10d-4449-8427-097896a6e034",
+  "id": "be57e2b5-6c83-40e7-ac7c-b6fff2cb9944",
   "prevId": "f3932b2c-80f0-4b12-815b-2a9255f2645b",
   "tables": {
     "audit_outbox": {
@@ -213,16 +213,9 @@
           "notNull": false,
           "autoincrement": false
         },
-        "achsen": {
-          "name": "achsen",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "reifen_pro_achse": {
-          "name": "reifen_pro_achse",
-          "type": "integer",
+        "reifen_je_achse": {
+          "name": "reifen_je_achse",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -703,6 +696,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "geloescht_am": {
+          "name": "geloescht_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -711,14 +711,16 @@
           "columns": [
             "funkkenner"
           ],
-          "isUnique": true
+          "isUnique": true,
+          "where": "geloescht_am IS NULL"
         },
         "stammfahrzeug_kennzeichen_idx": {
           "name": "stammfahrzeug_kennzeichen_idx",
           "columns": [
             "kennzeichen"
           ],
-          "isUnique": true
+          "isUnique": true,
+          "where": "geloescht_am IS NULL"
         }
       },
       "foreignKeys": {},

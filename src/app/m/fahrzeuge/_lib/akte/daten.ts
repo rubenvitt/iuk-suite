@@ -9,7 +9,7 @@
  * `heute` (`JJJJ-MM-TT`, `heute.ts`) kommt als Parameter herein, damit die Regeln ohne Uhr prüfbar sind.
  * Jede Schreibfunktion läuft in einer Transaktion: ein abgelehnter Eintrag hinterlässt nichts.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { FahrzeugeDb, FahrzeugeSchreiber } from "../../_db/client";
 import { fahrzeugakte, pruefung, reifensatz, stammfahrzeug } from "../../_db/schema";
@@ -99,7 +99,7 @@ type ReifenZeile = typeof reifensatz.$inferSelect;
 const LEERE_TECHNIK: TechnikDTO = {
   modell: null, baujahr: null, laengeCm: null, breiteCm: null, hoeheCm: null, zggKg: null, leerKg: null,
   staerke: null, sitze: null, tragen: null,
-  motorArt: null, tueren: null, leistungKw: null, achsen: null, reifenProAchse: null, fuehrerschein: null, besonderheiten: [],
+  motorArt: null, tueren: null, leistungKw: null, reifenJeAchse: null, fuehrerschein: null, besonderheiten: [],
 };
 
 const alsFuehrerschein = (s: string | null): Fuehrerschein | null =>
@@ -108,13 +108,16 @@ const alsFuehrerschein = (s: string | null): Fuehrerschein | null =>
 const alsMotorart = (s: string | null): Motorart | null =>
   MOTORARTEN.some((m) => m.wert === s) ? (s as Motorart) : null;
 
+const alsReifenJeAchse = (r: unknown): number[] | null =>
+  Array.isArray(r) && r.length > 0 && r.every((n) => Number.isInteger(n)) ? (r as number[]) : null;
+
 function alsTechnik(z: AkteZeile | undefined): TechnikDTO {
   if (!z) return { ...LEERE_TECHNIK, besonderheiten: [] };
   return {
     modell: z.modell, baujahr: z.baujahr, laengeCm: z.laengeCm, breiteCm: z.breiteCm, hoeheCm: z.hoeheCm, zggKg: z.zggKg, leerKg: z.leerKg,
     staerke: z.staerkeF !== null && z.staerkeU !== null && z.staerkeM !== null ? [z.staerkeF, z.staerkeU, z.staerkeM] : null,
     sitze: z.sitze, tragen: z.tragen,
-    motorArt: alsMotorart(z.motorArt), tueren: z.tueren, leistungKw: z.leistungKw, achsen: z.achsen, reifenProAchse: z.reifenProAchse,
+    motorArt: alsMotorart(z.motorArt), tueren: z.tueren, leistungKw: z.leistungKw, reifenJeAchse: alsReifenJeAchse(z.reifenJeAchse),
     fuehrerschein: alsFuehrerschein(z.fuehrerschein),
     besonderheiten: Array.isArray(z.besonderheiten) ? z.besonderheiten.filter((b): b is string => typeof b === "string") : [],
   };
@@ -177,7 +180,8 @@ export function ladeAkte(db: FahrzeugeDb, fahrzeugId: string): AkteDTO | null {
 type Tx = Parameters<Parameters<FahrzeugeDb["transaction"]>[0]>[0];
 
 function holeFahrzeug(tx: Tx, fahrzeugId: string) {
-  const f = tx.select({ id: stammfahrzeug.id, art: stammfahrzeug.art }).from(stammfahrzeug).where(eq(stammfahrzeug.id, fahrzeugId)).get();
+  const f = tx.select({ id: stammfahrzeug.id, art: stammfahrzeug.art }).from(stammfahrzeug)
+    .where(and(eq(stammfahrzeug.id, fahrzeugId), isNull(stammfahrzeug.geloeschtAm))).get();
   if (!f) throw new NichtGefunden();
   return f;
 }
@@ -198,7 +202,7 @@ export function speichereTechnik(db: FahrzeugeDb, fahrzeugId: string, e: Technik
       modell: e.modell, baujahr: e.baujahr, laengeCm: e.laengeCm, breiteCm: e.breiteCm, hoeheCm: e.hoeheCm, zggKg: e.zggKg, leerKg: e.leerKg,
       staerkeF: e.staerke?.[0] ?? null, staerkeU: e.staerke?.[1] ?? null, staerkeM: e.staerke?.[2] ?? null,
       sitze: e.sitze, tragen: e.tragen,
-      motorArt: e.motorArt, tueren: e.tueren, leistungKw: e.leistungKw, achsen: e.achsen, reifenProAchse: e.reifenProAchse,
+      motorArt: e.motorArt, tueren: e.tueren, leistungKw: e.leistungKw, reifenJeAchse: e.reifenJeAchse,
       fuehrerschein: e.fuehrerschein, besonderheiten: e.besonderheiten,
     });
   });

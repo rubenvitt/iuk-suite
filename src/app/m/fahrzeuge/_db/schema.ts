@@ -37,9 +37,15 @@ export const stammfahrzeug = sqliteTable("stammfahrzeug", {
   aktiv: integer("aktiv", { mode: "boolean" }).notNull().default(true),
   angelegtAm: integer("angelegt_am", { mode: "timestamp" }).notNull(),
   aktualisiertAm: integer("aktualisiert_am", { mode: "timestamp" }).notNull(),
+  /**
+   * Gelöscht (`loescheFahrzeug`): die Zeile bleibt, damit andere Apps über `_lib/bereitstellung.ts` weiter
+   * „außer Dienst“ sehen und Zuordnungen und versiegelte Einsätze ihre Kennung behalten. In der
+   * Fahrzeugverwaltung ist sie weg; Funkkenner und Kennzeichen sind wieder frei.
+   */
+  geloeschtAm: integer("geloescht_am", { mode: "timestamp" }),
 }, (t) => [
-  uniqueIndex("stammfahrzeug_funkkenner_idx").on(t.funkkenner),
-  uniqueIndex("stammfahrzeug_kennzeichen_idx").on(t.kennzeichen),
+  uniqueIndex("stammfahrzeug_funkkenner_idx").on(t.funkkenner).where(sql`geloescht_am IS NULL`),
+  uniqueIndex("stammfahrzeug_kennzeichen_idx").on(t.kennzeichen).where(sql`geloescht_am IS NULL`),
   check("stammfahrzeug_art", sql`art IN ('fahrzeug','anhaenger')`),
 ]);
 
@@ -90,9 +96,8 @@ export const fahrzeugakte = sqliteTable("fahrzeugakte", {
   tueren: integer("tueren"),
   /** Motorleistung in Kilowatt. */
   leistungKw: integer("leistung_kw"),
-  achsen: integer("achsen"),
-  /** Reifen je Achse (2 einfach, 4 Zwillingsbereifung). */
-  reifenProAchse: integer("reifen_pro_achse"),
+  /** JSON-Array: je Achse von vorn die Zahl der Reifen (2 einfach, 4 Zwillingsbereifung); die Länge ist die Zahl der Achsen. */
+  reifenJeAchse: text("reifen_je_achse", { mode: "json" }).$type<number[]>(),
   fuehrerschein: text("fuehrerschein"),
   /** JSON-Array aus Zeichenketten; „Tempo 100“ ändert die Reifenregel (`_lib/akte/typen.ts`, `TEMPO_100`). */
   besonderheiten: text("besonderheiten", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
