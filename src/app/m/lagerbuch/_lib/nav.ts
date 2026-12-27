@@ -140,6 +140,9 @@ export const LAGERBUCH_NAV: SuiteNavItem[] = [
    * es bereits an „Verknüpfte Einheiten" und „Einheit wählen". */
   { key: "fahrzeuge", title: "Fahrzeuge & Taschen", href: "/verwaltung/fahrzeuge", ikon: "fahrzeuge", abschnitt: "Einheiten & Geräte", stichworte: ["Einheit", "Beladung", "Plombe"] },
   { key: "vorlagen", title: "Vorlagen", href: "/verwaltung/vorlagen", ikon: "vorlagen", abschnitt: "Einheiten & Geräte", stichworte: ["Soll", "Beladeliste"] },
+  /* IDA-485: der Zählzettel vom Papier, gegen das Soll der Einheit. Unter den Vorlagen, weil er
+   * dasselbe Soll pflegt, nur von der gezählten Seite her. */
+  { key: "zaehlung", title: "Zählung erfassen", href: "/verwaltung/zaehlung", ikon: "zaehlung", abschnitt: "Einheiten & Geräte", stichworte: ["Zählzettel", "Papier", "Beladeliste", "abgleichen"] },
   /* IDA-441: wo welches Fach am Fahrzeug liegt — der Laufweg des Checks. Direkt unter den
    * Vorlagen: die sagen, WAS in ein Fach gehört, der Fachplan, WO es liegt. */
   { key: "fachplaene", title: "Fachpläne", href: "/verwaltung/fachplaene", ikon: "fachplaene", abschnitt: "Einheiten & Geräte", stichworte: ["Fach", "Lage", "Laufweg", "Seite"] },

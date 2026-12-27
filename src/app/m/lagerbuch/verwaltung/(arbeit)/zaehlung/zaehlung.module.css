@@ -1,0 +1,301 @@
+/*
+ * IDA-485 — „Zählung erfassen": Einheiten, Abtippen und Vergleich nebeneinander. Die Farben
+ * kommen aus den `--lb-*` des Verwaltungsrahmens (Falle 2: `--ant-*` sieht eigenes Markup nicht).
+ *
+ * Die drei Teile brechen um, wenn der Platz nicht reicht: erst rutscht der Vergleich unter das
+ * Abtippen. Unter dem Breakpoint der Suite (767.98px) stehen die Einheiten als Leiste zum Wischen.
+ * ⚠️ KEINE SCHRIFT UNTER 16px AN BEDIENBAREM: die Felder sind antd und tragen die Suite-Größe.
+ */
+
+.raster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  border-top: 1px solid var(--lb-linie);
+  min-width: 0;
+}
+
+.einheiten {
+  flex: 0 0 180px;
+  align-self: stretch;
+  border-right: 1px solid var(--lb-linie);
+  padding: 12px 12px 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kicker {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lb-stahl);
+  margin: 0 0 6px;
+}
+
+.einheit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  min-height: 44px;
+  transition: background 0.15s;
+}
+
+.einheit:hover { background: var(--lb-papier); }
+
+.einheit[aria-current="true"] {
+  background: var(--lb-papier);
+  border-color: var(--lb-linie);
+  font-weight: 600;
+}
+
+.einheitStand {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--lb-stahl);
+  font-variant-numeric: tabular-nums;
+}
+
+.erfassen {
+  flex: 1 1 320px;
+  max-width: 420px;
+  align-self: stretch;
+  border-right: 1px solid var(--lb-linie);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.eingabe {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.feld { flex: 1; min-width: 0; }
+
+.vorschlag {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.marke {
+  font-size: 12px;
+  color: var(--lb-stahl);
+  border: 1px solid var(--lb-linie);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+.neuMarke {
+  font-size: 12px;
+  color: var(--lb-ampel-gelb-text);
+  background: var(--lb-ampel-gelb-flaeche);
+  border-radius: 4px;
+  padding: 0 6px;
+}
+
+.zeilenKopf {
+  color: var(--lb-stahl);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zeilen {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 65dvh;
+  overflow: auto;
+  border-top: 1px solid var(--lb-linie);
+}
+
+.zeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--lb-linie);
+  padding: 4px 0;
+}
+
+.zeileName {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.vergleich {
+  flex: 999 1 420px;
+  padding: 12px 0 12px 20px;
+  min-width: 0;
+}
+
+.vergleichKopf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+}
+
+.vergleichKopf h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.stand {
+  color: var(--lb-stahl);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.speichern { margin-left: auto; }
+
+.leer {
+  color: var(--lb-stahl);
+  padding: 40px 0;
+  text-align: center;
+}
+
+.gruppen {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.gruppeKopf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.anzahl {
+  color: var(--lb-stahl);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.alle { margin-left: auto; }
+
+.fall {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--lb-linie);
+}
+
+.fall[data-entschieden="true"] { opacity: 0.7; }
+
+.fallText {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fallName {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.zahlen {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--lb-stahl);
+  font-variant-numeric: tabular-nums;
+}
+
+.zahlen b {
+  color: var(--lb-tinte);
+  font-weight: 600;
+}
+
+.felder {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.wahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.zugeklappt > summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 6px 0;
+  min-height: 32px;
+}
+
+.stimmtListe {
+  columns: 2 240px;
+  font-size: 14px;
+  padding-left: 18px;
+  margin: 4px 0 0;
+}
+
+.saetze {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.fehlt { color: var(--lb-ampel-rot-text); }
+
+@media (max-width: 767.98px) {
+  .einheiten {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--lb-linie);
+    padding: 8px 0;
+  }
+  .kicker { display: none; }
+  .einheit { flex: none; }
+  .einheiten { flex-basis: 100%; }
+  .erfassen {
+    flex-basis: 100%;
+    max-width: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--lb-linie);
+    padding: 12px 0;
+  }
+  .zeilen { max-height: 45dvh; }
+  .vergleich { padding: 12px 0; }
+}

@@ -15,8 +15,7 @@ import {
 import { etikettOrt } from "../_lib/lesepfade/ortEtiketten";
 import { findeFahrzeug } from "../_lib/schreibpfade/fahrzeug";
 import { stelleOrtCodeSicher } from "../_lib/schreibpfade/ortCodes";
-import { loescheVerfallEintrag } from "../_lib/schreibpfade/lagerortVerfall";
-import { loescheFachVerfallDerPosition } from "../_lib/schreibpfade/fachVerfall";
+import { entferneSollPosition } from "../_lib/schreibpfade/sollPosition";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
 import { bereitgestellteFahrzeuge, zuordnungenFuer } from "@/app/m/fahrzeuge/_lib/bereitstellung";
@@ -420,42 +419,7 @@ export async function sollPositionEntfernen(
 
     let row: typeof sollPositionen.$inferSelect | undefined;
     try {
-      row = db.transaction((tx) => {
-        const gefunden = tx.select().from(sollPositionen)
-          .where(eq(sollPositionen.id, v.id)).get();
-
-        if (gefunden?.templatePositionId) {
-          tx.update(sollPositionen)
-            .set({ entfernt: true })
-            .where(eq(sollPositionen.id, v.id))
-            .run();
-        } else {
-          tx.delete(sollPositionen)
-            .where(eq(sollPositionen.id, v.id))
-            .run();
-        }
-
-        if (gefunden) {
-          const restPositionen = tx
-            .select({ id: sollPositionen.id, entfernt: sollPositionen.entfernt })
-            .from(sollPositionen)
-            .where(and(
-              eq(sollPositionen.fahrzeugId, gefunden.fahrzeugId),
-              eq(sollPositionen.artikelId, gefunden.artikelId),
-            ))
-            .all()
-            .filter((position) => position.id !== v.id && !position.entfernt);
-
-          if (restPositionen.length === 0) {
-            loescheVerfallEintrag(tx, gefunden.fahrzeugId, gefunden.artikelId);
-          } else if (gefunden.templatePositionId) {
-            // IDA-412: der Grabstein trägt kein Fachdatum mehr (hart gelöscht nimmt es die Kaskade mit).
-            loescheFachVerfallDerPosition(tx, gefunden.id);
-          }
-        }
-
-        return gefunden;
-      });
+      row = db.transaction((tx) => entferneSollPosition(tx, v.id));
     } catch {
       return { ok: false, fehler: "Soll-Position konnte nicht entfernt werden." };
     }
