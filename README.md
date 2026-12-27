@@ -217,15 +217,15 @@ und erscheinen im Portal.
 
 Copyright (C) 2026 Ruben Vitt
 
-Dieses Programm ist freie Software. Du darfst es unter den Bedingungen der
-[GNU Affero General Public License, Version 3](LICENSE) (SPDX: `AGPL-3.0-only`) nutzen,
-weitergeben und ändern, auch kommerziell. Wer eine geänderte Fassung weitergibt oder als
-Netzdienst für andere betreibt, muss deren vollständigen Quellcode unter derselben Lizenz
-zugänglich machen. Es gibt keine Gewährleistung.
+Dieses Werk steht unter der
+[Creative Commons Namensnennung – Nicht kommerziell – Weitergabe unter gleichen Bedingungen 4.0 International](LICENSE)
+(SPDX: `CC-BY-NC-SA-4.0`). Du darfst es nutzen, weitergeben und ändern, aber nicht kommerziell.
+Wer eine geänderte Fassung weitergibt, muss sie unter derselben Lizenz weitergeben und den
+Urheber nennen. Es gibt keine Gewährleistung.
 
 Nicht unter dieser Lizenz stehen:
 
-- Zeichen von Icons8 (`src/core/ikonen/`): Lizenz von Icons8, nicht weitergebbar unter der AGPL.
+- Zeichen von Icons8 (`src/core/ikonen/`): Lizenz von Icons8, nicht weitergebbar unter dieser Lizenz.
 - Schriften: jeweils eigene Lizenz ihrer Schriftfamilie (meist SIL Open Font License 1.1).
 - Bilder, Fotos und Grafiken Dritter: Sie behalten die Lizenz ihrer Quelle.
 - Name und Zeichen des Deutschen Roten Kreuzes und das Rotkreuzzeichen: Sie sind rechtlich
