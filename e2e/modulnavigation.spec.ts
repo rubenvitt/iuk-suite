@@ -168,7 +168,7 @@ test("„Springen zu“ findet Seiten mitten im Wort und mit ausgeschriebenem Um
   // steht seit IDA-380 unter „Am Regal / am Fahrzeug" und damit vorn; gefunden
   // wird er über sein Stichwort.
   await feld.fill("pruef");
-  await expect(seiten).toHaveText([/^Check durchführen/, /^Mängel/, /^Checks/, /^BZ-Kontrolle/]);
+  await expect(seiten).toHaveText([/^Check durchführen/, /^Mängel/, /^Durchgeführte Checks/, /^BZ-Kontrolle/]);
 
   // IDA-380: ein Wort, das nicht im Menü steht, findet die Seite dahinter.
   await feld.fill("Wareneingang");
