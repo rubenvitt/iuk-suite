@@ -51,6 +51,7 @@
   </div>
   <ul class="fakten" aria-label="Auf einen Blick">
     <li><span class="num">0 €</span> Lizenzkosten</li>
+    <li><span class="num">BY-NC-SA</span> nicht kommerziell</li>
     <li><span class="num">20</span> Apps, ein Login</li>
     <li><span class="num">1</span> Container auf eurem Server</li>
   </ul>
@@ -221,7 +222,7 @@
       <h2>Offen für alle, die helfen.</h2>
     </div>
     <div class="offen-text">
-      <p>Der Quellcode ist offen. Ihr dürft {{name}} nutzen, anpassen und weitergeben, <strong>aber nicht kommerziell</strong>: kein Verkauf, kein bezahlter Dienst. Wer eine angepasste Fassung weitergibt, tut das unter derselben Lizenz und mit offenem Quellcode.</p>
+      <p>Der Quellcode ist offen und steht unter <strong>{{lizenz}}</strong>. Ihr dürft {{name}} nutzen, anpassen und weitergeben, aber nicht kommerziell: kein Verkauf, kein bezahlter Dienst. Wer eine angepasste Fassung weitergibt, tut das unter derselben Lizenz.</p>
       <p>Entstanden ist {{name}} in einer DRK-Bereitschaft und dort jeden Tag in Gebrauch. Andere Bereitschaften, Einheiten und Hilfsorganisationen sind willkommen: mit Fragen, Fehlern und eigenen Ideen.</p>
       <div class="knoepfe">
         <a class="knopf" href="{{repo}}">Zum Repository</a>
@@ -279,7 +280,7 @@
     </div>
     <ul class="fuss-links">
       <li><a href="{{repo}}">Quellcode</a></li>
-      <li><a href="{{repo}}/blob/main/LICENSE">Lizenz</a></li>
+      <li><a href="{{repo}}/blob/main/LICENSE">Lizenz {{lizenz}}</a></li>
       <li><a href="{{repo}}/issues">Issues</a></li>
     </ul>
   </div>

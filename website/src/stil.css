@@ -160,7 +160,8 @@ figure { margin: 0; }
 @media (max-width: 640px) {
   .buehne > .fenster { width: 100%; }
   .buehne > .telefon { position: relative; width: 62%; margin: -72px 0 0 auto; }
-  .fakten li { padding-right: 16px; margin-right: 16px; }
+  .fakten { display: grid; grid-template-columns: 1fr 1fr; }
+  .fakten li { padding-right: 12px; margin-right: 0; border-right: 0; }
 }
 
 /* Abschnitte */
