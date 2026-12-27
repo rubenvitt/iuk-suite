@@ -7,6 +7,8 @@ import { rueckmeldeweg } from "@/core/rueckmeldung/konfiguration";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { nurSichtbare, sammle, sichtbareQuellen, zaehle } from "@/app/m/portal/_lib/faelligkeiten/sammeln";
 import { sichtSchluessel } from "@/core/faelligkeiten";
+import { Neujahrsgruss } from "@/app/m/portal/_ui/Neujahrsgruss";
+import { neujahrsJahr } from "@/app/m/portal/_lib/neujahr";
 import { FaelligkeitenKarte } from "@/app/m/portal/_ui/FaelligkeitenKarte";
 
 /**
@@ -51,9 +53,11 @@ export default async function PortalPage() {
   // „Was steht an" (IDA-297): nur wer ein Quellmodul verwaltet, sieht die Kachel.
   const quellen = sichtbareQuellen(sichtSchluessel(session?.user));
   const fristen = quellen.length > 0 ? nurSichtbare(sammle(quellen, new Date()), sichtSchluessel(session?.user)) : null;
+  const neuesJahr = neujahrsJahr(new Date());
   return (
     <>
       <Seitenkopf titel="Apps & Dienste" />
+      {neuesJahr !== null && <Neujahrsgruss jahr={neuesJahr} />}
       {fristen && <FaelligkeitenKarte zaehlung={zaehle(fristen)} ausgefallen={fristen.some((g) => g.fehler)} />}
       <DiensteRaster
         eintraege={eintraege}
