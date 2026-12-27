@@ -30,7 +30,7 @@ export function Vorschau({ titel, einleitung, abschluss, fragen }: { titel: stri
             <div className="ab-kopf">
               <p className="ab-kicker">
                 Umfrage
-                <span className="ab-wortzeichen">Einsatzbereit</span>
+                <span className="ab-wortzeichen">Bereitstand</span>
               </p>
               <p className={`ab-titel ${s.vorschauTitelText}`}>{titel.trim() || "Umfrage ohne Titel"}</p>
             </div>

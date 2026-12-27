@@ -516,7 +516,7 @@ Verteidigungslinie.
 
 **Aufbau (A4 Hochformat):** 3px Suite-Rot-Fahne am Oberrand · „Wie war der Dienstabend?" 40pt ·
 Gruppenname 16pt gedämpft · QR **90mm** zentriert · URL 12pt mono · eine Zeile „Anonym · 8 Noten,
-6 freie Zeilen · etwa 2 Minuten" · Fußzeile „Der Code gilt für alle Dienstabende." + Wortzeichen Einsatzbereit
+6 freie Zeilen · etwa 2 Minuten" · Fußzeile „Der Code gilt für alle Dienstabende." + Wortzeichen Bereitstand
 (umbenannt 03.12.2026, davor „IDA" und „Sammelhaus" — die Datierung aller Wechsel steht in
 `docs/design/feedback-oeffentliche-ansicht.md`, Kopf). Die beiden Fußzeilenteile stehen **8mm**
 auseinander (vorher 4mm): der Abstand muss als Trennung zwischen Satz und Marke lesbar bleiben, und

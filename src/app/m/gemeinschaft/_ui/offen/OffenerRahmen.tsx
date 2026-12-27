@@ -15,7 +15,7 @@ export function OffenerRahmen({ kicker, children }: { kicker: string; children: 
         <header className="go-kopf">
           <p className="go-kicker">
             {kicker}
-            <span className="go-wortzeichen">Einsatzbereit</span>
+            <span className="go-wortzeichen">Bereitstand</span>
           </p>
         </header>
         {children}

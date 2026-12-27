@@ -145,7 +145,7 @@
   animation: einblenden 0.5s ease-out 0.1s both;
 }
 
-/* „Einsatzbereit" steht auf der Unterkante des Stamms, nicht mittig daneben. */
+/* „Bereitstand" steht auf der Unterkante des Stamms, nicht mittig daneben. */
 .marke {
   display: flex;
   align-items: flex-end;
