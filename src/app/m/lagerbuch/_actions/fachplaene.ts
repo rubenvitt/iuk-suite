@@ -26,6 +26,7 @@ import {
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { fachSchluessel, SEITEN } from "../_lib/domain/laufweg";
 import { eigenerPlanName, VORSCHLAG_ARTEN } from "../_lib/domain/eigenerPlan";
+import { kastenKlemmen, UMRISSE } from "../_lib/domain/grundriss";
 import { eigenerPlanVorschlaegeFuerEinheit } from "../_lib/lesepfade/fachplaene";
 import { stammTypen } from "../_lib/stammTypen";
 import { naechsteSortierung, REIHENFOLGE_VERALTET, vollstaendigeReihenfolge } from "../_lib/reihenfolge";
@@ -177,8 +178,12 @@ export async function fachSpeichern(eingabe: unknown, db: DB = getDb()): Promise
           const alt = tx.select().from(faecher)
             .where(and(eq(faecher.id, v.id), eq(faecher.fachplanId, v.fachplanId))).get();
           if (!alt) throw new FachFehlt();
-          tx.update(faecher).set({ name: v.name, seite: v.seite, reihenfolge: v.reihenfolge })
-            .where(eq(faecher.id, v.id)).run();
+          // IDA-484: eine neue Seite legt das Fach dorthin; der gezogene Kasten gilt dann nicht mehr.
+          const neueLage = alt.seite !== v.seite || alt.reihenfolge !== v.reihenfolge;
+          tx.update(faecher).set({
+            name: v.name, seite: v.seite, reihenfolge: v.reihenfolge,
+            ...(neueLage ? { x: null, y: null, breite: null, hoehe: null } : {}),
+          }).where(eq(faecher.id, v.id)).run();
           if (alt.name !== v.name) einheiten = labelsNachziehen(tx, v.fachplanId, alt.name, v.name);
         } else {
           // IDA-476: ein neues Fach kommt ans Ende des Laufwegs.
@@ -224,6 +229,50 @@ export async function faecherOrdnen(eingabe: unknown, db: DB = getDb()): Promise
       });
     } catch {
       return festerFehler("Reihenfolge konnte nicht gespeichert werden.");
+    }
+    const einheiten = db.select({ id: lagerorte.id }).from(lagerorte)
+      .where(eq(lagerorte.fachplanId, v.fachplanId)).all().map((e) => e.id);
+    revalidate(v.fachplanId, einheiten);
+    return { ok: true };
+  });
+}
+
+const GrundrissSchema = z.object({
+  fachplanId: z.string().min(1),
+  umriss: z.enum(UMRISSE),
+  kaesten: z.array(z.object({
+    id: z.string().min(1),
+    x: z.number().int(),
+    y: z.number().int(),
+    breite: z.number().int(),
+    hoehe: z.number().int(),
+  })).max(500),
+});
+
+/**
+ * IDA-484 — DIE LAGEKARTE EINES PLANS, frei gezogen (Ruben 27.12.2026, Entwurf A): der Umriss und je
+ * Fach sein Kasten. Ein Fach, das fehlt, behält seinen Kasten; ein fremdes Fach ist ein Fehler.
+ * Jeder Kasten wird auf das Raster geklemmt (`kastenKlemmen`). Seite, Reihenfolge und Schritt bleiben.
+ */
+export async function grundrissSpeichern(eingabe: unknown, db: DB = getDb()): Promise<ActionErgebnis> {
+  const viewer = await requireLagerbuchAdmin();
+  return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis> => {
+    const geparst = GrundrissSchema.safeParse(eingabe);
+    if (!geparst.success) return validierungsFehler(geparst.error);
+    const v = geparst.data;
+    const plan = db.select({ id: fachplaene.id }).from(fachplaene).where(eq(fachplaene.id, v.fachplanId)).get();
+    if (!plan) return festerFehler("Fachplan nicht gefunden.");
+    const vorhanden = new Set(db.select({ id: faecher.id }).from(faecher).where(eq(faecher.fachplanId, v.fachplanId)).all().map((f) => f.id));
+    if (v.kaesten.some((k) => !vorhanden.has(k.id))) return festerFehler(REIHENFOLGE_VERALTET);
+    try {
+      db.transaction((tx) => {
+        tx.update(fachplaene).set({ umriss: v.umriss }).where(eq(fachplaene.id, v.fachplanId)).run();
+        for (const { id, ...k } of v.kaesten) {
+          tx.update(faecher).set(kastenKlemmen(k)).where(eq(faecher.id, id)).run();
+        }
+      });
+    } catch {
+      return festerFehler("Lagekarte konnte nicht gespeichert werden.");
     }
     const einheiten = db.select({ id: lagerorte.id }).from(lagerorte)
       .where(eq(lagerorte.fachplanId, v.fachplanId)).all().map((e) => e.id);
@@ -303,9 +352,11 @@ export async function eigenenFachplanAnlegen(eingabe: unknown, db: DB = getDb())
     const id = newId();
     try {
       db.transaction((tx) => {
-        tx.insert(fachplaene).values({ id, name: eigenerPlanName(einheit.name, vergeben), createdAt: new Date(), einheitId }).run();
-        for (const f of vorschlag.faecher) {
-          tx.insert(faecher).values({ id: newId(), fachplanId: id, ...f }).run();
+        tx.insert(fachplaene).values({
+          id, name: eigenerPlanName(einheit.name, vergeben), createdAt: new Date(), einheitId, umriss: vorschlag.umriss ?? "lang",
+        }).run();
+        for (const { kasten, ...f } of vorschlag.faecher) {
+          tx.insert(faecher).values({ id: newId(), fachplanId: id, ...f, ...(kasten ?? {}) }).run();
         }
         tx.update(lagerorte).set({ fachplanId: id }).where(eq(lagerorte.id, einheitId)).run();
       });

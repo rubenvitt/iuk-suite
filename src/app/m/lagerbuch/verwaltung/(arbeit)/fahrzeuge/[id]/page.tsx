@@ -45,7 +45,7 @@ import { FachplanWahl } from "./FachplanWahl";
 import { VersorgungsWahl } from "./VersorgungsWahl";
 import { lagerListe, versorgungslager } from "../../../../_lib/lesepfade/lager";
 import {
-  eigenerPlanVorschlaegeFuerEinheit, fachAuswahlFuerEinheit, fachplanOptionen, fachplanVorschlag, faecherVonPlan, lagenFuerEinheit, lageWarnungen,
+  eigenerPlanVorschlaegeFuerEinheit, fachAuswahlFuerEinheit, fachplanOptionen, fachplanVorschlag, faecherVonPlan, lagenFuerEinheit, lageWarnungen, umrissVon,
   typFuerEinheit,
 } from "../../../../_lib/lesepfade/fachplaene";
 import { lagenAlsListe } from "../../../../_lib/domain/laufweg";
@@ -559,7 +559,7 @@ export function fahrzeugInhalt(
                   <LageHinweise stand={lageStand} />
                   {planFaecher.length > 0 ? (
                     <div style={{ marginBlockStart: SPACE.lg }}>
-                      <Lagekarte faecher={planFaecher} />
+                      <Lagekarte faecher={planFaecher} umriss={umrissVon(db, fahrzeug.fachplanId)} />
                     </div>
                   ) : null}
                 </Card>

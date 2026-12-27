@@ -15,6 +15,7 @@ import { Lagekarte } from "../../../../_ui/Lagekarte";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { EinheitenZuweisung } from "./EinheitenZuweisung";
 import { FaecherEditor } from "./FaecherEditor";
+import { GrundrissEditor } from "./GrundrissEditor";
 import { FachplanAktionen } from "./FachplanAktionen";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +77,17 @@ export function fachplanInhalt(db: DB, id: string, typen: ReadonlyMap<string, st
       </Kennzahlen>
 
       <Card title="Lagekarte" style={{ marginBlockEnd: SPACE.lg }}>
-        <Lagekarte faecher={plan.faecher} />
+        {plan.faecher.length > 0 ? (
+          <GrundrissEditor
+            // Nach dem Speichern oder einem neuen Fach beginnt der Editor mit dem gespeicherten Stand.
+            key={JSON.stringify([plan.umriss, plan.faecher.map((f) => [f.id, f.kasten, f.seite, f.reihenfolge])])}
+            fachplanId={plan.id}
+            umriss={plan.umriss}
+            faecher={plan.faecher.map((f) => ({ id: f.id, name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, kasten: f.kasten }))}
+          />
+        ) : (
+          <Lagekarte faecher={[]} umriss={plan.umriss} />
+        )}
       </Card>
 
       <Card id="faecher" title="Fächer" style={{ marginBlockEnd: SPACE.lg }}>

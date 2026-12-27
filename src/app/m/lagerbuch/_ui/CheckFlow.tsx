@@ -47,6 +47,9 @@ import {
   LEERER_FAHRZEUGSTAND, fahrzeugNutzlast, fahrzeugOffen, istErsteHilfeKasten, kmText,
   type FahrzeugArt, type FahrzeugStand,
 } from "../_lib/domain/fahrzeugpruefung";
+import { Lagekarte, type LagekarteFach } from "./Lagekarte";
+import type { Umriss } from "../_lib/domain/grundriss";
+import { fachSchluessel } from "../_lib/domain/laufweg";
 import s from "./helfer.module.css";
 
 /**
@@ -249,6 +252,7 @@ export function CheckFlow({
   verfall,
   verfallFach = {},
   faecherFolge = [],
+  grundriss,
   warn,
   andereEinheitErreichbar,
   kontoZugang,
@@ -300,6 +304,11 @@ export function CheckFlow({
    * nur danach. Ein Fach, das hier fehlt, kommt dahinter — so verliert kein Fach seinen Platz.
    */
   faecherFolge?: { fach: string; lage: string | null }[];
+  /**
+   * IDA-484 — DIE LAGEKARTE DER EINHEIT über dem Zählschritt: Umriss und Fächer des Fachplans mit
+   * ihrem Kasten. Ohne Plan fehlt sie, und der Zählschritt sieht aus wie vorher.
+   */
+  grundriss?: { umriss: Umriss; faecher: LagekarteFach[] };
   warn: VerfallSchwellen;
   /**
    * DIE HERKUNFT DES ZUGANGS — DRK-305: `true` heisst „angemeldetes Konto, kein
@@ -2183,6 +2192,27 @@ export function CheckFlow({
           ) : null}
         </div>
         <div className={s.zaehlSpalte}>
+        {/*
+          IDA-484 — DIE LAGEKARTE ÜBER DEN FÄCHERN: das offene Fach ist umrandet, erledigte sind grün,
+          ein Tipp auf ein Fach öffnet es. Die Namen des Plans werden auf die Labels der Einheit
+          abgebildet (`fachSchluessel`), damit offen und erledigt zum Zählschritt passen.
+        */}
+        {grundriss && grundriss.faecher.length > 0 ? (() => {
+          const label = new Map(nachFach.map(({ fach }) => [fachSchluessel(fach), fach]));
+          const karte = grundriss.faecher.map((f) => ({ ...f, name: label.get(fachSchluessel(f.name)) ?? f.name }));
+          return (
+            <div className={s.zaehlKarte} data-rolle="check-lagekarte">
+              <Lagekarte
+                faecher={karte}
+                umriss={grundriss.umriss}
+                legende={false}
+                aktuell={aktivesFach}
+                erledigt={new Set(nachFach.filter(({ fach }) => fachErledigt(fach)).map(({ fach }) => fach))}
+                onWahl={(fach) => { if (label.has(fachSchluessel(fach))) oeffne(fach); }}
+              />
+            </div>
+          );
+        })() : null}
         <div className={s.fachraster} data-rolle="zaehlliste">
           {nachFach.map(({ fach, lage, ablesenImFach: plombenImFach, imFach, bzImFach, geraeteImFach: geraeteHier, setzenImFach }) => {
             const auf = aktivesFach === fach;

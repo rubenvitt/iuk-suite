@@ -1019,6 +1019,10 @@
     "kind": "context",
     "via": "eigenenFachplanAnlegen"
   },
+  "src/app/m/lagerbuch/_actions/fachplaene.ts#grundrissSpeichern": {
+    "kind": "context",
+    "via": "grundrissSpeichern"
+  },
   "src/app/m/lagerbuch/_actions/lager.ts#versorgungslagerSetzen": {
     "kind": "context",
     "via": "versorgungslagerSetzen"

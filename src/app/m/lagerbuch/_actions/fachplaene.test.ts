@@ -24,7 +24,7 @@ vi.mock("../_db/client", () => ({
 
 import {
   eigenenFachplanAnlegen, fachLoeschen, fachplanAnlegen, fachplanLoeschen, fachplanUmbenennen, fachplanZuweisen, fachSpeichern,
-  faecherOrdnen,
+  faecherOrdnen, grundrissSpeichern,
 } from "./fachplaene";
 
 const JETZT = new Date("2026-12-06T10:00:00Z");
@@ -57,11 +57,11 @@ async function plan(name = "RTW") {
 }
 
 describe("Bauform und Riegel", () => {
-  it("exportiert genau die acht bewachten Actions", async () => {
+  it("exportiert genau die neun bewachten Actions", async () => {
     const mod = await import("./fachplaene");
     expect(Object.keys(mod).sort()).toEqual([
       "eigenenFachplanAnlegen", "fachLoeschen", "fachSpeichern", "fachplanAnlegen", "fachplanLoeschen", "fachplanUmbenennen",
-      "fachplanZuweisen", "faecherOrdnen",
+      "fachplanZuweisen", "faecherOrdnen", "grundrissSpeichern",
     ]);
   });
 
@@ -246,6 +246,46 @@ describe("Freie Fachfolge (IDA-476)", () => {
   });
 });
 
+describe("Lagekarte frei gezogen (IDA-484)", () => {
+  it("speichert Umriss und Kästen, klemmt sie aufs Raster und lehnt fremde Fächer ab", async () => {
+    const id = await plan();
+    const einheitId = einheit("rtw-1", { fachplanId: id });
+    const a = wertVon<{ id: string }>(await fachSpeichern({ fachplanId: id, name: "A", seite: "links", reihenfolge: 1 }, t.db)).id;
+    const b = wertVon<{ id: string }>(await fachSpeichern({ fachplanId: id, name: "B", seite: "heck", reihenfolge: 1 }, t.db)).id;
+    revalidiert.length = 0;
+
+    expect(await grundrissSpeichern({
+      fachplanId: id, umriss: "anhaenger",
+      kaesten: [{ id: a, x: 4, y: 3, breite: 5, hoehe: 2 }, { id: b, x: 28, y: -2, breite: 9, hoehe: 0 }],
+    }, t.db)).toEqual({ ok: true });
+
+    expect(t.db.select({ u: fachplaene.umriss }).from(fachplaene).where(eq(fachplaene.id, id)).get()?.u).toBe("anhaenger");
+    const kasten = (fid: string) => t.db.select({ x: faecher.x, y: faecher.y, breite: faecher.breite, hoehe: faecher.hoehe })
+      .from(faecher).where(eq(faecher.id, fid)).get();
+    expect(kasten(a)).toEqual({ x: 4, y: 3, breite: 5, hoehe: 2 });
+    expect(kasten(b)).toEqual({ x: 21, y: 0, breite: 9, hoehe: 1 });
+    expect(revalidiert).toContain(`/m/lagerbuch/verwaltung/fahrzeuge/${einheitId}`);
+
+    const anderer = await plan("KTW");
+    const fremd = wertVon<{ id: string }>(await fachSpeichern({ fachplanId: anderer, name: "X", seite: "innen", reihenfolge: 1 }, t.db)).id;
+    expect(await grundrissSpeichern({ fachplanId: id, umriss: "lang", kaesten: [{ id: fremd, x: 0, y: 0, breite: 1, hoehe: 1 }] }, t.db))
+      .toEqual({ ok: false, fehler: "Die Liste hat sich inzwischen geändert. Lade die Seite neu." });
+    expect(await grundrissSpeichern({ fachplanId: id, umriss: "rund", kaesten: [] }, t.db)).toMatchObject({ ok: false });
+  });
+
+  it("eine neue Seite nimmt den gezogenen Kasten weg, ein neuer Name nicht", async () => {
+    const id = await plan();
+    const a = wertVon<{ id: string }>(await fachSpeichern({ fachplanId: id, name: "A", seite: "links", reihenfolge: 1 }, t.db)).id;
+    await grundrissSpeichern({ fachplanId: id, umriss: "lang", kaesten: [{ id: a, x: 4, y: 3, breite: 5, hoehe: 2 }] }, t.db);
+    const x = () => t.db.select({ x: faecher.x }).from(faecher).where(eq(faecher.id, a)).get()?.x;
+
+    wertVon(await fachSpeichern({ fachplanId: id, id: a, name: "A neu", seite: "links", reihenfolge: 1 }, t.db));
+    expect(x()).toBe(4);
+    wertVon(await fachSpeichern({ fachplanId: id, id: a, name: "A neu", seite: "rechts", reihenfolge: 1 }, t.db));
+    expect(x()).toBeNull();
+  });
+});
+
 describe("eigener Fachplan je Einheit (IDA-484)", () => {
   async function gemeinsamerPlan() {
     const id = await plan("RTW");
@@ -258,10 +298,17 @@ describe("eigener Fachplan je Einheit (IDA-484)", () => {
     const gemeinsam = await gemeinsamerPlan();
     einheit("RTW 1", { fachplanId: gemeinsam });
     einheit("RTW 2", { fachplanId: gemeinsam });
+    const [f1] = t.db.select({ id: faecher.id }).from(faecher).where(eq(faecher.fachplanId, gemeinsam)).orderBy(asc(faecher.schritt)).all();
+    await grundrissSpeichern({ fachplanId: gemeinsam, umriss: "kurz", kaesten: [{ id: f1.id, x: 6, y: 2, breite: 4, hoehe: 3 }] }, t.db);
     const { id } = wertVon<{ id: string }>(await eigenenFachplanAnlegen({ einheitId: "RTW 1", art: "kopie" }, t.db));
 
     const eigener = t.db.select().from(fachplaene).where(eq(fachplaene.id, id)).get();
-    expect(eigener).toMatchObject({ name: "RTW 1", einheitId: "RTW 1" });
+    expect(eigener).toMatchObject({ name: "RTW 1", einheitId: "RTW 1", umriss: "kurz" });
+    // Die gezogene Lagekarte kommt mit.
+    expect(t.db.select({ x: faecher.x, breite: faecher.breite }).from(faecher)
+      .where(eq(faecher.fachplanId, id)).orderBy(asc(faecher.schritt)).all()).toEqual([
+      { x: 6, breite: 4 }, { x: null, breite: null },
+    ]);
     expect(t.db.select({ name: faecher.name, seite: faecher.seite, schritt: faecher.schritt }).from(faecher)
       .where(eq(faecher.fachplanId, id)).orderBy(asc(faecher.schritt)).all()).toEqual([
       { name: "Fach 1", seite: "links", schritt: 1 },

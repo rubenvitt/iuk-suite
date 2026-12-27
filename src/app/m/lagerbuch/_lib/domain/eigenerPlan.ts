@@ -11,14 +11,17 @@
  * ⚠️ DER SERVER RECHNET DEN VORSCHLAG BEIM ANLEGEN NEU. Der Client schickt nur, WELCHEN er will;
  * was in der Vorschau stand, ist eine Anzeige, keine Eingabe.
  */
+import type { Kasten, Umriss } from "./grundriss";
 import { fachSchluessel, laufwegFolge, type Lagen, type Seite } from "./laufweg";
 
-export type FachEntwurf = { name: string; seite: Seite; reihenfolge: number; schritt: number };
+/** `kasten`: der gezogene Platz auf der Lagekarte; fehlt er, gilt die Vorgabe aus der Seite. */
+export type FachEntwurf = { name: string; seite: Seite; reihenfolge: number; schritt: number; kasten?: Kasten | null };
 
 export const VORSCHLAG_ARTEN = ["kopie", "faecher", "leer"] as const;
 export type VorschlagArt = (typeof VORSCHLAG_ARTEN)[number];
 
-export type EigenerPlanVorschlag = { art: VorschlagArt; titel: string; faecher: FachEntwurf[] };
+/** `umriss` nur bei der Kopie: die Zeichnung des Vorbilds kommt mit. */
+export type EigenerPlanVorschlag = { art: VorschlagArt; titel: string; faecher: FachEntwurf[]; umriss?: Umriss };
 
 /**
  * Die Seite, die ein Fachname nahelegt — „Heck – Geräte“ liegt am Heck, „Notfallrucksack“ ist
@@ -38,7 +41,7 @@ export function planKopie(faecher: readonly FachEntwurf[]): FachEntwurf[] {
   const lagen: Lagen = new Map(faecher.map((f) => [fachSchluessel(f.name), f]));
   return [...faecher]
     .sort((a, b) => laufwegFolge(lagen)(a.name, b.name))
-    .map((f, i) => ({ name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: i + 1 }));
+    .map((f, i) => ({ name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: i + 1, kasten: f.kasten ?? null }));
 }
 
 /**
@@ -83,13 +86,16 @@ export function eigenerPlanVorschlaege({
   labels,
   lagen,
 }: {
-  vorlage: { name: string; faecher: readonly FachEntwurf[] } | null;
+  vorlage: { name: string; faecher: readonly FachEntwurf[]; umriss?: Umriss } | null;
   labels: readonly string[];
   lagen: Lagen;
 }): EigenerPlanVorschlag[] {
   const aus: EigenerPlanVorschlag[] = [];
   if (vorlage && vorlage.faecher.length > 0) {
-    aus.push({ art: "kopie", titel: `Wie „${vorlage.name}“`, faecher: planKopie(vorlage.faecher) });
+    aus.push({
+      art: "kopie", titel: `Wie „${vorlage.name}“`, faecher: planKopie(vorlage.faecher),
+      ...(vorlage.umriss ? { umriss: vorlage.umriss } : {}),
+    });
   }
   const eigene = planAusFaechern(labels, lagen);
   if (eigene.length > 0 && !(aus[0] && gleich(aus[0].faecher, eigene))) {

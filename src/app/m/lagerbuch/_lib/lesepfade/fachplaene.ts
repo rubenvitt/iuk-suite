@@ -11,6 +11,7 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { fachplaene, faecher, geraete, lagerorte, o2Flaschen, plomben, bzGeraete, sollPositionen } from "../../_db/schema";
 import { fachSchluessel, laufwegFolge, lageText, type FachLage, type Lagen, type Seite } from "../domain/laufweg";
+import { kastenAusSpalten, type Kasten, type Umriss } from "../domain/grundriss";
 import { eigenerPlanVorschlaege, type EigenerPlanVorschlag } from "../domain/eigenerPlan";
 import type { Leser } from "./bestand";
 
@@ -18,6 +19,8 @@ export type FachZeile = {
   id: string; name: string; seite: Seite; reihenfolge: number; lage: string;
   /** IDA-476: die Stelle im Laufweg; die Liste kommt schon danach sortiert. */
   schritt: number;
+  /** IDA-484: der gezogene Kasten auf der Lagekarte, `null` = Vorgabe aus der Seite. */
+  kasten: Kasten | null;
 };
 
 export type FachplanUebersichtZeile = {
@@ -54,6 +57,7 @@ export function faecherVonPlan(db: Leser, fachplanId: string): FachZeile[] {
   return zeilen
     .map((f) => ({
       id: f.id, name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: f.schritt, lage: lageText(f),
+      kasten: kastenAusSpalten(f),
     }))
     .sort((a, b) => laufwegFolge(lagen)(a.name, b.name));
 }
@@ -65,6 +69,8 @@ export type FachplanDetail = {
   einheiten: { id: string; name: string }[];
   /** IDA-484: gesetzt, wenn das der eigene Plan genau dieser Einheit ist. */
   eigenVon: { id: string; name: string } | null;
+  /** IDA-484: die Zeichnung unter der Lagekarte. */
+  umriss: Umriss;
 };
 
 export function fachplanDetail(db: Leser, id: string): FachplanDetail | null {
@@ -76,7 +82,7 @@ export function fachplanDetail(db: Leser, id: string): FachplanDetail | null {
   const eigenVon = p.einheitId
     ? db.select({ id: lagerorte.id, name: lagerorte.name }).from(lagerorte).where(eq(lagerorte.id, p.einheitId)).get() ?? null
     : null;
-  return { id: p.id, name: p.name, faecher: faecherVonPlan(db, id), einheiten, eigenVon };
+  return { id: p.id, name: p.name, faecher: faecherVonPlan(db, id), einheiten, eigenVon, umriss: p.umriss };
 }
 
 /**
@@ -153,6 +159,31 @@ function labelsDerEinheit(db: Leser, einheitId: string) {
  * wird vom gemeinsamen Plan, den sie hat, sonst vom Plan, der zu ihrem Typ passt. `null`, wenn die
  * Einheit schon einen eigenen Plan hat oder keine ist.
  */
+/** IDA-484: die Zeichnung unter der Lagekarte eines Plans; ohne Plan das lange Fahrzeug. */
+export function umrissVon(db: Leser, fachplanId: string | null): Umriss {
+  if (!fachplanId) return "lang";
+  return db.select({ umriss: fachplaene.umriss }).from(fachplaene).where(eq(fachplaene.id, fachplanId)).get()?.umriss ?? "lang";
+}
+
+/**
+ * IDA-484: die Lagekarte einer Einheit für den Check — Umriss und Fächer ihres Plans mit Kasten.
+ * `null` ohne Plan.
+ */
+export function grundrissFuerEinheit(db: Leser, einheitId: string): {
+  umriss: Umriss;
+  faecher: { name: string; seite: Seite; reihenfolge: number; schritt: number; kasten: Kasten | null }[];
+} | null {
+  const einheit = db.select({ fachplanId: lagerorte.fachplanId }).from(lagerorte)
+    .where(eq(lagerorte.id, einheitId)).get();
+  if (!einheit?.fachplanId) return null;
+  return {
+    umriss: umrissVon(db, einheit.fachplanId),
+    faecher: faecherVonPlan(db, einheit.fachplanId).map((f) => ({
+      name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: f.schritt, kasten: f.kasten,
+    })),
+  };
+}
+
 export function eigenerPlanVorschlaegeFuerEinheit(
   db: Leser,
   einheitId: string,
@@ -166,7 +197,7 @@ export function eigenerPlanVorschlaegeFuerEinheit(
   const vorlage = (einheit.fachplanId ? gemeinsam.find((p) => p.id === einheit.fachplanId) : undefined)
     ?? fachplanVorschlag(gemeinsam, typFuerEinheit(einheit, stammTypen));
   return eigenerPlanVorschlaege({
-    vorlage: vorlage ? { name: vorlage.name, faecher: faecherVonPlan(db, vorlage.id) } : null,
+    vorlage: vorlage ? { name: vorlage.name, faecher: faecherVonPlan(db, vorlage.id), umriss: umrissVon(db, vorlage.id) } : null,
     labels: labelsDerEinheit(db, einheitId).labels,
     lagen: lagenFuerEinheit(db, einheitId),
   });

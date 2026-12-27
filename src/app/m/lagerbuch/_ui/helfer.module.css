@@ -1021,6 +1021,13 @@
  */
 .zaehlBuehne { display: flex; flex-direction: column }
 .zaehlSpalte { min-width: 0 }
+/* IDA-484: die Lagekarte über den Fächern, im Kartenkasten wie die Zeilen. */
+.zaehlKarte {
+  background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 14px;
+  padding: 6px; margin-bottom: 12px;
+}
+/* Am Telefon höchstens ein knappes Drittel der Höhe: gezählt wird darunter. */
+.zaehlKarte svg { max-block-size: 28svh; margin-inline: auto }
 .fachleiste { display: contents }
 .fachleiste > .zaehlStand { order: 1 }
 .fachleisteNav { display: none }

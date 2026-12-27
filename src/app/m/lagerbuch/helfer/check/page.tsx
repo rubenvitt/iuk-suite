@@ -10,7 +10,7 @@ import { fachVerfallFuerLagerort, verfallFuerLagerort } from "../../_lib/lesepfa
 import { letzterCheckZeitpunkt } from "../../_lib/lesepfade/checks";
 import { kurzcheckVorlage, letzteCheckId } from "../../_lib/lesepfade/kurzcheck";
 import { plombenFuerLagerort } from "../../_lib/lesepfade/plomben";
-import { lagenFuerEinheit } from "../../_lib/lesepfade/fachplaene";
+import { grundrissFuerEinheit, lagenFuerEinheit } from "../../_lib/lesepfade/fachplaene";
 import { faecherImLaufweg, lageText, lageVon } from "../../_lib/domain/laufweg";
 import { boxOrt } from "../../_lib/lesepfade/entnahmebox";
 import { versorgungslager } from "../../_lib/lesepfade/lager";
@@ -536,6 +536,9 @@ export default async function CheckSeite({
     return { fach, lage: lage ? lageText(lage) : null };
   });
 
+  // IDA-484: die Lagekarte des Plans über dem Zählschritt.
+  const grundriss = grundrissFuerEinheit(db, gewaehlt.id) ?? undefined;
+
   const plombenFuerFlow = plombenListe.map((p) => ({
     id: p.id, bezeichnung: p.bezeichnung, fachLabel: p.fachLabel,
     erwartet: art === "kurz" && p.nummer !== null ? plombenNummerNorm(p.nummer) : null,
@@ -597,6 +600,7 @@ export default async function CheckSeite({
         verfall={verfall}
         verfallFach={verfallFach}
         faecherFolge={faecherFolge}
+        grundriss={grundriss}
         letzterCheckText={letzterCheckText}
         // IDA-247: nur eine Kiste, die aufnimmt, wird angeboten. Der Abschluss
         // prueft dasselbe noch einmal, falls sie waehrend des Checks wegfaellt.

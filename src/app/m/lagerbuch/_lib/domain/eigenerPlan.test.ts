@@ -19,11 +19,11 @@ describe("planKopie", () => {
   it("behält Lage und nummeriert den Laufweg ab 1 in der bisherigen Folge", () => {
     const kopie = planKopie([
       { name: "B", seite: "rechts", reihenfolge: 1, schritt: 7 },
-      { name: "A", seite: "links", reihenfolge: 1, schritt: 3 },
+      { name: "A", seite: "links", reihenfolge: 1, schritt: 3, kasten: { x: 2, y: 3, breite: 4, hoehe: 2 } },
     ]);
     expect(kopie).toEqual([
-      { name: "A", seite: "links", reihenfolge: 1, schritt: 1 },
-      { name: "B", seite: "rechts", reihenfolge: 1, schritt: 2 },
+      { name: "A", seite: "links", reihenfolge: 1, schritt: 1, kasten: { x: 2, y: 3, breite: 4, hoehe: 2 } },
+      { name: "B", seite: "rechts", reihenfolge: 1, schritt: 2, kasten: null },
     ]);
   });
 });

@@ -143,7 +143,7 @@ export function FachplanWahl({
             </Flex>
           </Radio.Group>
           {gewaehlt && gewaehlt.faecher.length > 0 ? (
-            <Lagekarte faecher={gewaehlt.faecher} titel={`Vorschau: ${gewaehlt.titel}`} />
+            <Lagekarte faecher={gewaehlt.faecher} umriss={gewaehlt.umriss} titel={`Vorschau: ${gewaehlt.titel}`} />
           ) : null}
           {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
         </Flex>
