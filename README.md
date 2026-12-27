@@ -212,3 +212,21 @@ Aufgaben werden in Zunder im Projekt „IDA" geführt; der Link
 `https://zunder.rubeen.dev/#/aufgabe/<uuid>` steht im Commit-Body (ältere Commits nennen
 `DRK-<n>`). Release Notes für Anwender liegen als Code unter `src/app/m/portal/_lib/neuigkeiten/`
 und erscheinen im Portal.
+
+## Lizenz
+
+Copyright (C) 2026 Ruben Vitt
+
+Dieses Programm ist freie Software. Du darfst es unter den Bedingungen der
+[GNU Affero General Public License, Version 3](LICENSE) (SPDX: `AGPL-3.0-only`) nutzen,
+weitergeben und ändern, auch kommerziell. Wer eine geänderte Fassung weitergibt oder als
+Netzdienst für andere betreibt, muss deren vollständigen Quellcode unter derselben Lizenz
+zugänglich machen. Es gibt keine Gewährleistung.
+
+Nicht unter dieser Lizenz stehen:
+
+- Zeichen von Icons8 (`src/core/ikonen/`): Lizenz von Icons8, nicht weitergebbar unter der AGPL.
+- Schriften: jeweils eigene Lizenz ihrer Schriftfamilie (meist SIL Open Font License 1.1).
+- Bilder, Fotos und Grafiken Dritter: Sie behalten die Lizenz ihrer Quelle.
+- Name und Zeichen des Deutschen Roten Kreuzes und das Rotkreuzzeichen: Sie sind rechtlich
+  geschützt, diese Lizenz gibt kein Recht, sie zu verwenden.
