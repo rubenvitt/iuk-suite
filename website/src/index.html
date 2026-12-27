@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{name}} · {{unterzeile}}</title>
+<meta name="description" content="{{name}} bündelt Lager, Fahrzeuge, Geräte, Einsatztagebuch, Dienstabende und Planung einer Bereitschaft in einer Web-Suite. Open Source unter {{lizenz}}, selbst betrieben.">
+<meta name="theme-color" content="{{farbe.papier}}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="{{farbe.nacht}}" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://{{domain}}/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{name}} · {{unterzeile}}">
+<meta property="og:description" content="Lager, Fahrzeuge, Geräte, Einsatztagebuch und Dienstabende in einer Web-Suite. Open Source, auf eurem eigenen Server.">
+<meta property="og:url" content="https://{{domain}}/">
+<meta property="og:image" content="https://{{domain}}/bilder/vorschau.png">
+<meta property="og:locale" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/schrift/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/stil.css">
+<script src="/bewegung.js" defer></script>
+</head>
+<body>
+<a class="sprung" href="#inhalt">Zum Inhalt</a>
+
+<header class="kopf">
+  <div class="rahmen kopf-innen">
+    <a class="marke" href="/" aria-label="{{name}}, zur Startseite">
+      <svg class="zeichen" viewBox="543 217 323 820" aria-hidden="true"><rect class="z-stamm" x="553" y="552" width="130" height="480" rx="40"/><circle class="z-punkt" cx="618" cy="461" r="68"/><path class="z-welle z-welle-1" d="M645.9 329.9 A134 134 0 0 1 751 477.3"/><path class="z-welle z-welle-2" d="M663.5 246.8 A219 219 0 0 1 829.5 517.7"/></svg>
+      <span class="wortmarke">{{name}}</span>
+    </a>
+    <nav class="kopf-nav" aria-label="Seitenbereiche">
+      <a href="#apps">Apps</a>
+      <a href="#alltag">Im Alltag</a>
+      <a href="#betrieb">Betrieb</a>
+      <a href="#offen">Open Source</a>
+    </nav>
+    <a class="knopf knopf-klein" href="{{repo}}">GitHub</a>
+  </div>
+</header>
+
+<main id="inhalt">
+
+<section class="held rahmen">
+  <p class="kicker">Open Source für Bereitschaften</p>
+  <h1>Alles, was eure Bereitschaft <span class="unterstrich">einsatzbereit</span> hält.</h1>
+  <p class="vorspann">{{name}} bündelt Lager, Fahrzeuge, Geräte, Einsatztagebuch, Dienstabende und Planung in einer Web-Suite. Ein Login, eine Oberfläche, auf eurem eigenen Server.</p>
+  <div class="knoepfe">
+    <a class="knopf" href="{{repo}}">Quellcode ansehen</a>
+    <a class="knopf knopf-leise" href="#apps">Alle 20 Apps</a>
+  </div>
+  <ul class="fakten" aria-label="Auf einen Blick">
+    <li><span class="num">{{lizenz}}</span> Lizenz</li>
+    <li><span class="num">20</span> Apps, ein Login</li>
+    <li><span class="num">1</span> Container auf eurem Server</li>
+  </ul>
+
+  <div class="buehne" aria-hidden="false">
+    <figure class="fenster">
+      <div class="fenster-leiste" aria-hidden="true"><i></i><i></i><i></i><span>lagerbuch.eure-bereitschaft.de</span></div>
+      <picture>
+        <source srcset="/bilder/lagerbuch-dunkel.webp" media="(prefers-color-scheme: dark)">
+        <img src="/bilder/lagerbuch-hell.webp" width="1280" height="800" alt="Lagerbuch-Übersicht: Kennzahlen zu Mängeln, fälligen Geräten, Sauerstoff und Verfall, darunter die Liste „Was steht an“.">
+      </picture>
+    </figure>
+    <figure class="telefon">
+      <picture>
+        <source srcset="/bilder/tel-helfer-dunkel.webp" media="(prefers-color-scheme: dark)">
+        <img src="/bilder/tel-helfer-hell.webp" width="390" height="844" alt="Lagerbuch am Telefon: Entnahme mit Artikelliste und Bestand, unten die Reiter Entnahme, Box, Check und Mangel.">
+      </picture>
+    </figure>
+  </div>
+</section>
+
+<section class="abschnitt rahmen" id="apps">
+  <div class="abschnitt-kopf">
+    <p class="kicker">Apps</p>
+    <h2>Zwanzig Werkzeuge, eine Oberfläche.</h2>
+    <p class="vorspann">Jede App hat eine eigene Adresse und eigene Rechte. Ihr nehmt in Betrieb, was ihr braucht.</p>
+  </div>
+
+  <div class="bereiche">
+    <div class="bereich">
+      <h3>Einsatz &amp; Lage</h3>
+      <dl>
+        <div><dt>Einsatztagebuch</dt><dd>Einsätze dokumentieren, auch als Desktop-App am Einsatzrechner.</dd></div>
+        <div><dt>Lagemonitor</dt><dd>Lagekarte, Wetter, Warnungen und Meldungen auf dem Großbildschirm im Führungsfahrzeug.</dd></div>
+        <div><dt>Kommunikationspläne</dt><dd>Pläne und Fernmeldeskizzen mit taktischen Zeichen erstellen, drucken und teilen.</dd></div>
+        <div><dt>Funkgeräte</dt><dd>Ausleihe per QR-Code, Bestand und Softwarestände.</dd></div>
+        <div><dt>Drohnentraining</dt><dd>Aufgabenkatalog und Fortschritt für die Ausbildung im Drohnentrupp.</dd></div>
+      </dl>
+    </div>
+    <div class="bereich">
+      <h3>Material &amp; Technik</h3>
+      <dl>
+        <div><dt>Lagerbuch</dt><dd>Material, Verfall, Inventur und Fahrzeug-Checks. Helfer buchen per Zugangscode, ohne Konto.</dd></div>
+        <div><dt>Fahrzeuge</dt><dd>Stammdaten, Prüftermine, Reifen, Kilometer und eine Hallentafel.</dd></div>
+        <div><dt>Gerätewartung</dt><dd>Stromerzeuger, Heizungen, I&amp;K-Technik: Prüffristen, Mängel, QR-Code am Gerät.</dd></div>
+        <div><dt>Verpflegungslager</dt><dd>Getränke und Lebensmittel mit MHD im Blick.</dd></div>
+        <div><dt>QR-Codes</dt><dd>QR-Codes für Links, WLAN und Kontakte, auch offline.</dd></div>
+        <div><dt>Unterkunftsrechner</dt><dd>Unterkunft und Zelte für eine Lage berechnen und ausdrucken.</dd></div>
+      </dl>
+    </div>
+    <div class="bereich">
+      <h3>Menschen &amp; Planung</h3>
+      <dl>
+        <div><dt>Helfer</dt><dd>Wer ist dabei, übernommen aus HiOrg-Server oder einer Excel-Datei.</dd></div>
+        <div><dt>Veranstaltungen</dt><dd>Sanitätsdienste und Veranstaltungen an einem Ort.</dd></div>
+        <div><dt>Schichtplanung</dt><dd>Schichten zu Veranstaltung und Einsatz im Voraus planen.</dd></div>
+        <div><dt>Aufgaben</dt><dd>Aufgaben verteilen und nachhalten, als Liste oder Brett.</dd></div>
+        <div><dt>Gemeinschaft</dt><dd>Events, Projekte und Vermietung, auch für Mitglieder ohne Konto.</dd></div>
+        <div><dt>Abstimmen</dt><dd>Geheime Wahlen und Umfragen.</dd></div>
+      </dl>
+    </div>
+    <div class="bereich">
+      <h3>Austausch</h3>
+      <dl>
+        <div><dt>Portal</dt><dd>Alle Apps, „Was steht an“ und Neuigkeiten auf einer Startseite.</dd></div>
+        <div><dt>Dienstabend</dt><dd>Anonyme Rückmeldung per QR-Code, Quiz am Beamer und ein Kummerkasten.</dd></div>
+        <div><dt>Dateien</dt><dd>Freigabelinks mit Passwort und Ablauf, Abgabe mit Virenscan.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="abschnitt rahmen" id="alltag">
+  <div class="abschnitt-kopf">
+    <p class="kicker">Im Alltag</p>
+    <h2>Gebaut am Regal, im Fahrzeug und am Dienstabend.</h2>
+  </div>
+
+  <article class="zeile">
+    <div class="zeile-text">
+      <p class="nummer num">01</p>
+      <h3>Was steht an, an einer Stelle.</h3>
+      <p>Prüffristen, Verfall, Sauerstoff, offene Mängel und Fahrzeugtermine laufen aus allen Apps zusammen. Wer zuständig ist, bekommt eine Push-Nachricht, bevor etwas überfällig wird.</p>
+    </div>
+    <figure class="fenster">
+      <div class="fenster-leiste" aria-hidden="true"><i></i><i></i><i></i><span>wartung.eure-bereitschaft.de</span></div>
+      <picture>
+        <source srcset="/bilder/wartung-dunkel.webp" media="(prefers-color-scheme: dark)">
+        <img src="/bilder/wartung-hell.webp" width="1280" height="800" loading="lazy" alt="Gerätewartung: Kennzahlen zu überfälligen und bald fälligen Geräten, darunter die Liste der Fristen mit Ort und Zuständigkeit.">
+      </picture>
+    </figure>
+  </article>
+
+  <article class="zeile zeile-telefon">
+    <div class="zeile-text">
+      <p class="nummer num">02</p>
+      <h3>Helfer brauchen kein Konto.</h3>
+      <p>Ein Zugangscode oder ein QR-Code am Regal reicht. Am Telefon entnehmen, auffüllen, den Fahrzeug-Check durchgehen und einen Mangel melden, mit großen Tasten und klaren Schritten.</p>
+    </div>
+    <div class="telefone">
+      <figure class="telefon">
+        <picture>
+          <source srcset="/bilder/tel-helfer-dunkel.webp" media="(prefers-color-scheme: dark)">
+          <img src="/bilder/tel-helfer-hell.webp" width="390" height="844" loading="lazy" alt="Lagerbuch am Telefon mit der Artikelliste zur Entnahme.">
+        </picture>
+      </figure>
+      <figure class="telefon">
+        <picture>
+          <source srcset="/bilder/tel-wartung-dunkel.webp" media="(prefers-color-scheme: dark)">
+          <img src="/bilder/tel-wartung-hell.webp" width="390" height="844" loading="lazy" alt="Gerätewartung am Telefon mit Kennzahlen und fälligen Prüfungen.">
+        </picture>
+      </figure>
+    </div>
+  </article>
+
+  <article class="zeile zeile-telefon">
+    <div class="zeile-text">
+      <p class="nummer num">03</p>
+      <h3>Ehrliche Rückmeldung zum Dienstabend.</h3>
+      <p>Ein QR-Code an der Wand, zwei Minuten am eigenen Telefon, anonym. Die Gruppenleitung sieht den Trend über die Abende und kann gezielt nachbessern.</p>
+    </div>
+    <div class="telefone">
+      <figure class="telefon">
+        <picture>
+          <source srcset="/bilder/tel-feedback-dunkel.webp" media="(prefers-color-scheme: dark)">
+          <img src="/bilder/tel-feedback-hell.webp" width="390" height="844" loading="lazy" alt="Rückmeldebogen zum Dienstabend am Telefon mit Schulnoten von 1 bis 6.">
+        </picture>
+      </figure>
+    </div>
+  </article>
+
+  <article class="zeile">
+    <div class="zeile-text">
+      <p class="nummer num">04</p>
+      <h3>Eine Startseite für alles.</h3>
+      <p>Nach der Anmeldung sieht jede und jeder die Apps, für die es Rechte gibt, nach Bereichen sortiert. „Springen zu“ findet jede Seite in jeder App.</p>
+    </div>
+    <figure class="fenster">
+      <div class="fenster-leiste" aria-hidden="true"><i></i><i></i><i></i><span>portal.eure-bereitschaft.de</span></div>
+      <picture>
+        <source srcset="/bilder/portal-dunkel.webp" media="(prefers-color-scheme: dark)">
+        <img src="/bilder/portal-hell.webp" width="1280" height="800" loading="lazy" alt="Portal mit allen Apps, gruppiert nach Einsatz und Lage, Material und Technik, Menschen und Planung sowie Austausch.">
+      </picture>
+    </figure>
+  </article>
+</section>
+
+<section class="abschnitt rahmen" id="betrieb">
+  <div class="abschnitt-kopf">
+    <p class="kicker">Betrieb</p>
+    <h2>Eure Daten bleiben auf eurem Server.</h2>
+    <p class="vorspann">Kein Abo, kein fremder Dienst. {{name}} läuft als ein Container hinter eurem Reverse Proxy.</p>
+  </div>
+  <ul class="raster">
+    <li><h3>Ein Login</h3><p>Single Sign-on über Pocket ID mit Passkeys. Gruppen entscheiden, wer welche App sieht und verwaltet.</p></li>
+    <li><h3>Eine Datenbank je App</h3><p>SQLite, täglich gesichert und extern ausgelagert. Keine Datenbank-Server zu pflegen.</p></li>
+    <li><h3>Telefon zuerst</h3><p>Jede Seite funktioniert am Telefon, am Tablet in der Fahrzeughalle und am Schreibtisch, hell und dunkel.</p></li>
+    <li><h3>Updates ohne Handarbeit</h3><p>Jeder Stand bekommt eine Versionsnummer, und was sich für Anwender ändert, steht als Neuigkeit im Portal.</p></li>
+    <li><h3>Öffentliche Wege abgesichert</h3><p>Formulare ohne Anmeldung sind vor Bots geschützt, Uploads laufen durch einen Virenscanner.</p></li>
+    <li><h3>Anschluss an KI-Assistenten</h3><p>Ein MCP-Server für ausgewählte Apps, ohne personenbezogene Daten.</p></li>
+  </ul>
+</section>
+
+<section class="abschnitt rahmen" id="offen">
+  <div class="offen">
+    <div>
+      <p class="kicker">Open Source</p>
+      <h2>Offen, und es bleibt offen.</h2>
+    </div>
+    <div class="offen-text">
+      <p>Der Quellcode steht unter der <strong>{{lizenz}}</strong>. Ihr dürft {{name}} nutzen, anpassen und weitergeben. Wer eine veränderte Fassung weitergibt oder als Dienst anbietet, legt seinen Quellcode ebenfalls offen.</p>
+      <p>Entstanden ist {{name}} in einer DRK-Bereitschaft und dort jeden Tag in Gebrauch. Andere Bereitschaften, Einheiten und Hilfsorganisationen sind willkommen: mit Fragen, Fehlern und eigenen Ideen.</p>
+      <div class="knoepfe">
+        <a class="knopf" href="{{repo}}">Zum Repository</a>
+        <a class="knopf knopf-leise" href="{{repo}}/issues">Frage oder Fehler melden</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="verwandt">
+    <h3 class="kicker">Passt dazu</h3>
+    <ul>
+      <li><a href="https://flugmappe.de">Flugmappe</a><span>Einsatzdokumentation für Drohnentrupps, als App im Browser.</span></li>
+      <li><a href="https://github.com/rubenvitt/suchlage">Suchlage</a><span>Lagekarte für Personensuchen mit Drohnenflügen, Spur und Video.</span></li>
+      <li><a href="https://github.com/rubenvitt/lagemonitor">Lagemonitor</a><span>Die Anzeige im Führungsfahrzeug, gespeist aus {{name}}.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="abschnitt rahmen" id="fragen">
+  <div class="abschnitt-kopf">
+    <p class="kicker">Fragen</p>
+    <h2>Was oft gefragt wird.</h2>
+  </div>
+  <div class="fragen">
+    <details>
+      <summary>Was kostet {{name}}?</summary>
+      <p>Die Software kostet nichts. Ihr braucht einen Linux-Server mit Docker und eine Domain, unter der die Apps erreichbar sind.</p>
+    </details>
+    <details>
+      <summary>Ist das nur etwas für das DRK?</summary>
+      <p>Entstanden ist es in einer DRK-Bereitschaft, die Begriffe kommen aus dem Sanitäts- und Betreuungsdienst. Lager, Fahrzeuge, Geräte und Dienstabende gibt es aber bei jeder Hilfsorganisation.</p>
+    </details>
+    <details>
+      <summary>Müssen wir alle Apps nutzen?</summary>
+      <p>Nein. Jede App läuft unter einer eigenen Adresse und lässt sich einzeln in Betrieb nehmen. Wer nur das Lagerbuch will, nimmt nur das Lagerbuch.</p>
+    </details>
+    <details>
+      <summary>Was passiert mit unseren Daten?</summary>
+      <p>Sie liegen auf eurem Server, in eurer Datenbank, in euren Backups. {{name}} enthält keine Tracker und keine Werbung.</p>
+    </details>
+    <details>
+      <summary>Wer hilft beim Einrichten?</summary>
+      <p>Die Anleitung steht im Repository. Wo sie nicht weiterhilft, schreibt ein Issue auf GitHub.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer class="fuss">
+  <div class="rahmen fuss-innen">
+    <div class="marke">
+      <svg class="zeichen" viewBox="543 217 323 820" aria-hidden="true"><rect class="z-stamm" x="553" y="552" width="130" height="480" rx="40"/><circle class="z-punkt" cx="618" cy="461" r="68"/><path class="z-welle" d="M645.9 329.9 A134 134 0 0 1 751 477.3"/><path class="z-welle" d="M663.5 246.8 A219 219 0 0 1 829.5 517.7"/></svg>
+      <span><span class="wortmarke">{{name}}</span><br><span class="leise">{{unterzeile}}</span></span>
+    </div>
+    <ul class="fuss-links">
+      <li><a href="{{repo}}">Quellcode</a></li>
+      <li><a href="{{repo}}/blob/main/LICENSE">Lizenz {{lizenz}}</a></li>
+      <li><a href="{{repo}}/issues">Issues</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

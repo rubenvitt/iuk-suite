@@ -22,7 +22,7 @@ import nextTypescript from "eslint-config-next/typescript";
  * Next-Regeln hier passen dort nicht.
  */
 const eslintConfig = [
-  { ignores: [".claude/**", "docs/design/**/vorlage/**", "apps/**"] },
+  { ignores: [".claude/**", "docs/design/**/vorlage/**", "apps/**", "website/**"] },
   ...nextCoreWebVitals,
   ...nextTypescript,
 ];
