@@ -55,6 +55,8 @@ export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: 
       laengeCm: cm.laengeCm ?? null, breiteCm: cm.breiteCm ?? null, hoeheCm: cm.hoeheCm ?? null,
       // Ganz leer heißt „nicht erfasst“; ist eine Zahl da, zählen die leeren als 0.
       staerke: anhaenger || staerke.every((n) => n === null) ? null : [staerke[0] ?? 0, staerke[1] ?? 0, staerke[2] ?? 0],
+      // Ein Anhänger hat keinen Motor.
+      motorArt: anhaenger ? null : w.motorArt, leistungKw: anhaenger ? null : w.leistungKw,
     };
     fuehreAus(() => technikSpeichernAction(akte.fahrzeug.id, eingabe), "Technische Daten gespeichert.", schliessen);
   }
@@ -134,16 +136,20 @@ export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: 
         <div className={s.raster}>
           {zahl("sitze", "Sitzplätze", { max: 20 })}
           {zahl("tragen", "Tragen", { max: 8 })}
-          <Form.Item label="Art des Motors" htmlFor="fz-technik-motorArt" {...hilfe("motorArt")}>
-            <Select<Motorart>
-              id="fz-technik-motorArt"
-              allowClear
-              value={w.motorArt ?? undefined}
-              onChange={(v) => setW({ ...w, motorArt: v ?? null })}
-              options={MOTORARTEN.map((m) => ({ value: m.wert, label: m.text }))}
-            />
-          </Form.Item>
-          {zahl("leistungKw", "Leistung Motor (kW)", { max: 2000 })}
+          {!anhaenger && (
+            <>
+              <Form.Item label="Art des Motors" htmlFor="fz-technik-motorArt" {...hilfe("motorArt")}>
+                <Select<Motorart>
+                  id="fz-technik-motorArt"
+                  allowClear
+                  value={w.motorArt ?? undefined}
+                  onChange={(v) => setW({ ...w, motorArt: v ?? null })}
+                  options={MOTORARTEN.map((m) => ({ value: m.wert, label: m.text }))}
+                />
+              </Form.Item>
+              {zahl("leistungKw", "Motorleistung (kW)", { max: 2000 })}
+            </>
+          )}
           {zahl("tueren", "Türen", { max: 9 })}
           {zahl("achsen", "Achsen", { max: 6 })}
           {zahl("reifenProAchse", "Reifen pro Achse", { max: 8 })}

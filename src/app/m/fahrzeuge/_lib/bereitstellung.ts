@@ -7,8 +7,8 @@
  * wie `helfer/_lib/bereitstellung.ts`.
  *
  * Herausgegeben werden ALLE Fahrzeuge, auch die deaktivierten, mit ihrem Status: ein Empfänger muss
- * unterscheiden können, ob ein Fahrzeug außer Dienst ist (bei sich deaktivieren) oder es nie gab. Die
- * `bemerkung` bleibt hier — sie ist eine Notiz für die Fahrzeugverwaltung, kein Stammdatum.
+ * unterscheiden können, ob ein Fahrzeug außer Dienst ist (bei sich deaktivieren) oder es nicht gibt (nie
+ * oder gelöscht, `loescheFahrzeug`). Die `bemerkung` bleibt hier — eine Notiz der Verwaltung, kein Stammdatum.
  *
  * Wer hier ein Feld ergänzt, prüft zuerst, ob ein Empfänger es wirklich braucht; `bereitstellung.test.ts`
  * hält die Feldliste fest.

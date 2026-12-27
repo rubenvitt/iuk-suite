@@ -124,6 +124,14 @@ describe("Fahrzeugakte: leer", () => {
     expect(knoepfe()).not.toContain("Kilometerstand eintragen");
   });
 
+  it("ein Anhänger hat keinen Motor, aber Türen und Achsen", async () => {
+    await zeige(leereAkte({ art: "anhaenger" }), true);
+    await clickElement(knopf("Technische Daten bearbeiten"));
+    expect(existsPortal("#fz-technik-motorArt")).toBe(false);
+    expect(existsPortal("#fz-technik-leistungKw")).toBe(false);
+    expect(existsPortal("#fz-technik-achsen")).toBe(true);
+  });
+
   it("eine neue Prüfung beginnt bei der HU und geht mit Art und Abstand an die Action", async () => {
     await zeige(leereAkte(), true);
     await clickElement(knopf("Prüfung hinzufügen"));

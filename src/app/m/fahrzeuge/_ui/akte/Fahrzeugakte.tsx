@@ -300,8 +300,12 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise }: { eint
                 )}
                 <dt>Sitzplätze</dt><dd>{t.sitze ?? NICHT_ERFASST}</dd>
                 {t.tragen ? <><dt>Tragen</dt><dd>{t.tragen}</dd></> : null}
-                <dt>Art des Motors</dt><dd>{MOTORARTEN.find((m) => m.wert === t.motorArt)?.text ?? NICHT_ERFASST}</dd>
-                <dt>Leistung Motor</dt><dd>{t.leistungKw !== null ? `${t.leistungKw} kW` : NICHT_ERFASST}</dd>
+                {!anhaenger && (
+                  <>
+                    <dt>Art des Motors</dt><dd>{MOTORARTEN.find((m) => m.wert === t.motorArt)?.text ?? NICHT_ERFASST}</dd>
+                    <dt>Motorleistung</dt><dd>{t.leistungKw !== null ? `${t.leistungKw} kW` : NICHT_ERFASST}</dd>
+                  </>
+                )}
                 <dt>Türen</dt><dd>{t.tueren ?? NICHT_ERFASST}</dd>
                 <dt>Achsen</dt><dd>{t.achsen ?? NICHT_ERFASST}</dd>
                 <dt>Reifen pro Achse</dt><dd>{t.reifenProAchse ?? NICHT_ERFASST}</dd>
