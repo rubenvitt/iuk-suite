@@ -406,5 +406,33 @@
   "src/app/m/wiki/(oeffentlich)/o/[token]/[seite]/page.tsx#notFound:!daten:1": {
     "kind": "excluded",
     "reason": "Leseansicht über den Freigabelink: diese Seite gibt es im freigegebenen Bereich nicht (anderer Bereich, Papierkorb, unbekannter Slug); keine Entscheidung gegen eine Person."
+  },
+  "src/app/m/wiki/(app)/page.tsx#redirect:erster:1": {
+    "kind": "excluded",
+    "reason": "Umleitung zur Leseansicht bzw. zum ersten Bereich; die Leseansicht ist erlaubt, Schreiben nur ausgeblendet, keine Entscheidung gegen eine Person."
+  },
+  "src/app/m/wiki/(app)/b/[bereich]/page.tsx#notFound:!bereich:1": {
+    "kind": "excluded",
+    "reason": "Gewöhnlich fehlende Zeile (Bereich oder Seite gibt es nicht oder sie ist für die Person unsichtbar) oder Leerzustand; keine Entscheidung gegen eine Person."
+  },
+  "src/app/m/wiki/(app)/b/[bereich]/[seite]/page.tsx#notFound:!gelesen:1": {
+    "kind": "excluded",
+    "reason": "Gewöhnlich fehlende Zeile (Bereich oder Seite gibt es nicht oder sie ist für die Person unsichtbar) oder Leerzustand; keine Entscheidung gegen eine Person."
+  },
+  "src/app/m/wiki/(app)/b/[bereich]/[seite]/bearbeiten/page.tsx#notFound:!gelesen:1": {
+    "kind": "excluded",
+    "reason": "Gewöhnlich fehlende Zeile (Bereich oder Seite gibt es nicht oder sie ist für die Person unsichtbar) oder Leerzustand; keine Entscheidung gegen eine Person."
+  },
+  "src/app/m/wiki/(app)/b/[bereich]/[seite]/bearbeiten/page.tsx#redirect:!bereich.darfSchreiben:1": {
+    "kind": "excluded",
+    "reason": "Umleitung zur Leseansicht bzw. zum ersten Bereich; die Leseansicht ist erlaubt, Schreiben nur ausgeblendet, keine Entscheidung gegen eine Person."
+  },
+  "src/app/m/wiki/(app)/neu/page.tsx#notFound:!bereich:1": {
+    "kind": "excluded",
+    "reason": "Gewöhnlich fehlende Zeile (Bereich oder Seite gibt es nicht oder sie ist für die Person unsichtbar) oder Leerzustand; keine Entscheidung gegen eine Person."
+  },
+  "src/app/m/wiki/(app)/neu/page.tsx#redirect:!bereich.darfSchreiben:1": {
+    "kind": "excluded",
+    "reason": "Umleitung zur Leseansicht bzw. zum ersten Bereich; die Leseansicht ist erlaubt, Schreiben nur ausgeblendet, keine Entscheidung gegen eine Person."
   }
 }
