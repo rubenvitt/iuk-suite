@@ -1,7 +1,8 @@
 # Runbook: Inbetriebnahme des MCP-Servers der Suite (`mcp`)
 
 Ein MCP-Server für die ganze Suite (IDA-367), Endpunkt `https://<SUITE_HOST_MCP>/mcp` (Vorschlag
-`mcp.iuk-ue.de`). Er wächst Modul für Modul; das erste ist die Gerätewartung. Wer sich anmeldet, kann genau
+`mcp.iuk-ue.de`). Er wächst Modul für Modul; das erste ist die Gerätewartung, dazu lesend die Fahrzeuge
+(`fahrzeuge/_mcp/werkzeuge.ts`, IDA-488). Wer sich anmeldet, kann genau
 das, was er in der App darf: jedes Werkzeug läuft durch dieselben Riegel und Schreibvorgänge wie die App
 (`wartung/_lib/zugang.ts` `aktionFuer`, `wartung/_lib/vorgaenge.ts`).
 

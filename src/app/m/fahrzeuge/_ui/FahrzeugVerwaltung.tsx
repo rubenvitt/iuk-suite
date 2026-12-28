@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { App, Button, Drawer } from "antd";
+import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { Statuschip } from "@/core/status/Statuschip";
 import { Kartentabelle, Zeilenaktionen, filterAktiv, nachText, trifftWert, werteAlsFilter, zustandsFilter, type FilterZustand } from "@/core/tabelle";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
@@ -107,7 +108,13 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten }: { liste: FahrzeugDT
       <Seitenkopf
         titel="Fahrzeuge"
         beschreibung={`${aktiv} im Dienst`}
-        aktionen={darfVerwalten ? <Button type="primary" onClick={() => setFormular({ eintrag: null })}>Fahrzeug anlegen</Button> : undefined}
+        aktionen={
+          <>
+            {/* IDA-488: die ganze Liste mit Technik und Terminen, unabhängig vom Filter der Tabelle. */}
+            <Button href="/export.xlsx" download icon={<Icons8Ikone name="download" groesse={16} />}>Excel herunterladen</Button>
+            {darfVerwalten ? <Button type="primary" onClick={() => setFormular({ eintrag: null })}>Fahrzeug anlegen</Button> : null}
+          </>
+        }
       />
 
       <Kartentabelle<FahrzeugDTO>
