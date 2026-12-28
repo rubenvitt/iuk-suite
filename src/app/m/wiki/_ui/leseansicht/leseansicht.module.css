@@ -1,0 +1,459 @@
+/*
+ * DIE LESEANSICHT ÜBER DEN FREIGABELINK (`/o/<token>`) — öffentliche Ansicht: kein antd, eigene Variablen
+ * (`--wl-*`, Falle 2: `--ant-*` gibt es hier nicht), mobile-first, hell/dunkel über `<html data-theme>`
+ * (`docs/design/README.md`, nie `prefers-color-scheme`). Anmutung nach dem Entwurf „Ohne Anmeldung“
+ * (`wiki-poc`, `.pub*`). Suite-Rot nur am Wortzeichen, nie als Fläche.
+ */
+.seite {
+  --wl-tinte: #18181b;
+  --wl-stahl: #62626b;
+  --wl-linie: #e7e7e4;
+  --wl-papier: #fafaf9;
+  --wl-karte: #ffffff;
+  --wl-auswahl: #f2f2f1;
+  --wl-weich: #f5f5f4;
+  --wl-gelb: #8a5200;
+  --wl-marke: #c8000f;
+  --wl-treffer: color-mix(in srgb, #f5c542 45%, transparent);
+  --wl-ruhig: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --wl-mono: var(--font-geist-mono), ui-monospace, monospace;
+  min-height: 100dvh;
+  background: var(--wl-karte);
+  color: var(--wl-tinte);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 15px;
+  overflow-x: clip;
+}
+
+:global(:root[data-theme="dark"]) .seite {
+  --wl-tinte: #fafafa;
+  --wl-stahl: #a1a1aa;
+  --wl-linie: #27272a;
+  --wl-papier: #09090b;
+  --wl-karte: #111113;
+  --wl-auswahl: #1f1f23;
+  --wl-weich: #141416;
+  --wl-gelb: #d9a032;
+  --wl-marke: #f4655a;
+  --wl-treffer: color-mix(in srgb, #f5c542 30%, transparent);
+}
+
+.seite *,
+.seite *::before,
+.seite *::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.innen {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+/* ---------------------------------------------------------------- Kopf */
+
+.kopf {
+  border-bottom: 1px solid var(--wl-linie);
+  padding: 28px 0 20px;
+  background: linear-gradient(var(--wl-papier), var(--wl-karte));
+}
+
+.marke {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--wl-marke);
+}
+
+.marke::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  border-radius: 2px;
+}
+
+.titel {
+  font-size: clamp(30px, 7vw, 48px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  margin: 12px 0 20px;
+  overflow-wrap: anywhere;
+}
+
+.suche {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 520px;
+  height: 48px;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--wl-linie);
+  border-radius: 12px;
+  background: var(--wl-karte);
+  color: var(--wl-stahl);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.suche:focus-within {
+  border-color: var(--wl-tinte);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--wl-tinte) 8%, transparent);
+}
+
+.suche input {
+  flex: 1;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--wl-tinte);
+  font: 16px inherit;
+  font-family: inherit;
+}
+
+.suche input::placeholder {
+  color: var(--wl-stahl);
+}
+
+.suchknopf {
+  flex: none;
+  min-width: 44px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--wl-linie);
+  border-radius: 8px;
+  background: var(--wl-weich);
+  color: var(--wl-tinte);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.suchknopf:focus-visible,
+.eintrag:focus-visible,
+.zuruecksetzen:focus-visible {
+  outline: 2px solid var(--wl-tinte);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- Raster */
+
+.raster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 16px;
+  padding-bottom: 72px;
+}
+
+.liste {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.eintrag {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--wl-linie);
+  border-radius: 999px;
+  color: var(--wl-stahl);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+  scroll-snap-align: start;
+  transition: background 0.15s, color 0.15s;
+}
+
+.eintrag:hover {
+  color: var(--wl-tinte);
+}
+
+.eintrag[aria-current="page"] {
+  background: var(--wl-auswahl);
+  color: var(--wl-tinte);
+  font-weight: 600;
+}
+
+.nichts {
+  padding: 10px 2px;
+  color: var(--wl-stahl);
+}
+
+.zuruecksetzen {
+  color: var(--wl-stahl);
+  font-size: 14px;
+  padding: 10px 2px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.artikel {
+  animation: ein 0.32s var(--wl-ruhig) both;
+}
+
+.artikelTitel {
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stand {
+  font-size: 13px;
+  color: var(--wl-stahl);
+  margin: 8px 0 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.leer {
+  display: grid;
+  place-items: center;
+  min-height: 60dvh;
+  padding: 24px;
+  text-align: center;
+  color: var(--wl-stahl);
+  font-size: 16px;
+}
+
+@keyframes ein {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (min-width: 760px) {
+  .innen {
+    padding: 0 20px;
+  }
+  .kopf {
+    padding: 40px 0 26px;
+  }
+  .raster {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 48px;
+    padding-top: 30px;
+    padding-bottom: 80px;
+  }
+  .liste {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    flex-direction: column;
+    gap: 2px;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  .eintrag {
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 15px;
+    white-space: normal;
+  }
+  .eintrag[data-tiefe="1"] {
+    padding-left: 26px;
+  }
+  .eintrag[data-tiefe="2"] {
+    padding-left: 40px;
+  }
+  .eintrag[data-tiefe="3"] {
+    padding-left: 54px;
+  }
+  .artikelTitel {
+    font-size: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artikel {
+    animation: none;
+  }
+  .suche,
+  .eintrag {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- Markdown (`_lib/markdown`, Klassen `.md*`) */
+
+.seite :global(.md) {
+  font-size: 16px;
+  line-height: 1.65;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+.seite :global(.md h2) {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 34px 0 10px;
+}
+.seite :global(.md h3),
+.seite :global(.md h4),
+.seite :global(.md h5),
+.seite :global(.md h6) {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 24px 0 8px;
+}
+.seite :global(.md p) {
+  margin: 0 0 14px;
+}
+.seite :global(.md ul),
+.seite :global(.md ol) {
+  margin: 0 0 16px;
+  padding-left: 22px;
+}
+.seite :global(.md li) {
+  margin: 4px 0;
+}
+.seite :global(.md code) {
+  font-family: var(--wl-mono);
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border: 1px solid var(--wl-linie);
+  border-radius: 5px;
+  background: var(--wl-weich);
+}
+.seite :global(.md pre) {
+  background: var(--wl-weich);
+  border: 1px solid var(--wl-linie);
+  border-radius: 10px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  margin: 0 0 16px;
+}
+.seite :global(.md pre code) {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.seite :global(.md a) {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.seite :global(.md img) {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.seite :global(.md blockquote) {
+  margin: 0 0 16px;
+  padding-left: 14px;
+  border-left: 3px solid var(--wl-linie);
+  color: var(--wl-stahl);
+}
+.seite :global(.md hr) {
+  border: 0;
+  border-top: 1px solid var(--wl-linie);
+  margin: 24px 0;
+}
+.seite :global(.md mark) {
+  background: var(--wl-treffer);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.seite :global(.md-tabelle) {
+  overflow-x: auto;
+  margin: 0 0 18px;
+  border: 1px solid var(--wl-linie);
+  border-radius: 10px;
+}
+.seite :global(.md table) {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+.seite :global(.md th) {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--wl-stahl);
+  background: var(--wl-weich);
+}
+.seite :global(.md th),
+.seite :global(.md td) {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--wl-linie);
+  vertical-align: top;
+}
+.seite :global(.md tr:last-child td) {
+  border-bottom: 0;
+}
+.seite :global(.md-kasten) {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 0 0 18px;
+  border: 1px solid var(--wl-linie);
+  border-left: 3px solid var(--wl-tinte);
+  border-radius: 8px;
+  background: var(--wl-karte);
+  font-size: 15px;
+}
+.seite :global(.md-kasten p) {
+  margin: 0;
+}
+.seite :global(.md-kasten-titel) {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding-top: 2px;
+}
+.seite :global(.md-achtung) {
+  border-left-color: var(--wl-gelb);
+}
+.seite :global(.md-achtung .md-kasten-titel) {
+  color: var(--wl-gelb);
+}
+.seite :global(.md-aufgaben) {
+  list-style: none;
+  padding-left: 0;
+}
+.seite :global(.md-aufgaben li) {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.seite :global(.md-aufgaben .kasten) {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--wl-stahl);
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+  transform: translateY(2px);
+}
+.seite :global(.md-aufgaben li.an) {
+  color: var(--wl-stahl);
+}
+.seite :global(.md-aufgaben li.an .kasten) {
+  background: var(--wl-tinte);
+  border-color: var(--wl-tinte);
+  color: var(--wl-karte);
+}

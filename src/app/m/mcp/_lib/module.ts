@@ -5,6 +5,7 @@
  */
 import { fahrzeugeMcp } from "@/app/m/fahrzeuge/_mcp/werkzeuge";
 import { wartungMcp } from "@/app/m/wartung/_mcp/werkzeuge";
+import { wikiMcp } from "@/app/m/wiki/_mcp/werkzeuge";
 import type { McpModul } from "./modul";
 
-export const MCP_MODULE: readonly McpModul[] = [wartungMcp, fahrzeugeMcp];
+export const MCP_MODULE: readonly McpModul[] = [wartungMcp, fahrzeugeMcp, wikiMcp];

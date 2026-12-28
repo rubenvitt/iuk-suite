@@ -398,5 +398,13 @@
   "src/app/m/abstimmen/ergebnis/[geheimnis]/page.tsx#notFound:!sicht:1": {
     "kind": "excluded",
     "reason": "Öffentlicher Ergebnislink: unbekanntes Geheimnis, Wahl nicht ausgezählt oder Schalter aus — das Ergebnis ist nicht freigegeben; keine Entscheidung gegen eine Person."
+  },
+  "src/app/m/wiki/(oeffentlich)/o/[token]/page.tsx#notFound:!daten:1": {
+    "kind": "excluded",
+    "reason": "Leseansicht über den Freigabelink: diese Seite gibt es im freigegebenen Bereich nicht (anderer Bereich, Papierkorb, unbekannter Slug); keine Entscheidung gegen eine Person."
+  },
+  "src/app/m/wiki/(oeffentlich)/o/[token]/[seite]/page.tsx#notFound:!daten:1": {
+    "kind": "excluded",
+    "reason": "Leseansicht über den Freigabelink: diese Seite gibt es im freigegebenen Bereich nicht (anderer Bereich, Papierkorb, unbekannter Slug); keine Entscheidung gegen eine Person."
   }
 }

@@ -26,6 +26,7 @@ const AUSNAHMEN: { praefix: string; grund: string }[] = [
   { praefix: "src/app/m/uav/(teilnehmer)/", grund: "Teilnehmerflächen im Kiosk, ohne Shell" },
   { praefix: "src/app/m/verpflegung/h/", grund: "Helferweg am Telefon, ohne Shell" },
   { praefix: "src/app/m/wartung/(geraet)/", grund: "am Gerät per Telefon, MinimalShell" },
+  { praefix: "src/app/m/wiki/(oeffentlich)/", grund: "Leseansicht über den Freigabelink, öffentlich, ohne Shell" },
   { praefix: "src/app/m/unterkunft/druck/", grund: "Druckfläche, ein Blatt" },
 ];
 

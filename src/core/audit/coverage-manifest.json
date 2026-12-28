@@ -1760,5 +1760,27 @@
   "src/app/m/abstimmen/u/[geheimnis]/qr.png/route.ts#GET": {
     "kind": "excluded",
     "reason": "Technical generated asset, not a business export."
-  }
+  },
+  "src/app/m/wiki/api/v1/[...pfad]/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Wiki-HTTP-API mit Schlüssel (wk_…): GET liest nur (Bereiche, Seiten, Suche) und schreibt nichts außer „zuletzt benutzt“ am Schlüssel; eine Ablehnung (403) schreibt apiAnfrage über auditDenied."
+  },
+  "src/app/m/wiki/api/v1/[...pfad]/route.ts#POST": {
+    "kind": "context",
+    "reason": "Wiki-HTTP-API mit Schlüssel (wk_…): jeder schreibende Endpunkt läuft über die Vorgänge des Moduls, die den Audit-Kontext des Schlüssels setzen (wiki/_lib/vorgaenge.ts, schreibend); eine Ablehnung (403) schreibt apiAnfrage über auditDenied."
+  },
+  "src/app/m/wiki/api/v1/[...pfad]/route.ts#PUT": {
+    "kind": "context",
+    "reason": "Wiki-HTTP-API mit Schlüssel (wk_…): jeder schreibende Endpunkt läuft über die Vorgänge des Moduls, die den Audit-Kontext des Schlüssels setzen (wiki/_lib/vorgaenge.ts, schreibend); eine Ablehnung (403) schreibt apiAnfrage über auditDenied."
+  },
+  "src/app/m/wiki/api/v1/[...pfad]/route.ts#DELETE": {
+    "kind": "context",
+    "reason": "Wiki-HTTP-API mit Schlüssel (wk_…): jeder schreibende Endpunkt läuft über die Vorgänge des Moduls, die den Audit-Kontext des Schlüssels setzen (wiki/_lib/vorgaenge.ts, schreibend); eine Ablehnung (403) schreibt apiAnfrage über auditDenied."
+  },
+  "src/app/m/wiki/(oeffentlich)/o/[token]/dateien/[id]/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Leseansicht über den Freigabelink eines Wiki-Bereichs: liefert ein Bild oder einen Anhang dieses Bereichs an anonyme Leser aus; keine Person, keine Änderung."
+  },
+  "src/app/m/wiki/_actions/schnittstellen.ts#schluesselAnlegenAktion": { "kind": "context", "via": "verwalte" },
+  "src/app/m/wiki/_actions/schnittstellen.ts#schluesselWiderrufenAktion": { "kind": "context", "via": "verwalte" }
 }

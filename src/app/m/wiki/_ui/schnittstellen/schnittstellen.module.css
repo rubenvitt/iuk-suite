@@ -1,0 +1,242 @@
+/*
+ * „Schnittstellen“ — Haarlinie wie die übrige Verwaltung (Entwurf `wiki-poc`, `.schnitt`, `.werkzeug-zeile`,
+ * `.verb-*`). Eigene Variablen statt `--ant-*` (Falle 2), hell/dunkel über `<html data-theme>`. Bedienelemente
+ * bleiben antd mit dem Suite-Theme (44 px).
+ */
+.schnitt {
+  --ws-tinte: #18181b;
+  --ws-stahl: #62626b;
+  --ws-linie: #e7e7e4;
+  --ws-weich: #f5f5f4;
+  --ws-gelb: #8a5200;
+  --ws-rot: #a2000c;
+  --ws-mono: var(--font-geist-mono), ui-monospace, monospace;
+  padding: 4px 0 60px;
+  color: var(--ws-tinte);
+  overflow-x: clip;
+  animation: ein 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+:global(:root[data-theme="dark"]) .schnitt {
+  --ws-tinte: #fafafa;
+  --ws-stahl: #a1a1aa;
+  --ws-linie: #27272a;
+  --ws-weich: #141416;
+  --ws-gelb: #d9a032;
+  --ws-rot: #e45a66;
+}
+
+.schnitt * {
+  min-width: 0;
+}
+
+.titel {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0 0 20px;
+}
+
+.abschnitt {
+  margin-bottom: 36px;
+}
+
+.kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--ws-linie);
+}
+
+.kopf h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.adresse {
+  font-family: var(--ws-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--ws-stahl);
+  overflow-wrap: anywhere;
+}
+
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.zeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--ws-linie);
+  transition: background 0.15s;
+}
+
+.zeile:hover {
+  background: var(--ws-weich);
+}
+
+.zeile code {
+  font: 13px var(--ws-mono);
+  overflow-wrap: anywhere;
+}
+
+.zweck {
+  grid-column: 1 / -1;
+  color: var(--ws-stahl);
+  font-size: 13px;
+}
+
+.chip {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.api {
+  grid-template-columns: 58px minmax(0, 1fr);
+}
+
+.verb {
+  font: 600 11px var(--ws-mono);
+  padding: 3px 0;
+  border-radius: 5px;
+  text-align: center;
+  border: 1px solid var(--ws-linie);
+}
+
+.verbGET {
+  color: var(--ws-stahl);
+}
+
+.verbPOST,
+.verbPUT {
+  color: var(--ws-gelb);
+  border-color: color-mix(in srgb, var(--ws-gelb) 35%, transparent);
+}
+
+.verbDELETE {
+  color: var(--ws-rot);
+  border-color: color-mix(in srgb, var(--ws-rot) 35%, transparent);
+}
+
+.codeblock {
+  position: relative;
+  margin-top: 14px;
+  border: 1px solid var(--ws-linie);
+  border-radius: 10px;
+  background: var(--ws-weich);
+}
+
+.codeblock pre {
+  margin: 0;
+  padding: 14px 56px 14px 16px;
+  overflow-x: auto;
+  font: 13px/1.6 var(--ws-mono);
+}
+
+.codeblock > :global(button) {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+.schluesselName {
+  overflow-wrap: anywhere;
+}
+
+.anfang {
+  font: 12px var(--ws-mono);
+  color: var(--ws-stahl);
+}
+
+.stapel {
+  display: grid;
+  gap: 16px;
+}
+
+.feld {
+  display: grid;
+  gap: 6px;
+}
+
+.feldname {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ws-stahl);
+}
+
+.fehler {
+  font-size: 13px;
+  color: var(--ws-rot);
+}
+
+.linkfeld {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--ws-linie);
+  border-radius: 10px;
+  background: var(--ws-weich);
+}
+
+.klartext {
+  flex: 1 1 200px;
+  font: 13px var(--ws-mono);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.warnzeile {
+  font-size: 13px;
+  color: var(--ws-gelb);
+}
+
+@keyframes ein {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (min-width: 760px) {
+  .zeile {
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr) auto;
+  }
+  .chip {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .zweck {
+    grid-column: auto;
+    color: inherit;
+    font-size: 14px;
+  }
+  .api {
+    grid-template-columns: 64px minmax(0, 300px) minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schnitt {
+    animation: none;
+  }
+  .zeile {
+    transition: none;
+  }
+}
