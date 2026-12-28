@@ -4,6 +4,7 @@
   "domain": "bereitstand.de",
   "repo": "https://github.com/rubenvitt/iuk-suite",
   "lizenz": "CC BY-NC-SA 4.0",
+  "verantwortlich": "Ruben Vitt",
   "farben": {
     "tinte": "#18181b",
     "stahl": "#62626b",
