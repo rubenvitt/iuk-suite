@@ -27,6 +27,7 @@ export const FIGUREN = [
   "query",
   "rail",
   "relay",
+  "riffle",
   "router",
   "settle",
   "slow",
@@ -54,6 +55,7 @@ export const MODUL_FIGUR = {
   gemeinschaft: "settle", // Kacheln finden zusammen
   unterkunft: "rail", // eine Kleiderstange mit leeren Bügeln
   portal: "hub", // Kacheln um eine Mitte
+  wiki: "riffle", // Blätter, die man durchblättert
 } as const satisfies Record<string, Figur>;
 
 /** Ruhezustände, die keinem Modul gehören. */
