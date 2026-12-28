@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { erledigtEingabe, istDot, istTag, kilometerEingabe, pruefungEingabe, reifensatzEingabe, reifenwechselEingabe, technikEingabe } from "./eingabe";
+import { erledigtEingabe, istDot, istReifengroesse, istTag, kilometerEingabe, pruefungEingabe, reifensatzEingabe, reifenwechselEingabe, technikEingabe } from "./eingabe";
 
 const technik = {
   modell: "VW T6.1 Kombi", baujahr: 2020, laengeCm: 530, breiteCm: 190, hoeheCm: 199, zggKg: 3200, leerKg: 2510,
@@ -32,6 +32,17 @@ describe("Tag und DOT", () => {
     expect(istDot("5422")).toBe(false);
     expect(istDot("382")).toBe(false);
     expect(istDot("38/22")).toBe(false);
+  });
+});
+
+describe("Reifengröße", () => {
+  it("nimmt übliche Schreibweisen und leer", () => {
+    for (const g of ["235/65 R17", "195/65R16", "225/55 R17C", "205/55 ZR16"]) expect(istReifengroesse(g)).toBe(true);
+    for (const g of ["235", "R17", "235/65", "abc"]) expect(istReifengroesse(g)).toBe(false);
+    const satz = { art: "Winter", dot: "3822", lager: "" };
+    expect(reifensatzEingabe.parse({ ...satz, groesse: " 235/65 R17 " }).groesse).toBe("235/65 R17");
+    expect(reifensatzEingabe.parse({ ...satz, groesse: "" }).groesse).toBe("");
+    expect(reifensatzEingabe.safeParse({ ...satz, groesse: "gross" }).success).toBe(false);
   });
 });
 
@@ -138,9 +149,9 @@ describe("Erledigt", () => {
 
 describe("Reifen", () => {
   it("DOT mit vier Ziffern, Art aus der Liste", () => {
-    expect(reifensatzEingabe.parse({ art: "Winter", dot: " 3822 ", lager: " Regal 2 " })).toEqual({ art: "Winter", dot: "3822", lager: "Regal 2" });
-    expect(meldungen(reifensatzEingabe.safeParse({ art: "Winter", dot: "5422", lager: "" }))).toEqual(["dot: Gib die DOT-Nummer mit vier Ziffern an: Woche und Jahr, zum Beispiel 3822."]);
-    expect(reifensatzEingabe.safeParse({ art: "Spikes", dot: "3822", lager: "" }).success).toBe(false);
+    expect(reifensatzEingabe.parse({ art: "Winter", dot: " 3822 ", lager: " Regal 2 ", groesse: "" })).toEqual({ art: "Winter", dot: "3822", lager: "Regal 2", groesse: "" });
+    expect(meldungen(reifensatzEingabe.safeParse({ art: "Winter", dot: "5422", lager: "", groesse: "" }))).toEqual(["dot: Gib die DOT-Nummer mit vier Ziffern an: Woche und Jahr, zum Beispiel 3822."]);
+    expect(reifensatzEingabe.safeParse({ art: "Spikes", dot: "3822", lager: "", groesse: "" }).success).toBe(false);
   });
 
   it("der Wechsel nennt eine Art", () => {

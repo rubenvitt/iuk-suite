@@ -29,8 +29,8 @@ export function pruefStand(p: PruefungDTO, stufe: Stufe, text: string, teil: Par
   return { pruefung: p, stufe, text, faelligAm: "2026-11-05", kmGrenze: null, kmRest: null, ...teil };
 }
 
-const WINTER: ReifensatzDTO = { id: "s-winter", art: "Winter", dot: "3822", lager: "Fahrzeughalle Uelzen, Regal 2" };
-const SOMMER: ReifensatzDTO = { id: "s-sommer", art: "Sommer", dot: "1423", lager: "Fahrzeughalle Uelzen, Regal 2" };
+const WINTER: ReifensatzDTO = { id: "s-winter", art: "Winter", dot: "3822", lager: "Fahrzeughalle Uelzen, Regal 2", groesse: "" };
+const SOMMER: ReifensatzDTO = { id: "s-sommer", art: "Sommer", dot: "1423", lager: "Fahrzeughalle Uelzen, Regal 2", groesse: "" };
 
 /** Ein RTW mit überfälliger HU, Service nach Kilometern, zwei Reifensätzen und vollständiger Technik. */
 export function volleAkte(): AkteMitStand {

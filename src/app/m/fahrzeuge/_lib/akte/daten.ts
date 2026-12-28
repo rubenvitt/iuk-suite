@@ -128,7 +128,7 @@ const alsPruefung = (z: PruefZeile): PruefungDTO => ({
   vonHand: z.vonHand, bemerkung: z.bemerkung,
 });
 
-const alsReifensatz = (z: ReifenZeile): ReifensatzDTO => ({ id: z.id, art: z.art, dot: z.dot, lager: z.lager });
+const alsReifensatz = (z: ReifenZeile): ReifensatzDTO => ({ id: z.id, art: z.art, dot: z.dot, lager: z.lager, groesse: z.groesse });
 
 /** HU, UVV, Service, dann Weitere; innerhalb einer Art nach Namen, bei gleichem Namen die ältere zuerst. */
 function sortierePruefungen(zeilen: PruefZeile[]): PruefungDTO[] {
@@ -301,11 +301,11 @@ export function speichereReifensatz(db: FahrzeugeDb, fahrzeugId: string, satzId:
     if (saetze.some((s) => s.art === e.art && s.id !== satzId)) throw new ReifenartSchonVorhanden(e.art);
     const aufgezogen = holeAkte(tx, fahrzeugId)?.reifenAufgezogen ?? null;
     if (alt) {
-      const zeile = tx.update(reifensatz).set({ art: e.art, dot: e.dot, lager: e.lager }).where(eq(reifensatz.id, alt.id)).returning().get();
+      const zeile = tx.update(reifensatz).set({ art: e.art, dot: e.dot, lager: e.lager, groesse: e.groesse }).where(eq(reifensatz.id, alt.id)).returning().get();
       if (aufgezogen === alt.art && alt.art !== e.art) schreibeAkte(tx, fahrzeugId, { reifenAufgezogen: e.art });
       return alsReifensatz(zeile);
     }
-    const zeile = tx.insert(reifensatz).values({ id: nanoid(), stammId: fahrzeugId, art: e.art, dot: e.dot, lager: e.lager }).returning().get();
+    const zeile = tx.insert(reifensatz).values({ id: nanoid(), stammId: fahrzeugId, art: e.art, dot: e.dot, lager: e.lager, groesse: e.groesse }).returning().get();
     if (aufgezogen === null || !saetze.some((s) => s.art === aufgezogen)) schreibeAkte(tx, fahrzeugId, { reifenAufgezogen: e.art });
     return alsReifensatz(zeile);
   });

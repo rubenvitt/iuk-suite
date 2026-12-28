@@ -31,7 +31,7 @@ interface BeispielAkte {
   km: { stand: number; vorTagen: number } | null;
   /** `richtig`/`falsch` hängt an der Jahreszeit des Seed-Tags, damit die Reifenampel immer beide Fälle zeigt. */
   aufgezogen: "richtig" | "falsch" | "Ganzjahres";
-  saetze: readonly { art: ReifenArt; dot: string; lager: string }[];
+  saetze: readonly { art: ReifenArt; dot: string; lager: string; groesse: string }[];
   pruefungen: readonly P[];
 }
 
@@ -44,37 +44,37 @@ const AKTEN: Record<string, BeispielAkte> = {
   "Rotkreuz Uelzen 11-11-1": {
     technik: { modell: "VW T6.1 Kombi", baujahr: 2020, laengeCm: 530, breiteCm: 190, hoeheCm: 199, zggKg: 3200, leerKg: 2510, staerke: [1, 1, 2], sitze: 5, tragen: 0, motorArt: "diesel", tueren: 5, leistungKw: 110, reifenJeAchse: [2, 2], fuehrerschein: "B", besonderheiten: ["Sondersignal", "Anhängerkupplung", "Standheizung"] },
     km: { stand: 84210, vorTagen: 6 }, aufgezogen: "richtig",
-    saetze: [{ art: "Winter", dot: "3822", lager: "Fahrzeughalle Uelzen, Regal 2" }, { art: "Sommer", dot: "1423", lager: "Fahrzeughalle Uelzen, Regal 2" }],
+    saetze: [{ art: "Winter", dot: "3822", lager: "Fahrzeughalle Uelzen, Regal 2", groesse: "235/65 R17" }, { art: "Sommer", dot: "1423", lager: "Fahrzeughalle Uelzen, Regal 2", groesse: "235/65 R17" }],
     pruefungen: [["HU", "HU (TÜV)", 24, 712], ["UVV", "UVV-Prüfung", 12, 190], ["Service", "Inspektion", 12, 290, { zuletztKm: 69400, kmAbstand: 30000 }], ["Weitere", "Feuerlöscher", 24, 410]],
   },
   "Rotkreuz Uelzen 11-83-1": {
     technik: { modell: "Mercedes Sprinter 519, Kofferaufbau", baujahr: 2016, laengeCm: 695, breiteCm: 230, hoeheCm: 285, zggKg: 5000, leerKg: 4120, staerke: [0, 1, 1], sitze: 4, tragen: 1, motorArt: "diesel", tueren: 3, leistungKw: 140, reifenJeAchse: [2, 4], fuehrerschein: "C1", besonderheiten: ["Sondersignal", "Rückfahrkamera", "Landstrom"] },
     km: { stand: 152340, vorTagen: 2 }, aufgezogen: "falsch",
-    saetze: [{ art: "Winter", dot: "4121", lager: "Reifenservice Uelzen" }, { art: "Sommer", dot: "2022", lager: "Reifenservice Uelzen" }],
+    saetze: [{ art: "Winter", dot: "4121", lager: "Reifenservice Uelzen", groesse: "235/65 R17" }, { art: "Sommer", dot: "2022", lager: "Reifenservice Uelzen", groesse: "235/65 R17" }],
     pruefungen: [["HU", "HU (TÜV)", 12, 371], ["UVV", "UVV-Prüfung", 12, 340], ["Service", "Inspektion", 12, 150, { zuletztKm: 133140, kmAbstand: 20000 }], ["Weitere", "Feuerlöscher", 24, 200], ["Weitere", "Medizinprodukte (STK)", 12, 160]],
   },
   "Rotkreuz Uelzen 11-85-1": {
     technik: { modell: "Mercedes Sprinter 316, Kastenwagen", baujahr: 2018, laengeCm: 593, breiteCm: 202, hoeheCm: 270, zggKg: 3880, leerKg: 3150, staerke: [0, 1, 1], sitze: 5, tragen: 1, motorArt: "diesel", tueren: 4, leistungKw: 120, reifenJeAchse: [2, 2], fuehrerschein: "C1", besonderheiten: ["Sondersignal", "Allrad", "Anhängerkupplung"] },
     km: { stand: 96820, vorTagen: 20 }, aufgezogen: "richtig",
-    saetze: [{ art: "Winter", dot: "4423", lager: "Fahrzeughalle Uelzen, Regal 3" }, { art: "Sommer", dot: "1824", lager: "Fahrzeughalle Uelzen, Regal 3" }],
+    saetze: [{ art: "Winter", dot: "4423", lager: "Fahrzeughalle Uelzen, Regal 3", groesse: "235/65 R17" }, { art: "Sommer", dot: "1824", lager: "Fahrzeughalle Uelzen, Regal 3", groesse: "235/65 R17" }],
     pruefungen: [["HU", "HU (TÜV)", 12, 100], ["UVV", "UVV-Prüfung", 12, 353], ["Service", "Inspektion", 12, 120, { zuletztKm: 90100, kmAbstand: 30000 }], ["Weitere", "Feuerlöscher", 24, 300]],
   },
   "Rotkreuz Uelzen 11-19-1": {
     technik: { modell: "VW Crafter 35, 9-Sitzer", baujahr: 2022, laengeCm: 599, breiteCm: 204, hoeheCm: 259, zggKg: 3500, leerKg: 2490, staerke: [0, 1, 8], sitze: 9, tragen: 0, motorArt: "diesel", tueren: 4, leistungKw: 103, reifenJeAchse: [2, 2], fuehrerschein: "B", besonderheiten: ["Anhängerkupplung"] },
     km: { stand: 63410, vorTagen: 9 }, aufgezogen: "Ganzjahres",
-    saetze: [{ art: "Ganzjahres", dot: "2224", lager: "" }],
+    saetze: [{ art: "Ganzjahres", dot: "2224", lager: "", groesse: "235/65 R17" }],
     pruefungen: [["HU", "HU (TÜV)", 24, 300], ["UVV", "UVV-Prüfung", 12, 60], ["Service", "Inspektion", 24, 200, { zuletztKm: 51200, kmAbstand: 30000 }], ["Weitere", "Feuerlöscher", 24, 60]],
   },
   "Rotkreuz Bad Bevensen 12-64-1": {
     technik: { modell: "MAN TGL 8.190, Kofferaufbau", baujahr: 2012, laengeCm: 740, breiteCm: 245, hoeheCm: 330, zggKg: 7490, leerKg: 5880, staerke: [0, 1, 5], sitze: 6, tragen: 4, motorArt: "diesel", tueren: 3, leistungKw: 140, reifenJeAchse: [2, 4], fuehrerschein: "C1", besonderheiten: ["Sondersignal", "Ladebordwand", "Stromerzeuger", "Anhängerkupplung"] },
     km: { stand: 41260, vorTagen: 34 }, aufgezogen: "richtig",
-    saetze: [{ art: "Winter", dot: "4020", lager: "Wache Bad Bevensen" }, { art: "Sommer", dot: "1622", lager: "Wache Bad Bevensen" }],
+    saetze: [{ art: "Winter", dot: "4020", lager: "Wache Bad Bevensen", groesse: "235/65 R17" }, { art: "Sommer", dot: "1622", lager: "Wache Bad Bevensen", groesse: "235/65 R17" }],
     pruefungen: [["HU", "HU (TÜV)", 12, 120], ["UVV", "UVV-Prüfung", 12, 90], ["Service", "Inspektion", 12, 200, { zuletztKm: 38900, kmAbstand: 30000 }], ["Weitere", "Stromerzeuger (DGUV V3)", 12, 345], ["Weitere", "Ladebordwand", 12, 30]],
   },
   "Anhänger Betreuung Uelzen": {
     technik: { modell: "Humbaur Kofferanhänger HK 202513", baujahr: 2019, laengeCm: 390, breiteCm: 175, hoeheCm: 220, zggKg: 2000, leerKg: 640, staerke: null, sitze: 0, tragen: 0, motorArt: null, tueren: 2, leistungKw: null, reifenJeAchse: [2, 2], fuehrerschein: "BE", besonderheiten: ["Tempo 100", "Auflaufbremse"] },
     km: null, aufgezogen: "Ganzjahres",
-    saetze: [{ art: "Ganzjahres", dot: "0819", lager: "" }],
+    saetze: [{ art: "Ganzjahres", dot: "0819", lager: "", groesse: "235/65 R17" }],
     pruefungen: [["HU", "HU (TÜV)", 24, 500], ["Weitere", "Wartung Auflaufbremse", 24, 300]],
   },
 };

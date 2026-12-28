@@ -139,6 +139,8 @@ export const reifensatz = sqliteTable("reifensatz", {
   dot: text("dot").notNull(),
   /** Wo der Satz liegt, solange er nicht aufgezogen ist. Leer = nicht erfasst. */
   lager: text("lager").notNull().default(""),
+  /** Reifengröße wie auf der Flanke, zum Beispiel „235/65 R17“. Leer = nicht erfasst. */
+  groesse: text("groesse").notNull().default(""),
 }, (t) => [
   uniqueIndex("reifensatz_stamm_art_idx").on(t.stammId, t.art),
   check("reifensatz_art", sql`art IN ('Winter','Sommer','Ganzjahres')`),

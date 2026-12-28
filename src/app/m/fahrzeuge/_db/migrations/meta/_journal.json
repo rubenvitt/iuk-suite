@@ -36,6 +36,13 @@
       "when": 1798397039137,
       "tag": "0004_akte_motor_achsen",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798475243796,
+      "tag": "0005_reifengroesse",
+      "breakpoints": true
     }
   ]
 }

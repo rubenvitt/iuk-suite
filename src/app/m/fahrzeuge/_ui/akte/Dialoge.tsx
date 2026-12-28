@@ -207,9 +207,9 @@ export function KilometerDialog({ akte, schliessen }: { akte: AkteDTO; schliesse
 export function ReifensatzDialog({ akte, satz, schliessen }: { akte: AkteDTO; satz: ReifensatzDTO | null; schliessen: () => void }) {
   const { laeuft, feldFehler, fuehreAus } = useAktion();
   const [w, setW] = useState<ReifensatzEingabe>(() => {
-    if (satz) return { art: satz.art, dot: satz.dot, lager: satz.lager };
+    if (satz) return { art: satz.art, dot: satz.dot, lager: satz.lager, groesse: satz.groesse };
     const da = new Set(akte.reifensaetze.map((x) => x.art));
-    return { art: REIFEN_ARTEN.find((a) => !da.has(a)) ?? REIFEN_ARTEN[0], dot: "", lager: "" };
+    return { art: REIFEN_ARTEN.find((a) => !da.has(a)) ?? REIFEN_ARTEN[0], dot: "", lager: "", groesse: "" };
   });
 
   return (
@@ -220,7 +220,7 @@ export function ReifensatzDialog({ akte, satz, schliessen }: { akte: AkteDTO; sa
       cancelText="Abbrechen"
       confirmLoading={laeuft}
       onCancel={schliessen}
-      onOk={() => fuehreAus(() => reifensatzSpeichernAction(akte.fahrzeug.id, satz?.id ?? null, { ...w, dot: w.dot.trim(), lager: w.lager.trim() }), "Reifensatz gespeichert.", schliessen)}
+      onOk={() => fuehreAus(() => reifensatzSpeichernAction(akte.fahrzeug.id, satz?.id ?? null, { ...w, dot: w.dot.trim(), lager: w.lager.trim(), groesse: w.groesse.trim() }), "Reifensatz gespeichert.", schliessen)}
       destroyOnHidden
     >
       <Form layout="vertical" component="div">
@@ -240,6 +240,9 @@ export function ReifensatzDialog({ akte, satz, schliessen }: { akte: AkteDTO; sa
           {...feldHilfe(feldFehler, "dot")}
         >
           <Input id="fz-satz-dot" inputMode="numeric" maxLength={4} value={w.dot} onChange={(e) => setW({ ...w, dot: e.target.value })} />
+        </Form.Item>
+        <Form.Item label="Reifengröße" htmlFor="fz-satz-groesse" extra="Steht auf der Flanke, zum Beispiel 235/65 R17." {...feldHilfe(feldFehler, "groesse")}>
+          <Input id="fz-satz-groesse" placeholder="235/65 R17" maxLength={20} value={w.groesse} onChange={(e) => setW({ ...w, groesse: e.target.value })} />
         </Form.Item>
         <Form.Item label="Lagerort" htmlFor="fz-satz-lager" extra="Wo der Satz liegt, solange er nicht aufgezogen ist." {...feldHilfe(feldFehler, "lager")}>
           <Input id="fz-satz-lager" placeholder="zum Beispiel Fahrzeughalle, Regal 2" value={w.lager} onChange={(e) => setW({ ...w, lager: e.target.value })} />

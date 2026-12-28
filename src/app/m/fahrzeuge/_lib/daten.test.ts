@@ -96,7 +96,7 @@ describe("Löschen", () => {
     const f = speichereFahrzeug(db, null, ein({ aktiv: false }));
     const andere = speichereFahrzeug(db, null, ein({ funkkenner: "11-83-2", kennzeichen: "UE-RK 832" }));
     db.insert(fahrzeugakte).values({ stammId: f.id, modell: "Sprinter" }).run();
-    db.insert(reifensatz).values({ id: "r1", stammId: f.id, art: "Winter", dot: "3822", lager: "" }).run();
+    db.insert(reifensatz).values({ id: "r1", stammId: f.id, art: "Winter", dot: "3822", lager: "", groesse: "" }).run();
     db.insert(quellzuordnung).values({ quelle: "einsatzbuch", quellId: "q1", stammId: f.id, entschiedenAm: new Date(), entschiedenVon: "x" }).run();
     loescheFahrzeug(db, f.id);
     expect(listeFahrzeuge(db).map((x) => x.id)).toEqual([andere.id]);
