@@ -1760,5 +1760,51 @@
   "src/app/m/abstimmen/u/[geheimnis]/qr.png/route.ts#GET": {
     "kind": "excluded",
     "reason": "Technical generated asset, not a business export."
+  },
+  "src/app/m/wiki/api/v1/[...pfad]/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Wiki-HTTP-API mit Schlüssel (wk_…): GET liest nur (Bereiche, Seiten, Suche) und schreibt nichts außer „zuletzt benutzt“ am Schlüssel; eine Ablehnung (403) schreibt apiAnfrage über auditDenied."
+  },
+  "src/app/m/wiki/api/v1/[...pfad]/route.ts#POST": {
+    "kind": "context",
+    "reason": "Wiki-HTTP-API mit Schlüssel (wk_…): jeder schreibende Endpunkt läuft über die Vorgänge des Moduls, die den Audit-Kontext des Schlüssels setzen (wiki/_lib/vorgaenge.ts, schreibend); eine Ablehnung (403) schreibt apiAnfrage über auditDenied."
+  },
+  "src/app/m/wiki/api/v1/[...pfad]/route.ts#PUT": {
+    "kind": "context",
+    "reason": "Wiki-HTTP-API mit Schlüssel (wk_…): jeder schreibende Endpunkt läuft über die Vorgänge des Moduls, die den Audit-Kontext des Schlüssels setzen (wiki/_lib/vorgaenge.ts, schreibend); eine Ablehnung (403) schreibt apiAnfrage über auditDenied."
+  },
+  "src/app/m/wiki/api/v1/[...pfad]/route.ts#DELETE": {
+    "kind": "context",
+    "reason": "Wiki-HTTP-API mit Schlüssel (wk_…): jeder schreibende Endpunkt läuft über die Vorgänge des Moduls, die den Audit-Kontext des Schlüssels setzen (wiki/_lib/vorgaenge.ts, schreibend); eine Ablehnung (403) schreibt apiAnfrage über auditDenied."
+  },
+  "src/app/m/wiki/(oeffentlich)/o/[token]/dateien/[id]/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Leseansicht über den Freigabelink eines Wiki-Bereichs: liefert ein Bild oder einen Anhang dieses Bereichs an anonyme Leser aus; keine Person, keine Änderung."
+  },
+  "src/app/m/wiki/_actions/schnittstellen.ts#schluesselAnlegenAktion": { "kind": "context", "via": "verwalte" },
+  "src/app/m/wiki/_actions/schnittstellen.ts#schluesselWiderrufenAktion": { "kind": "context", "via": "verwalte" },
+  "src/app/m/wiki/_actions/wiki.ts#suchenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#fassungenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#seiteAnlegenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#seiteAendernAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#revisionWiederherstellenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#seiteVerschiebenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#seiteLoeschenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#seiteWiederherstellenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#bereichAnlegenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#bereichAendernAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#bereicheSortierenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#bereichLoeschenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#freigabeEinschaltenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#freigabeAusschaltenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#freigabeNeuErzeugenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/dateien/[id]/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Liefert eine Datei an einer Wiki-Seite, die die Person lesen darf; kein Export, keine Änderung. Kein Recht = 404 wie eine fehlende Datei."
+  },
+  "src/app/m/wiki/seiten/[id]/dateien/route.ts#POST": {
+    "kind": "context",
+    "via": "speichere",
+    "reason": "Legt die Datei über den Vorgang dateiSpeichern im Audit-Kontext der Person ab."
   }
 }

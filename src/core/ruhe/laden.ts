@@ -27,6 +27,7 @@ export const LADER: Record<Figur, () => Promise<{ default: Montiere }>> = {
   query: () => import("./figuren/query"),
   rail: () => import("./figuren/rail"),
   relay: () => import("./figuren/relay"),
+  riffle: () => import("./figuren/riffle"),
   router: () => import("./figuren/router"),
   settle: () => import("./figuren/settle"),
   slow: () => import("./figuren/slow"),

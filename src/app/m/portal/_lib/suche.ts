@@ -20,12 +20,14 @@ import type { SuchMerkmal, SuiteSuche } from "@/core/suche";
 import { suiteSuche as fahrzeugeSuche } from "@/app/m/fahrzeuge/_lib/suiteSuche";
 import { suiteSuche as lagerbuchSuche } from "@/app/m/lagerbuch/_lib/suiteSuche";
 import { suiteSuche as radioSuche } from "@/app/m/radio/_lib/suiteSuche";
+import { suiteSuche as wikiSuche } from "@/app/m/wiki/_lib/suiteSuche";
 
 /** Reihenfolge = Reihenfolge auf der Seite. */
 export const SUCHMODULE: readonly { modul: string; suche: SuiteSuche }[] = [
   { modul: "radio", suche: radioSuche },
   { modul: "fahrzeuge", suche: fahrzeugeSuche },
   { modul: "lagerbuch", suche: lagerbuchSuche },
+  { modul: "wiki", suche: wikiSuche },
 ];
 
 /** Ein Treffer, fertig für die Seite: mit vollständiger Adresse statt Modulpfad. */

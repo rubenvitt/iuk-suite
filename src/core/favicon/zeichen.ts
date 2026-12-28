@@ -266,6 +266,18 @@ const ABSTIMMEN = modulZeichen(
 );
 
 /**
+ * Wiki: ein aufgeschlagenes Buch, zwei Seiten um den Falz, ausgespart je drei Zeilen.
+ */
+const WIKI = modulZeichen(
+  "Wiki",
+  `<mask id="k"><rect width="64" height="64" fill="#fff"/>` +
+    `<rect x="9" y="38" width="12" height="2.5" rx="1.25"/><rect x="9" y="43" width="12" height="2.5" rx="1.25"/><rect x="9" y="48" width="9" height="2.5" rx="1.25"/>` +
+    `<rect x="33" y="38" width="12" height="2.5" rx="1.25"/><rect x="33" y="43" width="12" height="2.5" rx="1.25"/><rect x="36" y="48" width="9" height="2.5" rx="1.25"/></mask>` +
+    `<g class="t" mask="url(#k)"><path d="M5 32a2.5 2.5 0 0 1 2.8-2.5C14 30.3 20 32.5 25 36v24c-5-3.4-11-5.5-17.4-6.4A3 3 0 0 1 5 50.6Z"/>` +
+    `<path d="M49 32a2.5 2.5 0 0 0-2.8-2.5C40 30.3 34 32.5 29 36v24c5-3.4 11-5.5 17.4-6.4A3 3 0 0 0 49 50.6Z"/></g>`,
+);
+
+/**
  * Die Zeichen nach Dateiname (`/favicon/<name>.svg`). Die Namen sind die
  * Modulschlüssel der Registry, `ida` ist das Suite-Zeichen.
  */
@@ -290,6 +302,7 @@ export const FORMEN: Readonly<Record<string, Form>> = {
   verpflegung: VERPFLEGUNG,
   veranstaltungen: VERANSTALTUNGEN,
   abstimmen: ABSTIMMEN,
+  wiki: WIKI,
 };
 
 /** Die Favicons als fertige SVG-Dateien, gefärbt mit Hell/Dunkel-Umschaltung. */
