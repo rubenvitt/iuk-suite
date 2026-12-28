@@ -107,9 +107,12 @@ test("Schnittstellen: Werkzeuge und Endpunkte, Schlüssel anlegen, einmal sehen,
   expect((await page.request.get(api("/bereiche"), { headers: mit(klartext) })).status()).toBe(200);
   await page.reload();
   await warteAufGestreamteInhalte(page);
-  await expect(page.getByText(name).first()).toBeVisible();
+  // Über die Tabellen-Rolle (Vorbild `einsatzbuch-anbindung.spec.ts`): `Kartentabelle` rendert Karten UND Tabelle,
+  // CSS blendet eine aus, und ein reiner Textgreifer träfe zuerst die ausgeblendete Karte.
+  const zeile = page.getByRole("table", { name: "API-Schlüssel" }).locator("[data-row-key]", { hasText: name });
+  await expect(zeile).toBeVisible();
 
-  await klickeWennRuhig(page.getByRole("button", { name: `Schlüssel widerrufen: ${name}` }).first());
+  await klickeWennRuhig(zeile.getByRole("button", { name: `Schlüssel widerrufen: ${name}` }));
   const widerrufen = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/schnittstellen"));
   await klickeWennRuhig(page.locator(".ant-popover:visible").getByRole("button", { name: "Widerrufen" }));
   await widerrufen;

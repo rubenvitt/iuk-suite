@@ -34,6 +34,8 @@ async function seiteSchreiben(page: Page, titel: string, inhalt: string): Promis
   await page.getByLabel("Titel", { exact: true }).fill(titel);
   await page.getByLabel("Inhalt", { exact: true }).fill(inhalt);
   await page.getByTestId("wiki-speichern").click();
+  // Erst wenn der Editor weg ist, ist gespeichert: im Modus „Beides“ trägt auch die Vorschau den Titel als `<h1>`.
+  await expect(page.getByTestId("wiki-editor")).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 1, name: titel })).toBeVisible();
   await warteAufGestreamteInhalte(page);
 }
@@ -48,7 +50,8 @@ test.describe("Wiki am Desktop", () => {
     await seiteSchreiben(page, `Funkgeräte ${nr}`, "## Ausgabe\n\nGeräte gibt es im **Lager**.");
 
     const artikel = page.getByRole("main");
-    await expect(artikel.getByRole("heading", { level: 2, name: "Ausgabe" })).toBeVisible();
+    // `##` wird `<h3>`: `#` ist `<h2>`, weil der Seitentitel das `<h1>` ist (`_lib/markdown/optionen.ts`, `ebeneVersatz`).
+    await expect(artikel.getByRole("heading", { level: 3, name: "Ausgabe" })).toBeVisible();
     await expect(artikel.locator("strong", { hasText: "Lager" })).toBeVisible();
 
     await klickeWennRuhig(page.getByTestId("wiki-bearbeiten"));
@@ -57,6 +60,7 @@ test.describe("Wiki am Desktop", () => {
     await page.getByLabel("Änderungsnotiz").fill("Ort korrigiert");
     // Speichern über die Tastatur wie im Alltag.
     await page.getByLabel("Inhalt", { exact: true }).press("ControlOrMeta+s");
+    await expect(page.getByTestId("wiki-editor")).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByRole("heading", { level: 1, name: `Funkgeräte ${nr}` })).toBeVisible();
     await expect(artikel.locator("strong", { hasText: "Funkraum" })).toBeVisible();
     await expect(page.getByRole("button", { name: "2 Fassungen" })).toBeVisible();
@@ -89,7 +93,7 @@ test.describe("Wiki am Desktop", () => {
     const name = `Lage ${nr}`;
     await bereichAnlegen(page, name);
 
-    await klickeWennRuhig(page.getByRole("main").getByRole("button", { name: "Freigabelink" }));
+    await klickeWennRuhig(page.getByRole("main").getByRole("button", { name: "Freigabelink", exact: true }));
     const flyin = page.getByTestId("wiki-bereich-flyin");
     await expect(flyin).toBeVisible();
     const schalter = flyin.getByRole("switch", { name: "Lesen ohne Anmeldung" });

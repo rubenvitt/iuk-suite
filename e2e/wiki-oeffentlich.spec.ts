@@ -29,7 +29,8 @@ test("ohne Anmeldung: Bereich, Seitenliste, Inhalt, Stand — mit noindex und no
   await expect(page.getByRole("table")).toContainText("TMO 1");
   await expect(page.getByText(/^Stand \d{1,2}\. \S+ \d{4}$/)).toBeVisible();
   await expect(page.getByText("Seed-Rolle")).toHaveCount(0);
-  await expect(page.locator("[class*='ant-']")).toHaveCount(0);
+  // Keine antd-Bausteine in der Leseansicht; `.ant-app` ist die suiteweite Hülle aus `app/layout.tsx` (`AntdProvider`).
+  await expect(page.locator("[class*='ant-']:not(.ant-app)")).toHaveCount(0);
 
   await liste.getByRole("link", { name: WIKI_E2E_SEITEN.unter.titel }).click();
   await page.waitForURL(url(`${START}/${WIKI_E2E_SEITEN.unter.slug}`));
