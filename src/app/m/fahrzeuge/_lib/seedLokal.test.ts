@@ -36,7 +36,7 @@ describe("seedLokalFahrzeuge", () => {
     const leer = neu("Rotkreuz Uelzen 11-19-1");
     const fremd = neu("Florian Uelzen 1");
     speicherePruefung(db, mitPruefung.id, null, { art: "HU", name: "Meine HU", monate: 12, kmAbstand: null, zuletzt: null, vonHand: null }, "2026-11-12");
-    speichereReifensatz(db, mitReifen.id, null, { art: "Winter", dot: "0120", lager: "" });
+    speichereReifensatz(db, mitReifen.id, null, { art: "Winter", dot: "0120", lager: "", groesse: "" });
     expect(seedLokalAkten(db, "2026-11-12")).toBe(1);
     const akten = new Map(ladeAkten(db).map((a) => [a.fahrzeug.id, a]));
     expect(akten.get(mitPruefung.id)).toMatchObject({ pruefungen: [{ name: "Meine HU" }], reifensaetze: [], technik: { modell: null } });

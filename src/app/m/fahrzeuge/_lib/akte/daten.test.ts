@@ -82,7 +82,7 @@ describe("Technik", () => {
     const db = testDb();
     const f = fahrzeug(db);
     trageKilometerEin(db, f.id, { km: 1000 }, HEUTE);
-    speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "" });
+    speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "", groesse: "" });
     speichereTechnik(db, f.id, technik);
     expect(akte(db, f.id)).toMatchObject({ km: 1000, kmAm: HEUTE, aufgezogen: "Winter" });
   });
@@ -247,8 +247,8 @@ describe("Reifen", () => {
     const db = testDb();
     const f = fahrzeug(db);
     expect(akte(db, f.id).aufgezogen).toBeNull();
-    speichereReifensatz(db, f.id, null, { art: "Sommer", dot: "1423", lager: "Regal 2" });
-    speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "" });
+    speichereReifensatz(db, f.id, null, { art: "Sommer", dot: "1423", lager: "Regal 2", groesse: "" });
+    speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "", groesse: "" });
     expect(akte(db, f.id).aufgezogen).toBe("Sommer");
     expect(akte(db, f.id).reifensaetze.map((s) => [s.art, s.dot, s.lager])).toEqual([["Winter", "3822", ""], ["Sommer", "1423", "Regal 2"]]);
   });
@@ -257,19 +257,19 @@ describe("Reifen", () => {
     const db = testDb();
     const f = fahrzeug(db);
     const g = fahrzeug(db, { funkrufname: "Zweites" });
-    const winter = speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "" });
-    const sommer = speichereReifensatz(db, f.id, null, { art: "Sommer", dot: "1423", lager: "" });
-    expect(() => speichereReifensatz(db, f.id, null, { art: "Winter", dot: "4020", lager: "" })).toThrow(ReifenartSchonVorhanden);
-    expect(() => speichereReifensatz(db, f.id, sommer.id, { art: "Winter", dot: "1423", lager: "" })).toThrow("Dieses Fahrzeug hat schon einen Satz Winterreifen.");
-    speichereReifensatz(db, g.id, null, { art: "Winter", dot: "4020", lager: "" });
-    expect(speichereReifensatz(db, f.id, winter.id, { art: "Winter", dot: "4124", lager: "Keller" })).toEqual({ id: winter.id, art: "Winter", dot: "4124", lager: "Keller" });
+    const winter = speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "", groesse: "" });
+    const sommer = speichereReifensatz(db, f.id, null, { art: "Sommer", dot: "1423", lager: "", groesse: "" });
+    expect(() => speichereReifensatz(db, f.id, null, { art: "Winter", dot: "4020", lager: "", groesse: "" })).toThrow(ReifenartSchonVorhanden);
+    expect(() => speichereReifensatz(db, f.id, sommer.id, { art: "Winter", dot: "1423", lager: "", groesse: "" })).toThrow("Dieses Fahrzeug hat schon einen Satz Winterreifen.");
+    speichereReifensatz(db, g.id, null, { art: "Winter", dot: "4020", lager: "", groesse: "" });
+    expect(speichereReifensatz(db, f.id, winter.id, { art: "Winter", dot: "4124", lager: "Keller", groesse: "" })).toEqual({ id: winter.id, art: "Winter", dot: "4124", lager: "Keller", groesse: "" });
   });
 
   it("ändert der aufgezogene Satz seine Art, bleibt er aufgezogen", () => {
     const db = testDb();
     const f = fahrzeug(db);
-    const s = speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "" });
-    speichereReifensatz(db, f.id, s.id, { art: "Ganzjahres", dot: "3822", lager: "" });
+    const s = speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "", groesse: "" });
+    speichereReifensatz(db, f.id, s.id, { art: "Ganzjahres", dot: "3822", lager: "", groesse: "" });
     expect(akte(db, f.id).aufgezogen).toBe("Ganzjahres");
   });
 
@@ -277,16 +277,16 @@ describe("Reifen", () => {
     const db = testDb();
     const f = fahrzeug(db);
     const g = fahrzeug(db, { funkrufname: "Zweites" });
-    const s = speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "" });
-    expect(() => speichereReifensatz(db, g.id, s.id, { art: "Winter", dot: "0101", lager: "" })).toThrow(ReifensatzNichtGefunden);
+    const s = speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "", groesse: "" });
+    expect(() => speichereReifensatz(db, g.id, s.id, { art: "Winter", dot: "0101", lager: "", groesse: "" })).toThrow(ReifensatzNichtGefunden);
     expect(akte(db, f.id).reifensaetze[0].dot).toBe("3822");
   });
 
   it("der Wechsel geht nur auf eine Art mit Satz", () => {
     const db = testDb();
     const f = fahrzeug(db);
-    speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "" });
-    speichereReifensatz(db, f.id, null, { art: "Sommer", dot: "1423", lager: "" });
+    speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "", groesse: "" });
+    speichereReifensatz(db, f.id, null, { art: "Sommer", dot: "1423", lager: "", groesse: "" });
     wechsleReifen(db, f.id, { aufgezogen: "Sommer" });
     expect(akte(db, f.id).aufgezogen).toBe("Sommer");
     expect(() => wechsleReifen(db, f.id, { aufgezogen: "Ganzjahres" })).toThrow(KeinReifensatz);
@@ -297,16 +297,16 @@ describe("Reifen", () => {
   it("den aufgezogenen Satz entfernen heißt: nichts aufgezogen; einen anderen entfernen ändert nichts", () => {
     const db = testDb();
     const f = fahrzeug(db);
-    const winter = speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "" });
-    const sommer = speichereReifensatz(db, f.id, null, { art: "Sommer", dot: "1423", lager: "" });
-    const ganz = speichereReifensatz(db, f.id, null, { art: "Ganzjahres", dot: "2224", lager: "" });
+    const winter = speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "", groesse: "" });
+    const sommer = speichereReifensatz(db, f.id, null, { art: "Sommer", dot: "1423", lager: "", groesse: "" });
+    const ganz = speichereReifensatz(db, f.id, null, { art: "Ganzjahres", dot: "2224", lager: "", groesse: "" });
     entferneReifensatz(db, ganz.id);
     expect(akte(db, f.id).aufgezogen).toBe("Winter");
     entferneReifensatz(db, winter.id);
     expect(akte(db, f.id)).toMatchObject({ aufgezogen: null, reifensaetze: [{ id: sommer.id }] });
     expect(() => entferneReifensatz(db, winter.id)).toThrow(ReifensatzNichtGefunden);
     // Solange nichts aufgezogen ist, gilt der nächste angelegte Satz als aufgezogen.
-    speichereReifensatz(db, f.id, null, { art: "Winter", dot: "4124", lager: "" });
+    speichereReifensatz(db, f.id, null, { art: "Winter", dot: "4124", lager: "", groesse: "" });
     expect(akte(db, f.id).aufgezogen).toBe("Winter");
   });
 });
@@ -321,7 +321,7 @@ describe("Datenbank", () => {
     const p = speicherePruefung(db, f.id, null, pruef(), HEUTE);
     erledigePruefung(db, p.id, erledigt(), HEUTE);
     entfernePruefung(db, p.id);
-    const s = speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "" });
+    const s = speichereReifensatz(db, f.id, null, { art: "Winter", dot: "3822", lager: "", groesse: "" });
     entferneReifensatz(db, s.id);
     expect(db.$client.prepare("SELECT action, object_type FROM audit_outbox ORDER BY rowid").all().map((z) => { const a = z as { action: string; object_type: string }; return `${a.action} ${a.object_type}`; })).toEqual([
       "create fahrzeugakte",

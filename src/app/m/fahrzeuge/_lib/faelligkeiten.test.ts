@@ -11,7 +11,7 @@ const HEUTE = "2026-11-12";
 function pruefung(id: string, teil: Partial<PruefungDTO> = {}): PruefungDTO {
   return { id, art: "HU", name: "HU (TÜV)", monate: 24, kmAbstand: null, zuletzt: null, zuletztKm: null, vonHand: null, bemerkung: "", ...teil };
 }
-const satz = (art: ReifenArt, dot: string): ReifensatzDTO => ({ id: `s-${art}`, art, dot, lager: "" });
+const satz = (art: ReifenArt, dot: string): ReifensatzDTO => ({ id: `s-${art}`, art, dot, lager: "", groesse: "" });
 
 function akte(teil: Partial<Omit<AkteDTO, "technik" | "fahrzeug">> & { besonderheiten?: string[]; fahrzeug?: Partial<AkteDTO["fahrzeug"]> } = {}): AkteDTO {
   const { besonderheiten = [], fahrzeug, ...rest } = teil;

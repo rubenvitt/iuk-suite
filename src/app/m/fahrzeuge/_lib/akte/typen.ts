@@ -96,6 +96,8 @@ export interface ReifensatzDTO {
   dot: string;
   /** Wo der Satz liegt, solange er nicht aufgezogen ist. Leer = nicht erfasst. */
   lager: string;
+  /** Reifengröße wie auf der Flanke, zum Beispiel „235/65 R17“. Leer = nicht erfasst. */
+  groesse: string;
 }
 
 export interface AkteDTO {
@@ -193,6 +195,7 @@ export interface ReifensatzEingabe {
   art: ReifenArt;
   dot: string;
   lager: string;
+  groesse: string;
 }
 
 export interface ReifenwechselEingabe {

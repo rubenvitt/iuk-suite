@@ -248,7 +248,7 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise }: { eint
                             />
                           )}
                         </div>
-                        <span className={s.ziffern}>DOT {satz.dot}{alter !== null ? ` · ${jahreText(alter)}` : ""}</span>
+                        <span className={s.ziffern}>{satz.groesse ? `${satz.groesse} · ` : ""}DOT {satz.dot}{alter !== null ? ` · ${jahreText(alter)}` : ""}</span>
                         {satz.lager ? <span className={s.unter}>{satz.lager}</span> : null}
                       </div>
                     );

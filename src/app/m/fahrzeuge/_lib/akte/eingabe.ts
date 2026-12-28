@@ -114,11 +114,18 @@ export function istDot(s: string): boolean {
   return woche >= 1 && woche <= 53;
 }
 
+/** Reifengröße wie `235/65 R17` (auch `225/55 R17C`, `195/65 R16 C`, ZR/Zoll-Schreibweise `R`/`ZR`). Leer ist erlaubt. */
+export function istReifengroesse(s: string): boolean {
+  return /^\d{3}\/\d{2} ?(?:Z?R|-) ?\d{2}(?:\.5)? ?C?$/i.test(s);
+}
+
 export const reifensatzEingabe = z.object({
   art: z.enum(REIFEN_ARTEN, { error: "Wähl die Art des Reifensatzes aus der Liste." }),
   dot: z.string({ error: "Gib die DOT-Nummer an." }).trim().min(1, "Gib die DOT-Nummer an.")
     .refine(istDot, "Gib die DOT-Nummer mit vier Ziffern an: Woche und Jahr, zum Beispiel 3822."),
   lager: z.string({ error: "Gib den Lagerort als Text an." }).trim().max(80, "Kürz den Lagerort auf höchstens 80 Zeichen."),
+  groesse: z.string({ error: "Gib die Reifengröße als Text an." }).trim().max(20, "Kürz die Reifengröße auf höchstens 20 Zeichen.")
+    .refine((s) => s === "" || istReifengroesse(s), "Gib die Reifengröße so an wie auf der Flanke, zum Beispiel 235/65 R17."),
 });
 
 export const reifenwechselEingabe = z.object({

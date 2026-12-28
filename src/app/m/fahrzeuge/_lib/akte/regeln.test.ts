@@ -14,7 +14,7 @@ function pruefung(teil: Partial<PruefungDTO> = {}): PruefungDTO {
     vonHand: null, bemerkung: "", ...teil,
   };
 }
-const satz = (art: ReifenArt, dot: string): ReifensatzDTO => ({ id: `s-${art}`, art, dot, lager: "" });
+const satz = (art: ReifenArt, dot: string): ReifensatzDTO => ({ id: `s-${art}`, art, dot, lager: "", groesse: "" });
 
 function akte(teil: Partial<Omit<AkteDTO, "technik">> & { besonderheiten?: string[] } = {}): AkteDTO {
   const { besonderheiten = [], ...rest } = teil;
