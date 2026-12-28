@@ -4,7 +4,7 @@
  */
 export const WIKI_HOST = "wiki.localtest.me";
 /** 24 Zeichen base64url wie `neuerFreigabeToken` (`FREIGABE_TOKEN_MUSTER`). */
-export const WIKI_E2E_TOKEN = "e2eFreigabeLinkWiki00001";
+export const WIKI_E2E_TOKEN = "e2eFreigabeLinkWiki".padEnd(24, "0");
 export const WIKI_E2E_BEREICH = { id: "8b0c1d2e-3f40-4152-8a63-748596a7b8c9", name: "e2e Freigabe", slug: "e2e-freigabe" };
 export const WIKI_E2E_INTERN = { id: "9c1d2e3f-4051-4263-9b74-8596a7b8c9da", name: "e2e Intern", slug: "e2e-intern" };
 /** Seiten im freigegebenen Bereich: Start (mit Suchwort) und eine Unterseite; im internen Bereich eine Seite. */
