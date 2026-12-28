@@ -10,7 +10,7 @@ const beide = (text: string) => [react(text), markdownAlsHtml(text)];
 describe("Markdown: Sicherheit", () => {
   it("kein rohes HTML, in keiner Darstellung", () => {
     for (const html of beide(`<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>\n\n**<b>fett</b>**`)) {
-      expect(html).not.toMatch(/<script|<img src=x|<b>/);
+      expect(html).not.toMatch(/<script|<img src=x|<b>/i);
       expect(html).toContain("&lt;script&gt;");
     }
   });
