@@ -11,7 +11,7 @@ import type { McpPerson } from "./token";
 
 export const MCP_ANWEISUNGEN =
   "Werkzeuge der IUK-Suite (DRK). Du handelst im Namen der angemeldeten Person und kannst nie mehr, als sie in der " +
-  "App darf. Personenbezogene Daten und die Vergabe von Rechten gibt es hier nicht. Werkzeuge heißen nach ihrem Modul, z. B. wartung_… für die Gerätewartung. Vor einem schreibenden " +
+  "App darf. Personenbezogene Daten und die Vergabe von Rechten gibt es hier nicht. Werkzeuge heißen nach ihrem Modul, z. B. wartung_… für die Gerätewartung, fahrzeuge_… für die Fahrzeuge. Vor einem schreibenden " +
   "Werkzeug die nötigen Kennungen mit den lesenden holen.";
 
 export function bauServer(person: McpPerson, module: readonly McpModul[] = MCP_MODULE): McpServer {

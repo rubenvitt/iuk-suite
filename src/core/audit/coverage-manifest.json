@@ -208,6 +208,7 @@
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#fahrzeugLoeschenAction": { "kind": "context", "via": "fahrzeugLoeschenAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#hallenlinkAnlegenAction": { "kind": "context", "via": "hallenlinkAnlegenAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#hallenlinkWiderrufenAction": { "kind": "context", "via": "hallenlinkWiderrufenAction" },
+  "src/app/m/fahrzeuge/(verwaltung)/export.xlsx/route.ts#GET": { "kind": "context", "via": "GET", "delivery": { "objectType": "vehicle_collection", "reference": "\"fahrzeuge\"" } },
   "src/app/m/schichtplan/_actions/planung.ts#austragenAction": { "kind": "context", "via": "aendere" },
   "src/app/m/schichtplan/_actions/planung.ts#einheitEntfernenAction": { "kind": "context", "via": "aendere" },
   "src/app/m/schichtplan/_actions/planung.ts#einheitSpeichernAction": { "kind": "context", "via": "aendere" },

@@ -17,7 +17,7 @@ it.each([{from:"2026-02-30"},{from:"2026-09-07",to:"2026-09-06"},{from:"junk"},{
 it.each(["true","false","all",["1","0"]])("rejects invalid system selection %j",includeSystem=>expect(()=>parseAuditFilters({includeSystem})).toThrow());
 it("names all audited objects and distinct fixed delivery types",()=>{
  for(const tables of Object.values(AUDIT_TABLES)) for(const [table,decision] of Object.entries(tables)) if(decision.mode!=="excluded") expect(OBJECT_LABELS[table],table).toBeTruthy();
- const types=["share_file","share_archive","inbox_file","inbox_archive","group_export","evening_export","checklist_collection","device_collection","participant_export","participant_collection","proof_file"];
+ const types=["share_file","share_archive","inbox_file","inbox_archive","group_export","evening_export","checklist_collection","device_collection","participant_export","participant_collection","vehicle_collection","proof_file"];
  expect(new Set(types.map(t=>OBJECT_LABELS[t])).size).toBe(types.length);
 });
 /**
