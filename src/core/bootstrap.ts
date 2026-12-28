@@ -90,8 +90,8 @@ export const MODULE_MIGRATIONS: { key: string; migrationsFolder: string }[] = [
   { key: "lagemonitor", migrationsFolder: "src/app/m/lagemonitor/_db/migrations" },
   // veranstaltungen: OHNE Boot-Seed — die Beispielveranstaltungen sind Entwicklungsdaten; das lokale Seed-Skript deckt Dev ab.
   { key: "veranstaltungen", migrationsFolder: "src/app/m/veranstaltungen/_db/migrations" },
-  // abstimmen: OHNE Boot-Seed — Demodaten nur über das lokale Seed-Skript.
-  { key: "abstimmen", migrationsFolder: "src/app/m/abstimmen/_db/migrations" },
+  { key: "abstimmen", migrationsFolder: "src/app/m/abstimmen/_db/migrations" }, // OHNE Boot-Seed — Demodaten nur über das lokale Seed-Skript.
+  { key: "wiki", migrationsFolder: "src/app/m/wiki/_db/migrations" }, // OHNE Boot-Seed: ein geseedeter Freigabelink wäre in einer Generalprobe ein gültiger Lesezugang.
 ];
 
 /**

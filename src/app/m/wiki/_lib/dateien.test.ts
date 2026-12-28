@@ -1,0 +1,77 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import sharp from "sharp";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DATEI_MAX_BYTES } from "./dateiGrenzen";
+import { dateinameAus, erkenneTyp } from "./dateien";
+import { ADMIN, IUK, NUTZER, person } from "./testAkteure";
+import { testDb } from "./testDb";
+import {
+  bereichAnlegen, dateiLesen, dateiLoeschen, dateienDerSeite, dateiSpeichern, freigabeEinschalten, freigabeOeffnen, seiteAnlegen, seiteLoeschen,
+} from "./vorgaenge";
+
+let ordner: string;
+let altesDataDir: string | undefined;
+beforeAll(() => { altesDataDir = process.env.DATA_DIR; ordner = mkdtempSync(join(tmpdir(), "wiki-dateien-")); process.env.DATA_DIR = ordner; });
+afterAll(() => { if (altesDataDir === undefined) delete process.env.DATA_DIR; else process.env.DATA_DIR = altesDataDir; rmSync(ordner, { recursive: true, force: true }); });
+
+const png = () => sharp({ create: { width: 4, height: 3, channels: 3, background: "#c00" } }).png().toBuffer();
+const pdf = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+
+function aufbau() {
+  const db = testDb();
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", schreiben: ["iuk"] });
+  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: ["uav"], schreiben: ["uav"] });
+  const seite = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Kanäle" });
+  return { db, funk, drohnen, seite };
+}
+
+describe("Dateien an Seiten", () => {
+  it("Typ an den ersten Bytes, nie am Namen", () => {
+    expect(erkenneTyp(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).toBe("png");
+    expect(erkenneTyp(pdf)).toBe("pdf");
+    expect(erkenneTyp(Buffer.from("<svg onload=alert(1)>"))).toBeNull();
+    expect(dateinameAus("../../etc/plan.exe", "image/png")).toBe("plan.png");
+    expect(dateinameAus('C:\\x\\Funk"plan.pdf', "application/pdf")).toBe("Funkplan.pdf");
+  });
+
+  it("Bild: neu geschrieben, abgelegt, mit Pfad für das Markdown; lesen mit Rechteprüfung", async () => {
+    const { db, seite } = aufbau();
+    const d = await dateiSpeichern(db, IUK, seite.id, { name: "plan.png", bytes: await png() });
+    expect(d).toMatchObject({ art: "bild", mime: "image/png", name: "plan.png", pfad: `/dateien/${d.id}` });
+    const { ablage } = dateiLesen(db, NUTZER, d.id);
+    expect(erkenneTyp(readFileSync(ablage))).toBe("png");
+    expect(dateienDerSeite(db, NUTZER, seite.id).map((x) => x.id)).toEqual([d.id]);
+    expect(() => dateiLesen(db, person(["helfer"]), d.id)).toThrow(expect.objectContaining({ code: "nicht_gefunden" }));
+  });
+
+  it("PDF als Anhang; SVG, Text und zu Großes nicht", async () => {
+    const { db, seite } = aufbau();
+    expect(await dateiSpeichern(db, IUK, seite.id, { name: "a.pdf", bytes: pdf })).toMatchObject({ art: "anhang", mime: "application/pdf" });
+    await expect(dateiSpeichern(db, IUK, seite.id, { name: "x.svg", bytes: Buffer.from("<svg/>") })).rejects.toMatchObject({ code: "dateityp" });
+    await expect(dateiSpeichern(db, IUK, seite.id, { name: "x.png", bytes: Buffer.from("kein bild") })).rejects.toMatchObject({ code: "dateityp" });
+    await expect(dateiSpeichern(db, IUK, seite.id, { name: "x.pdf", bytes: Buffer.alloc(DATEI_MAX_BYTES + 1) })).rejects.toMatchObject({ code: "zu_gross" });
+  });
+
+  it("nur mit Schreibrecht; über den Freigabelink lesbar, aber nur im eigenen Bereich", async () => {
+    const { db, funk, drohnen, seite } = aufbau();
+    await expect(dateiSpeichern(db, NUTZER, seite.id, { name: "a.pdf", bytes: pdf })).rejects.toMatchObject({ code: "verboten" });
+    const d = await dateiSpeichern(db, IUK, seite.id, { name: "a.pdf", bytes: pdf });
+    const fremd = await dateiSpeichern(db, ADMIN, seiteAnlegen(db, ADMIN, { bereichId: drohnen.id, titel: "X" }).id, { name: "b.pdf", bytes: pdf });
+    const { akteur } = freigabeOeffnen(db, freigabeEinschalten(db, ADMIN, funk.id, null).freigabe.token!)!;
+    expect(dateiLesen(db, akteur, d.id).datei.id).toBe(d.id);
+    expect(() => dateiLesen(db, akteur, fremd.id)).toThrow(expect.objectContaining({ code: "nicht_gefunden" }));
+    seiteLoeschen(db, IUK, seite.id);
+    expect(() => dateiLesen(db, akteur, d.id)).toThrow(expect.objectContaining({ code: "nicht_gefunden" }));
+  });
+
+  it("löschen entfernt Zeile und Ablage", async () => {
+    const { db, seite } = aufbau();
+    const d = await dateiSpeichern(db, IUK, seite.id, { name: "a.pdf", bytes: pdf });
+    const { ablage } = dateiLesen(db, IUK, d.id);
+    await dateiLoeschen(db, IUK, d.id);
+    expect(existsSync(ablage)).toBe(false);
+    expect(() => dateiLesen(db, IUK, d.id)).toThrow(expect.objectContaining({ code: "nicht_gefunden" }));
+  });
+});

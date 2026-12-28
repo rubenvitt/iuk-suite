@@ -71,6 +71,8 @@ import { getDb as getWartungDb } from "@/app/m/wartung/_db/client";
 import { seedLokalWartung } from "@/app/m/wartung/_lib/seedLokal";
 import { getDb as getVerpflegungDb } from "@/app/m/verpflegung/_db/client";
 import { seedLokalVerpflegung } from "@/app/m/verpflegung/_lib/seedLokal";
+import { getDb as getWikiDb } from "@/app/m/wiki/_db/client";
+import { seedLokalWiki } from "@/app/m/wiki/_lib/seedLokal";
 
 export interface SeedModul {
   key: string;
@@ -99,6 +101,7 @@ export const SEED_MODULE: SeedModul[] = [
   { key: "wartung", lauf: () => seedLokalWartung(getWartungDb()) },
   { key: "verpflegung", lauf: () => seedLokalVerpflegung(getVerpflegungDb()) },
   { key: "abstimmen", lauf: () => seedLokalAbstimmen(getAbstimmenDb()) },
+  { key: "wiki", lauf: () => seedLokalWiki(getWikiDb()) },
 ];
 
 /**

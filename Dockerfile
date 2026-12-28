@@ -75,10 +75,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/src/app/m/verpflegung/_db/migrati
 COPY --from=builder --chown=nextjs:nodejs /app/src/app/m/lagemonitor/_db/migrations ./src/app/m/lagemonitor/_db/migrations
 COPY --from=builder --chown=nextjs:nodejs /app/src/app/m/veranstaltungen/_db/migrations ./src/app/m/veranstaltungen/_db/migrations
 COPY --from=builder --chown=nextjs:nodejs /app/src/app/m/abstimmen/_db/migrations ./src/app/m/abstimmen/_db/migrations
+COPY --from=builder --chown=nextjs:nodejs /app/src/app/m/wiki/_db/migrations ./src/app/m/wiki/_db/migrations
 # core führt seit dem Sitzungswiderruf eine eigene Datenbank (`CORE_MIGRATIONS`).
 COPY --from=builder --chown=nextjs:nodejs /app/src/core/konto/_db/migrations ./src/core/konto/_db/migrations
 COPY --from=builder --chown=nextjs:nodejs /app/src/core/audit/_db/migrations ./src/core/audit/_db/migrations
-
 # (better-sqlite3 inkl. nativem Binding steckt bereits im standalone-Output —
 #  in dieser Umgebung verifiziert, siehe „Pre-flight". KEIN separater COPY: der
 #  pnpm-Symlink → .pnpm würde beim bare copy brechen.)

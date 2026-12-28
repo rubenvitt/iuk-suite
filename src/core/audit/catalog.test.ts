@@ -42,12 +42,18 @@ describe("explicit audit coverage inventory", () => {
       // silently.
       registerAuditFunctions(db);
       migrate(drizzle(db), { migrationsFolder: auditMigrationsFolder(sourceKey) });
-      const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as {name:string}[]).map(t=>t.name).filter(n=>!n.startsWith("sqlite_")&&!n.startsWith("__")&&n!=="audit_outbox");
+      const alle = db.prepare("SELECT name, sql FROM sqlite_master WHERE type='table'").all() as {name:string; sql:string|null}[];
+      // Virtuelle Tabellen (FTS5 im wiki) kennt Drizzle nicht; ihre Schattentabellen `<name>_data|idx|content|docsize|config`
+      // gehören zu ihnen und brauchen keine eigene Entscheidung. Die virtuelle Tabelle selbst braucht eine: `excluded`.
+      const virtuell = alle.filter(t => /^CREATE VIRTUAL TABLE/i.test(t.sql ?? "")).map(t => t.name);
+      const schatten = (n: string) => virtuell.some(v => n.startsWith(`${v}_`) && /^(data|idx|content|docsize|config)$/.test(n.slice(v.length + 1)));
+      const tables = alle.map(t=>t.name).filter(n=>!n.startsWith("sqlite_")&&!n.startsWith("__")&&n!=="audit_outbox"&&!schatten(n));
       const decisions: Record<string, AuditTableDecision> = AUDIT_TABLES[sourceKey];
       expect(tables.sort()).toEqual(Object.keys(decisions).sort());
       const schema = sourceKey === "konto" ? await import("../konto/_db/schema") : await import(`../../app/m/${sourceKey}/_db/schema.ts`);
       const declared = Object.values(schema).filter((t): t is SQLiteTable => is(t, SQLiteTable)).map(getTableName).filter(n=>n!=="audit_outbox");
-      expect(declared.sort()).toEqual(tables.sort());
+      expect(declared.sort()).toEqual(tables.filter(n => !virtuell.includes(n)).sort());
+      for (const v of virtuell) expect(decisions[v]?.mode, `${v}: virtuelle Tabelle muss excluded sein`).toBe("excluded");
       for (const [table, decision] of Object.entries(decisions)) {
         const triggers = db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name=? AND name GLOB 'audit_*'").all(table) as {name:string}[];
         if (decision.mode === "excluded") { expect(triggers).toHaveLength(0); expect(decision.reason.length).toBeGreaterThan(20); }

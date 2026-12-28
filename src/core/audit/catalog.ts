@@ -1064,6 +1064,52 @@ export const AUDIT_TABLES = {
       ]
     }
   },
+  "wiki": {
+    "bereiche": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "seiten": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "revisionen": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "seiten_dateien": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "freigabe_aufrufe": {
+      "mode": "excluded",
+      "reason": "Reiner Zähler der Aufrufe über den Freigabelink je Tag, ohne Person und ohne IP; jeder Aufruf schreibt."
+    },
+    "api_schluessel": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ],
+      "unauditedColumns": {
+        "columns": [
+          "zuletzt_am"
+        ],
+        "reason": "Technische Kontaktzeit: jede Anfrage mit dem Schlüssel vermerkt sie, das ist keine Änderung am Schlüssel."
+      }
+    },
+    "seiten_suche": {
+      "mode": "excluded",
+      "reason": "Virtuelle FTS5-Tabelle der Volltextsuche; Trigger an seiten führen sie nach, sie hält nur eine Kopie von Titel und Inhalt."
+    }
+  },
   "konto": {
     "sitzung_widerruf": {
       "mode": "audited",

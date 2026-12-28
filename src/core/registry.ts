@@ -282,6 +282,12 @@ export const MODULES: ModuleDef[] = [
   { key: "lagemonitor", title: "Lagemonitor", icon: "monitor", shell: "full",
     requiresAuth: false, requiredGroups: [], adminGroups: ["lagemonitor-admin"],
     prodHosts: [], showInSwitcher: true, switcherGroupSources: ["admin"] },
+  // wiki (WIKI-5): Nachschlagewerk der Bereitschaft, löst BookStack ab. requiresAuth: false, weil ein Bereich per
+  // Freigabelink ohne Anmeldung lesbar ist (`/o/<token>`, das Geheimnis im Pfad ist der Zugang). Alles andere riegelt
+  // `_lib/zugang.ts` (Login, `requiredGroups`, Rechte je Bereich); die HTTP-API trägt eigene Schlüssel (`wk_…`).
+  { key: "wiki", title: "Wiki", icon: "open-book", shell: "full",
+    requiresAuth: false, requiredGroups: ["wiki-nutzer"], adminGroups: ["wiki-admin"],
+    prodHosts: ["wiki.iuk-ue.de"], showInSwitcher: true, switcherGroupSources: ["access", "admin"] },
   // mcp (IDA-367): der MCP-Server der Suite, ein Endpunkt für alle Module (`m/mcp`, Werkzeuge je Modul unter
   // `<modul>/_mcp`). Keine Seiten, kein Login-Umweg: angemeldet wird per Bearer-Token von Pocket ID, und jedes
   // Werkzeug prüft die Rechte seines Moduls selbst. Deshalb `requiresAuth: false` und nicht im Umschalter.
@@ -434,6 +440,8 @@ export const VERTRAULICHE_ANSICHTEN: readonly { modul: string; muster: RegExp }[
   { modul: "abstimmen", muster: /^\/m\/abstimmen\/(w|u|beamer|ergebnis)(\/|$)/ },
   // fahrzeuge (IDA-409): Hallentafel ohne Anmeldung, der Schlüssel steht in der Abfrage (`?k=`).
   { modul: "fahrzeuge", muster: /^\/m\/fahrzeuge\/hallentafel\/?$/ },
+  // wiki: Leseansicht über den Freigabelink eines Bereichs (`/o/<token>…`), das Geheimnis steht im Pfad.
+  { modul: "wiki", muster: /^\/m\/wiki\/o\/[^/]/ },
 ];
 
 /**
@@ -455,7 +463,7 @@ export const APP_BEREICHE: readonly { titel: string; module: readonly string[] }
   { titel: "Einsatz & Lage", module: ["einsatzbuch", "lagemonitor", "kommplan", "radio", "uav"] },
   { titel: "Material & Technik", module: ["lagerbuch", "verpflegung", "fahrzeuge", "wartung", "qr", "unterkunft"] },
   { titel: "Menschen & Planung", module: ["helfer", "veranstaltungen", "schichtplan", "aufgaben", "gemeinschaft", "abstimmen"] },
-  { titel: "Austausch", module: ["portal", "files", "feedback"] },
+  { titel: "Austausch", module: ["portal", "wiki", "files", "feedback"] },
 ];
 
 export const BEREICH_WEITERE_APPS = "Weitere Apps";
