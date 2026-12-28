@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impressum · {{name}}</title>
+<meta name="description" content="Impressum und Datenschutz von {{domain}}.">
+<meta name="theme-color" content="{{farbe.papier}}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="{{farbe.nacht}}" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://{{domain}}/impressum">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/stil.css">
+</head>
+<body>
+<main class="rahmen held rechtliches">
+  <p class="kicker"><a href="/">{{name}}</a></p>
+  <h1>Impressum</h1>
+
+  <h2>Verantwortlich</h2>
+  <p>{{verantwortlich}}</p>
+  <p>{{name}} ist ein privates, nicht kommerzielles Projekt. Hier wird nichts verkauft, und es gibt keine Werbung.</p>
+
+  <h2>Kontakt</h2>
+  <p>Über die <a href="{{repo}}/issues">Issues im Quellcode-Repository</a>.</p>
+
+  <h2>Datenschutz</h2>
+  <p>Diese Seite setzt keine Cookies, zählt keine Besuche und lädt nichts von fremden Servern. Ausgeliefert wird sie über Cloudflare. Dabei fallen technisch nötige Zugriffsdaten wie die IP-Adresse an, die Cloudflare zur Auslieferung und Abwehr von Angriffen verarbeitet.</p>
+
+  <h2>Lizenz</h2>
+  <p>Texte, Bilder und Quellcode stehen unter <a href="{{repo}}/blob/main/LICENSE">{{lizenz}}</a>.</p>
+</main>
+</body>
+</html>

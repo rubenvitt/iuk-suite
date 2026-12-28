@@ -270,3 +270,9 @@ figure { margin: 0; }
   html { scroll-behavior: auto; }
   .js .einblenden { opacity: 1; transform: none; }
 }
+
+/* Impressum */
+.rechtliches { padding-bottom: clamp(64px, 9vw, 112px); }
+.rechtliches h2 { font-size: 20px; margin: 40px 0 10px; }
+.rechtliches p { max-width: 62ch; margin-bottom: 10px; }
+.rechtliches a { text-decoration: underline; text-underline-offset: 3px; }
