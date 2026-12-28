@@ -67,6 +67,13 @@ test("ohne Admin-Gruppe nur lesend, ohne Gruppe 403", async ({ page, browser }) 
   await expect(page.getByRole("button", { name: "Fahrzeug anlegen" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Aktionen für / })).toHaveCount(0);
 
+  // IDA-488: die Liste als Excel darf jede Person mit Zugang herunterladen.
+  const [datei] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Excel herunterladen" }).click(),
+  ]);
+  expect(datei.suggestedFilename()).toMatch(/^fahrzeuge-\d{4}-\d{2}-\d{2}\.xlsx$/);
+
   const fremd = await browser.newPage();
   await devLogin(fremd, { host: HOST, groups: "kommplan-nutzer", callbackPath: "/" });
   const antwort = await fremd.goto(url("/"));

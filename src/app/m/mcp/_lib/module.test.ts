@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/m/wartung/_db/client", () => ({ getDb: () => { throw new Error("nicht gebraucht"); } }));
+vi.mock("@/app/m/fahrzeuge/_db/client", () => ({ getDb: () => { throw new Error("nicht gebraucht"); } }));
 
 import { findModule } from "@/core/registry";
 import { MCP_MODULE } from "./module";

@@ -74,9 +74,10 @@ describe("Modulgrenze", () => {
     return readdirSync(ordner, { withFileTypes: true }).flatMap((e) =>
       e.isDirectory() ? dateien(join(ordner, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [join(ordner, e.name)] : []);
   }
-  // Zwei weitere veröffentlichte Dateien fürs Portal: `_lib/suiteSuche` (suiteweite Suche, IDA-301) und `_lib/faelligkeiten` („Was steht an“, IDA-299).
-  const ERLAUBT = ["@/app/m/fahrzeuge/_lib/bereitstellung", "@/app/m/fahrzeuge/_lib/suiteSuche", "@/app/m/fahrzeuge/_lib/faelligkeiten"];
-  it("andere Module importieren aus fahrzeuge nur `_lib/bereitstellung`, `_lib/suiteSuche` und `_lib/faelligkeiten`", () => {
+  // Zwei weitere veröffentlichte Dateien fürs Portal: `_lib/suiteSuche` (suiteweite Suche, IDA-301) und `_lib/faelligkeiten` („Was steht an“, IDA-299);
+  // dazu die Werkzeuge für den MCP-Server der Suite (`_mcp/werkzeuge`, IDA-488), den nur `mcp/_lib/module.ts` einsammelt.
+  const ERLAUBT = ["@/app/m/fahrzeuge/_lib/bereitstellung", "@/app/m/fahrzeuge/_lib/suiteSuche", "@/app/m/fahrzeuge/_lib/faelligkeiten", "@/app/m/fahrzeuge/_mcp/werkzeuge"];
+  it("andere Module importieren aus fahrzeuge nur `_lib/bereitstellung`, `_lib/suiteSuche`, `_lib/faelligkeiten` und `_mcp/werkzeuge`", () => {
     const fremd: string[] = [];
     for (const datei of [...dateien("src/app"), ...dateien("src/core")]) {
       if (datei.startsWith(join("src/app/m/fahrzeuge"))) continue;
