@@ -1,0 +1,49 @@
+/*
+ * Einsatzbereitschaft, Meldungen und Checks (IDA-490). Eigene Variablen und die der Suite (`--iuk-*`), nie
+ * `--ant-*` (Falle 2), kein Selektor gegen eine `.ant-*`-Klasse (Falle 20). Das Orange der Stichpunkte hat
+ * dieselben Werte wie `.tonGelb` in `../akte/akte.module.css` und der Warnton des Statuschips.
+ */
+.punkte { --fz-orange: #8a5200; margin: 4px 0 0; padding-inline-start: 18px; display: grid; gap: 2px; font-size: 13px; line-height: 1.35; color: var(--fz-orange); }
+:global(:root[data-theme="dark"]) .punkte { --fz-orange: #d9a032; }
+.punkte li { min-width: 0; overflow-wrap: anywhere; }
+.punkte li::marker { color: var(--fz-orange); }
+.kurz { color: var(--iuk-tinte); }
+.punktStatus { color: var(--fz-orange); white-space: nowrap; }
+.punktLink { color: inherit; text-decoration: none; }
+.punktLink:hover .kurz, .punktLink:focus-visible .kurz { text-decoration: underline; }
+
+.seite { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.neben { color: var(--iuk-gedaempft); }
+.klein { font-size: 12px; }
+.ziffern { font-variant-numeric: tabular-nums lining-nums; }
+.zelle { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.unter { font-size: 12px; color: var(--iuk-gedaempft); font-variant-numeric: tabular-nums; }
+.fest { white-space: nowrap; }
+.reihe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Filterleiste über den Listen: am Telefon untereinander, sonst nebeneinander, ohne Media Query. */
+.filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px 12px; max-width: 840px; }
+
+/* Detail: zwei Spalten ab dem Suite-Breakpoint, darunter eine. */
+.detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.spalte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+@media (min-width: 768px) {
+  .detail { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+.datenliste { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+.datenliste dt { color: var(--iuk-gedaempft); }
+.datenliste dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+@media (max-width: 767.98px) {
+  .datenliste { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .datenliste dd { margin-bottom: 8px; }
+}
+.liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.liste li { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.liste li + li { padding-top: 10px; border-top: 1px solid var(--iuk-linie); }
+.leer { margin: 0; color: var(--iuk-gedaempft); }
+
+/* Check: je Kategorie eine Liste der Punkte mit Ergebnis. */
+.kategorie { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--iuk-gedaempft); }
+.kategorie:not(:first-child) { margin-top: 16px; }
+.punktzeile { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px 12px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--iuk-linie); }
+.punktzeile > :first-child { min-width: 0; overflow-wrap: anywhere; }

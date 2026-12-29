@@ -8,6 +8,7 @@ import { Kartentabelle } from "@/core/tabelle";
 import { fahrzeugTitel, fahrzeugUnterzeile, pruefungenDerArt, reifenTeil, schlimmstePruefung } from "../../_lib/akte/anzeige";
 import { datum, GELB_KM, GELB_TAGE, kmText } from "../../_lib/akte/regeln";
 import { STUFE_WORT, type AkteMitStand, type PruefArt, type Stufe } from "../../_lib/akte/typen";
+import { EinsatzChip, MeldungsPunkte } from "../technik/teile";
 import { karteAus } from "./karten";
 import { ENGE_ZELLEN, Entfaellt, ohneEintrag, StandZelle, STUFE_KLASSE, StufenChip } from "./teile";
 import s from "./akte.module.css";
@@ -58,7 +59,10 @@ function FahrzeugZelle({ x, mitStand }: { x: AkteMitStand; mitStand: boolean }) 
     <div className={`${s.zelle} ${s.namenszelle}`}>
       <Link href={`/fahrzeug/${x.akte.fahrzeug.id}`} className={s.fahrzeugLink}>{fahrzeugTitel(x.akte.fahrzeug)}</Link>
       <span className={s.unter}>{fahrzeugUnterzeile(x.akte.fahrzeug)}</span>
-      {mitStand ? <span className={s.gesamt} data-rolle="gesamt"><StufenChip stufe={x.stand.stufe}>{STUFE_WORT[x.stand.stufe]}</StufenChip></span> : null}
+      {/* IDA-490: Einsatzbereitschaft und offene Meldungen; jeder Stichpunkt führt zur Meldung. */}
+      <span className={s.gesamt} data-rolle="einsatz"><EinsatzChip einsatz={x.akte.fahrzeug.einsatz} /></span>
+      {mitStand ? <span data-rolle="gesamt"><StufenChip stufe={x.stand.stufe}>{STUFE_WORT[x.stand.stufe]}</StufenChip></span> : null}
+      <MeldungsPunkte meldungen={x.meldungen ?? []} verlinkt />
     </div>
   );
 }

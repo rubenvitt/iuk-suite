@@ -12,7 +12,10 @@ import { SPACE } from "@/core/theme/tokens";
 import { aktivSetzenAction, fahrzeugLoeschenAction } from "../_actions/verwaltung";
 import type { FahrzeugDTO } from "../_lib/daten";
 import { ARTEN } from "../_lib/eingabe";
+import { EINSATZ_STATUS, EINSATZ_WORT } from "../_lib/technik/typen";
 import { FahrzeugFormular } from "./FahrzeugFormular";
+import { EinsatzDialog } from "./technik/EinsatzDialog";
+import { EinsatzChip } from "./technik/teile";
 
 /**
  * Die Folge in den anderen Apps, in einem Satz (IDA-384). Belegt an den Empfängern von
@@ -31,18 +34,21 @@ const ART_TEXT = Object.fromEntries(ARTEN.map((a) => [a.wert, a.text])) as Recor
  * die Actions `revalidatePath` rufen; gemerkt wird hier nur der Filterzustand (Falle 15).
  *
  * Ohne Verwaltungsrecht fehlen Anlegen, Bearbeiten und Aktivieren — dasselbe Prädikat
- * (`darfFahrzeugeVerwalten`) riegelt auf dem Server jede Action.
+ * (`darfFahrzeugeVerwalten`) riegelt auf dem Server jede Action. „Einsatzbereitschaft ändern“ steht für alle
+ * mit Zugang da (IDA-490); `name` belegt den Namen im Dialog vor.
  */
-export function FahrzeugVerwaltung({ liste, darfVerwalten }: { liste: FahrzeugDTO[]; darfVerwalten: boolean }) {
+export function FahrzeugVerwaltung({ liste, darfVerwalten, name }: { liste: FahrzeugDTO[]; darfVerwalten: boolean; name: string }) {
   const { message, modal } = App.useApp();
   const [filter, setFilter] = useState<FilterZustand>({});
   const [formular, setFormular] = useState<{ eintrag: FahrzeugDTO | null } | null>(null);
   const [laeuft, setLaeuft] = useState<string | null>(null);
+  const [einsatz, setEinsatz] = useState<FahrzeugDTO | null>(null);
 
   const status = zustandsFilter<FahrzeugDTO>([
     { wert: "aktiv", text: "im Dienst", trifft: (f) => f.aktiv },
     { wert: "inaktiv", text: "außer Dienst", trifft: (f) => !f.aktiv },
   ]);
+  const bereitschaft = zustandsFilter<FahrzeugDTO>(EINSATZ_STATUS.map((wert) => ({ wert, text: EINSATZ_WORT[wert], trifft: (f: FahrzeugDTO) => f.einsatz.status === wert })));
 
   /**
    * Ohne Rückfrage (rückholbar), aber mit Meldung: außer Dienst nennt die Folge und bietet „Rückgängig“.
@@ -147,6 +153,12 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten }: { liste: FahrzeugDT
             ...status,
             render: (_: unknown, f: FahrzeugDTO) => <Statuschip ton={f.aktiv ? "ok" : "neutral"}>{f.aktiv ? "im Dienst" : "außer Dienst"}</Statuschip>,
           },
+          {
+            title: "Einsatzbereitschaft",
+            key: "einsatz",
+            ...bereitschaft,
+            render: (_: unknown, f: FahrzeugDTO) => <EinsatzChip einsatz={f.einsatz} />,
+          },
           { title: "Funkkenner", key: "funkkenner", sorter: nachText<FahrzeugDTO>((f) => f.funkkenner ?? ""), render: (_: unknown, f: FahrzeugDTO) => f.funkkenner ?? "—" },
           {
             title: "Typ",
@@ -162,28 +174,31 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten }: { liste: FahrzeugDT
             onFilter: trifftWert<FahrzeugDTO>((f) => f.standort),
             render: (_: unknown, f: FahrzeugDTO) => f.standort,
           },
-          ...(darfVerwalten
-            ? [{
-                title: "Aktionen",
-                key: "aktionen",
-                render: (_: unknown, f: FahrzeugDTO) => (
-                  <Zeilenaktionen
-                    name={f.funkrufname}
-                    laeuft={laeuft === f.id}
-                    aktionen={[
-                      { key: "bearbeiten", label: "Bearbeiten", ikone: "pencil", onClick: () => setFormular({ eintrag: f }) },
-                      {
-                        key: "status",
-                        label: f.aktiv ? "Außer Dienst stellen" : "In Dienst stellen",
-                        disabled: laeuft !== null && laeuft !== f.id,
-                        onClick: () => umschalten(f, !f.aktiv),
-                      },
-                      ...(f.aktiv ? [] : [{ key: "loeschen", label: "Löschen", disabled: laeuft !== null && laeuft !== f.id, onClick: () => loeschen(f) }]),
-                    ]}
-                  />
-                ),
-              }]
-            : []),
+          {
+            title: "Aktionen",
+            key: "aktionen",
+            render: (_: unknown, f: FahrzeugDTO) => (
+              <Zeilenaktionen
+                name={f.funkrufname}
+                laeuft={laeuft === f.id}
+                aktionen={[
+                  { key: "einsatz", label: "Einsatzbereitschaft ändern", onClick: () => setEinsatz(f) },
+                  ...(darfVerwalten
+                    ? [
+                        { key: "bearbeiten", label: "Bearbeiten", ikone: "pencil" as const, onClick: () => setFormular({ eintrag: f }) },
+                        {
+                          key: "status",
+                          label: f.aktiv ? "Außer Dienst stellen" : "In Dienst stellen",
+                          disabled: laeuft !== null && laeuft !== f.id,
+                          onClick: () => umschalten(f, !f.aktiv),
+                        },
+                        ...(f.aktiv ? [] : [{ key: "loeschen", label: "Löschen", disabled: laeuft !== null && laeuft !== f.id, onClick: () => loeschen(f) }]),
+                      ]
+                    : []),
+                ]}
+              />
+            ),
+          },
         ]}
       />
 
@@ -196,6 +211,7 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten }: { liste: FahrzeugDT
       >
         {formular ? <FahrzeugFormular eintrag={formular.eintrag} onFertig={() => setFormular(null)} /> : null}
       </Drawer>
+      {einsatz ? <EinsatzDialog fahrzeugId={einsatz.id} fahrzeugName={einsatz.funkrufname} einsatz={einsatz.einsatz} name={name} schliessen={() => setEinsatz(null)} /> : null}
     </div>
   );
 }

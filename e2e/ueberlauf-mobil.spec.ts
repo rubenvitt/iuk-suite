@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { devLogin, E2E_PORT, warteAufGestreamteInhalte } from "./fixtures";
 import { MODULES } from "../src/core/registry";
+import { E2E_CHECK_ID, E2E_MELDUNG_ID, E2E_TAFEL_FAHRZEUG_ID } from "./helpers/fahrzeuge";
 
 /*
  * KEINE SEITE DARF AUF DEM TELEFON SEITWÄRTS SCROLLEN (IDA-339).
@@ -125,6 +126,20 @@ for (const breite of BREITEN) {
         await expect(page.getByRole("heading", { name: "Zugangscodes", level: 1 })).toBeVisible();
         const mass = await ueberlauf(page);
         if (mass.dokument > mass.vw) fehler.push(`${modul}${pfad}: ${mass.dokument}px — ${mass.schuldige.join(" | ")}`);
+      }
+      expect(fehler, fehler.join("\n")).toEqual([]);
+    });
+
+    test("Fahrzeuge: Meldungen, Checks, Tafel und Akte (IDA-490)", async ({ page }) => {
+      // Meldung, Check und Fahrzeug aus `e2e/seed-fahrzeuge.ts`: lange Texte, alle Prüfpunkte, Stichpunkte in Tafel und Akte.
+      await devLogin(page, { host: "portal.localtest.me", groups: VIELE_GRUPPEN });
+      const fehler: string[] = [];
+      for (const pfad of ["/meldungen", `/meldungen/${E2E_MELDUNG_ID}`, "/checks", `/checks/${E2E_CHECK_ID}`, "/tafel", `/fahrzeug/${E2E_TAFEL_FAHRZEUG_ID}`]) {
+        const antwort = await page.goto(`http://fahrzeuge.localtest.me:${E2E_PORT}${pfad}`);
+        await warteAufGestreamteInhalte(page);
+        expect(antwort?.status(), `fahrzeuge${pfad}: HTTP-Status`).toBeLessThan(400);
+        const mass = await ueberlauf(page);
+        if (mass.dokument > mass.vw) fehler.push(`fahrzeuge${pfad}: ${mass.dokument}px — ${mass.schuldige.join(" | ")}`);
       }
       expect(fehler, fehler.join("\n")).toEqual([]);
     });

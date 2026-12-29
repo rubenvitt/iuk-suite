@@ -8,6 +8,7 @@
  * `null` heißt überall „nicht erfasst“.
  */
 import type { FahrzeugDTO } from "../daten";
+import type { OffeneMeldung } from "../technik/typen";
 
 /** `offen` = nicht erfasst (es fehlt die letzte Prüfung); zählt weder als fällig noch als in Ordnung. */
 export type Stufe = "ueberfaellig" | "bald" | "ok" | "offen";
@@ -43,10 +44,13 @@ export type Motorart = (typeof MOTORARTEN)[number]["wert"];
 export const FUEHRERSCHEINE = ["B", "BE", "C1", "C1E", "C", "CE"] as const;
 export type Fuehrerschein = (typeof FUEHRERSCHEINE)[number];
 
-/** Vorschläge im Feld „Besonderheiten“; eigene Einträge sind erlaubt. „Tempo 100“ ändert die Reifenregel. */
+/**
+ * Vorschläge im Feld „Besonderheiten“; eigene Einträge sind erlaubt. „Tempo 100“ ändert die Reifenregel; mehrere
+ * blenden Prüfpunkte des technischen Checks ein (`_lib/technik/katalog.ts`).
+ */
 export const BESONDERHEITEN = [
   "Sondersignal", "Anhängerkupplung", "Allrad", "Ladebordwand", "Stromerzeuger", "Standheizung",
-  "Rückfahrkamera", "Landstrom", "Tempo 100", "Auflaufbremse",
+  "Rückfahrkamera", "Landstrom", "Tempo 100", "Auflaufbremse", "AdBlue", "Rampe", "Elektrische Trittstufe",
 ] as const;
 export const TEMPO_100 = "Tempo 100";
 
@@ -160,6 +164,8 @@ export interface Auswertung {
 export interface AkteMitStand {
   akte: AkteDTO;
   stand: Auswertung;
+  /** Offene und in Bearbeitung befindliche Meldungen (IDA-490); fehlt die Angabe, zeigt die Seite keine. */
+  meldungen?: OffeneMeldung[];
 }
 
 /* ---------- Eingaben der Server Actions (`_actions/akte.ts`), geprüft in `eingabe.ts` ---------- */

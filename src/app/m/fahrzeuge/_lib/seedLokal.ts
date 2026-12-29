@@ -1,12 +1,16 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { FahrzeugeDb } from "../_db/client";
-import { fahrzeugakte, pruefung, reifensatz, stammfahrzeug } from "../_db/schema";
+import { fahrzeugakte, fahrzeugmeldung, pruefung, reifensatz, stammfahrzeug, technikcheck } from "../_db/schema";
+import { ladeAkten } from "./akte/daten";
 import { reifensatzEingabe, technikEingabe } from "./akte/eingabe";
 import { heute as heuteInZone } from "./akte/heute";
 import type { PruefArt, ReifenArt, TechnikEingabe } from "./akte/typen";
 import { speichereFahrzeug } from "./daten";
 import { fahrzeugEingabe } from "./eingabe";
+import { punkteFuer } from "./technik/katalog";
+import { bearbeiteMeldung, speichereMeldungen } from "./technik/daten";
+import type { Einschaetzung, Herkunft, PunktErgebnis } from "./technik/typen";
 
 /**
  * Beispielfahrzeuge, abgestimmt auf die Demodaten der anderen Module: die Funkkenner wie in
@@ -132,10 +136,110 @@ export function seedLokalAkten(db: FahrzeugeDb, heute: string = heuteInZone(), j
   });
 }
 
+/** Eine Beispielmeldung (IDA-490); `check` = aus dem technischen Check desselben Tages. Namen sind erfunden. */
+interface BeispielMeldung {
+  funkrufname: string;
+  vorTagen: number;
+  herkunft: Herkunft;
+  kategorie: string | null;
+  punkt: string | null;
+  beschreibung: string;
+  schadensstelle: string | null;
+  einschaetzung: Einschaetzung;
+  name: string;
+  /** Danach bearbeitet: in Bearbeitung mit Zuständigkeit, oder erledigt mit Maßnahme. */
+  danach?: { status: "in_bearbeitung" | "erledigt"; zustaendig: string; massnahme?: string };
+}
+
+const MELDUNGEN: readonly BeispielMeldung[] = [
+  {
+    funkrufname: "Rotkreuz Uelzen 11-83-1", vorTagen: 1, herkunft: "technikcheck", kategorie: "bremsen", punkt: "betriebsbremse",
+    beschreibung: "Bremse zieht beim Bremsen deutlich nach links\nBremsscheibe vorn links mit tiefen Riefen.", schadensstelle: "vorn links",
+    einschaetzung: "nicht_einsatzbereit", name: "Alex Beispiel",
+  },
+  {
+    funkrufname: "Rotkreuz Uelzen 11-83-1", vorTagen: 1, herkunft: "technikcheck", kategorie: "licht", punkt: "kennzeichenlicht",
+    beschreibung: "Kennzeichenleuchte flackert", schadensstelle: "hinten", einschaetzung: "einsatzbereit", name: "Alex Beispiel",
+  },
+  {
+    funkrufname: "Rotkreuz Uelzen 11-85-1", vorTagen: 2, herkunft: "direkt", kategorie: "fahrerplatz", punkt: "warnanzeigen",
+    beschreibung: "Warnleuchte Motorsteuerung geht während der Fahrt kurz an", schadensstelle: null, einschaetzung: "unklar", name: "Kim Muster",
+  },
+  {
+    funkrufname: "Rotkreuz Uelzen 11-11-1", vorTagen: 9, herkunft: "direkt", kategorie: null, punkt: null,
+    beschreibung: "Kratzer an der Schiebetür rechts", schadensstelle: "Schiebetür rechts", einschaetzung: "einsatzbereit", name: "Sam Probe",
+    danach: { status: "in_bearbeitung", zustaendig: "Fuhrpark" },
+  },
+  {
+    funkrufname: "Rotkreuz Uelzen 11-19-1", vorTagen: 20, herkunft: "technikcheck", kategorie: "reifen", punkt: "reifendruck",
+    beschreibung: "Reifendruck hinten rechts zu niedrig", schadensstelle: "hinten rechts", einschaetzung: "einsatzbereit", name: "Kim Muster",
+    danach: { status: "erledigt", zustaendig: "Fuhrpark", massnahme: "Reifen aufgepumpt, Ventil geprüft" },
+  },
+];
+
+/** Die Fahrzeuge mit einem technischen Check in der Historie: vor wie vielen Tagen, von wem, Kilometer. */
+const CHECKS: readonly { funkrufname: string; vorTagen: number; name: string; km: number | null }[] = [
+  { funkrufname: "Rotkreuz Uelzen 11-83-1", vorTagen: 1, name: "Alex Beispiel", km: 152340 },
+  { funkrufname: "Rotkreuz Uelzen 11-83-1", vorTagen: 15, name: "Kim Muster", km: 151980 },
+  { funkrufname: "Rotkreuz Uelzen 11-19-1", vorTagen: 20, name: "Kim Muster", km: 63380 },
+  { funkrufname: "Anhänger Betreuung Uelzen", vorTagen: 30, name: "Sam Probe", km: null },
+];
+
+/**
+ * Meldungen und Checks der Beispielfahrzeuge (IDA-490) — nur, solange es noch gar keine Meldung und keinen
+ * Check gibt. Der RTW wird über seine Meldung nicht einsatzbereit, der KTW ungeklärt; der ELW hat einen
+ * Mangel in Bearbeitung, der MTF einen erledigten. Meldungen laufen über `speichereMeldungen`, damit die
+ * Regel zur Einsatzbereitschaft greift; die Checks stehen direkt in der Tabelle (erfasst wird ab Etappe 2).
+ */
+export function seedLokalTechnik(db: FahrzeugeDb, heute: string = heuteInZone(), jetzt = new Date()): number {
+  if (db.select({ id: fahrzeugmeldung.id }).from(fahrzeugmeldung).limit(1).get() || db.select({ id: technikcheck.id }).from(technikcheck).limit(1).get()) return 0;
+  const akten = new Map<string, ReturnType<typeof ladeAkten>[number]>();
+  for (const a of ladeAkten(db, { mitInaktiven: true })) if (!akten.has(a.fahrzeug.funkrufname)) akten.set(a.fahrzeug.funkrufname, a);
+  const vor = (tage: number, stunde = 8) => new Date(Date.UTC(jetzt.getUTCFullYear(), jetzt.getUTCMonth(), jetzt.getUTCDate() - tage, stunde));
+  let n = 0;
+  db.transaction((tx) => {
+    const checkIds = new Map<string, string>();
+    for (const [i, c] of CHECKS.entries()) {
+      const akte = akten.get(c.funkrufname);
+      if (!akte) continue;
+      const vorlage = punkteFuer(akte);
+      const maengel = MELDUNGEN.filter((m) => m.funkrufname === c.funkrufname && m.vorTagen === c.vorTagen && m.herkunft === "technikcheck");
+      const ergebnisse: PunktErgebnis[] = vorlage.flatMap((k) => k.punkte.map((p): PunktErgebnis => {
+        if (maengel.some((m) => m.punkt === p.schluessel)) return { punkt: p.schluessel, ergebnis: "mangel" };
+        return p.stufe ? { punkt: p.schluessel, ergebnis: "ok", stufe: "dreiviertel" } : { punkt: p.schluessel, ergebnis: "ok" };
+      }));
+      const id = nanoid();
+      tx.insert(technikcheck).values({
+        id, stammId: akte.fahrzeug.id, art: "technisch", name: c.name, km: c.km, kmVorher: c.km, kmHinweis: c.km === null ? "anhaenger" : "gleich",
+        vorlage, ergebnisse, bemerkung: null, abgeschlossenAm: vor(c.vorTagen), vorgangId: `seed-check-${i}`, quelleTyp: "oidc", quelleId: null,
+      }).run();
+      checkIds.set(`${c.funkrufname}|${c.vorTagen}`, id);
+    }
+    for (const [i, m] of MELDUNGEN.entries()) {
+      const akte = akten.get(m.funkrufname);
+      if (!akte) continue;
+      const checkId = m.herkunft === "technikcheck" ? checkIds.get(`${m.funkrufname}|${m.vorTagen}`) ?? null : null;
+      const { ids } = speichereMeldungen(tx, {
+        stammId: akte.fahrzeug.id, vorgangId: `seed-meldung-${i}`, herkunft: m.herkunft, name: m.name, checkId,
+        meldungen: [{ position: 0, kategorie: m.kategorie, punkt: m.punkt, beschreibung: m.beschreibung, schadensstelle: m.schadensstelle, einschaetzung: m.einschaetzung, fotos: 0 }],
+      }, vor(m.vorTagen, 9));
+      if (m.danach) {
+        bearbeiteMeldung(tx, ids[0], {
+          status: m.danach.status, zustaendig: m.danach.zustaendig, notizen: "", massnahme: m.danach.massnahme ?? "",
+          erledigtAm: m.danach.status === "erledigt" ? tageVor(heute, m.vorTagen - 2) : null,
+        }, "Fuhrpark", heute, vor(m.vorTagen - 2, 10));
+      }
+      n++;
+    }
+  });
+  return n;
+}
+
 /**
  * Lokale Demodaten — bewusst NICHT am Boot (`bootstrap.ts`, Eintrag fahrzeuge). Idempotent: steht schon
  * ein Fahrzeug im Bestand, kommt kein Fahrzeug dazu (additiv, nichts wird überschrieben). Die Akten
- * (`seedLokalAkten`) werden auch auf einem schon geseedeten Bestand nachgezogen.
+ * (`seedLokalAkten`) und die Meldungen und Checks (`seedLokalTechnik`) werden auch auf einem schon geseedeten
+ * Bestand nachgezogen.
  */
 export async function seedLokalFahrzeuge(db: FahrzeugeDb): Promise<string[]> {
   const meldungen: string[] = [];
@@ -147,5 +251,7 @@ export async function seedLokalFahrzeuge(db: FahrzeugeDb): Promise<string[]> {
   }
   const akten = seedLokalAkten(db);
   meldungen.push(akten > 0 ? `fahrzeuge: ${akten} Fahrzeugakten gefüllt` : "fahrzeuge: Akten vorhanden, nichts geändert");
+  const technik = seedLokalTechnik(db);
+  meldungen.push(technik > 0 ? `fahrzeuge: ${technik} Fahrzeugmeldungen angelegt` : "fahrzeuge: Meldungen oder Checks vorhanden, nichts geändert");
   return meldungen;
 }

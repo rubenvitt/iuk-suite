@@ -1,0 +1,1491 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "59640717-3037-43ef-9f7a-9340463e88e0",
+  "prevId": "00870bb1-b85b-4a67-9e36-35bb63de5a31",
+  "tables": {
+    "audit_outbox": {
+      "name": "audit_outbox",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "module": {
+          "name": "module",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "object_type": {
+          "name": "object_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "object_ref": {
+          "name": "object_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "correlation_id": {
+          "name": "correlation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "audit_outbox_occurred_idx": {
+          "name": "audit_outbox_occurred_idx",
+          "columns": [
+            "occurred_at",
+            "id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "audit_outbox_actor_json": {
+          "name": "audit_outbox_actor_json",
+          "value": "json_valid(\"audit_outbox\".\"actor\")"
+        }
+      }
+    },
+    "einsatzwechsel": {
+      "name": "einsatzwechsel",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stamm_id": {
+          "name": "stamm_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "von": {
+          "name": "von",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nach": {
+          "name": "nach",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "am": {
+          "name": "am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "meldung_id": {
+          "name": "meldung_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bestaetigt": {
+          "name": "bestaetigt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {
+        "einsatzwechsel_stamm_idx": {
+          "name": "einsatzwechsel_stamm_idx",
+          "columns": [
+            "stamm_id",
+            "am"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "einsatzwechsel_stamm_id_stammfahrzeug_id_fk": {
+          "name": "einsatzwechsel_stamm_id_stammfahrzeug_id_fk",
+          "tableFrom": "einsatzwechsel",
+          "tableTo": "stammfahrzeug",
+          "columnsFrom": [
+            "stamm_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "einsatzwechsel_meldung_id_fahrzeugmeldung_id_fk": {
+          "name": "einsatzwechsel_meldung_id_fahrzeugmeldung_id_fk",
+          "tableFrom": "einsatzwechsel",
+          "tableTo": "fahrzeugmeldung",
+          "columnsFrom": [
+            "meldung_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "fahrzeugakte": {
+      "name": "fahrzeugakte",
+      "columns": {
+        "stamm_id": {
+          "name": "stamm_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "modell": {
+          "name": "modell",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "baujahr": {
+          "name": "baujahr",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "laenge_cm": {
+          "name": "laenge_cm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "breite_cm": {
+          "name": "breite_cm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "hoehe_cm": {
+          "name": "hoehe_cm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "zgg_kg": {
+          "name": "zgg_kg",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "leer_kg": {
+          "name": "leer_kg",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "staerke_f": {
+          "name": "staerke_f",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "staerke_u": {
+          "name": "staerke_u",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "staerke_m": {
+          "name": "staerke_m",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sitze": {
+          "name": "sitze",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tragen": {
+          "name": "tragen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "motor_art": {
+          "name": "motor_art",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tueren": {
+          "name": "tueren",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "leistung_kw": {
+          "name": "leistung_kw",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reifen_je_achse": {
+          "name": "reifen_je_achse",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fuehrerschein": {
+          "name": "fuehrerschein",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "besonderheiten": {
+          "name": "besonderheiten",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "km": {
+          "name": "km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "km_am": {
+          "name": "km_am",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reifen_aufgezogen": {
+          "name": "reifen_aufgezogen",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fahrzeugakte_stamm_id_stammfahrzeug_id_fk": {
+          "name": "fahrzeugakte_stamm_id_stammfahrzeug_id_fk",
+          "tableFrom": "fahrzeugakte",
+          "tableTo": "stammfahrzeug",
+          "columnsFrom": [
+            "stamm_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "fahrzeugakte_reifen_aufgezogen": {
+          "name": "fahrzeugakte_reifen_aufgezogen",
+          "value": "reifen_aufgezogen IS NULL OR reifen_aufgezogen IN ('Winter','Sommer','Ganzjahres')"
+        }
+      }
+    },
+    "fahrzeugmeldung": {
+      "name": "fahrzeugmeldung",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stamm_id": {
+          "name": "stamm_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vorgang_id": {
+          "name": "vorgang_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "herkunft": {
+          "name": "herkunft",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kategorie": {
+          "name": "kategorie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "punkt": {
+          "name": "punkt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "punkt_titel": {
+          "name": "punkt_titel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "beschreibung": {
+          "name": "beschreibung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "schadensstelle": {
+          "name": "schadensstelle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "einschaetzung": {
+          "name": "einschaetzung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'offen'"
+        },
+        "zustaendig": {
+          "name": "zustaendig",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notizen": {
+          "name": "notizen",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "massnahme": {
+          "name": "massnahme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "erledigt_am": {
+          "name": "erledigt_am",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "gemeldet_am": {
+          "name": "gemeldet_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fotos": {
+          "name": "fotos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "sofort_vermerkt_am": {
+          "name": "sofort_vermerkt_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "fahrzeugmeldung_vorgang_idx": {
+          "name": "fahrzeugmeldung_vorgang_idx",
+          "columns": [
+            "vorgang_id",
+            "position"
+          ],
+          "isUnique": true
+        },
+        "fahrzeugmeldung_stamm_idx": {
+          "name": "fahrzeugmeldung_stamm_idx",
+          "columns": [
+            "stamm_id",
+            "status"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "fahrzeugmeldung_stamm_id_stammfahrzeug_id_fk": {
+          "name": "fahrzeugmeldung_stamm_id_stammfahrzeug_id_fk",
+          "tableFrom": "fahrzeugmeldung",
+          "tableTo": "stammfahrzeug",
+          "columnsFrom": [
+            "stamm_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "fahrzeugmeldung_herkunft": {
+          "name": "fahrzeugmeldung_herkunft",
+          "value": "herkunft IN ('technikcheck','fuhrparkcheck','direkt')"
+        },
+        "fahrzeugmeldung_einschaetzung": {
+          "name": "fahrzeugmeldung_einschaetzung",
+          "value": "einschaetzung IN ('einsatzbereit','unklar','nicht_einsatzbereit')"
+        },
+        "fahrzeugmeldung_status": {
+          "name": "fahrzeugmeldung_status",
+          "value": "status IN ('offen','in_bearbeitung','erledigt')"
+        }
+      }
+    },
+    "hallenlink": {
+      "name": "hallenlink",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bezeichnung": {
+          "name": "bezeichnung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "schluessel_hash": {
+          "name": "schluessel_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "angelegt_am": {
+          "name": "angelegt_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "angelegt_von": {
+          "name": "angelegt_von",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "zuletzt_gesehen_am": {
+          "name": "zuletzt_gesehen_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "hallenlink_schluessel_idx": {
+          "name": "hallenlink_schluessel_idx",
+          "columns": [
+            "schluessel_hash"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meldungsergaenzung": {
+      "name": "meldungsergaenzung",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "meldung_id": {
+          "name": "meldung_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "am": {
+          "name": "am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "beobachtung": {
+          "name": "beobachtung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fotos": {
+          "name": "fotos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "check_id": {
+          "name": "check_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "vorgang_id": {
+          "name": "vorgang_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "meldungsergaenzung_vorgang_idx": {
+          "name": "meldungsergaenzung_vorgang_idx",
+          "columns": [
+            "vorgang_id",
+            "meldung_id"
+          ],
+          "isUnique": true
+        },
+        "meldungsergaenzung_meldung_idx": {
+          "name": "meldungsergaenzung_meldung_idx",
+          "columns": [
+            "meldung_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "meldungsergaenzung_meldung_id_fahrzeugmeldung_id_fk": {
+          "name": "meldungsergaenzung_meldung_id_fahrzeugmeldung_id_fk",
+          "tableFrom": "meldungsergaenzung",
+          "tableTo": "fahrzeugmeldung",
+          "columnsFrom": [
+            "meldung_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meldungsergaenzung_check_id_technikcheck_id_fk": {
+          "name": "meldungsergaenzung_check_id_technikcheck_id_fk",
+          "tableFrom": "meldungsergaenzung",
+          "tableTo": "technikcheck",
+          "columnsFrom": [
+            "check_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "meldungsverknuepfung": {
+      "name": "meldungsverknuepfung",
+      "columns": {
+        "meldung_id": {
+          "name": "meldung_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "check_id": {
+          "name": "check_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "art": {
+          "name": "art",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "meldungsverknuepfung_check_idx": {
+          "name": "meldungsverknuepfung_check_idx",
+          "columns": [
+            "check_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "meldungsverknuepfung_meldung_id_fahrzeugmeldung_id_fk": {
+          "name": "meldungsverknuepfung_meldung_id_fahrzeugmeldung_id_fk",
+          "tableFrom": "meldungsverknuepfung",
+          "tableTo": "fahrzeugmeldung",
+          "columnsFrom": [
+            "meldung_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "meldungsverknuepfung_check_id_technikcheck_id_fk": {
+          "name": "meldungsverknuepfung_check_id_technikcheck_id_fk",
+          "tableFrom": "meldungsverknuepfung",
+          "tableTo": "technikcheck",
+          "columnsFrom": [
+            "check_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meldungsverknuepfung_meldung_id_check_id_pk": {
+          "columns": [
+            "meldung_id",
+            "check_id"
+          ],
+          "name": "meldungsverknuepfung_meldung_id_check_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "meldungsverknuepfung_art": {
+          "name": "meldungsverknuepfung_art",
+          "value": "art IN ('neu','erneut')"
+        }
+      }
+    },
+    "meldungsverlauf": {
+      "name": "meldungsverlauf",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "meldung_id": {
+          "name": "meldung_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "am": {
+          "name": "am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "was": {
+          "name": "was",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "meldungsverlauf_meldung_idx": {
+          "name": "meldungsverlauf_meldung_idx",
+          "columns": [
+            "meldung_id",
+            "am"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "meldungsverlauf_meldung_id_fahrzeugmeldung_id_fk": {
+          "name": "meldungsverlauf_meldung_id_fahrzeugmeldung_id_fk",
+          "tableFrom": "meldungsverlauf",
+          "tableTo": "fahrzeugmeldung",
+          "columnsFrom": [
+            "meldung_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "pruefung": {
+      "name": "pruefung",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stamm_id": {
+          "name": "stamm_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "art": {
+          "name": "art",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "monate": {
+          "name": "monate",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "km_abstand": {
+          "name": "km_abstand",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "zuletzt": {
+          "name": "zuletzt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "zuletzt_km": {
+          "name": "zuletzt_km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "von_hand": {
+          "name": "von_hand",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bemerkung": {
+          "name": "bemerkung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "angelegt_am": {
+          "name": "angelegt_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "pruefung_stamm_idx": {
+          "name": "pruefung_stamm_idx",
+          "columns": [
+            "stamm_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "pruefung_stamm_id_stammfahrzeug_id_fk": {
+          "name": "pruefung_stamm_id_stammfahrzeug_id_fk",
+          "tableFrom": "pruefung",
+          "tableTo": "stammfahrzeug",
+          "columnsFrom": [
+            "stamm_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "pruefung_art": {
+          "name": "pruefung_art",
+          "value": "art IN ('HU','UVV','Service','Weitere')"
+        }
+      }
+    },
+    "quellzuordnung": {
+      "name": "quellzuordnung",
+      "columns": {
+        "quelle": {
+          "name": "quelle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quell_id": {
+          "name": "quell_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stamm_id": {
+          "name": "stamm_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "entschieden_am": {
+          "name": "entschieden_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entschieden_von": {
+          "name": "entschieden_von",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "quellzuordnung_stamm_idx": {
+          "name": "quellzuordnung_stamm_idx",
+          "columns": [
+            "stamm_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "quellzuordnung_stamm_id_stammfahrzeug_id_fk": {
+          "name": "quellzuordnung_stamm_id_stammfahrzeug_id_fk",
+          "tableFrom": "quellzuordnung",
+          "tableTo": "stammfahrzeug",
+          "columnsFrom": [
+            "stamm_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "quellzuordnung_quelle_quell_id_pk": {
+          "columns": [
+            "quelle",
+            "quell_id"
+          ],
+          "name": "quellzuordnung_quelle_quell_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "quellzuordnung_quelle": {
+          "name": "quellzuordnung_quelle",
+          "value": "quelle IN ('einsatzbuch','lagerbuch','funkgeraete')"
+        }
+      }
+    },
+    "reifensatz": {
+      "name": "reifensatz",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stamm_id": {
+          "name": "stamm_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "art": {
+          "name": "art",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "dot": {
+          "name": "dot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "lager": {
+          "name": "lager",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "groesse": {
+          "name": "groesse",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        }
+      },
+      "indexes": {
+        "reifensatz_stamm_art_idx": {
+          "name": "reifensatz_stamm_art_idx",
+          "columns": [
+            "stamm_id",
+            "art"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "reifensatz_stamm_id_stammfahrzeug_id_fk": {
+          "name": "reifensatz_stamm_id_stammfahrzeug_id_fk",
+          "tableFrom": "reifensatz",
+          "tableTo": "stammfahrzeug",
+          "columnsFrom": [
+            "stamm_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "reifensatz_art": {
+          "name": "reifensatz_art",
+          "value": "art IN ('Winter','Sommer','Ganzjahres')"
+        },
+        "reifensatz_dot": {
+          "name": "reifensatz_dot",
+          "value": "dot GLOB '[0-9][0-9][0-9][0-9]'"
+        }
+      }
+    },
+    "stammfahrzeug": {
+      "name": "stammfahrzeug",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "art": {
+          "name": "art",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'fahrzeug'"
+        },
+        "typ": {
+          "name": "typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "funkrufname": {
+          "name": "funkrufname",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "funkkenner": {
+          "name": "funkkenner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "kennzeichen": {
+          "name": "kennzeichen",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "standort": {
+          "name": "standort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bemerkung": {
+          "name": "bemerkung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "aktiv": {
+          "name": "aktiv",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "angelegt_am": {
+          "name": "angelegt_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "aktualisiert_am": {
+          "name": "aktualisiert_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "geloescht_am": {
+          "name": "geloescht_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "einsatz_status": {
+          "name": "einsatz_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'einsatzbereit'"
+        },
+        "einsatz_text": {
+          "name": "einsatz_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "einsatz_seit": {
+          "name": "einsatz_seit",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "stammfahrzeug_funkkenner_idx": {
+          "name": "stammfahrzeug_funkkenner_idx",
+          "columns": [
+            "funkkenner"
+          ],
+          "isUnique": true,
+          "where": "geloescht_am IS NULL"
+        },
+        "stammfahrzeug_kennzeichen_idx": {
+          "name": "stammfahrzeug_kennzeichen_idx",
+          "columns": [
+            "kennzeichen"
+          ],
+          "isUnique": true,
+          "where": "geloescht_am IS NULL"
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "stammfahrzeug_art": {
+          "name": "stammfahrzeug_art",
+          "value": "art IN ('fahrzeug','anhaenger')"
+        }
+      }
+    },
+    "technikcheck": {
+      "name": "technikcheck",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stamm_id": {
+          "name": "stamm_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "art": {
+          "name": "art",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "km": {
+          "name": "km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "km_vorher": {
+          "name": "km_vorher",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "km_hinweis": {
+          "name": "km_hinweis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "vorlage": {
+          "name": "vorlage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ergebnisse": {
+          "name": "ergebnisse",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bemerkung": {
+          "name": "bemerkung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "abgeschlossen_am": {
+          "name": "abgeschlossen_am",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vorgang_id": {
+          "name": "vorgang_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quelle_typ": {
+          "name": "quelle_typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quelle_id": {
+          "name": "quelle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "technikcheck_vorgang_idx": {
+          "name": "technikcheck_vorgang_idx",
+          "columns": [
+            "vorgang_id"
+          ],
+          "isUnique": true
+        },
+        "technikcheck_stamm_idx": {
+          "name": "technikcheck_stamm_idx",
+          "columns": [
+            "stamm_id",
+            "abgeschlossen_am"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "technikcheck_stamm_id_stammfahrzeug_id_fk": {
+          "name": "technikcheck_stamm_id_stammfahrzeug_id_fk",
+          "tableFrom": "technikcheck",
+          "tableTo": "stammfahrzeug",
+          "columnsFrom": [
+            "stamm_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "technikcheck_art": {
+          "name": "technikcheck_art",
+          "value": "art IN ('technisch','fuhrpark')"
+        },
+        "technikcheck_km_hinweis": {
+          "name": "technikcheck_km_hinweis",
+          "value": "km_hinweis IS NULL OR km_hinweis IN ('uebernommen','gleich','niedriger','anhaenger')"
+        },
+        "technikcheck_quelle_typ": {
+          "name": "technikcheck_quelle_typ",
+          "value": "quelle_typ IN ('oidc','uebergang','meldelink')"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

@@ -21,7 +21,7 @@ function akte(teil: Partial<Omit<AkteDTO, "technik">> & { besonderheiten?: strin
   return {
     fahrzeug: {
       id: "fz1", art: "fahrzeug", typ: "RTW", funkrufname: "Rotkreuz Uelzen 11-83-1", funkkenner: "11-83-1",
-      kennzeichen: "UE-RK 1101", standort: "Uelzen", bemerkung: null, aktiv: true, aktualisiertAm: "2026-11-01T10:00:00.000Z",
+      kennzeichen: "UE-RK 1101", standort: "Uelzen", bemerkung: null, aktiv: true, aktualisiertAm: "2026-11-01T10:00:00.000Z", einsatz: { status: "einsatzbereit", text: null, seit: null },
     } as AkteDTO["fahrzeug"],
     technik: {
       modell: null, baujahr: null, laengeCm: null, breiteCm: null, hoeheCm: null, zggKg: null, leerKg: null,

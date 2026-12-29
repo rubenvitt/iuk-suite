@@ -57,6 +57,7 @@ import fahrzeugeHallentafelBlaettert from "@/app/m/portal/_lib/neuigkeiten/notiz
 import fahrzeugeMotordatenUndLoeschen from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-28-motordaten-und-loeschen";
 import fahrzeugeReifengroesse from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-28-reifengroesse";
 import fahrzeugeFahrzeuglisteAlsExcel from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-28-fahrzeugliste-als-excel";
+import fahrzeugeMeldungenUndEinsatzbereitschaft from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-29-meldungen-und-einsatzbereitschaft";
 import schichtenImVorausPlanen from "@/app/m/portal/_lib/neuigkeiten/notizen/schichtplan/2026-11-01-schichten-im-voraus-planen";
 import schichtplanAustausch from "@/app/m/portal/_lib/neuigkeiten/notizen/schichtplan/2026-11-08-austausch-mit-lifeline-hub";
 import planungZuVeranstaltungUndEinsatz from "@/app/m/portal/_lib/neuigkeiten/notizen/schichtplan/2026-11-25-planung-zu-veranstaltung-und-einsatz";
@@ -286,6 +287,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   fahrzeugeMotordatenUndLoeschen,
   fahrzeugeReifengroesse,
   fahrzeugeFahrzeuglisteAlsExcel,
+  fahrzeugeMeldungenUndEinsatzbereitschaft,
   schichtenImVorausPlanen,
   planungZuVeranstaltungUndEinsatz,
   veranstaltungenPflegen,

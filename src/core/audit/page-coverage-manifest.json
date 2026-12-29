@@ -1,4 +1,12 @@
 {
+  "src/app/m/fahrzeuge/(verwaltung)/meldungen/[id]/page.tsx#notFound:!meldung:1": {
+    "kind": "excluded",
+    "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
+  },
+  "src/app/m/fahrzeuge/(verwaltung)/checks/[id]/page.tsx#notFound:!check:1": {
+    "kind": "excluded",
+    "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
+  },
   "src/app/m/fahrzeuge/(verwaltung)/fahrzeug/[id]/page.tsx#notFound:!akte:1": {
     "kind": "excluded",
     "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."

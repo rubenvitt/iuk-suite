@@ -5,6 +5,7 @@ import { heute } from "../../_lib/akte/heute";
 import { auswerten } from "../../_lib/akte/regeln";
 import type { AkteMitStand } from "../../_lib/akte/typen";
 import { requireFahrzeugeHost } from "../../_lib/host";
+import { offeneMeldungen } from "../../_lib/technik/daten";
 import { requireFahrzeugeZugang } from "../../_lib/zugang";
 import { Hallentafel } from "../../_ui/akte/Hallentafel";
 
@@ -18,7 +19,8 @@ export default async function HallentafelSeite() {
   requireFahrzeugeHost(await headers());
   await requireFahrzeugeZugang();
   const tag = heute();
-  const liste: AkteMitStand[] = ladeAkten(getDb(), { mitInaktiven: true }).map((akte) => ({ akte, stand: auswerten(akte, tag) }));
+  const offen = offeneMeldungen(getDb());
+  const liste: AkteMitStand[] = ladeAkten(getDb(), { mitInaktiven: true }).map((akte) => ({ akte, stand: auswerten(akte, tag), meldungen: offen.get(akte.fahrzeug.id) ?? [] }));
   return <Hallentafel liste={liste} zurueck />;
 }
 

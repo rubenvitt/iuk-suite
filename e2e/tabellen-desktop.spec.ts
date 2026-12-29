@@ -39,7 +39,8 @@ const SEITEN: Record<string, readonly (string | { pfad: string; klick: string })
   gemeinschaft: ["/mitglieder", "/vermietung/anfragen", "/projekte"],
   files: ["/", "/posteingang", "/zugangslinks"],
   // Tafel und Akte mit dem Fahrzeug aus `seed-fahrzeuge.ts`: Termine bis über 1000 Tage überfällig (IDA-474).
-  fahrzeuge: ["/", "/erstimport", "/tafel", `/fahrzeug/${E2E_TAFEL_FAHRZEUG_ID}`],
+  // IDA-490: Meldungen und Checks, mit Meldung und Check aus demselben Seed (die Detailseiten tragen keine Tabelle).
+  fahrzeuge: ["/", "/erstimport", "/tafel", `/fahrzeug/${E2E_TAFEL_FAHRZEUG_ID}`, "/meldungen", "/checks"],
   helfer: ["/abgleich"],
   wartung: ["/geraete", "/pruefungen", "/maengel", "/gruppen", "/pruefarten", "/arten"],
   verpflegung: ["/artikel", "/bestand", "/mhd", "/buchungen", "/orte", "/links"],

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { fahrzeugTitel, fahrzeugUnterzeile, pruefungenDerArt, reifenTeil, schlimmstePruefung, schlimmsteZuerst } from "../../_lib/akte/anzeige";
 import { datum } from "../../_lib/akte/regeln";
 import type { AkteMitStand, PruefArt } from "../../_lib/akte/typen";
+import { EinsatzChip, MeldungsPunkte } from "../technik/teile";
 import { HallenSeiten } from "./HallenSeiten";
 import { HallenUhr } from "./HallenUhr";
 import { Entfaellt, ohneEintrag, StandZelle, STUFE_KLASSE, StufenChip } from "./teile";
@@ -21,7 +22,7 @@ function Zelle({ x, art }: { x: AkteMitStand; art: PruefArt }) {
  * angemeldet (`zurueck`), nicht auf dem Bildschirm mit Hallenlink (IDA-409).
  */
 export function Hallentafel({ liste, zurueck = false }: { liste: AkteMitStand[]; zurueck?: boolean }) {
-  // Nicht einsatzbereite (außer Dienst) stehen sichtbar markiert am Ende, nach den einsatzbereiten.
+  // Fahrzeuge außer Dienst stehen sichtbar markiert am Ende, nach denen im Dienst.
   const zeilen = [...schlimmsteZuerst(liste)].sort((a, b) => Number(b.akte.fahrzeug.aktiv) - Number(a.akte.fahrzeug.aktiv));
   return (
     <main className={s.halle}>
@@ -41,10 +42,13 @@ export function Hallentafel({ liste, zurueck = false }: { liste: AkteMitStand[];
                 const r = x.stand.reifen;
                 const n = x.stand.naechster;
                 return (
-                  <tr key={f.id} className={`${STUFE_KLASSE[x.stand.stufe]}${f.aktiv ? "" : ` ${s.halleAus}`}`} data-stufe={x.stand.stufe} data-einsatzbereit={f.aktiv ? "ja" : "nein"}>
+                  <tr key={f.id} className={`${STUFE_KLASSE[x.stand.stufe]}${f.aktiv ? "" : ` ${s.halleAus}`}`} data-stufe={x.stand.stufe} data-dienst={f.aktiv ? "im" : "aus"} data-einsatz={f.einsatz.status}>
                     <td>
-                      <div className={s.halleFahrzeug}>{fahrzeugTitel(f)}{f.aktiv ? null : <span className={s.halleAusMarke}>Nicht einsatzbereit</span>}</div>
+                      <div className={s.halleFahrzeug}>{fahrzeugTitel(f)}{f.aktiv ? null : <span className={s.halleAusMarke}>außer Dienst</span>}</div>
                       <div className={s.halleUnter}>{fahrzeugUnterzeile(f)}</div>
+                      {/* IDA-490: Einsatzbereitschaft mit ihrem Text und die offenen Meldungen, ohne Verweis (kein Konto am Schirm). */}
+                      <div className={s.halleEinsatz}><EinsatzChip einsatz={f.einsatz} mitText className={s.halleChip} /></div>
+                      <MeldungsPunkte meldungen={x.meldungen ?? []} className={s.hallePunkte} />
                     </td>
                     <td><Zelle x={x} art="HU" /></td>
                     <td><Zelle x={x} art="UVV" /></td>
