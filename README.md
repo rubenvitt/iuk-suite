@@ -1,126 +1,131 @@
-# iuk-suite
+# Bereitstand
 
-Eine Web-Suite für die Informations- und Kommunikationsarbeit einer DRK-Bereitschaft.
-**Ein Container, mehrere Domains, ein Login:** jedes Modul läuft unter einem eigenen Host
-(z. B. `lagerbuch.iuk-ue.de`), alle Module teilen sich denselben Next.js-Prozess, dasselbe
-Single Sign-on über Pocket ID und dieselbe Oberfläche. Die Suite hat nach und nach mehrere
-eigenständige Alt-Anwendungen ersetzt; ihre Daten wurden per Import übernommen, die Domains
-wurden umgeschwenkt.
+**Werkzeuge der Bereitschaft: ein Login, ein Container, über zwanzig Apps.**
 
-## Module
+[![CI](https://github.com/rubenvitt/iuk-suite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rubenvitt/iuk-suite/actions/workflows/ci.yml)
+[![Lizenz: CC BY-NC-SA 4.0](https://img.shields.io/badge/Lizenz-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
+![Ant Design 6](https://img.shields.io/badge/Ant%20Design-6-1677ff)
 
-| Modul (Key) | Was es tut | Zugang |
-| --- | --- | --- |
-| `portal` | Startseite der Suite: Kacheln der Apps, Neuigkeiten (`/neuigkeiten`), Profil, Verwaltung | Login |
-| `qr` | QR-Codes erzeugen, auch offline als PWA im Einsatz | anonym, Verwaltung per Gruppe |
-| `feedback` | Anonymes Feedback zu Dienstabenden per QR-Code, Auswertung für Gruppenleitungen | anonym (Teilnahme), Gruppe (Verwaltung) |
-| `files` | Dateifreigaben mit Passwort/Ablauf/Limit und anonyme Upload-Inbox mit Virenscan (ClamAV) | anonym (Links), Gruppe (Verwaltung) |
-| `lagerbuch` | Materialverwaltung der Bereitschaft: Artikel, Buchungen, Inventur, Helfer-Zugang per Code | Code (Helfer), Gruppe (Verwaltung) |
-| `aufgaben` | Aufgabenverteilung und Zeitplanung für BuFDis mit Koordinationsrolle | Login + Gruppe |
-| `radio` | Funkgeräte: Ausleihe per QR-Code, Bestand, Softwarestände | anonym (Ausleihe), Gruppe (Verwaltung) |
-| `uav` | Drohnen-Trainingsbegleiter, Teilnehmer melden sich mit Dauer-Code an | Code, Gruppe (Verwaltung) |
-| `alpha`, `beta`, `gamma`, `kioskdemo` | Wegwerf-Module, die den Architektur-Keystone in den E2E-Tests beweisen | – |
+Bereitstand bündelt, was eine ehrenamtliche Einheit im Alltag und im Einsatz braucht: Material,
+Fahrzeuge, Geräte, Einsatztagebuch, Schichtpläne, Funk, Wiki und mehr. Jede App läuft unter
+ihrer eigenen Domain, alle teilen sich **einen** Next.js-Prozess, **eine** Anmeldung über
+Pocket ID und **eine** Oberfläche. Vieles geht auch ohne Konto: per QR-Code am Gerät, per
+Helfer-Code am Telefon oder per geheimem Link.
 
-Die verbindliche Liste samt Shell-Variante, Gruppen und Host-Fallbacks steht in
-`src/core/registry.ts`. Wer ein Modul sehen darf, entscheidet allein diese Registry.
+Website: [bereitstand.de](https://bereitstand.de) · Quellcode offen, nicht kommerziell
+([Lizenz](#lizenz))
 
-## Stack
+---
 
-* **Next.js 16** (App Router, React Server Components, React Compiler, `output: standalone`)
-* **Ant Design 6** mit eigenem Suite-Theme (`src/core/theme`), Hell/Dunkel über Cookie
-* **Drizzle ORM + better-sqlite3**, eine SQLite-Datei **pro Modul** unter `DATA_DIR` (Standard `./.data`)
-* **Auth.js v5** mit Pocket ID (OIDC), Gruppen aus dem ID-Token gaten Module und Verwaltung
-* **Vitest** (jsdom) für Unit- und DOM-Tests, **Playwright** für End-to-End über mehrere Hosts
-* **pnpm 11**, Node 22+, Docker-Image auf `ghcr.io/rubenvitt/iuk-suite`
+- [Apps](#apps)
+- [Schnellstart](#schnellstart)
+- [Architektur](#architektur)
+- [Tests](#tests)
+- [Betrieb](#betrieb)
+- [Ein neues Modul](#ein-neues-modul)
+- [Mitarbeiten](#mitarbeiten)
+- [Dokumentation](#dokumentation)
+- [Lizenz](#lizenz)
 
-## Architektur in Kürze
+## Apps
 
-```
-Browser ── lagerbuch.iuk-ue.de ──▶ Traefik ──▶ suite (Next.js, ein Prozess)
-                                                  │
-                          src/proxy.ts: Host → Modul (core/registry, core/routing)
-                                                  │  Rewrite auf /m/<modul>/…
-                                                  │  Login-/Gruppen-Gate
-                                                  ▼
-                                   src/app/m/<modul>/   (Seiten, _db, _lib, _ui)
-                                                  │
-                                   /data/<modul>.db     (SQLite je Modul)
-```
+Ohne Konto heißt: ein Teil der App ist per Code, QR-Code oder geheimem Link erreichbar. Die
+Verwaltung braucht immer eine Anmeldung und die passende Gruppe.
 
-* **`src/proxy.ts`** ist in Next.js 16 die Middleware. Sie löst den Host zum Modul auf, schreibt
-  den Pfad auf `/m/<modul>/…` um und schickt bei `requiresAuth: true` Anonyme in den Login und
-  Personen ohne `requiredGroups` auf 403. Lokal gilt die Konvention `<modul>.localtest.me`.
-  **Module mit anonymem Teilpfad** (`feedback`, `files`, `lagerbuch`, `radio`, `uav`) stehen mit
-  `requiresAuth: false` in der Registry, und dann prüft der Proxy **gar nichts**: ihre
-  Verwaltung riegelt jedes dieser Module selbst ab, serverseitig in seinem `_lib/` (Vorbild
-  `requireFeedbackAccess` bzw. `zugang.ts`). Ein neues Modul mit anonymem Teilpfad braucht
-  denselben eigenen Riegel.
-* **`src/core/`** enthält nur, was mindestens zwei Module heute brauchen: Auth, Shell
-  (Kopfzeile, App-Umschalter, Navigation), Theme, Tabellen-Bausteine, Health, Audit-Log,
-  Bootstrap (Migrationen beim Start), Rate-Limit, Personenverzeichnis.
-* **Jedes Modul** liegt unter `src/app/m/<modul>/` mit Fachlogik (`_lib/`) und Client-Inseln
-  (`_ui/`); ein Modul mit eigener Datenbank trägt dazu Schema und Migrationen in `_db/`.
-  Modul-Interna sind kein API für andere Module.
-* **Konfiguration je Instanz** läuft über Umgebungsvariablen: `SUITE_HOST_<KEY>` (Domain),
-  `SUITE_ADMIN_GROUP_<KEY>` (Verwaltung) und `SUITE_ACCESS_GROUP_<KEY>` (Zugang). Die
-  Access-Variable liest der Proxy bei `requiresAuth: true` und der modul-eigene Riegel bei
-  `feedback` und `files`; `lagerbuch` und `radio` kennen nur die Admin-Gruppe, und ihr Boot bricht
-  ab, wenn die Access-Variable trotzdem gesetzt ist. Ein Cutover braucht keinen Commit und keinen
-  CI-Lauf, aber **zwei** Zeilen in der Server-`.env`: den Host in `SUITE_HOST_<KEY>` **und** in
-  `SUITE_TRAEFIK_RULE`, sonst erreicht die Domain den Container gar nicht erst. Wirksam wird das
-  erst mit `docker compose up -d`, der laufende Container liest weder die `.env` noch seine
-  Traefik-Labels neu. Vorher den Router der Alt-Anwendung abschalten, nie zwei Router gleichzeitig;
-  das Muster steht in `docs/runbooks/<modul>-cutover.md`. Der Rollback ist derselbe Weg
-  rückwärts: beide Zeilen zurücksetzen, `docker compose up -d`, **und** den Alt-Router wieder
-  einschalten, sonst bedient niemand mehr die Domain.
-* **Health:** `GET /api/health/<modul>` antwortet mit Status, Commit-Revision und Versionsnummer.
-  Der automatische Rollout prüft darüber, dass wirklich der neue Stand läuft.
+### Einsatz
 
-## Lokal entwickeln
+| App | Modul | Was sie tut | Ohne Konto |
+| --- | --- | --- | :---: |
+| Einsatztagebuch | `einsatzbuch` | Einsatzdokumentation mit verschlüsseltem Export; dazu eine Desktop-App (Tauri, `apps/einsatzbuch`) | – |
+| Kommunikationspläne | `kommplan` | Funk- und Kommunikationspläne mit taktischen Zeichen | Lesen per Link |
+| Lagemonitor | `lagemonitor` | Verwaltung des Lagemonitors im Führungsfahrzeug | Gerät per Schlüssel |
+| Funkgeräte | `radio` | Ausleihe per QR-Code, Bestand, Softwarestände | Ausleihe |
+| Drohnentraining | `uav` | Trainingsbegleiter für Drohnenpiloten | Dauer-Code |
+| Unterkunftsrechner | `unterkunft` | Rechnet Unterkunft und Zelte für Betroffene, nur im Browser | – |
 
-Voraussetzungen: Node 22 oder neuer (die CI läuft auf 22, das Image auf 26), pnpm 11
-(`packageManager` in `package.json`), Build-Werkzeuge für better-sqlite3 (Python 3, make, g++).
+### Material, Fahrzeuge, Geräte
+
+| App | Modul | Was sie tut | Ohne Konto |
+| --- | --- | --- | :---: |
+| Lagerbuch | `lagerbuch` | Material: Artikel, Buchungen, Fahrzeug-Check, Inventur, Mängel | Helfer-Code |
+| Verpflegungslager | `verpflegung` | Lebensmittel mit tagesgenauem MHD | Helfer-Code |
+| Gerätewartung | `wartung` | Prüf- und Wartungsfristen, Mängel, Unterlagen | Mangel per QR-Code |
+| Fahrzeuge | `fahrzeuge` | Fahrzeuge als gemeinsame Stammdaten, Akte und Fälligkeiten | – |
+
+### Menschen und Planung
+
+| App | Modul | Was sie tut | Ohne Konto |
+| --- | --- | --- | :---: |
+| Helfer | `helfer` | Importierte Helferliste, bereitgestellt fürs Einsatztagebuch | – |
+| Schichtplanung | `schichtplan` | Schichten für Veranstaltungen und große Lagen | – |
+| Veranstaltungen | `veranstaltungen` | Sanitätsdienste, Betreuungen, Übungen | – |
+| Aufgaben | `aufgaben` | Aufgabenverteilung und Zeitplanung mit Bildnachweis | – |
+| Gemeinschaft | `gemeinschaft` | Events, Projekte, Aufgaben und Vermietung der Bar | Anfrage, Mitglieds-Link |
+| Abstimmen | `abstimmen` | Geheime Wahlen und Umfragen, mit Beamer-Ansicht | Stimmzettel |
+| Dienstabend | `feedback` | Rückmeldung zu Dienstabenden per QR-Code, Kummerkasten „Ehrlich gesagt“ | Teilnahme |
+
+### Grundlagen
+
+| App | Modul | Was sie tut | Ohne Konto |
+| --- | --- | --- | :---: |
+| Portal | `portal` | Startseite mit allen Apps, Neuigkeiten, Profil, Verwaltung der Suite | – |
+| Wiki | `wiki` | Nachschlagewerk mit Bereichen, HTTP-API und MCP | Bereich per Link |
+| Dateien | `files` | Freigaben mit Passwort, Ablauf und Limit; Upload-Eingang mit Virenscan | Links |
+| QR-Codes | `qr` | QR-Codes erzeugen, auch offline als PWA | ja |
+| MCP-Server | `mcp` | Ein Endpunkt für KI-Assistenten, Werkzeuge je Modul, Anmeldung über Pocket ID | – |
+
+`alpha`, `beta`, `gamma` und `kioskdemo` sind Prüfmodule für die E2E-Tests der Architektur.
+
+Die verbindliche Liste mit Shell-Variante, Gruppen und Hosts steht in
+[`src/core/registry.ts`](src/core/registry.ts). Wer eine App sehen darf, entscheidet allein diese
+Registry.
+
+## Schnellstart
+
+Du brauchst Node 22 oder neuer, pnpm 11 (über `packageManager` festgelegt) und Build-Werkzeuge
+für better-sqlite3 (Python 3, make, g++).
 
 ```bash
 pnpm install
-pnpm exec playwright install --with-deps chromium   # einmalig, für pnpm e2e; die CI tut dasselbe
 printf 'AUTH_DEV_LOGIN=true\nAUTH_COOKIE_DOMAIN=.localtest.me\nAUTH_SECRET=nur-lokal\n' > .env.local
+pnpm seed:lokal   # Demodaten für alle Module, idempotent; nennt Links, Codes und Passwörter
+pnpm dev          # http://portal.localtest.me:3000
 ```
 
-Diese drei Zeilen reichen für den Anfang. Der Dev-Login ersetzt Pocket ID durch ein Formular, in
-das man E-Mail und Gruppen frei einträgt. Die Cookie-Domain `.localtest.me` lässt die Sitzung über
-alle Modul-Hosts gelten, sonst meldet man sich auf jedem Host neu an (Playwright setzt denselben
-Wert). Das `AUTH_SECRET` braucht der Dev-Login selbst nicht, wohl aber `files` beim Entsperren
-eines passwortgeschützten Links, und genau so einen legt der Seed unten an. `.env.example`
-ist die Vorlage für die **Produktions**-`.env` und trägt Werte wie `AUTH_COOKIE_DOMAIN=.iuk-ue.de`,
-mit denen der Browser auf `*.localtest.me` das Sitzungscookie verwirft. Also nicht blind kopieren,
-sondern nur die Zeilen übernehmen, die ein Modul lokal braucht (z. B. `SUITE_HOST_FILES` mit
-`localtest.me`-Hosts; die Kommentare dort sagen, welche).
+Jede App hat lokal ihren Host nach dem Muster `http://<modul>.localtest.me:3000`
+(`*.localtest.me` zeigt per Wildcard-DNS auf `127.0.0.1`).
 
-Dann:
+<details>
+<summary><b>Was die drei Zeilen in <code>.env.local</code> tun</b></summary>
+
+- `AUTH_DEV_LOGIN=true` ersetzt Pocket ID durch ein Formular, in das du E-Mail und Gruppen frei
+  einträgst. So prüfst du jede Rolle, ohne einen Identitätsanbieter aufzusetzen.
+- `AUTH_COOKIE_DOMAIN=.localtest.me` lässt die Sitzung auf allen Modul-Hosts gelten.
+- `AUTH_SECRET` braucht `files` zum Entsperren passwortgeschützter Links, und genau so einen legt
+  der Seed an.
+
+`.env.example` ist die Vorlage für die **Produktions**-`.env`. Ihre Cookie-Domain verwirft der
+Browser auf `localtest.me`; übernimm daraus nur die Zeilen, die eine App lokal braucht.
+
+</details>
+
+<details>
+<summary><b>Uploads lokal (Virenscan)</b></summary>
+
+`files` und `aufgaben` schicken jede Datei an ClamAV und sperren sie ohne Befund (fail-closed).
+Lokal übernimmt ein Fake-Scanner:
 
 ```bash
-pnpm seed:lokal      # Demodaten für alle Module, idempotent; nennt Links, Codes und Passwörter
-pnpm dev             # http://portal.localtest.me:3000, http://lagerbuch.localtest.me:3000, …
-pnpm dev:av          # in einem ZWEITEN Terminal: Fake-clamd auf 127.0.0.1:3310, siehe unten
+pnpm dev:av       # in einem zweiten Terminal: Fake-clamd auf 127.0.0.1:3310
 ```
 
-`pnpm dev` und `pnpm dev:av` laufen beide im Vordergrund; wer Uploads braucht, startet sie in
-zwei Terminals.
-
-`*.localtest.me` löst per Wildcard-DNS auf `127.0.0.1` auf. Alle Modul-Hosts laufen gegen
-denselben Dev-Server; `next.config.ts` erlaubt die Origins ausdrücklich.
-
-**Uploads brauchen den Scanner.** `files` und `aufgaben` schicken jede hochgeladene Datei an
-ClamAV und sperren sie, solange kein Befund vorliegt (fail-closed). Beide erwarten den Scanner
-ohne weitere Konfiguration unter dem Hostnamen `clamav`, dem gemeinsamen clamd des Servers; der
-Fake aus `pnpm dev:av` lauscht dagegen auf `127.0.0.1`. Wer lokal hochladen will, ergänzt in
-`.env.local`:
+Dazu in `.env.local`:
 
 ```bash
 AUFGABEN_AV_HOST=127.0.0.1
-# files braucht mehr: die zwei Hosts (Verwaltung/Shares und Inbox, Reihenfolge trägt die
-# Rolle) schalten das Modul ein, und mit ihnen werden die drei Grenzen zur Pflicht.
+# files: die zwei Hosts (Verwaltung und Upload-Eingang, in dieser Reihenfolge) schalten
+# das Modul ein, und mit ihnen werden die drei Grenzen zur Pflicht.
 SUITE_HOST_FILES=files.localtest.me,drop.localtest.me
 FILES_MAX_DATEI_BYTES=12582912
 FILES_AV_MAX_BYTES=12582912
@@ -128,105 +133,145 @@ FILES_MAX_ABLAUF_TAGE=7
 FILES_AV_HOST=127.0.0.1
 ```
 
-Der vollständige `files`-Block mit allen Grenzen und ihrer Begründung steht in `.env.example`.
+Alle Grenzen mit Begründung stehen in `.env.example`.
 
-## Tests und Tore
+</details>
 
-```bash
-pnpm lint            # ESLint, Fehler blockieren die CI
-pnpm typecheck       # tsc --noEmit --pretty false, Exit-Code prüfen
-pnpm test            # Vitest
-pnpm build           # next build
-pnpm e2e             # Playwright, startet eigenen Dev-Server auf Port 3100 mit DATA_DIR ./.data/e2e
-pnpm e2e:pwa         # PWA-Specs mit eigener Konfiguration
-pnpm e2e:rueckmeldung # Rückmeldeformular (eingeschaltet) mit eigener Konfiguration
+## Architektur
+
+```mermaid
+flowchart LR
+    B([Browser]) -- "lagerbuch.example.org" --> T[Traefik]
+    T --> P["src/proxy.ts<br/>Host → Modul<br/>Login- und Gruppenprüfung"]
+    P -- "Rewrite auf /m/&lt;modul&gt;/…" --> M["src/app/m/&lt;modul&gt;/<br/>Seiten · _lib · _ui · _db"]
+    M --> D[("/data/&lt;modul&gt;.db<br/>SQLite je Modul")]
+    M -. "gemeinsam" .-> C["src/core<br/>Auth · Shell · Theme · Tabellen · Audit"]
 ```
 
-Die E2E-Suite läuft in der CI in Gruppen, die nach Laufzeit geschnitten sind (`e2e/gruppen.json`,
-neue Specs in die Gruppe mit der kürzesten Laufzeit); jede Spec, die
-`playwright.config.ts` einschließt, muss dort genau einer Gruppe zugeordnet sein, und keine Spec,
-die dessen `testIgnore` ausschließt (heute die zwei PWA-Specs und `rueckmeldung.spec.ts`, die nur
-über `pnpm e2e:pwa` bzw. `pnpm e2e:rueckmeldung` laufen), darf in einer Gruppe stehen. Beides prüft
-`scripts/e2e-gruppen.test.ts`. Wer alle drei Profile fahren will, ruft alle drei Befehle auf.
+| Baustein | Technik |
+| --- | --- |
+| Framework | Next.js 16 (App Router, React Server Components, React Compiler, `output: standalone`) |
+| Oberfläche | Ant Design 6 mit eigenem Theme (`src/core/theme`), Hell/Dunkel per Cookie, Zeichen von Icons8 (`src/core/ikonen`) |
+| Daten | Drizzle ORM und better-sqlite3, eine Datenbank **pro Modul** unter `DATA_DIR` (Standard `./.data`) |
+| Anmeldung | Auth.js v5 mit Pocket ID (OIDC); Gruppen aus Pocket ID öffnen Apps und Verwaltung |
+| Tests | Vitest (jsdom) und Playwright über mehrere Hosts |
+| Auslieferung | Docker-Image `ghcr.io/rubenvitt/iuk-suite`, Multi-Arch |
 
-Eine Reihe von Fehlern findet **kein** Tor, weil sie erst in einem echten Browser oder bei einem
-echten Request sichtbar werden. Sie sind in `CLAUDE.md` und `docs/design/README.md` aufgelistet
-und kosten je einen halben Tag, wenn man sie nicht kennt. Vor Oberflächenarbeit dort lesen.
+**Wichtig zu wissen**
+
+- **`src/proxy.ts` ist die Middleware** (Next.js 16). Sie löst den Host zum Modul auf und schreibt
+  auf `/m/<modul>/…` um. Bei `requiresAuth: true` schickt sie Anonyme zum Login und Personen ohne
+  passende Gruppe auf 403.
+- **Apps mit Teil ohne Konto** stehen mit `requiresAuth: false` in der Registry. Dann prüft der
+  Proxy **nichts**, und die App riegelt ihre Verwaltung selbst ab, serverseitig in `_lib/zugang.ts`
+  (Vorbild `requireFeedbackAccess`). Eine neue App mit solchem Teil braucht denselben Riegel.
+- **Objekt-Zugehörigkeit** innerhalb einer App kommt immer aus der Datenbank, nie aus einem
+  URL-Parameter.
+- **`src/core/`** enthält nur, was mindestens zwei Module heute brauchen. Modul-Interna sind keine
+  Schnittstelle für andere Module.
+- **Je Instanz konfigurierbar** über Umgebungsvariablen: `SUITE_HOST_<KEY>` (Domain),
+  `SUITE_ADMIN_GROUP_<KEY>` (Verwaltung), `SUITE_ACCESS_GROUP_<KEY>` (Zugang). Die Zeitzone
+  (Standard `Europe/Berlin`) stellst du im Portal unter Verwaltung ein.
+- **Health:** `GET /api/health/<modul>` liefert Status, Commit und Version. Der Rollout prüft
+  darüber, dass wirklich der neue Stand läuft.
+
+## Tests
+
+```bash
+pnpm lint                 # ESLint
+pnpm typecheck            # tsc --noEmit --pretty false (Exit-Code zählt)
+pnpm test                 # Vitest
+pnpm build                # next build
+pnpm e2e                  # Playwright gegen next dev, eigener Port und DATA_DIR
+pnpm e2e:gebaut           # wie die CI: erst bauen, dann gegen next start
+pnpm e2e:pwa              # PWA-Specs, eigene Konfiguration
+pnpm e2e:rueckmeldung     # Rückmeldeformular, eigene Konfiguration
+```
+
+Vor dem ersten `pnpm e2e` einmal `pnpm exec playwright install --with-deps chromium`.
+
+Die CI verteilt die E2E-Specs nach Laufzeit auf Gruppen (`e2e/gruppen.json`). Eine neue Spec kommt
+in die Gruppe mit der kürzesten Laufzeit; `scripts/e2e-gruppen.test.ts` prüft, dass jede Spec
+genau einer Gruppe angehört.
+
+> [!WARNING]
+> Manche Fehler findet kein Tor, weil sie erst im echten Browser oder bei einem echten Request
+> auftreten, etwa Compound-Komponenten von antd in einer Server Component (HTTP 500). Die Liste
+> mit Abhilfe steht in [`CLAUDE.md`](CLAUDE.md) unter „Fallen“, Messungen dazu in
+> [`docs/design/fallen.md`](docs/design/fallen.md). Lies sie, bevor du Oberfläche baust.
 
 ## Betrieb
 
-* **CI/CD:** `.github/workflows/ci.yml` prüft Lint, Typen, Unit- und E2E-Tests, baut ein
-  Multi-Arch-Image, vergibt aus der Commit-Historie eine Versionsnummer (`scripts/version.mjs`,
-  Conventional-Commit-Präfixe entscheiden über Major/Minor/Patch), erstellt Tag und Release und
-  rollt nach Freigabe über einen selbst gehosteten Runner aus (`scripts/deploy.sh`).
-* **Stack:** `compose.yaml` mit den Diensten `suite`, `backup` und `ntfy` hinter Traefik. clamd
-  ist kein Dienst dieses Stacks, sondern der gemeinsame Stack `clamav` des Servers (Repo
-  iuk-server, `stacks/clamav`); `suite` tritt seinem Netz `clamav` bei. Der Rollout tauscht
-  `compose.yaml` und die beiden Backup-Skripte gegen den Repo-Stand aus, bricht aber ab, wenn
-  eine davon auf dem Server von Hand geändert wurde.
-* **Datenbanken** liegen im Volume `/data`; Migrationen laufen beim Start des Containers nach
-  vorn (`src/core/bootstrap.ts`). Ein Image-Rollback rollt Migrationen nicht zurück.
-* **Backup:** der Dienst `backup` im Compose-Stack ruft `scripts/backup.sh` täglich, lagert das
-  Tarball per rclone extern aus (`BACKUP_RCLONE_ZIEL`) und meldet einen Fehlschlag über seinen
-  Healthcheck und einen Ping (`BACKUP_PING_URL`). Runbook: `docs/runbooks/backup-sidecar.md`.
-  Gesichert wird je Modul eine konsistente SQLite-Kopie plus die Blobs der Module `files`
-  (`files_data`) und `aufgaben` (Bildnachweise, `aufgaben_data`); lokal liegen die Tarballs im
-  eigenen Volume `backup_data`, rotiert über `BACKUP_KEEP`.
-* **Runbooks** in `docs/runbooks/`: automatischer Rollout, Versionierung, Inbetriebnahme und
-  Cutover je Modul, Sitzungswiderruf, WebFinger.
+| Thema | So läuft es |
+| --- | --- |
+| CI/CD | `.github/workflows/ci.yml`: Lint, Typen, Unit- und E2E-Tests, Multi-Arch-Image, Version, Tag, Release, Rollout über einen eigenen Runner (`scripts/deploy.sh`) |
+| Versionen | Jeder Merge auf `main` bekommt `X.Y.Z` aus der Historie: `feat!` Major, `feat` Minor, sonst Patch (`scripts/version.mjs`); dazu eine Version je Modul |
+| Stack | `compose.yaml` mit `suite`, `backup` und `ntfy` hinter Traefik; ClamAV ist ein gemeinsamer Stack des Servers im Netz `clamav` |
+| Datenbanken | Volume `/data`; Migrationen laufen beim Start nach vorn (`src/core/bootstrap.ts`). Ein Image-Rollback rollt sie **nicht** zurück |
+| Backup | Dienst `backup` ruft täglich `scripts/backup.sh`: konsistente SQLite-Kopien je Modul plus Dateien von `files` und `aufgaben`, extern per rclone, Fehlschlag per Healthcheck und Ping |
+| Neue Domain | Host in `SUITE_HOST_<KEY>` **und** in `SUITE_TRAEFIK_RULE`, dann `docker compose up -d`. Rollback ist derselbe Weg rückwärts |
+| Kennzahlen | Eigener Metrik-Port (`SUITE_METRIKEN_PORT`, im Stack 9464), siehe `docs/runbooks/telemetrie.md` |
 
-## Ein neues Modul anlegen
+Runbooks für Rollout, Versionierung, Backup und die Inbetriebnahme jeder App liegen in
+[`docs/runbooks/`](docs/runbooks/).
 
-Jedes Modul braucht einen Eintrag in `MODULES` (`src/core/registry.ts`), sein Icon in
-`src/core/shell/icons.ts` (sonst fällt es still auf das Portal-Icon zurück) und unter
-`src/app/m/<key>/` mindestens ein `layout.tsx` mit der Shell-Variante aus der Registry und eine
-`page.tsx`, denn der Proxy schreibt den Host auf `/m/<key>` um, und ohne Seite antwortet das
-Ziel mit 404. Ein zustandsloses Modul wie `alpha` oder `kioskdemo` ist damit fertig.
+## Ein neues Modul
 
-Ein Modul **mit eigener Datenbank** braucht zusätzlich das Dreieck, sonst schlägt der Start fehl:
+1. Eintrag in `MODULES` (`src/core/registry.ts`), das Zeichen als Icons8-Name. Fehlt ein Zeichen,
+   kommt es in `src/core/ikonen/katalog.ts`.
+2. Unter `src/app/m/<key>/` ein `layout.tsx` mit der Shell-Variante aus der Registry und eine
+   `page.tsx`. Ohne Seite antwortet der umgeschriebene Pfad mit 404.
 
-1. Verzeichnis `src/app/m/<key>/_db/` mit `schema.ts` und `migrations/`
-2. Eintrag in `MODULE_MIGRATIONS` (`src/core/bootstrap.ts`)
-3. `COPY`-Zeile für das Migrationsverzeichnis im `Dockerfile`, sonst läuft es lokal und bricht im Container
+Ein Modul **mit eigener Datenbank** braucht zusätzlich das Dreieck, sonst bricht der Start:
+
+```text
+src/app/m/<key>/_db/          schema.ts und migrations/
+src/core/bootstrap.ts         Eintrag in MODULE_MIGRATIONS
+Dockerfile                    COPY-Zeile für die Migrationen (fehlt sie, läuft es nur lokal)
+```
 
 Dazu `_lib/seedLokal.ts` für `pnpm seed:lokal` und eine Playwright-Spec in einer E2E-Gruppe.
-`src/core/bootstrap.test.ts` und `scripts/seed-lokal.test.ts` prüfen, dass alle Teile zusammenpassen.
+`src/core/bootstrap.test.ts` und `scripts/seed-lokal.test.ts` prüfen, dass alles zusammenpasst.
+Eine App, die Anwender sehen, bekommt im selben Commit eine Neuigkeit unter
+`src/app/m/portal/_lib/neuigkeiten/`.
 
-Ein Modul, das Anwender sehen, ist ein neues Feature und bekommt im selben Commit eine Notiz unter
-`src/app/m/portal/_lib/neuigkeiten/` plus die Zeile in `register.ts`; die Regeln dafür stehen in
-`CLAUDE.md`.
+## Mitarbeiten
+
+- **Commits** folgen Conventional Commits; der Präfix bestimmt die Versionsnummer.
+- **Aufgaben** stehen in Zunder im Projekt „IDA“, der Link
+  `https://zunder.rubeen.dev/#/aufgabe/<uuid>` gehört in den Commit-Body.
+- **Release Notes** gibt es nur für neue Features und für Änderungen, nach denen jemand suchen
+  würde. Regeln in [`docs/release-notes.md`](docs/release-notes.md).
+- **Oberfläche** folgt [`docs/design/README.md`](docs/design/README.md), Wörter und Anrede
+  [`docs/design/wortliste.md`](docs/design/wortliste.md).
+- **Cloud-Sitzungen** ohne `git-lfs`: `scripts/cloud-lfs.sh` holt die Medien unter `public/`.
 
 ## Dokumentation
 
 | Ort | Inhalt |
 | --- | --- |
-| `CLAUDE.md` | Projektregeln, Fallen, Konventionen für Commits, Release Notes und Ticket-Board |
-| `docs/design/` | Querschnittsregeln für die Oberfläche und Referenzentwürfe |
-| `docs/superpowers/specs/` | Entwurfsdokumente je Modul und Querschnittsthema, mit Begründungen |
-| `docs/superpowers/plans/` | Umsetzungspläne dazu |
-| `docs/*-portierung-analyse.md` | Analysen der Alt-Anwendungen vor der Portierung (Entscheidungen, Pflichten, Fallen) |
-| `docs/runbooks/` | Betriebsanleitungen |
-| `docs/spikes/`, `docs/abnahme/` | Technische Vorversuche und Abnahmeprotokolle |
-
-Aufgaben werden in Zunder im Projekt „IDA" geführt; der Link
-`https://zunder.rubeen.dev/#/aufgabe/<uuid>` steht im Commit-Body (ältere Commits nennen
-`DRK-<n>`). Release Notes für Anwender liegen als Code unter `src/app/m/portal/_lib/neuigkeiten/`
-und erscheinen im Portal.
+| [`CLAUDE.md`](CLAUDE.md) | Projektregeln, Fallen, Konventionen |
+| [`docs/design/`](docs/design/) | Querschnittsregeln der Oberfläche und Referenzentwürfe |
+| [`docs/runbooks/`](docs/runbooks/) | Betriebsanleitungen |
+| [`docs/superpowers/specs/`](docs/superpowers/specs/) | Entwürfe je Modul und Querschnittsthema, mit Begründungen |
+| [`docs/superpowers/plans/`](docs/superpowers/plans/) | Umsetzungspläne dazu |
+| [`docs/spikes/`](docs/spikes/), [`docs/abnahme/`](docs/abnahme/) | Vorversuche und Abnahmeprotokolle |
+| [`apps/einsatzbuch/`](apps/einsatzbuch/) | Desktop-App des Einsatztagebuchs |
+| [`website/`](website/) | Website bereitstand.de, statisch und getrennt von der Suite |
 
 ## Lizenz
 
 Copyright (C) 2026 Ruben Vitt
 
-Dieses Werk steht unter der
+Der Quellcode ist offen und steht unter
 [Creative Commons Namensnennung – Nicht kommerziell – Weitergabe unter gleichen Bedingungen 4.0 International](LICENSE)
-(SPDX: `CC-BY-NC-SA-4.0`). Du darfst es nutzen, weitergeben und ändern, aber nicht kommerziell.
-Wer eine geänderte Fassung weitergibt, muss sie unter derselben Lizenz weitergeben und den
-Urheber nennen. Es gibt keine Gewährleistung.
+(SPDX: `CC-BY-NC-SA-4.0`). Du darfst ihn nutzen, weitergeben und ändern, aber nicht kommerziell.
+Gibst du eine geänderte Fassung weiter, dann unter derselben Lizenz und mit Nennung des Urhebers.
+Es gibt keine Gewährleistung.
 
 Nicht unter dieser Lizenz stehen:
 
-- Zeichen von Icons8 (`src/core/ikonen/`): Lizenz von Icons8, nicht weitergebbar unter dieser Lizenz.
-- Schriften: jeweils eigene Lizenz ihrer Schriftfamilie (meist SIL Open Font License 1.1).
-- Bilder, Fotos und Grafiken Dritter: Sie behalten die Lizenz ihrer Quelle.
-- Name und Zeichen des Deutschen Roten Kreuzes und das Rotkreuzzeichen: Sie sind rechtlich
-  geschützt, diese Lizenz gibt kein Recht, sie zu verwenden.
+- Zeichen von Icons8 (`src/core/ikonen/`): Lizenz von Icons8, nicht unter dieser Lizenz weitergebbar.
+- Schriften: die Lizenz ihrer Schriftfamilie (meist SIL Open Font License 1.1).
+- Bilder, Fotos und Grafiken Dritter: die Lizenz ihrer Quelle.
+- Namen, Marken und Zeichen Dritter: Diese Lizenz gibt kein Recht, sie zu verwenden.
