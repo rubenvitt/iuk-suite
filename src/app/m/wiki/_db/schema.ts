@@ -23,7 +23,9 @@ export const bereiche = sqliteTable("bereiche", {
   name: text("name").notNull(),
   slug: text("slug").notNull(),
   sortierung: integer("sortierung").notNull().default(0),
-  /** Wiki-Gruppen (`gruppen.id`), die lesen dürfen (JSON-Liste). Leer = alle mit Modulzugang. */
+  /** Alle mit Modulzugang dürfen lesen. Neu = nein: ein Bereich beginnt bei den Admins, Gruppen kommen dazu. */
+  lesenAlle: integer("lesen_alle", { mode: "boolean" }).notNull().default(false),
+  /** Wiki-Gruppen (`gruppen.id`), die lesen dürfen (JSON-Liste). Leer = keine weitere Gruppe. */
   lesen: text("lesen", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
   /** Wiki-Gruppen (`gruppen.id`), die schreiben dürfen (JSON-Liste). Leer = nur Modul-Admins. */
   schreiben: text("schreiben", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),

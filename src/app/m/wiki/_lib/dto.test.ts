@@ -7,7 +7,7 @@ import { bereichAnlegen, revisionenLesen, seiteAendern, seiteAnlegen, seitenbaum
 describe("Abbilder für API und MCP", () => {
   it("tragen keine Namen von Bearbeitenden", () => {
     const db = testDb();
-    const funk = bereichAnlegen(db, ADMIN, { name: "Funk", schreiben: [GRUPPE.iuk] });
+    const funk = bereichAnlegen(db, ADMIN, { name: "Funk", lesenAlle: true, schreiben: [GRUPPE.iuk] });
     const s = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Kanäle", inhalt: "**x**" });
     const neu = seiteAendern(db, IUK, s.id, { revision: 1, inhalt: "**y**", notiz: "geändert" });
     const aus = JSON.stringify([apiSeite(neu, { html: true }), revisionenLesen(db, IUK, s.id).map(apiRevision), apiSeitenbaum(seitenbaum(db, IUK, funk.id))]);

@@ -11,7 +11,7 @@ import {
 
 function aufbau() {
   const db = testDb();
-  const funk = bereichAnlegen(db, ADMIN, { name: "Funk und Kommunikation", lesen: [], schreiben: [GRUPPE.iuk] });
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk und Kommunikation", lesenAlle: true, schreiben: [GRUPPE.iuk] });
   return { db, funk };
 }
 
@@ -98,7 +98,7 @@ describe("Verschieben", () => {
 
   it("in einen anderen Bereich nur mit Schreibrecht in beiden; die Unterseiten gehen mit", () => {
     const { db, funk } = aufbau();
-    const technik = bereichAnlegen(db, ADMIN, { name: "Technik", schreiben: [GRUPPE.uav] });
+    const technik = bereichAnlegen(db, ADMIN, { name: "Technik", lesenAlle: true, schreiben: [GRUPPE.uav] });
     const a = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "A" });
     const b = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "B", elternId: a.id });
     expect(() => seiteVerschieben(db, IUK, a.id, { elternId: null, bereichId: technik.id })).toThrow(expect.objectContaining({ code: "verboten" }));

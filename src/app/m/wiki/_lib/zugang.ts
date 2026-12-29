@@ -16,7 +16,7 @@ import { getDb, type WikiDb } from "../_db/client";
 import { gruppenVon, merkePerson } from "./gruppen";
 import { istWikiHost } from "./host";
 import { akteurAusViewer, auditAkteur } from "./rechte";
-import type { Akteur } from "./typen";
+import { WikiFehler, type Akteur } from "./typen";
 
 export type Viewer = Session["user"];
 export type PersonAkteur = Extract<Akteur, { art: "person" }>;
@@ -74,7 +74,8 @@ export function wikiAktionFuer(viewer: Viewer | null | undefined, optionen: { ad
   return mitGruppen(db ?? getDb(), viewer);
 }
 
-/** Riegel für Server Actions: Host, Sitzung, Modulzugang (`admin` zusätzlich Modul-Admin). Wurf statt Umleitung. */
+/** Riegel für Server Actions: Host, Sitzung, Modulzugang (`admin` zusätzlich Modul-Admin). Wurf statt Umleitung;
+ * eine fehlende Sitzung ist ein `WikiFehler`, damit die Oberfläche es sagt statt mit HTTP 500 abzubrechen. */
 export async function requireWikiAktion(optionen: { admin?: boolean } = {}): Promise<PersonAkteur> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
@@ -82,5 +83,6 @@ export async function requireWikiAktion(optionen: { admin?: boolean } = {}): Pro
     if (viewer) auditDenied("wiki", auditAkteur(akteurAusViewer(viewer)));
     throw new Error("Forbidden");
   }
+  if (!viewer) throw new WikiFehler("verboten", "Deine Anmeldung ist abgelaufen. Lade die Seite neu und melde dich an.");
   return wikiAktionFuer(viewer, optionen);
 }

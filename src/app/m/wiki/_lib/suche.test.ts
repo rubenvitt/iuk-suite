@@ -8,7 +8,7 @@ import { bereichAnlegen, seiteAendern, seiteAnlegen, seiteLoeschen, suchen } fro
 
 function aufbau() {
   const db = testDb();
-  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", schreiben: [GRUPPE.iuk] });
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", lesenAlle: true, schreiben: [GRUPPE.iuk] });
   const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
   seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Akkus der Handfunkgeräte", inhalt: "Vor jedem Dienst die **Akkus** prüfen." });
   seiteAnlegen(db, ADMIN, { bereichId: drohnen.id, titel: "Akkus und Vorflug", inhalt: "Lagerspannung 3,85 V je Zelle." });

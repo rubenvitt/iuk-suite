@@ -15,6 +15,13 @@
       "when": 1798529117670,
       "tag": "0001_gruppen",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798547712885,
+      "tag": "0002_lesen_alle",
+      "breakpoints": true
     }
   ]
 }

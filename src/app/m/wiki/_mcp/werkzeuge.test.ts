@@ -54,7 +54,7 @@ let kanaele: { id: string };
 beforeEach(() => {
   t.db = testDb();
   t.abgelehnt = [];
-  funk = bereichAnlegen(t.db, ADMIN, { name: "Funk", schreiben: [GRUPPE.iuk] });
+  funk = bereichAnlegen(t.db, ADMIN, { name: "Funk", lesenAlle: true, schreiben: [GRUPPE.iuk] });
   drohnen = bereichAnlegen(t.db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
   kanaele = seiteAnlegen(t.db, ADMIN, { bereichId: funk.id, titel: "Kanäle", inhalt: "TMO 1 für die Führung" });
   seiteAnlegen(t.db, ADMIN, { bereichId: drohnen.id, titel: "Aufstieg", inhalt: "TMO 1 nur UAV" });
