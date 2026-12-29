@@ -5,7 +5,7 @@
 .abschnitt { margin-top: 14px }
 .beschreibung { min-height: 112px; resize: vertical; font: inherit; font-size: 16px; line-height: 1.4 }
 .fotoleiste { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; padding: 12px 14px }
-.foto { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 1px solid var(--lb-linie); background: var(--lb-papier) }
+.foto { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 1px solid var(--lb-linie); background: var(--lb-papier) }
 .foto img { width: 100%; height: 100%; object-fit: cover; display: block }
 .fotoWeg {
   position: absolute; inset-block-start: 4px; inset-inline-end: 4px; width: 44px; height: 44px;
@@ -13,7 +13,7 @@
   border: 1px solid var(--lb-linie); background: var(--lb-karte); color: var(--lb-tinte); cursor: pointer;
 }
 .fotoKnopf { width: 100%; cursor: pointer }
-.fotoKnopf:focus-within { outline: 2px solid var(--lb-tinte); outline-offset: 2px }
+.fotoKnopf:focus-within { outline: 2px solid var(--lb-prim); outline-offset: 2px }
 .versteckt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .fehler { color: var(--lb-ampel-rot-text); font-size: 14px; font-weight: 600; margin: 10px 2px 0 }
 .fertig { text-align: center; padding: 22px 16px }
@@ -21,7 +21,7 @@
 .wege { display: flex; flex-direction: column; gap: 10px; margin-top: 16px }
 
 /* Fahrzeug oder Ausrüstung (IDA-490): das Fahrzeug selbst meldet man in der Fahrzeugverwaltung. */
-.segment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0 0 14px; padding: 4px; border: 1px solid var(--lb-linie); border-radius: 14px; background: var(--lb-karte) }
-.segment > * { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 10px; font-family: var(--lb-body); font-weight: 700; font-size: 16px; color: var(--lb-tinte); text-decoration: none }
-.segment > [aria-current] { background: var(--lb-tinte); color: var(--lb-papier) }
-.segment > a:focus-visible { outline: 2px solid var(--lb-tinte); outline-offset: 2px }
+.segment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0 0 14px; padding: 4px; border: 1px solid var(--lb-linie); border-radius: 18px; background: var(--lb-karte) }
+.segment > * { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 14px; font-family: var(--lb-body); font-weight: 700; font-size: 16px; color: var(--lb-tinte); text-decoration: none }
+.segment > [aria-current] { background: var(--lb-aktiv); color: var(--lb-aktiv-text) }
+.segment > a:focus-visible { outline: 2px solid var(--lb-prim); outline-offset: 2px }

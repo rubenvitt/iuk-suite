@@ -444,7 +444,7 @@ export function Entnahme({
       </div>
 
       <div className={`${s.karte} ${s.kartePad}`}>
-        <div className={s.fussnote}>BESTAND {detail.lager.toUpperCase()}</div>
+        <div className={s.fussnote}>Bestand {detail.lager}</div>
         <div className={s.bestandsZahl} data-rolle="bestand">
           {detail.bestand} <span style={{ fontSize: 16 }}>{detail.einheit}</span>
         </div>

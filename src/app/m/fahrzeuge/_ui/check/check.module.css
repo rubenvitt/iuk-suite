@@ -1,28 +1,30 @@
 /*
- * Der technische Check am Telefon (IDA-490, Etappe 2). Für die helfende Person derselbe Weg wie der Check des
- * Lagerbuchs: dessen Werte (`lagerbuch/_ui/helfer.module.css`, `.rahmen`) als eigene Variablen — Papiergrund,
- * weiße Karten mit 14px Radius, Barlow und IBM Plex Mono, Tinte als Primärfarbe, Rot nur für Fehler (Falle 3).
+ * Der technische Check am Telefon (IDA-490, Etappe 2) in der „Halle“ (IDA-491). Für die helfende Person derselbe Weg
+ * wie der Check des Lagerbuchs: dessen Werte (`lagerbuch/_ui/helfer.module.css`, `.rahmen`) als eigene Variablen —
+ * weiße Karten mit 18px Radius, Archivo, Blau als Primärfarbe (antd: `HalleThema.tsx`), Rot nur für Fehler (Falle 3).
  * Eigene Variablen, nie `--ant-*` (Falle 2), kein Selektor gegen eine `.ant-*`-Klasse (Falle 20).
  */
 .telefon {
-  --fz-tinte: #1a1d20; --fz-stahl: #5b6570; --fz-linie: #d9dde1; --fz-papier: #eef0f1; --fz-karte: #ffffff;
+  --fz-tinte: #0f1216; --fz-stahl: #565d65; --fz-linie: #dcdfdb; --fz-papier: #f2f3f1; --fz-karte: #ffffff;
+  --fz-prim: #1f5eff; --fz-auf-prim: #ffffff; --fz-aktiv: #e1e9ff; --fz-aktiv-text: #1444c4; --fz-kontur: #828a90;
   --fz-ok: #1e7a3c; --fz-ok-flaeche: #e4f2e9; --fz-orange: #8a5200; --fz-gelb-flaeche: #fbf1dc; --fz-rot: #8c0d16;
-  --fz-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
-  --fz-body: var(--font-barlow), system-ui, sans-serif;
+  --fz-display: var(--font-archivo), system-ui, sans-serif;
+  --fz-body: var(--font-archivo), system-ui, sans-serif;
   --fz-mono: var(--font-plex-mono), ui-monospace, monospace;
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 14px 24px;
   max-width: 560px; margin-inline: auto; width: 100%; min-height: 100%;
   background: var(--fz-papier); color: var(--fz-tinte); font-family: var(--fz-body);
 }
 :global(:root[data-theme="dark"]) .telefon {
-  --fz-tinte: #e8eaec; --fz-stahl: #9aa4ad; --fz-linie: #2c3238; --fz-papier: #14181b; --fz-karte: #1c2126;
+  --fz-tinte: #f4f5f3; --fz-stahl: #a3a9b1; --fz-linie: #2a2e35; --fz-papier: #0c0e11; --fz-karte: #171a1f;
+  --fz-prim: #2f6bff; --fz-auf-prim: #ffffff; --fz-aktiv: #1c2b52; --fz-aktiv-text: #c6d6ff; --fz-kontur: #6d747e;
   --fz-ok: #7ee0a0; --fz-ok-flaeche: #10261a; --fz-orange: #d9a032; --fz-gelb-flaeche: #2a1e05; --fz-rot: #e8837c;
 }
-.karte { border: 1px solid var(--fz-linie); border-radius: 14px; padding: 14px; background: var(--fz-karte); min-width: 0; display: grid; gap: 10px; }
-.titel { margin: 0; font-family: var(--fz-display); font-weight: 700; font-size: 28px; line-height: 1.1; letter-spacing: .02em; overflow-wrap: anywhere; }
+.karte { border: 1px solid var(--fz-linie); border-radius: 18px; padding: 14px; background: var(--fz-karte); min-width: 0; display: grid; gap: 10px; }
+.titel { margin: 0; font-family: var(--fz-display); font-weight: 720; font-stretch: 110%; font-size: 28px; line-height: 1.1; letter-spacing: -.012em; overflow-wrap: anywhere; }
 .unter { color: var(--fz-stahl); font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .reihe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.kategorieTitel { margin: 0; font-family: var(--fz-display); font-weight: 700; font-size: 17px; letter-spacing: .08em; text-transform: uppercase; color: var(--fz-stahl); }
+.kategorieTitel { margin: 0; font-family: var(--fz-display); font-weight: 700; font-size: 19px; line-height: 1.2; color: var(--fz-tinte); }
 .punkt { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--fz-linie); min-width: 0; }
 .punktTitel { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
 .wahl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -30,12 +32,12 @@
 .wahl[data-spalten="1"] { grid-template-columns: minmax(0, 1fr); }
 .wahlKnopf {
   font: inherit; font-weight: 700; font-size: 14px; line-height: 1.15; min-height: 56px; padding: 6px 4px;
-  border: 1.5px solid var(--fz-linie); border-radius: 11px; background: var(--fz-karte); color: var(--fz-tinte);
+  border: 1.5px solid var(--fz-linie); border-radius: 14px; background: var(--fz-karte); color: var(--fz-tinte);
   cursor: pointer; overflow-wrap: anywhere; hyphens: auto;
 }
 .wahl[data-spalten="1"] .wahlKnopf { text-align: left; padding-inline: 14px; }
-.wahlKnopf:focus-visible { outline: 2px solid var(--fz-tinte); outline-offset: 2px; }
-.wahlKnopf[aria-checked="true"] { background: var(--fz-tinte); border-color: var(--fz-tinte); color: var(--fz-papier); }
+.wahlKnopf:focus-visible { outline: 2px solid var(--fz-prim); outline-offset: 2px; }
+.wahlKnopf[aria-checked="true"] { background: var(--fz-prim); border-color: var(--fz-prim); color: var(--fz-auf-prim); }
 .wahlKnopf[aria-checked="true"][data-ton="ok"] { background: var(--fz-ok); border-color: var(--fz-ok); color: var(--fz-karte); }
 .wahlKnopf[aria-checked="true"][data-ton="gelb"] { background: var(--fz-gelb-flaeche); border-color: var(--fz-orange); color: var(--fz-orange); }
 .feldTitel { font-size: 14px; font-weight: 600; color: var(--fz-stahl); }
@@ -45,32 +47,32 @@
 .bekannt { color: var(--fz-orange); min-width: 0; }
 .bekanntKnopf { all: unset; cursor: pointer; display: flex; gap: 6px; align-items: baseline; min-height: 44px; overflow-wrap: anywhere; }
 .bekanntKnopf::before { content: "•"; color: var(--fz-orange); }
-.bekanntKnopf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.bekanntKnopf:focus-visible { outline: 2px solid var(--fz-prim); outline-offset: 2px; }
 .bekanntKurz { color: var(--fz-tinte); }
 .bekanntDetail { display: grid; gap: 6px; padding: 8px 0 8px 14px; color: var(--fz-tinte); white-space: pre-line; overflow-wrap: anywhere; }
 .fotos { display: flex; flex-wrap: wrap; gap: 8px; }
 .foto { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--fz-linie); display: block; }
 .fotoKachel { position: relative; }
 .fotoWeg { position: absolute; top: 2px; right: 2px; }
-.fotoknopf { display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 16px; border: 1.5px solid var(--fz-linie); border-radius: 11px; background: var(--fz-karte); font-weight: 600; cursor: pointer; }
+.fotoknopf { display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 16px; border: 1.5px solid var(--fz-linie); border-radius: 14px; background: var(--fz-karte); font-weight: 600; cursor: pointer; }
 .fotoknopf input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.fotoknopf:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
-.wahlListe { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.wahlListe a { display: flex; align-items: center; min-height: 56px; overflow-wrap: anywhere; }
+.fotoknopf:focus-within { outline: 2px solid var(--fz-prim); outline-offset: 2px; }
+.wahlListe { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wahlListe a { display: flex; align-items: center; min-height: 56px; padding: 6px 14px; border: 1px solid var(--fz-linie); border-radius: 14px; color: var(--fz-tinte); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .fuss { display: grid; gap: 8px; position: sticky; bottom: 0; padding: 10px 0 4px; background: var(--fz-papier); }
 .einsatzText { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; color: var(--fz-tinte); }
 .kennzeichen { font-family: var(--fz-mono); font-size: 13px; color: var(--fz-stahl); }
 /* Mangel melden: Fahrzeug oder Ausrüstung, die Punkte als Marken, darunter ein Formular je Punkt. */
-.segment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border: 1px solid var(--fz-linie); border-radius: 14px; background: var(--fz-karte); }
-.segment > * { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 10px; font-weight: 700; font-size: 16px; color: var(--fz-tinte); text-decoration: none; overflow-wrap: anywhere; }
-.segment > [aria-current] { background: var(--fz-tinte); color: var(--fz-papier); }
-.segment > a:focus-visible { outline: 2px solid var(--fz-tinte); outline-offset: 2px; }
+.segment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border: 1px solid var(--fz-linie); border-radius: 18px; background: var(--fz-karte); }
+.segment > * { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 14px; font-weight: 700; font-size: 16px; color: var(--fz-tinte); text-decoration: none; overflow-wrap: anywhere; }
+.segment > [aria-current] { background: var(--fz-aktiv); color: var(--fz-aktiv-text); }
+.segment > a:focus-visible { outline: 2px solid var(--fz-prim); outline-offset: 2px; }
 .marken { display: flex; flex-wrap: wrap; gap: 8px; }
 .marke {
   font: inherit; font-weight: 600; font-size: 15px; line-height: 1.2; min-height: 48px; padding: 6px 16px; max-width: 100%;
   border: 1.5px solid var(--fz-linie); border-radius: 999px; background: var(--fz-karte); color: var(--fz-tinte); cursor: pointer; overflow-wrap: anywhere;
 }
-.marke[aria-pressed="true"] { background: var(--fz-tinte); border-color: var(--fz-tinte); color: var(--fz-papier); }
-.marke:focus-visible { outline: 2px solid var(--fz-tinte); outline-offset: 2px; }
+.marke[aria-pressed="true"] { background: var(--fz-prim); border-color: var(--fz-prim); color: var(--fz-auf-prim); }
+.marke:focus-visible { outline: 2px solid var(--fz-prim); outline-offset: 2px; }
 .wahl[data-spalten="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .fussReihe { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }

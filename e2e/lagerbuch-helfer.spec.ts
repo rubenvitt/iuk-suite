@@ -766,28 +766,28 @@ test.describe("Task 2 (Typografie & Farbe, Teil A) — die Display-Familie im He
       getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim(),
     );
     expect(stapel, "--font-display ist auf :root nicht aufgeloest").not.toBe("");
-    // Haarlinie (IDA-347): die Suite-Rolle ist Geist; der Helfer-Weg behaelt sein Barlow ueber `--lb-display`.
+    // Haarlinie (IDA-347): die Suite-Rolle ist Geist; der Helfer-Weg liest ueber `--lb-display` Archivo (IDA-491).
     expect(stapel.split(",")[0]).toContain("Geist");
 
     // Und die Familie kommt auch an der Marke an, nicht nur an der Wurzel.
     const marke = page.locator('header [class*="marke"]').first();
     await expect(marke).toBeVisible();
     const gerendert = await marke.evaluate((el) => getComputedStyle(el).fontFamily);
-    expect(gerendert, `Marke rendert in: ${gerendert}`).toContain("Barlow");
+    expect(gerendert, `Marke rendert in: ${gerendert}`).toContain("Archivo");
     /*
      * NICHT `.not.toContain("Arial Narrow")`: `getComputedStyle().fontFamily`
      * gibt den VOLLEN deklarierten Stapel zurueck, nicht die eine Schrift, die
      * am Ende gezeichnet wird — "Arial Narrow" steht dort mit Absicht als
      * Fallback-Eintrag (`globals.css`: `var(--font-barlow-condensed), "Arial
      * Narrow", sans-serif`) und bliebe auch im REPARIERTEN Zustand im String.
-     * Die tragende Aussage ist die REIHENFOLGE: Barlow muss die ERSTE Familie
+     * Die tragende Aussage ist die REIHENFOLGE: Archivo muss die ERSTE Familie
      * sein, sonst waere sie nur irgendwo im Fallback-Stapel gelandet, statt die
      * Kette angefuehrt zu haben — genau das war der Ursprungsfehler.
      */
     expect(
       gerendert.split(",")[0],
-      `Barlow muss die erste Familie im Stapel sein, nicht nur enthalten: ${gerendert}`,
-    ).toContain("Barlow");
+      `Archivo muss die erste Familie im Stapel sein, nicht nur enthalten: ${gerendert}`,
+    ).toContain("Archivo");
   });
 });
 
