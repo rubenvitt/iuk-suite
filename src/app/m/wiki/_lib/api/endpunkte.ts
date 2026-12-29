@@ -6,7 +6,7 @@
 export type Verb = "GET" | "POST" | "PUT" | "DELETE";
 
 export type EndpunktName =
-  | "bereiche" | "seiten_des_bereichs" | "seite" | "suche" | "seite_anlegen" | "seite_aendern" | "seite_loeschen" | "datei_hochladen";
+  | "bereiche" | "seiten_des_bereichs" | "seite" | "suche" | "seite_anlegen" | "seite_aendern" | "seite_loeschen" | "datei_hochladen" | "datei_ersetzen";
 
 export interface Endpunkt {
   name: EndpunktName;
@@ -28,6 +28,7 @@ export const ENDPUNKTE: readonly Endpunkt[] = [
   { name: "seite_aendern", verb: "PUT", pfad: "/seiten/{id}", zweck: "Seite ändern, mit If-Match: Revision", schreibt: true },
   { name: "seite_loeschen", verb: "DELETE", pfad: "/seiten/{id}", zweck: "Seite in den Papierkorb", schreibt: true },
   { name: "datei_hochladen", verb: "POST", pfad: "/seiten/{id}/dateien", zweck: "Bild oder PDF anhängen (multipart, Feld datei)", schreibt: true },
+  { name: "datei_ersetzen", verb: "PUT", pfad: "/dateien/{id}", zweck: "Neue Version unter derselben Adresse (multipart, Feld datei)", schreibt: true },
 ];
 
 /** Ordnet einen Pfad (Teile nach `/api/v1`) einem Endpunkt zu; `null` = gibt es nicht, `verben` = gibt es, aber anders. */

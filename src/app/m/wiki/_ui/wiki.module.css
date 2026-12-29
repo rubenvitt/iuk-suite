@@ -501,6 +501,33 @@
   background: var(--wk-weich);
 }
 
+.dateiliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dateiliste li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 4px;
+  border-block-end: 1px solid var(--wk-linie);
+}
+
+.dateiName {
+  color: var(--wk-tinte);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.dateiAktionen {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
 /* ── Markdown (Klassen aus `_lib/markdown/react.tsx`) ─────────────────── */
 
 .farben :global(.md) {

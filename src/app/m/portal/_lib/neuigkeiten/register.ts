@@ -262,6 +262,7 @@ import katalogOhneCodeAnsehen from "@/app/m/portal/_lib/neuigkeiten/notizen/uav/
 import trainingsansichtOhneSuiteLeiste from "@/app/m/portal/_lib/neuigkeiten/notizen/uav/2026-08-29-trainingsansicht-ohne-suite-leiste";
 import angemeldetUndAbmelden from "@/app/m/portal/_lib/neuigkeiten/notizen/uav/2026-11-10-angemeldet-und-abmelden";
 import wikiStart from "@/app/m/portal/_lib/neuigkeiten/notizen/wiki/2026-12-29-wiki";
+import wikiDatei from "@/app/m/portal/_lib/neuigkeiten/notizen/wiki/2026-12-29-datei-ersetzen";
 import wikiGruppen from "@/app/m/portal/_lib/neuigkeiten/notizen/wiki/2026-12-29-gruppen-im-wiki";
 
 /**
@@ -333,6 +334,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   wartungGeraeteAusDemLagerbuch,
   wikiStart,
   wikiGruppen,
+  wikiDatei,
   verpflegungVerpflegungslager,
   verpflegungBestandJeArtikel,
   unterkunftUndZelteBerechnen,

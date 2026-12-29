@@ -21,7 +21,7 @@ import { withAuditContext } from "@/core/audit/server";
 import type { DirectoryResult } from "@/core/directory";
 import type { WikiDb } from "../_db/client";
 import { bereiche, dateien, gruppen, gruppenMitglieder, revisionen, seiten } from "../_db/schema";
-import { dateiAblagePfad, dateinameAus, entferneDatei, legeDateiAb, pruefeDatei } from "./dateien";
+import { dateiAblagePfad, dateinameAus, entferneDatei, legeDateiAb, legeFassungBereit, pruefeDatei } from "./dateien";
 import {
   bereichAenderung, bereichEingabe, feldFehlerAus, freigabeGueltigkeit, gruppeEingabe, idSchema, mitgliedEingabe, schluesselEingabe,
   seiteAendernEingabe, seiteAnlegenEingabe, seiteVerschiebenEingabe,
@@ -333,15 +333,21 @@ function dateiDto(d: typeof dateien.$inferSelect): DateiDTO {
   return { id: d.id, seiteId: d.seiteId, name: d.name, mime: d.mime, art: d.art, groesse: d.groesse, angelegtAm: d.angelegtAm, pfad: dateiPfad(d.id) };
 }
 
+/** Was abgelegt werden darf — die eine Prüfung für Hochladen und Ersetzen. */
+async function gepruefterUpload(bytes: Uint8Array) {
+  const geprueft = await pruefeDatei(bytes);
+  if (geprueft === "zu_gross") throw new WikiFehler("zu_gross", "Die Datei ist zu groß.");
+  if (geprueft === "dateityp") throw new WikiFehler("dateityp", "Nur Bilder (PNG, JPEG, WebP, GIF) und PDF.");
+  return geprueft;
+}
+
 /**
  * Hängt eine Datei an eine Seite (Bild oder PDF, `dateien.ts`). Der Inhalt bleibt unverändert; ein Bild bindet
  * man danach mit `![Beschreibung](<pfad>)` ein.
  */
 export async function dateiSpeichern(db: WikiDb, akteur: Akteur, seiteId: string, datei: { name: string; bytes: Uint8Array }): Promise<DateiDTO> {
   const { seite } = schreibbareSeite(db, akteur, seiteId);
-  const geprueft = await pruefeDatei(datei.bytes);
-  if (geprueft === "zu_gross") throw new WikiFehler("zu_gross", "Die Datei ist zu groß.");
-  if (geprueft === "dateityp") throw new WikiFehler("dateityp", "Nur Bilder (PNG, JPEG, WebP, GIF) und PDF.");
+  const geprueft = await gepruefterUpload(datei.bytes);
   const id = randomUUID();
   await legeDateiAb(id, geprueft.inhalt);
   try {
@@ -356,6 +362,40 @@ export async function dateiSpeichern(db: WikiDb, akteur: Akteur, seiteId: string
     });
   } catch (e) {
     await entferneDatei(id);
+    throw e;
+  }
+}
+
+/**
+ * Ersetzt den Inhalt einer Datei durch eine neue Fassung. Die Kennung bleibt, und mit ihr jede Adresse
+ * (`/dateien/<id>`, `/o/<token>/dateien/<id>`), etwa hinter einem gedruckten QR-Code. Ein PDF bleibt ein PDF, ein
+ * Bild ein Bild, sonst passte der Schnipsel im Markdown nicht mehr. `angelegt*` meint danach die neue Fassung;
+ * die alte wird nicht aufgehoben.
+ */
+export async function dateiErsetzen(db: WikiDb, akteur: Akteur, dateiId: string, datei: { name: string; bytes: Uint8Array }): Promise<DateiDTO> {
+  pruefeId(dateiId);
+  const alt = db.select().from(dateien).where(eq(dateien.id, dateiId)).get();
+  if (!alt) throw new WikiFehler("nicht_gefunden", NICHT_GEFUNDEN);
+  schreibbareSeite(db, akteur, alt.seiteId);
+  const geprueft = await gepruefterUpload(datei.bytes);
+  if (geprueft.art !== alt.art) {
+    throw new WikiFehler("dateityp", alt.art === "anhang" ? "Ein PDF lässt sich nur durch ein PDF ersetzen." : "Ein Bild lässt sich nur durch ein Bild ersetzen.");
+  }
+  const fassung = await legeFassungBereit(alt.id, geprueft.inhalt);
+  try {
+    return schreibend(db, akteur, (tx) => {
+      schreibbareSeite(tx, akteur, alt.seiteId); // Papierkorb oder Rechte inzwischen geändert?
+      const von = wer(akteur);
+      const zeile = tx.update(dateien).set({
+        name: dateinameAus(datei.name, geprueft.mime), mime: geprueft.mime, groesse: geprueft.inhalt.byteLength,
+        angelegtAm: Date.now(), angelegtVonSub: von.sub, angelegtVonName: von.name,
+      }).where(eq(dateien.id, alt.id)).returning().get();
+      if (!zeile) throw new WikiFehler("nicht_gefunden", NICHT_GEFUNDEN); // inzwischen gelöscht
+      fassung.einsetzen(); // zuletzt: scheitert es, rollt die Zeile zurück
+      return dateiDto(zeile);
+    });
+  } catch (e) {
+    await fassung.verwerfen();
     throw e;
   }
 }

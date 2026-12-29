@@ -113,6 +113,56 @@ test.describe("Wiki am Desktop", () => {
     await expect(eintrag.getByTestId("wiki-freigabe-aktiv")).toHaveCount(0);
   });
 
+  test("PDF durch eine neue Version ersetzen, die öffentliche Adresse bleibt", async ({ page, playwright }) => {
+    const nr = Date.now();
+    await anmelden(page, "wiki-ersetzen");
+    const name = `Ordnung ${nr}`;
+    await bereichAnlegen(page, name);
+    await klickeWennRuhig(page.getByRole("main").getByRole("button", { name: "Freigabelink", exact: true }));
+    const flyin = page.getByTestId("wiki-bereich-flyin");
+    await flyin.getByRole("switch", { name: "Lesen ohne Anmeldung" }).click();
+    const link = flyin.getByTestId("wiki-freigabe-link");
+    await expect(link).toContainText("/o/");
+    const token = /\/o\/([^/\s]+)/.exec((await link.textContent())!)![1];
+    await flyin.getByRole("button", { name: /Close|Schließen/ }).first().click();
+    await expect(flyin).toBeHidden();
+    await seiteSchreiben(page, `Wahlordnung ${nr}`, "Aktuelle Fassung unten.");
+
+    const pdf = (t: string) => ({ name: `ordnung-${t}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4\n% ${t}\n%%EOF`) });
+    await klickeWennRuhig(page.getByTestId("wiki-bearbeiten"));
+    await expect(page.getByTestId("wiki-editor")).toBeVisible();
+    await page.getByTestId("wiki-editor").locator('input[type="file"]').setInputFiles(pdf("alt"));
+    await expect(page.getByLabel("Inhalt", { exact: true })).toHaveValue(/ordnung-alt\.pdf\]\(\/dateien\//);
+    const id = /\/dateien\/([0-9a-f-]{36})/.exec(await page.getByLabel("Inhalt", { exact: true }).inputValue())![1];
+    await page.getByLabel("Inhalt", { exact: true }).press("ControlOrMeta+s");
+    await expect(page.getByTestId("wiki-editor")).toHaveCount(0, { timeout: 15_000 });
+    await warteAufGestreamteInhalte(page);
+
+    const adresse = url(`/o/${token}/dateien/${id}`);
+    const fremd = await playwright.request.newContext(); // ohne Anmeldung
+    const vorher = await fremd.get(adresse);
+    expect(vorher.status()).toBe(200);
+    expect(await vorher.text()).toContain("% alt");
+
+    const zeile = page.getByTestId("wiki-datei");
+    await expect(zeile).toContainText("ordnung-alt.pdf");
+    await expect(zeile.getByRole("button", { name: /Öffentliche Adresse/ })).toBeVisible();
+    const waehler = page.waitForEvent("filechooser");
+    await klickeWennRuhig(zeile.getByRole("button", { name: /neue Version/ }));
+    const antwort = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith(`/dateien/${id}`));
+    await (await waehler).setFiles(pdf("neu"));
+    expect((await antwort).status()).toBe(200);
+    await expect(zeile).toContainText("ordnung-neu.pdf");
+    expect(await (await fremd.get(adresse)).text()).toContain("% neu");
+    await fremd.dispose();
+
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    }
+    if (process.env.WIKI_BILD) await page.screenshot({ path: process.env.WIKI_BILD });
+  });
+
   test("Gruppe anlegen, Person aufnehmen und ihr im Bereich das Schreiben geben (WIKI-3)", async ({ page, browser }) => {
     test.setTimeout(120_000);
     const nr = Date.now();
