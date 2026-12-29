@@ -18,3 +18,8 @@ export const WIKI_E2E_SCHLUESSEL = {
   schreiben: `wk_${"e2eSchreibSchluesselWiki".padEnd(43, "0")}`,
   lesen: `wk_${"e2eLeseSchluesselWiki".padEnd(43, "1")}`,
 };
+/** Eine Wiki-Gruppe (WIKI-3) für beide Bereiche, mit einem Mitglied mit langem Namen (Überlauf am Telefon). */
+export const WIKI_E2E_GRUPPE = { id: "f6a7b8c9-d0e1-4234-8f01-234567890123", name: "e2e Redaktion" };
+export const WIKI_E2E_MITGLIED = { nutzer: "e2e-wiki-mitglied", name: "Wilhelmine Mustermann-Schnarrenberger-Lüdenscheidt" };
+/** Bekannt, aber in keiner Gruppe: die Personensuche der Gruppenverwaltung findet sie (`personen`). */
+export const WIKI_E2E_PERSON = { nutzer: "e2e-wiki-person", name: "e2e Wiki Person" };

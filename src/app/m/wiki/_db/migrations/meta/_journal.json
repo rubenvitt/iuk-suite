@@ -8,6 +8,13 @@
       "when": 1798490454523,
       "tag": "0000_grundbestand",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798529117670,
+      "tag": "0001_gruppen",
+      "breakpoints": true
     }
   ]
 }

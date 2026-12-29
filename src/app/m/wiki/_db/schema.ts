@@ -7,7 +7,11 @@
  * `seiten_suche` und drei Trigger an `seiten`, die sie nachführen (nur Seiten außerhalb des Papierkorbs).
  * Drizzle kennt virtuelle Tabellen nicht; gelesen wird sie in `_lib/suche.ts` mit rohem SQL.
  *
- * Personenbezug: `geaendert_von_*`, `von_*` und `angelegt_von_*` zeigt nur die App. Was an API und MCP geht,
+ * Gruppen (WIKI-3): Pocket ID kennt nur `wiki-nutzer` und `wiki-admin` (Modulzugang). Wer welchen Bereich lesen
+ * und schreiben darf, regeln die eigenen Gruppen des Wikis (`gruppen`, `gruppen_mitglieder`), die Modul-Admins in
+ * der Verwaltung pflegen; `bereiche.lesen`/`schreiben` nennen deren Kennungen (Vorbild `wartung`, IDA-337).
+ *
+ * Personenbezug: `geaendert_von_*`, `von_*`, `angelegt_von_*`, Mitglieder und `personen` zeigt nur die App. Was an API und MCP geht,
  * läuft durch die Abbilder in `_lib/dto.ts`, die diese Felder weglassen.
  */
 export { auditOutbox } from "@/core/audit/_db/schema";
@@ -19,9 +23,9 @@ export const bereiche = sqliteTable("bereiche", {
   name: text("name").notNull(),
   slug: text("slug").notNull(),
   sortierung: integer("sortierung").notNull().default(0),
-  /** Gruppen, die lesen dürfen (JSON-Liste). Leer = alle mit Modulzugang. */
+  /** Wiki-Gruppen (`gruppen.id`), die lesen dürfen (JSON-Liste). Leer = alle mit Modulzugang. */
   lesen: text("lesen", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
-  /** Gruppen, die schreiben dürfen (JSON-Liste). Leer = nur Modul-Admins. */
+  /** Wiki-Gruppen (`gruppen.id`), die schreiben dürfen (JSON-Liste). Leer = nur Modul-Admins. */
   schreiben: text("schreiben", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
   freigabeAn: integer("freigabe_an", { mode: "boolean" }).notNull().default(false),
   /** Der Freigabelink im Klartext — die Verwaltung zeigt ihn wieder an. Gesucht wird über `freigabe_hash`. */
@@ -115,3 +119,35 @@ export const apiSchluessel = sqliteTable("api_schluessel", {
   uniqueIndex("api_schluessel_hash_idx").on(t.hash),
   check("api_schluessel_bereich_ids_json", sql`json_valid(bereich_ids)`),
 ]);
+
+/** Eine Gruppe des Wikis (WIKI-3). Nur Modul-Admins legen sie an; Bereiche nennen sie in `lesen`/`schreiben`. */
+export const gruppen = sqliteTable("gruppen", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  sortierung: integer("sortierung").notNull().default(0),
+  angelegtAm: integer("angelegt_am").notNull(),
+  geaendertAm: integer("geaendert_am").notNull(),
+}, (t) => [uniqueIndex("gruppen_name_idx").on(t.name)]);
+
+/**
+ * Wer zu einer Gruppe gehört. `nutzer` ist der OIDC-`sub` und entscheidet; `name` ist der Anzeigename beim
+ * Zuordnen und steht nur in der Verwaltung.
+ */
+export const gruppenMitglieder = sqliteTable("gruppen_mitglieder", {
+  gruppeId: text("gruppe_id").notNull().references(() => gruppen.id, { onDelete: "cascade" }),
+  nutzer: text("nutzer").notNull(),
+  name: text("name").notNull(),
+  angelegtAm: integer("angelegt_am").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.gruppeId, t.nutzer] }),
+  index("gruppen_mitglieder_nutzer_idx").on(t.nutzer),
+]);
+
+/**
+ * BEKANNTE PERSONEN (Vorbild `wartung`, `person`): wer das Wiki geöffnet hat, mit Anzeigenamen. Quelle der
+ * Personensuche neben dem Verzeichnis. Ein Namens-Cache, keine Rechte.
+ */
+export const personen = sqliteTable("personen", {
+  nutzer: text("nutzer").primaryKey(),
+  name: text("name").notNull(),
+});

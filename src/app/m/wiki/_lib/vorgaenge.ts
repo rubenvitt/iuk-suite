@@ -18,13 +18,15 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, isNull, max, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { withAuditContext } from "@/core/audit/server";
+import type { DirectoryResult } from "@/core/directory";
 import type { WikiDb } from "../_db/client";
-import { bereiche, dateien, revisionen, seiten } from "../_db/schema";
+import { bereiche, dateien, gruppen, gruppenMitglieder, revisionen, seiten } from "../_db/schema";
 import { dateiAblagePfad, dateinameAus, entferneDatei, legeDateiAb, pruefeDatei } from "./dateien";
 import {
-  bereichAenderung, bereichEingabe, feldFehlerAus, freigabeGueltigkeit, idSchema, schluesselEingabe, seiteAendernEingabe,
-  seiteAnlegenEingabe, seiteVerschiebenEingabe,
+  bereichAenderung, bereichEingabe, feldFehlerAus, freigabeGueltigkeit, gruppeEingabe, idSchema, mitgliedEingabe, schluesselEingabe,
+  seiteAendernEingabe, seiteAnlegenEingabe, seiteVerschiebenEingabe,
 } from "./eingabe";
+import { gruppenMitMitgliedern, nameZu } from "./gruppen";
 import { aufrufStatistik, aufrufZaehlen, bereichAusFreigabe, freigabeAbgelaufen, freigabeAktiv, freigabeAus, freigabeSetzen } from "./freigabe";
 import { dateiPfad } from "./pfade";
 import { auditAkteur, darfLesen, darfSchreiben, istAdmin } from "./rechte";
@@ -36,7 +38,7 @@ import {
 import { sucheInBereichen } from "./suche";
 import {
   RevisionsKonflikt, WikiFehler, type Akteur, type BereichDTO, type BereichVerwaltungDTO, type DateiDTO, type FreigabeGueltigkeit,
-  type RevisionDTO, type RevisionMitInhaltDTO, type SchluesselDTO, type SeiteDTO, type SeiteKurzDTO, type SeitenKnoten, type SuchTrefferDTO,
+  type GruppeDTO, type RevisionDTO, type RevisionMitInhaltDTO, type SchluesselDTO, type SeiteDTO, type SeiteKurzDTO, type SeitenKnoten, type SuchTrefferDTO,
 } from "./typen";
 
 const NICHT_GEFUNDEN = "Das gibt es hier nicht (mehr).";
@@ -44,6 +46,7 @@ const SEITE_FEHLT = "Diese Seite gibt es nicht (mehr).";
 const BEREICH_FEHLT = "Diesen Bereich gibt es nicht (mehr).";
 const NUR_LESEN = "In diesem Bereich darfst du nur lesen.";
 const NUR_ADMIN = "Das dürfen nur die Admins des Wikis.";
+const GRUPPE_FEHLT = "Diese Gruppe gibt es nicht (mehr).";
 
 // ---------------------------------------------------------------- Hilfen
 
@@ -411,6 +414,8 @@ export function bereichAnlegen(db: WikiDb, akteur: Akteur, eingabe: unknown): Be
   mussAdmin(akteur);
   const e = geprueft(bereichEingabe, eingabe);
   return schreibend(db, akteur, (tx) => {
+    pruefeGruppen(tx, e.lesen, "lesen");
+    pruefeGruppen(tx, e.schreiben, "schreiben");
     const jetzt = Date.now();
     const m = tx.select({ m: max(bereiche.sortierung) }).from(bereiche).get();
     const zeile = tx.insert(bereiche).values({
@@ -419,6 +424,13 @@ export function bereichAnlegen(db: WikiDb, akteur: Akteur, eingabe: unknown): Be
     }).returning().get();
     return verwaltungDto(tx, akteur, zeile, jetzt);
   });
+}
+
+/** Nur Gruppen, die es gibt — eine verwaiste Kennung griffe nie und stünde unlesbar in der Verwaltung. */
+function pruefeGruppen(tx: WikiDb, ids: readonly string[], feld: "lesen" | "schreiben"): void {
+  if (ids.length === 0) return;
+  const da = new Set(tx.select({ id: gruppen.id }).from(gruppen).where(inArray(gruppen.id, [...ids])).all().map((g) => g.id));
+  if (ids.some((id) => !da.has(id))) throw new WikiFehler("ungueltig", GRUPPE_FEHLT, { [feld]: GRUPPE_FEHLT });
 }
 
 /** Umbenennen, Slug und Zugriff (`lesen`/`schreiben`) ändern. Ein belegter Slug wird abgelehnt, nicht umgebogen. */
@@ -430,6 +442,8 @@ export function bereichAendern(db: WikiDb, akteur: Akteur, bereichId: string, ei
     if (e.slug !== undefined && e.slug !== b.slug && tx.select({ id: bereiche.id }).from(bereiche).where(eq(bereiche.slug, e.slug)).get()) {
       throw new WikiFehler("ungueltig", "Diese Adresse hat schon ein anderer Bereich.", { slug: "Diese Adresse hat schon ein anderer Bereich." });
     }
+    if (e.lesen !== undefined) pruefeGruppen(tx, e.lesen, "lesen");
+    if (e.schreiben !== undefined) pruefeGruppen(tx, e.schreiben, "schreiben");
     const jetzt = Date.now();
     const zeile = tx.update(bereiche).set({
       ...(e.name !== undefined ? { name: e.name } : {}), ...(e.slug !== undefined ? { slug: e.slug } : {}),
@@ -524,4 +538,96 @@ export function schluesselWiderrufen(db: WikiDb, akteur: Akteur, schluesselId: s
   pruefeId(schluesselId);
   const ok = schreibend(db, akteur, (tx) => widerrufeSchluessel(tx, schluesselId, Date.now()));
   if (!ok) throw new WikiFehler("nicht_gefunden", "Diesen Schlüssel gibt es nicht oder er ist schon widerrufen.");
+}
+
+// ---------------------------------------------------------------- Gruppen (Modul-Admin, WIKI-3; nie API/MCP)
+
+export function gruppenVerwalten(db: WikiDb, akteur: Akteur): GruppeDTO[] {
+  mussAdmin(akteur);
+  return gruppenMitMitgliedern(db);
+}
+
+function gruppeZeile(db: WikiDb, gruppeId: unknown): typeof gruppen.$inferSelect {
+  pruefeId(gruppeId, GRUPPE_FEHLT);
+  const g = db.select().from(gruppen).where(eq(gruppen.id, gruppeId)).get();
+  if (!g) throw new WikiFehler("nicht_gefunden", GRUPPE_FEHLT);
+  return g;
+}
+
+/** Ein Name gilt einmal, ohne Rücksicht auf Groß- und Kleinschreibung. */
+function pruefeGruppenName(tx: WikiDb, name: string, ausser?: string): void {
+  const gleich = tx.select({ id: gruppen.id }).from(gruppen).where(sql`lower(${gruppen.name}) = lower(${name})`).all().filter((g) => g.id !== ausser);
+  if (gleich.length > 0) throw new WikiFehler("ungueltig", "Diese Gruppe gibt es schon.", { name: "Diese Gruppe gibt es schon." });
+}
+
+export function gruppeAnlegen(db: WikiDb, akteur: Akteur, eingabe: unknown): { id: string } {
+  mussAdmin(akteur);
+  const e = geprueft(gruppeEingabe, eingabe);
+  return schreibend(db, akteur, (tx) => {
+    pruefeGruppenName(tx, e.name);
+    const jetzt = Date.now();
+    const m = tx.select({ m: max(gruppen.sortierung) }).from(gruppen).get();
+    const id = randomUUID();
+    tx.insert(gruppen).values({ id, name: e.name, sortierung: (m?.m ?? -1) + 1, angelegtAm: jetzt, geaendertAm: jetzt }).run();
+    return { id };
+  });
+}
+
+export function gruppeUmbenennen(db: WikiDb, akteur: Akteur, gruppeId: string, eingabe: unknown): void {
+  mussAdmin(akteur);
+  const e = geprueft(gruppeEingabe, eingabe);
+  const g = gruppeZeile(db, gruppeId);
+  schreibend(db, akteur, (tx) => {
+    pruefeGruppenName(tx, e.name, g.id);
+    tx.update(gruppen).set({ name: e.name, geaendertAm: Date.now() }).where(eq(gruppen.id, g.id)).run();
+  });
+}
+
+/**
+ * Löscht eine Gruppe — nur, wenn kein Bereich sie nennt. Fiele sie aus einem `lesen` heraus und das wäre danach
+ * leer, könnten plötzlich alle mit Zugang lesen.
+ */
+export function gruppeLoeschen(db: WikiDb, akteur: Akteur, gruppeId: string): void {
+  mussAdmin(akteur);
+  const g = gruppeZeile(db, gruppeId);
+  schreibend(db, akteur, (tx) => {
+    const genutzt = alleBereiche(tx).some((b) => b.lesen.includes(g.id) || b.schreiben.includes(g.id));
+    if (genutzt) throw new WikiFehler("ungueltig", "Diese Gruppe steht noch im Zugriff eines Bereichs.");
+    tx.delete(gruppen).where(eq(gruppen.id, g.id)).run();
+  });
+}
+
+/** Setzt die Reihenfolge der Gruppen; nicht genannte kommen dahinter. */
+export function gruppenSortieren(db: WikiDb, akteur: Akteur, ids: readonly string[]): void {
+  mussAdmin(akteur);
+  schreibend(db, akteur, (tx) => {
+    const alle = tx.select({ id: gruppen.id }).from(gruppen).orderBy(asc(gruppen.sortierung), asc(gruppen.name)).all().map((g) => g.id);
+    const reihe = [...ids.filter((id) => alle.includes(id)), ...alle.filter((id) => !ids.includes(id))];
+    reihe.forEach((id, i) => tx.update(gruppen).set({ sortierung: i }).where(eq(gruppen.id, id)).run());
+  });
+}
+
+/**
+ * Nimmt eine Person in eine Gruppe auf. Nur wen das Wiki (`personen`) oder das Verzeichnis kennt — eine frei
+ * getippte Kennung griffe nie. Das Verzeichnis fragt die Action erst nach der Rechteprüfung ab.
+ */
+export function mitgliedHinzufuegen(db: WikiDb, akteur: Akteur, eingabe: unknown, verzeichnis: DirectoryResult): { name: string } {
+  mussAdmin(akteur);
+  const e = geprueft(mitgliedEingabe, eingabe);
+  const g = gruppeZeile(db, e.gruppeId);
+  const name = nameZu(db, e.nutzer, verzeichnis);
+  if (name === null) throw new WikiFehler("ungueltig", "Diese Person ist unbekannt. Sie muss das Wiki einmal geöffnet haben.");
+  schreibend(db, akteur, (tx) => {
+    tx.insert(gruppenMitglieder).values({ gruppeId: g.id, nutzer: e.nutzer, name, angelegtAm: Date.now() }).onConflictDoNothing().run();
+  });
+  return { name };
+}
+
+export function mitgliedEntfernen(db: WikiDb, akteur: Akteur, eingabe: unknown): void {
+  mussAdmin(akteur);
+  const e = geprueft(mitgliedEingabe, eingabe);
+  const g = gruppeZeile(db, e.gruppeId);
+  schreibend(db, akteur, (tx) => {
+    tx.delete(gruppenMitglieder).where(and(eq(gruppenMitglieder.gruppeId, g.id), eq(gruppenMitglieder.nutzer, e.nutzer))).run();
+  });
 }

@@ -12,6 +12,8 @@ import { auditDenied } from "@/core/audit/server";
 import { auth } from "@/core/auth";
 import { getModule, prodHostsFor } from "@/core/registry";
 import { resolveHost } from "@/core/routing";
+import { getDb, type WikiDb } from "../_db/client";
+import { gruppenVon, merkePerson } from "./gruppen";
 import { istWikiHost } from "./host";
 import { akteurAusViewer, auditAkteur } from "./rechte";
 import type { Akteur } from "./typen";
@@ -43,26 +45,33 @@ export async function requireWikiZugang(pfad = "/", optionen: { admin?: boolean 
   if (!viewer) {
     redirect(`/login?callbackUrl=${encodeURIComponent(loginZiel(kopf, pfad))}`);
   }
-  const akteur = akteurAusViewer(viewer) as PersonAkteur;
-  if (!akteur.zugang || (optionen.admin && !akteur.admin)) {
-    auditDenied("wiki", auditAkteur(akteur));
+  const ohne = akteurAusViewer(viewer) as PersonAkteur;
+  if (!ohne.zugang || (optionen.admin && !ohne.admin)) {
+    auditDenied("wiki", auditAkteur(ohne));
     notFound();
   }
-  return { viewer, akteur };
+  const db = getDb();
+  merkePerson(db, viewer.id, viewer.name);
+  return { viewer, akteur: mitGruppen(db, viewer) };
+}
+
+/** Der Akteur mit seinen Wiki-Gruppen aus der Datenbank (WIKI-3) — erst nach der Zugangsprüfung. */
+export function mitGruppen(db: WikiDb, viewer: Viewer): PersonAkteur {
+  return akteurAusViewer(viewer, process.env, gruppenVon(db, viewer.id)) as PersonAkteur;
 }
 
 /**
  * Der Kern von `requireWikiAktion` ohne Host und Sitzung — für den MCP-Server mit der Person aus dem Token
  * (`alsViewer`). Wurf `Forbidden` statt Umleitung; jede Ablehnung schreibt eine Audit-Zeile.
  */
-export function wikiAktionFuer(viewer: Viewer | null | undefined, optionen: { admin?: boolean } = {}): PersonAkteur {
+export function wikiAktionFuer(viewer: Viewer | null | undefined, optionen: { admin?: boolean } = {}, db?: WikiDb): PersonAkteur {
   if (!viewer) throw new Error("Forbidden");
-  const akteur = akteurAusViewer(viewer) as PersonAkteur;
-  if (!akteur.zugang || (optionen.admin && !akteur.admin)) {
-    auditDenied("wiki", auditAkteur(akteur));
+  const ohne = akteurAusViewer(viewer) as PersonAkteur;
+  if (!ohne.zugang || (optionen.admin && !ohne.admin)) {
+    auditDenied("wiki", auditAkteur(ohne));
     throw new Error("Forbidden");
   }
-  return akteur;
+  return mitGruppen(db ?? getDb(), viewer);
 }
 
 /** Riegel für Server Actions: Host, Sitzung, Modulzugang (`admin` zusätzlich Modul-Admin). Wurf statt Umleitung. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auditOutbox, revisionen } from "../_db/schema";
-import { ADMIN, IUK, NUTZER } from "./testAkteure";
+import { ADMIN, IUK, NUTZER, GRUPPE } from "./testAkteure";
 import { baumAus } from "./seiten";
 import { testDb } from "./testDb";
 import { RevisionsKonflikt, type Akteur } from "./typen";
@@ -11,7 +11,7 @@ import {
 
 function aufbau() {
   const db = testDb();
-  const funk = bereichAnlegen(db, ADMIN, { name: "Funk und Kommunikation", lesen: [], schreiben: ["iuk"] });
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk und Kommunikation", lesen: [], schreiben: [GRUPPE.iuk] });
   return { db, funk };
 }
 
@@ -98,7 +98,7 @@ describe("Verschieben", () => {
 
   it("in einen anderen Bereich nur mit Schreibrecht in beiden; die Unterseiten gehen mit", () => {
     const { db, funk } = aufbau();
-    const technik = bereichAnlegen(db, ADMIN, { name: "Technik", schreiben: ["technik"] });
+    const technik = bereichAnlegen(db, ADMIN, { name: "Technik", schreiben: [GRUPPE.uav] });
     const a = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "A" });
     const b = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "B", elternId: a.id });
     expect(() => seiteVerschieben(db, IUK, a.id, { elternId: null, bereichId: technik.id })).toThrow(expect.objectContaining({ code: "verboten" }));

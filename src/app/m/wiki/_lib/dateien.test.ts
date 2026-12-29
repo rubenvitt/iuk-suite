@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DATEI_MAX_BYTES } from "./dateiGrenzen";
 import { dateinameAus, erkenneTyp } from "./dateien";
-import { ADMIN, IUK, NUTZER, person } from "./testAkteure";
+import { ADMIN, IUK, NUTZER, person, GRUPPE } from "./testAkteure";
 import { testDb } from "./testDb";
 import {
   bereichAnlegen, dateiLesen, dateiLoeschen, dateienDerSeite, dateiSpeichern, freigabeEinschalten, freigabeOeffnen, seiteAnlegen, seiteLoeschen,
@@ -21,8 +21,8 @@ const pdf = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
 
 function aufbau() {
   const db = testDb();
-  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", schreiben: ["iuk"] });
-  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: ["uav"], schreiben: ["uav"] });
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", schreiben: [GRUPPE.iuk] });
+  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
   const seite = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Kanäle" });
   return { db, funk, drohnen, seite };
 }

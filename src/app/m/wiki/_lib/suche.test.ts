@@ -1,6 +1,6 @@
 import type { Session } from "next-auth";
 import { describe, expect, it } from "vitest";
-import { ADMIN, IUK, NUTZER, person } from "./testAkteure";
+import { ADMIN, GRUPPE, IUK, NUTZER, person, UAV } from "./testAkteure";
 import { auszugAus, ftsAnfrage } from "./suche";
 import { suiteSuche } from "./suiteSuche";
 import { testDb } from "./testDb";
@@ -8,8 +8,8 @@ import { bereichAnlegen, seiteAendern, seiteAnlegen, seiteLoeschen, suchen } fro
 
 function aufbau() {
   const db = testDb();
-  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", schreiben: ["iuk"] });
-  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: ["uav"], schreiben: ["uav"] });
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", schreiben: [GRUPPE.iuk] });
+  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
   seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Akkus der Handfunkgeräte", inhalt: "Vor jedem Dienst die **Akkus** prüfen." });
   seiteAnlegen(db, ADMIN, { bereichId: drohnen.id, titel: "Akkus und Vorflug", inhalt: "Lagerspannung 3,85 V je Zelle." });
   return { db, funk, drohnen };
@@ -20,8 +20,8 @@ describe("Suche", () => {
     const { db, drohnen } = aufbau();
     expect(suchen(db, NUTZER, "akkus").map((t) => t.titel)).toEqual(["Akkus der Handfunkgeräte"]);
     expect(suchen(db, NUTZER, "akkus", { bereichId: drohnen.id })).toEqual([]);
-    expect(suchen(db, person(["wiki-nutzer", "uav"]), "akkus").map((t) => t.titel).sort()).toEqual(["Akkus der Handfunkgeräte", "Akkus und Vorflug"]);
-    expect(suchen(db, person(["uav"]), "akkus")).toEqual([]);
+    expect(suchen(db, UAV, "akkus").map((t) => t.titel).sort()).toEqual(["Akkus der Handfunkgeräte", "Akkus und Vorflug"]);
+    expect(suchen(db, person([GRUPPE.uav]), "akkus")).toEqual([]);
   });
 
   it("Präfix, Groß/klein und Umlaute egal; der Auszug markiert den Treffer ohne Markdown-Zeichen", () => {

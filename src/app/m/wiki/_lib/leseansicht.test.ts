@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { antwortKoepfeFuer, decideRoute } from "@/core/routing";
 import { LESE_SCHRANKE, ladeLeseansicht, neueLeseSchranken, pruefeFreigabe, zaehleSeitenaufruf } from "./leseansicht";
-import { ADMIN, IUK } from "./testAkteure";
+import { ADMIN, IUK, GRUPPE } from "./testAkteure";
 import { testDb } from "./testDb";
 import {
   bereichAnlegen, bereichVerwalten, freigabeAusschalten, freigabeEinschalten, freigabeNeuErzeugen, seiteAnlegen, seiteLoeschen,
@@ -15,8 +15,8 @@ const IP = "203.0.113.9";
 
 function aufbau() {
   const db = testDb();
-  const funk = bereichAnlegen(db, ADMIN, { name: "Funk und Kommunikation", schreiben: ["iuk"] });
-  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: ["uav"], schreiben: ["uav"] });
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk und Kommunikation", schreiben: [GRUPPE.iuk] });
+  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
   const kanaele = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Kanäle", inhalt: "Rufgruppe TMO 1 für die Führung." });
   const akkus = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Akkus", inhalt: "Laden nach jedem Dienst.", elternId: kanaele.id });
   const fremd = seiteAnlegen(db, ADMIN, { bereichId: drohnen.id, titel: "Aufstieg", inhalt: "TMO 1 nur für UAV." });

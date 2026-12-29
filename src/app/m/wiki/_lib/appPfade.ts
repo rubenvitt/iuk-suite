@@ -14,3 +14,4 @@ export function bearbeitenPfad(bereichSlug: string, seitenSlug: string): string 
 
 export const PAPIERKORB_PFAD = "/papierkorb";
 export const BEREICHE_PFAD = "/bereiche";
+export const GRUPPEN_PFAD = "/gruppen";

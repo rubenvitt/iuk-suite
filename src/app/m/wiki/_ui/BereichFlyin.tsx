@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { App, Button, Drawer, Popconfirm, Segmented, Select, Switch, Tabs } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { flyinBreite } from "@/core/theme/flyin";
@@ -8,8 +9,9 @@ import {
   bereichAendernAction, freigabeAusschaltenAction, freigabeEinschaltenAction, freigabeNeuErzeugenAction,
 } from "../_actions/wiki";
 import { datum, wann } from "../_lib/anzeige";
+import { GRUPPEN_PFAD } from "../_lib/appPfade";
 import { freigabePfad } from "../_lib/pfade";
-import type { BereichVerwaltungDTO, Ergebnis, FreigabeGueltigkeit } from "../_lib/typen";
+import type { BereichVerwaltungDTO, Ergebnis, FreigabeGueltigkeit, GruppeKurzDTO } from "../_lib/typen";
 import type { FlyinReiter } from "./kontext";
 import s from "./wiki.module.css";
 
@@ -25,14 +27,14 @@ function adresse(token: string): string {
 
 /**
  * DAS BEREICH-FLYIN (Modul-Admin): Freigabelink (an/aus, Link kopieren, Gültigkeit, Aufrufe, ansehen, neu erzeugen)
- * und Zugriff (Gruppen für Lesen und Schreiben). Jede Änderung wirkt sofort über eine Action; die Daten kommen danach
+ * und Zugriff (Wiki-Gruppen für Lesen und Schreiben, WIKI-3). Jede Änderung wirkt sofort über eine Action; die Daten kommen danach
  * frisch aus dem Layout. Eine Seite ohne Admin-Recht bekommt das Flyin gar nicht.
  */
 export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
   bereich: BereichVerwaltungDTO;
   reiter: FlyinReiter;
   zu: () => void;
-  gruppen: string[];
+  gruppen: GruppeKurzDTO[];
   setzeReiter: (r: FlyinReiter) => void;
 }) {
   const { message } = App.useApp();
@@ -59,7 +61,7 @@ export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
     }
   }
 
-  const optionen = gruppen.map((g) => ({ value: g, label: g }));
+  const optionen = gruppen.map((g) => ({ value: g.id, label: g.name }));
   const gueltig = GUELTIG.find((g) => g.tage === f.gueltigTage)?.value ?? "nie";
 
   return (
@@ -154,7 +156,8 @@ export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
                   <label className={s.feldname} htmlFor="wiki-zugriff-lesen">Lesen</label>
                   <Select
                     id="wiki-zugriff-lesen"
-                    mode="tags"
+                    mode="multiple"
+                    optionFilterProp="label"
                     value={bereich.lesen}
                     options={optionen}
                     placeholder="Alle mit Zugang zum Wiki"
@@ -166,13 +169,17 @@ export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
                   <label className={s.feldname} htmlFor="wiki-zugriff-schreiben">Schreiben</label>
                   <Select
                     id="wiki-zugriff-schreiben"
-                    mode="tags"
+                    mode="multiple"
+                    optionFilterProp="label"
                     value={bereich.schreiben}
                     options={optionen}
                     placeholder="Nur Admins des Wikis"
                     disabled={laeuft}
                     onChange={(v: string[]) => fuehre(() => bereichAendernAction(bereich.id, { schreiben: v }))}
                   />
+                </div>
+                <div className={s.knopfreihe}>
+                  <Link href={GRUPPEN_PFAD} onClick={() => setOffen(false)}>Gruppen verwalten</Link>
                 </div>
               </div>
             ),

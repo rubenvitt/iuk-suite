@@ -13,7 +13,8 @@ export const FREIGABE_GUELTIGKEITEN: readonly FreigabeGueltigkeit[] = [null, 30,
 /**
  * Wer handelt. Jeder Vorgang (`vorgaenge.ts`) bekommt einen Akteur und prüft dessen Rechte am Bereich aus der
  * Datenbank, nie aus der Eingabe (IDOR).
- * - `person`: angemeldet (App oder MCP); `zugang`/`admin` aus den Gruppen der Sitzung (`akteurAusViewer`).
+ * - `person`: angemeldet (App oder MCP); `zugang`/`admin` aus den Pocket-ID-Gruppen der Sitzung, `gruppen` sind die
+ *   Kennungen der Wiki-Gruppen, in denen die Person Mitglied ist — aus der Datenbank (`gruppenVon`, WIKI-3).
  * - `schluessel`: ein API-Schlüssel (`wk_…`), Recht und Bereiche aus der Datenbank (`schluesselPruefen`).
  * - `freigabe`: wer einen gültigen Freigabelink geöffnet hat — darf genau diesen Bereich lesen.
  */
@@ -96,6 +97,7 @@ export interface FreigabeDTO {
 
 /** Was nur Modul-Admins sehen: Zugriff und Freigabe. */
 export interface BereichVerwaltungDTO extends BereichDTO {
+  /** Kennungen der Wiki-Gruppen (`GruppeKurzDTO.id`). */
   lesen: string[];
   schreiben: string[];
   freigabe: FreigabeDTO;
@@ -173,4 +175,29 @@ export interface SchluesselDTO {
   angelegtAm: number;
   zuletztAm: number | null;
   widerrufenAm: number | null;
+}
+
+// ---------------------------------------------------------------- Gruppen (nur Modul-Admins, nie API/MCP)
+
+export interface GruppeKurzDTO {
+  id: string;
+  name: string;
+}
+
+export interface MitgliedDTO {
+  /** OIDC-`sub`. */
+  nutzer: string;
+  name: string;
+}
+
+export interface GruppeDTO extends GruppeKurzDTO {
+  mitglieder: MitgliedDTO[];
+  /** In wie vielen Bereichen die Gruppe beim Lesen oder Schreiben steht. */
+  bereiche: number;
+}
+
+export interface PersonVorschlag {
+  nutzer: string;
+  name: string;
+  email: string | null;
 }
