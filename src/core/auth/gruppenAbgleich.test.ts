@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   aktuelleGruppen,
   gruppenVergessen,
@@ -106,5 +106,25 @@ describe("Hilfen", () => {
     expect(gleicheGruppen(["a", "b"], ["b", "a"])).toBe(true);
     expect(gleicheGruppen(["a"], ["a", "b"])).toBe(false);
     expect(gleicheGruppen(undefined, [])).toBe(false);
+  });
+});
+
+describe("getrennte Bündel", () => {
+  it("Vergessen in einer Modulinstanz wirkt auch in der anderen", async () => {
+    const t = aufbau([
+      { ok: true, status: 200, koerper: gruppen("abstimmen-nutzer") },
+      { ok: true, status: 200, koerper: gruppen("abstimmen-nutzer", "admin") },
+    ]);
+    const { env, transport, jetzt } = t.optionen();
+    const ohneGedaechtnis = { env, transport, jetzt };
+
+    vi.resetModules();
+    const proxy = await import("@/core/auth/gruppenAbgleich");
+    vi.resetModules();
+    const rechteSeite = await import("@/core/auth/gruppenAbgleich");
+
+    expect(await proxy.aktuelleGruppen("u-buendel", ohneGedaechtnis)).toEqual(["abstimmen-nutzer"]);
+    rechteSeite.gruppenVergessen("u-buendel");
+    expect(await proxy.aktuelleGruppen("u-buendel", ohneGedaechtnis)).toEqual(["abstimmen-nutzer", "admin"]);
   });
 });
