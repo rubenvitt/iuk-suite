@@ -82,6 +82,6 @@ describe("Virenscan der Uploads (IDA-494)", () => {
   });
 
   it("Vorgaben: clamav, 3310, 30 s", () => {
-    expect(uploadAvKonfig({})).toEqual({ host: "clamav", port: 3310, timeoutMs: 30_000 });
+    expect(uploadAvKonfig({})).toEqual({ host: "clamav", port: 3310, timeoutMs: 90_000 });
   });
 });

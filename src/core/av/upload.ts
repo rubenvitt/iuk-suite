@@ -18,7 +18,8 @@ import { chmod, copyFile, mkdir, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { scanne, type AvErgebnis, type AvKonfig } from "./scanner";
 
-const VORGABE = { host: "clamav", port: 3310, timeoutMs: 30_000 } as const;
+// 90 s: ein PDF von 8 MB braucht auf dem Server schon um die 20 s, und Cloudflare wartet höchstens 100 s auf die Antwort.
+const VORGABE = { host: "clamav", port: 3310, timeoutMs: 90_000 } as const;
 type Env = Record<string, string | undefined>;
 
 /** Ganz im Speicher oder schon auf der Platte (große Dateien). */
