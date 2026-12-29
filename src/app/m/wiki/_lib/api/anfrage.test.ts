@@ -9,6 +9,9 @@ import type { Akteur } from "../typen";
 import { bereichAnlegen, schluesselAnlegen, schluesselWiderrufen, seiteAendern, seiteAnlegen } from "../vorgaenge";
 import { API_SCHRANKE, apiAnfrage, neueApiSchranken, revisionAusIfMatch, type ApiUmgebung } from "./anfrage";
 import { ENDPUNKTE, finde } from "./endpunkte";
+// Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
+const av = vi.hoisted(() => ({ pruefeUpload: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
+vi.mock("@/core/av/upload", () => av);
 
 let ordner: string;
 let altesDataDir: string | undefined;

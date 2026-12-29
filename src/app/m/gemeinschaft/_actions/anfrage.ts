@@ -14,6 +14,7 @@ import {
   Abgelehnt, anfragenSeit, codeDerSendung, dokumentGrundlage, legeAnfrageAn, legeUnterschriebenAb, NichtGefunden, pruefeUnterschreibbar, zeichnenErlaubt, zieheZurueck,
 } from "../_lib/vermietung";
 import { istDokumentart } from "../_lib/vermietungTypen";
+import { scanneVertrag, scanSatz } from "../_lib/vertragScan";
 import { unterschriftAusDataUrl } from "../_lib/vertragUnterschrift";
 import { pruefeAnfrage, type Ergebnis } from "../_lib/vermietungEingabe";
 import { requireGemeinschaftHostAktion } from "../_lib/zugang";
@@ -132,6 +133,8 @@ export async function vertragUnterschreibenAction(code: string, art: unknown, ei
       const g = dokumentGrundlage(db, a.id, art);
       if (!g) throw new NichtGefunden();
       if (!zeichnenErlaubt(db, art)) throw new Abgelehnt("Bitte das unterschriebene Dokument hochladen.");
+      const scan = scanSatz(await scanneVertrag(bild));
+      if (scan) return { ok: false, fehler: scan };
       const am = Date.now();
       let fassung: Awaited<ReturnType<typeof fassungMitMieter>>;
       try {

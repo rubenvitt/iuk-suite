@@ -51,7 +51,7 @@ export async function POST(req: Request): Promise<Response> {
 
     const id = nanoid();
     const fotos = await nimmFotos(formular, new Map([["m", { art: "meldungen" as const, id, anzahl: eingabe.fotos }]]));
-    if (!fotos.ok) return antwort(400, { ok: false, fehler: "Ein Foto ließ sich nicht lesen. Bitte ein anderes wählen.", feld: "fotos" });
+    if (!fotos.ok) return antwort(fotos.status, { ok: false, fehler: fotos.fehler, feld: "fotos" });
     try {
       const r = sperreMitMeldung(db, { ...eingabe, fotos: fotos.abgelegt.length }, id);
       if (r.schon) await entferneFotos(fotos.abgelegt);

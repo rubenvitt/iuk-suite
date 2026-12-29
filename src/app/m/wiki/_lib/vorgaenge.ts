@@ -18,10 +18,12 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, isNull, max, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { withAuditContext } from "@/core/audit/server";
+import { pruefeUpload } from "@/core/av/upload";
 import type { DirectoryResult } from "@/core/directory";
 import type { WikiDb } from "../_db/client";
 import { bereiche, dateien, gruppen, gruppenMitglieder, revisionen, seiten } from "../_db/schema";
-import { dateiAblagePfad, dateinameAus, entferneDatei, legeDateiAb, pruefeDatei } from "./dateien";
+import { dateiAblagePfad, dateinameAus, entferneDatei, erkenneTyp, legeDateiAb, pruefeDatei } from "./dateien";
+import { DATEI_MAX_BYTES } from "./dateiGrenzen";
 import {
   bereichAenderung, bereichEingabe, feldFehlerAus, freigabeGueltigkeit, gruppeEingabe, idSchema, mitgliedEingabe, schluesselEingabe,
   seiteAendernEingabe, seiteAnlegenEingabe, seiteVerschiebenEingabe,
@@ -339,6 +341,11 @@ function dateiDto(d: typeof dateien.$inferSelect): DateiDTO {
  */
 export async function dateiSpeichern(db: WikiDb, akteur: Akteur, seiteId: string, datei: { name: string; bytes: Uint8Array }): Promise<DateiDTO> {
   const { seite } = schreibbareSeite(db, akteur, seiteId);
+  // Erst der Virenscan, dann `sharp`; was schon an Größe oder Typ scheitert, muss der Scanner nicht sehen.
+  if (datei.bytes.byteLength <= DATEI_MAX_BYTES && erkenneTyp(datei.bytes)) {
+    const ablehnung = await pruefeUpload(datei.bytes, "wiki");
+    if (ablehnung) throw new WikiFehler(ablehnung.grund === "fund" ? "schadsoftware" : "pruefung_nicht_moeglich", ablehnung.fehler);
+  }
   const geprueft = await pruefeDatei(datei.bytes);
   if (geprueft === "zu_gross") throw new WikiFehler("zu_gross", "Die Datei ist zu groß.");
   if (geprueft === "dateityp") throw new WikiFehler("dateityp", "Nur Bilder (PNG, JPEG, WebP, GIF) und PDF.");

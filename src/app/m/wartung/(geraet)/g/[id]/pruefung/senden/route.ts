@@ -3,10 +3,11 @@
  * Punkt mit Mangel höchstens ein Foto `foto:<punktId>`. Eine Route statt einer Server Action, weil Fotos
  * mitkommen. Prüfen darf jeder Angemeldete; ein Route Handler hat kein Layout, also riegelt er selbst.
  *
- * Erst werden die Fotos neu gerechnet und abgelegt, dann steht der Eintrag. Fotos gibt es nur zu Punkten der
+ * Erst werden die Fotos auf Viren geprüft, neu gerechnet und abgelegt, dann steht der Eintrag. Fotos gibt es nur zu Punkten der
  * Checkliste dieses Geräts; scheitert das Schreiben, gehen die abgelegten Bilder wieder weg.
  */
 import { auditActor, withAuditContext } from "@/core/audit/server";
+import { pruefeFoto } from "@/core/av/upload";
 import { getDb } from "../../../../../_db/client";
 import { idSchema, pruefungEingabe } from "../../../../../_lib/eingabe";
 import { entferneFotos, legeFotoAb, rechneFotoNeu } from "../../../../../_lib/fotos";
@@ -61,7 +62,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       for (const punktId of mitMangel) {
         const d = datei(formular.get(`foto:${punktId}`));
         if (!d) continue;
-        const bild = await rechneFotoNeu(new Uint8Array(await d.arrayBuffer()));
+        const bytes = new Uint8Array(await d.arrayBuffer());
+        const ablehnung = await pruefeFoto(bytes, "wartung");
+        if (ablehnung) {
+          await entferneFotos(fotos.values());
+          return antwort(ablehnung.status, { ok: false, fehler: ablehnung.fehler });
+        }
+        const bild = await rechneFotoNeu(bytes);
         if (!bild) {
           await entferneFotos(fotos.values());
           return antwort(400, { ok: false, fehler: "Ein Foto ließ sich nicht lesen. Bitte ein anderes wählen." });

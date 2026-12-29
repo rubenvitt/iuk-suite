@@ -64,7 +64,7 @@ export async function POST(req: Request): Promise<Response> {
       if (v && m.art !== "gesperrt" && m.fotos > 0) ziele.set(m.schluessel, { ...v, anzahl: Math.min(m.fotos, MAX_FOTOS) });
     }
     const fotos = await nimmFotos(formular, ziele);
-    if (!fotos.ok) return antwort(400, { ok: false, fehler: "Ein Foto ließ sich nicht lesen. Bitte ein anderes wählen.", feld: `mangel.${fotos.schluessel}` });
+    if (!fotos.ok) return antwort(fotos.status, { ok: false, fehler: fotos.fehler, feld: `mangel.${fotos.schluessel}` });
     const anzahl = gezaehlt(fotos.abgelegt);
     for (const m of alle) if (m.art !== "gesperrt") m.fotos = anzahl.get(vorab.get(m.schluessel)?.id ?? "") ?? 0;
 

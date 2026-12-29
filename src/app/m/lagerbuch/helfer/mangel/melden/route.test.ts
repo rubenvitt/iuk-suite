@@ -7,6 +7,9 @@ import { migrierteTestDb, type TestDb } from "../../../_db/testdb";
 import { lagerorte, maengel } from "../../../_db/schema";
 import { VOLLE_REICHWEITE } from "../../../_lib/helferBereich";
 
+// Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
+const av = vi.hoisted(() => ({ pruefeFoto: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
+vi.mock("@/core/av/upload", () => av);
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "lagerbuch.example" }) }));
 vi.mock("../../../_lib/host", () => ({ lagerbuchHostOderNull: () => "lagerbuch" }));
 
@@ -120,6 +123,17 @@ describe("POST /helfer/mangel/melden", () => {
   it("lehnt ohne Sitzung ab", async () => {
     zugang = { ok: false, grund: "sitzung", nochAngemeldet: false };
     expect((await POST(anfrage({ ort: "rtw", punkt: "Verschmutzt" }))).status).toBe(401);
+  });
+
+  it("IDA-494 — ein Foto mit Fund oder ohne erreichbaren Scanner: nichts wird gespeichert", async () => {
+    for (const [grund, status] of [["fund", 422], ["scanner", 503]] as const) {
+      av.pruefeFoto.mockResolvedValueOnce(null).mockResolvedValueOnce({ grund, status, fehler: "Satz" });
+      const r = await POST(anfrage({ ort: "rtw", punkt: "Verschmutzt" }, [await jpeg(), await jpeg()]));
+      expect(r.status).toBe(status);
+      expect(await r.json()).toEqual({ ok: false, fehler: "Satz", feld: "fotos" });
+    }
+    expect(t.db.select().from(maengel).all()).toHaveLength(0);
+    expect(readdirSync(daten)).toEqual([]);
   });
 
   it("nimmt höchstens drei Fotos", async () => {

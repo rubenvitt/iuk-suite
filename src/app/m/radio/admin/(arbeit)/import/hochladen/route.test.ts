@@ -54,6 +54,9 @@ import { EXPORT_DATEINAME, baueExportBlatt } from "../../../../_lib/csv/mappe";
  *   „ein `insert` in den Handler" faerbt ihn damit rot. ⛔ NICHT `getModuleDb()`, dessen
  *   Cache per Modulschluessel gekeyt ist und nicht per `DATA_DIR` (`src/core/db/index.ts:31-35`).
  */
+// Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
+const av = vi.hoisted(() => ({ pruefeUpload: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
+vi.mock("@/core/av/upload", () => av);
 vi.mock("next/navigation", () => ({
   redirect: (ziel: string) => {
     throw new Error(`NEXT_REDIRECT:${ziel}`);
@@ -203,6 +206,11 @@ describe("POST /admin/import/hochladen — der Riegel, alles IN der Route (B11)"
       ["1000001", "41/12", "Einsatzbereit"],
       ["1000002", "41/13", "Wartung"],
     ]);
+  });
+
+  it("IDA-494 — ein Fund im Virenscan ergibt die Meldung, keine Zeilen", async () => {
+    av.pruefeUpload.mockResolvedValueOnce({ grund: "fund", status: 422, fehler: "Schadsoftware" });
+    expect(await (await POST(anfrage(form(CSV)))).json()).toEqual({ ok: false, fehler: "Schadsoftware" });
   });
 
   it("eine Excel-Mappe liefert dieselbe Form — erkannt am Inhalt, nicht am Namen", async () => {

@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DATEI_MAX_BYTES } from "./dateiGrenzen";
 import { dateinameAus, erkenneTyp } from "./dateien";
 import { ADMIN, IUK, NUTZER, person, GRUPPE } from "./testAkteure";
@@ -10,6 +10,9 @@ import { testDb } from "./testDb";
 import {
   bereichAnlegen, dateiLesen, dateiLoeschen, dateienDerSeite, dateiSpeichern, freigabeEinschalten, freigabeOeffnen, seiteAnlegen, seiteLoeschen,
 } from "./vorgaenge";
+// Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
+const av = vi.hoisted(() => ({ pruefeUpload: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
+vi.mock("@/core/av/upload", () => av);
 
 let ordner: string;
 let altesDataDir: string | undefined;
@@ -64,6 +67,18 @@ describe("Dateien an Seiten", () => {
     expect(() => dateiLesen(db, akteur, fremd.id)).toThrow(expect.objectContaining({ code: "nicht_gefunden" }));
     seiteLoeschen(db, IUK, seite.id);
     expect(() => dateiLesen(db, akteur, d.id)).toThrow(expect.objectContaining({ code: "nicht_gefunden" }));
+  });
+
+  it("IDA-494 — nichts liegt ohne sauberen Scan: Fund und fehlender Scanner lehnen ab", async () => {
+    const { db, seite } = aufbau();
+    for (const [grund, code] of [["fund", "schadsoftware"], ["scanner", "pruefung_nicht_moeglich"]] as const) {
+      for (const bytes of [pdf, await png()]) {
+        av.pruefeUpload.mockResolvedValueOnce({ grund, status: 422, fehler: "Satz" });
+        await expect(dateiSpeichern(db, IUK, seite.id, { name: "a", bytes })).rejects.toMatchObject({ code, message: "Satz" });
+      }
+    }
+    expect(av.pruefeUpload).toHaveBeenCalledWith(pdf, "wiki");
+    expect(dateienDerSeite(db, IUK, seite.id)).toEqual([]);
   });
 
   it("löschen entfernt Zeile und Ablage", async () => {

@@ -10,11 +10,12 @@
  * Konto, Sperre aus der Datenbank). Jede Reichweite darf melden — ein Mangel ist keine Buchung, und wer
  * am Regal steht, sieht den kaputten Schrank genauso.
  *
- * Erst werden alle Fotos neu gerechnet, dann abgelegt, dann steht die Zeile. Scheitert ein Bild, gibt es
+ * Erst werden alle Fotos auf Viren geprüft und neu gerechnet, dann abgelegt, dann steht die Zeile. Scheitert ein Bild, gibt es
  * keine Meldung und keine Datei; scheitert erst das Schreiben der Zeile, bleiben höchstens Bilder ohne
  * Zeile liegen, die niemand ausliefert.
  */
 import { withAuditContext } from "@/core/audit/server";
+import { pruefeFoto } from "@/core/av/upload";
 import { headers } from "next/headers";
 import { getDb } from "../../../_db/client";
 import { eq } from "drizzle-orm";
@@ -134,7 +135,10 @@ export async function POST(req: Request): Promise<Response> {
     if (dateien.length > MAX_FOTOS) return antwort(400, { ok: false, fehler: `Höchstens ${MAX_FOTOS} Fotos.`, feld: "fotos" });
     const bilder: Buffer[] = [];
     for (const datei of dateien) {
-      const neu = await rechneFotoNeu(new Uint8Array(await datei.arrayBuffer()));
+      const bytes = new Uint8Array(await datei.arrayBuffer());
+      const ablehnung = await pruefeFoto(bytes, "lagerbuch");
+      if (ablehnung) return antwort(ablehnung.status, { ok: false, fehler: ablehnung.fehler, feld: "fotos" });
+      const neu = await rechneFotoNeu(bytes);
       if (!neu) return antwort(400, { ok: false, fehler: "Ein Foto ließ sich nicht lesen. Bitte ein anderes wählen.", feld: "fotos" });
       bilder.push(neu);
     }

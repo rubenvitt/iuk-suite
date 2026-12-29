@@ -8,6 +8,7 @@
  */
 import { auditActor, withAuditContext } from "@/core/audit/server";
 import { auth } from "@/core/auth";
+import { pruefeFoto } from "@/core/av/upload";
 import { TURNSTILE_ABGELEHNT, TURNSTILE_AKTIONEN, TURNSTILE_FELD } from "@/core/turnstile/aktionen";
 import { pruefeTurnstile } from "@/core/turnstile/server";
 import { getDb } from "../../../../../_db/client";
@@ -61,7 +62,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     const d = datei(formular.get("foto"));
     if (d) {
-      const bild = await rechneFotoNeu(new Uint8Array(await d.arrayBuffer()));
+      const bytes = new Uint8Array(await d.arrayBuffer());
+      const ablehnung = await pruefeFoto(bytes, "wartung");
+      if (ablehnung) return antwort(ablehnung.status, { ok: false, fehler: ablehnung.fehler, feld: "foto" });
+      const bild = await rechneFotoNeu(bytes);
       if (!bild) return antwort(400, { ok: false, fehler: "Das Foto ließ sich nicht lesen. Bitte ein anderes wählen.", feld: "foto" });
       await legeFotoAb(mangelId, bild);
     }
