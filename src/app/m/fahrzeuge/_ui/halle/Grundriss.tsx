@@ -7,7 +7,7 @@ import { Fragment, type CSSProperties } from "react";
 import Link from "next/link";
 import { Statuschip } from "@/core/status/Statuschip";
 import { inZeichenfolge, passt, TEIL_WORT, type Flaeche, type Hallenplan, type HallenFahrzeug, type PlanTeil } from "../../_lib/halle/regeln";
-import { EINSATZ_WORT } from "../../_lib/technik/typen";
+import { ANZEIGE_WORT, einsatzAnzeige } from "../../_lib/technik/typen";
 import { EinsatzChip, MeldungsPunkte } from "../technik/teile";
 import s from "./halle.module.css";
 
@@ -41,11 +41,11 @@ export function ansage(t: PlanTeil, f: HallenFahrzeug | undefined): string {
   const name = t.name || TEIL_WORT[t.art];
   if (t.art !== "platz") return name;
   if (!f) return `${name}, frei`;
-  return [name, f.titel, f.aktiv ? EINSATZ_WORT[f.einsatz.status] : "außer Dienst", ...platzHinweise(t, f)].join(", ");
+  return [name, f.titel, f.aktiv ? ANZEIGE_WORT[einsatzAnzeige(f.einsatz)] : "außer Dienst", ...platzHinweise(t, f)].join(", ");
 }
 
 export const platzDaten = (t: PlanTeil, f: HallenFahrzeug | undefined) =>
-  t.art === "platz" ? { "data-belegt": f ? "ja" : "nein", "data-einsatz": f?.aktiv ? f.einsatz.status : undefined } : {};
+  t.art === "platz" ? { "data-belegt": f ? "ja" : "nein", "data-einsatz": f?.aktiv ? einsatzAnzeige(f.einsatz) : undefined } : {};
 
 function FahrzeugStatus({ f }: { f: HallenFahrzeug }) {
   return f.aktiv ? <EinsatzChip einsatz={f.einsatz} className={s.chip} /> : <Statuschip className={s.chip}>außer Dienst</Statuschip>;

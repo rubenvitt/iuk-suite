@@ -6,7 +6,7 @@
  * (`stamm_id`), nie ein URL-Parameter (`CLAUDE.md`, „Zugriffsschutz“). `jetzt` und `heute` kommen als
  * Parameter herein, damit die Regeln ohne Uhr prüfbar sind. Jede Schreibfunktion läuft in einer Transaktion.
  */
-import { and, asc, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { FahrzeugeDb, FahrzeugeSchreiber } from "../../_db/client";
 import {
@@ -59,11 +59,17 @@ function imZeitraum(am: Date, z: Zeitraum): boolean {
   return (!z.von || tag >= z.von) && (!z.bis || tag <= z.bis);
 }
 
-function holeFahrzeug(tx: Leser, stammId: string) {
-  const f = tx.select({ id: stammfahrzeug.id, status: stammfahrzeug.einsatzStatus, text: stammfahrzeug.einsatzText }).from(stammfahrzeug)
+function findeFahrzeug(tx: Leser, stammId: string) {
+  const f = tx.select({ id: stammfahrzeug.id, status: stammfahrzeug.einsatzStatus, text: stammfahrzeug.einsatzText, seit: stammfahrzeug.einsatzSeit, werkstattSeit: stammfahrzeug.werkstattSeit }).from(stammfahrzeug)
     .where(and(eq(stammfahrzeug.id, stammId), isNull(stammfahrzeug.geloeschtAm))).get();
+  if (!f) return null;
+  return { id: f.id, status: istEinsatzStatus(f.status) ? f.status : ("einsatzbereit" as EinsatzStatus), text: f.text, seit: f.seit, werkstattSeit: f.werkstattSeit };
+}
+
+function holeFahrzeug(tx: Leser, stammId: string) {
+  const f = findeFahrzeug(tx, stammId);
   if (!f) throw new NichtGefunden();
-  return { id: f.id, status: istEinsatzStatus(f.status) ? f.status : ("einsatzbereit" as EinsatzStatus), text: f.text };
+  return f;
 }
 
 function schreibeWechsel(tx: Tx, w: { stammId: string; von: EinsatzStatus; nach: EinsatzStatus; text: string | null; name: string; meldungId: string | null; bestaetigt: boolean }, jetzt: Date): void {
@@ -91,6 +97,29 @@ export function setzeEinsatz(db: FahrzeugeSchreiber, stammId: string, e: Einsatz
     schreibeWechsel(tx, { stammId, von: f.status, nach: e.status, text: p.text, name: e.name.trim(), meldungId: null, bestaetigt: freigabe && e.bestaetigt }, jetzt);
     return true;
   });
+}
+
+/** Stellt ein Fahrzeug in die Werkstatt oder holt es zurück (IDA-495). Der Status darunter bleibt. `false` = nichts geändert. */
+export function setzeWerkstatt(db: FahrzeugeSchreiber, stammId: string, drin: boolean, jetzt = new Date()): boolean {
+  return transaktion(db, (tx) => {
+    holeFahrzeug(tx, stammId);
+    return tx.update(stammfahrzeug).set({ werkstattSeit: drin ? jetzt : null })
+      .where(and(eq(stammfahrzeug.id, stammId), drin ? isNull(stammfahrzeug.werkstattSeit) : isNotNull(stammfahrzeug.werkstattSeit))).run().changes > 0;
+  });
+}
+
+/**
+ * Der Stand vor den Meldungen: die letzten Wechsel rückwärts, solange Meldungen sie ausgelöst haben.
+ * `durchMeldung: false` = den jetzigen Status hat jemand von Hand gesetzt; Vorschlag ist dann einsatzbereit.
+ */
+function standVorMeldungen(db: Leser, stammId: string): { status: EinsatzStatus; text: string | null; durchMeldung: boolean } {
+  // `am` ist sekundengenau, eine Sendung kann zweimal wechseln: die Schreibfolge entscheidet.
+  const wechsel = db.select().from(einsatzwechsel).where(eq(einsatzwechsel.stammId, stammId)).orderBy(desc(sql`rowid`)).all();
+  const n = wechsel.findIndex((w) => w.meldungId === null || w.nach === "einsatzbereit");
+  const kette = n === -1 ? wechsel : wechsel.slice(0, n);
+  const erster = kette.at(-1);
+  if (!erster || !istEinsatzStatus(erster.von) || erster.von === "einsatzbereit") return { status: "einsatzbereit", text: null, durchMeldung: erster !== undefined };
+  return { status: erster.von, text: wechsel[kette.length]?.text ?? null, durchMeldung: true };
 }
 
 /* ---------- Meldungen schreiben ---------- */
@@ -167,9 +196,24 @@ export function speichereMeldungen(db: FahrzeugeSchreiber, s: MeldungSendung, je
   });
 }
 
+const hatOffene = (db: Leser, stammId: string): boolean => offeneMeldungen(db, [stammId]).size > 0;
+
+function nachLetztemMangel(tx: Tx, f: { id: string; status: EinsatzStatus }): { status: EinsatzStatus; text: string | null } | null {
+  if (f.status !== "ungeklaert" || hatOffene(tx, f.id)) return null;
+  const vor = standVorMeldungen(tx, f.id);
+  return vor.durchMeldung ? vor : null;
+}
+
+function neuGeoeffnet(status: EinsatzStatus, m: Pick<MeldungRoh, "einschaetzung" | "beschreibung">): { status: EinsatzStatus; text: string } | null {
+  const nach = einsatzNachMeldung(status, m.einschaetzung);
+  return nach && { status: nach, text: kurzText(m.beschreibung) };
+}
+
 /**
  * Bearbeiten in der Verwaltung: Status, Zuständig, Notizen, Maßnahme und Datum. Jede Änderung schreibt
- * einen Satz je Feld mit Name und Zeit in den Verlauf. Erledigen ändert die Einsatzbereitschaft nie.
+ * einen Satz je Feld mit Name und Zeit in den Verlauf. Ist damit der letzte Mangel erledigt, geht ein
+ * `ungeklaert`, das eine Meldung gesetzt hat, von selbst zurück (IDA-495); eine Sperre und jeder von Hand
+ * gesetzte Status bleiben (`freigabe` in `ladeMeldung`). Wieder geöffnet wirkt sie wie neu gemeldet.
  * Liefert `false`, wenn sich nichts geändert hat.
  */
 export function bearbeiteMeldung(db: FahrzeugeSchreiber, meldungId: string, e: MeldungEingabe, name: string, heute: string, jetzt = new Date()): boolean {
@@ -181,6 +225,14 @@ export function bearbeiteMeldung(db: FahrzeugeSchreiber, meldungId: string, e: M
     if (p.saetze.length === 0) return false;
     tx.update(fahrzeugmeldung).set(p.neu).where(eq(fahrzeugmeldung.id, meldungId)).run();
     for (const was of p.saetze) verlauf(tx, meldungId, name, was, jetzt);
+    if ((alt.status === "erledigt") !== (e.status === "erledigt")) {
+      const f = findeFahrzeug(tx, alt.stammId);
+      const ziel = f && (e.status === "erledigt" ? nachLetztemMangel(tx, f) : neuGeoeffnet(f.status, alt));
+      if (f && ziel) {
+        schreibeWechsel(tx, { stammId: f.id, von: f.status, nach: ziel.status, text: ziel.text, name, meldungId, bestaetigt: false }, jetzt);
+        verlauf(tx, meldungId, name, einsatzVerlauf(ziel.status), jetzt);
+      }
+    }
     return true;
   });
 }
@@ -229,7 +281,9 @@ export function offeneMeldungen(db: Leser, stammIds?: readonly string[]): Map<st
 export function ladeMeldung(db: Leser, meldungId: string): MeldungDetail | null {
   const z = db.select().from(fahrzeugmeldung).where(eq(fahrzeugmeldung.id, meldungId)).get();
   if (!z) return null;
-  const fahrzeug = db.select({ geloeschtAm: stammfahrzeug.geloeschtAm }).from(stammfahrzeug).where(eq(stammfahrzeug.id, z.stammId)).get();
+  const fahrzeug = findeFahrzeug(db, z.stammId);
+  const steht = fahrzeug && (fahrzeug.status === "nicht_einsatzbereit" || fahrzeug.status === "ungeklaert");
+  const vor = steht && z.status === "erledigt" && !hatOffene(db, z.stammId) ? standVorMeldungen(db, z.stammId) : null;
   const ergaenzungen = db.select().from(meldungsergaenzung).where(eq(meldungsergaenzung.meldungId, meldungId)).orderBy(asc(meldungsergaenzung.am)).all();
   const verknuepfungen = db.select({
     checkId: meldungsverknuepfung.checkId, art: meldungsverknuepfung.art,
@@ -241,7 +295,12 @@ export function ladeMeldung(db: Leser, meldungId: string): MeldungDetail | null 
     ...alsZeile(z, titelJeFahrzeug(db, [z.stammId])),
     kategorie: z.kategorie, punkt: z.punkt, beschreibung: z.beschreibung, schadensstelle: z.schadensstelle,
     notizen: z.notizen, massnahme: z.massnahme, erledigtAm: z.erledigtAm, name: z.name, fotos: z.fotos,
-    fahrzeugDa: fahrzeug !== undefined && fahrzeug.geloeschtAm === null,
+    fahrzeugDa: fahrzeug !== null,
+    einsatz: fahrzeug && {
+      status: fahrzeug.status, text: fahrzeug.text, seit: fahrzeug.seit?.toISOString() ?? null,
+      ...(fahrzeug.werkstattSeit ? { werkstattSeit: fahrzeug.werkstattSeit.toISOString() } : {}),
+    },
+    freigabe: vor && { status: vor.status, text: vor.text },
     ergaenzungen: ergaenzungen.map((e) => ({ id: e.id, name: e.name, am: e.am.toISOString(), beobachtung: e.beobachtung, fotos: e.fotos, checkId: e.checkId })),
     verknuepfungen: verknuepfungen.map((v) => ({ ...v, abgeschlossenAm: v.abgeschlossenAm.toISOString() })),
     verlauf: eintraege.map((v) => ({ id: v.id, am: v.am.toISOString(), name: v.name, was: v.was })),

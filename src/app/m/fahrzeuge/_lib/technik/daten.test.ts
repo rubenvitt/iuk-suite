@@ -5,10 +5,10 @@ import { loescheFahrzeug, NichtGefunden, setzeAktiv, speichereFahrzeug } from ".
 import { fahrzeugEingabe } from "../eingabe";
 import { testDb, type TestDb } from "../testDb";
 import {
-  bearbeiteMeldung, ladeCheck, ladeMeldung, listeChecks, listeMeldungen, MeldungNichtGefunden, offeneMeldungen, setzeEinsatz,
+  bearbeiteMeldung, ladeCheck, ladeMeldung, listeChecks, listeMeldungen, MeldungNichtGefunden, offeneMeldungen, setzeEinsatz, setzeWerkstatt,
   speichereMeldungen, TechnikFehler, type MeldungSendung,
 } from "./daten";
-import type { NeueMeldung, PunktErgebnis } from "./typen";
+import { einsatzAnzeige, type NeueMeldung, type PunktErgebnis } from "./typen";
 
 const HEUTE = "2026-12-29";
 const JETZT = new Date("2026-12-29T09:00:00Z");
@@ -74,6 +74,88 @@ describe("Einsatzbereitschaft", () => {
     expect(ladeAkte(db, f.id)!.fahrzeug).toMatchObject({ aktiv: false, einsatz: { status: "nicht_einsatzbereit" } });
     loescheFahrzeug(db, f.id);
     expect(() => setzeEinsatz(db, f.id, { status: "einsatzbereit", text: "", name: "Fuhrpark", bestaetigt: true }, JETZT)).toThrow(NichtGefunden);
+  });
+});
+
+describe("nach dem letzten Mangel (IDA-495)", () => {
+  const FERTIG = { status: "erledigt" as const, zustaendig: "", notizen: "", massnahme: "Lampe getauscht", erledigtAm: HEUTE };
+  const erledige = (db: TestDb, id: string) => bearbeiteMeldung(db, id, FERTIG, "Kim Muster", HEUTE, JETZT);
+
+  it("geht ein ungeklärt aus einer Meldung erst mit dem letzten Mangel von selbst zurück", () => {
+    const db = testDb();
+    const f = fahrzeug(db);
+    const [a, b] = speichereMeldungen(db, sendung(f.id, { meldungen: [mangel({ einschaetzung: "unklar" }), mangel({ position: 1 })] }), JETZT).ids;
+    erledige(db, a);
+    expect(einsatz(db, f.id).status).toBe("ungeklaert");
+    erledige(db, b);
+    expect(einsatz(db, f.id)).toMatchObject({ status: "einsatzbereit", text: null });
+    expect(wechsel(db).at(-1)).toEqual({ von: "ungeklaert", nach: "einsatzbereit", text: null, name: "Kim Muster", mitMeldung: 1, bestaetigt: 0 });
+    expect(ladeMeldung(db, b)).toMatchObject({ freigabe: null, einsatz: { status: "einsatzbereit" } });
+    expect(ladeMeldung(db, b)!.verlauf.at(-1)!.was).toBe("Einsatzbereitschaft: einsatzbereit");
+  });
+
+  it("bleibt eine Sperre stehen und schlägt den Stand vor den Meldungen vor, mit seinem Text", () => {
+    const db = testDb();
+    const f = fahrzeug(db);
+    setzeEinsatz(db, f.id, { status: "eingeschraenkt", text: "nur Stadtgebiet", name: "Fuhrpark", bestaetigt: false }, JETZT);
+    const [a, b] = speichereMeldungen(db, sendung(f.id, { meldungen: [mangel({ einschaetzung: "nicht_einsatzbereit" }), mangel({ position: 1 })] }), JETZT).ids;
+    erledige(db, a);
+    expect(ladeMeldung(db, a)!.freigabe).toBeNull();
+    erledige(db, b);
+    expect(einsatz(db, f.id).status).toBe("nicht_einsatzbereit");
+    expect(ladeMeldung(db, b)!.freigabe).toEqual({ status: "eingeschraenkt", text: "nur Stadtgebiet" });
+  });
+
+  it("zählt über zwei Meldungen hinweg der Stand vor der ersten", () => {
+    const db = testDb();
+    const f = fahrzeug(db);
+    const ids = speichereMeldungen(db, sendung(f.id, { meldungen: [mangel({ einschaetzung: "unklar" }), mangel({ position: 1, einschaetzung: "nicht_einsatzbereit" })] }), JETZT).ids;
+    ids.forEach((id) => erledige(db, id));
+    expect(einsatz(db, f.id).status).toBe("nicht_einsatzbereit");
+    expect(ladeMeldung(db, ids[1])!.freigabe).toEqual({ status: "einsatzbereit", text: null });
+  });
+
+  it("bleibt ein von Hand gesetztes ungeklärt oder eingeschränkt stehen", () => {
+    const db = testDb();
+    const [a, b] = [fahrzeug(db, "11-83-1"), fahrzeug(db, "11-83-2")];
+    setzeEinsatz(db, a.id, { status: "ungeklaert", text: "TÜV?", name: "Fuhrpark", bestaetigt: false }, JETZT);
+    setzeEinsatz(db, b.id, { status: "eingeschraenkt", text: "nur Tag", name: "Fuhrpark", bestaetigt: false }, JETZT);
+    const [ma] = speichereMeldungen(db, sendung(a.id, { meldungen: [mangel({ einschaetzung: "unklar" })] }), JETZT).ids;
+    const [mb] = speichereMeldungen(db, sendung(b.id, { vorgangId: "v2", meldungen: [mangel({ einschaetzung: "unklar" })] }), JETZT).ids;
+    erledige(db, ma);
+    erledige(db, mb);
+    expect(einsatz(db, a.id)).toMatchObject({ status: "ungeklaert", text: "TÜV?" });
+    expect(ladeMeldung(db, ma)!.freigabe).toEqual({ status: "einsatzbereit", text: null });
+    expect(einsatz(db, b.id)).toMatchObject({ status: "eingeschraenkt", text: "nur Tag" });
+    expect(ladeMeldung(db, mb)!.freigabe).toBeNull();
+  });
+
+  it("wirkt eine wieder geöffnete Meldung wie eine neue; am gelöschten Fahrzeug ändert sich nichts", () => {
+    const db = testDb();
+    const f = fahrzeug(db);
+    const [id] = speichereMeldungen(db, sendung(f.id, { meldungen: [mangel({ einschaetzung: "unklar" })] }), JETZT).ids;
+    erledige(db, id);
+    bearbeiteMeldung(db, id, { ...FERTIG, status: "offen", erledigtAm: null }, "Kim Muster", HEUTE, JETZT);
+    expect(einsatz(db, f.id)).toMatchObject({ status: "ungeklaert", text: "Bremslicht links defekt" });
+    setzeAktiv(db, f.id, false);
+    loescheFahrzeug(db, f.id);
+    expect(erledige(db, id)).toBe(true);
+    expect(ladeMeldung(db, id)).toMatchObject({ einsatz: null, freigabe: null, fahrzeugDa: false });
+  });
+
+  it("verdeckt die Werkstatt den Status nur und gibt ihn danach wieder her", () => {
+    const db = testDb();
+    const f = fahrzeug(db);
+    setzeEinsatz(db, f.id, { status: "eingeschraenkt", text: "nur Tag", name: "Fuhrpark", bestaetigt: false }, JETZT);
+    expect(setzeWerkstatt(db, f.id, true, JETZT)).toBe(true);
+    expect(setzeWerkstatt(db, f.id, true, new Date("2026-12-30T09:00:00Z"))).toBe(false);
+    expect(einsatz(db, f.id)).toMatchObject({ status: "eingeschraenkt", werkstattSeit: JETZT.toISOString() });
+    expect(einsatzAnzeige(einsatz(db, f.id))).toBe("werkstatt");
+    setzeWerkstatt(db, f.id, false);
+    expect(einsatz(db, f.id).werkstattSeit).toBeUndefined();
+    expect(einsatzAnzeige(einsatz(db, f.id))).toBe("eingeschraenkt");
+    expect(audit(db, "stammfahrzeug").filter((a) => a === "update")).toHaveLength(3);
+    expect(() => setzeWerkstatt(db, "gibtsnicht", true)).toThrow(NichtGefunden);
   });
 });
 

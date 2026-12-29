@@ -5,7 +5,7 @@ import { getDb } from "../../../_db/client";
 import { heute } from "../../../_lib/akte/heute";
 import { requireFahrzeugeHost } from "../../../_lib/host";
 import { ladeMeldung } from "../../../_lib/technik/daten";
-import { requireFahrzeugeZugang } from "../../../_lib/zugang";
+import { anzeigeName, requireFahrzeugeZugang } from "../../../_lib/zugang";
 import { MeldungDetail } from "../../../_ui/technik/MeldungDetail";
 
 export const dynamic = "force-dynamic";
@@ -17,13 +17,13 @@ export const dynamic = "force-dynamic";
  */
 export default async function MeldungSeite({ params }: { params: Promise<{ id: string }> }) {
   requireFahrzeugeHost(await headers());
-  await requireFahrzeugeZugang();
+  const viewer = await requireFahrzeugeZugang();
   const { id } = await params;
   const meldung = ladeMeldung(getDb(), id);
   if (!meldung) notFound();
   return (
     <Seite typ="uebersicht">
-      <MeldungDetail key={`${meldung.id}-${meldung.verlauf.length}`} meldung={meldung} heute={heute()} />
+      <MeldungDetail key={`${meldung.id}-${meldung.verlauf.length}`} meldung={meldung} heute={heute()} name={anzeigeName(viewer)} />
     </Seite>
   );
 }

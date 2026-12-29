@@ -2,6 +2,7 @@ import Link from "next/link";
 import { fahrzeugTitel, fahrzeugUnterzeile, pruefungenDerArt, reifenTeil, schlimmstePruefung, schlimmsteZuerst } from "../../_lib/akte/anzeige";
 import { datum } from "../../_lib/akte/regeln";
 import type { AkteMitStand, PruefArt } from "../../_lib/akte/typen";
+import { einsatzAnzeige } from "../../_lib/technik/typen";
 import { EinsatzChip, MeldungsPunkte } from "../technik/teile";
 import { HallenAnsichten, type HallenAnsicht } from "../halle/HallenAnsichten";
 import { HallenSeiten } from "./HallenSeiten";
@@ -44,7 +45,7 @@ export function Hallentafel({ liste, zurueck = false, ansichten = [] }: { liste:
                 const r = x.stand.reifen;
                 const n = x.stand.naechster;
                 return (
-                  <tr key={f.id} className={`${STUFE_KLASSE[x.stand.stufe]}${f.aktiv ? "" : ` ${s.halleAus}`}`} data-stufe={x.stand.stufe} data-dienst={f.aktiv ? "im" : "aus"} data-einsatz={f.einsatz.status}>
+                  <tr key={f.id} className={`${STUFE_KLASSE[x.stand.stufe]}${f.aktiv ? "" : ` ${s.halleAus}`}`} data-stufe={x.stand.stufe} data-dienst={f.aktiv ? "im" : "aus"} data-einsatz={einsatzAnzeige(f.einsatz)}>
                     <td>
                       <div className={s.halleFahrzeug}>{fahrzeugTitel(f)}{f.aktiv ? null : <span className={s.halleAusMarke}>außer Dienst</span>}</div>
                       <div className={s.halleUnter}>{fahrzeugUnterzeile(f)}</div>

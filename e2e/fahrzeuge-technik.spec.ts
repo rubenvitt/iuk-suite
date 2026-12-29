@@ -262,3 +262,44 @@ test("Hallenplan: Stellplatz anlegen, ziehen, zu großes Fahrzeug gewarnt, Halle
   expect((await halle.goto(`${FAHRZEUGE}/hallentafel?${HALLE}`))?.status()).toBe(404);
   await bildschirm.close();
 });
+
+test("Letzter Mangel erledigt: Freigabe an der Meldung; Werkstatt steht auf den Tafeln und geht wieder (IDA-495)", async ({ page }) => {
+  await devLogin(page, { host: "fahrzeuge.localtest.me", groups: "fahrzeuge-admin" });
+  const akte = async () => {
+    await page.goto(`${FAHRZEUGE}/fahrzeug/${E2E_TECHNIK_FAHRZEUG_ID}`);
+    await warteAufGestreamteInhalte(page);
+  };
+  const karte = page.locator("[data-karte='einsatz']");
+  await akte();
+  const offen = await karte.locator("[data-rolle='meldungen'] a").evaluateAll((l) => l.map((a) => a.getAttribute("href")!));
+  expect(offen.length).toBeGreaterThan(0);
+  for (const [i, href] of offen.entries()) {
+    await page.goto(`${FAHRZEUGE}${href}`);
+    await warteAufGestreamteInhalte(page);
+    await expect(page.locator("[data-karte='freigabe']")).toHaveCount(0);
+    await page.getByRole("radio", { name: "Erledigt", exact: true }).click();
+    await page.getByLabel("Maßnahme").fill("Instand gesetzt");
+    await klickeWennRuhig(page.locator("[data-karte='bearbeitung']").getByRole("button", { name: "Speichern" }));
+    await expect(page.locator("[data-karte='verlauf']")).toContainText("Status: Erledigt");
+    if (i < offen.length - 1) await expect(page.locator("[data-karte='freigabe']")).toHaveCount(0);
+  }
+  await klickeWennRuhig(page.getByRole("button", { name: "Fahrzeug freigeben" }));
+  await page.getByLabel("Ich gebe das Fahrzeug frei.").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Speichern" }).click();
+  await expect(page.locator("[data-rolle='einsatz']")).toHaveText("einsatzbereit");
+  await expect(page.locator("[data-karte='freigabe']")).toHaveCount(0);
+
+  await akte();
+  await klickeWennRuhig(page.getByRole("button", { name: "In die Werkstatt" }));
+  await expect(karte).toContainText("In der Werkstatt seit");
+  await page.goto(`${FAHRZEUGE}/tafel`);
+  await warteAufGestreamteInhalte(page);
+  await expect(page.locator("[data-rolle='einsatz']:visible").filter({ hasText: "Werkstatt" })).toHaveCount(1);
+  await page.goto(`${FAHRZEUGE}/halle?standort=Bad+Bevensen`);
+  await expect(page.locator("[data-teil='platz'][data-einsatz='werkstatt']").first()).toContainText("99-65-1");
+
+  await akte();
+  await klickeWennRuhig(page.getByRole("button", { name: "Zurück aus der Werkstatt" }));
+  await expect(page.getByRole("button", { name: "In die Werkstatt" })).toBeVisible();
+  await expect(karte).not.toContainText("Werkstatt");
+});

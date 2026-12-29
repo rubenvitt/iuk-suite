@@ -54,6 +54,8 @@ export const stammfahrzeug = sqliteTable("stammfahrzeug", {
   einsatzText: text("einsatz_text"),
   /** Seit wann der Status gilt; `null`, solange er nie gewechselt hat. */
   einsatzSeit: integer("einsatz_seit", { mode: "timestamp" }),
+  /** In der Werkstatt seit (IDA-495); `null` = nicht. Eigene Markierung: `einsatz_status` bleibt darunter stehen. */
+  werkstattSeit: integer("werkstatt_seit", { mode: "timestamp" }),
 }, (t) => [
   uniqueIndex("stammfahrzeug_funkkenner_idx").on(t.funkkenner).where(sql`geloescht_am IS NULL`),
   uniqueIndex("stammfahrzeug_kennzeichen_idx").on(t.kennzeichen).where(sql`geloescht_am IS NULL`),

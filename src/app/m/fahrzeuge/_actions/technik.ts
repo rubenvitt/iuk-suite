@@ -15,7 +15,7 @@ import { heute } from "../_lib/akte/heute";
 import { NichtGefunden } from "../_lib/daten";
 import { speicherePlan } from "../_lib/halle/daten";
 import { planEingabe } from "../_lib/halle/regeln";
-import { bearbeiteMeldung, setzeEinsatz, TechnikFehler } from "../_lib/technik/daten";
+import { bearbeiteMeldung, setzeEinsatz, setzeWerkstatt, TechnikFehler } from "../_lib/technik/daten";
 import { einsatzEingabe, meldungEingabe } from "../_lib/technik/eingabe";
 import { setzeTermin, speichereZusatz } from "../_lib/technik/fuhrpark";
 import { terminEingabe, zusatzEingabe } from "../_lib/technik/fuhrparkRegeln";
@@ -47,6 +47,11 @@ async function ausfuehren<E>(
 /** Einsatzbereitschaft setzen; `name` steht im Wechsel, vorbelegt mit dem Namen aus der Anmeldung. */
 export async function einsatzSetzenAction(fahrzeugId: unknown, eingabe: unknown): Promise<ActionErgebnis> {
   return ausfuehren(fahrzeugId, einsatzEingabe, eingabe, (id, e) => { setzeEinsatz(getDb(), id, e); });
+}
+
+/** In die Werkstatt (`true`) oder zurück (`false`); der Status darunter bleibt. */
+export async function werkstattSetzenAction(fahrzeugId: unknown, drin: unknown): Promise<ActionErgebnis> {
+  return ausfuehren(fahrzeugId, z.boolean(), drin, (id, d) => { setzeWerkstatt(getDb(), id, d); });
 }
 
 /** Meldung bearbeiten: Status, Zuständig, Notizen, Maßnahme. Der Verlauf trägt den Namen aus der Anmeldung. */

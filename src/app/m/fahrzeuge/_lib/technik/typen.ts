@@ -32,7 +32,14 @@ export interface EinsatzStand {
   status: EinsatzStatus;
   text: string | null;
   seit: string | null;
+  /** ISO-Zeitpunkt, seit dem es in der Werkstatt steht; fehlt sonst. Verdeckt den Status in der Anzeige, ändert ihn nicht. */
+  werkstattSeit?: string;
 }
+
+/** Was Tafeln und Ansagen zeigen: die Werkstatt geht vor dem Status darunter. */
+export type EinsatzAnzeige = EinsatzStatus | "werkstatt";
+export const einsatzAnzeige = (e: EinsatzStand): EinsatzAnzeige => (e.werkstattSeit ? "werkstatt" : e.status);
+export const ANZEIGE_WORT: Record<EinsatzAnzeige, string> = { ...EINSATZ_WORT, werkstatt: "Werkstatt" };
 
 export const EINSATZBEREIT: EinsatzStand = { status: "einsatzbereit", text: null, seit: null };
 
@@ -126,6 +133,10 @@ export interface MeldungDetail extends MeldungZeile {
   fotos: number;
   /** Ob das Fahrzeug noch in der Verwaltung steht (nicht gelöscht). */
   fahrzeugDa: boolean;
+  /** Einsatzbereitschaft des Fahrzeugs jetzt; `null`, wenn es gelöscht ist. */
+  einsatz: EinsatzStand | null;
+  /** Vorschlag für die Freigabe, wenn kein Mangel mehr offen ist und der Status noch steht; sonst `null`. */
+  freigabe: { status: EinsatzStatus; text: string | null } | null;
   ergaenzungen: Ergaenzung[];
   verknuepfungen: Verknuepfung[];
   verlauf: Verlaufseintrag[];
