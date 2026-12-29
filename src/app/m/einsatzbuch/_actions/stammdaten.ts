@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auditActor, withAuditContext } from "@/core/audit/server";
+import { pruefeUpload } from "@/core/av/upload";
 import { getDb } from "../_db/client";
 import { requireEinsatzbuchAktion } from "../_lib/zugang";
 import { type ActionAusgang, type ActionErgebnis, zodFehler } from "../_lib/actionErgebnis";
@@ -90,6 +91,8 @@ export async function aktivSetzenAction(art: Stammdatenart, id: string, aktiv: b
 export async function csvVorschauAction(art: Stammdatenart, text: string): Promise<ActionErgebnis<Vorschauzeile[]>> {
   await requireEinsatzbuchAktion();
   if (!STAMMDATENARTEN.includes(art) || typeof text !== "string") return { ok: false, fehler: "Unbekannte Art" };
+  const ablehnung = await pruefeUpload(Buffer.from(text, "utf8"), "einsatzbuch");
+  if (ablehnung) return { ok: false, fehler: ablehnung.fehler };
   const plan = planeImport(art, text, bestandFuerImport(getDb()));
   return plan.ok ? { ok: true, wert: plan.zeilen } : { ok: false, fehler: plan.fehler };
 }
@@ -97,6 +100,8 @@ export async function csvVorschauAction(art: Stammdatenart, text: string): Promi
 export async function csvUebernehmenAction(art: Stammdatenart, text: string): Promise<ActionErgebnis<{ neu: number; geaendert: number; unveraendert: number; fehler: number }>> {
   const viewer = await requireEinsatzbuchAktion();
   if (!STAMMDATENARTEN.includes(art) || typeof text !== "string") return { ok: false, fehler: "Unbekannte Art" };
+  const ablehnung = await pruefeUpload(Buffer.from(text, "utf8"), "einsatzbuch");
+  if (ablehnung) return { ok: false, fehler: ablehnung.fehler };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const db = getDb();
     const plan = planeImport(art, text, bestandFuerImport(db));

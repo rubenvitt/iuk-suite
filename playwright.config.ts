@@ -294,6 +294,10 @@ export default cloudTauglich(defineConfig({
         GEMEINSCHAFT_AV_HOST: "127.0.0.1",
         GEMEINSCHAFT_AV_PORT: String(E2E_PORTS.clamd),
         GEMEINSCHAFT_AV_TIMEOUT_MS: "2000",
+        // Alle übrigen Uploads (IDA-494, `core/av/upload.ts`): Wiki, Gerätewartung, Fahrzeuge, Lagerbuch, Importe.
+        UPLOAD_AV_HOST: "127.0.0.1",
+        UPLOAD_AV_PORT: String(E2E_PORTS.clamd),
+        UPLOAD_AV_TIMEOUT_MS: "2000",
         /*
          * DIE ZWEI GRUPPENNAMEN AUS EINER QUELLE (Quellenwechsel 2026-08-15) —
          * dieselbe Bauform wie `...LAGERBUCH_ENV` weiter unten, aus demselben

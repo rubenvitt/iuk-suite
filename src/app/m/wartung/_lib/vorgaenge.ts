@@ -9,10 +9,12 @@
  *
  * Ohne `"use server"`: die Werte hier liest auch ein Route Handler (Falle 6).
  */
+import { rm } from "node:fs/promises";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { auditActor, withAuditContext } from "@/core/audit/server";
+import { pruefeUpload } from "@/core/av/upload";
 import type { DirectoryResult } from "@/core/directory";
 import { bereitgestellteFahrzeuge } from "@/app/m/fahrzeuge/_lib/bereitstellung";
 import { getDb } from "../_db/client";
@@ -243,14 +245,17 @@ export const mangelBehebenVorgang = (z: Akteur, id: unknown) => ausfuehren(z, ({
  */
 export const UNTERLAGE_ZU_GROSS = `Die Datei ist zu groß (höchstens ${UNTERLAGE_MAX_BYTES / MB} MB).`;
 const KEIN_PDF_ODER_BILD = "Bitte ein PDF oder ein Bild wählen.";
+/** So lange darf der Virenscan dauern: 200 MB brauchen, und Cloudflare wartet höchstens 100 s auf die Antwort. */
+const UNTERLAGE_SCAN_MS = 90_000;
 const UNVOLLSTAENDIG = "Die Datei kam nicht vollständig an. Bitte noch einmal senden.";
 
 /**
  * Hängt eine Unterlage an. Die Datei kommt entweder ganz (`Uint8Array`, MCP-Werkzeug) oder als fertiger Eingang
- * aus der App (`{ eingang }`, in Stücken hochgeladen, `_lib/eingang.ts`); abgelegt wird beides von der Platte.
+ * aus der App (`{ eingang }`, in Stücken hochgeladen, `_lib/eingang.ts`); auf Viren geprüft und abgelegt wird
+ * beides von der Platte.
  * Bei einem falschen Titel bleibt der Eingang liegen: die App schickt ihn mit dem korrigierten Titel noch einmal.
  */
-export const unterlageHochladenVorgang = (z: Akteur, geraetId: unknown, titel: unknown, quelle: Uint8Array | { eingang: string }) =>
+export const unterlageHochladenVorgang = (z: Akteur, geraetId: unknown, titel: unknown, quelle: Uint8Array | { eingang: string }, scanMs = UNTERLAGE_SCAN_MS) =>
   ausfuehren(z, async ({ viewer, rechte }): Promise<Ergebnis> => {
     pruefeId(geraetId);
     eigenesGeraet(rechte, geraetId);
@@ -267,6 +272,11 @@ export const unterlageHochladenVorgang = (z: Akteur, geraetId: unknown, titel: u
     } else {
       pfad = await schliesseEingang(quelle.eingang, { geraetId, sub: nutzerAus(viewer) ?? "" });
       if (!pfad) return { ok: false, fehler: UNVOLLSTAENDIG, feldFehler: { datei: UNVOLLSTAENDIG } };
+    }
+    const ablehnung = await pruefeUpload({ pfad }, "wartung", { timeoutMs: scanMs });
+    if (ablehnung) {
+      await rm(pfad, { force: true });
+      return { ok: false, fehler: ablehnung.fehler, feldFehler: { datei: ablehnung.fehler } };
     }
     const id = neueId();
     const abgelegt = await legeUnterlageAusDateiAb(id, pfad);

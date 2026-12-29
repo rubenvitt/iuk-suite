@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { auditActor, withAuditContext } from "@/core/audit/server";
+import { pruefeUpload } from "@/core/av/upload";
 import type { ActionErgebnis } from "../../_lib/actionErgebnis";
 import { DATEI_HOECHSTENS_BYTES } from "../../_lib/datei/lesen";
 import { istHelferHost } from "../../_lib/host";
@@ -39,6 +40,8 @@ export async function POST(req: Request): Promise<Response> {
       return antwort({ ok: false, fehler: "Bitte den Filter prüfen." });
     }
     const bytes = new Uint8Array(await datei.arrayBuffer());
+    const ablehnung = await pruefeUpload(bytes, "helfer");
+    if (ablehnung) return antwort({ ok: false, fehler: ablehnung.fehler });
     const schritt = felder?.get("schritt");
     if (schritt === "vorschau") return antwort(await planeLauf(filter, bytes));
     if (schritt === "uebernehmen") {

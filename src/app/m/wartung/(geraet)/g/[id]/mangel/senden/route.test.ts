@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /* IDA-341: Turnstile am Mangel ohne Anmeldung — nur ohne Modulzugang, vor der Notbremse, nicht bei Wiederholung. */
 
+// Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
+const av = vi.hoisted(() => ({ pruefeFoto: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
+vi.mock("@/core/av/upload", () => av);
 const h = vi.hoisted(() => ({
   viewer: null as null | { groups: string[]; name?: string },
   turnstile: vi.fn<(token: string, aktion: string) => Promise<boolean>>(async () => true),
@@ -29,12 +32,13 @@ import { POST } from "./route";
 const GERAET = "5d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d";
 const SENDUNG = "0b6f7c1e-3d2a-4c55-9a8e-1f2e3d4c5b6a";
 
-function senden(token?: string): Promise<Response> {
+function senden(token?: string, foto?: Blob): Promise<Response> {
   const fd = new FormData();
   fd.set("sendung", SENDUNG);
   fd.set("text", "Kabel angescheuert");
   fd.set("einsatzbereit", "ja");
   if (token !== undefined) fd.set("cf-turnstile-response", token);
+  if (foto) fd.set("foto", foto, "bild.jpg");
   return POST(new Request(`https://wartung.example.org/g/${GERAET}/mangel/senden`, { method: "POST", body: fd }), { params: Promise.resolve({ id: GERAET }) });
 }
 
@@ -78,5 +82,17 @@ describe("Mangel melden mit Turnstile (IDA-341)", () => {
     h.viewer = { groups: ["andere"] };
     h.turnstile.mockResolvedValue(false);
     expect((await senden()).status).toBe(400);
+  });
+});
+
+describe("Virenscan des Fotos (IDA-494)", () => {
+  it("ein Fund oder ein fehlender Scanner lehnt ab, bevor etwas geschrieben ist", async () => {
+    for (const [grund, status] of [["fund", 422], ["scanner", 503]] as const) {
+      av.pruefeFoto.mockResolvedValueOnce({ grund, status, fehler: "Satz" });
+      const r = await senden("tok", new Blob(["egal"]));
+      expect(r.status).toBe(status);
+      expect(await r.json()).toEqual({ ok: false, fehler: "Satz", feld: "foto" });
+    }
+    expect(h.melden).not.toHaveBeenCalled();
   });
 });

@@ -8,6 +8,9 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 const t = vi.hoisted(() => ({ db: null as unknown as import("../_lib/testDb").TestDb, abgelehnt: [] as unknown[] }));
+// Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
+const av = vi.hoisted(() => ({ pruefeUpload: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
+vi.mock("@/core/av/upload", () => av);
 vi.mock("../_db/client", () => ({ getDb: () => t.db }));
 vi.mock("@/core/audit/server", async (original) => ({
   ...(await original<typeof import("@/core/audit/server")>()),

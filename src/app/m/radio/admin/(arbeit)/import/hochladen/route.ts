@@ -1,3 +1,4 @@
+import { pruefeUpload } from "@/core/av/upload";
 import { auditDenied, auditActor } from "@/core/audit/server";
 // src/app/m/radio/admin/(arbeit)/import/hochladen/route.ts
 import { radioHostOderNull } from "../../../../_lib/host";
@@ -112,7 +113,12 @@ export async function POST(request: Request) {
     return antwort({ ok: false, fehler: LESE_FEHLER });
   }
 
-  const gelesen = lesEinDatei(new Uint8Array(await datei.arrayBuffer()));
+  // Erst der Virenscan, dann der Leser: auch eine Datei, die nirgends abgelegt wird, geht durch ClamAV (IDA-494).
+  const bytes = new Uint8Array(await datei.arrayBuffer());
+  const ablehnung = await pruefeUpload(bytes, "radio");
+  if (ablehnung) return antwort({ ok: false, fehler: ablehnung.fehler });
+
+  const gelesen = lesEinDatei(bytes);
   if (!gelesen.ok) {
     return antwort({ ok: false, fehler: gelesen.fehler });
   }

@@ -6,6 +6,9 @@ import { schreibeEinstellung } from "../../_lib/einstellungen";
 import { STANDARD_FILTER } from "../../_lib/filter";
 import { testDb as neueDb, type TestDb } from "../../_lib/testDb";
 
+// Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
+const av = vi.hoisted(() => ({ pruefeUpload: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
+vi.mock("@/core/av/upload", () => av);
 let sitzung: unknown = null;
 vi.mock("@/core/auth", () => ({ auth: async () => sitzung }));
 let db: TestDb;
@@ -48,6 +51,12 @@ describe("POST datei/abgleich", () => {
     expect((await POST(anfrage("vorschau", await xlsx(LISTE)))).status).toBe(404);
     sitzung = VERWALTUNG;
     expect((await POST(anfrage("vorschau", await xlsx(LISTE), "radio.localtest.me"))).status).toBe(404);
+  });
+
+  it("IDA-494 — ein Fund: die Datei wird nicht gelesen", async () => {
+    av.pruefeUpload.mockResolvedValueOnce({ grund: "fund", status: 422, fehler: "Schadsoftware" });
+    expect(await (await POST(anfrage("uebernehmen", await xlsx(LISTE)))).json()).toEqual({ ok: false, fehler: "Schadsoftware" });
+    expect(db.select().from(helfer).all()).toHaveLength(0);
   });
 
   it("Vorschau schreibt nichts und nennt Ausgefilterte nur als Zahl", async () => {

@@ -1,4 +1,5 @@
 "use server";
+import { pruefeUpload } from "@/core/av/upload";
 import { withAuditContext, auditActor } from "@/core/audit/server";
 
 import { getDb, type DB } from "../_db/client";
@@ -20,6 +21,8 @@ export async function importArtikelCsv(
   db: DB = getDb(),
 ): Promise<ActionErgebnis<{ angelegt: number; fehler: string[] }>> {
   const viewer = await requireLagerbuchAdmin();
+  const ablehnung = await pruefeUpload(Buffer.from(text, "utf8"), "lagerbuch");
+  if (ablehnung) return { ok: false, fehler: ablehnung.fehler };
   return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis<{ angelegt: number; fehler: string[] }>> => {
     const { rows, errors } = parseArtikelCsv(text, { mitMetadaten: true });
     const fehler = [...errors];

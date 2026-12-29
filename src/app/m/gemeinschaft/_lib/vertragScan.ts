@@ -4,8 +4,8 @@ import { join, resolve } from "node:path";
 import { scanne, type AvErgebnis, type AvKonfig } from "@/core/av/scanner";
 
 /**
- * VIRENSCAN DER VERTRAGSDATEIEN (IDA-343): Vorlage der Leitung, von der Leitung abgelegte Verträge und Dateien von
- * der Statusseite. Muster `kommplan/_lib/logoScan.ts`: clamd liest eine Wegwerfdatei per `zSCAN`, synchron im
+ * VIRENSCAN DER VERTRAGSDATEIEN (IDA-343): Vorlage der Leitung, von der Leitung abgelegte Verträge, Dateien von
+ * der Statusseite und gezeichnete Unterschriften (IDA-494). Muster `kommplan/_lib/logoScan.ts`: clamd liest eine Wegwerfdatei per `zSCAN`, synchron im
  * Upload, gelöscht im `finally`; erst danach landen die Bytes in `gemeinschaft.db`. Fail-closed: nur `clean` gibt frei.
  *
  * Die Wegwerfdatei liegt in einem Unterordner `gemeinschaft` des Scan-Volumes `kommplan_scan` (`compose.yaml`,

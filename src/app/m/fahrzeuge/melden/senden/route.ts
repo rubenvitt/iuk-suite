@@ -69,7 +69,7 @@ export async function POST(req: Request): Promise<Response> {
     const ziele = new Map<string, FotoZiel>();
     for (const m of alle) if (m.fotos > 0) ziele.set(m.schluessel, { ...vorab.get(m.schluessel)!, anzahl: m.fotos });
     const fotos = await nimmFotos(formular, ziele);
-    if (!fotos.ok) return antwort(400, { ok: false, fehler: "Ein Foto ließ sich nicht lesen. Bitte ein anderes wählen.", feld: `mangel.${fotos.schluessel}` });
+    if (!fotos.ok) return antwort(fotos.status, { ok: false, fehler: fotos.fehler, feld: `mangel.${fotos.schluessel}` });
     const anzahl = gezaehlt(fotos.abgelegt);
     for (const m of alle) m.fotos = anzahl.get(vorab.get(m.schluessel)!.id) ?? 0;
 

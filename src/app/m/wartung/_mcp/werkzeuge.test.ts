@@ -8,6 +8,9 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DirectoryResult } from "@/core/directory";
 
 const t = vi.hoisted(() => ({ db: null as unknown as import("../_lib/testDb").TestDb, verweigert: 0 }));
+// Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
+const av = vi.hoisted(() => ({ pruefeUpload: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
+vi.mock("@/core/av/upload", () => av);
 vi.mock("../_db/client", () => ({ getDb: () => t.db }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/core/auth", () => ({ auth: vi.fn() }));
@@ -328,6 +331,15 @@ describe("Unterlagen über den MCP-Server", () => {
     const zeilen = t.db.select().from(unterlage).all();
     expect(zeilen.map((u) => [u.geraetId, u.titel, u.typ, u.angelegtVon])).toEqual([[stromerzeuger, "Bedienungsanleitung", "pdf", "Verwalter Technik"]]);
     expect((await readdir(join(dir, "wartung", "unterlagen"), { withFileTypes: true })).filter((e) => e.isFile()).length).toBe(1);
+  });
+
+  it("IDA-494 — ein Fund: keine Zeile, keine Datei, auch kein Rest im Eingang", async () => {
+    const { rufe } = await verbinde(VERWALTER);
+    av.pruefeUpload.mockResolvedValueOnce({ grund: "fund", status: 422, fehler: "Schadsoftware" });
+    expect(text(await rufe("wartung_unterlage_hochladen", { geraet_id: stromerzeuger, titel: "x", inhalt_base64: PDF }))).toContain("Schadsoftware");
+    expect(av.pruefeUpload).toHaveBeenLastCalledWith({ pfad: expect.stringContaining(join("unterlagen", "eingang")) }, "wartung", { timeoutMs: expect.any(Number) });
+    expect(t.db.select().from(unterlage).all()).toEqual([]);
+    expect((await readdir(join(dir, "wartung", "unterlagen"), { withFileTypes: true, recursive: true })).filter((e) => e.isFile())).toEqual([]);
   });
 
   it("nur für die eigene Gruppe, nur PDF oder Bild, genau eine Quelle, keine Adresse im eigenen Netz", async () => {

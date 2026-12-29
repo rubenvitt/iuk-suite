@@ -13,6 +13,7 @@ import {
 import { begruendungSchema, idSchema, pruefeSperrzeit, vertragSchema, type Ergebnis } from "../_lib/vermietungEingabe";
 import { istDokumentart, type Dokumentart } from "../_lib/vermietungTypen";
 import { pruefeFelder, pruefeWerte } from "../_lib/vertragFeld";
+import { scanneVertrag, scanSatz } from "../_lib/vertragScan";
 import { unterschriftAusDataUrl } from "../_lib/vertragUnterschrift";
 import { requireLeitungAktion, type Viewer } from "../_lib/zugang";
 
@@ -172,6 +173,8 @@ export async function dokumentLeitungUnterschriftAction(id: unknown, art: unknow
     if (e instanceof NichtGefunden || e instanceof Abgelehnt) return { ok: false, fehler: e.message };
     throw e;
   }
+  const scan = scanSatz(await scanneVertrag(bild));
+  if (scan) return { ok: false, fehler: scan };
   const am = Date.now();
   let inhalt: Buffer;
   try {
@@ -218,6 +221,8 @@ export async function dokumentVorOrtAction(id: unknown, art: unknown, version: u
     if (e instanceof NichtGefunden || e instanceof Abgelehnt) return { ok: false, fehler: e.message };
     throw e;
   }
+  const scan = scanSatz(await scanneVertrag(bild));
+  if (scan) return { ok: false, fehler: scan };
   const am = Date.now();
   let fassung: Awaited<ReturnType<typeof fassungMitMieter>>;
   try {

@@ -4,8 +4,8 @@
  *
  * Angenommen werden Bilder (PNG, JPEG, WebP, GIF) und PDF, erkannt an den ersten Bytes. Ein Bild schreibt `sharp`
  * neu (Metadaten weg, längste Kante begrenzt, GIF wird PNG); gespeichert wird nur dieses Ergebnis. Ein PDF geht
- * unverändert in die Ablage und wird als Anhang ausgeliefert (`Content-Disposition: attachment`). Einen
- * Virenscan gibt es wie bei den Unterlagen der Gerätewartung nicht.
+ * unverändert in die Ablage und wird als Anhang ausgeliefert (`Content-Disposition: attachment`). Vorher
+ * geht jede Datei durch ClamAV (`dateiSpeichern` in `vorgaenge.ts`).
  *
  * `DATA_DIR` wird bei jedem Aufruf gelesen, nicht beim Import (Tests setzen es um). Nur serverseitig.
  */

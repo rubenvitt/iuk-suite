@@ -5,6 +5,9 @@ import { migrateAllModules } from "@/core/bootstrap";
 const DIR = "./.data/einsatzbuch-actions-stammdaten-test";
 let gruppen: string[] | null = null;
 let host = "einsatzbuch.localtest.me";
+// Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
+const av = vi.hoisted(() => ({ pruefeUpload: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
+vi.mock("@/core/av/upload", () => av);
 vi.mock("@/core/auth", () => ({ auth: async () => (gruppen ? { user: { sub: "s1", name: "Jana", groups: gruppen } } : null) }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -70,6 +73,13 @@ describe("Stammdaten-Actions", () => {
     expect(listeStichworte(getDb())).toEqual([]);
     expect(await csvUebernehmenAction("stichworte", text)).toEqual({ ok: true, wert: { neu: 2, geaendert: 0, unveraendert: 0, fehler: 0 } });
     expect(await csvVorschauAction("stichworte", "falsch")).toEqual({ ok: false, fehler: "Die Kopfzeile muss genau „gruppe;name;reihenfolge“ lauten." });
+  });
+  it("IDA-494 — CSV mit Fund: weder Vorschau noch Übernehmen", async () => {
+    gruppen = ["einsatzbuch-nutzer"];
+    const { csvVorschauAction, csvUebernehmenAction } = await import("./stammdaten");
+    av.pruefeUpload.mockResolvedValueOnce({ grund: "fund", status: 422, fehler: "Schadsoftware" }).mockResolvedValueOnce({ grund: "fund", status: 422, fehler: "Schadsoftware" });
+    expect(await csvVorschauAction("stichworte", "x")).toEqual({ ok: false, fehler: "Schadsoftware" });
+    expect(await csvUebernehmenAction("stichworte", "x")).toEqual({ ok: false, fehler: "Schadsoftware" });
   });
   it("aktivSetzenAction mit unbekannter Art oder ID", async () => {
     gruppen = ["einsatzbuch-nutzer"];

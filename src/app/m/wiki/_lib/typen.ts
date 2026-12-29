@@ -23,7 +23,7 @@ export type Akteur =
   | { art: "schluessel"; id: string; name: string; recht: Recht; bereichIds: readonly string[] }
   | { art: "freigabe"; bereichId: string };
 
-export type FehlerCode = "nicht_gefunden" | "verboten" | "konflikt" | "ungueltig" | "zu_gross" | "dateityp";
+export type FehlerCode = "nicht_gefunden" | "verboten" | "konflikt" | "ungueltig" | "zu_gross" | "dateityp" | "schadsoftware" | "pruefung_nicht_moeglich";
 
 /**
  * Eine erwartbare Ablehnung. Jeder Eingang macht daraus seine Antwort: die App einen Satz am Bildschirm, die
@@ -54,7 +54,9 @@ export function httpStatus(code: FehlerCode): number {
     case "konflikt": return 409;
     case "zu_gross": return 413;
     case "dateityp": return 415;
-    case "ungueltig": return 422;
+    case "ungueltig":
+    case "schadsoftware": return 422;
+    case "pruefung_nicht_moeglich": return 503;
   }
 }
 

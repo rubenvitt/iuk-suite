@@ -407,10 +407,11 @@ export const wartungMcp: McpModul = {
       const gruppe = ladeGeraet(getDb(), geraet_id, heute())?.gruppeId;
       if (!gruppe) return antwortFehler("Dieses Gerät gibt es nicht mehr.");
       if (!verwaltetGruppe(z.rechte, gruppe)) return antwortFehler("Dieses Gerät gehört zu einer Gruppe, die du nicht verwaltest.");
+      // Laden und Virenscan zusammen höchstens 90 s: Cloudflare wartet höchstens 100 s auf die Antwort an den Assistenten.
+      const beginn = Date.now();
       let bytes: Uint8Array;
       if (adresse !== undefined) {
-        // 90 s: Cloudflare wartet höchstens 100 s auf die Antwort an den Assistenten.
-        const r = await ladeVonAdresse(adresse, { maxBytes: UNTERLAGE_MAX_BYTES, zeitMs: 90_000 });
+        const r = await ladeVonAdresse(adresse, { maxBytes: UNTERLAGE_MAX_BYTES, zeitMs: 60_000 });
         if (!r.ok) return antwortFehler(r.fehler);
         bytes = r.bytes;
       } else {
@@ -418,7 +419,7 @@ export const wartungMcp: McpModul = {
         if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(text)) return antwortFehler("inhalt_base64 ist kein gültiges Base64.");
         bytes = new Uint8Array(Buffer.from(text, "base64"));
       }
-      return ergebnis(await unterlageHochladenVorgang(z, geraet_id, titel, bytes));
+      return ergebnis(await unterlageHochladenVorgang(z, geraet_id, titel, bytes, 90_000 - (Date.now() - beginn)));
     }));
 
     server.registerTool("wartung_inhalt_speichern", {
