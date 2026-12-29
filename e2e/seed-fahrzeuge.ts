@@ -121,7 +121,7 @@ function seedeFuhrpark(): void {
 function seedeHallenplan(): void {
   const teil = { hoehe: null, fahrzeugId: null };
   getDb().insert(hallenplan).values({
-    standort: "Bad Bevensen", breite: 2700, laenge: 1800, stand: 1, geaendertAm: new Date(),
+    id: "e2e-halle-1", standort: "Bad Bevensen", name: "Halle 1", breite: 2700, laenge: 1800, stand: 1, geaendertAm: new Date(),
     teile: [
       { ...teil, id: "h1", art: "halle", name: "Fahrzeughalle Katastrophenschutz", x: 100, y: 100, breite: 1800, laenge: 900 },
       { ...teil, id: "t1", art: "tor", name: "Tor 1", x: 200, y: 950, breite: 400, laenge: 50 },

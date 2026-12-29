@@ -193,13 +193,16 @@ export const meldelink = sqliteTable("meldelink", {
  * (`_lib/halle/regeln.ts`, `PlanTeil`). `stand` zählt mit jedem Speichern hoch und verhindert stilles Überschreiben.
  */
 export const hallenplan = sqliteTable("hallenplan", {
-  standort: text("standort").primaryKey(),
+  id: text("id").primaryKey(),
+  standort: text("standort").notNull(),
+  /** Name der Halle, je Standort einmal. */
+  name: text("name").notNull(),
   breite: integer("breite").notNull(),
   laenge: integer("laenge").notNull(),
   teile: text("teile", { mode: "json" }).notNull(),
   stand: integer("stand").notNull(),
   geaendertAm: integer("geaendert_am", { mode: "timestamp" }).notNull(),
-});
+}, (t) => [uniqueIndex("hallenplan_name_idx").on(t.standort, t.name)]);
 
 /* ---------- Technische Fahrzeugchecks, Fahrzeugmeldungen, Einsatzbereitschaft (IDA-490) ---------- */
 

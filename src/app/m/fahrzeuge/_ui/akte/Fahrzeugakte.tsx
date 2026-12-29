@@ -20,6 +20,8 @@ import { werkstattSetzenAction } from "../../_actions/technik";
 import { EINSATZ_WORT } from "../../_lib/technik/typen";
 import { EinsatzDialog } from "../technik/EinsatzDialog";
 import { EinsatzChip, MeldungsPunkte, zeitText } from "../technik/teile";
+import { StellplatzKarte } from "../halle/StellplatzKarte";
+import type { StellplatzWahl } from "../../_lib/halle/regeln";
 import { ErledigtDialog, KilometerDialog, PruefungDialog, ReifensatzDialog, ReifenwechselDialog } from "./Dialoge";
 import { karteAus } from "./karten";
 import { TechnikFlyin } from "./TechnikFlyin";
@@ -114,8 +116,8 @@ const NAECHSTE: Spalte = {
  * dasselbe Prädikat (`darfFahrzeugeVerwalten`) riegelt auf dem Server jede Action. Ausnahme ist
  * „Einsatzbereitschaft ändern“ (IDA-490): das darf jede Person mit Zugang; `name` belegt den Dialog vor.
  */
-export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks = [], name = "", fuhrpark }: {
-  eintrag: AkteMitStand; darfVerwalten: boolean; heute: string; verweise: AkteVerweise; checks?: CheckZeile[]; name?: string;
+export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks = [], name = "", fuhrpark, stellplaetze = [] }: {
+  eintrag: AkteMitStand; darfVerwalten: boolean; heute: string; verweise: AkteVerweise; checks?: CheckZeile[]; name?: string; stellplaetze?: StellplatzWahl[];
   fuhrpark?: { stand: FuhrparkStand; zusatz: ZusatzKategorie[] };
 }) {
   const { akte, stand } = eintrag;
@@ -310,6 +312,8 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks =
           </Card>
 
           {fuhrpark ? <FuhrparkKarte stammId={f.id} stand={fuhrpark.stand} zusatz={fuhrpark.zusatz} darfVerwalten={darfVerwalten} /> : null}
+
+          <StellplatzKarte fahrzeugId={f.id} titel={f.funkrufname} standort={f.standort} plaetze={stellplaetze} darfVerwalten={darfVerwalten} />
 
           <Card title="Technische Daten" data-karte="technik">
             {technikLeer(t) ? (

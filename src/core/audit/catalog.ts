@@ -716,7 +716,7 @@ export const AUDIT_TABLES = {
     "hallenplan": {
       "mode": "audited",
       "primaryKey": [
-        "standort"
+        "id"
       ]
     },
     "fuhrparkplan": {

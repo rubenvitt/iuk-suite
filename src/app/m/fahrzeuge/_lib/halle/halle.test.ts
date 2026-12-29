@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { hallenplan } from "../../_db/schema";
 import { speichereTechnik, ladeAkte } from "../akte/daten";
@@ -5,12 +7,11 @@ import { loescheFahrzeug, setzeAktiv, speichereFahrzeug } from "../daten";
 import { fahrzeugEingabe } from "../eingabe";
 import { setzeEinsatz } from "../technik/daten";
 import { testDb, type TestDb } from "../testDb";
-import { hallenFahrzeuge, ladePlan, speicherePlan, standorte, standorteMitPlan } from "./daten";
-import { auswahlgruppen, drehe, klemme, mindestFlaeche, neuesTeil, passt, planEingabe, stelleAb, type PlanEingabe, type PlanTeil } from "./regeln";
+import { hallenFahrzeuge, hallen, ladePlaene, setzeStellplatz, speicherePlan, standorte, stellplaetzeFuer } from "./daten";
+import { auswahlgruppen, PLAN_RAND, passt, planEingabe, schneideZu, stelleAb, type PlanEingabe, type PlanTeil } from "./regeln";
 
-const FLAECHE = { breite: 2700, laenge: 1800 };
 const platz = (teil: Partial<PlanTeil> = {}): PlanTeil => ({ id: "p1", art: "platz", name: "Platz 1", x: 100, y: 100, breite: 400, laenge: 700, hoehe: 350, fahrzeugId: null, ...teil });
-const eingabe = (teile: PlanTeil[], stand = 0): PlanEingabe => ({ stand, ...FLAECHE, teile });
+const eingabe = (teile: PlanTeil[], stand = 0, name = "Halle 1"): PlanEingabe => ({ standort: "Uelzen", name, stand, teile });
 const fahrzeug = (db: TestDb, kenner = "11-83-1", standort = "Uelzen") => speichereFahrzeug(db, null, fahrzeugEingabe.parse({
   art: "fahrzeug", typ: "RTW", funkrufname: `Rotkreuz ${kenner}`, funkkenner: kenner, kennzeichen: "", standort, bemerkung: "", aktiv: true,
 }));
@@ -41,14 +42,10 @@ describe("passt", () => {
 });
 
 describe("Teile", () => {
-  it("bleiben auf der Fläche, auch gedreht", () => {
-    expect(klemme(platz({ x: 2600, y: -50 }), FLAECHE)).toMatchObject({ x: 2300, y: 0 });
-    expect(klemme(platz({ breite: 9000, laenge: 1 }), FLAECHE)).toMatchObject({ x: 0, breite: 2700, laenge: 20 });
-    expect(drehe(platz({ x: 2300 }), FLAECHE)).toMatchObject({ x: 2000, breite: 700, laenge: 400 });
-  });
-  it("neue Namen zählen weiter und treffen keinen vergebenen", () => {
-    expect(neuesTeil("n", "platz", [platz({ name: "Platz 2" })], FLAECHE)).toMatchObject({ name: "Platz 3", x: 1150, y: 550 });
-    expect(mindestFlaeche([platz({ x: 1000 })])).toEqual({ breite: 1400, laenge: 800 });
+  it("die Fläche folgt den Teilen, auch aus dem Minus", () => {
+    expect(schneideZu([platz({ x: -300, y: 40 }), platz({ x: 500, y: 90 })])).toMatchObject({
+      breite: 1200 + 2 * PLAN_RAND, laenge: 750 + 2 * PLAN_RAND, teile: [{ x: PLAN_RAND, y: PLAN_RAND }, { x: 800 + PLAN_RAND, y: 50 + PLAN_RAND }],
+    });
   });
   it("ein Fahrzeug zieht um statt doppelt zu stehen", () => {
     const teile = [platz({ fahrzeugId: "a" }), platz({ id: "p2" })];
@@ -58,12 +55,12 @@ describe("Teile", () => {
 });
 
 describe("planEingabe", () => {
-  const gueltig = (teile: unknown[]) => planEingabe.safeParse({ stand: 0, ...FLAECHE, teile }).success;
-  it("lehnt Doppeltes und Teile außerhalb ab", () => {
+  const gueltig = (teile: unknown[]) => planEingabe.safeParse({ ...eingabe([]), teile }).success;
+  it("lehnt Doppeltes und zu weit Verstreutes ab", () => {
     expect(gueltig([platz()])).toBe(true);
     expect(gueltig([platz(), platz()])).toBe(false);
     expect(gueltig([platz({ fahrzeugId: "a" }), platz({ id: "p2", fahrzeugId: "a" })])).toBe(false);
-    expect(gueltig([platz({ x: 2500 })])).toBe(false);
+    expect(gueltig([platz(), platz({ id: "p2", x: 19900 })])).toBe(false);
     expect(gueltig([platz({ breite: 10 })])).toBe(false);
   });
   it("Höhe und Fahrzeug bleiben nur am Stellplatz", () => {
@@ -72,19 +69,49 @@ describe("planEingabe", () => {
 });
 
 describe("Speichern und Laden", () => {
-  it("je Standort ein Plan; der Stand verhindert stilles Überschreiben", () => {
+  it("mehrere Hallen je Standort; der Stand verhindert stilles Überschreiben", () => {
     const db = testDb();
     const f = fahrzeug(db);
     fahrzeug(db, "21-83-1", "Bad Bevensen");
-    expect(ladePlan(db, "Uelzen")).toMatchObject({ stand: 0, teile: [] });
-    speicherePlan(db, "Uelzen", eingabe([platz({ fahrzeugId: f.id })]));
-    expect(ladePlan(db, "Uelzen")).toMatchObject({ stand: 1, teile: [{ fahrzeugId: f.id }] });
-    expect(() => speicherePlan(db, "Uelzen", eingabe([platz()]))).toThrow("inzwischen geändert");
+    expect(ladePlaene(db, "Uelzen")).toEqual([]);
+    speicherePlan(db, "a", eingabe([platz({ fahrzeugId: f.id })]));
+    expect(ladePlaene(db, "Uelzen")).toMatchObject([{ id: "a", name: "Halle 1", stand: 1, breite: 400 + 2 * PLAN_RAND, teile: [{ fahrzeugId: f.id }] }]);
+    expect(() => speicherePlan(db, "a", eingabe([platz()]))).toThrow("inzwischen geändert");
+    expect(() => speicherePlan(db, "b", eingabe([platz()]))).toThrow("So heißt hier schon eine Halle");
+    // Dasselbe Fahrzeug in der zweiten Halle: es verlässt die erste, deren Stand zählt weiter.
+    speicherePlan(db, "b", eingabe([platz({ fahrzeugId: f.id })], 0, "Halle 10"));
+    speicherePlan(db, "c", eingabe([platz()], 0, "Halle 2"));
+    expect(ladePlaene(db, "Uelzen").map((p) => [p.name, p.stand, p.teile[0].fahrzeugId])).toEqual([["Halle 1", 2, null], ["Halle 2", 1, null], ["Halle 10", 1, f.id]]);
     expect(standorte(db)).toEqual(["Bad Bevensen", "Uelzen"]);
-    expect(standorteMitPlan(db)).toEqual(["Uelzen"]);
-    speicherePlan(db, "Uelzen", eingabe([], 1));
-    expect(standorteMitPlan(db)).toEqual([]);
-    expect(() => speicherePlan(db, "Nirgendwo", eingabe([platz()]))).toThrow("Diesen Standort gibt es nicht mehr");
+    speicherePlan(db, "a", eingabe([], 2));
+    expect(hallen(db).map((h) => h.id)).toEqual(["c", "b"]);
+    expect(() => speicherePlan(db, "d", { ...eingabe([platz()]), standort: "Nirgendwo" })).toThrow("Diesen Standort gibt es nicht mehr");
+    expect(() => speicherePlan(db, "b", { ...eingabe([platz()], 1), standort: "Bad Bevensen" })).toThrow("inzwischen geändert");
+  });
+
+  it("Stellplatz setzen: umziehen auch zwischen Hallen, verdrängen, freigeben; nie an einen fremden Standort", () => {
+    const db = testDb();
+    const f = fahrzeug(db);
+    const g = fahrzeug(db, "11-83-2");
+    const fremd = fahrzeug(db, "21-83-1", "Bad Bevensen");
+    speicherePlan(db, "a", eingabe([platz({ fahrzeugId: f.id }), platz({ id: "p2", fahrzeugId: g.id, laenge: 600 })]));
+    speicherePlan(db, "b", eingabe([platz()], 0, "Halle 2"));
+    const steht = () => ladePlaene(db, "Uelzen").map((p) => p.teile.map((t) => t.fahrzeugId));
+    expect(setzeStellplatz(db, f.id, { planId: "b", platzId: "p1" })).toBe(true);
+    expect(setzeStellplatz(db, f.id, { planId: "b", platzId: "p1" })).toBe(false);
+    expect(steht()).toEqual([[null, g.id], [f.id]]);
+    setzeStellplatz(db, f.id, { planId: "a", platzId: "p2" });
+    expect(steht()).toEqual([[null, f.id], [null]]);
+    speichereTechnik(db, g.id, { ...ladeAkte(db, g.id)!.technik, laengeCm: 695 });
+    expect(stellplaetzeFuer(db, g.id)).toEqual([
+      { planId: "a", halle: "Halle 1", platzId: "p1", name: "Platz 1", hier: false, belegt: null, zuGross: [] },
+      { planId: "a", halle: "Halle 1", platzId: "p2", name: "Platz 1", hier: false, belegt: "RTW 11-83-1", zuGross: ["1,0 m zu lang"] },
+      { planId: "b", halle: "Halle 2", platzId: "p1", name: "Platz 1", hier: false, belegt: null, zuGross: [] },
+    ]);
+    setzeStellplatz(db, f.id, null);
+    expect(steht()).toEqual([[null, null], [null]]);
+    expect(() => setzeStellplatz(db, fremd.id, { planId: "a", platzId: "p1" })).toThrow("Diesen Stellplatz gibt es nicht mehr");
+    expect(() => setzeStellplatz(db, "weg", null)).toThrow();
   });
 
   it("ein Fahrzeug eines anderen Standorts bekommt keinen Platz, ein umgezogenes oder gelöschtes verliert ihn", () => {
@@ -92,8 +119,8 @@ describe("Speichern und Laden", () => {
     const f = fahrzeug(db);
     const g = fahrzeug(db, "11-83-2");
     const fremd = fahrzeug(db, "21-83-1", "Bad Bevensen");
-    speicherePlan(db, "Uelzen", eingabe([platz({ fahrzeugId: f.id }), platz({ id: "p2", fahrzeugId: g.id }), platz({ id: "p3", fahrzeugId: fremd.id })]));
-    const belegung = () => ladePlan(db, "Uelzen").teile.map((t) => t.fahrzeugId);
+    speicherePlan(db, "a", eingabe([platz({ fahrzeugId: f.id }), platz({ id: "p2", fahrzeugId: g.id }), platz({ id: "p3", fahrzeugId: fremd.id })]));
+    const belegung = () => ladePlaene(db, "Uelzen")[0].teile.map((t) => t.fahrzeugId);
     expect(belegung()).toEqual([f.id, g.id, null]);
     speichereFahrzeug(db, f.id, fahrzeugEingabe.parse({ art: "fahrzeug", typ: "RTW", funkrufname: "Rotkreuz 11-83-1", funkkenner: "11-83-1", kennzeichen: "", standort: "Bad Bevensen", bemerkung: "", aktiv: true }));
     setzeAktiv(db, g.id, false);
@@ -114,9 +141,28 @@ describe("Speichern und Laden", () => {
   it("eine kaputte Zeile ist ein leerer Grundriss, der sich überschreiben lässt", () => {
     const db = testDb();
     fahrzeug(db);
-    db.insert(hallenplan).values({ standort: "Uelzen", ...FLAECHE, teile: "kaputt", stand: 4, geaendertAm: new Date() }).run();
-    expect(ladePlan(db, "Uelzen")).toMatchObject({ stand: 4, teile: [] });
-    speicherePlan(db, "Uelzen", eingabe([platz()], 4));
-    expect(ladePlan(db, "Uelzen").teile).toHaveLength(1);
+    db.insert(hallenplan).values({ id: "a", standort: "Uelzen", name: "Halle 1", breite: 1, laenge: 1, teile: "kaputt", stand: 4, geaendertAm: new Date() }).run();
+    expect(ladePlaene(db, "Uelzen")[0]).toMatchObject({ stand: 4, teile: [] });
+    speicherePlan(db, "a", eingabe([platz()], 4));
+    expect(ladePlaene(db, "Uelzen")[0].teile).toHaveLength(1);
+  });
+});
+
+describe("Migration 0011", () => {
+  it("behält vorhandene Grundrisse als „Halle 1“ und ihre Audit-Trigger", () => {
+    const sqlite = new Database(":memory:");
+    for (const f of ["suite_audit_id", "suite_audit_now", "suite_audit_actor", "suite_audit_correlation"]) sqlite.function(f, () => "x");
+    sqlite.function("suite_audit_reference", (x) => x);
+    sqlite.exec("CREATE TABLE audit_outbox (id, occurred_at, module, action, object_type, object_ref, actor, result, origin, correlation_id)");
+    const laufe = (datei: string) => sqlite.exec(readFileSync(`src/app/m/fahrzeuge/_db/migrations/${datei}`, "utf8").replaceAll("--> statement-breakpoint", ""));
+    laufe("0009_hallenplan.sql");
+    const teile = JSON.stringify([platz({ fahrzeugId: "a" })]);
+    sqlite.prepare("INSERT INTO hallenplan VALUES ('Uelzen', 2700, 1800, ?, 4, 1), ('Bad Bevensen', 900, 900, '[]', 1, 1)").run(teile);
+    laufe("0011_mehrere_hallen.sql");
+    const zeilen = sqlite.prepare("SELECT * FROM hallenplan ORDER BY standort").all() as { id: string }[];
+    expect(zeilen).toMatchObject([{ standort: "Bad Bevensen", name: "Halle 1" }, { standort: "Uelzen", name: "Halle 1", breite: 2700, stand: 4, teile }]);
+    expect(new Set(zeilen.map((z) => z.id)).size).toBe(2);
+    sqlite.prepare("UPDATE hallenplan SET name = 'Süd' WHERE standort = 'Uelzen'").run();
+    expect(sqlite.prepare("SELECT action, object_ref FROM audit_outbox WHERE action = 'update'").get()).toEqual({ action: "update", object_ref: zeilen[1].id });
   });
 });

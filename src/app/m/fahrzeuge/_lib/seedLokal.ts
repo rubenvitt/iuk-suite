@@ -1,5 +1,6 @@
-import { hallenFahrzeuge, speicherePlan, standorte, standorteMitPlan } from "./halle/daten";
+import { hallenFahrzeuge, speicherePlan, standorte, hallen } from "./halle/daten";
 import type { PlanTeil } from "./halle/regeln";
+import { ausVorlage } from "./halle/zeichnen";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { FahrzeugeDb } from "../_db/client";
@@ -251,21 +252,27 @@ export function seedLokalFuhrpark(db: FahrzeugeDb, heute: string = heuteInZone()
   return [erstes, zweites].filter(Boolean).length;
 }
 
-/** Grundriss für den ersten Standort: Halle, Lager, Tore und Stellplätze. Nur, solange es noch keinen gibt. */
+/** Zwei Hallen für den ersten Standort. Nur, solange es noch keinen Grundriss gibt. */
 export function seedLokalHallenplan(db: FahrzeugeDb): boolean {
   const standort = standorte(db)[0];
-  if (standort === undefined || standorteMitPlan(db).length > 0) return false;
+  if (standort === undefined || hallen(db).length > 0) return false;
   const ids = hallenFahrzeuge(db, standort).map((f) => f.id);
   const teil = (id: string, art: PlanTeil["art"], name: string, x: number, y: number, breite: number, laenge: number): PlanTeil =>
     ({ id, art, name, x, y, breite, laenge, hoehe: art === "platz" ? 350 : null, fahrzeugId: null });
-  speicherePlan(db, standort, {
-    stand: 0, breite: 2700, laenge: 1800,
+  speicherePlan(db, "seed-halle-1", {
+    standort, name: "Halle 1", stand: 0,
     teile: [
       teil("h1", "halle", "Haupthalle", 100, 100, 1800, 900), teil("h2", "halle", "Anbau", 1900, 100, 700, 1600), teil("r1", "raum", "Lager", 100, 1100, 900, 600),
       ...[0, 1, 2, 3].map((i) => teil(`t${i + 1}`, "tor", `Tor ${i + 1}`, 200 + i * 430, 950, 380, 50)),
       ...[0, 1, 2, 3].map((i) => ({ ...teil(`p${i + 1}`, "platz", `Platz ${i + 1}`, 200 + i * 430, 200, 380, 700), fahrzeugId: ids[i] ?? null })),
+      teil("d1", "tuer", "", 500, 1085, 100, 30), teil("d2", "tuer", "", 85, 300, 30, 100), teil("f1", "fenster", "", 600, 85, 250, 30), teil("f2", "fenster", "", 1200, 85, 250, 30),
+      teil("s1", "saeule", "", 1880, 980, 40, 40), teil("e1", "einrichtung", "Regal", 120, 1600, 400, 80),
       { ...teil("p5", "platz", "Platz 5", 2000, 900, 500, 700), fahrzeugId: ids[4] ?? null },
     ],
+  });
+  speicherePlan(db, "seed-halle-2", {
+    standort, name: "Halle 2", stand: 0,
+    teile: ausVorlage({ breite: 1200, laenge: 1000, plaetze: 2, tore: true }, (() => { let n = 0; return () => `v${++n}`; })()),
   });
   return true;
 }

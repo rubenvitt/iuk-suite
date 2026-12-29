@@ -78,6 +78,13 @@
       "when": 1798548103991,
       "tag": "0010_werkstatt",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798549939723,
+      "tag": "0011_mehrere_hallen",
+      "breakpoints": true
     }
   ]
 }

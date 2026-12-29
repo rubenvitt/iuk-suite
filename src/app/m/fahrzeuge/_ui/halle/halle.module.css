@@ -7,12 +7,12 @@
  * `--kopf` ist, was über und unter dem Plan steht, damit er ganz auf den Schirm passt.
  */
 .flaeche {
-  --wand: #3f3f46; --boden: var(--iuk-karte); --raum: #ececea; --tor: #6f93cf; --ton: #a1a1aa; --hinweis: #8a5200;
+  --wand: #3f3f46; --boden: var(--iuk-karte); --raum: #ececea; --tor: #6f93cf; --glas: #a9d3ea; --regal: #dcd8ce; --ton: #a1a1aa; --hinweis: #8a5200;
   position: relative; box-sizing: border-box; flex: none; margin-inline: auto;
   width: max(var(--mindest), min(100%, calc((100dvh - var(--kopf, 260px)) * var(--ratio))));
   aspect-ratio: var(--ratio);
 }
-:global(:root[data-theme="dark"]) .flaeche { --wand: #8f8f98; --raum: #2a2a2e; --tor: #4f74b3; --ton: #71717a; --hinweis: #d9a032; }
+:global(:root[data-theme="dark"]) .flaeche { --wand: #8f8f98; --raum: #2a2a2e; --tor: #4f74b3; --glas: #3f7390; --regal: #3a382f; --ton: #71717a; --hinweis: #d9a032; }
 /* Der Rand hält die Außenwand und den Auswahlring sichtbar. */
 .rahmen { overflow-x: auto; padding: 8px; min-width: 0; }
 
@@ -25,7 +25,19 @@
 .halle { background: var(--boden); padding: 6px 8px; }
 .raum { background: var(--raum); padding: 8px; }
 .tor { background: var(--tor); border-radius: 2px; }
-.platz { border: 1px dashed var(--ton); border-radius: 8px; padding: 8px; background: var(--iuk-grund); }
+.fenster { background: linear-gradient(var(--glas), var(--glas)) padding-box, var(--wand) border-box; border: 2px solid transparent; }
+.saeule { background: var(--wand); border-radius: 2px; }
+.einrichtung { background: var(--regal); border: 1px solid var(--ton); border-radius: 3px; padding: 3px 6px; }
+/* Die Tür ist eine Lücke in der Wand, der Bogen zeigt, wohin sie aufschlägt. */
+.tuer { background: var(--boden); overflow: visible; }
+.schwung { position: absolute; box-sizing: border-box; aspect-ratio: 1; border: 1.5px solid var(--ton); pointer-events: none; }
+.schwung[data-seite="s"], .schwung[data-seite="n"] { left: 0; width: 100%; border-left-width: 3px; }
+.schwung[data-seite="s"] { top: 50%; border-top: 0; border-end-end-radius: 100%; }
+.schwung[data-seite="n"] { bottom: 50%; border-bottom: 0; border-start-end-radius: 100%; }
+.schwung[data-seite="o"], .schwung[data-seite="w"] { top: 0; height: 100%; border-top-width: 3px; }
+.schwung[data-seite="o"] { left: 50%; border-left: 0; border-end-end-radius: 100%; }
+.schwung[data-seite="w"] { right: 50%; border-right: 0; border-end-start-radius: 100%; }
+.platz { container-type: size; border: 1px dashed var(--ton); border-radius: 8px; padding: 8px; background: var(--iuk-grund); }
 .platz[data-belegt="ja"] { border: 2px solid var(--ton); }
 .platz[data-einsatz="einsatzbereit"] { --ton: #1e7a3c; }
 .platz[data-einsatz="eingeschraenkt"], .platz[data-einsatz="ungeklaert"] { --ton: #8a5200; }
@@ -47,40 +59,149 @@ a.fahrzeug:hover { text-decoration: underline; }
 .punkte { max-width: 100%; }
 .punkte a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
+/* Ist der Platz klein, bleibt das Fahrzeug stehen und der Rest weicht; der Rand trägt die Farbe des Status weiter. */
+@container (max-width: 104px) { .flaeche .fahrzeug { font-size: 13px; } .flaeche .chip { font-size: 11px; padding-inline: 5px; } .flaeche .punkte { display: none; } }
+@container (max-width: 84px) { .flaeche .chip, .flaeche .hinweise { display: none; } .flaeche .fahrzeug { font-size: 11px; } .flaeche .name { font-size: 10px; } }
+@container (max-height: 90px) { .flaeche .chip, .flaeche .punkte { display: none; } }
+
 /* Hallentafel: größer, für den Bildschirm in der Halle. */
 .gross { --kopf: 230px; }
 .gross .teil { font-size: 16px; }
 .gross .name { font-size: 15px; }
 .gross .fahrzeug { font-size: 22px; font-family: var(--font-display); }
 .gross .chip { font-size: 16px; }
+@container (max-width: 160px) { .gross .chip { font-size: 12px; padding-inline: 6px; } .gross .fahrzeug { font-size: 18px; } }
 
 .ohnePlatz { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0 0; }
 .ohnePlatz ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
 .ohnePlatz li { display: flex; align-items: center; gap: 8px; }
-.ohnePlatz h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--iuk-gedaempft); }
-.gross + .ohnePlatz, .ohnePlatzGross { font-size: 20px; }
-.ohnePlatzGross h2 { font-size: 18px; }
+.ohnePlatz h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--iuk-gedaempft); }
+.ohnePlatz { font-size: 20px; }
 .leer { margin: 24px 0; color: var(--iuk-gedaempft); }
 .ansichten { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: 24px; margin-inline-end: auto; }
 .ansichten a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--iuk-linie); border-radius: 8px; font-size: 18px; color: var(--iuk-gedaempft); text-decoration: none; }
 .ansichten a[aria-current="page"] { border-color: var(--iuk-tinte); color: var(--iuk-tinte); font-weight: 600; }
 
-/* Editor: Plan links, Eigenschaften rechts; am Telefon untereinander. */
-.editor { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
-@media (max-width: 1100px) { .editor { grid-template-columns: minmax(0, 1fr); } }
-.raster { background-image: radial-gradient(var(--iuk-linie) 1.5px, transparent 1.6px); outline: 1px dashed var(--iuk-linie); }
-.greifbar { cursor: move; touch-action: none; user-select: none; }
+.hallenwahl { margin: 0 0 16px; overflow-x: auto; }
+
+/* Das Fenster auf den Grundriss (`Leinwand.tsx`). */
+.leinwand { position: relative; min-width: 0; }
+.sichtfenster { position: absolute; inset: 0; overflow: hidden; touch-action: pan-y; background: transparent; }
+.sichtfenster[data-schwenkbar="ja"] { touch-action: none; cursor: grab; }
+.ebene { position: absolute; margin: 0; }
+.zoom { position: absolute; inset-inline-end: 8px; bottom: 8px; display: flex; gap: 6px; z-index: 5; }
+
+.schau .sichtfenster { bottom: 56px; }
+
+/* Ansehen und zuordnen: Fahrzeuge links, am Telefon als Reihe über dem Plan. */
+.ansicht { display: flex; gap: 24px; align-items: flex-start; }
+.ansicht[data-ziehen="ja"] { cursor: grabbing; user-select: none; }
+.planSpalte { flex: 1; min-width: 0; }
+/* Die Knöpfe stehen unter dem Plan, nicht auf ihm; `content-box` hält das Seitenverhältnis ohne ihre Zeile. */
+.schau { box-sizing: content-box; width: calc(100% - 2px); padding-bottom: 56px; min-height: 280px; max-height: calc(100dvh - 266px); border: 1px solid var(--iuk-linie); border-radius: 12px; background: var(--iuk-grund); overflow: hidden; }
+.liste { flex: none; width: 230px; box-sizing: border-box; display: grid; gap: 16px; padding: 12px; border: 1px solid var(--iuk-linie); border-radius: 12px; }
+.liste[data-ueber="ja"] { border-color: #2f6fde; box-shadow: 0 0 0 2px #2f6fde; }
+.listengruppe { display: grid; gap: 8px; min-width: 0; }
+.listengruppe h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--iuk-gedaempft); }
+.listengruppe ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.keine { margin: 0; font-size: 13px; color: var(--iuk-gedaempft); }
+.karte { width: 100%; min-height: 44px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 10px; border: 1px solid var(--iuk-linie); border-radius: 8px; background: var(--iuk-karte); font: inherit; font-size: 14px; line-height: 1.25; text-align: start; color: var(--iuk-tinte); text-decoration: none; }
+button.karte { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.karte[aria-pressed="true"] { border-color: #2f6fde; box-shadow: 0 0 0 1px #2f6fde; }
+.karte:focus-visible, .waehlbar:focus-visible { outline: 3px solid var(--iuk-fokus); outline-offset: 1px; }
+.kartenTitel { font-weight: 600; }
+.karte[data-weg="ja"], .waehlbar[data-weg="ja"] { opacity: 0.45; }
+.waehlbar { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tragbar { cursor: grab; }
+.waehlbar[data-passt] { border: 2px dashed var(--ton); }
+.waehlbar[data-passt="ja"] { --ton: #1e7a3c; background: color-mix(in srgb, #1e7a3c 12%, var(--iuk-karte)); }
+.waehlbar[data-passt="nein"], .waehlbar[data-passt="offen"] { --ton: #8a5200; }
+:global(:root[data-theme="dark"]) .waehlbar[data-passt="ja"] { --ton: #7ee0a0; }
+:global(:root[data-theme="dark"]) .waehlbar[data-passt="nein"], :global(:root[data-theme="dark"]) .waehlbar[data-passt="offen"] { --ton: #d9a032; }
+.waehlbar[data-ueber="ja"] { border-style: solid; box-shadow: 0 0 0 3px var(--ton); z-index: 2; }
+.urteil { display: grid; gap: 2px; color: var(--ton); font-weight: 600; }
+.inHand { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 6px 6px 6px 14px; border: 1px solid #2f6fde; border-radius: 10px; }
+.geist { position: fixed; z-index: 1100; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; background: #2f6fde; color: #fff; font-weight: 600; box-shadow: 0 6px 20px rgb(0 0 0 / 0.3); pointer-events: none; transform: translate(-50%, -120%); white-space: nowrap; }
+.platzWahl { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: 12px; width: min(260px, 72vw); }
+.akteLink { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+@media (max-width: 900px) {
+  .ansicht { flex-direction: column; align-items: stretch; gap: 12px; }
+  .planSpalte { flex: none; }
+  .liste { width: auto; padding: 10px; gap: 10px; }
+  .listengruppe ul { display: flex; overflow-x: auto; padding-bottom: 4px; }
+  .listengruppe li { flex: none; max-width: 78%; }
+  .schau { min-height: 50dvh; max-height: 60dvh; }
+}
+
+/* Zeichnen auf dem ganzen Schirm; über der Suite-Hülle, unter den Ebenen von antd (ab 1000). */
+.schirm { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; background: var(--iuk-grund); color: var(--iuk-tinte); font-family: var(--font-body, inherit); font-size: 14px; line-height: 1.4; }
+.schirm:focus { outline: none; }
+.kopf { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--iuk-linie); background: var(--iuk-karte); }
+.titel { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; overflow: hidden; font-size: 16px; }
+.titel span { color: var(--iuk-gedaempft); font-size: 13px; }
+.schritte { display: flex; gap: 6px; }
+.arbeit { flex: 1; min-height: 0; display: grid; grid-template: "werkzeuge werkzeuge" auto "brett seite" minmax(0, 1fr) / minmax(0, 1fr) 300px; }
+.werkzeuge { grid-area: werkzeuge; display: flex; gap: 6px; padding: 8px 16px; overflow-x: auto; border-bottom: 1px solid var(--iuk-linie); background: var(--iuk-karte); }
+.werkzeug { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 10px; border: 1px solid var(--iuk-linie); border-radius: 8px; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+.werkzeug[aria-pressed="true"] { border-color: #2f6fde; box-shadow: 0 0 0 1px #2f6fde; font-weight: 600; }
+.werkzeug:focus-visible { outline: 3px solid var(--iuk-fokus); outline-offset: 1px; }
+.werkzeug:disabled { opacity: 0.5; cursor: default; }
+.brett { grid-area: brett; }
+.brett .sichtfenster { cursor: default; background: var(--iuk-grund) radial-gradient(var(--iuk-linie) 1px, transparent 1.2px) 0 0 / 24px 24px; }
+.zeichnend .teil { pointer-events: none; }
+.brett:has(.zeichnend) .sichtfenster { cursor: crosshair; }
+.greifbar { cursor: move; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.greifbar[data-teil="halle"]:not(.gewaehlt) { cursor: default; }
 .greifbar:focus-visible { outline: 3px solid var(--iuk-fokus); outline-offset: 1px; z-index: 3; }
-.gewaehlt { box-shadow: 0 0 0 3px #2f6fde; z-index: 2; }
-.griff { position: absolute; z-index: 4; width: 28px; height: 28px; margin: -14px 0 0 -14px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #2f6fde; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); cursor: nwse-resize; touch-action: none; }
-.seitenfeld { display: grid; gap: 20px; min-width: 0; }
+.gewaehlt { z-index: 2; }
+.gewaehlt[data-teil="halle"], .gewaehlt[data-teil="raum"] { z-index: auto; }
+.vorschau { opacity: 0.6; pointer-events: none; }
+.auswahl { position: absolute; z-index: 4; box-shadow: 0 0 0 2px #2f6fde; pointer-events: none; }
+.hilfslinie { position: absolute; z-index: 5; pointer-events: none; background: #d6249f; }
+.hilfslinie[data-achse="x"] { width: 1px; }
+.hilfslinie[data-achse="y"] { height: 1px; }
+.massband { position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: #2f6fde; color: #fff; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Der sichtbare Punkt ist klein, die Fläche zum Greifen groß. */
+.griff { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; pointer-events: auto; touch-action: none; }
+.griff::after { content: ""; position: absolute; inset: 8px; border: 2px solid #2f6fde; border-radius: 3px; background: #fff; }
+.griff[data-griff^="n"] { top: 0; } .griff[data-griff^="s"] { top: 100%; } .griff[data-griff="o"], .griff[data-griff="w"] { top: 50%; }
+.griff[data-griff$="w"] { left: 0; } .griff[data-griff$="o"] { left: 100%; } .griff[data-griff="n"], .griff[data-griff="s"] { left: 50%; }
+.griff[data-griff="n"], .griff[data-griff="s"] { cursor: ns-resize; } .griff[data-griff="o"], .griff[data-griff="w"] { cursor: ew-resize; }
+.griff[data-griff="nw"], .griff[data-griff="so"] { cursor: nwse-resize; } .griff[data-griff="no"], .griff[data-griff="sw"] { cursor: nesw-resize; }
+
+.seitenfeld { grid-area: seite; min-width: 0; overflow-y: auto; padding: 16px; border-inline-start: 1px solid var(--iuk-linie); background: var(--iuk-karte); }
 .gruppe { display: grid; gap: 12px; }
-.gruppe + .gruppe { padding-top: 20px; border-top: 1px solid var(--iuk-linie); }
-.gruppe h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.gruppe h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .zwei { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
 .feld { display: grid; gap: 4px; min-width: 0; }
 .feld label { font-size: 13px; color: var(--iuk-gedaempft); }
-.masse { margin: 0; font-size: 13px; color: var(--iuk-gedaempft); }
-.warnung { display: block; color: #8a5200; font-weight: 600; }
+.warnung { display: block; color: #8a5200; font-weight: 600; font-size: 13px; }
 :global(:root[data-theme="dark"]) .warnung { color: #d9a032; }
+
+.vorlage { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: center; padding: 24px; max-width: 1200px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+.vorlagenBild { min-width: 0; }
+@media (max-width: 760px) {
+  .kopf { --knopf: 9px; padding: 8px 10px; gap: 4px; flex-wrap: wrap; }
+  .titel { flex-basis: 100%; }
+  .schritte { margin-inline-end: auto; }
+  .werkzeuge { padding: 6px 10px; }
+  .arbeit { grid-template: "werkzeuge" auto "brett" minmax(0, 1fr) "seite" auto / minmax(0, 1fr); }
+  /* Der Plan behält den Platz: Felder nebeneinander, vergrößert wird mit zwei Fingern. */
+  .brett .zoom > :not(:last-child) { display: none; }
+  .seitenfeld .gruppe[data-rolle] { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .gruppe[data-rolle] > h2 { display: none; }
+  .gruppe[data-rolle] > .feld { grid-column: span 2; } .gruppe[data-rolle] > .zwei { grid-column: span 4; }
+  .gruppe[data-rolle][data-art="platz"] > .feld { grid-column: span 3; } .gruppe[data-rolle] > .drei, .gruppe[data-rolle] > .knoepfe { grid-column: 1 / -1; }
+  .knoepfe { flex-wrap: nowrap; overflow-x: auto; }
+  .seitenfeld { max-height: 38dvh; padding: 12px; border-inline-start: 0; border-top: 1px solid var(--iuk-linie); }
+  .vorlage { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; padding: 16px; }
+}
+/* Das Muster am Werkzeug sieht aus wie das Teil im Plan. */
+.muster { --wand: #3f3f46; --boden: var(--iuk-karte); --raum: #ececea; --tor: #6f93cf; --glas: #a9d3ea; --regal: #dcd8ce; --ton: #a1a1aa; position: static; flex: none; width: 22px; height: 18px; padding: 0; container-type: normal; }
+:global(:root[data-theme="dark"]) .muster { --wand: #8f8f98; --raum: #2a2a2e; --tor: #4f74b3; --glas: #3f7390; --regal: #3a382f; --ton: #71717a; }
+.muster.halle, .muster.raum { border: 2px solid var(--wand); }
+.muster.tor, .muster.fenster { height: 8px; }
+.muster.tuer { border: 1.5px solid var(--ton); border-left: 3px solid var(--ton); border-top: 0; border-end-end-radius: 100%; }
+.muster.saeule { width: 12px; height: 12px; margin-inline: 5px; }

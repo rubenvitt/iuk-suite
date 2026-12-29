@@ -148,12 +148,12 @@ for (const breite of BREITEN) {
       await expect(flaeche.getByRole("button", { name: "Kategorie hinzufügen" })).toBeVisible();
       const breite = await flaeche.evaluate((e) => ({ inhalt: e.scrollWidth, rahmen: e.clientWidth }));
       if (breite.inhalt > breite.rahmen) fehler.push(`Eigene Prüfpunkte: ${breite.inhalt}px in ${breite.rahmen}px`);
-      // Der Grundriss im Bearbeiten: Fläche und Felder passen, der Plan schiebt höchstens in seinem Rahmen.
+      // Der Grundriss im Bearbeiten: Werkzeuge und Felder passen, der Plan schiebt höchstens in seinem Rahmen.
       await page.goto(`http://fahrzeuge.localtest.me:${E2E_PORT}/hallenplan?standort=Bad+Bevensen`);
       await warteAufGestreamteInhalte(page);
       await page.getByRole("button", { name: "Grundriss bearbeiten" }).click();
-      await page.locator("[data-rolle='flaeche'] [data-teil='platz']").first().click();
-      await expect(page.locator("[data-rolle='fahrzeug-masse']")).toBeVisible();
+      await page.locator("[data-rolle='plan-editor'] [data-teil='platz']").first().click();
+      await expect(page.locator("#hp-fahrzeug")).toBeVisible();
       const editor = await ueberlauf(page);
       if (editor.dokument > editor.vw) fehler.push(`Grundriss bearbeiten: ${editor.dokument}px — ${editor.schuldige.join(" | ")}`);
       expect(fehler, fehler.join("\n")).toEqual([]);

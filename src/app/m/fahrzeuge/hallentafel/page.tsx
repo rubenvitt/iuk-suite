@@ -20,9 +20,9 @@ export const metadata: Metadata = {
  * gültigen Schlüssel 404. Außerhalb von `(halle)`, weil dessen Layout eine Anmeldung verlangt; ohne
  * `loading.tsx` daneben, damit `notFound()` ein echtes 404 bleibt (Falle 23).
  */
-export default async function HallentafelOhneAnmeldung({ searchParams }: { searchParams: Promise<{ k?: string | string[]; standort?: string | string[] }> }) {
+export default async function HallentafelOhneAnmeldung({ searchParams }: { searchParams: Promise<{ k?: string | string[]; standort?: string | string[]; halle?: string | string[] }> }) {
   requireFahrzeugeHost(await headers());
-  const { k, standort } = await searchParams;
+  const { k, standort, halle } = await searchParams;
   if (!hallenlinkGueltig(getDb(), k)) notFound();
-  return <HallentafelAnsicht db={getDb()} pfad="/hallentafel" schluessel={String(k)} standort={standort} />;
+  return <HallentafelAnsicht db={getDb()} pfad="/hallentafel" schluessel={String(k)} standort={standort} halle={halle} />;
 }

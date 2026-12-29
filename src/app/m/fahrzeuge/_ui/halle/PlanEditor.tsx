@@ -1,205 +1,365 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
 import { App, Button, Input, Select } from "antd";
+import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { useVerlassenSperre } from "@/core/shell/verlassenWache";
 import { randomId } from "@/core/zufallsId";
 import { hallenplanSpeichernAction } from "../../_actions/technik";
-import { cmAlsMeter, meterAlsCm } from "../../_lib/akte/anzeige";
+import { cmAlsMeter } from "../../_lib/akte/anzeige";
 import {
-  aufRaster, auswahlgruppen, drehe, FLAECHE_MAX, HOEHE_MAX, inZeichenfolge, klemme, mindestFlaeche, NAME_MAX, neuesTeil, RASTER, stelleAb, TEIL_ARTEN, TEIL_MIN,
-  TEIL_WORT, TEILE_MAX, type Hallenplan, type HallenFahrzeug, type PlanTeil,
+  auswahlgruppen, HOEHE_MAX, inZeichenfolge, istOeffnung, NAME_MAX, RASTER, schneideZu, stelleAb, TEIL_MAX, TEIL_MIN, TEIL_WORT, TEILE_MAX,
+  type Hallenplan, type HallenFahrzeug, type PlanTeil, type TeilArt,
 } from "../../_lib/halle/regeln";
+import {
+  aufWand, drehe, dupliziere, fangeGriff, fangeOrt, fangePunkt, GRIFFE, hatWand, inhaltVon, mitte, neuesTeil, oeffnungsLaenge, START, zieheWand, zwischenEcken,
+  type Griff, type Hilfslinie, type Punkt, type Rechteck,
+} from "../../_lib/halle/zeichnen";
 import { useAktion } from "../akte/useAktion";
-import { ansage, flaecheStil, platzDaten, platzHinweise, teilKlasse, teilStil, TeilInhalt, Waende } from "./Grundriss";
+import { ansage, platzDaten, platzHinweise, teilKlasse, teilStil, TeilInhalt, Waende } from "./Grundriss";
+import { Leinwand, SCHWELLE } from "./Leinwand";
+import { MassFeld } from "./MassFeld";
+import { beginnVerlauf, verlauf } from "./planVerlauf";
+import { Startvorlage } from "./Startvorlage";
 import s from "./halle.module.css";
 
-type Zug = { art: "schieben" | "groesse"; von: { x: number; y: number }; teil: PlanTeil };
+const WERKZEUGE: TeilArt[] = ["halle", "raum", "platz", "tor", "tuer", "fenster", "saeule", "einrichtung"];
+/** Bezugsmaß der Ebene. Die Teile liegen in Prozent davon, auch weit darüber hinaus und im Minus. */
+const EBENE = { breite: 1000, laenge: 1000 };
+/** So nah (Pixel) fängt eine Kante. */
+const FANG_PX = 9;
+const RICHTUNG: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-const RICHTUNG: Record<string, readonly [number, number]> = { ArrowLeft: [-RASTER, 0], ArrowRight: [RASTER, 0], ArrowUp: [0, -RASTER], ArrowDown: [0, RASTER] };
+/** Am Telefon rücken die Knöpfe zusammen, damit sie in eine Zeile passen (`--knopf` in `.kopf`). */
+const KNOPF = { paddingInline: "var(--knopf, 16px)" };
 
-/** Ein Maß in Metern mit Komma. Was noch keine Zahl im Rahmen ist, bleibt stehen, bis das Feld den Fokus verliert. */
-function MassFeld({ id, wort, wert, min, max, leer = false, setze }: { id: string; wort: string; wert: number | null; min: number; max: number; leer?: boolean; setze: (cm: number | null) => void }) {
-  const [text, setText] = useState<string | null>(null);
-  const cm = text === null ? wert : meterAlsCm(text);
-  const gueltig = cm === null ? leer : cm !== "ungueltig" && cm >= min && cm <= max;
-  return (
-    <div className={s.feld}>
-      <label htmlFor={id}>{wort}</label>
-      <Input
-        id={id} inputMode="decimal" suffix="m" value={text ?? cmAlsMeter(wert)} status={gueltig ? undefined : "error"}
-        onChange={(e) => {
-          setText(e.target.value);
-          const neu = meterAlsCm(e.target.value);
-          if (neu === null ? leer : neu !== "ungueltig" && neu >= min && neu <= max) setze(neu as number | null);
-        }}
-        onBlur={() => setText(null)}
-      />
-    </div>
-  );
-}
+type Zug =
+  | { art: "schieben"; id: string; von: Punkt; mit: string[] }
+  | { art: "groesse"; id: string; griff: Griff }
+  | { art: "zeichnen"; teil: TeilArt; von: Punkt; roh: Punkt; id: string }
+  | { art: "oeffnung"; teil: TeilArt; id: string };
+/** Was während einer Geste zu sehen ist; erst das Loslassen macht daraus einen Schritt. */
+interface Entwurf { teile: PlanTeil[]; linien: Hilfslinie[]; id: string }
+
+const huelle = (teile: readonly PlanTeil[]): Rechteck => {
+  const f = schneideZu(teile);
+  return teile.length === 0 ? { x: 0, y: 0, breite: 2000, laenge: 1400 }
+    : { x: Math.min(...teile.map((t) => t.x)) - 60, y: Math.min(...teile.map((t) => t.y)) - 60, breite: f.breite, laenge: f.laenge };
+};
+const gleich = (a: Rechteck, b: Rechteck) => a.x === b.x && a.y === b.y && a.breite === b.breite && a.laenge === b.laenge;
+const inFeld = (e: KeyboardEvent) => (e.target as Element).closest("input, textarea, [role='combobox']") !== null;
 
 /**
- * DEN GRUNDRISS BEARBEITEN (IDA-492): Teile hinzufügen, ziehen, am Griff vergrößern, drehen, benennen und
- * Stellplätzen ein Fahrzeug geben. Mit der Tastatur schieben die Pfeile, mit Umschalt ändern sie die Größe. Alles
- * bleibt hier, bis „Speichern“ den ganzen Plan schickt. Passt ein Fahrzeug nicht, steht das da und sperrt nichts.
+ * DEN GRUNDRISS ZEICHNEN (IDA-497), auf dem ganzen Schirm. Oben wählt man, was dazukommt, und zieht es auf oder tippt
+ * die Stelle an. Kanten rasten an Kanten und Mitten ein, Tore, Türen und Fenster setzen sich von selbst auf die
+ * nächste Wand. Jede Geste ist ein Schritt, der sich zurücknehmen lässt; gespeichert wird erst mit „Speichern“.
+ *
+ * Mit der Maus greift man ein Teil direkt. Eine Halle, und am Telefon jedes Teil, muss dafür schon ausgewählt sein:
+ * sonst schöbe jedes Verschieben des Ausschnitts den Grundriss.
  */
-export function PlanEditor({ plan, fahrzeuge, schliessen }: { plan: Hallenplan; fahrzeuge: HallenFahrzeug[]; schliessen: () => void }) {
+export function PlanEditor({ plan, fahrzeuge, schliessen }: { plan: Hallenplan; fahrzeuge: HallenFahrzeug[]; schliessen: (ergebnis?: "gespeichert" | "geloescht") => void }) {
   const { modal } = App.useApp();
-  const { laeuft, fuehreAus } = useAktion();
-  const [flaeche, setFlaeche] = useState({ breite: plan.breite, laenge: plan.laenge });
-  const [teile, setTeile] = useState<PlanTeil[]>(plan.teile);
+  const { laeuft, feldFehler, fuehreAus } = useAktion();
+  const [v, schritt] = useReducer(verlauf, { teile: plan.teile, name: plan.name }, beginnVerlauf);
+  const { teile, name } = v.jetzt;
   const [wahl, setWahl] = useState<string | null>(null);
-  const [geaendert, setGeaendert] = useState(false);
-  const grund = useRef<HTMLDivElement>(null);
+  const [werkzeug, setWerkzeug] = useState<TeilArt | null>(null);
+  const [entwurf, setEntwurf] = useState<Entwurf | null>(null);
+  const [vorschau, setVorschau] = useState<Rechteck | null>(null);
+  const [vorlage, setVorlage] = useState(plan.teile.length === 0);
+  const [ausschnitt, setAusschnitt] = useState(0);
+  const schirm = useRef<HTMLDivElement>(null);
+  const ebene = useRef<HTMLDivElement>(null);
   const zug = useRef<Zug | null>(null);
+  const geaendert = v.vorher.length > 0 && (teile !== plan.teile || name !== plan.name);
   useVerlassenSperre(geaendert ? { titel: "Grundriss nicht gespeichert", text: "Deine Änderungen am Grundriss gehen verloren." } : null);
 
+  // Die Seite darunter steht still, solange gezeichnet wird.
+  useEffect(() => {
+    const alt = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    schirm.current?.focus();
+    return () => { document.body.style.overflow = alt; };
+  }, []);
+
   const je = new Map(fahrzeuge.map((f) => [f.id, f]));
-  const aktiv = teile.find((t) => t.id === wahl) ?? null;
-  const mindest = mindestFlaeche(teile);
+  const gezeigt = entwurf?.teile ?? teile;
+  const aktiv = gezeigt.find((t) => t.id === (entwurf?.id ?? wahl)) ?? null;
+  const voll = teile.length >= TEILE_MAX;
 
-  const aendere = (neu: (alt: PlanTeil[]) => PlanTeil[]) => { setTeile(neu); setGeaendert(true); };
-  const setze = (id: string, patch: Partial<PlanTeil>) => aendere((alt) => alt.map((t) => (t.id === id ? klemme({ ...t, ...patch }, flaeche) : t)));
+  const setze = (neu: PlanTeil[], schluessel?: string) => schritt({ was: "setze", stand: { teile: neu, name }, schluessel });
+  const patch = (id: string, p: Partial<PlanTeil>, feld: string) => {
+    const alt = teile.find((t) => t.id === id);
+    if (!alt) return;
+    const neu = { ...alt, ...p };
+    setze(zieheWand(alt, neu, teile).map((t) => (t.id === id ? neu : t)), `${id}.${feld}`);
+  };
+  const entferne = (id: string) => { setze(teile.filter((t) => t.id !== id)); setWahl(null); };
+  const kopiere = (t: PlanTeil) => {
+    if (voll) return;
+    const neu = dupliziere(randomId(), t, teile);
+    setze([...teile, neu]);
+    setWahl(neu.id);
+  };
+  /** Um die Mitte; ein Tor sucht sich danach wieder eine Wand, darum dreht es sich nur ohne. */
+  const wende = (t: PlanTeil) => setze(teile.map((x) => (x.id === t.id ? drehe(x) : x)));
 
-  /** Zeigerstelle in Zentimetern auf der Fläche. */
-  const punkt = (e: { clientX: number; clientY: number }) => {
-    const r = grund.current!.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * flaeche.breite, y: ((e.clientY - r.top) / r.height) * flaeche.laenge };
+  /** Zeigerstelle in Zentimetern. */
+  const punkt = (e: { clientX: number; clientY: number }): Punkt => {
+    const r = ebene.current!.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * EBENE.breite, y: ((e.clientY - r.top) / r.height) * EBENE.laenge };
   };
-  const greife = (e: PointerEvent, teil: PlanTeil, art: Zug["art"]) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    setWahl(teil.id);
-    zug.current = { art, von: punkt(e), teil };
-    grund.current?.setPointerCapture?.(e.pointerId);
+  const toleranz = () => (FANG_PX * EBENE.breite) / (ebene.current?.getBoundingClientRect().width || EBENE.breite);
+
+  const oeffnung = (art: TeilArt, p: Punkt): Rechteck => {
+    const { breite, laenge } = START[art];
+    return aufWand(p, breite, teile, toleranz()) ?? fangeOrt({ x: p.x - breite / 2, y: p.y - laenge / 2, breite, laenge }, teile, toleranz()).r;
   };
-  const ziehe = (e: PointerEvent) => {
-    const z = zug.current;
-    if (!z) return;
+  const beginne = (e: PointerEvent): boolean => {
+    schirm.current?.focus({ preventScroll: true });
+    const ziel = e.target as Element;
     const p = punkt(e);
-    const [dx, dy] = [aufRaster(p.x - z.von.x), aufRaster(p.y - z.von.y)];
-    const t = z.teil;
-    const jetzt = teile.find((x) => x.id === t.id);
-    if (!jetzt) return;
-    const neu = klemme(z.art === "schieben"
-      ? { ...jetzt, x: t.x + dx, y: t.y + dy }
-      : { ...jetzt, breite: Math.min(t.breite + dx, flaeche.breite - t.x), laenge: Math.min(t.laenge + dy, flaeche.laenge - t.y) }, flaeche);
-    if (neu.x === jetzt.x && neu.y === jetzt.y && neu.breite === jetzt.breite && neu.laenge === jetzt.laenge) return;
-    setze(t.id, neu);
-  };
-  const taste = (e: KeyboardEvent, t: PlanTeil) => {
-    const r = RICHTUNG[e.key];
-    if (!r) return;
-    e.preventDefault();
+    if (werkzeug) {
+      if (voll) return false;
+      const id = randomId();
+      setVorschau(null);
+      if (istOeffnung(werkzeug)) {
+        zug.current = { art: "oeffnung", teil: werkzeug, id };
+        setEntwurf({ id, linien: [], teile: [...teile, neuesTeil(id, werkzeug, oeffnung(werkzeug, p), teile)] });
+      } else zug.current = { art: "zeichnen", teil: werkzeug, von: fangePunkt(p, teile, toleranz()), roh: p, id };
+      return true;
+    }
+    const griff = ziel.closest("[data-griff]")?.getAttribute("data-griff") as Griff | null | undefined;
+    if (griff && aktiv) {
+      zug.current = { art: "groesse", id: aktiv.id, griff };
+      return true;
+    }
+    const t = teile.find((x) => x.id === ziel.closest("[data-id]")?.getAttribute("data-id"));
+    if (!t || (t.id !== wahl && (t.art === "halle" || e.pointerType === "touch"))) return false;
     setWahl(t.id);
-    setze(t.id, e.shiftKey
-      ? { breite: Math.min(t.breite + r[0], flaeche.breite - t.x), laenge: Math.min(t.laenge + r[1], flaeche.laenge - t.y) }
-      : { x: t.x + r[0], y: t.y + r[1] });
+    zug.current = { art: "schieben", id: t.id, von: p, mit: inhaltVon(t, teile) };
+    return true;
   };
+  const bewege = (e: PointerEvent) => {
+    const z = zug.current;
+    const p = punkt(e);
+    if (!z) {
+      if (werkzeug && istOeffnung(werkzeug) && e.pointerType === "mouse") setVorschau(oeffnung(werkzeug, p));
+      return;
+    }
+    if (z.art === "oeffnung") {
+      setEntwurf({ id: z.id, linien: [], teile: [...teile, neuesTeil(z.id, z.teil, oeffnung(z.teil, p), teile)] });
+      return;
+    }
+    if (z.art === "zeichnen") {
+      if (Math.hypot(p.x - z.roh.x, p.y - z.roh.y) < (toleranz() / FANG_PX) * SCHWELLE) return;
+      setEntwurf({ id: z.id, linien: [], teile: [...teile, neuesTeil(z.id, z.teil, zwischenEcken(z.von, fangePunkt(p, teile, toleranz())), teile)] });
+      return;
+    }
+    const alt = teile.find((t) => t.id === z.id);
+    if (!alt) return;
+    if (z.art === "groesse") {
+      const andere = teile.filter((t) => t.id !== alt.id && !istOeffnung(t.art));
+      const { r, linien } = fangeGriff(alt, z.griff, p, andere, toleranz());
+      setEntwurf({ id: alt.id, linien, teile: zieheWand(alt, r, teile).map((t) => (t.id === alt.id ? { ...t, ...r } : t)) });
+      return;
+    }
+    const weg = { x: p.x - z.von.x, y: p.y - z.von.y };
+    if (!entwurf && Math.hypot(weg.x, weg.y) < (toleranz() / FANG_PX) * SCHWELLE) return;
+    if (istOeffnung(alt.art) && hatWand(teile)) {
+      const m = mitte(alt);
+      const r = aufWand({ x: m.x + weg.x, y: m.y + weg.y }, oeffnungsLaenge(alt), teile, toleranz())!;
+      setEntwurf({ id: alt.id, linien: [], teile: teile.map((t) => (t.id === alt.id ? { ...t, ...r } : t)) });
+      return;
+    }
+    const mit = new Set(z.mit);
+    const andere = teile.filter((t) => t.id !== alt.id && !mit.has(t.id) && !istOeffnung(t.art));
+    const { r, linien } = fangeOrt({ ...alt, x: alt.x + weg.x, y: alt.y + weg.y }, andere, toleranz());
+    const [dx, dy] = [r.x - alt.x, r.y - alt.y];
+    setEntwurf({ id: alt.id, linien, teile: teile.map((t) => (t.id === alt.id || mit.has(t.id) ? { ...t, x: t.x + dx, y: t.y + dy } : t)) });
+  };
+  const beende = () => {
+    const z = zug.current;
+    zug.current = null;
+    if (!z) return;
+    let fertig = entwurf;
+    if (!fertig && z.art === "zeichnen") {
+      // Nur angetippt: das Teil in seiner üblichen Größe, mit der Mitte dort.
+      const { breite, laenge } = START[z.teil];
+      const { r } = fangeOrt({ x: z.roh.x - breite / 2, y: z.roh.y - laenge / 2, breite, laenge }, teile, toleranz());
+      fertig = { id: z.id, linien: [], teile: [...teile, neuesTeil(z.id, z.teil, r, teile)] };
+    }
+    setEntwurf(null);
+    if (!fertig) return;
+    const { id } = fertig;
+    const alt = teile.find((t) => t.id === id);
+    const neu = fertig.teile.find((t) => t.id === id)!;
+    if (!alt || !gleich(alt, neu)) setze(fertig.teile);
+    setWahl(id);
+    setWerkzeug(null);
+  };
+  const brichAb = () => { zug.current = null; setEntwurf(null); setVorschau(null); };
+  const tippe = (e: PointerEvent) => setWahl((e.target as Element).closest("[data-id]")?.getAttribute("data-id") ?? null);
+
+  const taste = (e: KeyboardEvent) => {
+    const strg = e.ctrlKey || e.metaKey;
+    if (inFeld(e)) return;
+    const k = e.key.toLowerCase();
+    if (strg && k === "z") { e.preventDefault(); schritt({ was: e.shiftKey ? "vor" : "zurueck" }); return; }
+    if (strg && k === "y") { e.preventDefault(); schritt({ was: "vor" }); return; }
+    if (e.key === "Escape") {
+      if (zug.current) brichAb(); else if (werkzeug) { setWerkzeug(null); setVorschau(null); } else setWahl(null);
+      return;
+    }
+    const t = teile.find((x) => x.id === ((e.target as Element).closest("[data-id]")?.getAttribute("data-id") ?? wahl));
+    if (!t) return;
+    if (strg && k === "d") { e.preventDefault(); kopiere(t); return; }
+    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); entferne(t.id); return; }
+    const r = RICHTUNG[e.key];
+    if (!r || strg) return;
+    e.preventDefault();
+    const weit = e.shiftKey ? 100 : RASTER;
+    const mit = new Set([t.id, ...inhaltVon(t, teile)]);
+    setWahl(t.id);
+    setze(teile.map((x) => (mit.has(x.id) ? { ...x, x: x.x + r[0] * weit, y: x.y + r[1] * weit } : x)), `${t.id}.pfeil`);
+  };
+
   const abbrechen = () => {
     if (!geaendert) return schliessen();
-    modal.confirm({ title: "Änderungen verwerfen?", okText: "Verwerfen", cancelText: "Weiter bearbeiten", onOk: schliessen });
+    modal.confirm({ title: "Änderungen verwerfen?", okText: "Verwerfen", cancelText: "Weiter zeichnen", onOk: () => schliessen() });
   };
+  const speichere = (liste: PlanTeil[]) => fuehreAus(
+    () => hallenplanSpeichernAction(plan.id, { standort: plan.standort, stand: plan.stand, name: name.trim(), teile: liste }),
+    liste.length > 0 ? "Grundriss gespeichert." : `${plan.name} gelöscht.`, () => schliessen(liste.length > 0 ? "gespeichert" : "geloescht"),
+  );
+  const loeschen = () => modal.confirm({
+    title: `${plan.name} löschen?`, content: "Der Grundriss ist danach weg, seine Fahrzeuge haben keinen Stellplatz mehr.",
+    okText: "Löschen", okButtonProps: { danger: true }, cancelText: "Abbrechen", autoFocusButton: "cancel", onOk: () => speichere([]),
+  });
 
   const fz = aktiv?.fahrzeugId ? je.get(aktiv.fahrzeugId) : undefined;
-  const masse = fz ? [fz.masse.laengeCm, fz.masse.breiteCm, fz.masse.hoeheCm] : [];
-  return (
-    <div className={s.editor} data-rolle="plan-editor">
-      <div className={s.rahmen}>
-        <div
-          ref={grund} className={`${s.flaeche} ${s.raster}`} data-rolle="flaeche"
-          style={{ ...flaecheStil(flaeche), backgroundSize: `${10000 / flaeche.breite}% ${10000 / flaeche.laenge}%` }}
-          onPointerDown={() => setWahl(null)} onPointerMove={ziehe} onPointerUp={() => { zug.current = null; }} onPointerCancel={() => { zug.current = null; }}
-        >
-          <Waende plan={{ ...flaeche, teile }} />
-          {inZeichenfolge(teile).map((t) => {
-            const f = t.fahrzeugId ? je.get(t.fahrzeugId) : undefined;
-            return (
-              <button
-                key={t.id} type="button" aria-label={ansage(t, f)} aria-pressed={t.id === wahl} data-teil={t.art} {...platzDaten(t, f)}
-                className={`${teilKlasse(t)} ${s.greifbar}${t.id === wahl ? ` ${s.gewaehlt}` : ""}`} style={teilStil(t, flaeche)}
-                onPointerDown={(e) => greife(e, t, "schieben")} onKeyDown={(e) => taste(e, t)} onClick={() => setWahl(t.id)}
-              >
-                <TeilInhalt t={t} f={f} hinweise />
-              </button>
-            );
-          })}
-          {aktiv ? (
-            <div
-              className={s.griff} data-rolle="griff" aria-hidden onPointerDown={(e) => greife(e, aktiv, "groesse")}
-              style={{ left: `${((aktiv.x + aktiv.breite) / flaeche.breite) * 100}%`, top: `${((aktiv.y + aktiv.laenge) / flaeche.laenge) * 100}%` }}
-            />
-          ) : null}
+  const griffe = !aktiv || werkzeug ? [] : istOeffnung(aktiv.art) ? (aktiv.breite >= aktiv.laenge ? (["w", "o"] as const) : (["n", "s"] as const)) : GRIFFE;
+  const masse = aktiv ? (istOeffnung(aktiv.art) ? `${cmAlsMeter(oeffnungsLaenge(aktiv))} m` : `${cmAlsMeter(aktiv.breite)} × ${cmAlsMeter(aktiv.laenge)} m`) : "";
+  const prozent = (cm: number) => `${(cm / EBENE.breite) * 100}%`;
+
+  return createPortal(
+    <div ref={schirm} className={s.schirm} role="dialog" aria-modal aria-label={`Grundriss ${plan.standort}`} tabIndex={-1} onKeyDown={taste} data-rolle="plan-editor">
+      <div className={s.kopf}>
+        <div className={s.titel}><strong>{name || plan.name}</strong><span>{plan.standort}</span></div>
+        <div className={s.schritte}>
+          <Button aria-label="Rückgängig" icon={<Icons8Ikone name="undo" />} disabled={v.vorher.length === 0} onClick={() => schritt({ was: "zurueck" })} />
+          <Button aria-label="Wiederholen" icon={<Icons8Ikone name="redo" />} disabled={v.nachher.length === 0} onClick={() => schritt({ was: "vor" })} />
         </div>
+        <Button style={KNOPF} onClick={abbrechen}>Abbrechen</Button>
+        <Button type="primary" style={KNOPF} loading={laeuft} disabled={teile.length === 0 || vorlage} onClick={() => speichere(teile)}>Speichern</Button>
       </div>
 
-      <div className={s.seitenfeld}>
-        <div className={s.zwei}>
-          <Button onClick={abbrechen}>Abbrechen</Button>
-          <Button
-            type="primary" loading={laeuft}
-            onClick={() => fuehreAus(() => hallenplanSpeichernAction(plan.standort, { stand: plan.stand, ...flaeche, teile }), "Grundriss gespeichert.", schliessen)}
-          >
-            Speichern
-          </Button>
-        </div>
-        <section className={s.gruppe}>
-          <h2>Hinzufügen</h2>
-          <div className={s.zwei}>
-            {TEIL_ARTEN.map((art) => (
-              <Button
-                key={art} disabled={teile.length >= TEILE_MAX}
-                onClick={() => { const neu = neuesTeil(randomId(), art, teile, flaeche); aendere((alt) => [...alt, neu]); setWahl(neu.id); }}
+      {vorlage ? (
+        <Startvorlage
+          uebernimm={(neu) => { if (neu.length > 0) { setze(neu); setAusschnitt((n) => n + 1); } else setWerkzeug("halle"); setVorlage(false); }}
+        />
+      ) : (
+        <div className={s.arbeit}>
+          <div className={s.werkzeuge} role="toolbar" aria-label="Hinzufügen">
+            {WERKZEUGE.map((art) => (
+              <button
+                key={art} type="button" className={s.werkzeug} aria-pressed={werkzeug === art} disabled={voll} data-werkzeug={art}
+                onClick={() => { setWerkzeug((alt) => (alt === art ? null : art)); setVorschau(null); setWahl(null); }}
               >
-                {TEIL_WORT[art]}
-              </Button>
+                <span className={`${s.muster} ${teilKlasse({ art })}`} aria-hidden />{TEIL_WORT[art]}
+              </button>
             ))}
           </div>
-        </section>
-        {aktiv ? (
-          <section className={s.gruppe} aria-label={TEIL_WORT[aktiv.art]} data-rolle="eigenschaften" key={aktiv.id}>
-            <h2>{TEIL_WORT[aktiv.art]}</h2>
-            <div className={s.feld}>
-              <label htmlFor="hp-name">Name</label>
-              <Input id="hp-name" maxLength={NAME_MAX} value={aktiv.name} onChange={(e) => setze(aktiv.id, { name: e.target.value })} />
-            </div>
-            {aktiv.art === "platz" ? (
-              <div className={s.feld}>
-                <label htmlFor="hp-fahrzeug">Fahrzeug</label>
-                <Select
-                  id="hp-fahrzeug" value={aktiv.fahrzeugId ?? ""} popupMatchSelectWidth={false}
-                  onChange={(id) => aendere((alt) => stelleAb(alt, aktiv.id, id || null))}
-                  options={[{ value: "", label: "frei" }, ...auswahlgruppen(aktiv, fahrzeuge).map((g) => ({ label: g.titel, title: g.titel, options: g.fahrzeuge.map((x) => ({ value: x.id, label: x.text })) }))]}
-                />
-                {fz ? (
-                  <p className={s.masse} data-rolle="fahrzeug-masse">
-                    {masse.every((m) => m !== null) ? `${masse.map((m) => cmAlsMeter(m)).join(" × ")} m` : null}
-                    {platzHinweise(aktiv, fz).map((w) => <strong key={w} className={s.warnung}>{w === "Maße fehlen" ? "Maße fehlen in der Fahrzeugakte" : w}</strong>)}
-                  </p>
-                ) : null}
+
+          <Leinwand
+            key={ausschnitt} zeichnen flaeche={EBENE} rahmen={huelle(teile)} ebene={ebene} klasse={s.brett} ebenenKlasse={werkzeug ? s.zeichnend : ""}
+            stil={{ cursor: werkzeug ? "crosshair" : undefined }} beginne={beginne} bewege={bewege} beende={beende} brichAb={brichAb} tippe={tippe}
+          >
+            <Waende plan={{ ...EBENE, teile: gezeigt }} />
+            {inZeichenfolge(gezeigt).map((t) => {
+              const f = t.fahrzeugId ? je.get(t.fahrzeugId) : undefined;
+              return (
+                <button
+                  key={t.id} type="button" aria-label={ansage(t, f)} aria-pressed={t.id === aktiv?.id} data-teil={t.art} data-id={t.id} {...platzDaten(t, f)}
+                  className={`${teilKlasse(t)} ${s.greifbar}${t.id === aktiv?.id ? ` ${s.gewaehlt}` : ""}`} style={teilStil(t, EBENE)}
+                  // Mit der Maus wählt schon der Druck; ein Klick ohne Zeiger kommt von der Tastatur.
+                  onClick={(e) => { if (e.detail === 0) setWahl(t.id); }}
+                >
+                  <TeilInhalt t={t} f={f} teile={gezeigt} hinweise />
+                </button>
+              );
+            })}
+            {vorschau && werkzeug ? <div className={`${teilKlasse({ art: werkzeug })} ${s.vorschau}`} style={teilStil(vorschau, EBENE)} /> : null}
+            {entwurf?.linien.map((l) => (
+              <div
+                key={l.achse} className={s.hilfslinie} data-achse={l.achse}
+                style={l.achse === "x" ? { left: prozent(l.wert), top: prozent(l.von), height: prozent(l.bis - l.von) } : { top: prozent(l.wert), left: prozent(l.von), width: prozent(l.bis - l.von) }}
+              />
+            ))}
+            {aktiv ? (
+              <div className={s.auswahl} style={teilStil(aktiv, EBENE)}>
+                {griffe.map((g) => <span key={g} className={s.griff} data-griff={g} />)}
+                <span className={s.massband} data-rolle="mass">{masse}</span>
               </div>
             ) : null}
-            <div className={aktiv.art === "platz" ? s.drei : s.zwei}>
-              <MassFeld id="hp-breite" wort="Breite" wert={aktiv.breite} min={TEIL_MIN} max={flaeche.breite} setze={(v) => setze(aktiv.id, { breite: v! })} />
-              <MassFeld id="hp-laenge" wort="Länge" wert={aktiv.laenge} min={TEIL_MIN} max={flaeche.laenge} setze={(v) => setze(aktiv.id, { laenge: v! })} />
-              {aktiv.art === "platz" ? <MassFeld id="hp-hoehe" wort="Höhe" wert={aktiv.hoehe} min={TEIL_MIN} max={HOEHE_MAX} leer setze={(v) => setze(aktiv.id, { hoehe: v })} /> : null}
-            </div>
-            <div className={s.zwei}>
-              <Button onClick={() => setze(aktiv.id, drehe(aktiv, flaeche))}>Drehen</Button>
-              <Button onClick={() => { aendere((alt) => alt.filter((t) => t.id !== aktiv.id)); setWahl(null); }}>Entfernen</Button>
-            </div>
-          </section>
-        ) : (
-          <section className={s.gruppe} aria-label="Fläche">
-            <h2>Fläche</h2>
-            <div className={s.zwei}>
-              <MassFeld id="hp-flaeche-breite" wort="Breite" wert={flaeche.breite} min={mindest.breite} max={FLAECHE_MAX} setze={(v) => { setFlaeche((f) => ({ ...f, breite: v! })); setGeaendert(true); }} />
-              <MassFeld id="hp-flaeche-laenge" wort="Länge" wert={flaeche.laenge} min={mindest.laenge} max={FLAECHE_MAX} setze={(v) => { setFlaeche((f) => ({ ...f, laenge: v! })); setGeaendert(true); }} />
-            </div>
-          </section>
-        )}
-      </div>
-    </div>
+          </Leinwand>
+
+          <aside className={s.seitenfeld} data-leer={aktiv ? undefined : "ja"}>
+            {aktiv ? (
+              <section className={s.gruppe} aria-label={TEIL_WORT[aktiv.art]} data-rolle="eigenschaften" data-art={aktiv.art} key={aktiv.id}>
+                <h2>{TEIL_WORT[aktiv.art]}</h2>
+                {istOeffnung(aktiv.art) || aktiv.art === "saeule" ? null : (
+                  <div className={s.feld}>
+                    <label htmlFor="hp-name">Name</label>
+                    <Input id="hp-name" maxLength={NAME_MAX} value={aktiv.name} onChange={(e) => patch(aktiv.id, { name: e.target.value }, "name")} />
+                  </div>
+                )}
+                {aktiv.art === "platz" ? (
+                  <div className={s.feld}>
+                    <label htmlFor="hp-fahrzeug">Fahrzeug</label>
+                    <Select
+                      id="hp-fahrzeug" value={aktiv.fahrzeugId ?? ""} popupMatchSelectWidth={false} onChange={(id) => setze(stelleAb(teile, aktiv.id, id || null))}
+                      options={[{ value: "", label: "frei" }, ...auswahlgruppen(aktiv, fahrzeuge).map((g) => ({ label: g.titel, title: g.titel, options: g.fahrzeuge.map((x) => ({ value: x.id, label: x.text })) }))]}
+                    />
+                    {platzHinweise(aktiv, fz).map((w) => <strong key={w} className={s.warnung}>{w === "Maße fehlen" ? "Maße fehlen in der Fahrzeugakte" : w}</strong>)}
+                  </div>
+                ) : null}
+                {istOeffnung(aktiv.art) ? (
+                  <MassFeld
+                    id="hp-breite" wort="Breite" wert={oeffnungsLaenge(aktiv)} min={30} max={TEIL_MAX}
+                    setze={(cm) => patch(aktiv.id, aktiv.breite >= aktiv.laenge ? { breite: cm! } : { laenge: cm! }, "breite")}
+                  />
+                ) : (
+                  <div className={aktiv.art === "platz" ? s.drei : s.zwei}>
+                    <MassFeld id="hp-breite" wort="Breite" wert={aktiv.breite} min={TEIL_MIN} max={TEIL_MAX} setze={(cm) => patch(aktiv.id, { breite: cm! }, "breite")} />
+                    <MassFeld id="hp-laenge" wort="Länge" wert={aktiv.laenge} min={TEIL_MIN} max={TEIL_MAX} setze={(cm) => patch(aktiv.id, { laenge: cm! }, "laenge")} />
+                    {aktiv.art === "platz" ? <MassFeld id="hp-hoehe" wort="Höhe" wert={aktiv.hoehe} min={TEIL_MIN} max={HOEHE_MAX} leer setze={(cm) => patch(aktiv.id, { hoehe: cm }, "hoehe")} /> : null}
+                  </div>
+                )}
+                <div className={s.knoepfe}>
+                  <Button disabled={voll} icon={<Icons8Ikone name="copy" />} onClick={() => kopiere(aktiv)}>Duplizieren</Button>
+                  {istOeffnung(aktiv.art) && hatWand(teile) ? null : <Button onClick={() => wende(aktiv)}>Drehen</Button>}
+                  <Button icon={<Icons8Ikone name="trash" />} onClick={() => entferne(aktiv.id)}>Entfernen</Button>
+                </div>
+              </section>
+            ) : (
+              <section className={s.gruppe} aria-label="Halle">
+                <div className={s.feld}>
+                  <label htmlFor="hp-halle">Name der Halle</label>
+                  <Input
+                    id="hp-halle" maxLength={NAME_MAX} value={name} status={feldFehler.name || name.trim() === "" ? "error" : undefined}
+                    onChange={(e) => schritt({ was: "setze", stand: { teile, name: e.target.value }, schluessel: "halle.name" })}
+                  />
+                  {feldFehler.name ? <strong className={s.warnung}>{feldFehler.name}</strong> : null}
+                </div>
+                {plan.stand > 0 ? <Button icon={<Icons8Ikone name="trash" />} onClick={loeschen}>Halle löschen</Button> : null}
+              </section>
+            )}
+          </aside>
+        </div>
+      )}
+    </div>,
+    document.body,
   );
 }
