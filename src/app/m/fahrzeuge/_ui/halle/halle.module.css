@@ -180,7 +180,7 @@ button.karte { cursor: grab; user-select: none; -webkit-user-select: none; -webk
 .warnung { display: block; color: #8a5200; font-weight: 600; font-size: 13px; }
 :global(:root[data-theme="dark"]) .warnung { color: #d9a032; }
 
-.vorlage { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: center; padding: 24px; max-width: 1200px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+.vorlage { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 320px minmax(0, 850px); justify-content: center; gap: 32px; align-items: center; padding: 24px; }
 .vorlagenBild { min-width: 0; }
 @media (max-width: 760px) {
   .kopf { --knopf: 9px; padding: 8px 10px; gap: 4px; flex-wrap: wrap; }
