@@ -1783,6 +1783,16 @@
     "kind": "excluded",
     "reason": "Leseansicht über den Freigabelink eines Wiki-Bereichs: liefert ein Bild oder einen Anhang dieses Bereichs an anonyme Leser aus; keine Person, keine Änderung."
   },
+  "src/app/m/wiki/_actions/gruppen.ts#gruppeAnlegenAction": { "kind": "context", "via": "verwalte" },
+  "src/app/m/wiki/_actions/gruppen.ts#gruppeUmbenennenAction": { "kind": "context", "via": "verwalte" },
+  "src/app/m/wiki/_actions/gruppen.ts#gruppeLoeschenAction": { "kind": "context", "via": "verwalte" },
+  "src/app/m/wiki/_actions/gruppen.ts#gruppenSortierenAction": { "kind": "context", "via": "verwalte" },
+  "src/app/m/wiki/_actions/gruppen.ts#mitgliedHinzufuegenAction": { "kind": "context", "via": "verwalte" },
+  "src/app/m/wiki/_actions/gruppen.ts#mitgliedEntfernenAction": { "kind": "context", "via": "verwalte" },
+  "src/app/m/wiki/_actions/gruppen.ts#suchePersonenAction": {
+    "kind": "excluded",
+    "reason": "Liest Vorschläge zum Aufnehmen in eine Wiki-Gruppe (bekannte Personen und Personenverzeichnis, höchstens 20); schreibt nichts."
+  },
   "src/app/m/wiki/_actions/schnittstellen.ts#schluesselAnlegenAktion": { "kind": "context", "via": "verwalte" },
   "src/app/m/wiki/_actions/schnittstellen.ts#schluesselWiderrufenAktion": { "kind": "context", "via": "verwalte" },
   "src/app/m/wiki/_actions/wiki.ts#suchenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },

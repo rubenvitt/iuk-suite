@@ -16,7 +16,8 @@ vi.mock("@/core/audit/server", async (original) => ({
 
 import { bauServer } from "@/app/m/mcp/_lib/server";
 import type { McpPerson } from "@/app/m/mcp/_lib/token";
-import { ADMIN } from "../_lib/testAkteure";
+import { gruppenMitglieder } from "../_db/schema";
+import { ADMIN, GRUPPE } from "../_lib/testAkteure";
 import { testDb } from "../_lib/testDb";
 import { bereichAnlegen, seiteAendern, seiteAnlegen, seiteLesen } from "../_lib/vorgaenge";
 import { WIKI_WERKZEUGE, wikiMcp } from "./werkzeuge";
@@ -27,6 +28,11 @@ beforeAll(() => { altesDataDir = process.env.DATA_DIR; ordner = mkdtempSync(join
 afterAll(() => { if (altesDataDir === undefined) delete process.env.DATA_DIR; else process.env.DATA_DIR = altesDataDir; rmSync(ordner, { recursive: true, force: true }); });
 
 const person = (groups: string[]): McpPerson => ({ sub: "sub-mcp", name: "Helferin B", email: "helferin@example.org", groups });
+/** Mit Modulzugang und Mitglied der Wiki-Gruppe „Test I&K“ — die Mitgliedschaft steht nur in der Datenbank (WIKI-3). */
+function iuk(): McpPerson {
+  t.db.insert(gruppenMitglieder).values({ gruppeId: GRUPPE.iuk, nutzer: "sub-mcp", name: "Helferin B", angelegtAm: 1 }).onConflictDoNothing().run();
+  return person(["wiki-nutzer"]);
+}
 
 async function verbinde(p: McpPerson) {
   const server = bauServer(p, [wikiMcp]);
@@ -48,8 +54,8 @@ let kanaele: { id: string };
 beforeEach(() => {
   t.db = testDb();
   t.abgelehnt = [];
-  funk = bereichAnlegen(t.db, ADMIN, { name: "Funk", schreiben: ["iuk"] });
-  drohnen = bereichAnlegen(t.db, ADMIN, { name: "Drohnen", lesen: ["uav"], schreiben: ["uav"] });
+  funk = bereichAnlegen(t.db, ADMIN, { name: "Funk", schreiben: [GRUPPE.iuk] });
+  drohnen = bereichAnlegen(t.db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
   kanaele = seiteAnlegen(t.db, ADMIN, { bereichId: funk.id, titel: "Kanäle", inhalt: "TMO 1 für die Führung" });
   seiteAnlegen(t.db, ADMIN, { bereichId: drohnen.id, titel: "Aufstieg", inhalt: "TMO 1 nur UAV" });
 });
@@ -86,7 +92,7 @@ describe("Wiki im MCP-Server", () => {
   });
 
   it("anlegen, ändern mit Revision, Konflikt nennt die aktuelle Revision", async () => {
-    const { rufe } = await verbinde(person(["wiki-nutzer", "iuk"]));
+    const { rufe } = await verbinde(iuk());
     const neu = json<{ id: string; revision: number; eltern_id: string }>(await rufe("wiki_seite_anlegen", { bereich: funk.slug, titel: "Akkus", markdown: "Laden", eltern_id: kanaele.id }));
     expect(neu).toMatchObject({ revision: 1, eltern_id: kanaele.id });
     const geaendert = json<{ revision: number; markdown: string }>(await rufe("wiki_seite_aendern", { seite_id: neu.id, revision: 1, markdown: "Laden nach jedem Dienst" }));
@@ -99,7 +105,7 @@ describe("Wiki im MCP-Server", () => {
   });
 
   it("verschieben: auf die oberste Ebene und unter eine andere Seite; Zyklen abgelehnt", async () => {
-    const { rufe } = await verbinde(person(["wiki-nutzer", "iuk"]));
+    const { rufe } = await verbinde(iuk());
     const akkus = json<{ id: string }>(await rufe("wiki_seite_anlegen", { bereich: funk.id, titel: "Akkus", eltern_id: kanaele.id }));
     expect(json<{ eltern_id: string | null }>(await rufe("wiki_seite_verschieben", { seite_id: akkus.id, eltern_id: null })).eltern_id).toBeNull();
     expect(json<{ eltern_id: string | null }>(await rufe("wiki_seite_verschieben", { seite_id: kanaele.id, eltern_id: akkus.id })).eltern_id).toBe(akkus.id);
@@ -108,7 +114,7 @@ describe("Wiki im MCP-Server", () => {
   });
 
   it("Datei als Base64 anhängen; kaputtes Base64 und falscher Typ sind Fehler", async () => {
-    const { rufe } = await verbinde(person(["wiki-nutzer", "iuk"]));
+    const { rufe } = await verbinde(iuk());
     const png = await sharp({ create: { width: 4, height: 3, channels: 3, background: "#c00" } }).png().toBuffer();
     const d = json<{ id: string; markdown: string }>(await rufe("wiki_datei_hochladen", { seite_id: kanaele.id, name: "karte.png", inhalt_base64: png.toString("base64") }));
     expect(d.markdown).toBe(`![karte.png](/dateien/${d.id})`);
@@ -119,12 +125,13 @@ describe("Wiki im MCP-Server", () => {
   });
 
   it("gibt keine Daten von Personen heraus", async () => {
-    const { rufe } = await verbinde(person(["wiki-nutzer", "iuk"]));
+    const { rufe } = await verbinde(iuk());
     await rufe("wiki_seite_aendern", { seite_id: kanaele.id, revision: 1, titel: "Kanäle neu" });
     const alles = [
       await rufe("wiki_bereiche"), await rufe("wiki_seiten", { bereich: funk.id }), await rufe("wiki_seite", { seite_id: kanaele.id }),
       await rufe("wiki_suchen", { begriff: "TMO" }),
     ].map((r) => JSON.stringify(r)).join("\n");
-    expect(alles).not.toMatch(/Helferin B|helferin@example\.org|sub-mcp|Admin|wiki-nutzer|"iuk"/);
+    expect(alles).not.toMatch(/Helferin B|helferin@example\.org|sub-mcp|Admin|wiki-nutzer|Test I&K|Test UAV/);
+    expect(alles).not.toContain(GRUPPE.iuk);
   });
 });

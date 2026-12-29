@@ -4,6 +4,8 @@
  *
  * - Modulzugang: eine Zugangsgruppe (`SUITE_ACCESS_GROUP_WIKI`, Vorgabe `wiki-nutzer`) oder Modul-Admin
  *   (`SUITE_ADMIN_GROUP_WIKI`, Vorgabe `wiki-admin`; der Suite-Admin zählt nach `isModuleAdmin` mit).
+ * - Gruppen je Bereich sind die eigenen Gruppen des Wikis (WIKI-3), keine Pocket-ID-Gruppen: `akteur.gruppen`
+ *   trägt die Kennungen der Wiki-Gruppen, in denen die Person Mitglied ist (`gruppenVon` in `zugang.ts`).
  * - Lesen eines Bereichs: Modul-Admin, oder Modulzugang und (`lesen` leer oder eine Gruppe darin oder
  *   Schreibrecht).
  * - Schreiben: Modul-Admin, oder Modulzugang und eine Gruppe in `schreiben`.
@@ -11,7 +13,8 @@
  * - API-Schlüssel: nur seine Bereiche, schreiben nur mit Recht `schreiben`.
  * - Freigabelink: genau sein Bereich, nur lesen.
  *
- * Die Gruppen des Bereichs kommen immer aus der Datenbank, nie aus der Anfrage (IDOR).
+ * Die Gruppen des Bereichs UND die Mitgliedschaften der Person kommen immer aus der Datenbank, nie aus der Anfrage
+ * (IDOR).
  */
 import type { AuditActor } from "@/core/audit/types";
 import { hasAnyGroup, isModuleAdmin } from "@/core/groups";
@@ -31,19 +34,23 @@ export function hatWikiZugang(groups: readonly string[] | null | undefined, env:
   return hasAnyGroup(groups, requiredGroupsFor(getModule("wiki"), env)) || istWikiAdmin(groups, env);
 }
 
-/** Die Person einer Sitzung (App) oder eines MCP-Tokens (`alsViewer`) als Akteur. */
+/**
+ * Die Person einer Sitzung (App) oder eines MCP-Tokens (`alsViewer`) als Akteur. Zugang und Admin aus den
+ * Pocket-ID-Gruppen der Sitzung; `wikiGruppen` sind ihre Mitgliedschaften aus der Datenbank (ohne = keine).
+ */
 export function akteurAusViewer(
   viewer: { id?: string | null; name?: string | null; email?: string | null; groups?: readonly string[] | null },
   env: EnvLike = process.env,
+  wikiGruppen: readonly string[] = [],
 ): Akteur {
-  const gruppen = [...(viewer.groups ?? [])];
+  const pocket = [...(viewer.groups ?? [])];
   return {
     art: "person",
     sub: viewer.id ?? "",
     name: (viewer.name ?? viewer.email ?? "").trim() || "Unbekannt",
-    gruppen,
-    zugang: !!viewer.id && hatWikiZugang(gruppen, env),
-    admin: !!viewer.id && istWikiAdmin(gruppen, env),
+    gruppen: viewer.id ? [...wikiGruppen] : [],
+    zugang: !!viewer.id && hatWikiZugang(pocket, env),
+    admin: !!viewer.id && istWikiAdmin(pocket, env),
   };
 }
 

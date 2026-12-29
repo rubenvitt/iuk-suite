@@ -1263,6 +1263,16 @@
   white-space: nowrap;
 }
 
+/* Namen (Gruppen, Mitglieder) dürfen umbrechen: ein langer Name machte die Seite sonst auf dem Telefon breiter. */
+.chipLang {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mitglieder {
+  margin-block-start: 12px;
+}
+
 .kopfzeile {
   display: flex;
   flex-wrap: wrap;

@@ -1151,6 +1151,23 @@ export const AUDIT_TABLES = {
     "seiten_suche": {
       "mode": "excluded",
       "reason": "Virtuelle FTS5-Tabelle der Volltextsuche; Trigger an seiten führen sie nach, sie hält nur eine Kopie von Titel und Inhalt."
+    },
+    "gruppen": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "gruppen_mitglieder": {
+      "mode": "audited",
+      "primaryKey": [
+        "gruppe_id",
+        "nutzer"
+      ]
+    },
+    "personen": {
+      "mode": "excluded",
+      "reason": "Anzeigenamen-Cache beim Öffnen des Wikis (Quelle der Personensuche); Rechte stehen in gruppen_mitglieder."
     }
   },
   "konto": {

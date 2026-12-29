@@ -10,14 +10,13 @@ export const SLUG_MAX = 80;
 export const NOTIZ_MAX = 300;
 /** Ein Handbuchkapitel mit Tabellen passt locker hinein; ein eingefügter Datenbank-Dump nicht. */
 export const INHALT_MAX = 200_000;
-export const GRUPPE_MAX = 64;
+export const GRUPPE_NAME_MAX = 60;
 export const GRUPPEN_MAX = 30;
 
 export const idSchema = z.string().uuid();
 
-const gruppen = z.array(z.string().trim().min(1).max(GRUPPE_MAX).regex(/^[^\s,]+$/, "Gruppennamen ohne Leerzeichen und Komma."))
-  .max(GRUPPEN_MAX)
-  .transform((g) => [...new Set(g)]);
+/** Kennungen von Wiki-Gruppen (WIKI-3); ob es sie gibt, prüft der Vorgang. */
+const gruppen = z.array(idSchema).max(GRUPPEN_MAX).transform((g) => [...new Set(g)]);
 
 const slug = z.string().trim().toLowerCase().min(1).max(SLUG_MAX).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Nur Kleinbuchstaben, Ziffern und Bindestriche.");
 
@@ -59,6 +58,15 @@ export const seiteVerschiebenEingabe = z.object({
   position: z.number().int().min(0).optional(),
 });
 export type SeiteVerschiebenEingabe = z.input<typeof seiteVerschiebenEingabe>;
+
+export const gruppeEingabe = z.object({
+  name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(GRUPPE_NAME_MAX),
+});
+
+export const mitgliedEingabe = z.object({
+  gruppeId: idSchema,
+  nutzer: z.string().trim().min(1).max(200),
+});
 
 export const freigabeGueltigkeit = z.union([z.null(), z.literal(30), z.literal(90)]);
 

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { apiSchluessel } from "../_db/schema";
-import { ADMIN, IUK } from "./testAkteure";
+import { ADMIN, IUK, GRUPPE } from "./testAkteure";
 import { bearerAus, schluesselHash, schluesselPruefen } from "./schluessel";
 import { testDb } from "./testDb";
 import { bereichAnlegen, schluesselAnlegen, schluesselListe, schluesselWiderrufen, seiteAendern, seiteAnlegen, seitenLesen } from "./vorgaenge";
 
 function aufbau() {
   const db = testDb();
-  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", schreiben: ["iuk"] });
-  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: ["uav"] });
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", schreiben: [GRUPPE.iuk] });
+  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav] });
   return { db, funk, drohnen };
 }
 

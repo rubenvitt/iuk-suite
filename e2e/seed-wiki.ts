@@ -1,5 +1,5 @@
 /**
- * Migriert `wiki.db` und legt an, was `e2e/wiki-oeffentlich.spec.ts` und `e2e/wiki-api.spec.ts` brauchen (feste
+ * Migriert `wiki.db` und legt an, was `e2e/wiki-oeffentlich.spec.ts`, `e2e/wiki-api.spec.ts` und `e2e/wiki.spec.ts` brauchen (feste
  * Kennungen, fester Freigabelink, feste Schlüssel aus `e2e/helpers/wiki.ts`): gerufen EINMAL aus `webServer.command`
  * in `playwright.config.ts`, VOR `next dev` (Bauform wie `e2e/seed-fahrzeuge.ts`). Idempotent.
  *
@@ -10,10 +10,12 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { moduleDbPath, openModuleDatabase } from "@/core/db";
 import { getDb } from "@/app/m/wiki/_db/client";
-import { apiSchluessel, bereiche, revisionen, seiten } from "@/app/m/wiki/_db/schema";
+import { apiSchluessel, bereiche, gruppen, gruppenMitglieder, personen, revisionen, seiten } from "@/app/m/wiki/_db/schema";
 import { freigabeHash } from "@/app/m/wiki/_lib/freigabe";
 import { schluesselHash } from "@/app/m/wiki/_lib/schluessel";
-import { WIKI_E2E_BEREICH, WIKI_E2E_INTERN, WIKI_E2E_SCHLUESSEL, WIKI_E2E_SEITEN, WIKI_E2E_TOKEN } from "./helpers/wiki";
+import {
+  WIKI_E2E_BEREICH, WIKI_E2E_GRUPPE, WIKI_E2E_INTERN, WIKI_E2E_MITGLIED, WIKI_E2E_PERSON, WIKI_E2E_SCHLUESSEL, WIKI_E2E_SEITEN, WIKI_E2E_TOKEN,
+} from "./helpers/wiki";
 
 function migriere(): void {
   const sqlite = openModuleDatabase(moduleDbPath("wiki"));
@@ -34,14 +36,18 @@ const START = `Die Kanäle gelten für Übungen im Kreisgebiet.
 
 function seede(): void {
   const db = getDb();
-  if (db.select({ id: bereiche.id }).from(bereiche).where(eq(bereiche.id, WIKI_E2E_BEREICH.id)).get()) return;
   const jetzt = Date.now();
+  // Gruppe und Personen (WIKI-3) vor dem Abbruch unten: eine ältere e2e-Datenbank hat die Bereiche schon.
+  db.insert(gruppen).values({ ...WIKI_E2E_GRUPPE, sortierung: 0, angelegtAm: jetzt, geaendertAm: jetzt }).onConflictDoNothing().run();
+  db.insert(personen).values([WIKI_E2E_MITGLIED, WIKI_E2E_PERSON]).onConflictDoNothing().run();
+  db.insert(gruppenMitglieder).values({ gruppeId: WIKI_E2E_GRUPPE.id, ...WIKI_E2E_MITGLIED, angelegtAm: jetzt }).onConflictDoNothing().run();
+  if (db.select({ id: bereiche.id }).from(bereiche).where(eq(bereiche.id, WIKI_E2E_BEREICH.id)).get()) return;
   db.transaction((tx) => {
     tx.insert(bereiche).values({
-      ...WIKI_E2E_BEREICH, sortierung: 90, lesen: [], schreiben: ["wiki-e2e"], freigabeAn: true, freigabeToken: WIKI_E2E_TOKEN,
+      ...WIKI_E2E_BEREICH, sortierung: 90, lesen: [], schreiben: [WIKI_E2E_GRUPPE.id], freigabeAn: true, freigabeToken: WIKI_E2E_TOKEN,
       freigabeHash: freigabeHash(WIKI_E2E_TOKEN), freigabeGueltigTage: null, freigabeAblaufAm: null, angelegtAm: jetzt, geaendertAm: jetzt,
     }).run();
-    tx.insert(bereiche).values({ ...WIKI_E2E_INTERN, sortierung: 91, lesen: ["wiki-e2e"], schreiben: ["wiki-e2e"], angelegtAm: jetzt, geaendertAm: jetzt }).run();
+    tx.insert(bereiche).values({ ...WIKI_E2E_INTERN, sortierung: 91, lesen: [WIKI_E2E_GRUPPE.id], schreiben: [WIKI_E2E_GRUPPE.id], angelegtAm: jetzt, geaendertAm: jetzt }).run();
     const seite = (s: { id: string; titel: string; slug: string }, bereichId: string, inhalt: string, elternId: string | null, sortierung: number) => {
       tx.insert(seiten).values({
         id: s.id, bereichId, elternId, titel: s.titel, slug: s.slug, inhalt, sortierung, revision: 1, angelegtAm: jetzt, geaendertAm: jetzt,
@@ -64,4 +70,4 @@ function seede(): void {
 // Kein Top-Level-`await`: `tsx` übersetzt dieses Skript nach CJS.
 migriere();
 seede();
-console.log(`[e2e] wiki migriert + Freigabe und Schlüssel sichergestellt: ${moduleDbPath("wiki")}`);
+console.log(`[e2e] wiki migriert + Freigabe, Schlüssel und Gruppe sichergestellt: ${moduleDbPath("wiki")}`);

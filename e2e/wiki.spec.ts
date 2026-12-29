@@ -3,8 +3,9 @@ import { devLogin, E2E_PORT, klickeWennRuhig, warteAufGestreamteInhalte } from "
 
 /**
  * MODUL WIKI im echten Browser: Bereich anlegen, Seite schreiben und lesen, bearbeiten, über die Suchpalette
- * finden und den Freigabelink im Bereich-Flyin einschalten. Die e2e-Datenbank bringt keine Wiki-Daten mit; jeder
- * Test legt seinen Bereich mit eindeutigem Namen selbst an. Am Ende: kein seitlicher Überlauf auf dem Telefon.
+ * finden, den Freigabelink im Bereich-Flyin einschalten und über eine Wiki-Gruppe Schreibrecht vergeben (WIKI-3).
+ * Jeder Test legt seinen Bereich mit eindeutigem Namen selbst an (`e2e/seed-wiki.ts` bringt nur die Bereiche der
+ * Leseansicht und der API mit). Am Ende: kein seitlicher Überlauf auf dem Telefon, auch in Bereichen und Gruppen.
  */
 const HOST = "wiki.localtest.me";
 const url = (p: string) => `http://${HOST}:${E2E_PORT}${p}`;
@@ -110,6 +111,68 @@ test.describe("Wiki am Desktop", () => {
     await expect(schalter).not.toBeChecked();
     await expect(eintrag.getByTestId("wiki-freigabe-aktiv")).toHaveCount(0);
   });
+
+  test("Gruppe anlegen, Person aufnehmen und ihr im Bereich das Schreiben geben (WIKI-3)", async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    const nr = Date.now();
+    const email = `wiki-gruppe-${nr}@localtest.me`;
+    // Die künftige Redakteurin öffnet das Wiki einmal; danach kennt es sie (`personen`).
+    const nutzerKontext = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const nutzer = await nutzerKontext.newPage();
+    await devLogin(nutzer, { host: HOST, email, groups: "wiki-nutzer" });
+    await warteAufGestreamteInhalte(nutzer);
+
+    await anmelden(page, "wiki-gruppen");
+    const bereich = `Redaktion ${nr}`;
+    await bereichAnlegen(page, bereich);
+    const bereichUrl = page.url();
+
+    await page.goto(url("/gruppen"));
+    await warteAufGestreamteInhalte(page);
+    await expect(page.getByRole("heading", { level: 1, name: "Gruppen" })).toBeVisible();
+    await klickeWennRuhig(page.getByRole("button", { name: "Gruppe anlegen" }));
+    const gruppe = `Redakteure ${nr}`;
+    await page.getByRole("dialog", { name: "Gruppe anlegen" }).getByLabel("Name").fill(gruppe);
+    await page.getByRole("dialog", { name: "Gruppe anlegen" }).getByRole("button", { name: "Anlegen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Gruppe bearbeiten" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel("Mitglieder").fill("Dev");
+    await klickeWennRuhig(page.locator(`[data-vorschlag="dev:${email}"]`));
+    await expect(dialog.getByTestId("wiki-mitglied")).toHaveCount(1);
+    await dialog.locator("button", { hasText: "Schließen" }).click();
+    await expect(page.getByTestId("wiki-gruppe-zeile").filter({ hasText: gruppe })).toContainText("1 Mitglied");
+
+    // Vorher darf sie im Bereich nur lesen.
+    await nutzer.goto(bereichUrl);
+    await warteAufGestreamteInhalte(nutzer);
+    await expect(nutzer.getByRole("heading", { level: 1, name: bereich })).toBeVisible();
+    await expect(nutzer.getByRole("main").getByRole("button", { name: "Neue Seite" })).toHaveCount(0);
+
+    await page.goto(bereichUrl);
+    await warteAufGestreamteInhalte(page);
+    await klickeWennRuhig(page.getByRole("main").getByRole("button", { name: "Zugriff", exact: true }));
+    const flyin = page.getByTestId("wiki-bereich-flyin");
+    await expect(flyin).toBeVisible();
+    await flyin.getByLabel("Schreiben").click();
+    await page.keyboard.type(`Redakteure ${nr}`);
+    const speichern = page.waitForResponse((r) => r.request().method() === "POST" && r.url().startsWith(url("/")));
+    await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: gruppe }).click();
+    expect((await speichern).ok()).toBe(true);
+    await page.keyboard.press("Escape");
+
+    await page.goto(url("/bereiche"));
+    await warteAufGestreamteInhalte(page);
+    await expect(page.getByTestId("wiki-bereich-zeile").filter({ hasText: bereich })).toContainText(`Schreiben: ${gruppe}`);
+    await page.goto(url("/gruppen"));
+    await warteAufGestreamteInhalte(page);
+    await expect(page.getByTestId("wiki-gruppe-zeile").filter({ hasText: gruppe })).toContainText("in 1 Bereich");
+
+    // Jetzt darf sie schreiben — ohne neue Anmeldung, die Mitgliedschaft steht in der Datenbank.
+    await nutzer.reload();
+    await warteAufGestreamteInhalte(nutzer);
+    await expect(nutzer.getByRole("main").getByRole("button", { name: "Neue Seite" })).toBeVisible();
+    await nutzerKontext.close();
+  });
 });
 
 for (const breite of [320, 390] as const) {
@@ -133,5 +196,16 @@ for (const breite of [320, 390] as const) {
     await klickeWennRuhig(page.getByTestId("wiki-seiten-knopf"));
     await expect(page.getByTestId("wiki-suche").last()).toBeVisible();
     await pruefe("Navigation");
+    // Verwaltung: die Gruppe aus `e2e/seed-wiki.ts` hat ein Mitglied mit langem Namen.
+    for (const pfad of ["/bereiche", "/gruppen"]) {
+      await page.goto(url(pfad));
+      await warteAufGestreamteInhalte(page);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await pruefe(pfad);
+    }
+    await klickeWennRuhig(page.getByRole("button", { name: "Aktionen für e2e Redaktion" }));
+    await klickeWennRuhig(page.getByRole("menuitem", { name: "Bearbeiten" }));
+    await expect(page.getByRole("dialog", { name: "Gruppe bearbeiten" })).toBeVisible();
+    await pruefe("Gruppe bearbeiten");
   });
 }

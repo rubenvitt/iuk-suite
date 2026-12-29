@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bereiche } from "../_db/schema";
 import { aufrufStatistik, FREIGABE_TOKEN_MUSTER, freigabeHash } from "./freigabe";
-import { ADMIN, IUK } from "./testAkteure";
+import { ADMIN, IUK, GRUPPE } from "./testAkteure";
 import { testDb } from "./testDb";
 import {
   bereichAnlegen, bereichVerwalten, dateiLesen, freigabeAufrufZaehlen, freigabeAusschalten, freigabeEinschalten, freigabeNeuErzeugen,
@@ -13,8 +13,8 @@ const T0 = Date.UTC(2026, 11, 28, 12);
 
 function aufbau() {
   const db = testDb();
-  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", lesen: ["iuk"], schreiben: ["iuk"] });
-  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: ["uav"], schreiben: ["uav"] });
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", lesen: [GRUPPE.iuk], schreiben: [GRUPPE.iuk] });
+  const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
   return { db, funk, drohnen };
 }
 
