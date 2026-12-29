@@ -282,6 +282,29 @@ test("Hallenplan: Stellplatz zeichnen, Fahrzeug von Platz zu Platz ziehen, Akte 
   expect((await schirm.goto(`${FAHRZEUGE}/hallentafel?${HALLE}`))?.status()).toBe(404);
   await bildschirm.close();
 
+  // Eine große Halle in einem Zug: am Rand zoomt der Ausschnitt hinaus, bis sie über 50 m misst (IDA-498).
+  await page.goto(`${FAHRZEUGE}/hallenplan?${HALLE}`);
+  await warteAufGestreamteInhalte(page);
+  await klickeWennRuhig(page.getByRole("button", { name: "Weitere Halle" }));
+  await klickeWennRuhig(editor.getByRole("button", { name: "Leer anfangen" }));
+  const brett = (await editor.locator("[data-rolle='leinwand']").boundingBox())!;
+  await page.mouse.move(brett.x + 80, brett.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(brett.x + brett.width / 2, brett.y + brett.height / 2, { steps: 5 });
+  await page.mouse.move(brett.x + brett.width - 4, brett.y + brett.height - 60, { steps: 5 });
+  await expect.poll(async () => Number((await editor.locator("[data-rolle='mass']").textContent())!.split(",")[0])).toBeGreaterThan(50);
+  await page.mouse.up();
+  // Der Griff sitzt danach am Rand; auch von dort geht es weiter.
+  const griff = (await editor.locator("[data-griff='o']").boundingBox())!;
+  await page.mouse.move(griff.x + griff.width / 2, griff.y + griff.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(brett.x + brett.width + 20, griff.y + griff.height / 2, { steps: 4 });
+  await expect.poll(async () => Number((await editor.locator("[data-rolle='mass']").textContent())!.split(",")[0])).toBeGreaterThan(80);
+  await page.mouse.up();
+  await klickeWennRuhig(editor.getByRole("button", { name: "Abbrechen", exact: true }));
+  await page.getByRole("button", { name: "Verwerfen" }).click();
+  await expect(editor).toHaveCount(0);
+
   // Eine zweite Halle aus der Startvorlage, danach wieder weg.
   await page.goto(`${FAHRZEUGE}/hallenplan?${HALLE}`);
   await warteAufGestreamteInhalte(page);
