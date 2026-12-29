@@ -19,6 +19,8 @@ vi.mock("../../../_db/client", () => ({ getDb: () => db.t }));
 vi.mock("@/core/audit/server", () => ({ auditDenied: vi.fn(), auditAccessActor: (s: string) => s }));
 vi.mock("@/core/shell/moduleUrl", () => ({ moduleUrl: (k: string) => (k === "fahrzeuge" ? basis.url : null) }));
 vi.mock("@/app/m/fahrzeuge/_lib/bereitstellung", () => ({
+  kurzname: (s: { typ: string; funkkenner: string }) => `${s.typ} ${s.funkkenner}`,
+  bereitgestellteFahrzeuge: () => ({ fahrzeuge: [{ id: "stamm-kdow", typ: "KDOW", funkkenner: "99-10-3", kennzeichen: "UE-RK 9115", aktiv: true }] }),
   technikUebergang: (s: string, q: string, _db: unknown, mehr: unknown) => uebergang(s, q, mehr),
   technikUebergangPfad: (t: string, ziel: string) => `/technik/uebergang?u=${t}${ziel === "melden" ? "&ziel=melden" : ""}`,
 }));
@@ -46,6 +48,7 @@ beforeEach(() => {
     { id: "rtw", name: "RTW", typ: "fahrzeug", aktiv: true, einheitenart: "fahrzeug", stammId: "stamm-rtw" },
     { id: "lose", name: "MTW", typ: "fahrzeug", aktiv: true, einheitenart: "fahrzeug" },
     { id: "tasche", name: "Rucksack", typ: "fahrzeug", aktiv: true, einheitenart: "tasche", stammId: "stamm-x" },
+    { id: "kdow-tasche", name: "99-10-3", typ: "fahrzeug", aktiv: true, einheitenart: "tasche", kennung: "UE-RK-9115" },
   ]).run();
 });
 afterEach(() => { t.schliessen(); vi.clearAllMocks(); });
@@ -56,6 +59,11 @@ describe("GET /helfer/fahrzeug/technik", () => {
     expect(r.status).toBe(303);
     expect(r.headers.get("Location")).toBe("https://fahrzeuge.example.org/technik/uebergang?u=tok");
     expect(uebergang).toHaveBeenCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "rtw" });
+  });
+
+  it("eine Tasche mit dem Kennzeichen eines Fahrzeugs führt zu diesem Fahrzeug (IDA-493)", async () => {
+    await GET(anfrage("kdow-tasche"));
+    expect(uebergang).toHaveBeenCalledWith("stamm-kdow", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "kdow-tasche" });
   });
 
   it("eine Anmeldung darf jede verknüpfte Einheit", async () => {

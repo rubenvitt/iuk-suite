@@ -26,6 +26,8 @@ vi.mock("@/core/shell/moduleUrl", () => ({ moduleUrl: (k: string) => (k === "fah
 vi.mock("../../_ui/HelferRahmen", () => ({ HelferRahmen: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock("../../_ui/ScanHinweis", () => ({ ScanHinweis: () => <p data-rolle="scan-hinweis" /> }));
 vi.mock("@/app/m/fahrzeuge/_lib/bereitstellung", () => ({
+  kurzname: (s: { typ: string; funkkenner: string }) => `${s.typ} ${s.funkkenner}`,
+  bereitgestellteFahrzeuge: () => ({ fahrzeuge: [{ id: "stamm-kdow", typ: "KDOW", funkkenner: "99-10-3", kennzeichen: "UE-RK 9115", aktiv: true }] }),
   einsatzbereitschaft: (id: string) => (id === "stamm-rtw" ? { status: "nicht_einsatzbereit", wort: "nicht einsatzbereit", offen: 1 } : null),
 }));
 
@@ -48,6 +50,7 @@ beforeEach(() => {
     { id: "rtw", name: "RTW 1", typ: "fahrzeug", aktiv: true, einheitenart: "fahrzeug", stammId: "stamm-rtw" },
     { id: "lose", name: "MTW", typ: "fahrzeug", aktiv: true, einheitenart: "fahrzeug" },
     { id: "tasche", name: "Rucksack", typ: "fahrzeug", aktiv: true, einheitenart: "tasche", stammId: "stamm-x" },
+    { id: "kdow-tasche", name: "99-10-3", typ: "fahrzeug", aktiv: true, einheitenart: "tasche", kennung: "UE-RK-9115" },
   ]).run();
 });
 afterEach(async () => { await unmount(); t.schliessen(); });
@@ -64,6 +67,13 @@ describe("/helfer/fahrzeug — Fahrzeug prüfen", () => {
     expect(query("[data-rolle='wahl-mangel']").getAttribute("href")).toBe("/helfer/fahrzeug/technik?fz=rtw&ziel=melden");
     expect(query("[data-rolle='wahl-technik']").getAttribute("href")).toBe("/helfer/fahrzeug/technik?fz=rtw");
     expect(query("[data-rolle='wahl-technik']").textContent).toBe("Technik prüfen");
+  });
+
+  it("die Karte an einer Tasche mit dem Kennzeichen eines Fahrzeugs öffnet dessen Auswahl (IDA-493)", async () => {
+    zugang.wert = TOKEN("kdow-tasche");
+    await mount(await FahrzeugAuswahl(sp({ fz: "kdow-tasche" })));
+    expect(query("[data-rolle='wahl-kurz']").getAttribute("href")).toBe("/helfer/check?fz=kdow-tasche&art=kurz");
+    expect(query("[data-rolle='wahl-technik']").getAttribute("href")).toBe("/helfer/fahrzeug/technik?fz=kdow-tasche");
   });
 
   it("„Mehr“ klappt den Voll-Check auf", async () => {
