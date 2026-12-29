@@ -62,6 +62,14 @@ test("Technischer Check aus dem Lagerbuch: neuer Mangel sperrt das Fahrzeug, Ver
   });
   expect(nochmal.status(), await nochmal.text()).toBe(200);
 
+  // Erneut geöffnet: die Begründung der Sperre bricht um und bleibt in ihrer Karte.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${FAHRZEUGE}/technik`);
+  await warteAufGestreamteInhalte(page);
+  const grund = page.locator("[data-rolle='einsatz-text']");
+  await expect(grund).toContainText("E2E Bremslicht");
+  expect(await grund.evaluate((e) => e.scrollWidth <= e.clientWidth), "Begründung ragt nicht heraus").toBe(true);
+
   // Die Verwaltung: eine Meldung, das Fahrzeug rot.
   const verwaltung = await browser.newContext();
   const seite = await verwaltung.newPage();
