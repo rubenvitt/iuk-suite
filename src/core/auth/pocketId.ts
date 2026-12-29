@@ -1,6 +1,22 @@
 import { parseGroups } from "@/core/auth/groups";
 
-const SCOPES = process.env.POCKET_ID_SCOPES ?? "openid profile email groups";
+/**
+ * `offline_access` steht IMMER in der Anfrage, auch wenn `POCKET_ID_SCOPES` ihn
+ * nicht nennt (IDA-496). Seit Pocket ID v3 enden die Refresh-Tokens eines
+ * Clients mit der Pocket-ID-Sitzung im Browser, ausser er hat diesen Scope.
+ * Beide liefen nach einer Stunde ab: die erste Erneuerung der Suite kam immer
+ * kurz NACH dem Sitzungsende, bekam `invalid_grant` und meldete die Person ab.
+ * Die `compose.yaml` reicht die Variable stets gesetzt durch, eine Vorgabe
+ * allein kaeme also nie an.
+ *
+ * Preis: eine Abmeldung NUR bei Pocket ID beendet die Suite-Sitzung nicht mehr.
+ * „Ueberall abmelden", Sperren und Loeschen einer Person widerrufen dort weiter
+ * auch diese Tokens, und „Abmelden" in der Suite loescht das Sitzungs-Cookie.
+ */
+export function scopes(env: Record<string, string | undefined> = process.env): string {
+  const gewuenscht = (env.POCKET_ID_SCOPES ?? "openid profile email groups").split(/\s+/).filter(Boolean);
+  return [...new Set([...gewuenscht, "offline_access"])].join(" ");
+}
 
 // Pocket ID requires a `state` param (>=8 chars); next-auth v5 defaults to
 // PKCE-only and omits state+nonce -> Pocket ID rejects with `invalid_state`
@@ -46,7 +62,7 @@ export function pocketIdProvider() {
       : {}),
     authorization: {
       params: {
-        scope: SCOPES,
+        scope: scopes(),
       },
     },
     profile(profile: Record<string, unknown>) {

@@ -53,7 +53,11 @@ type Eintrag =
 
 export type GruppenGedaechtnis = Map<string, Eintrag>;
 
-const gemeinsamesGedaechtnis: GruppenGedaechtnis = new Map();
+/** Auf `globalThis` wie das Gedächtnis in `refresh.ts` (dort die Begründung): sonst vergäße die
+ *  Rechte-Seite nur den Stand ihres eigenen Bündels, nicht den des Proxys. */
+const GEDAECHTNIS_SCHLUESSEL = Symbol.for("iuk.core.auth.gruppenAbgleich");
+type MitGedaechtnis = typeof globalThis & { [GEDAECHTNIS_SCHLUESSEL]?: GruppenGedaechtnis };
+const gemeinsamesGedaechtnis: GruppenGedaechtnis = ((globalThis as MitGedaechtnis)[GEDAECHTNIS_SCHLUESSEL] ??= new Map());
 
 export type AbgleichOptionen = {
   env?: EnvLike;

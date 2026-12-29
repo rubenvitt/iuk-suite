@@ -62,8 +62,20 @@ export type Gedaechtnis = Map<string, { ergebnis: Promise<Ergebnis>; seitMs: num
  * Suite laeuft heute als ein Container (`output: "standalone"`). Kaeme je eine
  * zweite Replik dazu, degradiert dieser Schutz still auf nichts — dann braucht
  * es einen gemeinsamen Speicher.
+ *
+ * AUF `globalThis`, NICHT ALS MODULKONSTANTE (IDA-496): Next buendelt diese
+ * Datei mehrfach — einmal fuer `src/proxy.ts`, einmal fuer `/api/auth/*` —, und
+ * jedes Buendel haette seine eigene Map. `GET /api/auth/session` laeuft durch
+ * BEIDE, und zwar mit demselben alten Cookie: der Proxy rotierte, der Route
+ * Handler loeste dasselbe Token ein zweites Mal ein. Pocket ID v2 widerrief
+ * darauf die Sitzung; v3 laesst das alte Token noch eine Minute gelten, worauf
+ * sich hier nichts verlassen soll. Es genuegte ein Tab, der nach Ablauf des
+ * Access-Tokens wieder den Fokus bekam. Unter Vitest gibt es nur eine Instanz;
+ * der Waechter in `refresh.test.ts` laedt die Datei deshalb zweimal.
  */
-const gemeinsamesGedaechtnis: Gedaechtnis = new Map();
+const GEDAECHTNIS_SCHLUESSEL = Symbol.for("iuk.core.auth.refresh");
+type MitGedaechtnis = typeof globalThis & { [GEDAECHTNIS_SCHLUESSEL]?: Gedaechtnis };
+const gemeinsamesGedaechtnis: Gedaechtnis = ((globalThis as MitGedaechtnis)[GEDAECHTNIS_SCHLUESSEL] ??= new Map());
 
 export type AuffrischOptionen = {
   /**

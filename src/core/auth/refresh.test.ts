@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import type { JWT } from "next-auth/jwt";
 import {
   tokenAuffrischen,
@@ -456,6 +456,30 @@ describe("tokenAuffrischen — Gedaechtnis gegen doppelte Rotation", () => {
     );
     expect(t.aufrufe).toHaveLength(4);
     expect(gedaechtnis.size).toBe(1);
+  });
+
+  /**
+   * IDA-496: Proxy und `/api/auth/*` sind getrennte Buendel mit je einer eigenen
+   * Instanz dieser Datei, und `GET /api/auth/session` durchlaeuft beide mit
+   * demselben Cookie. Zwei Importe ueber `resetModules` stellen das nach — OHNE
+   * `gedaechtnis` in den Optionen, denn um die Vorgabe geht es.
+   */
+  it("zwei Modulinstanzen teilen sich das Gedaechtnis", async () => {
+    const t = transportBauen({ token: erfolgsAntwort() });
+    const ohneGedaechtnis = { darfSchreiben: true, transport: t, jetzt: () => JETZT, env: ENV };
+    const token = abgelaufenerToken({ refreshToken: "rt-zwei-instanzen" });
+
+    vi.resetModules();
+    const proxy = await import("@/core/auth/refresh");
+    vi.resetModules();
+    const route = await import("@/core/auth/refresh");
+    expect(route.tokenAuffrischen).not.toBe(proxy.tokenAuffrischen);
+
+    const a = await proxy.tokenAuffrischen(token, ohneGedaechtnis);
+    const b = await route.tokenAuffrischen(token, ohneGedaechtnis);
+    expect(t.aufrufe).toHaveLength(2);
+    expect(a.refreshToken).toBe("rt-neu");
+    expect(b.refreshToken).toBe("rt-neu");
   });
 });
 
