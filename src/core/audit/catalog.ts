@@ -713,6 +713,12 @@ export const AUDIT_TABLES = {
         "reason": "Technische Kontaktzeit: jeder Aufruf der Meldeseite, das ist keine fachliche Änderung am Link."
       }
     },
+    "fuhrparkplan": {
+      "mode": "audited",
+      "primaryKey": [
+        "stamm_id"
+      ]
+    },
     "technikcheck": {
       "mode": "audited",
       "primaryKey": [

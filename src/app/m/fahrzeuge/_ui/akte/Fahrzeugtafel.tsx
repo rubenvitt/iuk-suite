@@ -62,6 +62,12 @@ function FahrzeugZelle({ x, mitStand }: { x: AkteMitStand; mitStand: boolean }) 
       {/* IDA-490: Einsatzbereitschaft und offene Meldungen; jeder Stichpunkt führt zur Meldung. */}
       <span className={s.gesamt} data-rolle="einsatz"><EinsatzChip einsatz={x.akte.fahrzeug.einsatz} /></span>
       {mitStand ? <span data-rolle="gesamt"><StufenChip stufe={x.stand.stufe}>{STUFE_WORT[x.stand.stufe]}</StufenChip></span> : null}
+      {x.fuhrparkUeberfaellig ? (
+        <span className={s.gesamt} data-rolle="fuhrpark-ueberfaellig">
+          <StufenChip stufe="ueberfaellig" className={s.umbruch}>Fuhrparkcheck überfällig</StufenChip>
+          <span className={s.unter}> seit {datum(x.fuhrparkUeberfaellig)}</span>
+        </span>
+      ) : null}
       <MeldungsPunkte meldungen={x.meldungen ?? []} verlinkt />
     </div>
   );

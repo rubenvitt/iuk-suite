@@ -6,7 +6,7 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { FahrzeugeDb, FahrzeugeSchreiber } from "../_db/client";
-import { fahrzeugakte, pruefung, reifensatz, stammfahrzeug } from "../_db/schema";
+import { fahrzeugakte, fuhrparkplan, pruefung, reifensatz, stammfahrzeug } from "../_db/schema";
 import type { Art, FahrzeugEingabe } from "./eingabe";
 import { EINSATZBEREIT, istEinsatzStatus, type EinsatzStand } from "./technik/typen";
 
@@ -98,7 +98,7 @@ export function setzeAktiv(db: FahrzeugeDb, id: string, aktiv: boolean, jetzt = 
 }
 
 /**
- * Löscht ein Fahrzeug außer Dienst: Akte, Prüfungen und Reifensätze sind weg, die Stammzeile bekommt
+ * Löscht ein Fahrzeug außer Dienst: Akte, Fuhrparkplan, Prüfungen und Reifensätze sind weg, die Stammzeile bekommt
  * `geloeschtAm`. Andere Apps sehen es über die Bereitstellung weiter als außer Dienst und stellen ihre
  * eigene Zeile beim nächsten Abgleich still; die Zuordnungen des Erstimports bleiben, damit er es nicht
  * wieder vorschlägt. Funkkenner und Kennzeichen sind danach wieder frei.
@@ -110,6 +110,7 @@ export function loescheFahrzeug(db: FahrzeugeDb, id: string, jetzt = new Date())
     if (f.aktiv) throw new NochImDienst();
     tx.delete(pruefung).where(eq(pruefung.stammId, id)).run();
     tx.delete(reifensatz).where(eq(reifensatz.stammId, id)).run();
+    tx.delete(fuhrparkplan).where(eq(fuhrparkplan.stammId, id)).run();
     tx.delete(fahrzeugakte).where(eq(fahrzeugakte.stammId, id)).run();
     tx.update(stammfahrzeug).set({ geloeschtAm: jetzt, aktualisiertAm: jetzt }).where(eq(stammfahrzeug.id, id)).run();
   });

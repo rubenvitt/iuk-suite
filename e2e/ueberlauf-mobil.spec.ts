@@ -135,13 +135,19 @@ for (const breite of BREITEN) {
       // Meldung, Check und Fahrzeug aus `e2e/seed-fahrzeuge.ts`: lange Texte, alle Prüfpunkte, Stichpunkte in Tafel und Akte.
       await devLogin(page, { host: "portal.localtest.me", groups: VIELE_GRUPPEN });
       const fehler: string[] = [];
-      for (const pfad of ["/meldungen", `/meldungen/${E2E_MELDUNG_ID}`, "/checks", `/checks/${E2E_CHECK_ID}`, "/tafel", `/fahrzeug/${E2E_TAFEL_FAHRZEUG_ID}`]) {
+      for (const pfad of ["/", "/meldungen", `/meldungen/${E2E_MELDUNG_ID}`, "/checks", `/checks/${E2E_CHECK_ID}`, "/tafel", `/fahrzeug/${E2E_TAFEL_FAHRZEUG_ID}`]) {
         const antwort = await page.goto(`http://fahrzeuge.localtest.me:${E2E_PORT}${pfad}`);
         await warteAufGestreamteInhalte(page);
         expect(antwort?.status(), `fahrzeuge${pfad}: HTTP-Status`).toBeLessThan(400);
         const mass = await ueberlauf(page);
         if (mass.dokument > mass.vw) fehler.push(`fahrzeuge${pfad}: ${mass.dokument}px — ${mass.schuldige.join(" | ")}`);
       }
+      // Die Akte steht noch offen: die eigenen Prüfpunkte passen in ihre Schublade.
+      await page.getByRole("button", { name: "Eigene Prüfpunkte" }).click();
+      const flaeche = page.locator(".ant-drawer-body");
+      await expect(flaeche.getByRole("button", { name: "Kategorie hinzufügen" })).toBeVisible();
+      const breite = await flaeche.evaluate((e) => ({ inhalt: e.scrollWidth, rahmen: e.clientWidth }));
+      if (breite.inhalt > breite.rahmen) fehler.push(`Eigene Prüfpunkte: ${breite.inhalt}px in ${breite.rahmen}px`);
       expect(fehler, fehler.join("\n")).toEqual([]);
     });
 

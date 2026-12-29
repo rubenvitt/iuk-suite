@@ -8,6 +8,7 @@ import { auswerten } from "../../../_lib/akte/regeln";
 import { akteVerweise } from "../../../_lib/akte/verweise";
 import { requireFahrzeugeHost } from "../../../_lib/host";
 import { listeChecks, offeneMeldungen } from "../../../_lib/technik/daten";
+import { fuhrparkStaende, ladeZusatz, standVon } from "../../../_lib/technik/fuhrpark";
 import { darfFahrzeugeVerwalten, requireFahrzeugeZugang, vorbelegterName } from "../../../_lib/zugang";
 import { Fahrzeugakte } from "../../../_ui/akte/Fahrzeugakte";
 
@@ -38,6 +39,7 @@ export default async function FahrzeugakteSeite({ params }: { params: Promise<{ 
         checks={listeChecks(db, { fahrzeug: akte.fahrzeug.id }, AKTE_CHECKS)}
         name={vorbelegterName(viewer)}
         heute={tag}
+        fuhrpark={{ stand: standVon(fuhrparkStaende(db, tag), akte.fahrzeug.id, tag), zusatz: ladeZusatz(db, akte.fahrzeug.id) }}
         verweise={akteVerweise(db, akte.fahrzeug, viewer.groups)}
       />
     </Seite>

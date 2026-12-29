@@ -8,6 +8,7 @@ import type { AkteMitStand } from "../../_lib/akte/typen";
 import { listeHallenlinks } from "../../_lib/hallenlink";
 import { requireFahrzeugeHost } from "../../_lib/host";
 import { offeneMeldungen } from "../../_lib/technik/daten";
+import { fuhrparkStaende } from "../../_lib/technik/fuhrpark";
 import { darfFahrzeugeVerwalten, requireFahrzeugeZugang } from "../../_lib/zugang";
 import { Fahrzeugtafel } from "../../_ui/akte/Fahrzeugtafel";
 import { HallenLinks } from "../../_ui/akte/HallenLinks";
@@ -25,7 +26,14 @@ export default async function FahrzeugtafelSeite() {
   const viewer = await requireFahrzeugeZugang();
   const tag = heute();
   const offen = offeneMeldungen(getDb());
-  const liste: AkteMitStand[] = ladeAkten(getDb()).map((akte) => ({ akte, stand: auswerten(akte, tag), meldungen: offen.get(akte.fahrzeug.id) ?? [] }));
+  const fuhrpark = fuhrparkStaende(getDb(), tag);
+  const liste: AkteMitStand[] = ladeAkten(getDb()).map((akte) => {
+    const f = fuhrpark.get(akte.fahrzeug.id);
+    return {
+      akte, stand: auswerten(akte, tag), meldungen: offen.get(akte.fahrzeug.id) ?? [],
+      fuhrparkUeberfaellig: f?.stufe === "ueberfaellig" ? f.naechster : null,
+    };
+  });
   return (
     <Seite typ="liste">
       <Fahrzeugtafel liste={liste} />

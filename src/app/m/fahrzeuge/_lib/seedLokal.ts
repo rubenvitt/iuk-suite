@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { FahrzeugeDb } from "../_db/client";
-import { fahrzeugakte, fahrzeugmeldung, pruefung, reifensatz, stammfahrzeug, technikcheck } from "../_db/schema";
+import { fahrzeugakte, fahrzeugmeldung, fuhrparkplan, pruefung, reifensatz, stammfahrzeug, technikcheck } from "../_db/schema";
 import { ladeAkten } from "./akte/daten";
 import { reifensatzEingabe, technikEingabe } from "./akte/eingabe";
 import { heute as heuteInZone } from "./akte/heute";
@@ -235,6 +235,20 @@ export function seedLokalTechnik(db: FahrzeugeDb, heute: string = heuteInZone(),
   return n;
 }
 
+/** Termin und eigene Prüfpunkte des Fuhrparkchecks: einer überfällig, einer bald. Nur, solange es noch keinen Plan gibt. */
+export function seedLokalFuhrpark(db: FahrzeugeDb, heute: string = heuteInZone()): number {
+  if (db.select({ id: fuhrparkplan.stammId }).from(fuhrparkplan).limit(1).get()) return 0;
+  const [erstes, zweites] = ladeAkten(db).filter((a) => a.fahrzeug.art === "fahrzeug").map((a) => a.fahrzeug.id);
+  if (erstes) {
+    db.insert(fuhrparkplan).values({
+      stammId: erstes, termin: tageVor(heute, 12),
+      zusatz: [{ schluessel: "x_ladebordwand", titel: "Ladebordwand", aktiv: true, punkte: ["Bedienelemente", "Plattform", "Verriegelung", "Warnleuchten"].map((titel, i) => ({ schluessel: `x_lbw_${i + 1}`, titel, aktiv: true })) }],
+    }).run();
+  }
+  if (zweites) db.insert(fuhrparkplan).values({ stammId: zweites, termin: tageVor(heute, -14) }).run();
+  return [erstes, zweites].filter(Boolean).length;
+}
+
 /**
  * Lokale Demodaten — bewusst NICHT am Boot (`bootstrap.ts`, Eintrag fahrzeuge). Idempotent: steht schon
  * ein Fahrzeug im Bestand, kommt kein Fahrzeug dazu (additiv, nichts wird überschrieben). Die Akten
@@ -253,5 +267,7 @@ export async function seedLokalFahrzeuge(db: FahrzeugeDb): Promise<string[]> {
   meldungen.push(akten > 0 ? `fahrzeuge: ${akten} Fahrzeugakten gefüllt` : "fahrzeuge: Akten vorhanden, nichts geändert");
   const technik = seedLokalTechnik(db);
   meldungen.push(technik > 0 ? `fahrzeuge: ${technik} Fahrzeugmeldungen angelegt` : "fahrzeuge: Meldungen oder Checks vorhanden, nichts geändert");
+  const fuhrpark = seedLokalFuhrpark(db);
+  if (fuhrpark > 0) meldungen.push(`fahrzeuge: ${fuhrpark} Termine für den Fuhrparkcheck angelegt`);
   return meldungen;
 }

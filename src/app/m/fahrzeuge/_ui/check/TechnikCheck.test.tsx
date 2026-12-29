@@ -12,7 +12,7 @@ import { TechnikCheck } from "./TechnikCheck";
 
 /** IDA-490 — der technische Check am Telefon: Wahl wie im Lagerbuch-Check, Mangel mit Einschätzung, Senden. */
 const KONTEXT: CheckKontext = {
-  stammId: "f1", titel: "KTW 11-83-2", kennzeichen: "UE-RK 832", anhaenger: false,
+  art: "technisch", stammId: "f1", titel: "KTW 11-83-2", kennzeichen: "UE-RK 832", anhaenger: false,
   einsatz: { status: "einsatzbereit", text: null, seit: null }, kmAkte: 50_000,
   vorlage: [{
     schluessel: "beleuchtung", titel: "Beleuchtung",

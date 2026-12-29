@@ -31,6 +31,8 @@
 .fahrzeugLink { font-weight: 600; color: inherit; }
 .fest { white-space: nowrap; }
 .gesamt { margin-top: 4px; }
+/* Zwei Klassen, damit die Regel den Chip aus `core/status` schlägt (Falle 5): das lange Wort bricht in der Zelle um. */
+.zelle .umbruch { white-space: normal; }
 .zeile { display: block; white-space: nowrap; }
 /* Ab dem Suite-Breakpoint steht die Tabelle da, und sie misst ihre Spalten am breitesten Inhalt (`max-content`).
    Namen und Aufzählungen brechen deshalb in der Zelle um, statt die Spalte aufzuschieben. Auf der Karte

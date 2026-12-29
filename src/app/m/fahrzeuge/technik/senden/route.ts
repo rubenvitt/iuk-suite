@@ -17,7 +17,7 @@ import { gezaehlt, nimmFotos, type FotoZiel } from "../../_lib/technik/fotoEinga
 import { MAX_MAENGEL } from "../../_lib/technik/grenzen";
 import type { MangelEintrag } from "../../_lib/technik/typen";
 import {
-  akteurAus, antwort, cookieAus, darfFahrzeug, darfPruefen, formularGelesen, fremdeHerkunft, hostAbweisung, quelleAus, technikZugriff,
+  akteurAus, antwort, cookieAus, darfArt, darfFahrzeug, darfPruefen, formularGelesen, fremdeHerkunft, hostAbweisung, quelleAus, technikZugriff,
 } from "../../_lib/technik/zugriff";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +44,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!e.success) return antwort(400, { ok: false, fehler: e.error.issues[0]?.message ?? UNVOLLSTAENDIG });
     const eingabe = e.data;
     if (!darfFahrzeug(zugriff, eingabe.stammId)) return antwort(403, { ok: false, fehler: "Dieser Zugang gilt für ein anderes Fahrzeug." });
+    if (!darfArt(zugriff, eingabe.art)) return antwort(403, { ok: false, fehler: "Für den Fuhrparkcheck fehlt dir das Recht." });
 
     const db = getDb();
     try {

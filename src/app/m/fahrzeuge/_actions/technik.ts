@@ -2,7 +2,7 @@
 
 /**
  * Server Actions für Einsatzbereitschaft und Meldungen (IDA-490). Beides darf jede Person mit Zugang zum
- * Modul, nicht nur Modul-Admins (`requireFahrzeugeZugangAktion`). Muster wie `akte.ts`: Riegel, Eingaben
+ * Modul, nicht nur Modul-Admins (`requireFahrzeugeZugangAktion`); Termin und Prüfpunkte des Fuhrparkchecks nur mit Verwaltungsrecht. Muster wie `akte.ts`: Riegel, Eingaben
  * als `unknown` durch zod, Schreiben im Audit-Kontext, erwartbare Fehler als Satz. Zu welchem Fahrzeug eine
  * Meldung gehört, löst `_lib/technik/daten.ts` aus der Datenbank auf.
  */
@@ -15,12 +15,16 @@ import { heute } from "../_lib/akte/heute";
 import { NichtGefunden } from "../_lib/daten";
 import { bearbeiteMeldung, setzeEinsatz, TechnikFehler } from "../_lib/technik/daten";
 import { einsatzEingabe, meldungEingabe } from "../_lib/technik/eingabe";
-import { anzeigeName, requireFahrzeugeZugangAktion, type Viewer } from "../_lib/zugang";
+import { setzeTermin, speichereZusatz } from "../_lib/technik/fuhrpark";
+import { terminEingabe, zusatzEingabe } from "../_lib/technik/fuhrparkRegeln";
+import { anzeigeName, requireFahrzeugeVerwaltenAktion, requireFahrzeugeZugangAktion, type Viewer } from "../_lib/zugang";
 
 const idSchema = z.string().min(1).max(64);
 
-async function ausfuehren<E>(id: unknown, schema: z.ZodType<E>, eingabe: unknown, schreiben: (id: string, e: E, viewer: Viewer) => void): Promise<ActionErgebnis> {
-  const viewer = await requireFahrzeugeZugangAktion();
+async function ausfuehren<E>(
+  id: unknown, schema: z.ZodType<E>, eingabe: unknown, schreiben: (id: string, e: E, viewer: Viewer) => void, riegel: () => Promise<Viewer> = requireFahrzeugeZugangAktion,
+): Promise<ActionErgebnis> {
+  const viewer = await riegel();
   const kennung = idSchema.safeParse(id);
   if (!kennung.success) return { ok: false, fehler: "Diesen Eintrag gibt es nicht mehr. Lad die Seite neu." };
   const e = schema.safeParse(eingabe);
@@ -46,4 +50,14 @@ export async function einsatzSetzenAction(fahrzeugId: unknown, eingabe: unknown)
 /** Meldung bearbeiten: Status, Zuständig, Notizen, Maßnahme. Der Verlauf trägt den Namen aus der Anmeldung. */
 export async function meldungBearbeitenAction(meldungId: unknown, eingabe: unknown): Promise<ActionErgebnis> {
   return ausfuehren(meldungId, meldungEingabe, eingabe, (id, e, viewer) => { bearbeiteMeldung(getDb(), id, e, anzeigeName(viewer), heute()); });
+}
+
+/** Den ersten Termin des Fuhrparkchecks setzen. */
+export async function fuhrparkTerminAction(fahrzeugId: unknown, eingabe: unknown): Promise<ActionErgebnis> {
+  return ausfuehren(fahrzeugId, terminEingabe, eingabe, (id, e) => { setzeTermin(getDb(), id, e.termin); }, requireFahrzeugeVerwaltenAktion);
+}
+
+/** Die eigenen Kategorien und Prüfpunkte des Fuhrparkchecks speichern. */
+export async function fuhrparkZusatzAction(fahrzeugId: unknown, eingabe: unknown): Promise<ActionErgebnis> {
+  return ausfuehren(fahrzeugId, zusatzEingabe, eingabe, (id, e) => { speichereZusatz(getDb(), id, e.kategorien); }, requireFahrzeugeVerwaltenAktion);
 }

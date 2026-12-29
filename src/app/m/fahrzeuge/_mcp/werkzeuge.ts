@@ -17,7 +17,8 @@ import { ladeAkte, ladeAkten } from "../_lib/akte/daten";
 import { heute } from "../_lib/akte/heute";
 import { auswerten } from "../_lib/akte/regeln";
 import { STUFE_WORT, type AkteDTO, type Auswertung, type PruefStand } from "../_lib/akte/typen";
-import { ausAkten } from "../_lib/faelligkeiten";
+import { ausAkten, ausFuhrpark } from "../_lib/faelligkeiten";
+import { fuhrparkStaende } from "../_lib/technik/fuhrpark";
 import { alsPs, naechsterTermin } from "../_lib/export";
 import type { FahrzeugDTO } from "../_lib/daten";
 import { hatFahrzeugeZugang } from "../_lib/zugang";
@@ -112,11 +113,13 @@ export const fahrzeugeMcp: McpModul = {
 
     server.registerTool("fahrzeuge_faellig", {
       title: "Was steht an (Fahrzeuge)",
-      description: "Prüfungen (HU, UVV, Service, weitere) und Reifen der Fahrzeuge im Dienst, die überfällig sind oder in den nächsten 30 Tagen bzw. 1.000 km anstehen, überfällige zuerst.",
+      description: "Prüfungen (HU, UVV, Service, weitere), Reifen und Fuhrparkchecks der Fahrzeuge im Dienst, die überfällig sind oder in den nächsten 30 Tagen bzw. 1.000 km anstehen, überfällige zuerst.",
       inputSchema: {},
       annotations: LESEN,
     }, () => mit(() => {
-      const eintraege = ausAkten(ladeAkten(getDb()), heute())
+      const tag = heute();
+      const akten = ladeAkten(getDb());
+      const eintraege = [...ausAkten(akten, tag), ...ausFuhrpark(akten, fuhrparkStaende(getDb(), tag), tag)]
         .sort((a, b) => DRINGLICHKEITEN.indexOf(a.dringlichkeit) - DRINGLICHKEITEN.indexOf(b.dringlichkeit) || a.sortierung.localeCompare(b.sortierung))
         // `pfad` ist `/fahrzeug/<id>` (`_lib/faelligkeiten.ts`): die Kennung für fahrzeuge_akte.
         .map((e) => ({ fahrzeugId: e.pfad.replace(/^\/fahrzeug\//, ""), fahrzeug: e.titel, standort: e.wo, art: e.art, zustand: e.zustand, dringlichkeit: e.dringlichkeit, termin: e.sortierung || null }));

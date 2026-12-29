@@ -22,9 +22,10 @@ function fahrzeug(db: TestDb, teil: Record<string, unknown> = {}) {
 
 /** Eine vollständige Sendung: jeder Punkt in Ordnung, Füllstände voll. */
 function sendung(db: TestDb, stammId: string, teil: Partial<CheckEingabe> = {}): CheckEingabe {
-  const k = ladeCheckKontext(db, stammId)!;
+  const art = teil.art ?? "technisch";
+  const k = ladeCheckKontext(db, stammId, art)!;
   return {
-    stammId, vorgangId: "vorgang-1", name: "Alex Beispiel", km: k.anhaenger ? null : 1000, kmNiedrigerBestaetigt: false, bemerkung: "",
+    art, stammId, vorgangId: "vorgang-1", name: "Alex Beispiel", km: k.anhaenger ? null : 1000, kmNiedrigerBestaetigt: false, bemerkung: "",
     punkte: k.vorlage.flatMap((x) => x.punkte.map((p) => ({ punkt: p.schluessel, ergebnis: "ok" as const, ...(p.stufe ? { stufe: "voll" as const } : {}), maengel: [] }))),
     frei: [], ...teil,
   };
@@ -137,9 +138,9 @@ describe("speichereCheck", () => {
   it("sperren mitten im Check: sofort gesperrt, idempotent, beim Abschluss nur verknüpft", () => {
     const db = testDb();
     const f = fahrzeug(db);
-    const s = sperreMitMeldung(db, { stammId: f.id, vorgangId: "sperre-1", name: "Alex Beispiel", punkt: "bremslicht", beschreibung: "Bremse ohne Druck", schadensstelle: "", fotos: 0 }, undefined, JETZT);
+    const s = sperreMitMeldung(db, { art: "technisch", stammId: f.id, vorgangId: "sperre-1", name: "Alex Beispiel", punkt: "bremslicht", beschreibung: "Bremse ohne Druck", schadensstelle: "", fotos: 0 }, undefined, JETZT);
     expect(ladeAkte(db, f.id)!.fahrzeug.einsatz).toMatchObject({ status: "nicht_einsatzbereit", text: "Bremse ohne Druck" });
-    expect(sperreMitMeldung(db, { stammId: f.id, vorgangId: "sperre-1", name: "Alex Beispiel", punkt: "bremslicht", beschreibung: "Bremse ohne Druck", schadensstelle: "", fotos: 0 })).toEqual({ meldungId: s.meldungId, schon: true });
+    expect(sperreMitMeldung(db, { art: "technisch", stammId: f.id, vorgangId: "sperre-1", name: "Alex Beispiel", punkt: "bremslicht", beschreibung: "Bremse ohne Druck", schadensstelle: "", fotos: 0 })).toEqual({ meldungId: s.meldungId, schon: true });
     expect(bekannteMeldungen(db, f.id).map((b) => b.id)).toEqual([s.meldungId]);
     const r = speichereCheck(db, mitMangel(sendung(db, f.id), "bremslicht", [{ art: "gesperrt", schluessel: "g", meldungId: s.meldungId }]), QUELLE, new Map(), JETZT);
     expect(r.meldungen).toEqual([]);
@@ -151,7 +152,7 @@ describe("speichereCheck", () => {
     const db = testDb();
     const f = fahrzeug(db);
     const andere = fahrzeug(db, { funkkenner: "11-83-2", kennzeichen: "UE-RK 832", funkrufname: "Rotkreuz Uelzen 11-83-2" });
-    const s = sperreMitMeldung(db, { stammId: f.id, vorgangId: "s", name: "Alex Beispiel", punkt: null, beschreibung: "Delle", schadensstelle: "", fotos: 2 });
+    const s = sperreMitMeldung(db, { art: "technisch", stammId: f.id, vorgangId: "s", name: "Alex Beispiel", punkt: null, beschreibung: "Delle", schadensstelle: "", fotos: 2 });
     expect(meldungFuerSitzung(db, s.meldungId, f.id)).toEqual({ fotos: 2 });
     expect(meldungFuerSitzung(db, s.meldungId, andere.id)).toBeNull();
   });

@@ -166,6 +166,8 @@ export interface AkteMitStand {
   stand: Auswertung;
   /** Offene und in Bearbeitung befindliche Meldungen (IDA-490); fehlt die Angabe, zeigt die Seite keine. */
   meldungen?: OffeneMeldung[];
+  /** Ist der Fuhrparkcheck überfällig, sein Termin; nur auf der Fahrzeugtafel, nie auf der Hallentafel. */
+  fuhrparkUeberfaellig?: string | null;
 }
 
 /* ---------- Eingaben der Server Actions (`_actions/akte.ts`), geprüft in `eingabe.ts` ---------- */

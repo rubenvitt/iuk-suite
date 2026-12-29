@@ -13,7 +13,9 @@ import { aktivSetzenAction, fahrzeugLoeschenAction } from "../_actions/verwaltun
 import type { FahrzeugDTO } from "../_lib/daten";
 import { ARTEN } from "../_lib/eingabe";
 import { EINSATZ_STATUS, EINSATZ_WORT } from "../_lib/technik/typen";
+import type { Aufgabenliste } from "../_lib/technik/fuhrpark";
 import { FahrzeugFormular } from "./FahrzeugFormular";
+import { Aufgaben } from "./technik/Aufgaben";
 import { EinsatzDialog } from "./technik/EinsatzDialog";
 import { EinsatzChip } from "./technik/teile";
 
@@ -37,7 +39,7 @@ const ART_TEXT = Object.fromEntries(ARTEN.map((a) => [a.wert, a.text])) as Recor
  * (`darfFahrzeugeVerwalten`) riegelt auf dem Server jede Action. „Einsatzbereitschaft ändern“ steht für alle
  * mit Zugang da (IDA-490); `name` belegt den Namen im Dialog vor.
  */
-export function FahrzeugVerwaltung({ liste, darfVerwalten, name }: { liste: FahrzeugDTO[]; darfVerwalten: boolean; name: string }) {
+export function FahrzeugVerwaltung({ liste, darfVerwalten, name, aufgaben = [] }: { liste: FahrzeugDTO[]; darfVerwalten: boolean; name: string; aufgaben?: Aufgabenliste[] }) {
   const { message, modal } = App.useApp();
   const [filter, setFilter] = useState<FilterZustand>({});
   const [formular, setFormular] = useState<{ eintrag: FahrzeugDTO | null } | null>(null);
@@ -122,6 +124,8 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten, name }: { liste: Fahr
           </>
         }
       />
+
+      <Aufgaben listen={aufgaben} />
 
       <Kartentabelle<FahrzeugDTO>
         rowKey="id"

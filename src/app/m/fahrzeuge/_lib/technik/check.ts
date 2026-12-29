@@ -20,11 +20,16 @@ import { tagInZone } from "../akte/heute";
 import { NichtGefunden } from "../daten";
 import { kmHinweisFuer, pruefeCheckEingabe } from "./checkRegeln";
 import { speichereMeldungen, TechnikFehler } from "./daten";
+import { ladeZusatz } from "./fuhrpark";
+import { zusatzVorlage } from "./fuhrparkRegeln";
 import { punkteFuer } from "./katalog";
 import { kurzText } from "./regeln";
 import {
-  type BekannteMeldung, type CheckEingabe, type CheckKontext, type MangelEintrag, type NeueMeldung, type PunktErgebnis, type SperrEingabe,
+  type BekannteMeldung, type CheckArt, type CheckEingabe, type CheckKontext, type Herkunft, type MangelEintrag, type NeueMeldung, type PunktErgebnis, type SperrEingabe,
 } from "./typen";
+
+const HERKUNFT: Record<CheckArt, Herkunft> = { technisch: "technikcheck", fuhrpark: "fuhrparkcheck" };
+const IM_CHECK: Record<CheckArt, string> = { technisch: "Technischen Check", fuhrpark: "Fuhrparkcheck" };
 
 type Tx = Parameters<Parameters<FahrzeugeDb["transaction"]>[0]>[0];
 
@@ -46,16 +51,19 @@ export function bekannteMeldungen(db: FahrzeugeDb | Tx, stammId: string): Bekann
     }]);
 }
 
-/** Was die Check-Seite braucht; `null`, wenn es das Fahrzeug nicht (mehr) gibt. */
-export function ladeCheckKontext(db: FahrzeugeDb, stammId: string): CheckKontext | null {
+/**
+ * Was die Check-Seite braucht; `null`, wenn es das Fahrzeug nicht (mehr) gibt. Der Fuhrparkcheck prüft dieselben
+ * Punkte wie der technische Check und danach die eigenen des Fahrzeugs (`fuhrpark.ts`).
+ */
+export function ladeCheckKontext(db: FahrzeugeDb, stammId: string, art: CheckArt = "technisch"): CheckKontext | null {
   const akte = ladeAkte(db, stammId);
   if (!akte) return null;
   const f = akte.fahrzeug;
   const anhaenger = f.art === "anhaenger";
   return {
-    stammId: f.id, titel: fahrzeugTitel(f), kennzeichen: f.kennzeichen, anhaenger,
+    art, stammId: f.id, titel: fahrzeugTitel(f), kennzeichen: f.kennzeichen, anhaenger,
     einsatz: f.einsatz, kmAkte: anhaenger ? null : akte.km,
-    vorlage: punkteFuer(akte), bekannt: bekannteMeldungen(db, stammId),
+    vorlage: [...punkteFuer(akte), ...(art === "fuhrpark" ? zusatzVorlage(ladeZusatz(db, stammId)) : [])], bekannt: bekannteMeldungen(db, stammId),
   };
 }
 
@@ -120,7 +128,7 @@ function neueMeldungen(e: CheckEingabe, kontext: CheckKontext, vorab: ReadonlyMa
 }
 
 /**
- * Schreibt einen abgeschlossenen technischen Check. Prüft die Sendung gegen die Prüfpunkte DIESES Fahrzeugs
+ * Schreibt einen abgeschlossenen Check (technisch oder Fuhrpark). Prüft die Sendung gegen die Prüfpunkte DIESES Fahrzeugs
  * (`pruefeCheckEingabe`, dieselben Regeln wie am Telefon), dann in einer Transaktion: Check, neue Meldungen
  * (`speichereMeldungen`, Statusregel inklusive), Ergänzungen und Verknüpfungen, Kilometerstand nach der Regel
  * der Spezifikation (fehlt oder höher → Akte; gleich → bleibt; niedriger nur bestätigt, die Akte bleibt).
@@ -130,7 +138,7 @@ export function speichereCheck(
 ): CheckErgebnis {
   const schon = checkVorhanden(db, e.vorgangId, e.stammId);
   if (schon) return { checkId: schon, schon: true, meldungen: [] };
-  const kontext = ladeCheckKontext(db, e.stammId);
+  const kontext = ladeCheckKontext(db, e.stammId, e.art);
   if (!kontext) throw new NichtGefunden();
   const f = pruefeCheckEingabe(e, kontext);
   if (f) throw new TechnikFehler(f.fehler, f.feld);
@@ -168,13 +176,13 @@ export function speichereCheck(
     if (kmHinweis === "uebernommen") trageKilometerEin(tx as unknown as FahrzeugeDb, e.stammId, { km: e.km! }, tagInZone(jetzt.getTime()));
 
     tx.insert(technikcheck).values({
-      id: checkId, stammId: e.stammId, art: "technisch", name, km: kontext.anhaenger ? null : e.km, kmVorher: kontext.kmAkte, kmHinweis,
+      id: checkId, stammId: e.stammId, art: e.art, name, km: kontext.anhaenger ? null : e.km, kmVorher: kontext.kmAkte, kmHinweis,
       vorlage: kontext.vorlage, ergebnisse, bemerkung: e.bemerkung.trim() || null, abgeschlossenAm: jetzt,
       vorgangId: e.vorgangId, quelleTyp: quelle.typ, quelleId: quelle.id,
     }).run();
 
     const geschrieben = neu.length === 0 ? [] : speichereMeldungen(tx, {
-      stammId: e.stammId, vorgangId: e.vorgangId, herkunft: "technikcheck", name, checkId, meldungen: neu.map((x) => x.m),
+      stammId: e.stammId, vorgangId: e.vorgangId, herkunft: HERKUNFT[e.art], name, checkId, meldungen: neu.map((x) => x.m),
     }, jetzt).neu;
 
     for (const m of gewaehlt) {
@@ -184,8 +192,8 @@ export function speichereCheck(
       }
       ergaenze(tx, {
         id: ergaenzungId.get(m.schluessel)!, meldungId: m.meldungId, name,
-        beobachtung: m.beobachtung.trim() || "Im Technischen Check erneut festgestellt.", fotos: m.fotos, checkId, vorgangId: e.vorgangId,
-      }, "Ergänzt im Technischen Check", jetzt);
+        beobachtung: m.beobachtung.trim() || `Im ${IM_CHECK[e.art]} erneut festgestellt.`, fotos: m.fotos, checkId, vorgangId: e.vorgangId,
+      }, `Ergänzt im ${IM_CHECK[e.art]}`, jetzt);
       tx.insert(meldungsverknuepfung).values({ meldungId: m.meldungId, checkId, art: "erneut" }).onConflictDoNothing().run();
     }
     return { checkId, schon: false, meldungen: geschrieben };
@@ -219,14 +227,15 @@ export function sperreVorhanden(db: FahrzeugeDb, vorgangId: string, stammId: str
 export function sperreMitMeldung(db: FahrzeugeDb, e: SperrEingabe, id = nanoid(), jetzt = new Date()): { meldungId: string; schon: boolean } {
   const schon = sperreVorhanden(db, e.vorgangId, e.stammId);
   if (schon) return { meldungId: schon, schon: true };
-  const kontext = ladeCheckKontext(db, e.stammId);
+  const kontext = ladeCheckKontext(db, e.stammId, e.art);
   if (!kontext) throw new NichtGefunden();
   const k = e.punkt ? kontext.vorlage.find((x) => x.punkte.some((p) => p.schluessel === e.punkt)) : undefined;
   if (e.punkt && !k) throw new TechnikFehler("Diesen Prüfpunkt gibt es bei diesem Fahrzeug nicht.", "punkt");
   const r = speichereMeldungen(db, {
-    stammId: e.stammId, vorgangId: e.vorgangId, herkunft: "technikcheck", name: e.name,
+    stammId: e.stammId, vorgangId: e.vorgangId, herkunft: HERKUNFT[e.art], name: e.name,
     meldungen: [{
-      position: 0, id, kategorie: k?.schluessel ?? null, punkt: k ? e.punkt : null, beschreibung: e.beschreibung,
+      position: 0, id, kategorie: k?.schluessel ?? null, punkt: k ? e.punkt : null,
+      punktTitel: k?.punkte.find((p) => p.schluessel === e.punkt)?.titel ?? null, beschreibung: e.beschreibung,
       schadensstelle: e.schadensstelle.trim() || null, einschaetzung: "nicht_einsatzbereit", fotos: e.fotos,
     }],
   }, jetzt);

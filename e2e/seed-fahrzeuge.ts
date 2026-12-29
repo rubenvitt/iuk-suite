@@ -14,7 +14,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { openModuleDatabase, moduleDbPath } from "@/core/db";
 import { getDb } from "@/app/m/fahrzeuge/_db/client";
-import { fahrzeugakte, fahrzeugmeldung, meldungsverknuepfung, meldungsverlauf, pruefung, reifensatz, stammfahrzeug, technikcheck } from "@/app/m/fahrzeuge/_db/schema";
+import { fahrzeugakte, fahrzeugmeldung, fuhrparkplan, meldungsverknuepfung, meldungsverlauf, pruefung, reifensatz, stammfahrzeug, technikcheck } from "@/app/m/fahrzeuge/_db/schema";
 import { punkteFuer } from "@/app/m/fahrzeuge/_lib/technik/katalog";
 import { heute } from "@/app/m/fahrzeuge/_lib/akte/heute";
 import { saisonPflicht } from "@/app/m/fahrzeuge/_lib/akte/regeln";
@@ -108,9 +108,19 @@ function seedeTechnikFahrzeug(): void {
   });
 }
 
+/** IDA-490, Etappe 4: überfällige Fuhrparkchecks — am Tafelfahrzeug mit langen Texten, am Technikfahrzeug mit einer eigenen Kategorie. */
+function seedeFuhrpark(): void {
+  const punkt = (schluessel: string, titel: string) => ({ schluessel, titel, aktiv: true });
+  getDb().insert(fuhrparkplan).values([
+    { stammId: E2E_TAFEL_FAHRZEUG_ID, termin: tageVor(heute(), 400), zusatz: [{ ...punkt("x_e2e_lang", "Hydraulische Ladebordwand mit Funkfernbedienung"), punkte: [punkt("x_e2e_lang_1", "Verriegelung und Abrollsicherung der Plattform beidseitig")] }] },
+    { stammId: E2E_TECHNIK_FAHRZEUG_ID, termin: tageVor(heute(), 12), zusatz: [{ ...punkt("x_e2e_kran", "Ladekran"), punkte: [punkt("x_e2e_haken", "Kranhaken")] }] },
+  ]).onConflictDoNothing().run();
+}
+
 // Kein Top-Level-`await`: `tsx` übersetzt dieses Skript nach CJS.
 migriere();
 seede();
 seedeTechnik();
 seedeTechnikFahrzeug();
+seedeFuhrpark();
 console.log(`[e2e] fahrzeuge migriert + Tafelfahrzeug sichergestellt: ${moduleDbPath("fahrzeuge")}`);

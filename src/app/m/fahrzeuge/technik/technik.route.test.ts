@@ -134,13 +134,29 @@ describe("Senden", () => {
   });
 });
 
+describe("Fuhrparkcheck", () => {
+  it("nur mit Konto und Verwaltungsrecht, nicht mit Zugang allein und nicht mit der Sitzung aus dem Lagerbuch", async () => {
+    const db = h.db as TestDb;
+    const f = fahrzeug(db, "11-83-1");
+    const e = { ...sendung(db, f.id), art: "fuhrpark" };
+    expect((await post(e, await sitzungFuer(f.id))).status).toBe(403);
+    h.viewer = { id: "sub-1", name: "Kim Muster", groups: ["fahrzeuge-nutzer"] };
+    expect((await post(e)).status).toBe(403);
+    expect(anzahl(db, "technikcheck")).toBe(0);
+    h.viewer = { id: "sub-2", name: "Kim Muster", groups: ["fahrzeuge-nutzer", "fahrzeuge-admin"] };
+    expect((await post(e)).status).toBe(200);
+    expect(db.$client.prepare("SELECT art FROM technikcheck").get()).toEqual({ art: "fuhrpark" });
+    expect(db.$client.prepare("SELECT herkunft FROM fahrzeugmeldung").get()).toEqual({ herkunft: "fuhrparkcheck" });
+  });
+});
+
 describe("Fotos", () => {
   it("die Sitzung sieht kein Foto eines anderen Fahrzeugs, ohne Zugriff 404", async () => {
     const db = h.db as TestDb;
     const f = fahrzeug(db, "11-83-1");
     const g = fahrzeug(db, "11-83-2");
     const id = sperreMitMeldung(db, {
-      stammId: g.id, vorgangId: "s", name: "Kim Muster", punkt: null, beschreibung: "Delle", schadensstelle: "", fotos: 1,
+      art: "technisch", stammId: g.id, vorgangId: "s", name: "Kim Muster", punkt: null, beschreibung: "Delle", schadensstelle: "", fotos: 1,
     }).meldungId;
     const keks = await sitzungFuer(f.id);
     const r = await foto.GET(new Request(`http://${HOST}/m/fahrzeuge/technik/foto?m=${id}&n=0`, { headers: { host: HOST, cookie: keks } }));
