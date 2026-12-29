@@ -13,15 +13,28 @@ type Spalten = NonNullable<TableProps<MeldungZeile>["columns"]>;
 
 const SPALTEN: Spalten = [
   { title: "Fahrzeug", key: "fahrzeug", render: (_: unknown, m: MeldungZeile) => <span className={s.fest}>{m.fahrzeug}</span> },
-  { title: "Datum", key: "datum", render: (_: unknown, m: MeldungZeile) => <span className={`${s.ziffern} ${s.fest}`}>{zeitText(m.gemeldetAm)}</span> },
-  { title: "Herkunft", key: "herkunft", render: (_: unknown, m: MeldungZeile) => HERKUNFT_WORT[m.herkunft] },
-  { title: "Prüfpunkt", key: "punkt", render: (_: unknown, m: MeldungZeile) => m.punktTitel ?? <span className={s.neben}>freier Eintrag</span> },
+  {
+    // Herkunft und Prüfpunkt stehen klein unter Datum und Kurzbeschreibung: sieben Spalten ragten bei
+    // 1280px über den Rahmen (`e2e/tabellen-desktop.spec.ts`); darum auch die schmaleren Zellentexte.
+    title: "Gemeldet", key: "datum",
+    render: (_: unknown, m: MeldungZeile) => (
+      <span className={s.zelle}>
+        <span className={`${s.ziffern} ${s.fest}`}>{zeitText(m.gemeldetAm)}</span>
+        <span className={s.unter}>{HERKUNFT_WORT[m.herkunft]}</span>
+      </span>
+    ),
+  },
   {
     title: "Kurzbeschreibung", key: "kurz",
-    render: (_: unknown, m: MeldungZeile) => <Link href={`/meldungen/${m.id}`} style={{ color: "inherit", fontWeight: 600 }}><Zellentext text={m.kurz} /></Link>,
+    render: (_: unknown, m: MeldungZeile) => (
+      <span className={s.zelle}>
+        <Link href={`/meldungen/${m.id}`} style={{ color: "inherit", fontWeight: 600 }}><Zellentext text={m.kurz} style={{ maxWidth: "32ch" }} /></Link>
+        <span className={s.unter}>{m.punktTitel ?? "freier Eintrag"}</span>
+      </span>
+    ),
   },
   { title: "Status", key: "status", render: (_: unknown, m: MeldungZeile) => <MeldungStatusChip status={m.status} /> },
-  { title: "Zuständig", key: "zustaendig", render: (_: unknown, m: MeldungZeile) => m.zustaendig ?? "—" },
+  { title: "Zuständig", key: "zustaendig", render: (_: unknown, m: MeldungZeile) => (m.zustaendig ? <Zellentext text={m.zustaendig} style={{ maxWidth: "16ch" }} /> : "—") },
 ];
 
 /**

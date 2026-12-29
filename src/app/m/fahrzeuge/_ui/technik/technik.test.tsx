@@ -75,12 +75,12 @@ const zeile = (teil: Partial<MeldungZeile> = {}): MeldungZeile => ({
 });
 
 describe("MeldungenListe", () => {
-  it("zeigt Fahrzeug, Datum, Herkunft, Prüfpunkt, Kurzbeschreibung, Status und Zuständig; die Kurzbeschreibung führt zur Meldung", async () => {
+  it("zeigt Fahrzeug, Gemeldet (mit Herkunft), Kurzbeschreibung (mit Prüfpunkt), Status und Zuständig; die Kurzbeschreibung führt zur Meldung", async () => {
     await mount(<App><MeldungenListe zeilen={[zeile(), zeile({ id: "m2", punktTitel: null, kurz: "Spiegel locker", status: "erledigt", zustaendig: "Fuhrpark", herkunft: "direkt" })]} fahrzeuge={[{ value: "fz-rtw", label: "RTW 11-83-1" }]} werte={{ fahrzeug: null, status: null, zeitraum: null }} gefiltert={false} /></App>);
     expect(query("h1").textContent).toBe("Meldungen");
     expect(query('[data-testid="seitenkopf-beschreibung"]').textContent).toBe("1 nicht erledigt");
     const tabelle = query("table");
-    expect(Array.from(tabelle.querySelectorAll("th")).map((th) => th.textContent)).toEqual(["Fahrzeug", "Datum", "Herkunft", "Prüfpunkt", "Kurzbeschreibung", "Status", "Zuständig"]);
+    expect(Array.from(tabelle.querySelectorAll("th")).map((th) => th.textContent)).toEqual(["Fahrzeug", "Gemeldet", "Kurzbeschreibung", "Status", "Zuständig"]);
     const reihen = Array.from(tabelle.querySelectorAll("[data-row-key]"));
     expect(reihen[0]!.textContent).toContain("28.12.2026, 10:15");
     expect(reihen[0]!.textContent).toContain("Technischer Check");
