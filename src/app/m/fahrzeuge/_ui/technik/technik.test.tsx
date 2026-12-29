@@ -93,13 +93,28 @@ describe("MeldungenListe", () => {
 
 const detail = (teil: Partial<MeldungDetailDTO> = {}): MeldungDetailDTO => ({
   ...zeile(), kategorie: "licht", punkt: "bremslicht", beschreibung: "Bremslicht links defekt\nGlühbirne?", schadensstelle: "hinten links",
-  notizen: null, massnahme: null, erledigtAm: null, name: "Alex Beispiel", fotos: 0, fahrzeugDa: true,
+  notizen: null, massnahme: null, erledigtAm: null, name: "Alex Beispiel", fotos: 0, fahrzeugDa: true, einsatz: { status: "einsatzbereit", text: null, seit: null }, freigabe: null,
   ergaenzungen: [], verknuepfungen: [{ checkId: "c1", art: "neu", checkArt: "technisch", abgeschlossenAm: "2026-12-28T09:15:00.000Z", name: "Alex Beispiel" }],
   verlauf: [{ id: "v1", am: "2026-12-28T09:15:00.000Z", name: "Alex Beispiel", was: "Gemeldet" }],
   ...teil,
 });
 
 describe("MeldungDetail", () => {
+  it("bietet die Freigabe erst an, wenn der Server sie vorschlägt, und wählt den Status von vorher vor", async () => {
+    const gesperrt: EinsatzStand = { status: "nicht_einsatzbereit", text: "Bremse", seit: "2026-12-28T09:15:00.000Z" };
+    await mount(<App><MeldungDetail meldung={detail({ einsatz: gesperrt })} heute="2026-12-29" /></App>);
+    expect(document.querySelector('[data-karte="freigabe"]')).toBeNull();
+    await unmount();
+    const freigabe = { status: "eingeschraenkt" as const, text: "nur Stadtgebiet" };
+    await mount(<App><MeldungDetail meldung={detail({ status: "erledigt", massnahme: "Belag neu", erledigtAm: "2026-12-29", einsatz: gesperrt, freigabe })} heute="2026-12-29" name="Kim Muster" /></App>);
+    await clickElement(query('[data-karte="freigabe"] button'));
+    expect(queryPortal<HTMLTextAreaElement>("#fz-einsatz-text").value).toBe("nur Stadtgebiet");
+    await clickElement(queryPortal("#fz-einsatz-bestaetigt"));
+    await clickElement(dialogKnopf("Speichern"));
+    await warte();
+    expect(aktionen.einsatzSetzenAction).toHaveBeenCalledWith("fz-rtw", { ...freigabe, name: "Kim Muster", bestaetigt: true });
+  });
+
   it("zeigt alle Angaben, keine Fotos ohne Fotos, den verknüpften Check und den Verlauf", async () => {
     await mount(<App><MeldungDetail meldung={detail()} heute="2026-12-29" /></App>);
     expect(query("h1").textContent).toBe("Bremslicht links defekt");

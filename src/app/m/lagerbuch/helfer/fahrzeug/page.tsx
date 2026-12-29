@@ -112,7 +112,7 @@ function leseEinsatz(stammId: string): ReturnType<typeof einsatzbereitschaft> {
 }
 
 const EINSATZ_TON: Record<string, AmpelTon> = {
-  einsatzbereit: "ok", eingeschraenkt: "gelb", ungeklaert: "gelb", nicht_einsatzbereit: "rot",
+  einsatzbereit: "ok", eingeschraenkt: "gelb", ungeklaert: "gelb", nicht_einsatzbereit: "rot", werkstatt: "gelb",
 };
 
 function offeneMaengel(db: DB, lagerortId: string): number {

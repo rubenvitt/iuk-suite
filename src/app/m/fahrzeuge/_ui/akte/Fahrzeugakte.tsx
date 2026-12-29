@@ -16,6 +16,8 @@ import { CHECK_ART_WORT, type CheckZeile } from "../../_lib/technik/typen";
 import type { FuhrparkStand, ZusatzKategorie } from "../../_lib/technik/fuhrparkRegeln";
 import { FuhrparkKarte } from "../technik/FuhrparkKarte";
 import { maengelText } from "../technik/ChecksListe";
+import { werkstattSetzenAction } from "../../_actions/technik";
+import { EINSATZ_WORT } from "../../_lib/technik/typen";
 import { EinsatzDialog } from "../technik/EinsatzDialog";
 import { EinsatzChip, MeldungsPunkte, zeitText } from "../technik/teile";
 import { ErledigtDialog, KilometerDialog, PruefungDialog, ReifensatzDialog, ReifenwechselDialog } from "./Dialoge";
@@ -119,6 +121,7 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks =
   const { akte, stand } = eintrag;
   const f = akte.fahrzeug;
   const t = akte.technik;
+  const { werkstattSeit } = f.einsatz;
   const anhaenger = f.art === "anhaenger";
   const [offen, setOffen] = useState<Offen>(null);
   const { laeuft, fuehreAus } = useAktion();
@@ -171,6 +174,13 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks =
             {darfVerwalten && !anhaenger && <Button type="primary" onClick={() => setOffen({ was: "km" })}>Kilometerstand eintragen</Button>}
             {darfVerwalten && <Button onClick={() => setOffen({ was: "technik" })}>Technische Daten bearbeiten</Button>}
             <Button onClick={() => setOffen({ was: "einsatz" })}>Einsatzbereitschaft ändern</Button>
+            <Button
+              loading={laeuft}
+              data-rolle="werkstatt"
+              onClick={() => fuehreAus(() => werkstattSetzenAction(f.id, !werkstattSeit), werkstattSeit ? `${f.funkrufname} ist zurück aus der Werkstatt.` : `${f.funkrufname} ist in der Werkstatt.`)}
+            >
+              {werkstattSeit ? "Zurück aus der Werkstatt" : "In die Werkstatt"}
+            </Button>
             <Button href={`/technik?${new URLSearchParams({ fahrzeug: f.id })}`} data-rolle="technik-starten">Technischen Check starten</Button>
             <Button href={`/melden?${new URLSearchParams({ fahrzeug: f.id })}`} data-rolle="mangel-melden">Mangel melden</Button>
           </>
@@ -285,9 +295,12 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks =
 
         <div className={s.spalte}>
           <Card title="Einsatzbereitschaft" data-karte="einsatz">
-            {f.einsatz.text || f.einsatz.seit ? (
+            {werkstattSeit ? (
+              <p className={s.neben} style={{ margin: 0 }}>In der Werkstatt seit {zeitText(werkstattSeit)}</p>
+            ) : null}
+            {werkstattSeit || f.einsatz.text || f.einsatz.seit ? (
               <p className={s.neben} style={{ margin: 0 }}>
-                {[f.einsatz.text, f.einsatz.seit ? `seit ${zeitText(f.einsatz.seit)}` : null].filter(Boolean).join(" · ")}
+                {[werkstattSeit ? EINSATZ_WORT[f.einsatz.status] : null, f.einsatz.text, f.einsatz.seit ? `seit ${zeitText(f.einsatz.seit)}` : null].filter(Boolean).join(" · ")}
               </p>
             ) : null}
             {(eintrag.meldungen ?? []).length > 0 ? <MeldungsPunkte meldungen={eintrag.meldungen ?? []} verlinkt /> : <p className={s.neben} style={{ margin: 0 }}>Keine offenen Meldungen.</p>}

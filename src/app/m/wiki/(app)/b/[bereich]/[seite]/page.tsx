@@ -7,8 +7,9 @@ import { flach } from "../../../../_lib/baum";
 import { gliederung, MarkdownInhalt, parseMarkdown } from "../../../../_lib/markdown";
 import { seitePfad } from "../../../../_lib/pfade";
 import { WikiFehler } from "../../../../_lib/typen";
-import { revisionenLesen, seiteNachSlug, seitenbaum, type SeiteMitPfad } from "../../../../_lib/vorgaenge";
+import { dateienDerSeite, revisionenLesen, seiteNachSlug, seitenbaum, type SeiteMitPfad } from "../../../../_lib/vorgaenge";
 import { requireWikiZugang } from "../../../../_lib/zugang";
+import { Dateien } from "../../../../_ui/Dateien";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import s from "../../../../_ui/wiki.module.css";
 
@@ -32,6 +33,7 @@ export default async function SeiteLesen({ params }: { params: Promise<{ bereich
   if (!gelesen) notFound();
   const { seite, bereich, pfad } = gelesen;
   const revisionen = revisionenLesen(db, akteur, seite.id);
+  const dateien = bereich.darfSchreiben ? dateienDerSeite(db, akteur, seite.id) : [];
   const kinder = flach(seitenbaum(db, akteur, bereich.id)).find((e) => e.knoten.id === seite.id)?.knoten.kinder ?? [];
   const bloecke = parseMarkdown(seite.inhalt);
   const toc = gliederung(bloecke);
@@ -49,6 +51,7 @@ export default async function SeiteLesen({ params }: { params: Promise<{ bereich
               revisionen={revisionen}
             />
             {seite.inhalt.trim() ? <MarkdownInhalt bloecke={bloecke} /> : <p className={s.leerInhalt}>Diese Seite ist noch leer.</p>}
+            {dateien.length > 0 && <Dateien bereichId={bereich.id} dateien={dateien} />}
             {kinder.length > 0 && (
               <section className={s.unterseiten} aria-label="Unterseiten">
                 <div className={s.unterseitenKopf}>Unterseiten</div>

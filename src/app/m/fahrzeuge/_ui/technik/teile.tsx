@@ -2,31 +2,35 @@
  * Kleine Bausteine für Einsatzbereitschaft und Meldungen (IDA-490) — ohne `"use client"` und ohne antd,
  * damit die Hallentafel (Server) und die Client-Inseln sie gleich benutzen (Falle 1, Falle 6).
  *
- * Farben: einsatzbereit grün, eingeschränkt und ungeklärt orange, nicht einsatzbereit rot — immer mit Wort.
+ * Farben: Werkstatt blau, einsatzbereit grün, eingeschränkt und ungeklärt orange, nicht einsatzbereit rot — immer mit Wort.
  * Rot ist hier eine Fachbedeutung auf einem Chip (das Fahrzeug darf nicht raus), keine Datenfläche und keine
  * Aktion (Falle 3).
  */
 import Link from "next/link";
 import { Statuschip, type Statuston } from "@/core/status/Statuschip";
 import { zeitFormat } from "@/core/zeit";
-import { EINSATZ_WORT, MELDUNG_STATUS_WORT, type EinsatzStand, type EinsatzStatus, type MeldungStatus, type OffeneMeldung } from "../../_lib/technik/typen";
+import { ANZEIGE_WORT, einsatzAnzeige, MELDUNG_STATUS_WORT, type EinsatzAnzeige, type EinsatzStand, type MeldungStatus, type OffeneMeldung } from "../../_lib/technik/typen";
 import s from "./technik.module.css";
 
-export const EINSATZ_TON: Record<EinsatzStatus, Statuston> = {
+export const EINSATZ_TON: Record<EinsatzAnzeige, Statuston> = {
   einsatzbereit: "ok",
   eingeschraenkt: "warnung",
   ungeklaert: "warnung",
   nicht_einsatzbereit: "fehler",
+  werkstatt: "info",
 };
 
 export const MELDUNG_TON: Record<MeldungStatus, Statuston> = { offen: "warnung", in_bearbeitung: "info", erledigt: "ok" };
 
 /** Der Chip der Einsatzbereitschaft; mit `mitText` steht der Text (Einsatzbereich, Begründung) im Chip. */
 export function EinsatzChip({ einsatz, mitText = false, className }: { einsatz: EinsatzStand; mitText?: boolean; className?: string }) {
-  const wort = EINSATZ_WORT[einsatz.status];
+  const anzeige = einsatzAnzeige(einsatz);
+  const wort = ANZEIGE_WORT[anzeige];
+  // In der Werkstatt steht nur das: der Text gehört zum Status darunter.
+  const text = anzeige === "werkstatt" ? null : einsatz.text;
   return (
-    <Statuschip ton={EINSATZ_TON[einsatz.status]} className={className} title={einsatz.text ?? undefined}>
-      {mitText && einsatz.text ? `${wort}: ${einsatz.text}` : wort}
+    <Statuschip ton={EINSATZ_TON[anzeige]} className={className} title={text ?? undefined}>
+      {mitText && text ? `${wort}: ${text}` : wort}
     </Statuschip>
   );
 }

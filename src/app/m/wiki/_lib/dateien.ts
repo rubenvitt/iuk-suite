@@ -9,6 +9,8 @@
  *
  * `DATA_DIR` wird bei jedem Aufruf gelesen, nicht beim Import (Tests setzen es um). Nur serverseitig.
  */
+import { randomUUID } from "node:crypto";
+import { renameSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DATEI_MAX_BYTES, type DateiMime } from "./dateiGrenzen";
@@ -58,6 +60,17 @@ export async function pruefeDatei(bytes: Uint8Array): Promise<{ mime: DateiMime;
 export async function legeDateiAb(id: string, inhalt: Buffer): Promise<void> {
   await mkdir(dateiWurzel(), { recursive: true });
   await writeFile(dateiAblagePfad(id), inhalt);
+}
+
+/**
+ * Legt eine neue Fassung neben die alte und gibt zwei Griffe zurück: `einsetzen` tauscht sie in einem Zug gegen den
+ * Inhalt unter `id` (Umbenennen, nie ein halb geschriebener Stand), `verwerfen` räumt sie weg.
+ */
+export async function legeFassungBereit(id: string, inhalt: Buffer): Promise<{ einsetzen: () => void; verwerfen: () => Promise<void> }> {
+  const ziel = dateiAblagePfad(id);
+  const neu = randomUUID();
+  await legeDateiAb(neu, inhalt);
+  return { einsetzen: () => renameSync(dateiAblagePfad(neu), ziel), verwerfen: () => entferneDatei(neu) };
 }
 
 export async function entferneDatei(id: string): Promise<void> {

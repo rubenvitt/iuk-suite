@@ -30,6 +30,8 @@
 .platz[data-einsatz="einsatzbereit"] { --ton: #1e7a3c; }
 .platz[data-einsatz="eingeschraenkt"], .platz[data-einsatz="ungeklaert"] { --ton: #8a5200; }
 .platz[data-einsatz="nicht_einsatzbereit"] { --ton: #a3111d; }
+.platz[data-einsatz="werkstatt"] { --ton: #1d5a9e; }
+:global(:root[data-theme="dark"]) .platz[data-einsatz="werkstatt"] { --ton: #8ab8f0; }
 :global(:root[data-theme="dark"]) .platz[data-einsatz="einsatzbereit"] { --ton: #7ee0a0; }
 :global(:root[data-theme="dark"]) .platz[data-einsatz="eingeschraenkt"], :global(:root[data-theme="dark"]) .platz[data-einsatz="ungeklaert"] { --ton: #d9a032; }
 :global(:root[data-theme="dark"]) .platz[data-einsatz="nicht_einsatzbereit"] { --ton: #f08a8f; }

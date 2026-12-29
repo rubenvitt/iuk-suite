@@ -73,12 +73,12 @@ describe("Fahrzeugakte: lesen", () => {
     expect(karte("km").textContent).toContain("abgelesen am 10.11.2026");
   });
 
-  it("ohne Verwaltungsrecht steht nur „Einsatzbereitschaft ändern“ da", async () => {
+  it("ohne Verwaltungsrecht stehen nur Einsatzbereitschaft und Werkstatt da", async () => {
     await zeige(volleAkte(), false);
-    expect(knoepfe()).toEqual(["Einsatzbereitschaft ändern"]);
+    expect(knoepfe()).toEqual(["Einsatzbereitschaft ändern", "In die Werkstatt"]);
     await unmount();
     await zeige(leereAkte(), false);
-    expect(knoepfe()).toEqual(["Einsatzbereitschaft ändern"]);
+    expect(knoepfe()).toEqual(["Einsatzbereitschaft ändern", "In die Werkstatt"]);
   });
 
   it("mit Verwaltungsrecht stehen die Handgriffe an Kopf, Zeile und Karte", async () => {

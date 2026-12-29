@@ -31,7 +31,7 @@ describe("API-Schlüssel", () => {
     expect(bearerAus(`bearer ${klartext}`)).toBeNull();
     expect(bearerAus(`Bearer ${klartext} `)).toBeNull();
     expect(schluesselPruefen(db, klartext, 1000)).toEqual({ art: "schluessel", id: expect.any(String), name: "Plan", recht: "schreiben", bereichIds: [funk.id] });
-    expect(schluesselPruefen(db, `${klartext.slice(0, -1)}A`, 1000)).toBeNull();
+    expect(schluesselPruefen(db, `${klartext.slice(0, -1)}${klartext.endsWith("A") ? "E" : "A"}`, 1000)).toBeNull();
     expect(schluesselPruefen(db, "wk_kurz", 1000)).toBeNull();
     expect(schluesselPruefen(db, null, 1000)).toBeNull();
   });

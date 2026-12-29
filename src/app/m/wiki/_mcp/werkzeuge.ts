@@ -22,7 +22,7 @@ import { NOTIZ_MAX, TITEL_MAX } from "../_lib/eingabe";
 import { auditAkteur, hatWikiZugang } from "../_lib/rechte";
 import { alsErgebnis, type Akteur } from "../_lib/typen";
 import {
-  bereichLesen, bereicheLesen, dateienDerSeite, dateiSpeichern, seiteAendern, seiteAnlegen, seiteLesen, seitenbaum, seiteVerschieben, suchen,
+  bereichLesen, bereicheLesen, dateiErsetzen, dateienDerSeite, dateiSpeichern, seiteAendern, seiteAnlegen, seiteLesen, seitenbaum, seiteVerschieben, suchen,
 } from "../_lib/vorgaenge";
 import { wikiAktionFuer } from "../_lib/zugang";
 
@@ -35,6 +35,17 @@ const SCHREIBEN = { readOnlyHint: false, destructiveHint: false, openWorldHint: 
 
 const seiteId = z.string().max(100).describe("Kennung der Seite (id aus wiki_seiten oder wiki_suchen)");
 const bereich = z.string().max(100).describe("Kennung oder Slug des Bereichs (aus wiki_bereiche)");
+const dateiName = z.string().min(1).max(200).describe("Dateiname, z. B. „funkkarte.png“");
+const inhaltBase64 = z.string().max(Math.ceil(MCP_DATEI_MAX_BYTES / 3) * 4 + 4).describe("Die Datei als Base64");
+
+/** Die Bytes aus Base64 (auch als `data:`-Adresse), oder der Satz, warum es nicht geht. */
+function ausBase64(roh: string): Uint8Array | string {
+  const text = roh.replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(text)) return "inhalt_base64 ist kein gültiges Base64.";
+  const bytes = new Uint8Array(Buffer.from(text, "base64"));
+  return bytes.byteLength > MCP_DATEI_MAX_BYTES ? `Die Datei ist zu groß (höchstens ${MCP_DATEI_MAX_BYTES / MB} MB).` : bytes;
+}
+
 const markdown = z.string().max(200_000).describe("Inhalt in Markdown. Überschriften ab #, Kästen mit > [!hinweis] oder > [!achtung], Bilder als ![Text](/dateien/<id>)");
 
 /** Ein Werkzeug: Name, Titel, ob es schreibt, Beschreibung, Eingabe und was es tut. */
@@ -135,15 +146,25 @@ export const WIKI_WERKZEUGE: readonly Werkzeug[] = [
     beschreibung: `Hängt ein Bild (PNG, JPEG, WebP, GIF) oder ein PDF an eine Seite, als Base64 bis ${MCP_DATEI_MAX_BYTES / MB} MB. Der Inhalt der Seite bleibt; markdown in der Antwort ist der Schnipsel zum Einbinden mit wiki_seite_aendern.`,
     eingabe: {
       seite_id: seiteId,
-      name: z.string().min(1).max(200).describe("Dateiname, z. B. „funkkarte.png“"),
-      inhalt_base64: z.string().max(Math.ceil(MCP_DATEI_MAX_BYTES / 3) * 4 + 4).describe("Die Datei als Base64"),
+      name: dateiName,
+      inhalt_base64: inhaltBase64,
     },
     ausfuehren: async (a, { seite_id, name, inhalt_base64 }) => {
-      const text = inhalt_base64.replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
-      if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(text)) return antwortFehler("inhalt_base64 ist kein gültiges Base64.");
-      const bytes = new Uint8Array(Buffer.from(text, "base64"));
-      if (bytes.byteLength > MCP_DATEI_MAX_BYTES) return antwortFehler(`Die Datei ist zu groß (höchstens ${MCP_DATEI_MAX_BYTES / MB} MB).`);
-      return apiDatei(await dateiSpeichern(getDb(), a, seite_id, { name, bytes }));
+      const bytes = ausBase64(inhalt_base64);
+      return typeof bytes === "string" ? antwortFehler(bytes) : apiDatei(await dateiSpeichern(getDb(), a, seite_id, { name, bytes }));
+    },
+  }),
+  werkzeug({
+    name: "wiki_datei_ersetzen", titel: "Datei durch neue Version ersetzen", schreibt: true,
+    beschreibung: `Ersetzt eine angehängte Datei durch eine neue Version, als Base64 bis ${MCP_DATEI_MAX_BYTES / MB} MB. Kennung und Adresse bleiben gleich, auch über den Freigabelink. PDF nur durch PDF, Bild nur durch Bild. Die alte Version ist danach weg.`,
+    eingabe: {
+      datei_id: z.string().describe("Kennung der Datei aus wiki_seite"),
+      name: dateiName,
+      inhalt_base64: inhaltBase64,
+    },
+    ausfuehren: async (a, { datei_id, name, inhalt_base64 }) => {
+      const bytes = ausBase64(inhalt_base64);
+      return typeof bytes === "string" ? antwortFehler(bytes) : apiDatei(await dateiErsetzen(getDb(), a, datei_id, { name, bytes }));
     },
   }),
 ];

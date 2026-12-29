@@ -10,10 +10,11 @@ import { meldungBearbeitenAction } from "../../_actions/technik";
 import { kategorieTitel } from "../../_lib/technik/katalog";
 import { tagText } from "../../_lib/technik/regeln";
 import {
-  CHECK_ART_WORT, EINSCHAETZUNG_WORT, HERKUNFT_WORT, MELDUNG_STATUS, type MeldungDetail as Detail, type MeldungEingabe,
+  CHECK_ART_WORT, EINSATZ_WORT, EINSCHAETZUNG_WORT, HERKUNFT_WORT, MELDUNG_STATUS, type MeldungDetail as Detail, type MeldungEingabe,
 } from "../../_lib/technik/typen";
 import { feldHilfe, useAktion } from "../akte/useAktion";
-import { MeldungStatusChip, zeitText } from "./teile";
+import { EinsatzDialog } from "./EinsatzDialog";
+import { EinsatzChip, MeldungStatusChip, zeitText } from "./teile";
 import s from "./technik.module.css";
 
 /** Die Fotos einer Meldung (`m`) oder Ergänzung (`e`) als Vorschau; ein Tipp öffnet das Bild (`technik/foto/route.ts`). */
@@ -40,7 +41,8 @@ const eingabeAus = (m: Detail, heute: string): MeldungEingabe => ({
  * Bearbeiten darf jede Person mit Zugang (`meldungBearbeitenAction`). Client-Insel mit serialisierbaren
  * Props; nach dem Speichern kommt die Meldung über die Props neu (`revalidatePath`).
  */
-export function MeldungDetail({ meldung: m, heute }: { meldung: Detail; heute: string }) {
+export function MeldungDetail({ meldung: m, heute, name = "" }: { meldung: Detail; heute: string; name?: string }) {
+  const [freigeben, setFreigeben] = useState(false);
   const { laeuft, feldFehler, fuehreAus } = useAktion();
   const [w, setW] = useState<MeldungEingabe>(() => eingabeAus(m, heute));
   const kategorie = kategorieTitel(m.kategorie);
@@ -59,6 +61,7 @@ export function MeldungDetail({ meldung: m, heute }: { meldung: Detail; heute: s
             <dl className={s.datenliste}>
               <dt>Fahrzeug</dt>
               <dd>{m.fahrzeugDa ? <Link href={`/fahrzeug/${m.stammId}`}>{m.fahrzeug}</Link> : m.fahrzeug}</dd>
+              {m.einsatz ? <><dt>Einsatzbereitschaft</dt><dd data-rolle="einsatz"><EinsatzChip einsatz={m.einsatz} /></dd></> : null}
               <dt>Gemeldet</dt><dd>{zeitText(m.gemeldetAm)} von {m.name}</dd>
               <dt>Herkunft</dt><dd>{HERKUNFT_WORT[m.herkunft]}</dd>
               <dt>Prüfpunkt</dt><dd>{m.punktTitel ? (kategorie ? `${kategorie} · ${m.punktTitel}` : m.punktTitel) : "freier Eintrag"}</dd>
@@ -138,6 +141,15 @@ export function MeldungDetail({ meldung: m, heute }: { meldung: Detail; heute: s
             {m.status === "erledigt" && m.erledigtAm ? <p className={s.unter} style={{ margin: "12px 0 0" }}>Erledigt am {tagText(m.erledigtAm)}</p> : null}
           </Card>
 
+          {m.freigabe && m.einsatz ? (
+            <Card title="Alle Mängel erledigt" data-karte="freigabe">
+              <div className={s.freigabe}>
+                {m.einsatz.text ? <span>Bisher {EINSATZ_WORT[m.einsatz.status]}: {m.einsatz.text}</span> : <EinsatzChip einsatz={{ ...m.einsatz, werkstattSeit: undefined }} />}
+                <Button type="primary" onClick={() => setFreigeben(true)}>Fahrzeug freigeben</Button>
+              </div>
+            </Card>
+          ) : null}
+
           <Card title="Verlauf" data-karte="verlauf">
             {m.verlauf.length === 0 ? <p className={s.leer}>Noch kein Verlauf.</p> : (
               <ul className={s.liste}>
@@ -152,6 +164,9 @@ export function MeldungDetail({ meldung: m, heute }: { meldung: Detail; heute: s
           </Card>
         </div>
       </div>
+      {freigeben && m.freigabe && m.einsatz ? (
+        <EinsatzDialog fahrzeugId={m.stammId} fahrzeugName={m.fahrzeug} einsatz={m.einsatz} name={name} vorschlag={m.freigabe} schliessen={() => setFreigeben(false)} />
+      ) : null}
     </div>
   );
 }

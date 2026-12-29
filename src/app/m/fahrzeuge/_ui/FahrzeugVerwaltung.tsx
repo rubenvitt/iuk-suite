@@ -12,7 +12,8 @@ import { SPACE } from "@/core/theme/tokens";
 import { aktivSetzenAction, fahrzeugLoeschenAction } from "../_actions/verwaltung";
 import type { FahrzeugDTO } from "../_lib/daten";
 import { ARTEN } from "../_lib/eingabe";
-import { EINSATZ_STATUS, EINSATZ_WORT } from "../_lib/technik/typen";
+import { werkstattSetzenAction } from "../_actions/technik";
+import { ANZEIGE_WORT, EINSATZ_STATUS, einsatzAnzeige } from "../_lib/technik/typen";
 import type { Aufgabenliste } from "../_lib/technik/fuhrpark";
 import { FahrzeugFormular } from "./FahrzeugFormular";
 import { Aufgaben } from "./technik/Aufgaben";
@@ -50,7 +51,7 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten, name, aufgaben = [] }
     { wert: "aktiv", text: "im Dienst", trifft: (f) => f.aktiv },
     { wert: "inaktiv", text: "außer Dienst", trifft: (f) => !f.aktiv },
   ]);
-  const bereitschaft = zustandsFilter<FahrzeugDTO>(EINSATZ_STATUS.map((wert) => ({ wert, text: EINSATZ_WORT[wert], trifft: (f: FahrzeugDTO) => f.einsatz.status === wert })));
+  const bereitschaft = zustandsFilter<FahrzeugDTO>(([...EINSATZ_STATUS, "werkstatt"] as const).map((wert) => ({ wert, text: ANZEIGE_WORT[wert], trifft: (f: FahrzeugDTO) => einsatzAnzeige(f.einsatz) === wert })));
 
   /**
    * Ohne Rückfrage (rückholbar), aber mit Meldung: außer Dienst nennt die Folge und bietet „Rückgängig“.
@@ -82,6 +83,16 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten, name, aufgaben = [] }
           ),
         });
       })
+      .catch(() => void message.warning("Der Status ließ sich nicht ändern. Bitte die Seite neu laden."))
+      .finally(() => setLaeuft(null));
+  }
+
+  /** Ohne Rückfrage: derselbe Eintrag holt es zurück. */
+  function werkstatt(f: FahrzeugDTO): void {
+    const drin = !f.einsatz.werkstattSeit;
+    setLaeuft(f.id);
+    void werkstattSetzenAction(f.id, drin)
+      .then((r) => void (r.ok ? message.success(`${f.funkrufname} ist ${drin ? "in der" : "zurück aus der"} Werkstatt.`) : message.warning(r.fehler)))
       .catch(() => void message.warning("Der Status ließ sich nicht ändern. Bitte die Seite neu laden."))
       .finally(() => setLaeuft(null));
   }
@@ -187,6 +198,7 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten, name, aufgaben = [] }
                 laeuft={laeuft === f.id}
                 aktionen={[
                   { key: "einsatz", label: "Einsatzbereitschaft ändern", onClick: () => setEinsatz(f) },
+                  { key: "werkstatt", label: f.einsatz.werkstattSeit ? "Zurück aus der Werkstatt" : "In die Werkstatt", onClick: () => werkstatt(f) },
                   ...(darfVerwalten
                     ? [
                         { key: "bearbeiten", label: "Bearbeiten", ikone: "pencil" as const, onClick: () => setFormular({ eintrag: f }) },

@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  * Test rot: dort `pruefeUpload`/`pruefeFoto` aus `core/av/upload.ts` rufen, bevor die Bytes gelesen oder
  * gespeichert werden. Was der Wächter nicht sieht: ob der Scan vor dem Speichern steht — das prüfen die Tests je Weg.
  */
-const ANNAHME = /instanceof (?:File|Blob)\b|\.formData\(\)|_base64\b.*z\.string|\bunterschriftAusDataUrl\(|\bhaengeAn\(|\banhaengen: true|\bappendFile\(/;
+const ANNAHME = /instanceof (?:File|Blob)\b|\.formData\(\)|\w_base64: |\bunterschriftAusDataUrl\(|\bhaengeAn\(|\banhaengen: true|\bappendFile\(/;
 const SCAN = /\b(?:pruefeUpload|pruefeFoto|scanneVertrag|scanneLogo|starteAufgabenScanArbeiter|reiheAvEin)\(/;
 
 const M = "src/app/m/";
@@ -23,7 +23,7 @@ const WEITERGABE: Record<string, readonly string[]> = {
   // Eingänge, die alle durch denselben Vorgang gehen.
   [`${M}wiki/_lib/api/anfrage.ts`]: [`${M}wiki/_lib/vorgaenge.ts`],
   [`${M}wiki/_mcp/werkzeuge.ts`]: [`${M}wiki/_lib/vorgaenge.ts`],
-  [`${M}wiki/seiten/[id]/dateien/route.ts`]: [`${M}wiki/_lib/vorgaenge.ts`],
+  [`${M}wiki/_lib/dateiEingang.ts`]: [`${M}wiki/_lib/vorgaenge.ts`],
   [`${M}wartung/_mcp/werkzeuge.ts`]: [`${M}wartung/_lib/vorgaenge.ts`],
   // Stücke einer Unterlage: gescannt wird die fertige Datei beim Abschluss.
   [`${M}wartung/_lib/eingang.ts`]: [`${M}wartung/_lib/vorgaenge.ts`],
