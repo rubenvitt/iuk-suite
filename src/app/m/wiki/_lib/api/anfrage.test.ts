@@ -217,6 +217,16 @@ describe("Dateien", () => {
     expect((await (await anfrage("GET", `/seiten/${seite.id}`, { schluessel: leser })).json()).dateien).toEqual([expect.objectContaining({ id: d.id })]);
   });
 
+  it("PUT ersetzt den Inhalt unter derselben Kennung; Leserecht allein 403, unbekannt 404", async () => {
+    const pdf = (t: string) => new Blob([`%PDF-1.4\n${t}\n%%EOF`], { type: "application/pdf" });
+    const d = await (await anfrage("POST", `/seiten/${seite.id}/dateien`, { schluessel: schreiber, body: form(pdf("1"), "ordnung.pdf") })).json();
+    const r = await anfrage("PUT", `/dateien/${d.id}`, { schluessel: schreiber, body: form(pdf("zwei"), "ordnung-neu.pdf") });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ id: d.id, pfad: d.pfad, name: "ordnung-neu.pdf" });
+    expect((await anfrage("PUT", `/dateien/${d.id}`, { schluessel: leser, body: form(pdf("3"), "x.pdf") })).status).toBe(403);
+    expect((await anfrage("PUT", "/dateien/00000000-0000-4000-8000-000000000000", { schluessel: schreiber, body: form(pdf("3"), "x.pdf") })).status).toBe(404);
+  });
+
   it("kein multipart 415, falscher Typ 415, Leserecht allein 403, fremde Seite 404, zu groß 413", async () => {
     expect((await anfrage("POST", `/seiten/${seite.id}/dateien`, { schluessel: schreiber, body: "x", kopf: jsonKopf })).status).toBe(415);
     const svg = new Blob(["<svg xmlns='http://www.w3.org/2000/svg'/>"], { type: "image/svg+xml" });

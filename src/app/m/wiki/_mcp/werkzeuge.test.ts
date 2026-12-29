@@ -118,6 +118,8 @@ describe("Wiki im MCP-Server", () => {
     const png = await sharp({ create: { width: 4, height: 3, channels: 3, background: "#c00" } }).png().toBuffer();
     const d = json<{ id: string; markdown: string }>(await rufe("wiki_datei_hochladen", { seite_id: kanaele.id, name: "karte.png", inhalt_base64: png.toString("base64") }));
     expect(d.markdown).toBe(`![karte.png](/dateien/${d.id})`);
+    const neu = json<{ id: string; name: string }>(await rufe("wiki_datei_ersetzen", { datei_id: d.id, name: "karte-2.png", inhalt_base64: png.toString("base64") }));
+    expect(neu).toMatchObject({ id: d.id, name: "karte-2.png" });
     expect((await rufe("wiki_datei_hochladen", { seite_id: kanaele.id, name: "x", inhalt_base64: "%%%" })).isError).toBe(true);
     const svg = await rufe("wiki_datei_hochladen", { seite_id: kanaele.id, name: "x.svg", inhalt_base64: Buffer.from("<svg/>").toString("base64") });
     expect(svg.isError).toBe(true);

@@ -21,6 +21,12 @@ export function datum(ms: number): string {
   return DATUM.format(ms);
 }
 
+/** „840 KB“, „1,2 MB“. */
+export function groesse(bytes: number): string {
+  const kb = bytes / 1024;
+  return kb < 1000 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB`;
+}
+
 /** „1 Fassung“, „3 Fassungen“. */
 export function fassungen(n: number): string {
   return n === 1 ? "1 Fassung" : `${n} Fassungen`;

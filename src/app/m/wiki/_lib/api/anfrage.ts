@@ -14,7 +14,7 @@ import { apiBereich, apiDatei, apiSeite, apiSeitenbaum, apiTreffer } from "../dt
 import { bearerAus, schluesselPruefen } from "../schluessel";
 import { httpStatus, RevisionsKonflikt, WikiFehler, type Akteur, type SeiteDTO } from "../typen";
 import {
-  bereicheLesen, bereichLesen, dateienDerSeite, dateiSpeichern, seiteAendern, seiteAnlegen, seiteLesen, seiteLoeschen, seitenbaum, suchen,
+  bereicheLesen, bereichLesen, dateiErsetzen, dateiLesen, dateienDerSeite, dateiSpeichern, seiteAendern, seiteAnlegen, seiteLesen, seiteLoeschen, seitenbaum, suchen,
 } from "../vorgaenge";
 import { API_BASIS, finde, type EndpunktName } from "./endpunkte";
 
@@ -88,6 +88,25 @@ async function jsonKoerper(req: Request): Promise<Record<string, unknown>> {
   return wert as Record<string, unknown>;
 }
 
+/** Das Feld `datei` aus `multipart/form-data`; `darf` läuft vor dem Einlesen und wirft, wenn der Schlüssel nicht darf. */
+async function dateiAusKoerper(req: Request, darf: () => unknown): Promise<{ name: string; bytes: Uint8Array }> {
+  if (!/^multipart\/form-data\b/i.test(req.headers.get("content-type") ?? "")) {
+    throw new Abbruch(apiFehler(415, "dateityp", "Bitte als multipart/form-data mit dem Feld datei senden."));
+  }
+  if (Number(req.headers.get("content-length") ?? 0) > DATEI_MAX_BYTES + HUELLE_BYTES) throw new Abbruch(apiFehler(413, "zu_gross", "Die Datei ist zu groß."));
+  darf();
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    throw new Abbruch(apiFehler(400, "multipart", "Der Körper ist kein gültiges multipart/form-data."));
+  }
+  const datei = form.get("datei");
+  if (!(datei instanceof File)) throw new WikiFehler("ungueltig", "Bitte die Datei im Feld datei senden.", { datei: "Pflichtfeld" });
+  if (datei.size > DATEI_MAX_BYTES) throw new Abbruch(apiFehler(413, "zu_gross", "Die Datei ist zu groß."));
+  return { name: datei.name || "datei", bytes: new Uint8Array(await datei.arrayBuffer()) };
+}
+
 const text = (v: unknown) => (v === undefined || v === null ? undefined : v);
 
 type Bearbeiter = (a: { req: Request; url: URL; akteur: Akteur; werte: Record<string, string>; u: ApiUmgebung }) => Promise<Response> | Response;
@@ -147,24 +166,15 @@ const BEARBEITER: Record<EndpunktName, Bearbeiter> = {
 
   seite_loeschen: ({ akteur, werte, u }) => json({ papierkorb: seiteLoeschen(u.db, akteur, werte.id) }),
 
+  // Erst das Recht, dann den Körper lesen: für eine fremde Seite liest die Suite nichts ein.
   datei_hochladen: async ({ req, akteur, werte, u }) => {
-    if (!/^multipart\/form-data\b/i.test(req.headers.get("content-type") ?? "")) {
-      return apiFehler(415, "dateityp", "Bitte als multipart/form-data mit dem Feld datei senden.");
-    }
-    if (Number(req.headers.get("content-length") ?? 0) > DATEI_MAX_BYTES + HUELLE_BYTES) return apiFehler(413, "zu_gross", "Die Datei ist zu groß.");
-    // Erst das Recht, dann den Körper lesen: für eine fremde Seite liest die Suite nichts ein.
-    seiteLesen(u.db, akteur, werte.id, { jetzt: u.jetzt });
-    let form: FormData;
-    try {
-      form = await req.formData();
-    } catch {
-      return apiFehler(400, "multipart", "Der Körper ist kein gültiges multipart/form-data.");
-    }
-    const datei = form.get("datei");
-    if (!(datei instanceof File)) throw new WikiFehler("ungueltig", "Bitte die Datei im Feld datei senden.", { datei: "Pflichtfeld" });
-    if (datei.size > DATEI_MAX_BYTES) return apiFehler(413, "zu_gross", "Die Datei ist zu groß.");
-    const d = await dateiSpeichern(u.db, akteur, werte.id, { name: datei.name || "datei", bytes: new Uint8Array(await datei.arrayBuffer()) });
-    return json(apiDatei(d), 201);
+    const datei = await dateiAusKoerper(req, () => seiteLesen(u.db, akteur, werte.id, { jetzt: u.jetzt }));
+    return json(apiDatei(await dateiSpeichern(u.db, akteur, werte.id, datei)), 201);
+  },
+
+  datei_ersetzen: async ({ req, akteur, werte, u }) => {
+    const datei = await dateiAusKoerper(req, () => dateiLesen(u.db, akteur, werte.id));
+    return json(apiDatei(await dateiErsetzen(u.db, akteur, werte.id, datei)));
   },
 };
 

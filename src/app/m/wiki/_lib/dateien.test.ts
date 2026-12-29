@@ -1,14 +1,14 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DATEI_MAX_BYTES } from "./dateiGrenzen";
-import { dateinameAus, erkenneTyp } from "./dateien";
+import { dateinameAus, dateiWurzel, erkenneTyp } from "./dateien";
 import { ADMIN, IUK, NUTZER, person, GRUPPE } from "./testAkteure";
 import { testDb } from "./testDb";
 import {
-  bereichAnlegen, dateiLesen, dateiLoeschen, dateienDerSeite, dateiSpeichern, freigabeEinschalten, freigabeOeffnen, seiteAnlegen, seiteLoeschen,
+  bereichAnlegen, dateiErsetzen, dateiLesen, dateiLoeschen, dateienDerSeite, dateiSpeichern, freigabeEinschalten, freigabeOeffnen, seiteAnlegen, seiteLoeschen,
 } from "./vorgaenge";
 
 let ordner: string;
@@ -64,6 +64,32 @@ describe("Dateien an Seiten", () => {
     expect(() => dateiLesen(db, akteur, fremd.id)).toThrow(expect.objectContaining({ code: "nicht_gefunden" }));
     seiteLoeschen(db, IUK, seite.id);
     expect(() => dateiLesen(db, akteur, d.id)).toThrow(expect.objectContaining({ code: "nicht_gefunden" }));
+  });
+
+  it("ersetzen: gleiche Kennung und Adresse, neuer Inhalt, auch über den Freigabelink", async () => {
+    const { db, funk, seite } = aufbau();
+    const d = await dateiSpeichern(db, IUK, seite.id, { name: "ordnung.pdf", bytes: pdf });
+    const { akteur } = freigabeOeffnen(db, freigabeEinschalten(db, ADMIN, funk.id, null).freigabe.token!)!;
+    const neu = Buffer.concat([pdf, Buffer.from("\n% Fassung 2")]);
+    const n = await dateiErsetzen(db, IUK, d.id, { name: "ordnung-2027.pdf", bytes: neu });
+    expect(n).toMatchObject({ id: d.id, pfad: d.pfad, name: "ordnung-2027.pdf", groesse: neu.byteLength });
+    expect(readFileSync(dateiLesen(db, akteur, d.id).ablage)).toEqual(neu);
+    expect(dateienDerSeite(db, IUK, seite.id)).toHaveLength(1);
+  });
+
+  it("ersetzen: abgelehnt lässt die alte Version stehen und nichts liegen", async () => {
+    const { db, seite } = aufbau();
+    const d = await dateiSpeichern(db, IUK, seite.id, { name: "a.pdf", bytes: pdf });
+    const vorher = readdirSync(dateiWurzel()).length;
+    await expect(dateiErsetzen(db, NUTZER, d.id, { name: "b.pdf", bytes: pdf })).rejects.toMatchObject({ code: "verboten" });
+    await expect(dateiErsetzen(db, person(["helfer"]), d.id, { name: "b.pdf", bytes: pdf })).rejects.toMatchObject({ code: "nicht_gefunden" });
+    await expect(dateiErsetzen(db, IUK, d.id, { name: "b.png", bytes: await png() })).rejects.toMatchObject({ code: "dateityp" });
+    await expect(dateiErsetzen(db, IUK, d.id, { name: "b.svg", bytes: Buffer.from("<svg/>") })).rejects.toMatchObject({ code: "dateityp" });
+    const laeuft = dateiErsetzen(db, IUK, d.id, { name: "b.pdf", bytes: Buffer.concat([pdf, pdf]) });
+    seiteLoeschen(db, IUK, seite.id);
+    await expect(laeuft).rejects.toBeInstanceOf(Error);
+    expect(readFileSync(join(dateiWurzel(), d.id))).toEqual(pdf);
+    expect(readdirSync(dateiWurzel())).toHaveLength(vorher);
   });
 
   it("löschen entfernt Zeile und Ablage", async () => {

@@ -2,13 +2,17 @@
  * EINE DATEI AN EINER SEITE (Bild, PDF) für die App — so steht sie im Markdown (`/dateien/<id>`, `_lib/pfade.ts`).
  * Ein Route Handler hat kein Layout: Host, Sitzung und Modulzugang prüft er selbst; ob die Person die Seite lesen darf,
  * prüft `dateiLesen` aus der Datenbank. Alles andere ist 404, ohne Auskunft, ob es die Datei gibt.
+ *
+ * PUT ersetzt den Inhalt durch eine neue Version (`dateiErsetzen`), die Adresse bleibt. Deshalb fragt der Browser vor
+ * jeder Anzeige nach (`no-cache` mit `ETag`), statt eine alte Version aus dem Zwischenspeicher zu zeigen.
  */
 import { readFile } from "node:fs/promises";
 import { auth } from "@/core/auth";
 import { getDb } from "../../_db/client";
+import { dateiAnnehmen } from "../../_lib/dateiEingang";
 import { hostAbweisung } from "../../_lib/host";
 import { WikiFehler } from "../../_lib/typen";
-import { dateiLesen } from "../../_lib/vorgaenge";
+import { dateiErsetzen, dateiLesen } from "../../_lib/vorgaenge";
 import { wikiAktionFuer } from "../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
@@ -27,11 +31,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   try {
     const { datei, ablage } = dateiLesen(getDb(), akteur, id);
+    const etag = `"${datei.angelegtAm}-${datei.groesse}"`;
+    const frisch = { "cache-control": "private, no-cache", etag };
+    if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: frisch });
     const bytes = await readFile(ablage).catch(() => null);
     if (!bytes) return NICHTS();
     const kopf: Record<string, string> = {
       "content-type": datei.mime,
-      "cache-control": "private, max-age=3600",
+      ...frisch,
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox",
     };
@@ -41,4 +48,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (e instanceof WikiFehler) return NICHTS();
     throw e;
   }
+}
+
+export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
+  const { id } = await params;
+  return dateiAnnehmen(req, (akteur, datei) => dateiErsetzen(getDb(), akteur, id, datei));
 }
