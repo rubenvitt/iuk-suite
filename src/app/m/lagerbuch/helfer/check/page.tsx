@@ -15,7 +15,6 @@ import { faecherImLaufweg, lageText, lageVon } from "../../_lib/domain/laufweg";
 import { boxOrt } from "../../_lib/lesepfade/entnahmebox";
 import { versorgungslager } from "../../_lib/lesepfade/lager";
 import { HANDLAGER_ID } from "../../_lib/konstanten";
-import { fahrzeugpruefungFuerEinheit } from "../../_lib/lesepfade/fahrzeugpruefung";
 import { istErsteHilfeKasten } from "../../_lib/domain/fahrzeugpruefung";
 import { plombenNummerNorm } from "../../_lib/plombe";
 import { geraeteGrundText, grundText } from "../../_lib/domain/stichprobe";
@@ -438,16 +437,12 @@ export default async function CheckSeite({
    */
   const plombenListe = plombenFuerLagerort(db, gewaehlt.id);
   /*
-   * IDA-449 — DER SCHRITT „FAHRZEUG". Nur die Art (Fahrzeug oder Anhänger) und der Stand der Akte reisen
-   * zur Insel; die Verknüpfung zur Fahrzeugverwaltung bleibt hier (Falle 15).
-   *
-   * IDA-461: der Erste-Hilfe-Kasten gehört zu diesem Schritt und damit zu JEDEM Check eines Fahrzeugs.
-   * Er wird nicht gezogen und belegt keinen Platz im Wechsel der Geräte — sein Ablaufdatum soll bei
-   * jedem Check vor Augen stehen, nicht nur, wenn er gerade dran ist. Ein Anhänger hat den Punkt
-   * „Erste Hilfe" nicht; dort bleibt der Kasten ein Gerät wie jedes andere.
+   * IDA-461: der Erste-Hilfe-Kasten eines Fahrzeugs gehört zu JEDEM Check. Er wird nicht gezogen und
+   * belegt keinen Platz im Wechsel der Geräte — sein Ablaufdatum soll bei jedem Check vor Augen
+   * stehen, nicht nur, wenn er gerade dran ist. Seit IDA-490 steht er im Schritt „Geräte"; der
+   * technische Check des Fahrzeugs ist in die Fahrzeugverwaltung gezogen.
    */
-  const pruefung = fahrzeugpruefungFuerEinheit(db, gewaehlt.id);
-  const kastenIds = new Set(pruefung?.art === "fahrzeug"
+  const kastenIds = new Set(gewaehlt.einheitenart === "fahrzeug"
     ? geraeteZeilen.filter((g) => istErsteHilfeKasten(g.name)).map((g) => g.id)
     : []);
   const geraeteImWechsel = geraeteZeilen.filter((g) => !kastenIds.has(g.id));
@@ -611,7 +606,6 @@ export default async function CheckSeite({
         // Entscheidung 26 (b) zonenexplizit — Chip und Abschlusszahl koennen
         // konstruktiv nicht auseinanderfallen (§7.9.3).
         warn={verfallSchwellen()}
-        fahrzeugPruefung={pruefung ? { art: pruefung.art, kmAkte: pruefung.kmAkte } : null}
       />
     </HelferRahmen>
   );

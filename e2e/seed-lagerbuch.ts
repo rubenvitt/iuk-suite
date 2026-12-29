@@ -46,6 +46,7 @@ import {
   E2E_TOKEN_HELFER, E2E_TOKEN_CHECK, E2E_TOKEN_GERAETE, E2E_TOKEN_FAHRZEUG,
   E2E_FAHRZEUG_ID, E2E_FAHRZEUG_NAME, E2E_FAHRZEUG_ANDERES_ID, E2E_FAHRZEUG_ANDERES_NAME,
   E2E_LAST_ANZAHL, E2E_LAST_PRAEFIX,
+  E2E_TOKEN_TECHNIK, E2E_TECHNIK_EINHEIT_ID, E2E_TECHNIK_EINHEIT_NAME,
   E2E_ZELLENTEXT_ARTIKEL, E2E_ZELLENTEXT_KOMMENTAR,
 } from "./helpers/lagerbuch";
 
@@ -1049,6 +1050,24 @@ function lastFixtures(): void {
  * Genau deshalb lesen BEIDE Funktionen dieselbe Konstante `E2E_FAHRZEUG_ID` aus
  * `helpers/lagerbuch.ts` und keine Literale.
  */
+/**
+ * IDA-490 — die Einheit mit Technischem Check: verknüpft mit dem Fahrzeug `E2E_TECHNIK_FAHRZEUG_ID` aus
+ * `e2e/seed-fahrzeuge.ts` (die `stammId` ist kein Fremdschlüssel, die Reihenfolge der Seeds ist egal), dazu
+ * eine Karte an genau dieser Einheit. Ohne Bestückung: der Spec prüft nur den Weg in den Technischen Check.
+ */
+function technikFixtures(): void {
+  const db = getDb();
+  db.insert(lagerorte).values({
+    id: E2E_TECHNIK_EINHEIT_ID, name: E2E_TECHNIK_EINHEIT_NAME, typ: "fahrzeug", kennung: null,
+    aktiv: true, templateId: null, einheitenart: "fahrzeug", stammId: "e2e-technik-fahrzeug",
+  }).onConflictDoNothing().run();
+  db.insert(tokens).values({
+    id: "e2e-technik-token", code: E2E_TOKEN_TECHNIK, label: "E2E Technikkärtchen",
+    aktiv: true, createdAt: JETZT, createdBy: "e2e", scopeLagerortId: null,
+    zielTyp: "fahrzeug", zielId: E2E_TECHNIK_EINHEIT_ID, lastUsedAt: null,
+  }).onConflictDoNothing().run();
+}
+
 function fahrzeugKaertchenFixtures(): void {
   getDb().insert(tokens).values({
     // ⚠️ DAS LABEL TRAEGT DEN FAHRZEUGNAMEN BEWUSST NICHT. Es landet im
@@ -1105,6 +1124,7 @@ verfallFixtures();
 checkFixtures();
 geraeteFixtures();
 fahrzeugKaertchenFixtures();
+technikFixtures();
 bestellFixtures();
 vorlagenFixtures();
 einheitenartFixtures();

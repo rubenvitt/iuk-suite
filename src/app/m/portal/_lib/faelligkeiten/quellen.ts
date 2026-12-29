@@ -25,7 +25,8 @@ import {
   verpflegungSofortmeldungen,
 } from "@/app/m/verpflegung/_lib/faelligkeiten";
 import {
-  darfFahrzeugeFaelligkeitenSehen, FAHRZEUGE_FAELLIGKEITS_ARTEN, fahrzeugeFaelligkeiten,
+  darfFahrzeugeFaelligkeitenSehen, FAHRZEUGE_FAELLIGKEITS_ARTEN, fahrzeugeFaelligkeiten, fahrzeugeSofortmeldungen,
+  vermerkeFahrzeugeSofortmeldungen,
 } from "@/app/m/fahrzeuge/_lib/faelligkeiten";
 
 export interface FaelligkeitsQuelle {
@@ -53,7 +54,9 @@ export const QUELLEN: readonly FaelligkeitsQuelle[] = [
     sofort: { lesen: (seit) => lagerbuchSofortmeldungen(seit), vermerken: (ids, j) => vermerkeLagerbuchSofortmeldungen(ids, j) } },
   { modul: "radio", titel: "Funkgeräte", arten: RADIO_FAELLIGKEITS_ARTEN, darfSehen: darfRadioFaelligkeitenSehen, lesen: (j) => radioFaelligkeiten(j) },
   // IDA-299: HU, UVV, Service, weitere Prüfungen und Reifen aus der Fahrzeugakte; nur für die Admin-Gruppe des Moduls.
-  { modul: "fahrzeuge", titel: "Fahrzeuge", arten: FAHRZEUGE_FAELLIGKEITS_ARTEN, darfSehen: darfFahrzeugeFaelligkeitenSehen, lesen: (j) => fahrzeugeFaelligkeiten(j) },
+  // IDA-490: Meldungen „nicht einsatzbereit“ und „unklar“ als Sofort-Push (Art „Fahrzeugmeldung“), an dieselben Gruppen.
+  { modul: "fahrzeuge", titel: "Fahrzeuge", arten: FAHRZEUGE_FAELLIGKEITS_ARTEN, darfSehen: darfFahrzeugeFaelligkeitenSehen, lesen: (j) => fahrzeugeFaelligkeiten(j),
+    sofort: { lesen: (seit) => fahrzeugeSofortmeldungen(seit), vermerken: (ids, j) => vermerkeFahrzeugeSofortmeldungen(ids, j) } },
   // IDA-312: die Einträge tragen `sichtbarFuer` — jede Gruppe sieht nur ihre Geräte.
   { modul: "wartung", titel: "Gerätewartung", arten: WARTUNG_FAELLIGKEITS_ARTEN, darfSehen: (g) => darfWartungFaelligkeitenSehen(g), lesen: (j) => wartungFaelligkeiten(j),
     sofort: { lesen: (seit) => wartungSofortmeldungen(seit), vermerken: (ids, j) => vermerkeWartungSofortmeldungen(ids, j) } },

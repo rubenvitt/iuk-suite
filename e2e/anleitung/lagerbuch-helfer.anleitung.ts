@@ -311,32 +311,17 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   const druck = page.getByRole("textbox", { name: /^Druck O₂/ }).first();
   // IDA-377: der Druck startet leer.
   for (const feld of await page.locator("[data-rolle='o2-liste'] input[type='text']").all()) await feld.fill("180");
-  await bild(page, bilder, "c7-sauerstoff", [druck, weiter], schritt("Sauerstoff"));
-
   /*
-   * IDA-449: zum Schluss das Fahrzeug (WOLKE). Öl ist nachgefüllt und der Tank halb voll, damit das
-   * Bild beides zeigt, was es hier zu antworten gibt; der Rest ist in Ordnung.
+   * IDA-490: Sauerstoff ist der letzte Schritt. Den Schritt „Fahrzeug" (IDA-449) gibt es nicht mehr;
+   * das Fahrzeug prüft der Technische Check der Fahrzeugverwaltung.
    */
-  await weiter.click();
-  const punkt = (p: string) => page.locator(`[data-rolle='fahrzeug-punkt'][data-punkt='${p}']`);
-  await expect(punkt("wasser")).toBeVisible();
-  for (const ok of await page.locator("[data-rolle='fahrzeug-antwort'][data-antwort='ok']").all()) await ok.click();
-  // IDA-461: der Erste-Hilfe-Kasten ist ein Gerät und steht hier; sein Ablaufdatum ist schon erfasst.
-  await page.locator("[data-rolle='geraet']").filter({ hasText: "Verbandkasten" })
-    .getByRole("button", { name: "In Ordnung", exact: true }).click();
-  const oel = punkt("oel").locator("[data-antwort='nachgefuellt']");
-  await oel.click();
-  const tank = punkt("kraftstoff").locator("[data-stufe='halb']");
-  await tank.click();
-  const km = page.locator("[data-rolle='fahrzeug-km']");
-  await km.fill("84210");
   const abschliessen = page.locator("[data-rolle='abschliessen']");
   await expect(abschliessen).toBeEnabled();
-  await bild(page, bilder, "c8-fahrzeug", [oel, tank], punkt("licht"));
+  await bild(page, bilder, "c7-sauerstoff", [druck, abschliessen], schritt("Sauerstoff"));
 
   await abschliessen.click();
   await expect(page.getByText("Kurzcheck abgeschlossen")).toBeVisible();
-  await bild(page, bilder, "c9-zusammenfassung");
+  await bild(page, bilder, "c8-zusammenfassung");
 
 
   /* ── Druck ───────────────────────────────────────────────────────────── */

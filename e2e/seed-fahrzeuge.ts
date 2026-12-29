@@ -18,7 +18,7 @@ import { fahrzeugakte, fahrzeugmeldung, meldungsverknuepfung, meldungsverlauf, p
 import { punkteFuer } from "@/app/m/fahrzeuge/_lib/technik/katalog";
 import { heute } from "@/app/m/fahrzeuge/_lib/akte/heute";
 import { saisonPflicht } from "@/app/m/fahrzeuge/_lib/akte/regeln";
-import { E2E_CHECK_ID, E2E_MELDUNG_ID, E2E_TAFEL_FAHRZEUG_ID } from "./helpers/fahrzeuge";
+import { E2E_CHECK_ID, E2E_MELDUNG_ID, E2E_TAFEL_FAHRZEUG_ID, E2E_TECHNIK_FAHRZEUG_ID } from "./helpers/fahrzeuge";
 
 function migriere(): void {
   const sqlite = openModuleDatabase(moduleDbPath("fahrzeuge"));
@@ -93,8 +93,24 @@ function seedeTechnik(): void {
   });
 }
 
+/** IDA-490: das Fahrzeug für `e2e/fahrzeuge-technik.spec.ts` — einsatzbereit, mit Kilometerstand in der Akte. */
+function seedeTechnikFahrzeug(): void {
+  const db = getDb();
+  const id = E2E_TECHNIK_FAHRZEUG_ID;
+  if (db.select({ id: stammfahrzeug.id }).from(stammfahrzeug).where(eq(stammfahrzeug.id, id)).get()) return;
+  const jetzt = new Date();
+  db.transaction((tx) => {
+    tx.insert(stammfahrzeug).values({
+      id, art: "fahrzeug", typ: "KTW", funkrufname: "Rotkreuz E2E Technik 99-65-1", funkkenner: "99-65-1",
+      kennzeichen: "UE-DRK-9965", standort: "Bad Bevensen", bemerkung: "", aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt,
+    }).run();
+    tx.insert(fahrzeugakte).values({ stammId: id, km: 50_000, kmAm: tageVor(heute(), 10) }).run();
+  });
+}
+
 // Kein Top-Level-`await`: `tsx` übersetzt dieses Skript nach CJS.
 migriere();
 seede();
 seedeTechnik();
+seedeTechnikFahrzeug();
 console.log(`[e2e] fahrzeuge migriert + Tafelfahrzeug sichergestellt: ${moduleDbPath("fahrzeuge")}`);

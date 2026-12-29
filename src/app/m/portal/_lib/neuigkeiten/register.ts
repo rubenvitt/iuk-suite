@@ -58,6 +58,7 @@ import fahrzeugeMotordatenUndLoeschen from "@/app/m/portal/_lib/neuigkeiten/noti
 import fahrzeugeReifengroesse from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-28-reifengroesse";
 import fahrzeugeFahrzeuglisteAlsExcel from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-28-fahrzeugliste-als-excel";
 import fahrzeugeMeldungenUndEinsatzbereitschaft from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-29-meldungen-und-einsatzbereitschaft";
+import fahrzeugeTechnischerCheck from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-29-technischer-check";
 import schichtenImVorausPlanen from "@/app/m/portal/_lib/neuigkeiten/notizen/schichtplan/2026-11-01-schichten-im-voraus-planen";
 import schichtplanAustausch from "@/app/m/portal/_lib/neuigkeiten/notizen/schichtplan/2026-11-08-austausch-mit-lifeline-hub";
 import planungZuVeranstaltungUndEinsatz from "@/app/m/portal/_lib/neuigkeiten/notizen/schichtplan/2026-11-25-planung-zu-veranstaltung-und-einsatz";
@@ -209,6 +210,7 @@ import lagerbuchEigenerFachplan from "@/app/m/portal/_lib/neuigkeiten/notizen/la
 import lagerbuchGeraeteImFach from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-geraete-im-fach";
 import lagerbuchLagekarteZeichnen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-lagekarte-zeichnen";
 import lagerbuchZaehlzettelErfassen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-zaehlzettel-erfassen";
+import lagerbuchFahrzeugTechnischPruefen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-29-fahrzeug-technisch-pruefen";
 import lagerbuchGeraeteFristen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-geraete-fristen";
 import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
 import lagerbuchSauerstoffVerfall from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-sauerstoff-verfall";
@@ -289,6 +291,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   fahrzeugeReifengroesse,
   fahrzeugeFahrzeuglisteAlsExcel,
   fahrzeugeMeldungenUndEinsatzbereitschaft,
+  fahrzeugeTechnischerCheck,
   schichtenImVorausPlanen,
   planungZuVeranstaltungUndEinsatz,
   veranstaltungenPflegen,
@@ -456,6 +459,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchGeraeteImFach,
   lagerbuchLagekarteZeichnen,
   lagerbuchZaehlzettelErfassen,
+  lagerbuchFahrzeugTechnischPruefen,
   kontrolleStornieren,
   ruecklaufVomFahrzeug,
   checksLaufend,

@@ -114,7 +114,10 @@ describe("MeldungDetail", () => {
 
   it("verlangt bei „Erledigt“ Maßnahme und Datum und sendet die Bearbeitung", async () => {
     await mount(<App><MeldungDetail meldung={detail({ fotos: 2 })} heute="2026-12-29" /></App>);
-    expect(query('[data-karte="meldung"]').textContent).toContain("2 Fotos");
+    const bilder = Array.from(document.querySelectorAll<HTMLImageElement>('[data-karte="meldung"] [data-rolle="fotos"] img'));
+    expect(bilder.map((b) => b.getAttribute("src"))).toEqual([
+      `/technik/foto?m=${encodeURIComponent(detail().id)}&n=0`, `/technik/foto?m=${encodeURIComponent(detail().id)}&n=1`,
+    ]);
     expect(document.querySelector("#fz-meldung-erledigt")).toBeNull();
     await fillElement(query<HTMLInputElement>("#fz-meldung-zustaendig"), "Fuhrpark");
     await clickElement(radio("Erledigt"));

@@ -13,12 +13,12 @@ const LAGER = { id: "handlager", typ: "lager" as const };
 
 describe("ortZielPfad — ohne gebundenes Kaertchen", () => {
   it("schickt eine Einheit auf ihren Check, mit ihr vorgewaehlt", () => {
-    expect(ortZielPfad(EINHEIT, null)).toBe("/helfer/check?fz=rtw-1");
+    expect(ortZielPfad(EINHEIT, null)).toBe("/helfer/fahrzeug?fz=rtw-1");
   });
 
   /** Taschen sind `typ: "fahrzeug"` (DRK-309) und landen deshalb genauso. */
   it("behandelt eine Tasche wie ein Fahrzeug — sie IST ein typ:fahrzeug", () => {
-    expect(ortZielPfad(TASCHE, null)).toBe("/helfer/check?fz=tasche-san");
+    expect(ortZielPfad(TASCHE, null)).toBe("/helfer/fahrzeug?fz=tasche-san");
   });
 
   it("schickt den Handlager auf die Artikelliste", () => {
@@ -65,7 +65,7 @@ describe("ortZielPfad — mit gebundenem Kaertchen", () => {
     // benennen. Ein `toContain("fz=rtw-1")` hier waere gruen geblieben, wenn
     // der Parameter still verschwaende.
     expect(ortZielPfad({ id: "ktw-1", typ: "fahrzeug" }, "rtw-1"))
-      .toBe("/helfer/check?fz=rtw-1&gescannt=ktw-1");
+      .toBe("/helfer/fahrzeug?fz=rtw-1&gescannt=ktw-1");
   });
 
   /**
@@ -155,7 +155,7 @@ describe("ortZielPfad — mit gebundenem Kaertchen", () => {
   });
 
   it("aendert nichts, wenn die gescannte Einheit die gebundene IST", () => {
-    expect(ortZielPfad(EINHEIT, "rtw-1")).toBe("/helfer/check?fz=rtw-1");
+    expect(ortZielPfad(EINHEIT, "rtw-1")).toBe("/helfer/fahrzeug?fz=rtw-1");
   });
 
   /**

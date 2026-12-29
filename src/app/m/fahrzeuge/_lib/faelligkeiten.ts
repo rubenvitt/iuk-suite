@@ -12,16 +12,20 @@
  */
 import { adminGroupsFor } from "@/core/groups";
 import { getModule } from "@/core/registry";
-import type { Faelligkeit } from "@/core/faelligkeiten";
+import { and, gte, inArray, isNull, ne } from "drizzle-orm";
+import type { Faelligkeit, Sofortmeldung } from "@/core/faelligkeiten";
 import { getDb, type FahrzeugeDb } from "../_db/client";
+import { fahrzeugmeldung, stammfahrzeug } from "../_db/schema";
+import { fahrzeugTitel } from "./akte/anzeige";
+import { EINSCHAETZUNG_WORT } from "./technik/typen";
 import { ladeAkten } from "./akte/daten";
 import { tagInZone } from "./akte/heute";
 import { auswerten, datum, dotDatum, plusMonate, reifenGrenzen, saisonWechsel, tageBis, GELB_TAGE } from "./akte/regeln";
 import type { AkteDTO, PruefStand, Stufe } from "./akte/typen";
 
 /** Die Arten, die diese Datei herausgibt — Grundlage der Auswahl im Portal. */
-export const FAHRZEUGE_FAELLIGKEITS_ARTEN = ["HU", "UVV", "Service", "Reifen", "Prüfung"] as const;
-type FahrzeugeFaelligkeit = Faelligkeit & { art: (typeof FAHRZEUGE_FAELLIGKEITS_ARTEN)[number] };
+export const FAHRZEUGE_FAELLIGKEITS_ARTEN = ["HU", "UVV", "Service", "Reifen", "Prüfung", "Fahrzeugmeldung"] as const;
+type FahrzeugeFaelligkeit = Faelligkeit & { art: Exclude<(typeof FAHRZEUGE_FAELLIGKEITS_ARTEN)[number], "Fahrzeugmeldung"> };
 
 /**
  * Nur die Admin-Gruppen des Moduls, OHNE den Suite-Admin-Kurzschluss (Entscheidung an IDA-299, wie
@@ -96,4 +100,40 @@ export function ausAkten(akten: readonly AkteDTO[], heute: string): Faelligkeit[
  */
 export function fahrzeugeFaelligkeiten(jetzt: Date, db: FahrzeugeDb = getDb()): Faelligkeit[] {
   return ausAkten(ladeAkten(db), tagInZone(jetzt.getTime()));
+}
+
+/**
+ * IDA-490 (Entscheidung 5) — DER SOFORT-PUSH: neue Meldungen mit der Einschätzung „nicht einsatzbereit“ oder
+ * „unklar“, die noch nicht vermerkt sind, ab `seit`. An dieselben Abos wie „Was steht an“, also an die
+ * Admin-Gruppen des Moduls (`darfFahrzeugeFaelligkeitenSehen`). Ohne Namen und ohne Freitext
+ * (`core/faelligkeiten.ts`): nur das Fahrzeug, die Einschätzung und der Titel des Prüfpunkts.
+ */
+export function fahrzeugeSofortmeldungen(seit: Date, db: FahrzeugeDb = getDb()): Sofortmeldung[] {
+  const zeilen = db.select({
+    id: fahrzeugmeldung.id, stammId: fahrzeugmeldung.stammId, einschaetzung: fahrzeugmeldung.einschaetzung,
+    punktTitel: fahrzeugmeldung.punktTitel, fotos: fahrzeugmeldung.fotos,
+  }).from(fahrzeugmeldung).where(and(
+    isNull(fahrzeugmeldung.sofortVermerktAm), gte(fahrzeugmeldung.gemeldetAm, seit), ne(fahrzeugmeldung.status, "erledigt"),
+    inArray(fahrzeugmeldung.einschaetzung, ["nicht_einsatzbereit", "unklar"]),
+  )).all();
+  if (zeilen.length === 0) return [];
+  const fahrzeuge = new Map(db.select({ id: stammfahrzeug.id, typ: stammfahrzeug.typ, funkkenner: stammfahrzeug.funkkenner, funkrufname: stammfahrzeug.funkrufname })
+    .from(stammfahrzeug).where(inArray(stammfahrzeug.id, [...new Set(zeilen.map((z) => z.stammId))])).all().map((f) => [f.id, fahrzeugTitel(f)]));
+  return zeilen.map((z) => ({
+    id: z.id,
+    art: "Fahrzeugmeldung",
+    titel: `Mangel gemeldet: ${fahrzeuge.get(z.stammId) ?? "Fahrzeug"}`,
+    zeilen: [
+      `Einschätzung: ${EINSCHAETZUNG_WORT[z.einschaetzung]}`,
+      `• ${z.punktTitel ?? "freier Eintrag"}`,
+      ...(z.fotos > 0 ? [z.fotos === 1 ? "1 Foto" : `${z.fotos} Fotos`] : []),
+    ],
+    pfad: `/meldungen/${z.id}`,
+  }));
+}
+
+/** Hält den Versand fest (`sofort_vermerkt_am`, nicht auditiert). */
+export function vermerkeFahrzeugeSofortmeldungen(ids: readonly string[], jetzt: Date, db: FahrzeugeDb = getDb()): void {
+  if (ids.length === 0) return;
+  db.update(fahrzeugmeldung).set({ sofortVermerktAm: jetzt }).where(inArray(fahrzeugmeldung.id, [...ids])).run();
 }

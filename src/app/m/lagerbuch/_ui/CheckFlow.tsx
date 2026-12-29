@@ -41,12 +41,8 @@ import { packungText } from "../_lib/packung";
 import {
   holWeg, platzRang, platzText, vergleichePlatzRang, type HolPlaetze, type HolWeg, type PlatzRang,
 } from "../_lib/domain/lagerplatz";
-import { FahrzeugSchritt } from "./FahrzeugSchritt";
-import { monatVon } from "../_lib/domain/kastenAblauf";
-import {
-  LEERER_FAHRZEUGSTAND, fahrzeugNutzlast, fahrzeugOffen, istErsteHilfeKasten, kmText,
-  type FahrzeugArt, type FahrzeugStand,
-} from "../_lib/domain/fahrzeugpruefung";
+import { kastenAblauf, monatText, monatVon } from "../_lib/domain/kastenAblauf";
+import { istErsteHilfeKasten } from "../_lib/domain/fahrzeugpruefung";
 import { Lagekarte, type LagekarteFach } from "./Lagekarte";
 import type { Umriss } from "../_lib/domain/grundriss";
 import { fachSchluessel } from "../_lib/domain/laufweg";
@@ -162,7 +158,7 @@ export type CheckPlombe = {
  * aufgefüllt und verplombt wird je Fach im Schritt „Zählen und Auffüllen". Ein Entwurf von vorher
  * (IDA-358) kann noch auf „nachfuellen" oder „plomben" stehen; er beginnt dann beim Zählen.
  */
-type Phase = "zaehlen" | "geraete" | "sauerstoff" | "fahrzeug";
+type Phase = "zaehlen" | "geraete" | "sauerstoff";
 /**
  * IDA-442 — DER STAND EINES FACHS. Fehlt der Eintrag, wird im Fach (noch) blind gezählt.
  * `aufgedeckt`: „Fach gezählt" ist getippt, Fehlmenge und Überschuss stehen da.
@@ -189,7 +185,6 @@ const PHASE_LABEL: Record<Phase, string> = {
   zaehlen: "Zählen und Auffüllen",
   geraete: "Geräte",
   sauerstoff: "Sauerstoff",
-  fahrzeug: "Fahrzeug",
 };
 
 /** Der Schritt-Kopf zeigt NUR die Schritte, die dieses Fahrzeug wirklich hat (1:1, `:28-39`). */
@@ -209,6 +204,9 @@ function Schritte({ folge, aktiv }: { folge: Phase[]; aktiv: Phase }) {
     </div>
   );
 }
+
+/** IDA-461: ein Erste-Hilfe-Kasten (Objekt) — er wird nach seinem Ablaufdatum gefragt. */
+const istKasten = (g: CheckGeraet): boolean => g.typ === "objekt" && istErsteHilfeKasten(g.name);
 
 const zustandTon = (z: Zustand) =>
   z === "In Ordnung" ? "ok" : z === "Gebrauchsspuren" ? "gelb" : "rot";
@@ -259,7 +257,6 @@ export function CheckFlow({
   letzterCheckText,
   entnahmebox,
   lager = { name: "Handlager", ueberschussBleibtAnBord: false },
-  fahrzeugPruefung = null,
 }: {
   /**
    * ⚠️ `einheitenart` GEHOERT HIER HER UND NICHT NUR IN DIE VERWALTUNG
@@ -435,16 +432,6 @@ export function CheckFlow({
    * Ohne Angabe der Handlager, das Verhalten vor IDA-450.
    */
   lager?: { name: string; ueberschussBleibtAnBord: boolean };
-  /**
-   * IDA-449 — DER SCHRITT „FAHRZEUG" (WOLKE), `null` = diese Einheit hat ihn nicht (Tasche, noch
-   * nicht zugeordnet). Die Seite entscheidet es mit derselben Regel wie der Abschluss
-   * (`_lib/lesepfade/fahrzeugpruefung.ts`); `kmAkte` ist der Stand der Fahrzeugakte für die Rückfrage
-   * bei einer kleineren Zahl.
-   *
-   * Optional, und dann `null`: die Insel-Tests prüfen Zählen, Geräte und Sauerstoff ohne ihn. Die
-   * einzige Aufrufstelle reicht ihn immer (`helfer/check/page.test.tsx`).
-   */
-  fahrzeugPruefung?: { art: FahrzeugArt; kmAkte: number | null } | null;
 }) {
   // DIE SECHS CLIENT-ZUSTAENDE (1:1, `:62-71`). Sie bleiben bei JEDEM Fehler
   // stehen — das ist die tragende Zusage von §7.4.4 und §7.10.3.
@@ -529,12 +516,10 @@ export function CheckFlow({
     ...geraeteDazu.filter((g) => !geraeteVorgabe.some((v) => v.id === g.id)),
   ];
   /*
-   * IDA-449: ein Erste-Hilfe-Kasten als Gerät steht im Schritt „Fahrzeug" unter dem Punkt
-   * „Erste Hilfe" statt im Schritt „Geräte". Seine Antwort bleibt eine Geräteantwort. Ein Anhänger
-   * hat den Punkt nicht (IDA-461): dort bleibt der Kasten im Schritt „Geräte", sonst stünde er nirgends.
+   * IDA-490: der Schritt „Fahrzeug" ist weg (technischer Check in der Fahrzeugverwaltung); ein
+   * Erste-Hilfe-Kasten steht wieder bei den Geräten, mit seinem Ablaufdatum (IDA-461, `geraetZeile`).
    */
-  const ehGeraete = fahrzeugPruefung?.art === "fahrzeug" ? geraeteAlle.filter((g) => istErsteHilfeKasten(g.name)) : [];
-  const geraete = geraeteAlle.filter((g) => !ehGeraete.includes(g));
+  const geraete = geraeteAlle;
   /*
    * IDA-484 — GERÄTE MIT FACH STEHEN IM ZÄHLSCHRITT IN IHREM FACH (Ruben 27.12.2026), wie die
    * BZ-Geräte (IDA-433), und ein Fach ist erst gezählt, wenn jedes seiner Geräte eine Antwort hat.
@@ -579,8 +564,6 @@ export function CheckFlow({
    * Eine andere Zahl fragt neu. Im Entwurf, damit ein Neuladen nicht noch einmal fragt.
    */
   const [hochBestaetigt, setHochBestaetigt] = useState<Record<string, number>>({});
-  /** IDA-449: der Schritt „Fahrzeug" — Antworten je Punkt und der Kilometerstand. */
-  const [fahrzeugStand, setFahrzeugStand] = useState<FahrzeugStand>(LEERER_FAHRZEUGSTAND);
 
   /*
    * IDA-444 — ÜBERBESTAND, DEN DIESES GERÄT SICH MERKT (`_lib/ueberbestand.ts`). Gelesen für den
@@ -645,8 +628,8 @@ export function CheckFlow({
       tausch?: typeof tausch; o2Verfall?: typeof o2Verfall;
       /** IDA-447: fehlen in jedem Entwurf von vorher. */
       geraeteDazu?: typeof geraeteDazu; fremdeGeraete?: typeof fremdeGeraete; gescannt?: typeof gescannt;
-      /** IDA-449: fehlt in jedem Entwurf von vorher. */
-      fahrzeug?: FahrzeugStand;
+      /** IDA-449, seit IDA-490 nur noch gelesen und verworfen: der Schritt „Fahrzeug" ist weg. */
+      fahrzeug?: unknown;
     },
     Parameters<typeof checkAbschluss>[0] & object,
     Awaited<ReturnType<typeof checkAbschluss>>
@@ -658,7 +641,6 @@ export function CheckFlow({
       einheiten: Object.fromEntries(soll.map((p) => [p.id, p.einheit])),
       tausch, o2Verfall,
       geraeteDazu, fremdeGeraete, gescannt,
-      fahrzeug: fahrzeugStand,
     },
     wiederherstellen: (w) => {
       /*
@@ -671,7 +653,8 @@ export function CheckFlow({
         .map((p) => p.id));
       const ohne = <T,>(z: Record<string, T>): Record<string, T> => (alt.size === 0 ? z
         : Object.fromEntries(Object.entries(z).filter(([id]) => !alt.has(id))));
-      setPhase(w.phase === "geraete" || w.phase === "sauerstoff" || w.phase === "fahrzeug" ? w.phase : "zaehlen");
+      // IDA-490: ein Entwurf auf dem alten Schritt „Fahrzeug" beginnt beim ersten Schritt, den es noch gibt.
+      setPhase(w.phase === "geraete" || w.phase === "sauerstoff" ? w.phase : "zaehlen");
       setIst(ohne(w.ist)); setNachfuell(ohne(w.nachfuell)); setBox(ohne(w.box));
       setGeraeteState(w.geraete); setDruck(w.druck); setVerfallState(verfallJeFach(w.verfall));
       setPlombenWert(w.plombenWert); setPlombeFehlt(w.plombeFehlt); setBzDa(w.bz ?? {});
@@ -683,7 +666,6 @@ export function CheckFlow({
       setAufgedeckt(ohne(w.aufgedeckt ?? {})); setHochBestaetigt(ohne(w.hoch ?? {}));
       setTausch(w.tausch ?? {}); setO2Verfall(w.o2Verfall ?? {});
       setGeraeteDazu(w.geraeteDazu ?? []); setFremdeGeraete(w.fremdeGeraete ?? []); setGescannt(w.gescannt ?? []);
-      setFahrzeugStand(w.fahrzeug ?? LEERER_FAHRZEUGSTAND);
     },
     /*
      * IDA-444: erst NACH der Bestätigung des Servers merkt sich das Gerät, was zu viel an Bord
@@ -928,8 +910,6 @@ export function CheckFlow({
       ? (["zaehlen"] as const) : []),
     ...(geraeteOhneFach.length > 0 ? (["geraete"] as const) : []),
     ...(flaschen.length > 0 ? (["sauerstoff"] as const) : []),
-    // IDA-449: als letzter Schritt (Entscheidung 05.12.2026), im Kurz- wie im Vollcheck.
-    ...(fahrzeugPruefung ? (["fahrzeug"] as const) : []),
   ];
   const aktivePhase: Phase = schrittFolge.includes(phase) ? phase : (schrittFolge[0] ?? "zaehlen");
   const idx = schrittFolge.indexOf(aktivePhase);
@@ -975,8 +955,16 @@ export function CheckFlow({
    */
   function geraetZeile(g: CheckGeraet, imFach: boolean) {
     const e = geraetE(g.id);
+    /*
+     * IDA-461 — DER KASTEN LÄUFT AB. Das Datum steht auf dem Kasten als Monat; die Zeile zeigt, was
+     * gespeichert ist, und nimmt eine Korrektur an (Kasten getauscht, Datum nie gepflegt). Ein
+     * Angebot, kein Riegel: ohne lesbares Etikett geht der Check trotzdem zu Ende. Abgelaufen ist
+     * rot und wird beim Abschluss ein Mangel (`bucheGeraeteAntworten`).
+     */
+    const ablauf = istKasten(g) && e.vorhanden !== false ? kastenAblauf(g.ablaufdatum ?? null, e.ablauf, new Date()) : null;
+    const abgelaufen = ablauf?.stand.ueberfaellig === true;
     // IDA-434: dreiwertig wie beim Zaehlen — neutral, bis das Geraet beantwortet ist.
-    const kreis = geraetAuffaellig(e)
+    const kreis = geraetAuffaellig(e) || (abgelaufen && geraetBeantwortet(e, g.selbsttest === true))
       ? s.pruefKreisFehl
       : geraetBeantwortet(e, g.selbsttest === true) ? s.pruefKreisOk : "";
     return (
@@ -1060,6 +1048,42 @@ export function CheckFlow({
               ))}
             </div>
           )}
+          {ablauf && (
+            <div className={s.verfallZeile} data-rolle="geraet-ablauf">
+              <span className={s.wahlLabel}>Läuft ab – steht auf dem Kasten</span>
+              <input
+                type="month"
+                inputMode="numeric"
+                pattern="\d{4}-\d{2}"
+                aria-label={`Ablaufdatum ${g.name}`}
+                value={e.ablauf ?? monatVon(g.ablaufdatum)}
+                onChange={(ev) => setGeraet(g.id, { ablauf: ev.target.value })}
+              />
+              {/* Fehltipp verzeihbar (IDA-459): zurück auf das, was gespeichert ist. */}
+              {e.ablauf !== undefined && e.ablauf !== monatVon(g.ablaufdatum) && (
+                <button
+                  type="button"
+                  className={s.verfallLeeren}
+                  aria-label={`${g.name}: Eingabe zum Ablaufdatum verwerfen`}
+                  data-rolle="geraet-ablauf-verwerfen"
+                  onClick={() => setGeraet(g.id, { ablauf: undefined })}
+                >
+                  <Ikone name="kreuz" groesse={20} />
+                </button>
+              )}
+              <span className={s.kastenStand} data-rolle="geraet-ablauf-stand">
+                {ablauf.stand.keinDatum ? (
+                  <HelferChip ton="grau">kein Datum erfasst</HelferChip>
+                ) : abgelaufen ? (
+                  <HelferChip ton="rot">abgelaufen, galt bis {monatText(ablauf.monat)}</HelferChip>
+                ) : (
+                  <HelferChip ton={ablauf.stand.ampel === "gelb" ? "gelb" : "ok"}>
+                    {ablauf.stand.ampel === "gelb" ? "läuft bald ab" : "gültig"} bis {monatText(ablauf.monat)}
+                  </HelferChip>
+                )}
+              </span>
+            </div>
+          )}
           <input
             className={s.feld}
             placeholder="Bemerkung (optional)"
@@ -1140,11 +1164,6 @@ export function CheckFlow({
     return d !== undefined && druckZuHoch(d, f.nennfuelldruckBar);
   };
   const flaschenOffen = flaschen.filter((f) => druckWert(f) === undefined).length;
-  /** IDA-449: offene Punkte, Kilometerstand und ein unbeantworteter Erste-Hilfe-Kasten. */
-  const fahrzeugOffenZahl = fahrzeugPruefung
-    ? fahrzeugOffen(fahrzeugPruefung.art, fahrzeugStand, fahrzeugPruefung.kmAkte)
-      + ehGeraete.filter((g) => !geraetBeantwortet(geraeteState[g.id], g.selbsttest === true)).length
-    : 0;
   const flaschenFalsch = flaschen.filter(druckFalsch).length;
 
   /*
@@ -1180,8 +1199,8 @@ export function CheckFlow({
    * solange er nicht abgeschlossen ist; der Knopf im Kopf fragt dann nach (`AbmeldenKnopf`).
    */
   const etwasEingegeben = [ist, nachfuell, geraeteState, druck, verfallState, plombenWert, plombeFehlt, bzDa, fachStand,
-    tausch, o2Verfall, fahrzeugStand.punkte]
-    .some((z) => Object.keys(z).length > 0) || fahrzeugStand.km !== undefined
+    tausch, o2Verfall]
+    .some((z) => Object.keys(z).length > 0)
     || geraeteDazu.length > 0 || fremdeGeraete.length > 0;
   useOffenerVorgang(etwasEingegeben && !ergebnis);
 
@@ -1222,15 +1241,14 @@ export function CheckFlow({
     if (faecherOffen.length > 0) { setPhase("zaehlen"); return; }
     if (geraeteOffen > 0) { setPhase("geraete"); return; }
     if (flaschenOffen > 0 || flaschenFalsch > 0 || tauschOhneVerfall > 0) { setPhase("sauerstoff"); return; }
-    if (fahrzeugOffenZahl > 0) { setPhase("fahrzeug"); return; }
     setFehler(null);
     const nutzlast = checkNutzlast({
       fahrzeugId: fahrzeug.id,
       positionen: soll.map((p) => ({ id: p.id, artikelId: p.artikelId, soll: p.soll })),
       geraete: geraeteAlle.map((g) => ({
         id: g.id, selbsttest: g.selbsttest === true,
-        // IDA-461: nur der Erste-Hilfe-Kasten im Schritt „Fahrzeug" wird nach seinem Datum gefragt.
-        ...(g.typ === "objekt" && ehGeraete.includes(g) ? { ablaufMonat: monatVon(g.ablaufdatum) } : {}),
+        // IDA-461: der Erste-Hilfe-Kasten wird nach seinem Datum gefragt (seit IDA-490 im Schritt „Geräte").
+        ...(istKasten(g) ? { ablaufMonat: monatVon(g.ablaufdatum) } : {}),
       })),
       flaschen: flaschen.map((f) => ({
         id: f.id, nennfuelldruckBar: f.nennfuelldruckBar, verfallErfasst: f.verfall != null,
@@ -1257,8 +1275,6 @@ export function CheckFlow({
             .map((p) => ({ plombeId: p.id, nummer: plombeEingabe(p.id) })),
       // IDA-447: gescannte Geräte anderer Einheiten — der Server meldet sie als „falsches Gerät“.
       ...(fremdeGeraete.length > 0 ? { fremdeGeraete: fremdeGeraete.map((f) => ({ geraetId: f.id })) } : {}),
-      // IDA-449: nur, wenn die Einheit den Schritt hat — eine Tasche sendet ihn nie.
-      ...(fahrzeugPruefung ? { fahrzeugPruefung: fahrzeugNutzlast(fahrzeugPruefung.art, fahrzeugStand) } : {}),
     });
   }
 
@@ -1354,8 +1370,7 @@ export function CheckFlow({
       ergebnis.verfallAuffaellig === 0 &&
       ergebnis.flaschenNichtBewertbar === 0 &&
       (ergebnis.flaschenAbgelaufen ?? 0) === 0 &&
-      ergebnis.plombenOffen === 0 &&
-      (ergebnis.fahrzeug?.maengel ?? 0) === 0;
+      ergebnis.plombenOffen === 0;
     /*
      * IDA-377 — WARUM ETWAS FEHLT. Bis hier hiess es immer „Das Handlager hatte nicht genug", auch
      * wenn bewusst nichts geholt wurde und das Handlager voll war. Je Artikel getrennt: was das
@@ -1427,16 +1442,6 @@ export function CheckFlow({
             {ergebnis.plombenGesetzt > 0 && (
               <HelferChip ton="ok">{mehrzahl(ergebnis.plombenGesetzt, "Plombe", "Plomben")} gesetzt</HelferChip>
             )}
-            {/* IDA-449: der Schritt „Fahrzeug". */}
-            {ergebnis.fahrzeug?.nachgefuellt.map((t) => (
-              <HelferChip key={t} ton="ok">{t}</HelferChip>
-            ))}
-            {ergebnis.fahrzeug?.tankGelb && <HelferChip ton="gelb">Tank halb voll</HelferChip>}
-            {(ergebnis.fahrzeug?.maengel ?? 0) > 0 && (
-              <HelferChip ton="rot">
-                {mehrzahl(ergebnis.fahrzeug!.maengel, "Mangel", "Mängel")} am Fahrzeug
-              </HelferChip>
-            )}
             {alles && <HelferChip ton="ok">Alles in Ordnung</HelferChip>}
           </div>
 
@@ -1481,21 +1486,6 @@ export function CheckFlow({
                 : gemeldet.length === 0
                   ? "An die Verwaltung gemeldet."
                   : `An die Verwaltung gemeldet: ${gemeldet.join(", ")}.`}
-            </p>
-          )}
-          {(ergebnis.fahrzeug?.maengel ?? 0) > 0 && (
-            <p className={s.fussnote} data-rolle="fahrzeug-gemeldet">
-              Die Mängel am Fahrzeug sind an die Verwaltung gemeldet.
-            </p>
-          )}
-          {ergebnis.fahrzeug?.km != null && (
-            <p className={s.fussnote} data-rolle="fahrzeug-km-ergebnis">
-              {ergebnis.fahrzeug.kmAkte === "uebernommen"
-                ? `Kilometerstand ${kmText(ergebnis.fahrzeug.km)} steht jetzt in der Fahrzeugakte.`
-                : ergebnis.fahrzeug.kmAkte === "niedriger"
-                  ? `Kilometerstand ${kmText(ergebnis.fahrzeug.km)} ist im Check gespeichert. Die Fahrzeugakte `
-                    + "behält ihren höheren Stand."
-                  : `Kilometerstand ${kmText(ergebnis.fahrzeug.km)} ist im Check gespeichert.`}
             </p>
           )}
           {ergebnis.flaschenAuffaellig > 0 && (
@@ -3136,43 +3126,6 @@ export function CheckFlow({
           )}
         </div>
       </>
-    );
-  }
-
-  // ——— Schritt: Fahrzeug (IDA-449, WOLKE) ———
-  if (aktivePhase === "fahrzeug" && fahrzeugPruefung) {
-    return (
-      <FahrzeugSchritt
-        art={fahrzeugPruefung.art}
-        kmAkte={fahrzeugPruefung.kmAkte}
-        stand={fahrzeugStand}
-        setStand={setFahrzeugStand}
-        ehGeraete={ehGeraete}
-        geraetAntwort={geraetE}
-        setGeraet={setGeraet}
-        vorspann={(
-          <>
-            {schrittKopf(" · Fahrzeug")}
-            {idx > 0 && (
-              <button
-                className={`${s.knopf} ${s.knopfGeist} ${s.zurueckKnopf}`}
-                type="button"
-                onClick={() => setPhase(schrittFolge[idx - 1])}
-                data-rolle="zurueck-zaehlen"
-              >
-                ← Zurück
-              </button>
-            )}
-          </>
-        )}
-        fehlerBereich={<>{fehlerBereich}{holZeile}</>}
-        offen={fahrzeugOffenZahl}
-        istLetzter={istLetzter}
-        danach={naechste ? PHASE_LABEL[naechste] : null}
-        laeuft={laeuft}
-        weiter={() => setPhase(naechste)}
-        abschliessen={abschliessen}
-      />
     );
   }
 

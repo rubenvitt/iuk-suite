@@ -312,6 +312,7 @@ const SEITEN: Record<string, "bestand" | "kein-bestand"> = {
   "/g/[code]": "kein-bestand",                     // Scan-Weiche auf ein Geraet
   "/o/[ortId]": "kein-bestand",                    // Scan-Weiche auf einen Ort
   "/helfer/ziel": "kein-bestand",                  // Zielwahl, nur Fahrzeugnamen
+  "/helfer/fahrzeug": "kein-bestand",              // IDA-490: Auswahl Beladung oder Technik, nur der Name der Einheit
   "/helfer/mangel": "kein-bestand",                // IDA-298, Mangel melden: nur Orte und Checkliste
   "/verwaltung/maengel": "kein-bestand",           // IDA-298, Meldungen; `maengel.ts` raeumt sie selbst
   "/verwaltung/bz": "kein-bestand",                // Beatmungsgeraete, eigener Stamm

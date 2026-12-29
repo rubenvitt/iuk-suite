@@ -144,6 +144,8 @@ export interface MeldungEingabe {
 export interface NeueMeldung {
   /** Stelle in der Sendung; mit `vorgangId` eindeutig. */
   position: number;
+  /** Vorab vergebene Kennung (der Check legt die Fotos vor der Transaktion ab); fehlt sie, vergibt `speichereMeldungen` eine. */
+  id?: string;
   /** Schlüssel aus `katalog.ts`; `null` = freier Eintrag. */
   kategorie: string | null;
   punkt: string | null;
@@ -227,4 +229,80 @@ export interface MeldungFilter extends Zeitraum {
 export interface CheckFilter extends Zeitraum {
   fahrzeug?: string | null;
   art?: CheckArt | null;
+}
+
+/* ---------- Erfassung des technischen Checks (Etappe 2) ---------- */
+
+/**
+ * Ein Mangel im Check. `schluessel` vergibt das Telefon (eindeutig in der Sendung); daran hängen die Fotos
+ * der Sendung (`foto:<schluessel>:<n>`).
+ * - `neu`: ein neuer Mangel, wird eine Meldung (Verknüpfung `neu`).
+ * - `bekannt`: „Bereits gemeldet“ — eine Ergänzung an der gewählten Meldung (Verknüpfung `erneut`), ihr Status bleibt.
+ * - `gesperrt`: schon während des Checks gemeldet und gesperrt („Mangel melden und Fahrzeug sperren“); beim
+ *   Abschluss nur verknüpft (`neu`).
+ */
+export type MangelEintrag =
+  | { art: "neu"; schluessel: string; beschreibung: string; schadensstelle: string; einschaetzung: Einschaetzung; fotos: number }
+  | { art: "bekannt"; schluessel: string; meldungId: string; beobachtung: string; fotos: number }
+  | { art: "gesperrt"; schluessel: string; meldungId: string };
+
+export interface PunktEingabe {
+  punkt: string;
+  ergebnis: Ergebnis;
+  begruendung?: string;
+  stufe?: Fuellstufe;
+  maengel: MangelEintrag[];
+}
+
+export interface CheckEingabe {
+  stammId: string;
+  /** Die Sendungs-ID vom Telefon: dieselbe Sendung zweimal legt nichts Neues an. */
+  vorgangId: string;
+  name: string;
+  /** Pflicht beim Fahrzeug, `null` beim Anhänger. */
+  km: number | null;
+  /** Ein Stand unter dem der Akte ist bestätigt („Stimmt so“). */
+  kmNiedrigerBestaetigt: boolean;
+  bemerkung: string;
+  punkte: PunktEingabe[];
+  /** Mängel ohne Prüfpunkt. */
+  frei: MangelEintrag[];
+}
+
+/** Sofort melden und sperren, während der Check noch offen ist. Einschätzung immer `nicht_einsatzbereit`. */
+export interface SperrEingabe {
+  stammId: string;
+  vorgangId: string;
+  name: string;
+  /** `null` = freier Eintrag. */
+  punkt: string | null;
+  beschreibung: string;
+  schadensstelle: string;
+  fotos: number;
+}
+
+/** Eine offene Meldung, wie der Check sie zeigt („Bekannte Mängel“). */
+export interface BekannteMeldung extends OffeneMeldung {
+  kategorie: string | null;
+  punkt: string | null;
+  punktTitel: string | null;
+  beschreibung: string;
+  schadensstelle: string | null;
+  einschaetzung: Einschaetzung;
+  gemeldetAm: string;
+  fotos: number;
+}
+
+/** Was die Check-Seite an das Formular reicht (serialisierbar, Falle 9). */
+export interface CheckKontext {
+  stammId: string;
+  /** „RTW 11-83-1“. */
+  titel: string;
+  kennzeichen: string | null;
+  anhaenger: boolean;
+  einsatz: EinsatzStand;
+  /** Kilometerstand der Akte; `null` = nicht erfasst oder Anhänger. */
+  kmAkte: number | null;
+  vorlage: VorlageKategorie[];
+  bekannt: BekannteMeldung[];
 }
