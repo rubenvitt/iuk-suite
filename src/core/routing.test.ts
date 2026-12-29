@@ -339,14 +339,14 @@ describe("Hallentafel ohne Login (fahrzeuge/hallentafel, IDA-409)", () => {
 
 describe("Technischer Check ohne Login (fahrzeuge/technik, IDA-490) — mehrere Pfade je Modul", () => {
   const host = "fahrzeuge.localtest.me:3100";
-  it.each(["/technik", "/technik/uebergang", "/technik/senden", "/technik/sperren", "/technik/foto"])("%s geht ohne Sitzung zur Seite bzw. Route", (pathname) => {
+  it.each(["/technik", "/technik/uebergang", "/technik/senden", "/technik/sperren", "/technik/foto", "/melden", "/melden/senden"])("%s geht ohne Sitzung zur Seite bzw. Route", (pathname) => {
     expect(decideRoute({ host, pathname, groups: null })).toEqual({ action: "rewrite", target: `/m/fahrzeuge${pathname}`, moduleKey: "fahrzeuge" });
     expect(decideRoute({ host, pathname: `/m/fahrzeuge${pathname}`, groups: null })).toEqual({ action: "next" });
   });
   it("die Hallentafel geht weiter durch, obwohl sie nicht der erste Eintrag des Moduls mehr allein ist", () => {
     expect(decideRoute({ host, pathname: "/hallentafel", groups: null }).action).toBe("rewrite");
   });
-  it.each(["/technik/x", "/technik/uebergang/x", "/technikx", "/m/fahrzeuge/technik/x"])("%s bleibt hinter dem Login", (pathname) => {
+  it.each(["/melden/x", "/meldungen", "/technik/x", "/technik/uebergang/x", "/technikx", "/m/fahrzeuge/technik/x"])("%s bleibt hinter dem Login", (pathname) => {
     expect(decideRoute({ host, pathname, groups: null }).action).toBe("login");
   });
   it("auf einem anderen Host ist /technik kein Durchlass", () => {
@@ -354,7 +354,7 @@ describe("Technischer Check ohne Login (fahrzeuge/technik, IDA-490) — mehrere 
     expect(decideRoute({ host: "lagerbuch.localtest.me:3100", pathname: "/technik", groups: null })).not.toEqual({ action: "rewrite", target: "/m/fahrzeuge/technik", moduleKey: "fahrzeuge" });
   });
   it("die Antworten tragen die vertraulichen Köpfe", () => {
-    for (const p of ["/m/fahrzeuge/technik", "/m/fahrzeuge/technik/uebergang", "/m/fahrzeuge/technik/foto"]) expect(antwortKoepfeFuer(p)).not.toBeNull();
+    for (const p of ["/m/fahrzeuge/melden", "/m/fahrzeuge/melden/senden", "/m/fahrzeuge/technik", "/m/fahrzeuge/technik/uebergang", "/m/fahrzeuge/technik/foto"]) expect(antwortKoepfeFuer(p)).not.toBeNull();
     expect(antwortKoepfeFuer("/m/fahrzeuge/technikx")).toBeNull();
   });
 });

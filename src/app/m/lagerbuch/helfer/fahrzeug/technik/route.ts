@@ -3,6 +3,8 @@
  * (Reichweite „check“, Karte an keine oder an diese Einheit gebunden, oder Anmeldung) und die Verknüpfung der
  * Einheit, holt bei der Fahrzeugverwaltung ein Übergangs-Token (zwei Minuten) und leitet mit 303 auf deren Host
  * weiter (`/technik/uebergang?u=…`). Die Adresse dort kommt aus `moduleUrl` — ein anderer Host, also absolut.
+ * `ziel=melden` führt dort zu „Mangel melden“ am Fahrzeug; das darf jede Karte, die nicht an einer anderen Einheit
+ * hängt, und ohne Reichweite „check“ gilt die Sitzung drüben nur zum Melden.
  * Ohne Voraussetzung geht es relativ zurück auf die Auswahlseite (die dann direkt in den Lagerbuch-Check führt).
  */
 import { NextResponse } from "next/server";
@@ -13,7 +15,7 @@ import { getDb } from "../../../_db/client";
 import { lagerbuchHostOderNull } from "../../../_lib/host";
 import { requireHelferSchreibend } from "../../../_lib/helferZugang";
 import { zugangsAkteur } from "../../../_lib/zugangHerkunft";
-import { darfTechnikCheck, hatTechnikCheck, technikEinheit, technikQuelle } from "../../../_lib/technikUebergang";
+import { darfFahrzeugMelden, darfTechnikCheck, hatTechnikCheck, technikEinheit, technikQuelle } from "../../../_lib/technikUebergang";
 
 export const dynamic = "force-dynamic";
 
@@ -21,24 +23,27 @@ const antwort = (ziel: string) => new NextResponse(null, { status: 303, headers:
 
 export async function GET(req: Request): Promise<Response> {
   if (!lagerbuchHostOderNull(new Headers(req.headers))) return new Response("Not found", { status: 404 });
-  const fz = new URL(req.url).searchParams.get("fz") ?? "";
-  const zurueck = `/helfer/fahrzeug?${new URLSearchParams({ fz })}`;
+  const q = new URL(req.url).searchParams;
+  const fz = q.get("fz") ?? "";
+  const ziel = q.get("ziel") === "melden" ? "melden" as const : "check" as const;
+  const zurueck = ziel === "melden" ? `/helfer/mangel?${new URLSearchParams({ ort: fz })}` : `/helfer/fahrzeug?${new URLSearchParams({ fz })}`;
   const db = getDb();
   const z = await requireHelferSchreibend(db);
   if (!z.ok) return antwort("/");
   const einheit = technikEinheit(db, fz);
   const basis = moduleUrl("fahrzeuge");
   if (!hatTechnikCheck(einheit) || !basis) return antwort(zurueck);
-  if (!darfTechnikCheck(z.zugang, einheit.id)) {
+  const darfPruefen = darfTechnikCheck(z.zugang, einheit.id);
+  if (ziel === "melden" ? !darfFahrzeugMelden(z.zugang, einheit.id) : !darfPruefen) {
     auditDenied("lagerbuch", zugangsAkteur(z.zugang), "bereich");
     return antwort(zurueck);
   }
   let token: string | null;
   try {
-    token = await technikUebergang(einheit.stammId, technikQuelle(z.zugang));
+    token = await technikUebergang(einheit.stammId, technikQuelle(z.zugang), undefined, { umfang: darfPruefen ? "check" : "melden", einheit: einheit.id });
   } catch {
     token = null;
   }
   if (!token) return antwort(zurueck);
-  return antwort(`${basis}${technikUebergangPfad(token)}`);
+  return antwort(`${basis}${technikUebergangPfad(token, ziel)}`);
 }

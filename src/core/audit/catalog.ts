@@ -701,6 +701,18 @@ export const AUDIT_TABLES = {
         "reason": "Technische Kontaktzeit: die Hallentafel lädt sich etwa minütlich neu, das ist keine fachliche Änderung am Link."
       }
     },
+    "meldelink": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ],
+      "unauditedColumns": {
+        "columns": [
+          "zuletzt_gesehen_am"
+        ],
+        "reason": "Technische Kontaktzeit: jeder Aufruf der Meldeseite, das ist keine fachliche Änderung am Link."
+      }
+    },
     "technikcheck": {
       "mode": "audited",
       "primaryKey": [

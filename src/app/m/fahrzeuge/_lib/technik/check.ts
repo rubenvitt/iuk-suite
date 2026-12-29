@@ -81,6 +81,14 @@ export function checkVorhanden(db: FahrzeugeDb, vorgangId: string, stammId: stri
   return z.id;
 }
 
+/** Schreibt eine Ergänzung an eine bestehende Meldung, mit ihrem Satz im Verlauf. Zugehörigkeit prüft der Aufrufer. */
+export function ergaenze(
+  tx: Tx, x: Omit<typeof meldungsergaenzung.$inferInsert, "am">, was: string, jetzt: Date,
+): void {
+  tx.insert(meldungsergaenzung).values({ ...x, am: jetzt }).run();
+  tx.insert(meldungsverlauf).values({ id: nanoid(), meldungId: x.meldungId, name: x.name, was, am: jetzt }).run();
+}
+
 export interface CheckErgebnis {
   checkId: string;
   /** Schon vorher geschrieben (dieselbe Sendung zweimal). */
@@ -174,12 +182,11 @@ export function speichereCheck(
         tx.insert(meldungsverknuepfung).values({ meldungId: m.meldungId, checkId, art: "neu" }).onConflictDoNothing().run();
         continue;
       }
-      tx.insert(meldungsergaenzung).values({
-        id: ergaenzungId.get(m.schluessel)!, meldungId: m.meldungId, name, am: jetzt,
+      ergaenze(tx, {
+        id: ergaenzungId.get(m.schluessel)!, meldungId: m.meldungId, name,
         beobachtung: m.beobachtung.trim() || "Im Technischen Check erneut festgestellt.", fotos: m.fotos, checkId, vorgangId: e.vorgangId,
-      }).run();
+      }, "Ergänzt im Technischen Check", jetzt);
       tx.insert(meldungsverknuepfung).values({ meldungId: m.meldungId, checkId, art: "erneut" }).onConflictDoNothing().run();
-      tx.insert(meldungsverlauf).values({ id: nanoid(), meldungId: m.meldungId, name, was: "Ergänzt im Technischen Check", am: jetzt }).run();
     }
     return { checkId, schon: false, meldungen: geschrieben };
   });

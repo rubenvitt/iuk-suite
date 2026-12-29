@@ -20,7 +20,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDb, type FahrzeugeDb } from "../_db/client";
 import { quellzuordnung, stammfahrzeug } from "../_db/schema";
 import type { Art } from "./eingabe";
-import { fahrzeugDa } from "./technik/check";
+import { bekannteMeldungen, fahrzeugDa } from "./technik/check";
 import { stelleUebergangAus } from "./technik/sitzung";
 import { EINSATZ_WORT, istEinsatzStatus, type EinsatzStatus } from "./technik/typen";
 
@@ -79,21 +79,25 @@ export function zuordnungenFuer(quelle: Fahrzeugquelle, db: FahrzeugeDb = getDb(
  * weiter. Das Token gilt zwei Minuten, trägt das Fahrzeug und die Herkunft (Beschriftung der Lagerbuch-Karte) und
  * öffnet dort eine Sitzung für genau dieses Fahrzeug. `null`, wenn es das Fahrzeug nicht (mehr) gibt.
  */
-export async function technikUebergang(stammId: string, quelle: string, db: FahrzeugeDb = getDb()): Promise<string | null> {
+export async function technikUebergang(
+  stammId: string, quelle: string, db: FahrzeugeDb = getDb(), mehr: { umfang?: "check" | "melden"; einheit?: string } = {},
+): Promise<string | null> {
   if (!fahrzeugDa(db, stammId)) return null;
-  return stelleUebergangAus({ stammId, quelle });
+  return stelleUebergangAus({ stammId, quelle, ...mehr });
 }
 
-/** Der Pfad auf dem Host von fahrzeuge, auf den der Übergang führt. */
-export const technikUebergangPfad = (token: string): string => `/technik/uebergang?${new URLSearchParams({ u: token })}`;
+/** Der Pfad auf dem Host von fahrzeuge, auf den der Übergang führt: in den Check oder zu „Mangel melden“. */
+export const technikUebergangPfad = (token: string, ziel: "check" | "melden" = "check"): string =>
+  `/technik/uebergang?${new URLSearchParams({ u: token, ...(ziel === "melden" ? { ziel } : {}) })}`;
 
 /**
  * IDA-490 — die Einsatzbereitschaft eines Fahrzeugs für den Kopf der Auswahl nach dem Fahrzeug-QR im Lagerbuch:
- * Status und sein Wort („nicht einsatzbereit“). `null`, wenn es das Fahrzeug nicht (mehr) gibt.
+ * Status, sein Wort („nicht einsatzbereit“) und wie viele Meldungen nicht erledigt sind. `null`, wenn es das
+ * Fahrzeug nicht (mehr) gibt.
  */
-export function einsatzbereitschaft(stammId: string, db: FahrzeugeDb = getDb()): { status: EinsatzStatus; wort: string } | null {
+export function einsatzbereitschaft(stammId: string, db: FahrzeugeDb = getDb()): { status: EinsatzStatus; wort: string; offen: number } | null {
   const f = db.select({ status: stammfahrzeug.einsatzStatus }).from(stammfahrzeug)
     .where(and(eq(stammfahrzeug.id, stammId), isNull(stammfahrzeug.geloeschtAm))).get();
   if (!f || !istEinsatzStatus(f.status)) return null;
-  return { status: f.status, wort: EINSATZ_WORT[f.status] };
+  return { status: f.status, wort: EINSATZ_WORT[f.status], offen: bekannteMeldungen(db, stammId).length };
 }

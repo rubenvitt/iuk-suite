@@ -26,7 +26,7 @@ vi.mock("@/core/shell/moduleUrl", () => ({ moduleUrl: (k: string) => (k === "fah
 vi.mock("../../_ui/HelferRahmen", () => ({ HelferRahmen: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock("../../_ui/ScanHinweis", () => ({ ScanHinweis: () => <p data-rolle="scan-hinweis" /> }));
 vi.mock("@/app/m/fahrzeuge/_lib/bereitstellung", () => ({
-  einsatzbereitschaft: (id: string) => (id === "stamm-rtw" ? { status: "nicht_einsatzbereit", wort: "nicht einsatzbereit" } : null),
+  einsatzbereitschaft: (id: string) => (id === "stamm-rtw" ? { status: "nicht_einsatzbereit", wort: "nicht einsatzbereit", offen: 1 } : null),
 }));
 
 import FahrzeugAuswahl from "./page";
@@ -61,7 +61,7 @@ describe("/helfer/fahrzeug — Fahrzeug prüfen", () => {
     expect(kurz.getAttribute("href")).toBe("/helfer/check?fz=rtw&gescannt=rtw&art=kurz");
     expect(kurz.textContent).toContain("Kurz-Check");
     expect(query("[data-rolle='letzter-check']").textContent).toBe("Noch kein Check");
-    expect(query("[data-rolle='wahl-mangel']").getAttribute("href")).toBe("/helfer/mangel?ort=rtw");
+    expect(query("[data-rolle='wahl-mangel']").getAttribute("href")).toBe("/helfer/fahrzeug/technik?fz=rtw&ziel=melden");
     expect(query("[data-rolle='wahl-technik']").getAttribute("href")).toBe("/helfer/fahrzeug/technik?fz=rtw");
     expect(query("[data-rolle='wahl-technik']").textContent).toBe("Technik prüfen");
   });
@@ -77,13 +77,13 @@ describe("/helfer/fahrzeug — Fahrzeug prüfen", () => {
     expect(query("[data-rolle='wahl-voll']").getAttribute("href")).toBe("/helfer/check?fz=rtw&art=voll");
   });
 
-  it("nennt offene Mängel der Einheit an „Mangel melden“", async () => {
+  it("nennt offene Mängel an Fahrzeug und Ausrüstung zusammen an „Mangel melden“", async () => {
     t.db.insert(maengel).values({
       id: "m1", lagerortId: "rtw", punkte: ["Etwas anderes"], beschreibung: "x", quelleTyp: "token", quelleId: "tk1",
       fotos: 0, createdAt: new Date(),
     } as typeof maengel.$inferInsert).run();
     await mount(await FahrzeugAuswahl(sp({ fz: "rtw" })));
-    expect(query("[data-rolle='wahl-mangel']").textContent).toContain("1 offen");
+    expect(query("[data-rolle='wahl-mangel']").textContent).toContain("2 offen");
   });
 
   it.each([

@@ -8,7 +8,7 @@ import { listeFahrzeuge } from "../_lib/daten";
 import { requireFahrzeugeHost } from "../_lib/host";
 import { ladeCheckKontext } from "../_lib/technik/check";
 import { leseSitzung, TECHNIK_COOKIE } from "../_lib/technik/sitzung";
-import { namensVorschlag, technikZugriff } from "../_lib/technik/zugriff";
+import { darfPruefen, namensVorschlag, technikZugriff } from "../_lib/technik/zugriff";
 import { TechnikCheck } from "../_ui/check/TechnikCheck";
 import s from "../_ui/check/check.module.css";
 
@@ -31,7 +31,7 @@ export default async function TechnikSeite({ searchParams }: { searchParams: Pro
   requireFahrzeugeHost(await headers());
   const cookie = (await cookies()).get(TECHNIK_COOKIE)?.value;
   const zugriff = await technikZugriff(cookie);
-  if (!zugriff) {
+  if (!zugriff || !darfPruefen(zugriff)) {
     return (
       <div className={s.telefon}>
         <section className={s.karte} data-rolle="ohne-zugang">

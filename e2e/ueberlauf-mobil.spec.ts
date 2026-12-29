@@ -171,6 +171,17 @@ for (const breite of BREITEN) {
       await page.locator("[data-rolle='punkt']").first().getByRole("radio", { name: "Mangel", exact: true }).click();
       await expect(page.locator("[data-rolle='mangel']").first()).toBeVisible();
       await miss("fahrzeuge/technik mit Mangel");
+      // Mangel melden: alle Punkte, dann das Formular mit „Neuer Mangel | Ergänzen“ und der langen bekannten Meldung.
+      await page.goto(`http://fahrzeuge.localtest.me:${E2E_PORT}/melden?fahrzeug=${E2E_TAFEL_FAHRZEUG_ID}`);
+      await warteAufGestreamteInhalte(page);
+      await expect(page.locator("[data-rolle='mangel-melden']")).toBeVisible();
+      await miss("fahrzeuge/melden");
+      await page.locator("button[data-punkt='betriebsbremse']").click();
+      await page.locator("[data-rolle='weiter']").click();
+      await page.getByRole("radio", { name: "Ergänzen", exact: true }).click();
+      await miss("fahrzeuge/melden mit Ergänzung");
+      await page.getByRole("radio", { name: "Neuer Mangel", exact: true }).click();
+      await miss("fahrzeuge/melden mit neuem Mangel");
       expect(fehler, fehler.join("\n")).toEqual([]);
     });
 

@@ -9,7 +9,7 @@ import { VOLLE_REICHWEITE } from "../../../_lib/helferBereich";
  */
 const { riegel, uebergang, basis, db } = vi.hoisted(() => ({
   riegel: vi.fn<() => Promise<unknown>>(),
-  uebergang: vi.fn<(stammId: string, quelle: string) => Promise<string | null>>(),
+  uebergang: vi.fn<(stammId: string, quelle: string, mehr: unknown) => Promise<string | null>>(),
   basis: { url: "https://fahrzeuge.example.org" as string | null },
   db: { t: null as unknown },
 }));
@@ -19,8 +19,8 @@ vi.mock("../../../_db/client", () => ({ getDb: () => db.t }));
 vi.mock("@/core/audit/server", () => ({ auditDenied: vi.fn(), auditAccessActor: (s: string) => s }));
 vi.mock("@/core/shell/moduleUrl", () => ({ moduleUrl: (k: string) => (k === "fahrzeuge" ? basis.url : null) }));
 vi.mock("@/app/m/fahrzeuge/_lib/bereitstellung", () => ({
-  technikUebergang: (s: string, q: string) => uebergang(s, q),
-  technikUebergangPfad: (t: string) => `/technik/uebergang?u=${t}`,
+  technikUebergang: (s: string, q: string, _db: unknown, mehr: unknown) => uebergang(s, q, mehr),
+  technikUebergangPfad: (t: string, ziel: string) => `/technik/uebergang?u=${t}${ziel === "melden" ? "&ziel=melden" : ""}`,
 }));
 
 import { GET } from "./route";
@@ -33,8 +33,8 @@ const TOKEN = (bindung: string | null, reichweite: readonly string[] = VOLLE_REI
     fahrzeugBindung: bindung, reichweite,
   },
 });
-const anfrage = (fz: string, host = "lagerbuch.localtest.me") =>
-  new Request(`http://${host}/helfer/fahrzeug/technik?fz=${encodeURIComponent(fz)}`, { headers: { host } });
+const anfrage = (fz: string, host = "lagerbuch.localtest.me", mehr = "") =>
+  new Request(`http://${host}/helfer/fahrzeug/technik?fz=${encodeURIComponent(fz)}${mehr}`, { headers: { host } });
 
 beforeEach(() => {
   t = migrierteTestDb();
@@ -55,14 +55,14 @@ describe("GET /helfer/fahrzeug/technik", () => {
     const r = await GET(anfrage("rtw"));
     expect(r.status).toBe(303);
     expect(r.headers.get("Location")).toBe("https://fahrzeuge.example.org/technik/uebergang?u=tok");
-    expect(uebergang).toHaveBeenCalledWith("stamm-rtw", "Lagerbuch: Karte RTW");
+    expect(uebergang).toHaveBeenCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "rtw" });
   });
 
   it("eine Anmeldung darf jede verknüpfte Einheit", async () => {
     riegel.mockResolvedValue({ ok: true, zugang: { herkunft: "konto", sub: "s1", name: null, laeuftAb: null, fahrzeugBindung: null, reichweite: VOLLE_REICHWEITE } });
     const r = await GET(anfrage("rtw"));
     expect(r.headers.get("Location")).toContain("/technik/uebergang");
-    expect(uebergang).toHaveBeenCalledWith("stamm-rtw", "Lagerbuch");
+    expect(uebergang).toHaveBeenCalledWith("stamm-rtw", "Lagerbuch", { umfang: "check", einheit: "rtw" });
   });
 
   it.each([
@@ -81,6 +81,17 @@ describe("GET /helfer/fahrzeug/technik", () => {
     expect((await GET(anfrage("rtw"))).headers.get("Location")).toBe("/helfer/fahrzeug?fz=rtw");
     riegel.mockResolvedValue(TOKEN(null, ["box"]));
     expect((await GET(anfrage("rtw"))).headers.get("Location")).toBe("/helfer/fahrzeug?fz=rtw");
+    expect(uebergang).not.toHaveBeenCalled();
+  });
+
+  it("„Mangel melden“ darf auch eine Karte ohne Reichweite „check“, die Sitzung drüben gilt dann nur zum Melden", async () => {
+    const melden = () => GET(anfrage("rtw", undefined, "&ziel=melden"));
+    riegel.mockResolvedValue(TOKEN(null, ["box"]));
+    expect((await melden()).headers.get("Location")).toBe("https://fahrzeuge.example.org/technik/uebergang?u=tok&ziel=melden");
+    expect(uebergang).toHaveBeenLastCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "melden", einheit: "rtw" });
+    uebergang.mockClear();
+    riegel.mockResolvedValue(TOKEN("lose"));
+    expect((await melden()).headers.get("Location")).toBe("/helfer/mangel?ort=rtw");
     expect(uebergang).not.toHaveBeenCalled();
   });
 

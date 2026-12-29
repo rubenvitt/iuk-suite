@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bereinigePunkte, checklisteFuer, ortsartAus, punktFuerGeraet, SONSTIGES } from "./checkliste";
+import { bereinigePunkte, checklisteAusruestung, checklisteFuer, ortsartAus, punktFuerGeraet, SONSTIGES } from "./checkliste";
 
 describe("Checkliste einer Mängelmeldung", () => {
   it("leitet die Ortsart aus Typ und Einheitenart ab", () => {
@@ -33,4 +33,8 @@ describe("punktFuerGeraet — IDA-377", () => {
     expect(punktFuerGeraet("fahrzeug", true)).toBe("Ausrüstung fehlt");
     expect(punktFuerGeraet("schrank", true)).toBe(SONSTIGES);
   });
+});
+
+it("IDA-490: ein Fahrzeug der Fahrzeugverwaltung bietet im Lagerbuch nur die Ausrüstung an", () => {
+  expect(checklisteAusruestung()).toEqual(["Gerät im Fahrzeug defekt", "Ausrüstung fehlt", "Verschmutzt", SONSTIGES]);
 });

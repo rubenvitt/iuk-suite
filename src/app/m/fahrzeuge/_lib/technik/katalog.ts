@@ -16,6 +16,8 @@ type Nur = "fahrzeug" | "anhaenger";
 interface Punkt {
   schluessel: string;
   titel: string;
+  /** Wie der Punkt beim direkten Melden heißt, wenn der Titel als Mangel falsch klänge („Keine Warnanzeigen“). */
+  mangel?: string;
   nur?: Nur;
   /** Nur mit dieser Besonderheit der Akte (`[X]`). */
   besonderheit?: string;
@@ -38,30 +40,30 @@ interface Kategorie {
 export const KATALOG: readonly Kategorie[] = [
   {
     schluessel: "energie", titel: "Kraftstoff und Energie", punkte: [
-      { schluessel: "tank", titel: "Tankfüllstand", stufe: true, nur: "fahrzeug", ohneElektro: true },
+      { schluessel: "tank", titel: "Tankfüllstand", mangel: "Tank", stufe: true, nur: "fahrzeug", ohneElektro: true },
       { schluessel: "ladezustand", titel: "Ladezustand", stufe: true, nur: "fahrzeug", nurElektrisch: true },
       { schluessel: "adblue", titel: "AdBlue-Anzeige", besonderheit: "AdBlue" },
     ],
   },
   {
     schluessel: "karosserie", titel: "Karosserie und Verglasung", punkte: [
-      { schluessel: "rundgang", titel: "Dellen, Kratzer, Risse, lose Teile" },
-      { schluessel: "scheiben", titel: "Scheiben" },
+      { schluessel: "rundgang", titel: "Dellen, Kratzer, Risse, lose Teile", mangel: "Delle, Kratzer, Riss" },
+      { schluessel: "scheiben", titel: "Scheiben", mangel: "Scheibe" },
       { schluessel: "kennzeichen", titel: "Kennzeichen" },
     ],
   },
   {
     schluessel: "tueren", titel: "Türen und Aufbauten", punkte: [
-      { schluessel: "tueren", titel: "Türen, Klappen, Schlösser" },
-      { schluessel: "trittstufen", titel: "Trittstufen", nur: "fahrzeug" },
-      { schluessel: "aufbau", titel: "Aufbauten sicher befestigt" },
+      { schluessel: "tueren", titel: "Türen, Klappen, Schlösser", mangel: "Tür, Klappe, Schloss" },
+      { schluessel: "trittstufen", titel: "Trittstufen", mangel: "Trittstufe", nur: "fahrzeug" },
+      { schluessel: "aufbau", titel: "Aufbauten sicher befestigt", mangel: "Aufbau lose" },
     ],
   },
   {
     schluessel: "reifen", titel: "Reifen und Räder", punkte: [
-      { schluessel: "reifen", titel: "Schäden und Profil" },
-      { schluessel: "reifendruck", titel: "Reifendruck nach Vorgabe" },
-      { schluessel: "raeder", titel: "Räder und Radmuttern" },
+      { schluessel: "reifen", titel: "Schäden und Profil", mangel: "Reifenschaden" },
+      { schluessel: "reifendruck", titel: "Reifendruck nach Vorgabe", mangel: "Reifendruck" },
+      { schluessel: "raeder", titel: "Räder und Radmuttern", mangel: "Rad oder Radmutter" },
     ],
   },
   {
@@ -69,19 +71,19 @@ export const KATALOG: readonly Kategorie[] = [
       { schluessel: "motoroel", titel: "Motoröl", nur: "fahrzeug", ohneElektro: true },
       { schluessel: "kuehlmittel", titel: "Kühlmittel", nur: "fahrzeug" },
       { schluessel: "waschwasser", titel: "Scheibenwaschflüssigkeit", nur: "fahrzeug" },
-      { schluessel: "dichtheit", titel: "Keine Flüssigkeitsspuren am und unter dem Fahrzeug" },
+      { schluessel: "dichtheit", titel: "Keine Flüssigkeitsspuren am und unter dem Fahrzeug", mangel: "Flüssigkeit tropft" },
     ],
   },
   {
     schluessel: "licht", titel: "Beleuchtung", punkte: [
-      { schluessel: "fahrlicht", titel: "Stand-, Abblend- und Fernlicht", nur: "fahrzeug" },
+      { schluessel: "fahrlicht", titel: "Stand-, Abblend- und Fernlicht", mangel: "Fahrlicht", nur: "fahrzeug" },
       { schluessel: "bremslicht", titel: "Bremslicht" },
-      { schluessel: "blinker", titel: "Blinker und Warnblinkanlage" },
+      { schluessel: "blinker", titel: "Blinker und Warnblinkanlage", mangel: "Blinker" },
       { schluessel: "rueckfahrlicht", titel: "Rückfahrlicht", nur: "fahrzeug" },
       { schluessel: "kennzeichenlicht", titel: "Kennzeichenlicht" },
       { schluessel: "ruecklicht", titel: "Rücklicht", nur: "anhaenger" },
       { schluessel: "stecker", titel: "Stecker und Kabel", nur: "anhaenger" },
-      { schluessel: "umfeldlicht", titel: "Arbeits- und Umfeldbeleuchtung", nur: "fahrzeug" },
+      { schluessel: "umfeldlicht", titel: "Arbeits- und Umfeldbeleuchtung", mangel: "Umfeldlicht", nur: "fahrzeug" },
     ],
   },
   {
@@ -96,23 +98,23 @@ export const KATALOG: readonly Kategorie[] = [
       { schluessel: "wischer", titel: "Scheibenwischer", nur: "fahrzeug" },
       { schluessel: "waschanlage", titel: "Waschanlage", nur: "fahrzeug" },
       { schluessel: "spiegel", titel: "Spiegel", nur: "fahrzeug" },
-      { schluessel: "kamera", titel: "Kameras", besonderheit: "Rückfahrkamera" },
-      { schluessel: "freiesicht", titel: "Freie Sicht", nur: "fahrzeug" },
+      { schluessel: "kamera", titel: "Kameras", mangel: "Kamera", besonderheit: "Rückfahrkamera" },
+      { schluessel: "freiesicht", titel: "Freie Sicht", mangel: "Sicht verdeckt", nur: "fahrzeug" },
     ],
   },
   {
     schluessel: "fahrerplatz", titel: "Fahrerplatz", nur: "fahrzeug", punkte: [
-      { schluessel: "start", titel: "Motorstart oder Fahrbereitschaft" },
-      { schluessel: "warnanzeigen", titel: "Keine Warnanzeigen" },
-      { schluessel: "geraeusche", titel: "Keine auffälligen Geräusche" },
+      { schluessel: "start", titel: "Motorstart oder Fahrbereitschaft", mangel: "Springt nicht an" },
+      { schluessel: "warnanzeigen", titel: "Keine Warnanzeigen", mangel: "Warnleuchte" },
+      { schluessel: "geraeusche", titel: "Keine auffälligen Geräusche", mangel: "Geräusche" },
       { schluessel: "hupe", titel: "Hupe" },
-      { schluessel: "gurte", titel: "Sicherheitsgurte" },
-      { schluessel: "sitze", titel: "Sitzverstellung" },
+      { schluessel: "gurte", titel: "Sicherheitsgurte", mangel: "Gurt" },
+      { schluessel: "sitze", titel: "Sitzverstellung", mangel: "Sitz" },
     ],
   },
   {
     schluessel: "bremsen", titel: "Bremsen und Lenkung", punkte: [
-      { schluessel: "betriebsbremse", titel: "Betriebsbremse", nur: "fahrzeug" },
+      { schluessel: "betriebsbremse", titel: "Betriebsbremse", mangel: "Bremse", nur: "fahrzeug" },
       { schluessel: "feststellbremse", titel: "Feststellbremse" },
       { schluessel: "lenkung", titel: "Lenkung", nur: "fahrzeug" },
       { schluessel: "kupplung", titel: "Zugöse, Abreißseil und Stützrad", nur: "anhaenger" },
@@ -163,3 +165,9 @@ export function punktTitel(kategorie: string | null, punkt: string | null): stri
 /** Titel einer Kategorie im Katalog; `null`, wenn es sie nicht gibt. */
 export const kategorieTitel = (kategorie: string | null): string | null =>
   (kategorie ? KATALOG.find((k) => k.schluessel === kategorie)?.titel : null) ?? null;
+
+/** Wie ein Punkt beim direkten Melden heißt (`mangel`, sonst sein Titel). */
+export function mangelTitel(punkt: string): string | null {
+  const p = KATALOG.flatMap((k) => k.punkte).find((x) => x.schluessel === punkt);
+  return p ? p.mangel ?? p.titel : null;
+}

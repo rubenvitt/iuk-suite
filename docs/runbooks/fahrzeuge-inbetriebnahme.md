@@ -45,3 +45,9 @@ doppelt angelegt.
 - **Löschen.** Ein ausgemustertes Fahrzeug wird außer Dienst gestellt. Andere Apps verweisen auf seine
   Kennung, und versiegelte Einsätze im Einsatzbuch tragen sie.
 - **Fachdaten** wie Sollbestand, Funkgeräte oder Einsatzhistorie. Sie bleiben in ihren Apps.
+
+## Meldelink und Turnstile
+
+Sind `TURNSTILE_SITE_KEY` und `TURNSTILE_SECRET` gesetzt, verlangt „Mangel melden“ über den Meldelink ein
+Turnstile-Token. Der Host muss im Cloudflare-Widget als Domain stehen und, falls `TURNSTILE_HOSTNAMES` gesetzt
+ist, auch dort. Mit Konto und über das Lagerbuch läuft die Seite ohne Turnstile.

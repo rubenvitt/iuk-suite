@@ -306,3 +306,29 @@ export interface CheckKontext {
   vorlage: VorlageKategorie[];
   bekannt: BekannteMeldung[];
 }
+
+/* ---------- Mangel direkt melden (Etappe 3) ---------- */
+
+/** Ein Punkt der Direktmeldung: neuer Mangel oder Ergänzung einer offenen Meldung. `punkt: null` = anderer Schaden. */
+export interface DirektEintrag {
+  punkt: string | null;
+  mangel: Exclude<MangelEintrag, { art: "gesperrt" }>;
+}
+
+export interface DirektEingabe {
+  stammId: string;
+  vorgangId: string;
+  name: string;
+  eintraege: DirektEintrag[];
+}
+
+/** Was die Meldeseite an das Formular reicht (serialisierbar, Falle 9). */
+export interface MeldeKontext {
+  stammId: string;
+  titel: string;
+  kennzeichen: string | null;
+  einsatz: EinsatzStand;
+  /** `titel` ist der Name als Mangel (`mangelTitel`). */
+  kategorien: { schluessel: string; titel: string; punkte: { schluessel: string; titel: string }[] }[];
+  bekannt: BekannteMeldung[];
+}

@@ -13,7 +13,7 @@ import { TechnikFehler } from "../../_lib/technik/daten";
 import { sperrEingabe } from "../../_lib/technik/eingabe";
 import { entferneFotos, FOTO_MAX_BYTES, MAX_FOTOS } from "../../_lib/technik/fotos";
 import { nimmFotos } from "../../_lib/technik/fotoEingang";
-import { akteurAus, antwort, cookieAus, darfFahrzeug, formularGelesen, fremdeHerkunft, hostAbweisung, technikZugriff } from "../../_lib/technik/zugriff";
+import { akteurAus, antwort, cookieAus, darfFahrzeug, darfPruefen, formularGelesen, fremdeHerkunft, hostAbweisung, technikZugriff } from "../../_lib/technik/zugriff";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function POST(req: Request): Promise<Response> {
   if (ab) return ab;
   if (fremdeHerkunft(req)) return new Response(null, { status: 403 });
   const zugriff = await technikZugriff(cookieAus(req));
-  if (!zugriff) return antwort(401, { ok: false, fehler: "Deine Sitzung ist abgelaufen. Scanne den QR-Code am Fahrzeug erneut." });
+  if (!zugriff || !darfPruefen(zugriff)) return antwort(401, { ok: false, fehler: "Deine Sitzung ist abgelaufen. Scanne den QR-Code am Fahrzeug erneut." });
 
   return withAuditContext({ actor: akteurAus(zugriff) }, async (): Promise<Response> => {
     const formular = await formularGelesen(req, KOERPER_MAX);

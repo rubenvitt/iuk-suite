@@ -172,6 +172,19 @@ export const hallenlink = sqliteTable("hallenlink", {
   zuletztGesehenAm: integer("zuletzt_gesehen_am", { mode: "timestamp" }),
 }, (t) => [uniqueIndex("hallenlink_schluessel_idx").on(t.schluesselHash)]);
 
+/**
+ * Meldelinks (IDA-490, Etappe 3): `/melden?k=<schluessel>` meldet Mängel an jedem Fahrzeug im Dienst ohne
+ * Anmeldung, bis der Link widerrufen ist. Gebaut wie `hallenlink`, gespeichert ist nur der SHA-256.
+ */
+export const meldelink = sqliteTable("meldelink", {
+  id: text("id").primaryKey(),
+  bezeichnung: text("bezeichnung").notNull(),
+  schluesselHash: text("schluessel_hash").notNull(),
+  angelegtAm: integer("angelegt_am", { mode: "timestamp" }).notNull(),
+  angelegtVon: text("angelegt_von").notNull(),
+  zuletztGesehenAm: integer("zuletzt_gesehen_am", { mode: "timestamp" }),
+}, (t) => [uniqueIndex("meldelink_schluessel_idx").on(t.schluesselHash)]);
+
 /* ---------- Technische Fahrzeugchecks, Fahrzeugmeldungen, Einsatzbereitschaft (IDA-490) ---------- */
 
 /**

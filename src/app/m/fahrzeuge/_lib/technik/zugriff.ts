@@ -9,7 +9,9 @@ import type { Session } from "next-auth";
 import type { AuditActor } from "@/core/audit/types";
 import { auditActor } from "@/core/audit/server";
 import { auth } from "@/core/auth";
+import { getDb } from "../../_db/client";
 import { istFahrzeugeHost } from "../host";
+import { pruefeMeldelink } from "../meldelink";
 import { hatFahrzeugeZugang, vorbelegterName } from "../zugang";
 import { leseSitzung, TECHNIK_COOKIE, type TechnikSitzung } from "./sitzung";
 
@@ -27,6 +29,31 @@ export async function technikZugriff(cookie: string | undefined): Promise<Techni
 
 /** Darf dieser Zugriff an diesem Fahrzeug arbeiten? Die Sitzung nur an ihrem. */
 export const darfFahrzeug = (z: TechnikZugriff, stammId: string): boolean => z.art === "konto" || z.sitzung.stammId === stammId;
+
+/** Darf dieser Zugriff prüfen und sperren? Eine Sitzung mit Umfang `melden` nicht. */
+export const darfPruefen = (z: TechnikZugriff): boolean => z.art === "konto" || z.sitzung.umfang === "check";
+
+/* ---------- Mangel direkt melden (Etappe 3) ---------- */
+
+export type MeldeZugriff = TechnikZugriff | { art: "link"; link: { id: string; bezeichnung: string } };
+
+/**
+ * Wer Mängel direkt melden darf: das Konto mit Zugang, sonst der Meldelink aus der Abfrage (`?k=`), sonst die
+ * Sitzung aus dem Übergang. Der gerade gescannte Link geht vor eine Sitzung, die noch von vorhin gilt.
+ */
+export async function meldeZugriff(cookie: string | undefined, schluessel: unknown): Promise<MeldeZugriff | null> {
+  const z = await technikZugriff(cookie);
+  if (z?.art === "konto") return z;
+  const link = pruefeMeldelink(getDb(), schluessel);
+  return link ? { art: "link", link } : z;
+}
+
+/** Mit dem Meldelink jedes Fahrzeug im Dienst (das prüft `speichereDirektmeldung`), sonst wie beim Check. */
+export const darfFahrzeugMelden = (z: MeldeZugriff, stammId: string): boolean => z.art === "link" || darfFahrzeug(z, stammId);
+
+export function meldeAkteurAus(z: MeldeZugriff): AuditActor {
+  return z.art === "link" ? { kind: "access", id: `fahrzeuge:meldelink:${z.link.id}`, name: `Meldelink ${z.link.bezeichnung}` } : akteurAus(z);
+}
 
 export function quelleAus(z: TechnikZugriff): { typ: "oidc" | "uebergang"; id: string | null } {
   return z.art === "konto" ? { typ: "oidc", id: z.viewer.id || null } : { typ: "uebergang", id: z.sitzung.quelle || null };

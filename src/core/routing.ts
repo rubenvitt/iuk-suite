@@ -69,6 +69,9 @@ export const ABRUF_OHNE_LOGIN = [
   { modul: "fahrzeuge", pfad: "/technik/senden" },
   { modul: "fahrzeuge", pfad: "/technik/sperren" },
   { modul: "fahrzeuge", pfad: "/technik/foto" },
+  // Mangel am Fahrzeug melden (IDA-490): Meldelink (`?k=`), Sitzung aus dem Lagerbuch oder Konto; beide prüfen selbst.
+  { modul: "fahrzeuge", pfad: "/melden" },
+  { modul: "fahrzeuge", pfad: "/melden/senden" },
 ] as const;
 
 export function decideRoute(input: {

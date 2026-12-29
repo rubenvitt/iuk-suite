@@ -36,8 +36,13 @@ export function darfTechnikCheck(z: HelferZugang, einheitId: string): boolean {
   return darf(z.reichweite, "check") && (!z.fahrzeugBindung || z.fahrzeugBindung === einheitId);
 }
 
+/** Darf dieser Zugang einen Mangel an diesem Fahrzeug melden? Wie beim Mangelweg des Lagerbuchs jede Karte, außer sie hängt an einer anderen Einheit. */
+export const darfFahrzeugMelden = (z: HelferZugang, einheitId: string): boolean =>
+  z.herkunft === "konto" || !z.fahrzeugBindung || z.fahrzeugBindung === einheitId;
+
 /** Die Herkunft, die der Check in der Fahrzeugverwaltung vermerkt: die Beschriftung der Karte, sonst „Lagerbuch“. */
 export const technikQuelle = (z: HelferZugang): string => (z.herkunft === "token" ? `Lagerbuch: ${z.label}` : "Lagerbuch");
 
-/** Der Pfad des Knopfs auf der Auswahlseite. */
-export const technikPfad = (einheitId: string): string => `/helfer/fahrzeug/technik?${new URLSearchParams({ fz: einheitId })}`;
+/** Der Pfad in die Fahrzeugverwaltung: zum technischen Check oder zu „Mangel melden“ am Fahrzeug. */
+export const technikPfad = (einheitId: string, ziel: "check" | "melden" = "check"): string =>
+  `/helfer/fahrzeug/technik?${new URLSearchParams({ fz: einheitId, ...(ziel === "melden" ? { ziel } : {}) })}`;
