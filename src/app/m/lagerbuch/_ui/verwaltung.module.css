@@ -14,6 +14,9 @@
   --lb-ampel-rot-flaeche: #f6e3e0;
   --lb-ampel-grau-text: #5b6570;
   --lb-ampel-grau-flaeche: #e7eaec;
+  /* Die Rollen des Helfer-Wegs (IDA-491), hier in den Farben der Verwaltung: geteilte Bausteine wie der Scanner lesen sie. */
+  --lb-prim: var(--lb-tinte); --lb-auf-prim: var(--lb-papier); --lb-aktiv: color-mix(in srgb, var(--lb-tinte) 6%, var(--lb-karte)); --lb-aktiv-text: var(--lb-tinte); --lb-kontur: var(--lb-linie);
+  --lb-balken: var(--lb-tinte); --lb-kopf-text: var(--lb-papier); --lb-kopf: var(--lb-karte); --lb-kopf-leise: var(--lb-stahl); --lb-kopf-warn: var(--lb-ampel-gelb-text); --lb-marke: var(--lb-rot); --lb-hero: var(--lb-tinte);
 }
 
 :root[data-theme="dark"] .modul {

@@ -41,6 +41,7 @@ const fontMocks = vi.hoisted(() => {
 vi.mock("next/font/google", () => ({
   Geist: () => ({ variable: "--font-geist-sans" }),
   Geist_Mono: () => ({ variable: "--font-geist-mono" }),
+  Archivo: () => ({ variable: "--font-archivo" }),
   Barlow: fontMocks.barlow,
   Barlow_Condensed: fontMocks.barlowCondensed,
   IBM_Plex_Mono: () => ({ variable: "--font-plex-mono" }),
@@ -140,7 +141,7 @@ describe("Wurzel-Layout: Theme-Signal fuer CSS", () => {
    * dieser Test wird rot. Eine der drei neuen Klassen entfernt -> ebenfalls
    * rot. Beide Richtungen sind damit tatsaechlich gedeckt, nicht nur behauptet.
    */
-  it("Additivitaet: <html> traegt alle FUENF Font-Variablen, Geist bleibt neben den drei neuen stehen", async () => {
+  it("Additivitaet: <html> traegt alle SECHS Font-Variablen, Geist bleibt neben den vier neuen stehen", async () => {
     // ⚠️ `{ pref: "light" }`, nicht `"light"` — und `tsc` faengt das NICHT.
     // `htmlElement` nahm einmal den blanken Modus-String; mit dem
     // Zwei-Cookie-Modell nimmt sie ein Objekt, dessen Felder beide optional
@@ -162,6 +163,7 @@ describe("Wurzel-Layout: Theme-Signal fuer CSS", () => {
       "--font-barlow",
       "--font-barlow-condensed",
       "--font-plex-mono",
+      "--font-archivo",
     ]) {
       expect(klassen, `${name} fehlt in der className des <html>-Elements`).toContain(name);
     }

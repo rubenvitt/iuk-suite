@@ -61,7 +61,7 @@ nutzt modul-eigene Variablen (`--fb-*` im Modul `feedback`).
 
 **3. Rot ist Fehler und Marke, nie Primäraktion.**
 Bis IDA-347 war `colorError === colorPrimary === #c8000f`; seit der Haarlinie ist die Primäraktion Tinte
-(`FARBEN.tinte`, dunkel `tinteAufDunkel`). Wo Rot zusätzlich eine **fachliche** Bedeutung trägt (im Modul `feedback`: „Note 6 —
+(`FARBEN.tinte`, dunkel `tinteAufDunkel`). In der Halle (IDA-491, eigener Abschnitt unten) ist sie Blau. Wo Rot zusätzlich eine **fachliche** Bedeutung trägt (im Modul `feedback`: „Note 6 —
 ungenügend"), darf Rot **niemals auf einer Datenfläche** erscheinen — kein rotes `Tag`, kein roter
 `Progress`, kein roter Balken. Warnungen sind `type="warning"` oder Text plus 3px linke Kante.
 
@@ -224,7 +224,7 @@ den Farbeindruck der Suite. Beispiel: die Schulnoten-Ampel in `app/m/feedback/_l
 
 Drei Farbrollen, sauber getrennt:
 
-1. **Suite-Rot** = Marke und Fehler. Die Primäraktion ist Tinte (Haarlinie, IDA-347). Nie Datenfarbe.
+1. **Suite-Rot** = Marke und Fehler. Die Primäraktion ist Tinte (Haarlinie, IDA-347), in der Halle Blau. Nie Datenfarbe.
 2. **Fachsemantische Palette** = ausschließlich Werte ihrer Skala. Nie für Serien, Kategorien,
    Fortschritt oder Zustand.
 3. **Neutral/Graphit** = alles andere, insbesondere Fortschritt und Mengen.
@@ -585,10 +585,31 @@ hatten keinen Einstiegspunkt. Daraus die Prüffragen für jede neue Ansicht:
 - Gibt es **Leerzustände** — auch für Diagramme (ein leeres Achsenkreuz sieht kaputt aus)?
 - Zeigt die Liste, was sie zeigen soll (Status, Menge, Datum) — oder nur einen Link?
 
+## Halle (Helferweg und Fahrzeugcheck, IDA-491)
+
+Seit 2026-12-29 gilt für die Wege am Telefon die Designsprache **Halle**: Helferweg im Lagerbuch samt Gate,
+Scannern und Auffüllen, dazu „Technik prüfen“ und „Mangel melden“ im Modul `fahrzeuge`. Die Verwaltung bleibt
+Haarlinie. Beide werden auf einer Seite nie gemischt; ein geteilter Baustein liest Rollen und bekommt die Farben
+seines Trägers (`.rahmen` in `helfer.module.css`, `.modul` in `verwaltung.module.css`).
+
+- **Werte:** Lagerbuch als `--lb-*` in `helfer.module.css`, `.rahmen`; Fahrzeuge als `--fz-*` in
+  `check.module.css`, `.telefon`; antd dort über `HalleThema`. Hell und dunkel immer zusammen ändern.
+- **Blau bedient:** `--lb-prim` für die Primäraktion, Auswahl und Fokus, je Bildschirm eine gefüllte Aktion.
+  Gewählt, aber nicht zu drücken (Reiter, Segment, Zeile) ist `--lb-aktiv` mit `--lb-aktiv-text`.
+- **Rot bedient nie:** nur Fehler und der Schriftzug im Kopf.
+- **Zustände** tragen die Ampelpalette (`_lib/ampel.ts`), dieselbe wie in der Verwaltung, und immer ein Wort dazu.
+- **Kopfleiste** dunkel in beiden Modi (`--lb-kopf`), ebenso der Balken mit der Schlussaktion (`--lb-balken`).
+- **Flächen:** weiße Karten auf hellem Grund, Radius 18, Bedienelemente 14, die eine große Kachel 28, Pillen rund.
+  Keine farbige Kante an einer runden Karte; ein Hinweis bekommt eine getönte Fläche. Felder und Zähler haben die
+  kräftigere Kontur `--lb-kontur`, Karten die leise `--lb-linie`.
+- **Schrift:** Archivo für alles, große Titel 720 bei Weite 110 %. Keine Versalien, keine Sperrung. Zahlen tabellarisch,
+  Codes in Plex Mono.
+- **Bedienhöhen** bleiben 56, reduzierte Bewegung und Hell/Dunkel wie überall.
+
 ## Haarlinie (Verwaltung, IDA-347)
 
 Seit 2026-11-04 tragen die Verwaltungsflächen die Designsprache **Haarlinie**; Einsatzansichten bekommen
-später eine eigene (Instrumententafel). Die beiden bleiben getrennt.
+später eine eigene (Instrumententafel), die Wege am Telefon tragen die Halle (oben). Sie bleiben getrennt.
 
 - **Farbe:** Graustufen aus `core/theme/tokens.ts` (`tinte`, `stahl`, `linie`, `papier`, `nacht` …). Die
   Primäraktion ist Tinte, dunkel ein heller Knopf mit dunkler Schrift. Rot nur für Fehler und Marke.

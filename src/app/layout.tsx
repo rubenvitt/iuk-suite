@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
-import { Barlow, Barlow_Condensed, Geist, Geist_Mono, IBM_Plex_Mono } from "next/font/google";
+import { Archivo, Barlow, Barlow_Condensed, Geist, Geist_Mono, IBM_Plex_Mono } from "next/font/google";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { Providers } from "@/components/providers";
 import { AntdProvider } from "@/core/theme/AntdProvider";
@@ -95,6 +95,18 @@ const plexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
+/*
+ * Die Schrift der „Halle“ (IDA-491): Helfer-Weg im Lagerbuch und Fahrzeugcheck. Variabler Schnitt mit
+ * Weitenachse, weil große Titel etwas breiter stehen. Ohne Vorladen: alle übrigen Seiten lesen sie nicht.
+ */
+const archivo = Archivo({
+  subsets: ["latin"],
+  axes: ["wdth"],
+  variable: "--font-archivo",
+  display: "swap",
+  preload: false,
+});
+
 // Titel, Beschreibung und Favicon: `generateMetadata` am Dateiende.
 
 /**
@@ -140,7 +152,7 @@ export default async function RootLayout({
   return (
     <html
       lang="de"
-      className={`${geistSans.variable} ${geistMono.variable} ${barlow.variable} ${barlowCondensed.variable} ${plexMono.variable}`}
+      className={`${geistSans.variable} ${geistMono.variable} ${barlow.variable} ${barlowCondensed.variable} ${plexMono.variable} ${archivo.variable}`}
       // BEIDES, nicht das eine statt des anderen: `colorScheme` zieht
       // Scrollbalken und native Bedienelemente mit, aber CSS kann darauf nicht
       // selektieren. `data-theme` ist der verbindliche Selektor fuer eigene

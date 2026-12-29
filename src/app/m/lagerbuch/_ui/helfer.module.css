@@ -63,13 +63,15 @@
 .rahmen {
   /* Die zwoelf Neutralen — zeichengleich mit lagerbuch/src/app/globals.css:4-15
      und mit core/theme/tokens.ts:14-25. */
-  --lb-rot: #c8000f;
-  --lb-rot-dk: #a2000c;
-  --lb-rot-bg: #fbe9eb;
-  --lb-tinte: #1a1d20;
-  --lb-stahl: #5b6570;
-  --lb-linie: #d9dde1;
-  --lb-papier: #eef0f1;
+  --lb-prim: #1f5eff; --lb-auf-prim: #ffffff; --lb-aktiv: #e1e9ff; --lb-aktiv-text: #1444c4; --lb-kontur: #828a90;
+  --lb-hero: #1f5eff; --lb-kopf: #0c0e11; --lb-balken: #0c0e11; --lb-kopf-text: #f7f8f6; --lb-kopf-leise: #a3a9b1; --lb-kopf-warn: #efb04a; --lb-marke: #ff5a5f;
+  --lb-rot: #a3141f;
+  --lb-rot-dk: #861019;
+  --lb-rot-bg: #fbe3e4;
+  --lb-tinte: #0f1216;
+  --lb-stahl: #565d65;
+  --lb-linie: #dcdfdb;
+  --lb-papier: #f2f3f1;
   --lb-karte: #ffffff;
   --lb-gelb: #b26a00;
   --lb-gelb-bg: #fbf1dc;
@@ -93,8 +95,8 @@
 
   /* ⚠️ AUF DIE SCHRIFTNAMEN, NICHT AUF DIE SUITE-ROLLEN — siehe Kopfkommentar.
      `--font-body` waere hier Geist und naehme dem Helfer-Weg sein Barlow. */
-  --lb-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
-  --lb-body: var(--font-barlow), system-ui, sans-serif;
+  --lb-display: var(--font-archivo), system-ui, sans-serif;
+  --lb-body: var(--font-archivo), system-ui, sans-serif;
   --lb-mono: var(--font-plex-mono), ui-monospace, monospace;
 
   /*
@@ -148,14 +150,16 @@
  * Die drei Schriftstapel gehoeren nicht dazu: sie sind moduskonstant.
  */
 :root[data-theme="dark"] .rahmen {
-  --lb-rot: #ff5a5f;
-  --lb-rot-dk: #d13b40;
-  --lb-rot-bg: #2a1113;
-  --lb-tinte: #e8eaec;
-  --lb-stahl: #9aa4ad;
-  --lb-linie: #2c3238;
-  --lb-papier: #14181b;
-  --lb-karte: #1c2126;
+  --lb-prim: #2f6bff; --lb-auf-prim: #ffffff; --lb-aktiv: #1c2b52; --lb-aktiv-text: #c6d6ff; --lb-kontur: #6d747e;
+  --lb-hero: #1f5eff; --lb-kopf: #14171b; --lb-balken: #23272e; --lb-kopf-text: #f7f8f6; --lb-kopf-leise: #a3a9b1; --lb-kopf-warn: #efb04a; --lb-marke: #ff5a5f;
+  --lb-rot: #ff8c92;
+  --lb-rot-dk: #e06a71;
+  --lb-rot-bg: #3d1a1d;
+  --lb-tinte: #f4f5f3;
+  --lb-stahl: #a3a9b1;
+  --lb-linie: #2a2e35;
+  --lb-papier: #0c0e11;
+  --lb-karte: #171a1f;
   --lb-gelb: #d9a032;
   --lb-gelb-bg: #2a1e05;
   --lb-ok: #7ee0a0;
@@ -172,11 +176,11 @@
 }
 
 /* ——— Rahmen, Kopf, Tab-Leiste ——— */
-.streifen { height: 5px; background: var(--lb-rot); flex: none }
+.streifen { height: 5px; flex: none } .streifen:has(~ .kopf) { background: var(--lb-kopf) }
 .kopf {
   flex: none; display: flex; align-items: center; justify-content: space-between;
   gap: 8px; padding: 4px 14px;
-  background: var(--lb-karte); border-bottom: 1px solid var(--lb-linie);
+  background: var(--lb-kopf); color: var(--lb-kopf-text);
 }
 /*
  * Der Textblock gibt nach, der Ausstieg nie. `.etikett` traegt die volle
@@ -188,11 +192,11 @@
  * Kein `data-`Haken noetig, `.kopf` hat genau ein Textkind (`HelferRahmen.tsx`).
  */
 .kopf > div { min-width: 0 }
-.marke { font-family: var(--lb-display); font-weight: 700; font-size: 20px; letter-spacing: .07em }
-.markeAkzent { color: var(--lb-rot) }
-.etikett { font-size: 12px; color: var(--lb-stahl); margin-top: 1px }
-.restzeit { font-size: 12px; color: var(--lb-stahl) }
-.restzeitWarnt { color: var(--lb-ampel-gelb-text); font-weight: 600 }
+.marke { font-family: var(--lb-display); font-weight: 700; font-size: 20px }
+.markeAkzent { color: var(--lb-marke) }
+.etikett { font-size: 12px; color: var(--lb-kopf-leise); margin-top: 1px }
+.restzeit { font-size: 12px; color: var(--lb-kopf-leise) }
+.restzeitWarnt { color: var(--lb-kopf-warn); font-weight: 600 }
 /*
  * IDA-446 — DER KOPF HAT ZWEI SCHMALE ZEILEN, auch am Telefon (Entscheidung 05.12.2026, abweichend
  * von der Empfehlung „nur auf dem Tablet"). Darunter Sitzungskennung und Restzeit in EINER Zeile;
@@ -239,9 +243,9 @@
  * Wert zu fuehren als bei `.rueckweg`.
  */
 .beenden {
-  font-size: 13px; font-weight: 600; border: 1.5px solid var(--lb-linie);
-  background: var(--lb-karte); border-radius: 99px; padding: 8px 14px;
-  color: var(--lb-stahl); display: inline-flex; align-items: center; gap: 5px;
+  font-size: 13px; font-weight: 600; border: 1.5px solid color-mix(in srgb, var(--lb-kopf-text) 28%, transparent);
+  background: transparent; border-radius: 99px; padding: 8px 14px;
+  color: var(--lb-kopf-text); display: inline-flex; align-items: center; gap: 5px;
   min-height: 56px; flex: none; white-space: nowrap;
 }
 .inhalt { flex: 1; overflow-y: auto; padding: 14px 14px 18px; -webkit-overflow-scrolling: touch }
@@ -261,20 +265,20 @@
 }
 .rueckfrage {
   width: 100%; max-width: 420px; background: var(--lb-karte); color: var(--lb-tinte);
-  border-radius: 14px; padding: 16px; box-shadow: 0 10px 26px rgba(12, 18, 24, .32);
+  border-radius: 18px; padding: 16px; box-shadow: 0 10px 26px rgba(12, 18, 24, .32);
 }
 .rueckfrageKnoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px }
 .rueckfrageKnoepfe > button { flex: 1 1 140px }
 .tableiste { flex: none; display: flex; background: var(--lb-karte); border-top: 1px solid var(--lb-linie) }
 .tab {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 9px 2px 8px; color: var(--lb-stahl); border-top: 2.5px solid transparent;
-  text-decoration: none; font-family: var(--lb-display); font-weight: 600;
-  font-size: 11px; letter-spacing: .09em; text-transform: uppercase; min-height: 56px;
+  padding: 7px 2px 8px; color: var(--lb-stahl);
+  text-decoration: none; font-family: var(--lb-body); font-weight: 600;
+  font-size: 12px; min-height: 56px;
 }
 /* Die KLASSE folgt aus `aria-current`, nicht umgekehrt (§7.8.2 Punkt 4).
    Damit prueft der E2E dieselbe Sache, die die Bildschirmleserin hoert. */
-.tab[aria-current="page"] { color: var(--lb-rot); border-top-color: var(--lb-rot) }
+.tab[aria-current="page"] { color: var(--lb-tinte) } .tab > svg { box-sizing: border-box; width: 54px; height: 30px; padding: 4px 0; border-radius: 99px } .tab[aria-current="page"] > svg { background: var(--lb-aktiv); color: var(--lb-aktiv-text) }
 
 /* ——— Öffentlicher Rahmen: Träger OHNE Kopf und OHNE Tab-Leiste ———
    Er steht unter derselben `.rahmen`-Klasse und erbt damit denselben
@@ -292,14 +296,14 @@
   justify-content: center; padding: 26px 18px;
 }
 .gateBalken { width: 52px; height: 5px; background: var(--lb-rot); border-radius: 3px; margin-bottom: 12px }
-.gateMarke { font-family: var(--lb-display); font-weight: 700; font-size: 36px; letter-spacing: .07em }
-.gateUnter { color: var(--lb-stahl); font-size: 14px; margin-top: 3px }
+.gateMarke { font-family: var(--lb-display); font-weight: 720; font-stretch: 110%; font-size: 36px }
+.gateMarke > .markeAkzent { color: var(--lb-rot) } .gateUnter { text-align: center; color: var(--lb-stahl); font-size: 14px; margin-top: 3px }
 .gateKarten {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(272px, 1fr));
   gap: 14px; width: 100%; max-width: 680px; margin-top: 26px;
 }
 .gateKarte {
-  background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 16px;
+  background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 20px;
   padding: 18px 16px; display: flex; flex-direction: column; gap: 12px;
 }
 /*
@@ -311,7 +315,7 @@
  * sichtbar verschieden breite Knoepfe. `gap: 12px` haelt zugleich den Abstand,
  * den die Karte ihren direkten Kindern gibt und der im Formular sonst fehlt.
  */
-.gateForm { display: flex; flex-direction: column; gap: 12px }
+.gateKarte > h2 { margin: 0; font-size: 20px; font-weight: 700 } .gateForm { display: flex; flex-direction: column; gap: 12px }
 /*
  * Das Codefeld. Seit DRK-442 18px statt 24px und kaum Sperrung: ein langer
  * Code hat 34 Zeichen, und bei 24px mit `.16em` waeren das rund 620px — das
@@ -321,7 +325,7 @@
  * Antippen die Seite vergroessert.
  */
 .codefeld {
-  width: 100%; border: 1.5px solid var(--lb-linie); border-radius: 10px; padding: 12px;
+  width: 100%; border: 1.5px solid var(--lb-kontur); border-radius: 14px; padding: 12px;
   font: 700 18px/1 var(--lb-mono); letter-spacing: .02em; text-align: center;
   text-transform: uppercase; background: var(--lb-karte); color: var(--lb-tinte);
   min-height: 56px; font-variant-numeric: tabular-nums;
@@ -373,7 +377,7 @@
   gap: 0 18px;
   align-items: start;
 }
-.karte { background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 14px; overflow: hidden }
+.karte { background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 18px; overflow: hidden }
 /* Zusatz zu `.karte` fuer lange, gleichfoermige Listen. Einspaltig ist optisch
    dasselbe wie der Blockfluss; der Desktop-Zweig setzt dann nur noch die
    Spaltenzahl um. Die Klasse gehoert in die BASIS — `rahmen.test.tsx:60-68`
@@ -402,18 +406,18 @@
 .abschnittKopf {
   display: flex; align-items: center; gap: 10px; margin: 26px 0 4px;
   font-family: var(--lb-display); font-weight: 700; font-size: 19px; line-height: 1.2;
-  letter-spacing: .02em; color: var(--lb-tinte);
+  color: var(--lb-tinte);
 }
 .abschnittKopf:first-child, .zurueckKnopf + .abschnittKopf, .schritte + .abschnittKopf { margin-top: 6px }
 .abschnittNr {
   flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  background: var(--lb-tinte); color: var(--lb-papier); font-size: 15px;
+  background: var(--lb-aktiv); color: var(--lb-aktiv-text); font-size: 15px;
 }
 .abschnittZiel { font-weight: 600; color: var(--lb-stahl) }
 .kartePad { padding: 13px 14px }
 .karteTitel {
-  font-family: var(--lb-display); font-weight: 600; font-size: 14px; letter-spacing: .09em;
-  text-transform: uppercase; color: var(--lb-stahl); padding: 11px 14px 0;
+  font-family: var(--lb-display); font-weight: 600; font-size: 14px;
+  color: var(--lb-stahl); padding: 11px 14px 0;
 }
 /*
  * `flex-wrap: wrap` traegt das Verfallsfeld, nicht die Zaehlzeile selbst:
@@ -425,7 +429,7 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 11px; width: 100%; text-align: left;
   padding: 12px 14px; border-top: 1px solid var(--lb-linie); color: inherit; text-decoration: none;
 }
-.zeile:first-child { border-top: none }
+.zeile:first-child { border-top: none } .zeile > h1 { margin: 0 } .rueckweg + .zeile { border-top: none; padding: 0 2px 14px }
 /*
  * EINE ZEILE, DIE EIN KNOPF IST — DRK-300 (Zielwahl).
  *
@@ -478,7 +482,7 @@
  * Fokusring und Ansage der Hilfstechnik ohne eigenes Zutun. Vergroessert wird
  * er, weil 13px am Regal mit Handschuhen nicht zu sehen sind.
  */
-.wahlKnopf { width: 22px; height: 22px; flex: none; accent-color: var(--lb-tinte) } /* IDA-431: Tinte, Rot ist Fehler (Falle 3) */
+.wahlKnopf { width: 22px; height: 22px; flex: none; accent-color: var(--lb-prim) } /* IDA-431: Tinte, Rot ist Fehler (Falle 3) */
 
 /*
  * DIE ZIELZEILE DER ENTNAHME — DRK-300.
@@ -577,8 +581,8 @@
 .zeileName { font-weight: 600; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere }
 .zeileMeta { display: flex; align-items: center; gap: 7px; margin-top: 5px; flex-wrap: wrap; font-size: 13px; color: var(--lb-stahl) }
 .fach {
-  font-family: var(--lb-mono); font-size: 12px; font-weight: 600;
-  border: 1.5px solid var(--lb-tinte); border-radius: 5px; padding: 1px 6px;
+  font-family: var(--lb-body); font-size: 12px; font-weight: 600;
+  border: 1px solid var(--lb-linie); border-radius: 7px; padding: 2px 7px;
   background: var(--lb-karte); white-space: nowrap;
 }
 .fussnote { font-size: 13px; color: var(--lb-stahl); line-height: 1.5 }
@@ -588,12 +592,12 @@
  * Tinte, nicht Stahl: er ist das Erste, was auf dem Schirm gelesen wird.
  */
 .schirmTitel {
-  font-family: var(--lb-display); font-weight: 700; font-size: 28px; line-height: 1.1;
+  font-family: var(--lb-display); font-weight: 720; font-stretch: 110%; font-size: 28px; line-height: 1.1; letter-spacing: -.012em;
   color: var(--lb-tinte); margin: 2px 2px 12px; overflow-wrap: anywhere;
 }
 .schirmKopf {
-  font-family: var(--lb-display); font-weight: 700; font-size: 17px; letter-spacing: .08em;
-  text-transform: uppercase; color: var(--lb-stahl); margin: 2px 2px 10px;
+  font-family: var(--lb-display); font-weight: 700; font-size: 17px;
+  color: var(--lb-tinte); margin: 2px 2px 10px;
 }
 /*
  * DIE HERKUNFTSZEILE DES SCHRITTS — DRK-306.
@@ -620,33 +624,33 @@
 .einheitKopf { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 2px 2px 14px }
 .einheitKopfText { min-width: 0 }
 .einheitName {
-  font-family: var(--lb-display); font-weight: 700; font-size: 28px; line-height: 1.1; letter-spacing: .02em;
+  font-family: var(--lb-display); font-weight: 720; font-stretch: 110%; font-size: 28px; line-height: 1.1; letter-spacing: -.012em;
   color: var(--lb-tinte); overflow-wrap: anywhere;
 }
 .einheitKennung { font-family: var(--lb-mono); font-size: 13px; color: var(--lb-stahl); margin-top: 3px; overflow-wrap: anywhere }
 .einheitKopf > [data-rolle="einsatz"] { flex: none; margin-top: 4px }
 .kurzKachel {
   display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 220px;
-  padding: 18px 18px 18px 20px; border-radius: 14px; background: var(--lb-tinte); color: var(--lb-papier);
+  padding: 18px 18px 18px 20px; border-radius: 28px; background: var(--lb-hero); color: #ffffff;
   text-decoration: none;
 }
-.kurzZuletzt { font-size: 14px; opacity: .85 }
+.kurzZuletzt { font-size: 14px; opacity: .92 }
 .kurzFuss { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px }
 .kurzTitel {
-  font-family: var(--lb-display); font-weight: 700; font-size: 44px; line-height: 1; letter-spacing: .02em;
+  font-family: var(--lb-display); font-weight: 720; font-stretch: 110%; font-size: 40px; line-height: 1; letter-spacing: -.025em;
   overflow-wrap: anywhere; min-width: 0;
 }
 .kurzPfeil {
   flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
-  background: var(--lb-papier); color: var(--lb-tinte);
+  background: #ffffff; color: var(--lb-hero);
 }
-.wahlListe { margin-top: 14px; border-top: 1px solid var(--lb-linie); border-bottom: 1px solid var(--lb-linie) }
-.zeile.wahlZeile { min-height: 60px; padding-inline: 4px }
+.wahlListe { margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px }
+.zeile.wahlZeile { min-height: 64px; padding-inline: 16px; background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 18px }
 /* `.zeileKnopf` nimmt dem Knopf den Rahmen; „Mehr" braucht die Trennlinie wie die Zeilen darüber. */
-.zeile.zeileKnopf.wahlZeile { border-top: 1px solid var(--lb-linie) }
+.zeile.zeileKnopf.wahlZeile { border: 1px solid var(--lb-linie) }
 .wahlZeile .zeileHaupt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px }
-.wahlText { font-family: var(--lb-display); font-weight: 700; font-size: 19px; letter-spacing: .02em }
-.zeile.wahlUnter { padding-left: 20px; border-top: 1px solid var(--lb-linie) }
+.wahlText { font-family: var(--lb-display); font-weight: 700; font-size: 19px }
+.zeile.wahlUnter + .wahlUnter { margin-top: 8px }
 .wahlUnter .wahlText { font-family: var(--lb-body); font-weight: 600; font-size: 16px; letter-spacing: 0 }
 /* IDA-452: im Check steht die Herkunftszeile neben der Einheit; ist kein Platz, bricht sie darunter. */
 .checkKopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 2px 2px 10px }
@@ -675,7 +679,7 @@
 .mengenChip {
   font-family: var(--lb-display); font-weight: 700; font-size: 20px; line-height: 1;
   text-align: right; font-variant-numeric: tabular-nums;
-}
+} .mengenChip > small { margin-left: 4px }
 
 /* ——— Chip (§5.17: EINE Abbildung AmpelTon -> Klasse, keine Interpolation) ——— */
 .chip {
@@ -710,7 +714,7 @@
  * man trifft: Rahmen, Kartenflaeche, Tinte; gewaehlt die Ampelflaeche mit Rand in Ampelfarbe.
  */
 .chipKnopf > .chip {
-  flex: 1; align-self: stretch; justify-content: center; border-radius: 12px;
+  flex: 1; align-self: stretch; justify-content: center; border-radius: 14px;
   padding: 0 14px; font-size: 15px; border: 1.5px solid currentColor;
 }
 .chipKnopf > .chip.grau { background: var(--lb-karte); color: var(--lb-tinte); border-color: var(--lb-linie) }
@@ -721,11 +725,11 @@
 .wahlLabel { flex-basis: 100%; font-size: 13px; font-weight: 600; color: var(--lb-stahl) }
 .wahlReihe + .feld { margin-top: 12px }
 .chip.warnhinweis {
-  white-space: normal; display: block; border-radius: 10px; padding: 8px 10px;
+  white-space: normal; display: block; border-radius: 14px; padding: 8px 10px;
   font-size: 13px;
 }
 .chip.rueckmeldung {
-  white-space: normal; display: block; border-radius: 10px; padding: 8px 10px;
+  white-space: normal; display: block; border-radius: 14px; padding: 8px 10px;
   font-size: 13px; margin-top: 10px;
 }
 .ok { color: var(--lb-ampel-ok-text); background: var(--lb-ampel-ok-flaeche) }
@@ -735,8 +739,8 @@
 
 /* ——— Stepper (§7.7.3, Entscheidung 33 d) — EINE Groesse, 56px ——— */
 .stepper {
-  display: flex; align-items: center; border: 1.5px solid var(--lb-linie);
-  border-radius: 12px; background: var(--lb-karte); flex: none;
+  display: flex; align-items: center; border: 1.5px solid var(--lb-kontur);
+  border-radius: 14px; background: var(--lb-karte); flex: none;
 }
 /*
  * NACH DEM RESET (siehe unten bei der Fokus-Regel) IST `.stepTaste`
@@ -762,8 +766,8 @@
  * nicht die Tapflaeche selbst — Abnahmebedingung „Tasten bleiben 56x56px".
  */
 .stepTaste { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; color: var(--lb-tinte) }
-.stepTaste:first-child { border-right: 1px solid var(--lb-linie); border-radius: 10.5px 0 0 10.5px }
-.stepTaste:last-child { border-left: 1px solid var(--lb-linie); border-radius: 0 10.5px 10.5px 0 }
+.stepTaste:first-child { border-right: 1px solid var(--lb-linie); border-radius: 12.5px 0 0 12.5px }
+.stepTaste:last-child { border-left: 1px solid var(--lb-linie); border-radius: 0 12.5px 12.5px 0 }
 /*
  * ⚠️ `width`, NICHT NUR `min-width`: `.stepWert` ist ein `<input>`, und ein
  * Eingabefeld bringt seine EIGENE Vorgabebreite mit (rund 180px, aus `size`).
@@ -808,7 +812,7 @@
 .schritte { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 2px 12px }
 .schritt {
   flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 10px;
-  border: 1.5px solid var(--lb-linie); border-radius: 11px; background: var(--lb-karte);
+  border: 1.5px solid var(--lb-linie); border-radius: 14px; background: var(--lb-karte);
   font-weight: 600; font-size: 13px; color: var(--lb-stahl);
 }
 .schrittNr {
@@ -816,8 +820,8 @@
   color: var(--lb-stahl); display: flex; align-items: center; justify-content: center;
   font-family: var(--lb-display); font-size: 13px; flex: none;
 }
-.schrittAktiv { border-color: var(--lb-tinte); color: var(--lb-tinte) }
-.schrittAktiv .schrittNr { background: var(--lb-tinte); color: var(--lb-karte) }
+.schrittAktiv { border-color: var(--lb-prim); color: var(--lb-tinte) }
+.schrittAktiv .schrittNr { background: var(--lb-prim); color: var(--lb-auf-prim) }
 .schrittFertig .schrittNr { background: var(--lb-ampel-ok-text); color: var(--lb-karte) }
 /*
  * IDA-452: unter 768 px trägt nur der aktive Schritt seinen Namen, die übrigen nur die Nummer —
@@ -854,26 +858,26 @@
  */
 .fachKopf {
   font-family: var(--lb-display); font-weight: 700; font-size: 21px; line-height: 1.2;
-  letter-spacing: .04em; text-transform: uppercase; color: var(--lb-tinte);
-  margin: 20px 0 8px; padding-left: 10px; border-left: 5px solid var(--lb-tinte);
+  color: var(--lb-tinte);
+  margin: 20px 0 8px; padding-left: 2px;
   overflow-wrap: anywhere;
   position: sticky; top: 0; z-index: 1; background: var(--lb-papier);
   display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
 }
 .fachKopf::before {
-  content: ""; position: absolute; left: -5px; right: 0; bottom: 100%; height: 14px;
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px;
   background: var(--lb-papier);
 }
 .fachKopf > span:first-child { min-width: 0 }
 /* „3/12" — leiser als der Ort, Ziffern gleich breit, damit nichts wackelt. */
 .fachStand {
-  flex: none; font-size: 15px; letter-spacing: .04em; color: var(--lb-stahl);
+  flex: none; font-size: 15px; color: var(--lb-stahl);
   font-variant-numeric: tabular-nums;
 }
 /* IDA-441: die Lage aus dem Fachplan („links, 3. Fach") — klein, nicht versal, hinter dem Namen. */
 .fachLage {
-  font-size: 16px; font-weight: 600; letter-spacing: .02em;
-  text-transform: none; color: var(--lb-stahl);
+  font-size: 16px; font-weight: 600;
+  color: var(--lb-stahl);
 }
 /*
  * IDA-442 — DER FACHKOPF ALS KNOPF. Die Fächer sind eine Klappliste: ein Tipp auf den Kopf klappt
@@ -883,12 +887,12 @@
  */
 .fachKopf.fachKopfKnopf {
   width: 100%; min-height: 56px; text-align: left; cursor: pointer; align-items: center;
-  border: none; border-left: 5px solid var(--lb-tinte); border-radius: 0; padding-block: 0;
+  border: 1px solid transparent; border-radius: 0; padding: 0 2px;
 }
-.fachKopf.fachKopfKnopf[aria-expanded="false"] { position: static; margin-bottom: 0 }
+.fachKopf.fachKopfKnopf[aria-expanded="false"] { position: static; margin: 8px 0 0; padding: 9px 15px; background: var(--lb-karte); border-color: var(--lb-linie); border-radius: 18px } .fachKopf.fachKopfKnopf[aria-expanded="false"]::before { content: none }
 /* Ein erledigtes Fach tritt zurück: grüner Balken, leiser Name. */
-[data-stand="fertig"] > .fachKopf.fachKopfKnopf { border-left-color: var(--lb-ampel-ok-text); color: var(--lb-stahl) }
-[data-stand="fehlt"] > .fachKopf.fachKopfKnopf { border-left-color: var(--lb-ampel-gelb-text); color: var(--lb-stahl) }
+[data-stand="fertig"] > .fachKopf.fachKopfKnopf > .fachStand { color: var(--lb-ampel-ok-text) }
+[data-stand="fehlt"] > .fachKopf.fachKopfKnopf > .fachStand { color: var(--lb-ampel-gelb-text) }
 /*
  * Was „Fach gezählt" aufdeckt — unter der Zählzeile, über die volle Breite. Gestrichelt abgesetzt:
  * die Zählung darüber bleibt die Aussage der Zeile, das hier ist die Antwort darauf.
@@ -907,7 +911,7 @@
 /* Dieselbe Ortsangabe mitten in einer Zeile (Plombe „deckt … ab"). */
 .fachInZeile { font-size: 15px; font-weight: 700; color: var(--lb-tinte); overflow-wrap: anywhere }
 .pruefKreis {
-  width: 30px; height: 30px; border-radius: 99px; border: 2px solid var(--lb-linie);
+  width: 30px; height: 30px; border-radius: 99px; border: 2px solid var(--lb-kontur);
   flex: none; display: flex; align-items: center; justify-content: center; background: var(--lb-karte);
 }
 .pruefKreisOk { background: var(--lb-ampel-ok-text); border-color: var(--lb-ampel-ok-text); color: var(--lb-karte) }
@@ -944,7 +948,7 @@
 /* Nur bei mehrfach gefuehrten Artikeln: ein Wert fuer alle Faecher, daher die Bitte ums frueheste Datum. */
 .verfallHinweis { flex: 1 0 100%; font-size: 14px }
 .verfallZeile input {
-  flex: 1; min-width: 0; border: 1.5px solid var(--lb-linie); border-radius: 10px; padding: 10px 12px;
+  flex: 1; min-width: 0; border: 1.5px solid var(--lb-kontur); border-radius: 14px; padding: 10px 12px;
   font-size: 18px; min-height: 56px; background: var(--lb-karte); color: var(--lb-tinte);
 }
 /*
@@ -972,7 +976,7 @@
 .verfallLeeren {
   flex: none; min-width: 56px; min-height: 56px;
   display: inline-flex; align-items: center; justify-content: center;
-  border: 1.5px solid var(--lb-linie); border-radius: 10px;
+  border: 1.5px solid var(--lb-linie); border-radius: 14px;
   background: var(--lb-karte); color: var(--lb-stahl);
 }
 /*
@@ -1008,11 +1012,11 @@
  */
 .verfallKnopf {
   flex: 0 1 auto; min-width: 0; min-height: 56px; overflow: hidden;
-  display: inline-flex; align-items: center; gap: 6px; padding: 0 10px;
-  border: 1.5px dashed var(--lb-linie); border-radius: 10px;
-  font-size: 13px; font-weight: 600; color: var(--lb-stahl); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 6px;
+  border: 1.5px dashed var(--lb-kontur); border-radius: 14px;
+  font-size: 13px; font-weight: 600; line-height: 1.2; text-align: left; color: var(--lb-stahl);
 }
-.verfallKnopf[aria-expanded="true"] { border-style: solid; border-color: var(--lb-tinte); color: var(--lb-tinte) }
+/* Bei 320 px weicht das Zeichen dem Wort; `Icons8Ikone` setzt `flex: none` inline. */ .verfallKnopf > svg { flex: 0 100 auto !important; min-width: 0 } .verfallKnopf > .chip { white-space: normal } .verfallKnopf[aria-expanded="true"] { border-style: solid; border-color: var(--lb-prim); color: var(--lb-aktiv-text) }
 /*
  * DER MITLAUFENDE ZAEHLSTAND — IDA-233. Er klebt unten im Scrollkasten
  * (`.inhalt`), wo der Daumen ist, und faellt am Listenende in den Fluss. Er
@@ -1027,11 +1031,11 @@
 .zaehlStand {
   position: sticky; bottom: 6px; z-index: 2; margin-top: 14px;
   display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 8px 8px 8px 14px;
-  background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 14px;
+  background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 18px;
   box-shadow: 0 6px 18px rgba(12, 18, 24, .18);
 }
 .zaehlStandText { flex: 1; min-width: 0 }
-.zaehlStandText b { font-family: var(--lb-display); font-size: 16px; letter-spacing: .03em; font-variant-numeric: tabular-nums }
+.zaehlStandText b { font-family: var(--lb-display); font-size: 16px; font-variant-numeric: tabular-nums }
 .zaehlStandSpur { height: 5px; margin-top: 6px; border-radius: 99px; background: var(--lb-linie); overflow: hidden }
 .zaehlStandSpur > div { height: 100%; background: var(--lb-ampel-ok-text) }
 .zaehlStandNotiz { margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--lb-stahl) }
@@ -1058,7 +1062,7 @@
 .zaehlSpalte { min-width: 0 }
 /* IDA-484: die Lagekarte über den Fächern, im Kartenkasten wie die Zeilen. */
 .zaehlKarte {
-  background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 14px;
+  background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 18px;
   padding: 6px; margin-bottom: 12px;
 }
 /* Am Telefon höchstens ein knappes Drittel der Höhe: gezählt wird darunter. */
@@ -1068,8 +1072,8 @@
 .fachleisteNav { display: none }
 /* Die Gestalt der Fachleiste steht in der Basis (sichtbar wird sie erst ab 768 px, Dateiende). */
 .fachleisteTitel {
-  font-family: var(--lb-display); font-weight: 600; font-size: 14px; letter-spacing: .09em;
-  text-transform: uppercase; color: var(--lb-stahl); padding: 0 2px 8px;
+  font-family: var(--lb-display); font-weight: 600; font-size: 14px;
+  color: var(--lb-stahl); padding: 0 2px 8px;
 }
 .fachleisteListe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px }
 /*
@@ -1082,22 +1086,22 @@
   width: 100%; min-height: 56px; display: grid; grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 8px; align-items: center; padding: 6px 10px; text-align: left; cursor: pointer;
   font: inherit; color: var(--lb-tinte); background: var(--lb-karte);
-  border: 1px solid var(--lb-linie); border-left: 5px solid var(--lb-tinte); border-radius: 0 10px 10px 0;
+  border: 1px solid var(--lb-linie); border-radius: 14px;
 }
 .fachleisteName {
   grid-column: 1; font-family: var(--lb-display); font-weight: 700; font-size: 15px; line-height: 1.2;
-  letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere;
+  overflow-wrap: anywhere;
 }
 .fachleisteLage { grid-column: 1; font-size: 12px; line-height: 1.3; color: var(--lb-stahl) }
 .fachleisteStand {
   grid-column: 2; grid-row: 1 / span 2; font-size: 13px; font-weight: 600; color: var(--lb-stahl);
   white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-.fachleisteFach[data-stand="fertig"] { border-left-color: var(--lb-ampel-ok-text); color: var(--lb-stahl) }
-.fachleisteFach[data-stand="fehlt"] { border-left-color: var(--lb-ampel-gelb-text); color: var(--lb-stahl) }
+.fachleisteFach[data-stand="fertig"] .fachleisteStand { color: var(--lb-ampel-ok-text) }
+.fachleisteFach[data-stand="fehlt"] .fachleisteStand { color: var(--lb-ampel-gelb-text) }
 .fachleisteFach[aria-current="true"] {
-  border-color: var(--lb-tinte); color: var(--lb-tinte);
-  background: color-mix(in srgb, var(--lb-tinte) 6%, var(--lb-karte));
+  border-color: var(--lb-prim); color: var(--lb-tinte);
+  background: var(--lb-aktiv);
 }
 .nfZeile { display: flex; align-items: center; gap: 11px; padding: 12px 14px; border-top: 1px solid var(--lb-linie) }
 .nfZeile:first-child { border-top: none }
@@ -1116,8 +1120,8 @@
  * Dasselbe gilt fuer `.zaehlStand`.
  */
 .abschluss {
-  position: sticky; bottom: 6px; z-index: 2; margin-top: 14px; background: var(--lb-tinte); color: var(--lb-papier);
-  border-radius: 14px; padding: 12px 13px; display: flex; align-items: center; gap: 11px;
+  position: sticky; bottom: 6px; z-index: 2; margin-top: 14px; background: var(--lb-balken); color: var(--lb-kopf-text);
+  border-radius: 18px; padding: 12px 13px; display: flex; align-items: center; gap: 11px;
   box-shadow: 0 10px 26px rgba(12, 18, 24, .32);
 }
 /*
@@ -1140,9 +1144,9 @@
  */
 .abschluss.abschlussRuhend { position: static; box-shadow: none }
 .abschlussInfo { flex: 1; min-width: 0 }
-.abschlussInfo b { font-family: var(--lb-display); font-size: 16px; letter-spacing: .03em }
+.abschlussInfo b { font-family: var(--lb-display); font-size: 16px }
 .abschlussGo {
-  background: var(--lb-papier); color: var(--lb-tinte); border-radius: 9px; padding: 14px 16px;
+  background: var(--lb-prim); color: var(--lb-auf-prim); border-radius: 14px; padding: 14px 16px;
   font-weight: 700; font-size: 14px; white-space: nowrap; display: flex; gap: 6px;
   align-items: center; min-height: 56px;
 }
@@ -1177,11 +1181,11 @@
 
 /* ——— Scanner (§7.6). Diese Regeln greifen NUR auf --lb-* zu: die Komponente
        rendert auch unter `.modul` aus verwaltung.module.css (Teil 5, T138). ——— */
-.scanKarte { position: relative; overflow: hidden; background: #000; border-radius: 14px }
+.scanKarte { position: relative; overflow: hidden; background: #000; border-radius: 18px }
 .scanVideo { display: block; width: 100%; max-height: 58vh; object-fit: cover }
 .scanStrich {
-  position: absolute; left: 8%; right: 8%; height: 2px; background: var(--lb-rot);
-  box-shadow: 0 0 14px 2px rgba(200, 0, 15, .75); top: 16%; animation: scan 2.6s ease-in-out infinite;
+  position: absolute; left: 8%; right: 8%; height: 2px; background: var(--lb-prim);
+  box-shadow: 0 0 14px 2px rgba(31, 94, 255, .75); top: 16%; animation: scan 2.6s ease-in-out infinite;
 }
 @keyframes scan { 0% { top: 16% } 50% { top: 82% } 100% { top: 16% } }
 /* Die ERSTE Animation des Wegs — sie hatte den Zweig schon im Alt-Bestand
@@ -1194,7 +1198,7 @@
   border-radius: 99px; border: 0; display: flex; align-items: center; justify-content: center;
   background: rgba(255, 255, 255, .9); color: var(--lb-tinte);
 }
-.lampeAn { background: var(--lb-rot); color: #fff }
+.lampeAn { background: var(--lb-prim); color: var(--lb-auf-prim) }
 /*
  * `min-width: 0` an den Feldern, nicht an der Zeile: `.codefeld` traegt 24px
  * Mono mit `letter-spacing: .16em` und ein `<input>` bringt ohne `size` seine
@@ -1207,11 +1211,11 @@
 .feldZeile { display: flex; gap: 8px; align-items: stretch }
 .feldZeile .codefeld, .feldZeile .feld { min-width: 0 }
 .feld {
-  width: 100%; border: 1.5px solid var(--lb-linie); border-radius: 10px; padding: 12px;
+  width: 100%; border: 1.5px solid var(--lb-kontur); border-radius: 14px; padding: 12px;
   font-size: 16px; background: var(--lb-karte); color: var(--lb-tinte); min-height: 56px;
 }
 .suchfeld {
-  width: 100%; border: 1.5px solid var(--lb-linie); border-radius: 10px; padding: 12px;
+  width: 100%; border: 1.5px solid var(--lb-kontur); border-radius: 14px; padding: 12px;
   font-size: 16px; background: var(--lb-karte); color: var(--lb-tinte);
   min-height: 56px; margin-bottom: 10px;
 }
@@ -1219,16 +1223,16 @@
 /* ——— Knoepfe ——— */
 .knopf {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  border-radius: 11px; padding: 14px 16px; font-weight: 700; font-size: 15px;
+  border-radius: 14px; padding: 14px 16px; font-weight: 700; font-size: 15px;
   min-height: 56px; border: 1.5px solid transparent;
 }
 .knopf[disabled] { opacity: .45; cursor: default }
 /* Der Primaerknopf ist TINTE, nicht Rot: Rot ist Fehler und Marke, nie
    Primaeraktion (Falle 3, IDA-395). Statusfarben kommen aus --lb-ampel-*. */
-.knopfTinte { background: var(--lb-tinte); color: var(--lb-papier) }
+.knopfTinte { background: var(--lb-prim); color: var(--lb-auf-prim) } .knopfTinte[disabled] { background: var(--lb-linie); color: var(--lb-stahl); opacity: 1 }
 .knopfGeist { background: var(--lb-karte); color: var(--lb-tinte); border-color: var(--lb-linie) }
 /* IDA-458: der Nebenknopf AUF der tintigen Leiste („Holen" neben „Weiter") — Kontur statt Fläche. */
-.knopfAufTinte { background: transparent; color: var(--lb-papier); border-color: var(--lb-papier); white-space: nowrap }
+.knopfAufTinte { background: transparent; color: var(--lb-kopf-text); border-color: var(--lb-kopf-text); white-space: nowrap }
 /* Dieselbe Aufgabe über einer hellen Leiste: der Knopf steht rechts über „Weiter/Abschließen". */
 .holZeile { display: flex; justify-content: flex-end; margin-top: 14px }
 
@@ -1278,12 +1282,12 @@
  * 21 Zeichen ohne Trennstelle und sprengte die Karte am Telefon (§7.7).
  */
 .karte.scanHinweis {
-  border-left: 3px solid var(--lb-gelb); padding: 11px 13px; margin-bottom: 12px;
+  border-color: transparent; background: var(--lb-ampel-gelb-flaeche); padding: 11px 13px; margin-bottom: 12px;
 }
 .scanHinweisKopf {
   display: flex; align-items: center; gap: 6px; margin-bottom: 4px;
   font-family: var(--lb-display); font-weight: 700; font-size: 16px;
-  letter-spacing: .04em; color: var(--lb-tinte);
+  color: var(--lb-tinte);
 }
 .scanHinweisZeichen { display: inline-flex; color: var(--lb-gelb) }
 .scanHinweis .fussnote { overflow-wrap: anywhere }
@@ -1291,7 +1295,7 @@
  * IDA-444 — DIE ERINNERUNG AN ÜBERBESTAND. Dieselbe gelbe Kante wie der Scan-Hinweis (der Warnton
  * an der Kante und am Zeichen, nie am Text, siehe dort); je Zeile Satz, Fach und „Erledigt".
  */
-.karte.ueberbestand { border-left: 3px solid var(--lb-gelb); padding: 11px 0 0; margin-bottom: 12px }
+.karte.ueberbestand { border-color: transparent; background: var(--lb-ampel-gelb-flaeche); padding: 11px 0 0; margin-bottom: 12px }
 .ueberbestand .scanHinweisKopf { padding: 0 13px 4px }
 .ueberbestandZeile {
   display: flex; align-items: center; gap: 11px; padding: 10px 13px; border-top: 1px solid var(--lb-linie);
@@ -1350,7 +1354,7 @@
 .rahmen input:focus-visible,
 .rahmen a:focus-visible,
 .rahmen select:focus-visible {
-  outline: 2px solid var(--lb-tinte); outline-offset: 2px; border-radius: 6px;
+  outline: 2px solid var(--lb-prim); outline-offset: 2px; border-radius: 6px;
 }
 
 /* ————————————————————————————————————————————————————————————————————————
@@ -1454,16 +1458,17 @@
     gap: 8px;
     padding: 10px 18px;
     min-height: 56px;
-    border-top: 2.5px solid transparent;
-    border-bottom: 2.5px solid transparent;
+    margin-block: 6px;
+    border-radius: 99px;
   }
+  .tab > svg, .tab[aria-current="page"] > svg { width: 22px; height: 22px; padding: 0; background: none }
 
   /* Die Marke wandert von oben nach unten — beide Kanten explizit, sonst bleibt
      die Basisregel von `.tab[aria-current="page"]` weiter oben mit ihrer
      roten Oberkante stehen. */
   .tab[aria-current="page"] {
-    border-top-color: transparent;
-    border-bottom-color: var(--lb-rot);
+    background: var(--lb-aktiv);
+    color: var(--lb-aktiv-text);
   }
 
   /* Mehr Luft, sobald welche da ist. Die Seitenabstaende regelt `--lb-bahn`. */
@@ -1699,14 +1704,14 @@
 .belegListe { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; max-height: 40dvh; overflow-y: auto }
 .belegListe li { padding: 3px 0; overflow-wrap: anywhere }
 .belegUmschalter {
-  flex: none; min-height: 56px; padding: 0 12px; border-radius: 9px;
-  border: 1.5px solid currentColor; color: var(--lb-papier); font-weight: 600; font-size: 13px;
+  flex: none; min-height: 56px; padding: 0 12px; border-radius: 12px;
+  border: 1.5px solid currentColor; color: var(--lb-kopf-text); font-weight: 600; font-size: 13px;
   display: inline-flex; align-items: center; gap: 4px;
 }
 .boxSucheLeeren {
   flex: none; min-width: 56px; min-height: 56px;
   display: inline-flex; align-items: center; justify-content: center;
-  border: 1.5px solid var(--lb-linie); border-radius: 10px;
+  border: 1.5px solid var(--lb-linie); border-radius: 14px;
   background: var(--lb-karte); color: var(--lb-stahl);
 }
 /* Das eigene Kreuz daneben ist 56px gross und mit Handschuhen zu treffen; das
@@ -1805,19 +1810,19 @@
  * FOKUS: Tinte am Rahmen des ganzen Feldes, nicht nur der Umriss am Zahlenfeld —
  * der bleibt (`:focus-visible` oben; `bauform.test.ts` verbietet sein Abschalten).
  */
-.stepper:focus-within { border-color: var(--lb-tinte) }
-.feld:focus, .suchfeld:focus, .codefeld:focus, .verfallZeile input:focus { border-color: var(--lb-tinte) }
+.stepper:focus-within { border-color: var(--lb-prim) }
+.feld:focus, .suchfeld:focus, .codefeld:focus, .verfallZeile input:focus { border-color: var(--lb-prim) }
 
 /*
  * DIE GEWAEHLTE ZEILE einer Auswahl (Zielwahl, Charge, Box) traegt eine Kante
  * in Tinte und einen Schleier — am Regal sieht man die Wahl, ohne den 22px-
  * Punkt zu suchen. Ohne `:has()` bleibt der native Radioknopf die Anzeige.
  */
-.zeileWahl:has(.wahlKnopf:checked) { box-shadow: inset 4px 0 0 var(--lb-tinte) }
-.zeileWahl:has(.wahlKnopf:checked) { background: color-mix(in srgb, var(--lb-tinte) 6%, var(--lb-karte)) }
+.zeileWahl:has(.wahlKnopf:checked) { box-shadow: inset 4px 0 0 var(--lb-prim) }
+.zeileWahl:has(.wahlKnopf:checked) { background: var(--lb-aktiv) }
 
 /* Ein offener Verfallsknopf traegt denselben Schleier wie die gewaehlte Zeile. */
-.verfallKnopf[aria-expanded="true"] { background: color-mix(in srgb, var(--lb-tinte) 6%, var(--lb-karte)) }
+.verfallKnopf[aria-expanded="true"] { background: var(--lb-aktiv) }
 
 /*
  * BEWEGUNG — kurz und nur als Rueckmeldung. Farbwechsel blenden in 160ms

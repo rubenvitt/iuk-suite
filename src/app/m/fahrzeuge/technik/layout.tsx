@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { Shell } from "@/core/shell/Shell";
 import { requireFahrzeugeHost } from "../_lib/host";
+import { HalleThema } from "../_ui/check/HalleThema";
 
 /**
  * Das Telefon am Fahrzeug (IDA-490): schmale Hülle, große Bedienelemente (Falle 4: `MinimalShell` = 56/72).
@@ -9,5 +10,5 @@ import { requireFahrzeugeHost } from "../_lib/host";
  */
 export default async function TechnikLayout({ children }: { children: React.ReactNode }) {
   requireFahrzeugeHost(await headers());
-  return <Shell variant="minimal" moduleKey="fahrzeuge">{children}</Shell>;
+  return <Shell variant="minimal" moduleKey="fahrzeuge"><HalleThema>{children}</HalleThema></Shell>;
 }

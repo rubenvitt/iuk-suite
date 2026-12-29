@@ -1795,7 +1795,7 @@ describe("die Schriftstapel des Helfer-Wegs kommen wirklich von auszerhalb", () 
     expect(
       GENUTZTE_SCHRIFTEN.length,
       "helfer.module.css benutzt keine --font-* mehr — der Scan liefe ins Leere",
-    ).toBeGreaterThanOrEqual(3);
+    ).toBeGreaterThanOrEqual(2);
 
     // `VOM_LAYOUT` ist die Vereinigung aus den `next/font`-Registrierungen in
     // `layout.tsx` und den Rollen-Deklarationen in `globals.css` — genau die
@@ -1860,6 +1860,7 @@ describe("die Schriftstapel des Helfer-Wegs kommen wirklich von auszerhalb", () 
       readFileSync(join(process.cwd(), "src/app/layout.tsx"), "utf8"),
     );
     const bindungen: Array<[string, string]> = [
+      ["Archivo", "--font-archivo"],
       ["Barlow", "--font-barlow"],
       ["Barlow_Condensed", "--font-barlow-condensed"],
       ["IBM_Plex_Mono", "--font-plex-mono"],

@@ -77,7 +77,7 @@
 
 .fach[data-stand="aktuell"] rect,
 .fach[data-gewaehlt="true"] rect {
-  stroke: var(--lb-tinte);
+  stroke: var(--lb-prim, var(--lb-tinte));
   stroke-width: 2.6;
 }
 

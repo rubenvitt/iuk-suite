@@ -256,7 +256,7 @@ export function Gate({
             Anmeldeseite braechte nichts und liefe auf jedem Gate-Aufruf mit.
           */}
           <a
-            className={`${s.knopf} ${s.knopfTinte}`}
+            className={`${s.knopf} ${s.knopfGeist}`}
             href={verwaltungsLink}
             data-rolle="gate-verwaltung"
           >

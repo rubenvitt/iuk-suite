@@ -5,6 +5,7 @@ vi.mock("next/font/google", () => ({
   Geist_Mono: () => ({ variable: "--font-geist-mono" }),
   // Die Namen bilden `layout.tsx` ab: dort heiszen die drei Variablen nach der
   // SCHRIFT, nicht nach der Rolle — die Rollennamen gehoeren `globals.css`.
+  Archivo: () => ({ variable: "--font-archivo" }),
   Barlow: () => ({ variable: "--font-barlow" }),
   Barlow_Condensed: () => ({ variable: "--font-barlow-condensed" }),
   IBM_Plex_Mono: () => ({ variable: "--font-plex-mono" }),
