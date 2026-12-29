@@ -118,7 +118,7 @@
 .halleUnter { font-size: 16px; color: var(--iuk-gedaempft); font-variant-numeric: tabular-nums; }
 /* Zwei Klassen statt einer: der Chip aus `core/status` setzt seine Größe mit einer Klasse (0,1,0), und bei
    Gleichstand entschiede die Reihenfolge der Stylesheets (Falle 5). */
-.halle .halleChip { min-block-size: 32px; padding: 0 12px; gap: 8px; font-size: 18px; line-height: 30px; }
+.halle .halleChip { min-block-size: 32px; padding: 2px 12px; gap: 8px; border-radius: 16px; font-size: 18px; line-height: 26px; white-space: normal; overflow-wrap: anywhere; }
 .halleLeer { margin: 0; font-size: 20px; color: var(--iuk-gedaempft); }
 .halleFuss { margin: 0; font-size: 16px; color: var(--iuk-gedaempft); }
 .halleFuss a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }

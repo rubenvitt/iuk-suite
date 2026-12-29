@@ -96,7 +96,7 @@ const kmText = (km: number): string => `${new Intl.NumberFormat("de-DE").format(
 
 /**
  * Der technische Check am Telefon (IDA-490, Etappe 2). Jeder sichtbare Punkt braucht ein Ergebnis; ein Mangel
- * ist „Bereits gemeldet“ (Ergänzung an einer offenen Meldung) oder „Neuen Mangel melden“. Der Stand liegt auf
+ * ist „Bereits gemeldet“ (Ergänzung an einer offenen Meldung) oder „Neuer Mangel“. Der Stand liegt auf
  * dem Gerät (`useEntwurf`, Sendungs-ID = Vorgang), Fotos nicht. Client-Insel mit serialisierbaren Props.
  */
 export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angemeldet }: {
@@ -218,7 +218,7 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
       const sichtbar = frei.includes(m) || Object.entries(punkte).some(([, p]) => p.ergebnis === "mangel" && p.maengel.includes(m));
       if (!sichtbar || m.sperre?.meldungId) continue;
       if (m.sperre) return { feld: `mangel.${m.schluessel}`, fehler: "Die Sperre ist noch nicht bestätigt. Tippe noch einmal auf „Mangel melden und Fahrzeug sperren“." };
-      if (m.art === null) return { feld: `mangel.${m.schluessel}`, fehler: "Wähl „Bereits gemeldet“ oder „Neuen Mangel melden“." };
+      if (m.art === null) return { feld: `mangel.${m.schluessel}`, fehler: "Wähl „Bereits gemeldet“ oder „Neuer Mangel“." };
       if (m.art === "bekannt" && !m.meldungId) return { feld: `mangel.${m.schluessel}`, fehler: "Wähl die Meldung." };
       if (m.art === "neu" && !m.beschreibung.trim()) return { feld: `mangel.${m.schluessel}.beschreibung`, fehler: "Beschreibung fehlt." };
       if (m.art === "neu" && !m.einschaetzung) return { feld: `mangel.${m.schluessel}.einschaetzung`, fehler: "Wähl eine Einschätzung." };
@@ -368,8 +368,9 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
         <h1 className={s.titel} data-rolle="fahrzeug-titel">{kontext.titel}</h1>
         <div className={s.reihe}>
           {kontext.kennzeichen ? <span className={s.kennzeichen}>{kontext.kennzeichen}</span> : null}
-          <EinsatzChip einsatz={kontext.einsatz} mitText />
+          <EinsatzChip einsatz={kontext.einsatz} />
         </div>
+        {kontext.einsatz.text ? <p className={s.einsatzText} data-rolle="einsatz-text">{kontext.einsatz.text}</p> : null}
         {fahrzeuge && fahrzeuge.length > 1 && (
           <Select
             aria-label="Fahrzeug" value={kontext.stammId} showSearch optionFilterProp="label"
