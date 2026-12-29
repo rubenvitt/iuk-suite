@@ -110,7 +110,7 @@ export type GeraetAntwort = {
  *
  * IDA-461 — DER ERSTE-HILFE-KASTEN HAT EIN ABLAUFDATUM. Ein abgelesener Monat wird an das Gerät
  * geschrieben (letzter Tag des Monats), und ein abgelaufener Kasten ist ein Mangel wie ein defekter.
- * Erkannt wird der Kasten am Namen (`istErsteHilfeKasten`), wie im Schritt „Fahrzeug"; andere
+ * Erkannt wird der Kasten am Namen (`istErsteHilfeKasten`), wie bei jedem Check eines Fahrzeugs; andere
  * Objekte mit Ablaufdatum bleiben, wie sie waren — der Check fragt sie nicht danach.
  */
 export function bucheGeraeteAntworten(

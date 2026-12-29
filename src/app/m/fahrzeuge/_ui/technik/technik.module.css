@@ -47,3 +47,7 @@
 .kategorie:not(:first-child) { margin-top: 16px; }
 .punktzeile { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px 12px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--iuk-linie); }
 .punktzeile > :first-child { min-width: 0; overflow-wrap: anywhere; }
+
+/* Fotos einer Meldung oder Ergänzung (IDA-490, Etappe 2). */
+.fotoreihe { display: flex; flex-wrap: wrap; gap: 8px; }
+.fotoklein { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--iuk-linie); display: block; }

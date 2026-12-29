@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { listeFahrzeuge, loescheFahrzeug, NichtGefunden, NochImDienst, SchonVergeben, setzeAktiv, speichereFahrzeug } from "./daten";
 import { fahrzeugakte, quellzuordnung, reifensatz, stammfahrzeug } from "../_db/schema";
-import { bereitgestellteFahrzeuge, fahrzeugFuerCheck } from "./bereitstellung";
+import { bereitgestellteFahrzeuge } from "./bereitstellung";
+import { fahrzeugDa } from "./technik/check";
 import { fahrzeugEingabe } from "./eingabe";
 import { testDb } from "./testDb";
 
@@ -113,7 +114,7 @@ describe("Löschen", () => {
     loescheFahrzeug(db, f.id);
     db.update(stammfahrzeug).set({ aktiv: true }).run();
     expect(bereitgestellteFahrzeuge(db).fahrzeuge).toMatchObject([{ id: f.id, aktiv: false }]);
-    expect(fahrzeugFuerCheck(f.id, db)).toBeNull();
+    expect(fahrzeugDa(db, f.id)).toBe(false);
   });
 
   it("Funkkenner und Kennzeichen eines gelöschten Fahrzeugs sind wieder frei", () => {

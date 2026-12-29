@@ -138,7 +138,7 @@ describe("bereiteDemoVor", () => {
     expect(reichweiteAus(teamA.ortId)).toEqual(VOLLE_REICHWEITE);
     expect(fahrzeugBindungAus(teamA.zielTyp, teamA.zielId)).toBe(e.teams[0].fahrzeugId);
     expect(ortcodeZielPfad(teamA.ortId, teamA.zielTyp, teamA.zielId))
-      .toBe(`/helfer/check?fz=${e.teams[0].fahrzeugId}`);
+      .toBe(`/helfer/fahrzeug?fz=${e.teams[0].fahrzeugId}`);
   });
 
   it("bricht ab bei unbekanntem Fahrzeug, ohne oder mit doppelten Namen, und beim zweiten Lauf", () => {

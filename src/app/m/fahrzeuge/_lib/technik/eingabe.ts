@@ -5,7 +5,11 @@
  */
 import { z } from "zod";
 import { istTag } from "../akte/eingabe";
-import { CHECK_ARTEN, EINSATZ_STATUS, MELDUNG_STATUS, type CheckFilter, type EinsatzEingabe, type MeldungEingabe, type MeldungFilter } from "./typen";
+import { BEGRUENDUNG_MAX, BEMERKUNG_MAX, BESCHREIBUNG_MAX, MAX_FOTOS_JE_MANGEL, MAX_MAENGEL, NAME_MAX, STELLE_MAX } from "./grenzen";
+import {
+  CHECK_ARTEN, EINSATZ_STATUS, EINSCHAETZUNGEN, ERGEBNISSE, FUELLSTUFEN, MELDUNG_STATUS,
+  type CheckEingabe, type CheckFilter, type EinsatzEingabe, type MeldungEingabe, type MeldungFilter, type SperrEingabe,
+} from "./typen";
 
 const text = (max: number) => z.string({ error: "Bitte als Text angeben." }).trim().max(max, `Höchstens ${max} Zeichen.`);
 
@@ -81,3 +85,47 @@ export function checkFilterAus(r: Roh, heute: string): ListenFilter<CheckFilter>
   const { zeitraum, von } = zeitraumAus(r, heute);
   return { filter: { fahrzeug, art, von }, werte: { fahrzeug, art: art ?? null, zeitraum } };
 }
+
+/* ---------- Erfassung des technischen Checks (Etappe 2) ---------- */
+
+const kennung = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Ungültige Kennung.");
+const anzahlFotos = z.number().int().min(0).max(MAX_FOTOS_JE_MANGEL);
+
+export const mangelEintrag = z.discriminatedUnion("art", [
+  z.object({
+    art: z.literal("neu"), schluessel: kennung, beschreibung: text(BESCHREIBUNG_MAX), schadensstelle: text(STELLE_MAX).default(""),
+    einschaetzung: z.enum(EINSCHAETZUNGEN, { error: "Wähl eine Einschätzung." }), fotos: anzahlFotos.default(0),
+  }),
+  z.object({ art: z.literal("bekannt"), schluessel: kennung, meldungId: kennung, beobachtung: text(BESCHREIBUNG_MAX).default(""), fotos: anzahlFotos.default(0) }),
+  z.object({ art: z.literal("gesperrt"), schluessel: kennung, meldungId: kennung }),
+]);
+
+export const checkEingabe = z.object({
+  stammId: kennung,
+  vorgangId: kennung,
+  name: text(NAME_MAX),
+  km: z.number().int().min(0).max(9_999_999).nullable().default(null),
+  kmNiedrigerBestaetigt: z.boolean().default(false),
+  bemerkung: text(BEMERKUNG_MAX).default(""),
+  punkte: z.array(z.object({
+    punkt: kennung,
+    ergebnis: z.enum(ERGEBNISSE),
+    begruendung: text(BEGRUENDUNG_MAX).optional(),
+    stufe: z.enum(FUELLSTUFEN).optional(),
+    maengel: z.array(mangelEintrag).max(MAX_MAENGEL).default([]),
+  })).max(100),
+  frei: z.array(mangelEintrag).max(MAX_MAENGEL).default([]),
+});
+
+export const sperrEingabe = z.object({
+  stammId: kennung,
+  vorgangId: kennung,
+  name: text(NAME_MAX),
+  punkt: kennung.nullable().default(null),
+  beschreibung: text(BESCHREIBUNG_MAX),
+  schadensstelle: text(STELLE_MAX).default(""),
+  fotos: anzahlFotos.default(0),
+});
+
+const _vertragCheck: [Gleich<z.output<typeof checkEingabe>, CheckEingabe>, Gleich<z.output<typeof sperrEingabe>, SperrEingabe>] = [true, true];
+void _vertragCheck;

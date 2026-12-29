@@ -151,7 +151,7 @@ describe("startPfad — der Startschirm einer Reichweite", () => {
   });
 
   it("die Karte an der Einheit landet im Check IHRER Einheit", () => {
-    expect(startPfad(["box", "check"], "rtw-1")).toBe("/helfer/check?fz=rtw-1");
+    expect(startPfad(["box", "check"], "rtw-1")).toBe("/helfer/fahrzeug?fz=rtw-1");
   });
 
   /**
@@ -161,7 +161,7 @@ describe("startPfad — der Startschirm einer Reichweite", () => {
   it("eine Einheit mit Trennzeichen in der Id kommt vollständig im Check an", () => {
     for (const id of ["rtw#1", "a&fz=b", "rtw 1", "100%"]) {
       const url = new URL(startPfad(["box", "check"], id), "https://lagerbuch.example.org");
-      expect(url.pathname, id).toBe("/helfer/check");
+      expect(url.pathname, id).toBe("/helfer/fahrzeug");
       expect(url.searchParams.getAll("fz"), id).toEqual([id]);
       expect(url.hash, id).toBe("");
     }

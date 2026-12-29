@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { bereitgestellteFahrzeuge, fahrzeugFuerCheck, kilometerAusCheck, kurzname } from "./bereitstellung";
-import { trageKilometerEin } from "./akte/daten";
-import { setzeAktiv, speichereFahrzeug } from "./daten";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bereitgestellteFahrzeuge, einsatzbereitschaft, kurzname, technikUebergang, technikUebergangPfad } from "./bereitstellung";
+import { stammfahrzeug } from "../_db/schema";
+import { loescheFahrzeug, setzeAktiv, speichereFahrzeug } from "./daten";
+import { pruefeUebergang } from "./technik/sitzung";
 import { fahrzeugEingabe } from "./eingabe";
 import { testDb } from "./testDb";
 
@@ -35,26 +36,36 @@ describe("bereitgestellteFahrzeuge — was das Modul anderen Modulen herausgibt"
   });
 });
 
-describe("IDA-449 — der Kilometerstand aus dem Lagerbuch-Check", () => {
-  it("liest Art und Kilometerstand; ein unbekanntes Fahrzeug ist null", () => {
+describe("IDA-490 — der Übergang in den Technischen Check", () => {
+  beforeEach(() => { vi.stubEnv("AUTH_SECRET", "test-geheimnis-bereitstellung"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("stellt für ein vorhandenes Fahrzeug ein Token aus, das genau dieses Fahrzeug und die Herkunft trägt", async () => {
     const db = testDb();
     const f = speichereFahrzeug(db, null, fahrzeugEingabe.parse(RTW));
-    expect(fahrzeugFuerCheck(f.id, db)).toEqual({ art: "fahrzeug", km: null });
-    trageKilometerEin(db, f.id, { km: 84_000 }, "2026-12-01");
-    expect(fahrzeugFuerCheck(f.id, db)).toEqual({ art: "fahrzeug", km: 84_000 });
-    expect(fahrzeugFuerCheck("gibt-es-nicht", db)).toBeNull();
+    const token = await technikUebergang(f.id, "Lagerbuch: Karte RTW", db);
+    expect(token).toEqual(expect.any(String));
+    expect(await pruefeUebergang(token!)).toEqual({ stammId: f.id, quelle: "Lagerbuch: Karte RTW" });
+    expect(technikUebergangPfad(token!)).toBe(`/technik/uebergang?u=${encodeURIComponent(token!)}`);
   });
 
-  it("übernimmt nach der Regel der Akte: nie rückwärts, nie beim Anhänger, wirft nicht", () => {
+  it("kein Token für ein unbekanntes oder gelöschtes Fahrzeug", async () => {
+    const db = testDb();
+    const f = speichereFahrzeug(db, null, fahrzeugEingabe.parse({ ...RTW, aktiv: false }));
+    loescheFahrzeug(db, f.id);
+    expect(await technikUebergang(f.id, "Lagerbuch", db)).toBeNull();
+    expect(await technikUebergang("gibt-es-nicht", "Lagerbuch", db)).toBeNull();
+  });
+});
+
+describe("IDA-490 — die Einsatzbereitschaft für die Auswahl im Lagerbuch", () => {
+  it("Status und Wort; ein gelöschtes oder unbekanntes Fahrzeug ist null", () => {
     const db = testDb();
     const f = speichereFahrzeug(db, null, fahrzeugEingabe.parse(RTW));
-    expect(kilometerAusCheck(f.id, 84_210, db)).toBe("uebernommen");
-    expect(fahrzeugFuerCheck(f.id, db)?.km).toBe(84_210);
-    expect(kilometerAusCheck(f.id, 80_000, db)).toBe("niedriger");
-    expect(fahrzeugFuerCheck(f.id, db)?.km).toBe(84_210);
-    const anh = speichereFahrzeug(db, null, fahrzeugEingabe.parse({ ...RTW, art: "anhaenger", funkkenner: "", kennzeichen: "" }));
-    expect(kilometerAusCheck(anh.id, 10, db)).toBe("anhaenger");
-    expect(kilometerAusCheck("gibt-es-nicht", 10, db)).toBe("unbekannt");
+    expect(einsatzbereitschaft(f.id, db)).toEqual({ status: "einsatzbereit", wort: "einsatzbereit" });
+    db.update(stammfahrzeug).set({ einsatzStatus: "nicht_einsatzbereit" }).run();
+    expect(einsatzbereitschaft(f.id, db)).toEqual({ status: "nicht_einsatzbereit", wort: "nicht einsatzbereit" });
+    expect(einsatzbereitschaft("gibt-es-nicht", db)).toBeNull();
   });
 });
 

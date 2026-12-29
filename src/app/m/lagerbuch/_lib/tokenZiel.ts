@@ -30,7 +30,8 @@
 export function tokenZielPfad(zielTyp: string | null | undefined, zielId: string | null | undefined): string {
   if (zielTyp === "artikel" && zielId) return `/a/${encodeURIComponent(zielId)}`;
   const fahrzeug = fahrzeugBindungAus(zielTyp, zielId);
-  if (fahrzeug) return `/helfer/check?${new URLSearchParams({ fz: fahrzeug })}`;
+  // IDA-490: zuerst die Auswahl „Was prüfst du?“; ohne technischen Check leitet sie direkt in den Lagerbuch-Check.
+  if (fahrzeug) return `/helfer/fahrzeug?${new URLSearchParams({ fz: fahrzeug })}`;
   return "/helfer";
 }
 

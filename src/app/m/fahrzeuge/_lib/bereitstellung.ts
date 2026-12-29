@@ -13,17 +13,16 @@
  * Wer hier ein Feld ergänzt, prüft zuerst, ob ein Empfänger es wirklich braucht; `bereitstellung.test.ts`
  * hält die Feldliste fest.
  *
- * IDA-449: der einzige Weg, auf dem ein anderes Modul hier SCHREIBT, ist der Kilometerstand aus dem
- * Lagerbuch-Check (`kilometerAusCheck`). Er geht durch dieselbe Regel wie die Eingabe in der Akte
- * (`trageKilometerEin`: nie rückwärts, nie beim Anhänger).
+ * IDA-490: kein anderes Modul schreibt hier. Der Kilometerstand und die Mängel kommen aus dem Technischen
+ * Check dieses Moduls; das Lagerbuch reicht nur noch hinüber (`technikUebergang`).
  */
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDb, type FahrzeugeDb } from "../_db/client";
-import { fahrzeugakte, quellzuordnung, stammfahrzeug } from "../_db/schema";
-import { KeinKilometerstand, KilometerRueckwaerts, trageKilometerEin } from "./akte/daten";
-import { heute } from "./akte/heute";
-import { NichtGefunden } from "./daten";
+import { quellzuordnung, stammfahrzeug } from "../_db/schema";
 import type { Art } from "./eingabe";
+import { fahrzeugDa } from "./technik/check";
+import { stelleUebergangAus } from "./technik/sitzung";
+import { EINSATZ_WORT, istEinsatzStatus, type EinsatzStatus } from "./technik/typen";
 
 export interface BereitgestelltesFahrzeug {
   id: string;
@@ -75,43 +74,26 @@ export function zuordnungenFuer(quelle: Fahrzeugquelle, db: FahrzeugeDb = getDb(
 }
 
 /**
- * IDA-449 — was der Lagerbuch-Check über ein Stammfahrzeug wissen muss: ob es ein Anhänger ist (kürzere
- * Liste, kein Kilometerstand) und welchen Kilometerstand die Akte kennt (Rückfrage bei einer kleineren
- * Zahl). `null`, wenn es das Fahrzeug nicht gibt.
+ * IDA-490 — DER ÜBERGANG IN DEN TECHNISCHEN CHECK. Das Lagerbuch ruft das nach dem Fahrzeug-QR, wenn die Einheit
+ * mit einem Stammfahrzeug verknüpft ist, und leitet auf `<Host von fahrzeuge>/technik/uebergang?u=<Token>`
+ * weiter. Das Token gilt zwei Minuten, trägt das Fahrzeug und die Herkunft (Beschriftung der Lagerbuch-Karte) und
+ * öffnet dort eine Sitzung für genau dieses Fahrzeug. `null`, wenn es das Fahrzeug nicht (mehr) gibt.
  */
-export interface FahrzeugFuerCheck {
-  art: Art;
-  /** Der Kilometerstand der Akte, `null` = nicht erfasst. */
-  km: number | null;
+export async function technikUebergang(stammId: string, quelle: string, db: FahrzeugeDb = getDb()): Promise<string | null> {
+  if (!fahrzeugDa(db, stammId)) return null;
+  return stelleUebergangAus({ stammId, quelle });
 }
 
-export function fahrzeugFuerCheck(stammId: string, db: FahrzeugeDb = getDb()): FahrzeugFuerCheck | null {
-  const f = db.select({ art: stammfahrzeug.art, km: fahrzeugakte.km }).from(stammfahrzeug)
-    .leftJoin(fahrzeugakte, eq(fahrzeugakte.stammId, stammfahrzeug.id))
+/** Der Pfad auf dem Host von fahrzeuge, auf den der Übergang führt. */
+export const technikUebergangPfad = (token: string): string => `/technik/uebergang?${new URLSearchParams({ u: token })}`;
+
+/**
+ * IDA-490 — die Einsatzbereitschaft eines Fahrzeugs für den Kopf der Auswahl nach dem Fahrzeug-QR im Lagerbuch:
+ * Status und sein Wort („nicht einsatzbereit“). `null`, wenn es das Fahrzeug nicht (mehr) gibt.
+ */
+export function einsatzbereitschaft(stammId: string, db: FahrzeugeDb = getDb()): { status: EinsatzStatus; wort: string } | null {
+  const f = db.select({ status: stammfahrzeug.einsatzStatus }).from(stammfahrzeug)
     .where(and(eq(stammfahrzeug.id, stammId), isNull(stammfahrzeug.geloeschtAm))).get();
-  return f ? { art: f.art, km: f.km ?? null } : null;
-}
-
-/**
- * Wie ein Kilometerstand aus dem Check ankam: `uebernommen` in die Akte (Ablesetag heute), `niedriger`
- * als der Stand der Akte (die Akte bleibt), `anhaenger` (führt keinen) oder `unbekannt` (das Fahrzeug gibt
- * es nicht mehr).
- */
-export type KilometerUebernahme = "uebernommen" | "niedriger" | "anhaenger" | "unbekannt";
-
-/**
- * IDA-449 — der Kilometerstand aus dem Lagerbuch-Check in die Fahrzeugakte. Wirft nie für einen
- * erwartbaren Fall: der Check ist zu diesem Zeitpunkt schon gebucht, ein abgelehnter Stand darf ihn
- * nicht kosten.
- */
-export function kilometerAusCheck(stammId: string, km: number, db: FahrzeugeDb = getDb()): KilometerUebernahme {
-  try {
-    trageKilometerEin(db, stammId, { km }, heute());
-    return "uebernommen";
-  } catch (e) {
-    if (e instanceof KilometerRueckwaerts) return "niedriger";
-    if (e instanceof KeinKilometerstand) return "anhaenger";
-    if (e instanceof NichtGefunden) return "unbekannt";
-    throw e;
-  }
+  if (!f || !istEinsatzStatus(f.status)) return null;
+  return { status: f.status, wort: EINSATZ_WORT[f.status] };
 }

@@ -297,7 +297,7 @@ describe("einloesenAmGate — Schritt 5: Erfolg", () => {
     expect(stand.cookies[1]?.wert).toBe("geraet.jwt");
     expect(stand.cookies[1]?.opt).toBe(merkmal.GERAET_OPT);
     expect(merkmal.geraetCookieWert).toHaveBeenCalledWith(undefined);
-    expect(stand.umleitungen).toEqual(["/helfer/check?fz=fz-1"]);
+    expect(stand.umleitungen).toEqual(["/helfer/fahrzeug?fz=fz-1"]);
   });
 
   it("ein ausdrueckliches `returnTo` hat VORRANG vor dem Code-Ziel", async () => {
@@ -538,7 +538,7 @@ describe("einloesenAmGate — die Landung haengt am Ort (DRK-417)", () => {
     await expect(einloesenAmGate({}, form({ code: "222-222" })))
       .rejects.toThrow("NEXT_REDIRECT");
 
-    expect(stand.umleitungen).toEqual(["/helfer/check?fz=fz-1"]);
+    expect(stand.umleitungen).toEqual(["/helfer/fahrzeug?fz=fz-1"]);
   });
 
   /**

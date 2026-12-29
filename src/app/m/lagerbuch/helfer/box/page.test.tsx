@@ -556,7 +556,7 @@ describe("helfer/box — kein Ausgang fuehrt im Kreis (DRK-417)", () => {
     await mount(await BoxSeite(sp()));
 
     const weg = query("[data-rolle='leer-weg']");
-    expect(weg.getAttribute("href")).toBe("/helfer/check?fz=fz-2");
+    expect(weg.getAttribute("href")).toBe("/helfer/fahrzeug?fz=fz-2");
     expect(weg.textContent).toContain("Check");
   });
 

@@ -1135,6 +1135,20 @@
     "kind": "explicit-only",
     "reason": "Observed authentication or logout; credential write context resides in the verified redemption helper."
   },
+  "src/app/m/lagerbuch/helfer/fahrzeug/technik/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "IDA-490: holt ein zwei Minuten gültiges Übergangs-Token der Fahrzeugverwaltung und leitet dorthin; schreibt nichts, eine abgewiesene Karte steht als access_denied mit Akteur im Audit."
+  },
+  "src/app/m/fahrzeuge/technik/uebergang/route.ts#GET": {
+    "kind": "explicit-only",
+    "reason": "IDA-490: löst das Übergangs-Token aus dem Lagerbuch ein und setzt die Sitzung für genau ein Fahrzeug; Anmeldung und Abweisung stehen ausdrücklich im Audit."
+  },
+  "src/app/m/fahrzeuge/technik/senden/route.ts#POST": { "kind": "context", "via": "POST" },
+  "src/app/m/fahrzeuge/technik/sperren/route.ts#POST": { "kind": "context", "via": "POST" },
+  "src/app/m/fahrzeuge/technik/foto/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "IDA-490: liefert ein Foto einer Meldung — der Verwaltung jedes, der Sitzung am Fahrzeug nur die der offenen Meldungen dieses Fahrzeugs; liest nur, kein fachlicher Export."
+  },
   "src/app/m/lagerbuch/verwaltung/(druck)/checklisten/pdf/route.ts#GET": {
     "kind": "context",
     "via": "GET",

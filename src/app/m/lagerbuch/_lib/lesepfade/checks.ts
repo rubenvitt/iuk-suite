@@ -297,7 +297,7 @@ export type CheckDetail = {
   plomben: CheckPlombeRoh[];
   /** Verwaltungscheck: der Freitext zum Check; `null` = keiner. */
   kommentar: string | null;
-  /** IDA-449: der Schritt „Fahrzeug"; `null` in jedem Check ohne ihn. */
+  /** IDA-449: der frühere Schritt „Fahrzeug" (bis IDA-490); `null` in jedem Check ohne ihn. */
   fahrzeugPruefung: NonNullable<CheckErgebnisV2["fahrzeug"]> | null;
   /**
    * ⚠️ §11.5, Zustand 27, und NICHT dasselbe wie `altFormat`: der Rohwert war

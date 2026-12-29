@@ -21,7 +21,7 @@ describe("tokenZielPfad — wohin ein eingeloester Code fuehrt", () => {
   });
 
   it("fuehrt einen Fahrzeug-Code in den Check, mit Vorauswahl", () => {
-    expect(tokenZielPfad("fahrzeug", "rtw-1")).toBe("/helfer/check?fz=rtw-1");
+    expect(tokenZielPfad("fahrzeug", "rtw-1")).toBe("/helfer/fahrzeug?fz=rtw-1");
   });
 
   it("faellt ohne Ziel auf die allgemeine Artikel-Liste", () => {
@@ -82,7 +82,7 @@ describe("tokenZielPfad — eine Id mit URL-Trennzeichen kommt VOLLSTAENDIG an (
   it("der Fahrzeug-Zweig traegt die ganze Id als GENAU EIN `fz`", () => {
     for (const id of TRENNZEICHEN_IDS) {
       const url = wieDerBrowser(tokenZielPfad("fahrzeug", id));
-      expect(url.pathname, id).toBe("/helfer/check");
+      expect(url.pathname, id).toBe("/helfer/fahrzeug");
       expect(url.searchParams.getAll("fz"), id).toEqual([id]);
       expect([...url.searchParams.keys()], id).toEqual(["fz"]);
       expect(url.hash, id).toBe("");
@@ -100,7 +100,7 @@ describe("tokenZielPfad — eine Id mit URL-Trennzeichen kommt VOLLSTAENDIG an (
     const ids = [urlAlphabet, "handlager", ...Array.from({ length: 50 }, () => nanoid())];
     for (const id of ids) {
       expect(tokenZielPfad("artikel", id)).toBe(`/a/${id}`);
-      expect(tokenZielPfad("fahrzeug", id)).toBe(`/helfer/check?fz=${id}`);
+      expect(tokenZielPfad("fahrzeug", id)).toBe(`/helfer/fahrzeug?fz=${id}`);
     }
     expect(ids).toHaveLength(52);
   });
@@ -147,8 +147,8 @@ describe("fahrzeugBindungAus — woran ein gescanntes Kaertchen haengt (DRK-302)
     for (const [typ, id] of faelle) {
       const bindung = fahrzeugBindungAus(typ, id);
       const pfad = tokenZielPfad(typ, id);
-      expect(pfad.startsWith("/helfer/check?fz="), `${typ}/${id}`).toBe(bindung !== null);
-      if (bindung !== null) expect(pfad).toBe(`/helfer/check?fz=${bindung}`);
+      expect(pfad.startsWith("/helfer/fahrzeug?fz="), `${typ}/${id}`).toBe(bindung !== null);
+      if (bindung !== null) expect(pfad).toBe(`/helfer/fahrzeug?fz=${bindung}`);
       geprueft += 1;
     }
     // Regel 2: eine Schleife ohne Durchlauf fuehrt null Zusicherungen aus.

@@ -143,7 +143,7 @@ export function speichereMeldungen(db: FahrzeugeSchreiber, s: MeldungSendung, je
     for (const m of [...s.meldungen].sort((a, b) => a.position - b.position)) {
       const vorhanden = da.get(m.position);
       if (vorhanden) { ids.push(vorhanden); continue; }
-      const id = nanoid();
+      const id = m.id ?? nanoid();
       const beschreibung = m.beschreibung.trim();
       tx.insert(fahrzeugmeldung).values({
         id, stammId: s.stammId, vorgangId: s.vorgangId, position: m.position, herkunft: s.herkunft,

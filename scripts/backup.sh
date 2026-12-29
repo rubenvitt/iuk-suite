@@ -183,6 +183,13 @@ if [ -d "$DATA_DIR/wartung/maengel" ]; then
   mkdir -p "$work/wartung"
   rsync -a --exclude='*.tmp' "$DATA_DIR/wartung/maengel/" "$work/wartung/maengel/"
 fi
+# Die Fotos der Fahrzeugmeldungen und ihrer Ergaenzungen (IDA-490, `fahrzeuge/_lib/technik/fotos.ts`): dasselbe Muster.
+for art in meldungen ergaenzungen; do
+  if [ -d "$DATA_DIR/fahrzeuge/$art" ]; then
+    mkdir -p "$work/fahrzeuge"
+    rsync -a --exclude='*.tmp' "$DATA_DIR/fahrzeuge/$art/" "$work/fahrzeuge/$art/"
+  fi
+done
 # Die Unterlagen am Geraet (IDA-300, `wartung/_lib/unterlagen.ts`): dasselbe Muster, Datei vor Zeile; halbe Uploads (`eingang/`, IDA-438) nicht.
 if [ -d "$DATA_DIR/wartung/unterlagen" ]; then
   mkdir -p "$work/wartung"

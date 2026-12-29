@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { devLogin, E2E_PORT, warteAufGestreamteInhalte } from "./fixtures";
 import { MODULES } from "../src/core/registry";
 import { E2E_CHECK_ID, E2E_MELDUNG_ID, E2E_TAFEL_FAHRZEUG_ID } from "./helpers/fahrzeuge";
+import { E2E_TECHNIK_EINHEIT_ID, E2E_TOKEN_TECHNIK } from "./helpers/lagerbuch";
 
 /*
  * KEINE SEITE DARF AUF DEM TELEFON SEITWÄRTS SCROLLEN (IDA-339).
@@ -141,6 +142,35 @@ for (const breite of BREITEN) {
         const mass = await ueberlauf(page);
         if (mass.dokument > mass.vw) fehler.push(`fahrzeuge${pfad}: ${mass.dokument}px — ${mass.schuldige.join(" | ")}`);
       }
+      expect(fehler, fehler.join("\n")).toEqual([]);
+    });
+
+    test("Technischer Check und „Fahrzeug prüfen“ (IDA-490)", async ({ page }) => {
+      // Ohne Anmeldung: die Karte an der verknüpften Einheit führt auf die Auswahl des Lagerbuchs.
+      await page.goto(`http://lagerbuch.localtest.me:${E2E_PORT}/t/${E2E_TOKEN_TECHNIK}`);
+      await page.waitForURL((u) => u.pathname === "/helfer/fahrzeug" && u.searchParams.get("fz") === E2E_TECHNIK_EINHEIT_ID);
+      await warteAufGestreamteInhalte(page);
+      await expect(page.locator("[data-rolle='wahl-technik']")).toBeVisible();
+      const fehler: string[] = [];
+      const miss = async (was: string) => {
+        const mass = await ueberlauf(page);
+        if (mass.dokument > mass.vw) fehler.push(`${was}: ${mass.dokument}px — ${mass.schuldige.join(" | ")}`);
+      };
+      await miss("lagerbuch/helfer/fahrzeug");
+      await page.locator("[data-rolle='wahl-mehr']").click();
+      await expect(page.locator("[data-rolle='wahl-voll']")).toBeVisible();
+      await miss("lagerbuch/helfer/fahrzeug mit „Mehr“");
+      // Angemeldet: der Check am Tafelfahrzeug — alle Prüfpunkte, eine bekannte Meldung mit langem Text.
+      await devLogin(page, { host: "portal.localtest.me", groups: VIELE_GRUPPEN });
+      const antwort = await page.goto(`http://fahrzeuge.localtest.me:${E2E_PORT}/technik?fahrzeug=${E2E_TAFEL_FAHRZEUG_ID}`);
+      expect(antwort?.status()).toBeLessThan(400);
+      await warteAufGestreamteInhalte(page);
+      await expect(page.locator("[data-rolle='technik-check']")).toBeVisible();
+      await miss("fahrzeuge/technik");
+      // Ein Mangel öffnet das Formular mit Fotowahl und Einschätzung.
+      await page.locator("[data-rolle='punkt']").first().getByRole("radio", { name: "Mangel", exact: true }).click();
+      await expect(page.locator("[data-rolle='mangel']").first()).toBeVisible();
+      await miss("fahrzeuge/technik mit Mangel");
       expect(fehler, fehler.join("\n")).toEqual([]);
     });
 

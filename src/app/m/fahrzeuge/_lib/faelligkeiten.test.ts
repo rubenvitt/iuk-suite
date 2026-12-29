@@ -50,7 +50,7 @@ describe("wer die Fahrzeugtermine sieht", () => {
   });
 
   it("die Arten für die Auswahl im Portal", () => {
-    expect(FAHRZEUGE_FAELLIGKEITS_ARTEN).toEqual(["HU", "UVV", "Service", "Reifen", "Prüfung"]);
+    expect(FAHRZEUGE_FAELLIGKEITS_ARTEN).toEqual(["HU", "UVV", "Service", "Reifen", "Prüfung", "Fahrzeugmeldung"]);
   });
 });
 

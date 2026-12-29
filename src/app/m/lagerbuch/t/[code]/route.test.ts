@@ -296,7 +296,7 @@ describe("/t/<code> — Schritt 5: Erfolg", () => {
     const r = await GET(anfrage("/t/482-137"), ctx("482-137"));
 
     expect(r.status).toBe(303);
-    expect(r.headers.get("Location")).toBe("/helfer/check?fz=fz-1");
+    expect(r.headers.get("Location")).toBe("/helfer/fahrzeug?fz=fz-1");
 
     // Zwei `Set-Cookie` auf DERSELBEN Antwort: die Sitzung und das Merkmal
     // „bekanntes Gerät" (DRK-291). Geprüft wird jedes für sich — auf dem

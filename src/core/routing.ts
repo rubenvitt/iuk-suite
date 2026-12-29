@@ -62,6 +62,13 @@ export const ABRUF_OHNE_LOGIN = [
   { modul: "veranstaltungen", pfad: "/api/abruf" },
   // Die Hallentafel auf einem Bildschirm ohne Anmeldung (IDA-409); die Seite prüft Host und Schlüssel (`?k=`).
   { modul: "fahrzeuge", pfad: "/hallentafel" },
+  // Der technische Check am Fahrzeug (IDA-490): Übergang aus dem Lagerbuch, Seite, Senden, Sperren und Fotos. Jeder
+  // Pfad prüft Host und Zugriff selbst (Konto mit Zugang oder die an ein Fahrzeug gebundene Sitzung).
+  { modul: "fahrzeuge", pfad: "/technik" },
+  { modul: "fahrzeuge", pfad: "/technik/uebergang" },
+  { modul: "fahrzeuge", pfad: "/technik/senden" },
+  { modul: "fahrzeuge", pfad: "/technik/sperren" },
+  { modul: "fahrzeuge", pfad: "/technik/foto" },
 ] as const;
 
 export function decideRoute(input: {
@@ -83,9 +90,12 @@ export function decideRoute(input: {
 
   if (pathname === "/api/audit/browser") return { action: "next" };
 
-  const abruf = ABRUF_OHNE_LOGIN.find((a) => a.modul === moduleForHost(host)?.key);
-  if (abruf && pathname === `/m/${abruf.modul}${abruf.pfad}`) return { action: "next" };
-  if (abruf && pathname === abruf.pfad) {
+  // Ein Modul kann mehrere Pfade haben; verglichen wird je Eintrag genau, nie per Präfix.
+  const hostModul = moduleForHost(host)?.key;
+  const abrufe = ABRUF_OHNE_LOGIN.filter((a) => a.modul === hostModul);
+  if (abrufe.some((a) => pathname === `/m/${a.modul}${a.pfad}`)) return { action: "next" };
+  const abruf = abrufe.find((a) => pathname === a.pfad);
+  if (abruf) {
     return { action: "rewrite", target: `/m/${abruf.modul}${abruf.pfad}`, moduleKey: abruf.modul };
   }
 

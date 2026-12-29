@@ -27,6 +27,12 @@ Der Host braucht wie jedes Modul einen DNS-Eintrag und eine Traefik-Regel auf de
 Die Datenbank `fahrzeuge.db` legt der Boot-Pfad an (`MODULE_MIGRATIONS`); sie gehört ins nächtliche
 Backup wie die anderen Moduldatenbanken (`backup-sidecar.md`).
 
+Der Technische Check (`/technik`, IDA-490) öffnet nach dem Fahrzeug-QR im Lagerbuch ohne Anmeldung, für
+genau ein Fahrzeug und zwei Stunden. Übergang und Sitzung signiert `FAHRZEUGE_TECHNIK_SITZUNG_SECRET`;
+ohne den Wert wird er aus `AUTH_SECRET` abgeleitet. Fotos der Meldungen liegen unter
+`DATA_DIR/fahrzeuge/meldungen` und `DATA_DIR/fahrzeuge/ergaenzungen` und gehören mit ins Backup. Den Weg
+aus dem Lagerbuch gibt es nur für Einheiten der Art „Fahrzeug“, die mit einem Fahrzeug verknüpft sind.
+
 ## 3. Erste Daten
 
 Bis zum Erstimport (IDA-256) werden Fahrzeuge von Hand unter **Fahrzeug anlegen** erfasst. Der

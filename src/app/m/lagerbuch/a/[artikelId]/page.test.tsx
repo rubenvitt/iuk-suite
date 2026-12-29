@@ -732,7 +732,7 @@ describe("a/[artikelId] — Ausgang 4: der Code darf nicht entnehmen", () => {
     vi.mocked(helferZugangOderNull).mockResolvedValue(KARTE_EINHEIT);
     await mount(await ArtikelDeepLink(params("art-9")));
     expect(query("[data-rolle='leer-weg']").getAttribute("href"))
-      .toBe("/helfer/check?fz=rtw-1");
+      .toBe("/helfer/fahrzeug?fz=rtw-1");
 
     await unmount();
     vi.mocked(helferZugangOderNull).mockResolvedValue(KARTE_BOX);

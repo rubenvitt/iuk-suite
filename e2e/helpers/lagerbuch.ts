@@ -75,6 +75,15 @@ export const E2E_FAHRZEUG_ANDERES_NAME = "E2E Geräte RTW";
 export const E2E_FAHRZEUG_ANDERES_ID = "e2e-geraete-fahrzeug";
 
 /**
+ * IDA-490 — eine Einheit, die mit einem Fahrzeug der Fahrzeugverwaltung verknüpft ist (`stammId` =
+ * `E2E_TECHNIK_FAHRZEUG_ID` aus `helpers/fahrzeuge.ts`), und eine Karte an genau dieser Einheit. Nur
+ * `e2e/fahrzeuge-technik.spec.ts` benutzt sie: der Technische Check sperrt das Fahrzeug.
+ */
+export const E2E_TOKEN_TECHNIK = "555-555";
+export const E2E_TECHNIK_EINHEIT_ID = "e2e-technik-einheit";
+export const E2E_TECHNIK_EINHEIT_NAME = "E2E Technik KTW";
+
+/**
  * Der Organisationsname im E2E-Server — die einzige Zeile der Wortmarke, die
  * ueber die Umgebung kommt (`_lib/marke.ts`; Marke und Unterzeile daneben sind
  * Konstanten).

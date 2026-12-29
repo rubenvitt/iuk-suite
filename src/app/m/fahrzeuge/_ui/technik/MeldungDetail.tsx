@@ -16,6 +16,19 @@ import { feldHilfe, useAktion } from "../akte/useAktion";
 import { MeldungStatusChip, zeitText } from "./teile";
 import s from "./technik.module.css";
 
+/** Die Fotos einer Meldung (`m`) oder Ergänzung (`e`) als Vorschau; ein Tipp öffnet das Bild (`technik/foto/route.ts`). */
+function FotoReihe({ art, id, anzahl }: { art: "m" | "e"; id: string; anzahl: number }) {
+  return (
+    <span className={s.fotoreihe} data-rolle="fotos">
+      {Array.from({ length: anzahl }, (_, n) => {
+        const src = `/technik/foto?${art}=${encodeURIComponent(id)}&n=${n}`;
+        // eslint-disable-next-line @next/next/no-img-element -- Foto aus der eigenen Route, ohne Bildoptimierung
+        return <a key={n} href={src} target="_blank" rel="noreferrer"><img src={src} alt={`Foto ${n + 1}`} className={s.fotoklein} /></a>;
+      })}
+    </span>
+  );
+}
+
 const STATUS_GROSS = { offen: "Offen", in_bearbeitung: "In Bearbeitung", erledigt: "Erledigt" } as const;
 
 const eingabeAus = (m: Detail, heute: string): MeldungEingabe => ({
@@ -52,7 +65,7 @@ export function MeldungDetail({ meldung: m, heute }: { meldung: Detail; heute: s
               {m.schadensstelle ? <><dt>Schadensstelle</dt><dd>{m.schadensstelle}</dd></> : null}
               <dt>Einschätzung</dt><dd>{EINSCHAETZUNG_WORT[m.einschaetzung]}</dd>
               <dt>Beschreibung</dt><dd>{m.beschreibung}</dd>
-              {m.fotos > 0 ? <><dt>Fotos</dt><dd>{m.fotos === 1 ? "1 Foto" : `${m.fotos} Fotos`}</dd></> : null}
+              {m.fotos > 0 ? <><dt>Fotos</dt><dd><FotoReihe art="m" id={m.id} anzahl={m.fotos} /></dd></> : null}
             </dl>
           </Card>
 
@@ -61,8 +74,9 @@ export function MeldungDetail({ meldung: m, heute }: { meldung: Detail; heute: s
               <ul className={s.liste}>
                 {m.ergaenzungen.map((e) => (
                   <li key={e.id}>
-                    <span className={s.unter}>{zeitText(e.am)} · {e.name}{e.fotos > 0 ? ` · ${e.fotos === 1 ? "1 Foto" : `${e.fotos} Fotos`}` : ""}</span>
+                    <span className={s.unter}>{zeitText(e.am)} · {e.name}</span>
                     <span style={{ whiteSpace: "pre-line" }}>{e.beobachtung}</span>
+                    {e.fotos > 0 ? <FotoReihe art="e" id={e.id} anzahl={e.fotos} /> : null}
                     {e.checkId ? <Link href={`/checks/${e.checkId}`} className={s.klein}>Zum Check</Link> : null}
                   </li>
                 ))}

@@ -341,7 +341,7 @@ Im Tarball müssen stehen: **jede** `*.db` aus `MODULE_MIGRATIONS` und `CORE_MIG
 `radio.db`, `uav.db`, `kommplan.db`, `zeichen.db`, `konto.db`, `audit.db`) — **und** ein
 Verzeichnis `files/` mit Blobs, sofern im Modul `files` überhaupt welche liegen, und ein
 Verzeichnis `aufgaben/` mit den Bildnachweisen, sofern es welche gibt, sowie
-`lagerbuch/maengel/` und `wartung/maengel/` mit den Mängelfotos, sofern es welche gibt.
+`lagerbuch/maengel/`, `wartung/maengel/`, `fahrzeuge/meldungen/` und `fahrzeuge/ergaenzungen/` mit den Fotos, sofern es welche gibt.
 
 > ⚠️ **Fehlt eine `*.db`, ist das KEIN Backup-Fehler, sondern ein Hinweis auf ein Modul,
 > das nie gebootet hat.** `scripts/backup.sh` sammelt ein, was in `$DATA_DIR` liegt; eine
