@@ -62,7 +62,7 @@ const alsDTO = (z: Zeile): FahrzeugDTO => ({
   standort: z.standort, bemerkung: z.bemerkung, aktiv: z.aktiv, aktualisiertAm: z.aktualisiertAm.toISOString(),
   // Ein Wert, den die Datenbank nicht kennen sollte (von Hand geändert), zählt als einsatzbereit.
   einsatz: istEinsatzStatus(z.einsatzStatus)
-    ? { status: z.einsatzStatus, text: z.einsatzText, seit: z.einsatzSeit?.toISOString() ?? null }
+    ? { status: z.einsatzStatus, text: z.einsatzText, seit: z.einsatzSeit?.toISOString() ?? null, ...(z.werkstattSeit ? { werkstattSeit: z.werkstattSeit.toISOString() } : {}) }
     : EINSATZBEREIT,
 });
 

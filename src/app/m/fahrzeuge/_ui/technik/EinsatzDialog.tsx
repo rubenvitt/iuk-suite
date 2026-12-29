@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Checkbox, Form, Input, Modal, Radio } from "antd";
 import { einsatzSetzenAction } from "../../_actions/technik";
-import { EINSATZ_STATUS, EINSATZ_TEXT_FELD, EINSATZ_WORT, type EinsatzEingabe, type EinsatzStand } from "../../_lib/technik/typen";
+import { EINSATZ_STATUS, EINSATZ_TEXT_FELD, EINSATZ_WORT, type EinsatzEingabe, type EinsatzStand, type EinsatzStatus } from "../../_lib/technik/typen";
 import { feldHilfe, useAktion } from "../akte/useAktion";
 
 const GROSS: Record<(typeof EINSATZ_STATUS)[number], string> = {
@@ -17,13 +17,13 @@ const GROSS: Record<(typeof EINSATZ_STATUS)[number], string> = {
  * „Einsatzbereitschaft ändern“ (IDA-490), aus Akte und Fahrzeugliste. Jede Person mit Zugang darf jeden
  * Status setzen; geprüft wird auf dem Server (`setzeEinsatz`), dessen Feldfehler stehen am Feld. Das Textfeld
  * erscheint nur, wo der Status einen Text trägt; die Bestätigung nur bei einer Freigabe aus „nicht
- * einsatzbereit“. Der Name ist mit dem aus der Anmeldung vorbelegt.
+ * einsatzbereit“. `vorschlag` wählt den Status vor (Freigabe nach dem letzten Mangel). Der Name ist mit dem aus der Anmeldung vorbelegt.
  */
-export function EinsatzDialog({ fahrzeugId, fahrzeugName, einsatz, name, schliessen }: {
-  fahrzeugId: string; fahrzeugName: string; einsatz: EinsatzStand; name: string; schliessen: () => void;
+export function EinsatzDialog({ fahrzeugId, fahrzeugName, einsatz, name, vorschlag, schliessen }: {
+  fahrzeugId: string; fahrzeugName: string; einsatz: EinsatzStand; name: string; vorschlag?: { status: EinsatzStatus; text: string | null }; schliessen: () => void;
 }) {
   const { laeuft, feldFehler, fuehreAus } = useAktion();
-  const [w, setW] = useState<EinsatzEingabe>({ status: einsatz.status, text: einsatz.text ?? "", name, bestaetigt: false });
+  const [w, setW] = useState<EinsatzEingabe>({ status: (vorschlag ?? einsatz).status, text: (vorschlag ?? einsatz).text ?? "", name, bestaetigt: false });
   const feld = EINSATZ_TEXT_FELD[w.status];
   const freigabe = einsatz.status === "nicht_einsatzbereit" && w.status !== "nicht_einsatzbereit";
 

@@ -22,7 +22,7 @@ import { quellzuordnung, stammfahrzeug } from "../_db/schema";
 import type { Art } from "./eingabe";
 import { bekannteMeldungen, fahrzeugDa } from "./technik/check";
 import { stelleUebergangAus } from "./technik/sitzung";
-import { EINSATZ_WORT, istEinsatzStatus, type EinsatzStatus } from "./technik/typen";
+import { ANZEIGE_WORT, istEinsatzStatus, type EinsatzAnzeige } from "./technik/typen";
 
 export interface BereitgestelltesFahrzeug {
   id: string;
@@ -92,12 +92,13 @@ export const technikUebergangPfad = (token: string, ziel: "check" | "melden" = "
 
 /**
  * IDA-490 — die Einsatzbereitschaft eines Fahrzeugs für den Kopf der Auswahl nach dem Fahrzeug-QR im Lagerbuch:
- * Status, sein Wort („nicht einsatzbereit“) und wie viele Meldungen nicht erledigt sind. `null`, wenn es das
+ * Status (die Werkstatt geht vor), sein Wort („nicht einsatzbereit“) und wie viele Meldungen nicht erledigt sind. `null`, wenn es das
  * Fahrzeug nicht (mehr) gibt.
  */
-export function einsatzbereitschaft(stammId: string, db: FahrzeugeDb = getDb()): { status: EinsatzStatus; wort: string; offen: number } | null {
-  const f = db.select({ status: stammfahrzeug.einsatzStatus }).from(stammfahrzeug)
+export function einsatzbereitschaft(stammId: string, db: FahrzeugeDb = getDb()): { status: EinsatzAnzeige; wort: string; offen: number } | null {
+  const f = db.select({ status: stammfahrzeug.einsatzStatus, werkstatt: stammfahrzeug.werkstattSeit }).from(stammfahrzeug)
     .where(and(eq(stammfahrzeug.id, stammId), isNull(stammfahrzeug.geloeschtAm))).get();
   if (!f || !istEinsatzStatus(f.status)) return null;
-  return { status: f.status, wort: EINSATZ_WORT[f.status], offen: bekannteMeldungen(db, stammId).length };
+  const status = f.werkstatt ? "werkstatt" : f.status;
+  return { status, wort: ANZEIGE_WORT[status], offen: bekannteMeldungen(db, stammId).length };
 }
