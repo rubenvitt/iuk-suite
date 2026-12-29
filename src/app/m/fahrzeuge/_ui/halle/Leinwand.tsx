@@ -11,10 +11,13 @@ import s from "./halle.module.css";
 interface Sicht { k: number; x: number; y: number }
 interface Fenster { b: number; h: number }
 
+/** So weit hinaus geht es beim Zeichnen: ein Schirm zeigt dann über 200 m. */
 const K_MIN = 0.04;
 const K_MAX = 4;
 /** Darunter ist die Schrift auf einem Stellplatz nicht mehr zu lesen (Pixel je Zentimeter). */
 const K_LESBAR = 0.34;
+/** So nah am Rand (Pixel) wandert der Ausschnitt beim Ziehen mit. */
+const RAND = 36;
 /** Ab so vielen Pixeln ist es ein Ziehen, darunter ein Tippen. */
 export const SCHWELLE = 5;
 
@@ -43,11 +46,13 @@ function begrenzt(v: Sicht, r: Rechteck, f: Fenster, frei: boolean): Sicht {
  *
  * `flaeche` ist das Maß der Ebene, auf das sich die Prozente der Teile beziehen, `rahmen` das, was „Alles zeigen“
  * einpasst. Beim Zeichnen (`zeichnen`) nimmt `beginne` eine Geste an sich; ein zweiter Finger bricht sie ab.
+ * Kommt sie an den Rand, wandert der Ausschnitt mit (`amRand`): beim Vergrößern zoomt er hinaus, beim Schieben schwenkt er.
  */
-export function Leinwand({ flaeche, rahmen, ebene, zeichnen = false, gesperrt = false, klasse = "", ebenenKlasse = "", stil, ebenenStil, beginne, bewege, beende, brichAb, tippe, beiSchwenk, children }: {
+export function Leinwand({ flaeche, rahmen, ebene, zeichnen = false, gesperrt = false, klasse = "", ebenenKlasse = "", stil, ebenenStil, beginne, bewege, beende, brichAb, amRand, tippe, beiSchwenk, children }: {
   flaeche: Flaeche; rahmen: Rechteck; ebene?: RefObject<HTMLDivElement | null>; zeichnen?: boolean; gesperrt?: boolean;
   klasse?: string; ebenenKlasse?: string; stil?: CSSProperties; ebenenStil?: (k: number) => CSSProperties;
   beginne?: (e: PointerEvent) => boolean; bewege?: (e: PointerEvent) => void; beende?: (e: PointerEvent) => void; brichAb?: () => void;
+  amRand?: () => { zoom: boolean; quer: boolean; laengs: boolean };
   tippe?: (e: PointerEvent) => void; beiSchwenk?: () => void; children: ReactNode;
 }) {
   const fenster = useRef<HTMLDivElement>(null);
@@ -67,7 +72,7 @@ export function Leinwand({ flaeche, rahmen, ebene, zeichnen = false, gesperrt = 
   const setze = (v: Sicht) => { if (mass) setSicht(begrenzt(v, rahmen, mass, zeichnen)); };
   const zoome = (faktor: number, um?: { x: number; y: number }, von = jetzt): boolean => {
     if (!mass || !von) return false;
-    const klein = Math.min(eingepasst(rahmen, mass, 0).k, K_LESBAR) * (zeichnen ? 0.4 : 1);
+    const klein = zeichnen ? K_MIN : Math.min(eingepasst(rahmen, mass, 0).k, K_LESBAR);
     const k = zwischen(von.k * faktor, Math.max(K_MIN, klein), K_MAX);
     const p = um ?? { x: mass.b / 2, y: mass.h / 2 };
     setze({ k, x: p.x - ((p.x - von.x) / von.k) * k, y: p.y - ((p.y - von.y) / von.k) * k });
@@ -117,6 +122,31 @@ export function Leinwand({ flaeche, rahmen, ebene, zeichnen = false, gesperrt = 
     return () => beobachter.disconnect();
   }, [zeichnen]);
 
+  // Der Zeiger steht am Rand still und meldet sich nicht mehr: ein Takt schiebt den Ausschnitt und zieht das Teil nach.
+  const letzter = useRef<PointerEvent | null>(null);
+  const takt = useRef<() => void>(() => {});
+  useEffect(() => {
+    takt.current = () => {
+      const [g, e] = [geste.current, letzter.current];
+      if (g?.art !== "fremd" || !e || !mass || !jetzt) return;
+      const p = ort(e);
+      // Nur wer zum Rand hin zieht, bewegt ihn: ein Griff, der schon dort sitzt, soll beim Antippen ruhig bleiben.
+      const zug = (wert: number, start: number, platz: number) =>
+        wert < start - 4 ? zwischen(RAND - wert, 0, RAND) : wert > start + 4 ? -zwischen(wert - platz + RAND, 0, RAND) : 0;
+      const { zoom, quer, laengs } = amRand?.() ?? { zoom: false, quer: true, laengs: true };
+      const [dx, dy] = [quer ? zug(p.x, g.x, mass.b) : 0, laengs ? zug(p.y, g.y, mass.h) : 0];
+      if (dx === 0 && dy === 0) return;
+      bewege?.(e);
+      if (zoom && jetzt.k > K_MIN) zoome(1 - 0.02 * (Math.max(Math.abs(dx), Math.abs(dy)) / RAND));
+      else setze({ ...jetzt, x: jetzt.x + dx / 6, y: jetzt.y + dy / 6 });
+    };
+  });
+  useEffect(() => {
+    if (!zeichnen) return;
+    const uhr = window.setInterval(() => takt.current(), 16);
+    return () => window.clearInterval(uhr);
+  }, [zeichnen]);
+
   const zweiFinger = () => {
     const [a, b] = [...zeiger.current.values()];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, abstand: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
@@ -136,11 +166,12 @@ export function Leinwand({ flaeche, rahmen, ebene, zeichnen = false, gesperrt = 
     if (zeiger.current.size > 1) return;
     const fremd = e.button !== 1 && beginne?.(e) === true;
     if (fremd) fenster.current?.setPointerCapture?.(e.pointerId);
+    letzter.current = null;
     geste.current = { art: fremd ? "fremd" : "warten", ...ort(e), von: jetzt ?? { k: 1, x: 0, y: 0 }, abstand: 1 };
   };
   const weiter = (e: PointerEvent<HTMLDivElement>) => {
     const g = geste.current;
-    if (!g || g.art === "fremd") { bewege?.(e); return; }
+    if (!g || g.art === "fremd") { letzter.current = e; bewege?.(e); return; }
     if (gesperrt) { geste.current = null; return; }
     if (!zeiger.current.has(e.pointerId)) return;
     const p = ort(e);

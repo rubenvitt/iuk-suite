@@ -200,6 +200,12 @@ export function PlanEditor({ plan, fahrzeuge, schliessen }: { plan: Hallenplan; 
     setWerkzeug(null);
   };
   const brichAb = () => { zug.current = null; setEntwurf(null); setVorschau(null); };
+  /** Wer etwas groß zieht, will es ganz sehen; wer etwas verschiebt, dorthin, wo er hinzieht. */
+  const amRand = () => {
+    const z = zug.current;
+    const seiten = z?.art === "groesse" ? z.griff : "no";
+    return { zoom: z?.art === "zeichnen" || z?.art === "groesse", quer: /[ow]/.test(seiten), laengs: /[ns]/.test(seiten) };
+  };
   const tippe = (e: PointerEvent) => setWahl((e.target as Element).closest("[data-id]")?.getAttribute("data-id") ?? null);
 
   const taste = (e: KeyboardEvent) => {
@@ -273,8 +279,8 @@ export function PlanEditor({ plan, fahrzeuge, schliessen }: { plan: Hallenplan; 
           </div>
 
           <Leinwand
-            key={ausschnitt} zeichnen flaeche={EBENE} rahmen={huelle(teile)} ebene={ebene} klasse={s.brett} ebenenKlasse={werkzeug ? s.zeichnend : ""}
-            stil={{ cursor: werkzeug ? "crosshair" : undefined }} beginne={beginne} bewege={bewege} beende={beende} brichAb={brichAb} tippe={tippe}
+            key={ausschnitt} zeichnen flaeche={EBENE} rahmen={huelle(gezeigt)} ebene={ebene} klasse={s.brett} ebenenKlasse={werkzeug ? s.zeichnend : ""}
+            stil={{ cursor: werkzeug ? "crosshair" : undefined }} beginne={beginne} bewege={bewege} beende={beende} brichAb={brichAb} amRand={amRand} tippe={tippe}
           >
             <Waende plan={{ ...EBENE, teile: gezeigt }} />
             {inZeichenfolge(gezeigt).map((t) => {
