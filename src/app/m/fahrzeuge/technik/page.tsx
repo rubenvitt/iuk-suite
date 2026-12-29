@@ -8,7 +8,8 @@ import { listeFahrzeuge } from "../_lib/daten";
 import { requireFahrzeugeHost } from "../_lib/host";
 import { ladeCheckKontext } from "../_lib/technik/check";
 import { leseSitzung, TECHNIK_COOKIE } from "../_lib/technik/sitzung";
-import { darfPruefen, namensVorschlag, technikZugriff } from "../_lib/technik/zugriff";
+import { CHECK_ART_WORT, type CheckArt } from "../_lib/technik/typen";
+import { darfArt, darfPruefen, namensVorschlag, technikZugriff } from "../_lib/technik/zugriff";
 import { TechnikCheck } from "../_ui/check/TechnikCheck";
 import s from "../_ui/check/check.module.css";
 
@@ -27,7 +28,7 @@ const einWert = (v: string | string[] | undefined): string | null => (Array.isAr
  * mit Zugang zum Modul (jedes Fahrzeug, `?fahrzeug=<id>`), oder die Sitzung aus dem Übergang des Lagerbuchs (genau
  * ihr Fahrzeug; ein `?fahrzeug=` ändert daran nichts). Zugehörigkeit aus der Datenbank, nie aus der Adresse.
  */
-export default async function TechnikSeite({ searchParams }: { searchParams: Promise<{ fahrzeug?: string | string[] }> }) {
+export default async function TechnikSeite({ searchParams }: { searchParams: Promise<{ fahrzeug?: string | string[]; art?: string | string[] }> }) {
   requireFahrzeugeHost(await headers());
   const cookie = (await cookies()).get(TECHNIK_COOKIE)?.value;
   const zugriff = await technikZugriff(cookie);
@@ -41,7 +42,10 @@ export default async function TechnikSeite({ searchParams }: { searchParams: Pro
     );
   }
   const db = getDb();
-  const gewuenscht = einWert((await searchParams).fahrzeug);
+  const q = await searchParams;
+  const gewuenscht = einWert(q.fahrzeug);
+  // Der Fuhrparkcheck nur mit Verwaltungsrecht; sonst ist es der technische Check, wie ohne `art`.
+  const art: CheckArt = einWert(q.art) === "fuhrpark" && darfArt(zugriff, "fuhrpark") ? "fuhrpark" : "technisch";
   let stammId: string | null;
   let fahrzeuge: { id: string; titel: string }[] | null = null;
   if (zugriff.art === "konto") {
@@ -53,9 +57,9 @@ export default async function TechnikSeite({ searchParams }: { searchParams: Pro
       return (
         <div className={s.telefon}>
           <section className={s.karte}>
-            <h1 className={s.titel}>Technischer Check</h1>
+            <h1 className={s.titel}>{CHECK_ART_WORT[art]}</h1>
             <ul className={s.wahlListe} data-rolle="fahrzeugwahl">
-              {fahrzeuge.map((f) => <li key={f.id}><Link href={`/technik?${new URLSearchParams({ fahrzeug: f.id })}`}>{f.titel}</Link></li>)}
+              {fahrzeuge.map((f) => <li key={f.id}><Link href={`/technik?${new URLSearchParams({ fahrzeug: f.id, ...(art === "fuhrpark" ? { art } : {}) })}`}>{f.titel}</Link></li>)}
             </ul>
           </section>
         </div>
@@ -64,7 +68,7 @@ export default async function TechnikSeite({ searchParams }: { searchParams: Pro
   } else {
     stammId = zugriff.sitzung.stammId;
   }
-  const kontext = ladeCheckKontext(db, stammId);
+  const kontext = ladeCheckKontext(db, stammId, art);
   if (!kontext) {
     return (
       <div className={s.telefon}>
@@ -72,5 +76,5 @@ export default async function TechnikSeite({ searchParams }: { searchParams: Pro
       </div>
     );
   }
-  return <TechnikCheck key={kontext.stammId} kontext={kontext} name={namensVorschlag(zugriff)} fahrzeuge={fahrzeuge} angemeldet={zugriff.art === "konto"} />;
+  return <TechnikCheck key={`${art}:${kontext.stammId}`} kontext={kontext} name={namensVorschlag(zugriff)} fahrzeuge={fahrzeuge} angemeldet={zugriff.art === "konto"} />;
 }

@@ -255,6 +255,7 @@ export interface PunktEingabe {
 }
 
 export interface CheckEingabe {
+  art: CheckArt;
   stammId: string;
   /** Die Sendungs-ID vom Telefon: dieselbe Sendung zweimal legt nichts Neues an. */
   vorgangId: string;
@@ -271,6 +272,8 @@ export interface CheckEingabe {
 
 /** Sofort melden und sperren, während der Check noch offen ist. Einschätzung immer `nicht_einsatzbereit`. */
 export interface SperrEingabe {
+  /** Der Check, in dem gesperrt wird. */
+  art: CheckArt;
   stammId: string;
   vorgangId: string;
   name: string;
@@ -295,6 +298,7 @@ export interface BekannteMeldung extends OffeneMeldung {
 
 /** Was die Check-Seite an das Formular reicht (serialisierbar, Falle 9). */
 export interface CheckKontext {
+  art: CheckArt;
   stammId: string;
   /** „RTW 11-83-1“. */
   titel: string;

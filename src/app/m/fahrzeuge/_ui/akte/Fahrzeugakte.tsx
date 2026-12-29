@@ -13,6 +13,8 @@ import { datum, kmText, REIFEN_GELB_JAHRE, REIFEN_ROT_JAHRE, REIFEN_ROT_JAHRE_TE
 import { TEMPO_100, type AkteMitStand, type PruefStand, type PruefungDTO, type ReifensatzDTO, MOTORARTEN, type TechnikDTO } from "../../_lib/akte/typen";
 import type { AkteVerweis, AkteVerweise } from "../../_lib/akte/verweise";
 import { CHECK_ART_WORT, type CheckZeile } from "../../_lib/technik/typen";
+import type { FuhrparkStand, ZusatzKategorie } from "../../_lib/technik/fuhrparkRegeln";
+import { FuhrparkKarte } from "../technik/FuhrparkKarte";
 import { maengelText } from "../technik/ChecksListe";
 import { EinsatzDialog } from "../technik/EinsatzDialog";
 import { EinsatzChip, MeldungsPunkte, zeitText } from "../technik/teile";
@@ -110,8 +112,9 @@ const NAECHSTE: Spalte = {
  * dasselbe Prädikat (`darfFahrzeugeVerwalten`) riegelt auf dem Server jede Action. Ausnahme ist
  * „Einsatzbereitschaft ändern“ (IDA-490): das darf jede Person mit Zugang; `name` belegt den Dialog vor.
  */
-export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks = [], name = "" }: {
+export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks = [], name = "", fuhrpark }: {
   eintrag: AkteMitStand; darfVerwalten: boolean; heute: string; verweise: AkteVerweise; checks?: CheckZeile[]; name?: string;
+  fuhrpark?: { stand: FuhrparkStand; zusatz: ZusatzKategorie[] };
 }) {
   const { akte, stand } = eintrag;
   const f = akte.fahrzeug;
@@ -292,6 +295,8 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks =
               <Link href={`/meldungen?fahrzeug=${encodeURIComponent(f.id)}`} className={s.verweisLink}>Alle Meldungen<Icons8Ikone name="chevron-right" groesse={16} /></Link>
             </div>
           </Card>
+
+          {fuhrpark ? <FuhrparkKarte stammId={f.id} stand={fuhrpark.stand} zusatz={fuhrpark.zusatz} darfVerwalten={darfVerwalten} /> : null}
 
           <Card title="Technische Daten" data-karte="technik">
             {technikLeer(t) ? (

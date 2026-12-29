@@ -10,7 +10,7 @@ import { E2E_TECHNIK_EINHEIT_ID, E2E_TOKEN_TECHNIK, lagerbuchUrl } from "./helpe
  * „nicht einsatzbereit“ → abschließen. Danach steht in der Verwaltung die Meldung, und das Fahrzeug ist rot.
  * Dieselbe Sendung ein zweites Mal legt nichts doppelt an.
  *
- * Nur diese Spec liest das Fahrzeug: es ist danach gesperrt. Die beiden Tests laufen nacheinander.
+ * Nur diese Spec liest das Fahrzeug: es ist danach gesperrt. Die Tests laufen nacheinander.
  */
 const FAHRZEUGE = `http://fahrzeuge.localtest.me:${E2E_PORT}`;
 const BESCHREIBUNG = `E2E Bremslicht hinten links ohne Funktion ${Date.now() % 100_000}`;
@@ -154,4 +154,57 @@ test("Mangel am Fahrzeug melden: vom Fahrzeug-QR zur Ausrüstung und zurück, un
   await expect(telefon.locator("[data-rolle='ohne-zugang']")).toBeVisible();
   await halle.close();
   await verwaltung.close();
+});
+
+test("Fuhrparkcheck: überfällig in Tafel und Akte, neuer eigener Punkt im Check, der Abschluss setzt die Frist neu", async ({ page, request }) => {
+  await request.get(`${FAHRZEUGE}/technik/senden`, { maxRedirects: 0 }).catch(() => undefined);
+  await devLogin(page, { host: "fahrzeuge.localtest.me", groups: "fahrzeuge-admin" });
+
+  await page.goto(`${FAHRZEUGE}/`);
+  await warteAufGestreamteInhalte(page);
+  await expect(page.locator("[data-aufgaben='fuhrparkcheck']").getByRole("link", { name: /99-65-1/ })).toBeVisible();
+  await page.goto(`${FAHRZEUGE}/tafel`);
+  await warteAufGestreamteInhalte(page);
+  await expect(page.locator("[data-rolle='fuhrpark-ueberfaellig']:visible").first()).toBeVisible();
+
+  await page.goto(`${FAHRZEUGE}/fahrzeug/${E2E_TECHNIK_FAHRZEUG_ID}`);
+  await warteAufGestreamteInhalte(page);
+  const karte = page.locator("[data-karte='fuhrpark']");
+  await expect(karte).toContainText("überfällig");
+  const termin = await karte.locator("[data-rolle='fuhrpark-termin']").textContent();
+
+  // Ein weiterer Punkt in der eigenen Kategorie.
+  await karte.getByRole("button", { name: "Eigene Prüfpunkte" }).click();
+  await page.getByRole("button", { name: "Prüfpunkt hinzufügen" }).click();
+  await page.getByLabel("Prüfpunkt 2", { exact: true }).fill("Stützen");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Prüfpunkte gespeichert.")).toBeVisible();
+
+  // Der technische Check kennt die eigenen Punkte nicht, der Fuhrparkcheck schon.
+  await page.goto(`${FAHRZEUGE}/technik?fahrzeug=${E2E_TECHNIK_FAHRZEUG_ID}`);
+  await warteAufGestreamteInhalte(page);
+  await expect(page.locator("[data-rolle='technik-check']")).toBeVisible();
+  await expect(page.getByText("Kranhaken")).toHaveCount(0);
+  await page.goto(`${FAHRZEUGE}/fahrzeug/${E2E_TECHNIK_FAHRZEUG_ID}`);
+  await warteAufGestreamteInhalte(page);
+  await karte.locator("[data-rolle='fuhrpark-starten']").click();
+  await page.waitForURL((u) => u.pathname === "/technik" && u.searchParams.get("art") === "fuhrpark");
+  await warteAufGestreamteInhalte(page);
+  await expect(page.locator("[data-punkt^='x_']")).toHaveCount(2);
+  await page.getByLabel("Vor- und Nachname").fill("Erika Beispiel");
+  await page.locator("[data-rolle='km']").fill("50200");
+  for (const punkt of await page.locator("[data-rolle='punkt']").all()) {
+    const voll = punkt.getByRole("radio", { name: "voll", exact: true });
+    if (await voll.count() > 0) await voll.click();
+    await punkt.getByRole("radio", { name: "In Ordnung", exact: true }).click();
+  }
+  const antwort = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/technik/senden");
+  await page.locator("[data-rolle='abschliessen']").click();
+  expect((await antwort).status()).toBe(200);
+  await expect(page.locator("[data-rolle='check-fertig']")).toContainText("Fuhrparkcheck gespeichert");
+
+  await page.goto(`${FAHRZEUGE}/fahrzeug/${E2E_TECHNIK_FAHRZEUG_ID}`);
+  await warteAufGestreamteInhalte(page);
+  await expect(karte).not.toContainText("überfällig");
+  await expect(karte.locator("[data-rolle='fuhrpark-termin']")).not.toHaveText(termin!);
 });

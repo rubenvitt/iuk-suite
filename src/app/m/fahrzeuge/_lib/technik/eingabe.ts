@@ -103,7 +103,11 @@ export const mangelEintrag = z.discriminatedUnion("art", [
   z.object({ art: z.literal("gesperrt"), schluessel: kennung, meldungId: kennung }),
 ]);
 
+/** Ohne Angabe technisch: ein Telefon, das noch die Fassung vor dem Fuhrparkcheck offen hat, schickt keine Art. */
+const checkArt = z.enum(CHECK_ARTEN).default("technisch");
+
 export const checkEingabe = z.object({
+  art: checkArt,
   stammId: kennung,
   vorgangId: kennung,
   name: text(NAME_MAX),
@@ -116,11 +120,12 @@ export const checkEingabe = z.object({
     begruendung: text(BEGRUENDUNG_MAX).optional(),
     stufe: z.enum(FUELLSTUFEN).optional(),
     maengel: z.array(mangelEintrag).max(MAX_MAENGEL).default([]),
-  })).max(100),
+  })).max(300),
   frei: z.array(mangelEintrag).max(MAX_MAENGEL).default([]),
 });
 
 export const sperrEingabe = z.object({
+  art: checkArt,
   stammId: kennung,
   vorgangId: kennung,
   name: text(NAME_MAX),

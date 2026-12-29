@@ -57,6 +57,13 @@
       "when": 1798533873326,
       "tag": "0007_meldelink",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798535579522,
+      "tag": "0008_fuhrparkplan",
+      "breakpoints": true
     }
   ]
 }

@@ -51,3 +51,18 @@
 /* Fotos einer Meldung oder Ergänzung (IDA-490, Etappe 2). */
 .fotoreihe { display: flex; flex-wrap: wrap; gap: 8px; }
 .fotoklein { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--iuk-linie); display: block; }
+
+/* Fuhrparkcheck in der Akte und seine eigenen Prüfpunkte (IDA-490, Etappe 4). */
+.knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--iuk-linie); }
+.schubladenfuss { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.zusatz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.zusatzKategorie { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid var(--iuk-linie); border-radius: 8px; }
+.zusatzPunkte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-inline-start: 12px; border-inline-start: 2px solid var(--iuk-linie); }
+.zusatzZeile { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; }
+.zusatzFeld { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; }
+.zusatzKnoepfe { display: flex; align-items: center; gap: 2px; min-height: 44px; }
+.fehlertext { font-size: 13px; color: var(--iuk-fehler-text, #a3111d); }
+:global(:root[data-theme="dark"]) .fehlertext { color: var(--iuk-fehler-text, #f08a8f); }
+
+/* Aufgaben über der Fahrzeugliste: so viele Karten nebeneinander, wie passen. */
+.aufgaben { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; align-items: start; }

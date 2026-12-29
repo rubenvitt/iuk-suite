@@ -8,6 +8,7 @@
  *   * jede Prüfung, die überfällig ist oder bald ansteht (30 Tage bzw. 1.000 km); endet der Termin heute,
  *     ist sie „fällig“ (IDA-402). „Nicht erfasst“ steht nicht hier — das zeigt die Tafel des Moduls;
  *   * die Reifen, bis zu zwei Einträge: der Wechsel zur Saison und das Alter des aufgezogenen Satzes.
+ *   * der Fuhrparkcheck (IDA-490), überfällig oder in den nächsten 30 Tagen.
  * Kein `sichtbarFuer`: die Quelle geht ohnehin nur an die Admin-Gruppen des Moduls.
  */
 import { adminGroupsFor } from "@/core/groups";
@@ -17,6 +18,8 @@ import type { Faelligkeit, Sofortmeldung } from "@/core/faelligkeiten";
 import { getDb, type FahrzeugeDb } from "../_db/client";
 import { fahrzeugmeldung, stammfahrzeug } from "../_db/schema";
 import { fahrzeugTitel } from "./akte/anzeige";
+import { fuhrparkStaende } from "./technik/fuhrpark";
+import type { FuhrparkStand } from "./technik/fuhrparkRegeln";
 import { EINSCHAETZUNG_WORT } from "./technik/typen";
 import { ladeAkten } from "./akte/daten";
 import { tagInZone } from "./akte/heute";
@@ -24,7 +27,7 @@ import { auswerten, datum, dotDatum, plusMonate, reifenGrenzen, saisonWechsel, t
 import type { AkteDTO, PruefStand, Stufe } from "./akte/typen";
 
 /** Die Arten, die diese Datei herausgibt — Grundlage der Auswahl im Portal. */
-export const FAHRZEUGE_FAELLIGKEITS_ARTEN = ["HU", "UVV", "Service", "Reifen", "Prüfung", "Fahrzeugmeldung"] as const;
+export const FAHRZEUGE_FAELLIGKEITS_ARTEN = ["HU", "UVV", "Service", "Reifen", "Prüfung", "Fuhrparkcheck", "Fahrzeugmeldung"] as const;
 type FahrzeugeFaelligkeit = Faelligkeit & { art: Exclude<(typeof FAHRZEUGE_FAELLIGKEITS_ARTEN)[number], "Fahrzeugmeldung"> };
 
 /**
@@ -99,7 +102,23 @@ export function ausAkten(akten: readonly AkteDTO[], heute: string): Faelligkeit[
  * Startseite mitzureißen. Ein leeres Ergebnis hier hieße fälschlich „nichts fällig“.
  */
 export function fahrzeugeFaelligkeiten(jetzt: Date, db: FahrzeugeDb = getDb()): Faelligkeit[] {
-  return ausAkten(ladeAkten(db), tagInZone(jetzt.getTime()));
+  const heute = tagInZone(jetzt.getTime());
+  const akten = ladeAkten(db);
+  return [...ausAkten(akten, heute), ...ausFuhrpark(akten, fuhrparkStaende(db, heute), heute)];
+}
+
+/** IDA-490 — der Fuhrparkcheck je Fahrzeug im Dienst: überfällig, heute fällig oder in den nächsten 30 Tagen. */
+export function ausFuhrpark(akten: readonly AkteDTO[], staende: ReadonlyMap<string, FuhrparkStand>, heute: string): Faelligkeit[] {
+  return akten.flatMap(({ fahrzeug: fz }): FahrzeugeFaelligkeit[] => {
+    const st = staende.get(fz.id);
+    if (!st?.naechster || !meldet(st.stufe)) return [];
+    return [{
+      id: `fuhrparkcheck:${fz.id}`, art: "Fuhrparkcheck", titel: `${fz.typ} ${fz.funkkenner || fz.kennzeichen || ""}`.trim(),
+      wo: fz.standort || null, pfad: `/fahrzeug/${fz.id}`, sortierung: st.naechster,
+      zustand: st.stufe === "ueberfaellig" ? `fällig seit ${datum(st.naechster)}` : st.text,
+      dringlichkeit: st.stufe === "ueberfaellig" ? "ueberfaellig" : st.naechster === heute ? "faellig" : "bald",
+    }];
+  });
 }
 
 /**

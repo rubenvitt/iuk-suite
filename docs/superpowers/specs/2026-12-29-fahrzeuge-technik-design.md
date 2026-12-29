@@ -160,3 +160,19 @@ Lagerbuch (ihr Fahrzeug), Meldelink `?k=` (jedes Fahrzeug im Dienst, Turnstile u
 Check. Über den Meldelink stehen bekannte Mängel nur mit ihrer Kurzfassung, der Status ohne Begründung. Eine
 Sendung trägt mehrere Punkte, je Punkt ein neuer Mangel oder eine Ergänzung (`_lib/technik/direkt.ts`). Vom
 Lagerbuch führt „Fahrzeug | Ausrüstung“ hin und zurück; die Ausrüstung bleibt im Mangelweg des Lagerbuchs.
+
+## Fuhrparkcheck (Etappe 4)
+
+Derselbe Ablauf wie der technische Check (`/technik?art=fuhrpark`), Herkunft `fuhrparkcheck`, nur mit
+Verwaltungsrecht. Seine Vorlage sind die technischen Punkte und dahinter die eigenen Kategorien des Fahrzeugs
+(Tabelle `fuhrparkplan`, Schlüssel beginnen mit `x_`). Der abgeschlossene Check trägt die benutzte Vorlage;
+Änderungen gelten ab dem nächsten.
+
+Frist (`_lib/technik/fuhrparkRegeln.ts`): sechs Kalendermonate nach dem letzten abgeschlossenen Fuhrparkcheck.
+Den ersten Termin setzt die Verwaltung von Hand, nach dem ersten Abschluss nicht mehr. Ab 30 Tagen vorher „bald
+fällig“, am Tag danach überfällig mit dem ursprünglichen Datum. Sichtbar in Akte, Fahrzeugtafel, den Aufgaben über
+der Fahrzeugliste, „Was steht an“ und `fahrzeuge_faellig`. Einsatzbereitschaft, Gesamtstand, Hallentafel und der
+technische Check bleiben davon unberührt.
+
+Aufgaben (nur Verwaltung, nur nicht leere Listen): ungeklärte Einsatzbereitschaft, offene Meldungen ohne
+Zuständigkeit, fällige Fuhrparkchecks.

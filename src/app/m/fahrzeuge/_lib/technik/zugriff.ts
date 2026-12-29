@@ -12,8 +12,9 @@ import { auth } from "@/core/auth";
 import { getDb } from "../../_db/client";
 import { istFahrzeugeHost } from "../host";
 import { pruefeMeldelink } from "../meldelink";
-import { hatFahrzeugeZugang, vorbelegterName } from "../zugang";
+import { darfFahrzeugeVerwalten, hatFahrzeugeZugang, vorbelegterName } from "../zugang";
 import { leseSitzung, TECHNIK_COOKIE, type TechnikSitzung } from "./sitzung";
+import type { CheckArt } from "./typen";
 
 export type TechnikZugriff =
   | { art: "konto"; viewer: Session["user"] }
@@ -32,6 +33,10 @@ export const darfFahrzeug = (z: TechnikZugriff, stammId: string): boolean => z.a
 
 /** Darf dieser Zugriff prüfen und sperren? Eine Sitzung mit Umfang `melden` nicht. */
 export const darfPruefen = (z: TechnikZugriff): boolean => z.art === "konto" || z.sitzung.umfang === "check";
+
+/** Der Fuhrparkcheck gehört dem Fuhrpark: nur mit Konto und Verwaltungsrecht, nie mit einer Sitzung aus dem Lagerbuch. */
+export const darfArt = (z: TechnikZugriff, art: CheckArt): boolean =>
+  darfPruefen(z) && (art === "technisch" || (z.art === "konto" && darfFahrzeugeVerwalten(z.viewer.groups)));
 
 /* ---------- Mangel direkt melden (Etappe 3) ---------- */
 

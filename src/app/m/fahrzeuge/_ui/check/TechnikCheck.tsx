@@ -9,7 +9,7 @@ import { randomId } from "@/core/zufallsId";
 import { KM_NIEDRIGER, kmHinweisFuer, pruefeCheckEingabe, type CheckFehler } from "../../_lib/technik/checkRegeln";
 import { BEGRUENDUNG_MAX, BEMERKUNG_MAX, BESCHREIBUNG_MAX, NAME_MAX, STELLE_MAX } from "../../_lib/technik/grenzen";
 import {
-  EINSCHAETZUNGEN, FUELLSTUFE_WORT, FUELLSTUFEN, MELDUNG_STATUS_WORT,
+  CHECK_ART_WORT, EINSCHAETZUNGEN, FUELLSTUFE_WORT, FUELLSTUFEN, MELDUNG_STATUS_WORT,
   type BekannteMeldung, type CheckEingabe, type CheckKontext, type Einschaetzung, type Ergebnis, type Fuellstufe, type MangelEintrag,
 } from "../../_lib/technik/typen";
 import { EinsatzChip } from "../technik/teile";
@@ -112,7 +112,7 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
   function baueEingabe(): Omit<CheckEingabe, "vorgangId"> {
     const n = (m: MangelEntwurf) => fotosRef.current[m.schluessel]?.length ?? 0;
     return {
-      stammId: kontext.stammId, name: name.trim(), km: kontext.anhaenger ? null : kmZahl(km),
+      art: kontext.art, stammId: kontext.stammId, name: name.trim(), km: kontext.anhaenger ? null : kmZahl(km),
       kmNiedrigerBestaetigt: kmBestaetigt !== null && kmBestaetigt === kmZahl(km), bemerkung,
       punkte: kontext.vorlage.flatMap((k) => k.punkte.flatMap((v) => {
         const p = punkte[v.schluessel];
@@ -129,7 +129,7 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
   }
 
   const entwurf = useEntwurf<Stand, Omit<CheckEingabe, "vorgangId">, Antwort>({
-    schluessel: `fahrzeuge:technik:${kontext.stammId}`,
+    schluessel: `fahrzeuge:${kontext.art === "fuhrpark" ? "fuhrpark" : "technik"}:${kontext.stammId}`,
     stand: { name, km, kmBestaetigt, bemerkung, punkte, frei },
     wiederherstellen: (w) => {
       setName(w.name || namensVorschlag); setKm(w.km ?? ""); setKmBestaetigt(w.kmBestaetigt ?? null); setBemerkung(w.bemerkung ?? "");
@@ -218,7 +218,7 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
       const liste = fotosRef.current[m.schluessel] ?? [];
       for (const [i, f] of liste.entries()) daten.set(`foto:m:${i}`, await verkleinere(f), `foto-${i}.jpg`);
       daten.set("daten", JSON.stringify({
-        stammId: kontext.stammId, vorgangId, name: name.trim(), punkt: ort, beschreibung: m.beschreibung, schadensstelle: m.schadensstelle, fotos: liste.length,
+        art: kontext.art, stammId: kontext.stammId, vorgangId, name: name.trim(), punkt: ort, beschreibung: m.beschreibung, schadensstelle: m.schadensstelle, fotos: liste.length,
       }));
       const a = await sendeAnRoute("/technik/sperren", daten);
       if (!a.ok) { setFehler({ feld: `mangel.${m.schluessel}`, fehler: a.fehler }); return; }
@@ -296,7 +296,7 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
       <div className={s.telefon}>
         <section className={s.karte} role="status" data-rolle="check-fertig">
           <Result
-            status="success" title="Check gespeichert"
+            status="success" title={`${CHECK_ART_WORT[kontext.art]} gespeichert`}
             subTitle={<span className={s.reihe} style={{ justifyContent: "center" }}>{kontext.titel} <EinsatzChip einsatz={kontext.einsatz} /></span>}
             extra={angemeldet ? <Button href={`/fahrzeug/${encodeURIComponent(kontext.stammId)}`}>Zum Fahrzeug</Button> : null}
           />
@@ -311,6 +311,7 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
   return (
     <div className={s.telefon} data-rolle="technik-check">
       <section className={s.karte}>
+        <span className={s.unter} data-rolle="check-art">{CHECK_ART_WORT[kontext.art]}</span>
         <h1 className={s.titel} data-rolle="fahrzeug-titel">{kontext.titel}</h1>
         <div className={s.reihe}>
           {kontext.kennzeichen ? <span className={s.kennzeichen}>{kontext.kennzeichen}</span> : null}
@@ -321,7 +322,7 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
           <Select
             aria-label="Fahrzeug" value={kontext.stammId} showSearch optionFilterProp="label"
             options={fahrzeuge.map((f) => ({ value: f.id, label: f.titel }))}
-            onChange={(id: string) => router.push(`/technik?${new URLSearchParams({ fahrzeug: id })}`)}
+            onChange={(id: string) => router.push(`/technik?${new URLSearchParams({ fahrzeug: id, ...(kontext.art === "fuhrpark" ? { art: "fuhrpark" } : {}) })}`)}
           />
         )}
         {oben.length > 0 && (

@@ -220,6 +220,17 @@ export const technikcheck = sqliteTable("technikcheck", {
 ]);
 
 /**
+ * Der Fuhrparkcheck eines Fahrzeugs (Etappe 4), 1:1 zum Stammfahrzeug; eine fehlende Zeile heißt „kein Termin, keine
+ * eigenen Punkte“. `termin` ist der erste Termin von Hand (`JJJJ-MM-TT`) und zählt nur bis zum ersten Abschluss.
+ * `zusatz` sind die eigenen Kategorien und Punkte in ihrer Reihenfolge (`_lib/technik/fuhrparkRegeln.ts`).
+ */
+export const fuhrparkplan = sqliteTable("fuhrparkplan", {
+  stammId: text("stamm_id").primaryKey().references(() => stammfahrzeug.id),
+  termin: text("termin"),
+  zusatz: text("zusatz", { mode: "json" }).notNull().default(sql`'[]'`),
+});
+
+/**
  * Ein Mangel am Fahrzeug, ein Vorgang. `vorgangId` + `position` sind zusammen eindeutig (Idempotenz einer
  * Sendung mit mehreren Mängeln). `kategorie`/`punkt` sind Schlüssel aus `_lib/technik/katalog.ts`, `null`
  * = freier Eintrag; `punktTitel` hält den Titel zum Zeitpunkt der Meldung. `erledigtAm` ist ein
