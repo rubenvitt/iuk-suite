@@ -2,13 +2,12 @@
  * EINE DATEI AUS DER APP ANNEHMEN — gemeinsam für „an eine Seite hängen“ (`seiten/[id]/dateien`) und „durch eine neue
  * Version ersetzen“ (`dateien/[id]`): `multipart/form-data` mit dem Feld `datei`, höchstens `DATEI_MAX_BYTES`. Ein Route
  * Handler statt einer Server Action, weil eine Action nur 1 MB Körper annimmt. Er riegelt selbst (kein Layout): Host,
- * Sitzung, Modulzugang; das Schreibrecht am Bereich prüft der Vorgang aus der Datenbank. Nur serverseitig.
+ * Sitzung, Modulzugang; das Schreibrecht am Bereich prüft der Vorgang aus der Datenbank. Den Audit-Kontext setzt die Route
+ * selbst (`core/audit/coverage.test.ts`). Nur serverseitig.
  */
 import { auth } from "@/core/auth";
-import { withAuditContext } from "@/core/audit/server";
 import { DATEI_MAX_BYTES } from "./dateiGrenzen";
 import { hostAbweisung } from "./host";
-import { auditAkteur } from "./rechte";
 import { httpStatus, WikiFehler, type DateiDTO } from "./typen";
 import { wikiAktionFuer, type PersonAkteur } from "./zugang";
 
@@ -35,7 +34,7 @@ export async function dateiAnnehmen(
   if (datei.size > DATEI_MAX_BYTES) return antwort(413, { ok: false, fehler: "Die Datei ist zu groß (höchstens 8 MB)." });
   const bytes = new Uint8Array(await datei.arrayBuffer());
   try {
-    const fertig = await withAuditContext({ actor: auditAkteur(akteur) }, () => vorgang(akteur, { name: datei.name, bytes }));
+    const fertig = await vorgang(akteur, { name: datei.name, bytes });
     return antwort(200, { ok: true, datei: fertig });
   } catch (e) {
     if (e instanceof WikiFehler) return antwort(httpStatus(e.code), { ok: false, fehler: e.message });

@@ -7,13 +7,15 @@
  * jeder Anzeige nach (`no-cache` mit `ETag`), statt eine alte Version aus dem Zwischenspeicher zu zeigen.
  */
 import { readFile } from "node:fs/promises";
+import { withAuditContext } from "@/core/audit/server";
 import { auth } from "@/core/auth";
 import { getDb } from "../../_db/client";
 import { dateiAnnehmen } from "../../_lib/dateiEingang";
 import { hostAbweisung } from "../../_lib/host";
+import { auditAkteur } from "../../_lib/rechte";
 import { WikiFehler } from "../../_lib/typen";
 import { dateiErsetzen, dateiLesen } from "../../_lib/vorgaenge";
-import { wikiAktionFuer } from "../../_lib/zugang";
+import { wikiAktionFuer, type PersonAkteur } from "../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +52,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   }
 }
 
+/** Ersetzt den Inhalt im Audit-Kontext der Person. */
+function ersetze(akteur: PersonAkteur, dateiId: string, datei: { name: string; bytes: Uint8Array }) {
+  return withAuditContext({ actor: auditAkteur(akteur) }, () => dateiErsetzen(getDb(), akteur, dateiId, datei));
+}
+
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
   const { id } = await params;
-  return dateiAnnehmen(req, (akteur, datei) => dateiErsetzen(getDb(), akteur, id, datei));
+  return dateiAnnehmen(req, (akteur, datei) => ersetze(akteur, id, datei));
 }

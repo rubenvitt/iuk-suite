@@ -1834,6 +1834,11 @@
     "kind": "excluded",
     "reason": "Liefert eine Datei an einer Wiki-Seite, die die Person lesen darf; kein Export, keine Änderung. Kein Recht = 404 wie eine fehlende Datei."
   },
+  "src/app/m/wiki/dateien/[id]/route.ts#PUT": {
+    "kind": "context",
+    "via": "ersetze",
+    "reason": "Ersetzt den Inhalt über den Vorgang dateiErsetzen im Audit-Kontext der Person."
+  },
   "src/app/m/wiki/seiten/[id]/dateien/route.ts#POST": {
     "kind": "context",
     "via": "speichere",
