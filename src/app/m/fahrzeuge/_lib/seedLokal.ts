@@ -1,3 +1,5 @@
+import { hallenFahrzeuge, speicherePlan, standorte, standorteMitPlan } from "./halle/daten";
+import type { PlanTeil } from "./halle/regeln";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { FahrzeugeDb } from "../_db/client";
@@ -249,6 +251,25 @@ export function seedLokalFuhrpark(db: FahrzeugeDb, heute: string = heuteInZone()
   return [erstes, zweites].filter(Boolean).length;
 }
 
+/** Grundriss für den ersten Standort: Halle, Lager, Tore und Stellplätze. Nur, solange es noch keinen gibt. */
+export function seedLokalHallenplan(db: FahrzeugeDb): boolean {
+  const standort = standorte(db)[0];
+  if (standort === undefined || standorteMitPlan(db).length > 0) return false;
+  const ids = hallenFahrzeuge(db, standort).map((f) => f.id);
+  const teil = (id: string, art: PlanTeil["art"], name: string, x: number, y: number, breite: number, laenge: number): PlanTeil =>
+    ({ id, art, name, x, y, breite, laenge, hoehe: art === "platz" ? 350 : null, fahrzeugId: null });
+  speicherePlan(db, standort, {
+    stand: 0, breite: 2700, laenge: 1800,
+    teile: [
+      teil("h1", "halle", "Haupthalle", 100, 100, 1800, 900), teil("h2", "halle", "Anbau", 1900, 100, 700, 1600), teil("r1", "raum", "Lager", 100, 1100, 900, 600),
+      ...[0, 1, 2, 3].map((i) => teil(`t${i + 1}`, "tor", `Tor ${i + 1}`, 200 + i * 430, 950, 380, 50)),
+      ...[0, 1, 2, 3].map((i) => ({ ...teil(`p${i + 1}`, "platz", `Platz ${i + 1}`, 200 + i * 430, 200, 380, 700), fahrzeugId: ids[i] ?? null })),
+      { ...teil("p5", "platz", "Platz 5", 2000, 900, 500, 700), fahrzeugId: ids[4] ?? null },
+    ],
+  });
+  return true;
+}
+
 /**
  * Lokale Demodaten — bewusst NICHT am Boot (`bootstrap.ts`, Eintrag fahrzeuge). Idempotent: steht schon
  * ein Fahrzeug im Bestand, kommt kein Fahrzeug dazu (additiv, nichts wird überschrieben). Die Akten
@@ -269,5 +290,6 @@ export async function seedLokalFahrzeuge(db: FahrzeugeDb): Promise<string[]> {
   meldungen.push(technik > 0 ? `fahrzeuge: ${technik} Fahrzeugmeldungen angelegt` : "fahrzeuge: Meldungen oder Checks vorhanden, nichts geändert");
   const fuhrpark = seedLokalFuhrpark(db);
   if (fuhrpark > 0) meldungen.push(`fahrzeuge: ${fuhrpark} Termine für den Fuhrparkcheck angelegt`);
+  if (seedLokalHallenplan(db)) meldungen.push("fahrzeuge: Grundriss einer Fahrzeughalle angelegt");
   return meldungen;
 }

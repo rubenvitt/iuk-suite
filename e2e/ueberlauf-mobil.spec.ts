@@ -135,7 +135,7 @@ for (const breite of BREITEN) {
       // Meldung, Check und Fahrzeug aus `e2e/seed-fahrzeuge.ts`: lange Texte, alle Prüfpunkte, Stichpunkte in Tafel und Akte.
       await devLogin(page, { host: "portal.localtest.me", groups: VIELE_GRUPPEN });
       const fehler: string[] = [];
-      for (const pfad of ["/", "/meldungen", `/meldungen/${E2E_MELDUNG_ID}`, "/checks", `/checks/${E2E_CHECK_ID}`, "/tafel", `/fahrzeug/${E2E_TAFEL_FAHRZEUG_ID}`]) {
+      for (const pfad of ["/", "/meldungen", `/meldungen/${E2E_MELDUNG_ID}`, "/checks", `/checks/${E2E_CHECK_ID}`, "/tafel", "/hallenplan?standort=Bad+Bevensen", "/halle", "/halle?standort=Bad+Bevensen", `/fahrzeug/${E2E_TAFEL_FAHRZEUG_ID}`]) {
         const antwort = await page.goto(`http://fahrzeuge.localtest.me:${E2E_PORT}${pfad}`);
         await warteAufGestreamteInhalte(page);
         expect(antwort?.status(), `fahrzeuge${pfad}: HTTP-Status`).toBeLessThan(400);
@@ -148,6 +148,14 @@ for (const breite of BREITEN) {
       await expect(flaeche.getByRole("button", { name: "Kategorie hinzufügen" })).toBeVisible();
       const breite = await flaeche.evaluate((e) => ({ inhalt: e.scrollWidth, rahmen: e.clientWidth }));
       if (breite.inhalt > breite.rahmen) fehler.push(`Eigene Prüfpunkte: ${breite.inhalt}px in ${breite.rahmen}px`);
+      // Der Grundriss im Bearbeiten: Fläche und Felder passen, der Plan schiebt höchstens in seinem Rahmen.
+      await page.goto(`http://fahrzeuge.localtest.me:${E2E_PORT}/hallenplan?standort=Bad+Bevensen`);
+      await warteAufGestreamteInhalte(page);
+      await page.getByRole("button", { name: "Grundriss bearbeiten" }).click();
+      await page.locator("[data-rolle='flaeche'] [data-teil='platz']").first().click();
+      await expect(page.locator("[data-rolle='fahrzeug-masse']")).toBeVisible();
+      const editor = await ueberlauf(page);
+      if (editor.dokument > editor.vw) fehler.push(`Grundriss bearbeiten: ${editor.dokument}px — ${editor.schuldige.join(" | ")}`);
       expect(fehler, fehler.join("\n")).toEqual([]);
     });
 

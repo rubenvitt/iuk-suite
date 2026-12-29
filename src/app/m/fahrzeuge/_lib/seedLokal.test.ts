@@ -12,7 +12,7 @@ const zaehle = (db: TestDb) => Object.fromEntries(["stammfahrzeug", "fahrzeugakt
 describe("seedLokalFahrzeuge", () => {
   it("füllt einen leeren Bestand mit Fahrzeugen und Akten und ist beim zweiten Lauf still", async () => {
     const db = testDb();
-    expect(await seedLokalFahrzeuge(db)).toEqual(["fahrzeuge: 6 Beispielfahrzeuge angelegt", "fahrzeuge: 6 Fahrzeugakten gefüllt", "fahrzeuge: 5 Fahrzeugmeldungen angelegt", "fahrzeuge: 2 Termine für den Fuhrparkcheck angelegt"]);
+    expect(await seedLokalFahrzeuge(db)).toEqual(["fahrzeuge: 6 Beispielfahrzeuge angelegt", "fahrzeuge: 6 Fahrzeugakten gefüllt", "fahrzeuge: 5 Fahrzeugmeldungen angelegt", "fahrzeuge: 2 Termine für den Fuhrparkcheck angelegt", "fahrzeuge: Grundriss einer Fahrzeughalle angelegt"]);
     const stand = zaehle(db);
     expect(stand).toEqual({ stammfahrzeug: 6, fahrzeugakte: 6, pruefung: 24, reifensatz: 10 });
     const vorher = ladeAkten(db);

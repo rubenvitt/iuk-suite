@@ -14,7 +14,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { openModuleDatabase, moduleDbPath } from "@/core/db";
 import { getDb } from "@/app/m/fahrzeuge/_db/client";
-import { fahrzeugakte, fahrzeugmeldung, fuhrparkplan, meldungsverknuepfung, meldungsverlauf, pruefung, reifensatz, stammfahrzeug, technikcheck } from "@/app/m/fahrzeuge/_db/schema";
+import { fahrzeugakte, fahrzeugmeldung, fuhrparkplan, hallenplan, meldungsverknuepfung, meldungsverlauf, pruefung, reifensatz, stammfahrzeug, technikcheck } from "@/app/m/fahrzeuge/_db/schema";
 import { punkteFuer } from "@/app/m/fahrzeuge/_lib/technik/katalog";
 import { heute } from "@/app/m/fahrzeuge/_lib/akte/heute";
 import { saisonPflicht } from "@/app/m/fahrzeuge/_lib/akte/regeln";
@@ -45,7 +45,7 @@ function seede(): void {
       id, art: "fahrzeug", typ: "GW-San", funkrufname: "Rotkreuz E2E Langtext 99-64-1", funkkenner: "99-64-1",
       kennzeichen: "UE-DRK-9964", standort: "Bad Bevensen", bemerkung: "", aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt,
     }).run();
-    tx.insert(fahrzeugakte).values({ stammId: id, km: 152_340, kmAm: tageVor(tag, 3), reifenAufgezogen: falsch }).run();
+    tx.insert(fahrzeugakte).values({ stammId: id, km: 152_340, kmAm: tageVor(tag, 3), reifenAufgezogen: falsch, laengeCm: 740, breiteCm: 245, hoeheCm: 330 }).run();
     tx.insert(reifensatz).values({ id: `${id}-r1`, stammId: id, art: falsch, dot: "0115", lager: "" }).run();
     const p = (n: number, art: "HU" | "UVV" | "Service" | "Weitere", name: string, vorTagen: number, km?: { zuletztKm: number; kmAbstand: number }) =>
       tx.insert(pruefung).values({
@@ -104,7 +104,7 @@ function seedeTechnikFahrzeug(): void {
       id, art: "fahrzeug", typ: "KTW", funkrufname: "Rotkreuz E2E Technik 99-65-1", funkkenner: "99-65-1",
       kennzeichen: "UE-DRK-9965", standort: "Bad Bevensen", bemerkung: "", aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt,
     }).run();
-    tx.insert(fahrzeugakte).values({ stammId: id, km: 50_000, kmAm: tageVor(heute(), 10) }).run();
+    tx.insert(fahrzeugakte).values({ stammId: id, km: 50_000, kmAm: tageVor(heute(), 10), laengeCm: 695, breiteCm: 230, hoeheCm: 285 }).run();
   });
 }
 
@@ -117,10 +117,24 @@ function seedeFuhrpark(): void {
   ]).onConflictDoNothing().run();
 }
 
+/** IDA-492: ein Grundriss mit langen Namen; das Tafelfahrzeug ist zu lang für seinen Platz. Weitere Plätze legt die Spec selbst an. */
+function seedeHallenplan(): void {
+  const teil = { hoehe: null, fahrzeugId: null };
+  getDb().insert(hallenplan).values({
+    standort: "Bad Bevensen", breite: 2700, laenge: 1800, stand: 1, geaendertAm: new Date(),
+    teile: [
+      { ...teil, id: "h1", art: "halle", name: "Fahrzeughalle Katastrophenschutz", x: 100, y: 100, breite: 1800, laenge: 900 },
+      { ...teil, id: "t1", art: "tor", name: "Tor 1", x: 200, y: 950, breite: 400, laenge: 50 },
+      { ...teil, id: "p1", art: "platz", name: "Stellplatz Sanitätszug", x: 200, y: 200, breite: 400, laenge: 700, hoehe: 350, fahrzeugId: E2E_TAFEL_FAHRZEUG_ID },
+    ],
+  }).onConflictDoNothing().run();
+}
+
 // Kein Top-Level-`await`: `tsx` übersetzt dieses Skript nach CJS.
 migriere();
 seede();
 seedeTechnik();
 seedeTechnikFahrzeug();
 seedeFuhrpark();
+seedeHallenplan();
 console.log(`[e2e] fahrzeuge migriert + Tafelfahrzeug sichergestellt: ${moduleDbPath("fahrzeuge")}`);

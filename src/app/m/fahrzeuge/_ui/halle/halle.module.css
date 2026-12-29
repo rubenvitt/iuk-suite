@@ -1,0 +1,84 @@
+/*
+ * Grundriss der Fahrzeughalle (IDA-492): Ansicht, Editor und Hallentafel. Kein Selektor gegen eine `.ant-*`-Klasse
+ * (Falle 20), Farben als eigene Variablen (Falle 2), Dunkel über `data-theme`.
+ *
+ * Die Teile liegen in Prozent der Fläche, der Maßstab folgt also der Breite. `--ratio` ist Breite durch Länge,
+ * `--mindest` die Breite, unter der Schrift auf einem Stellplatz nicht mehr passt: dann rollt der Rahmen waagerecht.
+ * `--kopf` ist, was über und unter dem Plan steht, damit er ganz auf den Schirm passt.
+ */
+.flaeche {
+  --wand: #3f3f46; --boden: var(--iuk-karte); --raum: #ececea; --tor: #6f93cf; --ton: #a1a1aa; --hinweis: #8a5200;
+  position: relative; box-sizing: border-box; flex: none; margin-inline: auto;
+  width: max(var(--mindest), min(100%, calc((100dvh - var(--kopf, 260px)) * var(--ratio))));
+  aspect-ratio: var(--ratio);
+}
+:global(:root[data-theme="dark"]) .flaeche { --wand: #8f8f98; --raum: #2a2a2e; --tor: #4f74b3; --ton: #71717a; --hinweis: #d9a032; }
+/* Der Rand hält die Außenwand und den Auswahlring sichtbar. */
+.rahmen { overflow-x: auto; padding: 8px; min-width: 0; }
+
+.wand { position: absolute; background: var(--wand); box-shadow: 0 0 0 4px var(--wand); }
+.teil {
+  position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 0; overflow: hidden;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  font: inherit; font-size: 13px; line-height: 1.25; text-align: start; color: var(--iuk-tinte); background: transparent;
+}
+.halle { background: var(--boden); padding: 6px 8px; }
+.raum { background: var(--raum); padding: 8px; }
+.tor { background: var(--tor); border-radius: 2px; }
+.platz { border: 1px dashed var(--ton); border-radius: 8px; padding: 8px; background: var(--iuk-grund); }
+.platz[data-belegt="ja"] { border: 2px solid var(--ton); }
+.platz[data-einsatz="einsatzbereit"] { --ton: #1e7a3c; }
+.platz[data-einsatz="eingeschraenkt"], .platz[data-einsatz="ungeklaert"] { --ton: #8a5200; }
+.platz[data-einsatz="nicht_einsatzbereit"] { --ton: #a3111d; }
+:global(:root[data-theme="dark"]) .platz[data-einsatz="einsatzbereit"] { --ton: #7ee0a0; }
+:global(:root[data-theme="dark"]) .platz[data-einsatz="eingeschraenkt"], :global(:root[data-theme="dark"]) .platz[data-einsatz="ungeklaert"] { --ton: #d9a032; }
+:global(:root[data-theme="dark"]) .platz[data-einsatz="nicht_einsatzbereit"] { --ton: #f08a8f; }
+
+.name { max-width: 100%; color: var(--iuk-gedaempft); font-size: 12px; overflow-wrap: anywhere; }
+.fahrzeug { max-width: 100%; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; color: inherit; }
+a.fahrzeug:hover { text-decoration: underline; }
+/* Der Chip darf umbrechen; ohne `flex: none` staucht ihn die Spalte auf seine Mindesthöhe. */
+.teil > * { flex: none; }
+.flaeche .chip { white-space: normal; border-radius: 12px; line-height: 1.25; padding-block: 3px; }
+.hinweise { display: grid; gap: 2px; color: var(--hinweis); font-weight: 600; }
+.ganz { white-space: nowrap; }
+.punkte { max-width: 100%; }
+.punkte a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Hallentafel: größer, für den Bildschirm in der Halle. */
+.gross { --kopf: 230px; }
+.gross .teil { font-size: 16px; }
+.gross .name { font-size: 15px; }
+.gross .fahrzeug { font-size: 22px; font-family: var(--font-display); }
+.gross .chip { font-size: 16px; }
+
+.ohnePlatz { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0 0; }
+.ohnePlatz ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+.ohnePlatz li { display: flex; align-items: center; gap: 8px; }
+.ohnePlatz h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--iuk-gedaempft); }
+.gross + .ohnePlatz, .ohnePlatzGross { font-size: 20px; }
+.ohnePlatzGross h2 { font-size: 18px; }
+.leer { margin: 24px 0; color: var(--iuk-gedaempft); }
+.ansichten { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: 24px; margin-inline-end: auto; }
+.ansichten a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--iuk-linie); border-radius: 8px; font-size: 18px; color: var(--iuk-gedaempft); text-decoration: none; }
+.ansichten a[aria-current="page"] { border-color: var(--iuk-tinte); color: var(--iuk-tinte); font-weight: 600; }
+
+/* Editor: Plan links, Eigenschaften rechts; am Telefon untereinander. */
+.editor { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+@media (max-width: 1100px) { .editor { grid-template-columns: minmax(0, 1fr); } }
+.raster { background-image: radial-gradient(var(--iuk-linie) 1.5px, transparent 1.6px); outline: 1px dashed var(--iuk-linie); }
+.greifbar { cursor: move; touch-action: none; user-select: none; }
+.greifbar:focus-visible { outline: 3px solid var(--iuk-fokus); outline-offset: 1px; z-index: 3; }
+.gewaehlt { box-shadow: 0 0 0 3px #2f6fde; z-index: 2; }
+.griff { position: absolute; z-index: 4; width: 28px; height: 28px; margin: -14px 0 0 -14px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #2f6fde; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); cursor: nwse-resize; touch-action: none; }
+.seitenfeld { display: grid; gap: 20px; min-width: 0; }
+.gruppe { display: grid; gap: 12px; }
+.gruppe + .gruppe { padding-top: 20px; border-top: 1px solid var(--iuk-linie); }
+.gruppe h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.zwei { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.feld { display: grid; gap: 4px; min-width: 0; }
+.feld label { font-size: 13px; color: var(--iuk-gedaempft); }
+.masse { margin: 0; font-size: 13px; color: var(--iuk-gedaempft); }
+.warnung { display: block; color: #8a5200; font-weight: 600; }
+:global(:root[data-theme="dark"]) .warnung { color: #d9a032; }

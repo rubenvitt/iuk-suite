@@ -1,8 +1,8 @@
 "use server";
 
 /**
- * Server Actions für Einsatzbereitschaft und Meldungen (IDA-490). Beides darf jede Person mit Zugang zum
- * Modul, nicht nur Modul-Admins (`requireFahrzeugeZugangAktion`); Termin und Prüfpunkte des Fuhrparkchecks nur mit Verwaltungsrecht. Muster wie `akte.ts`: Riegel, Eingaben
+ * Server Actions für Einsatzbereitschaft und Meldungen (IDA-490) und den Hallenplan (IDA-492). Beides darf jede Person mit Zugang zum
+ * Modul, nicht nur Modul-Admins (`requireFahrzeugeZugangAktion`); Fuhrparkcheck und Hallenplan nur mit Verwaltungsrecht. Muster wie `akte.ts`: Riegel, Eingaben
  * als `unknown` durch zod, Schreiben im Audit-Kontext, erwartbare Fehler als Satz. Zu welchem Fahrzeug eine
  * Meldung gehört, löst `_lib/technik/daten.ts` aus der Datenbank auf.
  */
@@ -13,6 +13,8 @@ import { getDb } from "../_db/client";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { heute } from "../_lib/akte/heute";
 import { NichtGefunden } from "../_lib/daten";
+import { speicherePlan } from "../_lib/halle/daten";
+import { planEingabe } from "../_lib/halle/regeln";
 import { bearbeiteMeldung, setzeEinsatz, TechnikFehler } from "../_lib/technik/daten";
 import { einsatzEingabe, meldungEingabe } from "../_lib/technik/eingabe";
 import { setzeTermin, speichereZusatz } from "../_lib/technik/fuhrpark";
@@ -60,4 +62,9 @@ export async function fuhrparkTerminAction(fahrzeugId: unknown, eingabe: unknown
 /** Die eigenen Kategorien und Prüfpunkte des Fuhrparkchecks speichern. */
 export async function fuhrparkZusatzAction(fahrzeugId: unknown, eingabe: unknown): Promise<ActionErgebnis> {
   return ausfuehren(fahrzeugId, zusatzEingabe, eingabe, (id, e) => { speichereZusatz(getDb(), id, e.kategorien); }, requireFahrzeugeVerwaltenAktion);
+}
+
+/** Den Grundriss eines Standorts speichern; die Kennung ist der Name des Standorts. */
+export async function hallenplanSpeichernAction(standort: unknown, eingabe: unknown): Promise<ActionErgebnis> {
+  return ausfuehren(standort, planEingabe, eingabe, (id, e) => { speicherePlan(getDb(), id, e); }, requireFahrzeugeVerwaltenAktion);
 }
