@@ -305,7 +305,11 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   expect(geraetGezeigt, "der Kurzcheck am RTW 1 hat kein Gerät im Fach mehr").toBe(true);
   await expect(weiter).toBeEnabled();
 
-  // IDA-484: jedes Gerät am RTW 1 hat ein Fach — es gibt keinen Schritt „Geräte“ mehr.
+  await weiter.click();
+  // IDA-484: die Geräte des RTW 1 haben ein Fach; im Schritt „Geräte“ steht nur der Verbandkasten (IDA-490).
+  const kasten = page.locator("[data-rolle='geraet']").filter({ hasText: "KFZ-Verbandkasten" });
+  await kasten.getByRole("button", { name: "In Ordnung", exact: true }).click();
+  await expect(weiter).toBeEnabled();
   await weiter.click();
   await expect(page.getByText("Welchen Druck zeigt das Manometer?")).toBeVisible();
   const druck = page.getByRole("textbox", { name: /^Druck O₂/ }).first();
