@@ -12,8 +12,9 @@ import {
   EINSCHAETZUNGEN, FUELLSTUFE_WORT, FUELLSTUFEN, MELDUNG_STATUS_WORT,
   type BekannteMeldung, type CheckEingabe, type CheckKontext, type Einschaetzung, type Ergebnis, type Fuellstufe, type MangelEintrag,
 } from "../../_lib/technik/typen";
-import { EinsatzChip, zeitText } from "../technik/teile";
+import { EinsatzChip } from "../technik/teile";
 import { FotoWahl, verkleinere } from "./Fotos";
+import { BekannteMaengel, sendeAnRoute, Wahl, type Antwort, type Ton } from "./teile";
 import s from "./check.module.css";
 
 /** Die Wörter der vier Ergebnisse auf dem Knopf. */
@@ -21,31 +22,8 @@ const ERGEBNIS_KNOPF: Record<Ergebnis, string> = { ok: "In Ordnung", mangel: "Ma
 const ERGEBNIS_REIHE: Ergebnis[] = ["ok", "mangel", "fehlt", "nicht_geprueft"];
 /** Die Farbe eines gewählten Knopfs: grün in Ordnung, gelb ein Mangel, sonst Tinte — nie Rot (Falle 3). */
 const ERGEBNIS_TON: Record<Ergebnis, Ton> = { ok: "ok", mangel: "gelb", fehlt: "tinte", nicht_geprueft: "tinte" };
-type Ton = "ok" | "gelb" | "tinte";
 const EINSCHAETZUNG_KNOPF: Record<Einschaetzung, string> = { einsatzbereit: "Einsatzbereit", unklar: "Unklar", nicht_einsatzbereit: "Nicht einsatzbereit" };
 const EINSCHAETZUNG_TON: Record<Einschaetzung, Ton> = { einsatzbereit: "ok", unklar: "gelb", nicht_einsatzbereit: "gelb" };
-
-/**
- * Eine Wahl aus wenigen Knöpfen, wie im Check des Lagerbuchs: große Flächen im Raster, die gewählte gefüllt.
- * Eigenes Markup statt antd, damit Bediendichte und Farben die des Helfer-Wegs sind (Falle 5).
- */
-function Wahl<T extends string>({ name, wert, optionen, onWahl, spalten }: {
-  name: string; wert: T | null; spalten: 1 | 2 | 4;
-  optionen: { wert: T; text: string; ton?: Ton }[]; onWahl: (w: T) => void;
-}) {
-  return (
-    <div role="radiogroup" aria-label={name} className={s.wahl} data-spalten={spalten}>
-      {optionen.map((o) => (
-        <button
-          key={o.wert} type="button" role="radio" aria-checked={wert === o.wert} className={s.wahlKnopf}
-          data-ton={o.ton ?? "tinte"} onClick={() => onWahl(o.wert)}
-        >
-          {o.text}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** Ein Mangel im Formular. `art: null` = noch nicht gewählt (nur, wenn es bekannte Meldungen gibt). */
 interface MangelEntwurf {
@@ -76,20 +54,11 @@ interface Stand {
   frei: MangelEntwurf[];
 }
 
-type Antwort = { ok: true; checkId?: string; meldungId?: string } | { ok: false; fehler: string; feld?: string };
 
 const leererMangel = (mitWahl: boolean): MangelEntwurf => ({
   schluessel: randomId().replace(/[^A-Za-z0-9_-]/g, ""), art: mitWahl ? null : "neu", meldungId: null, beobachtung: "", beschreibung: "",
   schadensstelle: "", einschaetzung: null, sperre: null,
 });
-
-/** Eine Antwort der Route oder ein Wurf (nicht angekommen: `useEntwurf` versucht es erneut). */
-async function sendeAnRoute(url: string, daten: FormData): Promise<Antwort> {
-  const r = await fetch(url, { method: "POST", body: daten });
-  const a = (await r.json().catch(() => null)) as Antwort | null;
-  if (!a || typeof a.ok !== "boolean") throw new Error(`Keine Antwort der Route (HTTP ${r.status})`);
-  return a;
-}
 
 const kmZahl = (km: string): number | null => (/^\d{1,7}$/.test(km) ? Number(km) : null);
 const kmText = (km: number): string => `${new Intl.NumberFormat("de-DE").format(km)} km`;
@@ -115,7 +84,6 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
   const [frei, setFrei] = useState<MangelEntwurf[]>([]);
   const [fotos, setFotos] = useState<Record<string, File[]>>({});
   const [fehler, setFehler] = useState<CheckFehler | null>(null);
-  const [offen, setOffen] = useState<string | null>(null);
   const [sperrt, setSperrt] = useState<string | null>(null);
   const [fertig, setFertig] = useState(false);
   const fotosRef = useRef(fotos);
@@ -263,29 +231,7 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
     }
   }
 
-  const bekanntPunkt = (b: BekannteMeldung) => (
-    <li key={b.id} className={s.bekannt} data-rolle="bekannt" data-meldung={b.id}>
-      <button type="button" className={s.bekanntKnopf} aria-expanded={offen === b.id} onClick={() => setOffen(offen === b.id ? null : b.id)}>
-        <span><span className={s.bekanntKurz}>{b.kurz}</span> · {MELDUNG_STATUS_WORT[b.status]}</span>
-      </button>
-      {offen === b.id && (
-        <div className={s.bekanntDetail} data-rolle="bekannt-detail">
-          <span>{b.beschreibung}</span>
-          {b.schadensstelle ? <span className={s.unter}>Schadensstelle: {b.schadensstelle}</span> : null}
-          <span className={s.unter}>Gemeldet {zeitText(b.gemeldetAm)}{b.punktTitel ? ` · ${b.punktTitel}` : ""}</span>
-          {b.fotos > 0 && (
-            <div className={s.fotos}>
-              {Array.from({ length: b.fotos }, (_, n) => (
-                // eslint-disable-next-line @next/next/no-img-element -- Foto aus der eigenen Route, ohne Bildoptimierung
-                <a key={n} href={`/technik/foto?m=${encodeURIComponent(b.id)}&n=${n}`} target="_blank" rel="noreferrer"><img src={`/technik/foto?m=${encodeURIComponent(b.id)}&n=${n}`} alt={`Foto ${n + 1}`} className={s.foto} /></a>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </li>
-  );
-  const bekanntListe = (liste: BekannteMeldung[]) => (liste.length === 0 ? null : <ul className={s.bekanntListe} aria-label="Bekannte Mängel">{liste.map(bekanntPunkt)}</ul>);
+  const bekanntListe = (liste: BekannteMeldung[]) => <BekannteMaengel liste={liste} />;
 
   function mangelFormular(ort: string | null, m: MangelEntwurf, index: number) {
     const gesperrt = m.sperre?.meldungId != null;

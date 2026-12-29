@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type TableProps } from "antd";
+import { Button, type TableProps } from "antd";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { Kartentabelle, Zellentext } from "@/core/tabelle";
 import { HERKUNFT_WORT, MELDUNG_STATUS, MELDUNG_STATUS_WORT, type MeldungZeile } from "../../_lib/technik/typen";
@@ -51,7 +51,7 @@ export function MeldungenListe({ zeilen, fahrzeuge, werte, gefiltert }: {
   const offen = zeilen.filter((m) => m.status !== "erledigt").length;
   return (
     <div className={s.seite}>
-      <Seitenkopf titel="Meldungen" beschreibung={`${offen} nicht erledigt`} />
+      <Seitenkopf titel="Meldungen" beschreibung={`${offen} nicht erledigt`} aktionen={<Button type="primary" href="/melden">Mangel melden</Button>} />
       <Filterleiste
         basis="/meldungen"
         werte={werte}

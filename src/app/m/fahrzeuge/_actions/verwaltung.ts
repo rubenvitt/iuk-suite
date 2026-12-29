@@ -8,6 +8,7 @@ import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { listeFahrzeuge, loescheFahrzeug, NichtGefunden, NochImDienst, SchonVergeben, setzeAktiv, speichereFahrzeug, type FahrzeugDTO } from "../_lib/daten";
 import { fahrzeugEingabe } from "../_lib/eingabe";
 import { legeHallenlinkAn, widerrufeHallenlink } from "../_lib/hallenlink";
+import { legeMeldelinkAn, widerrufeMeldelink } from "../_lib/meldelink";
 import { entscheidungenSchema, wendeErstimportAn, zugeordneteSchluessel, type Erstimportergebnis } from "../_lib/erstimport/anwenden";
 import { planeErstimport } from "../_lib/erstimport/plan";
 import { leseKandidaten } from "../_lib/erstimport/quellen";
@@ -97,6 +98,30 @@ export async function hallenlinkWiderrufenAction(id: unknown): Promise<ActionErg
   if (!idSchema.safeParse(id).success) return { ok: false, fehler: "Unbekannter Link." };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     if (!widerrufeHallenlink(getDb(), id as string)) return { ok: false, fehler: "Diesen Link gibt es nicht mehr." };
+    neuLaden();
+    return { ok: true };
+  });
+}
+
+const meldelinkBezeichnung = z.string().trim().min(1, "Bitte eine Bezeichnung angeben, etwa „Aushang Halle“.").max(60, "Höchstens 60 Zeichen.");
+
+/** Legt einen Meldelink an (IDA-490). Den Schlüssel gibt es nur in dieser Antwort; Link und QR-Code baut der Browser. */
+export async function meldelinkAnlegenAction(bezeichnung: unknown): Promise<ActionErgebnis<{ schluessel: string }>> {
+  const viewer = await requireFahrzeugeVerwaltenAktion();
+  const b = meldelinkBezeichnung.safeParse(bezeichnung);
+  if (!b.success) return { ok: false, fehler: b.error.issues[0].message, feldFehler: { bezeichnung: b.error.issues[0].message } };
+  return withAuditContext({ actor: auditActor(viewer) }, async () => {
+    const { schluessel } = legeMeldelinkAn(getDb(), b.data, anzeigeName(viewer));
+    neuLaden();
+    return { ok: true, wert: { schluessel } };
+  });
+}
+
+export async function meldelinkWiderrufenAction(id: unknown): Promise<ActionErgebnis> {
+  const viewer = await requireFahrzeugeVerwaltenAktion();
+  if (!idSchema.safeParse(id).success) return { ok: false, fehler: "Unbekannter Link." };
+  return withAuditContext({ actor: auditActor(viewer) }, async () => {
+    if (!widerrufeMeldelink(getDb(), id as string)) return { ok: false, fehler: "Diesen Link gibt es nicht mehr." };
     neuLaden();
     return { ok: true };
   });

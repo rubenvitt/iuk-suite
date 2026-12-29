@@ -442,6 +442,8 @@ export const VERTRAULICHE_ANSICHTEN: readonly { modul: string; muster: RegExp }[
   { modul: "fahrzeuge", muster: /^\/m\/fahrzeuge\/hallentafel\/?$/ },
   // fahrzeuge (IDA-490): technischer Check am Fahrzeug, Übergang aus dem Lagerbuch und Fotos — Sitzung ohne Konto.
   { modul: "fahrzeuge", muster: /^\/m\/fahrzeuge\/technik(\/(uebergang|senden|sperren|foto))?\/?$/ },
+  // fahrzeuge (IDA-490): Mangel melden ohne Anmeldung, der Schlüssel des Meldelinks steht in der Abfrage (`?k=`).
+  { modul: "fahrzeuge", muster: /^\/m\/fahrzeuge\/melden(\/senden)?\/?$/ },
   // wiki: Leseansicht über den Freigabelink eines Bereichs (`/o/<token>…`), das Geheimnis steht im Pfad.
   { modul: "wiki", muster: /^\/m\/wiki\/o\/[^/]/ },
 ];

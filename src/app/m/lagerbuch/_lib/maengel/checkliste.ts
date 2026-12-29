@@ -62,6 +62,13 @@ export function checklisteFuer(art: Ortsart): string[] {
 }
 
 /**
+ * IDA-490 — die Punkte eines Fahrzeugs, dessen Schäden die Fahrzeugverwaltung aufnimmt: nur die Ausrüstung. Die
+ * Route nimmt weiter die ganze Liste an, denn auf dem Gerät kann noch eine ältere Meldung liegen.
+ */
+const AM_FAHRZEUG = new Set(["Schaden an der Karosserie", "Licht, Blaulicht oder Signal defekt", "Reifen oder Fahrwerk auffällig", "Warnleuchte im Armaturenbrett"]);
+export const checklisteAusruestung = (): string[] => checklisteFuer("fahrzeug").filter((p) => !AM_FAHRZEUG.has(p));
+
+/**
  * Nur Punkte aus der Liste dieser Ortsart, ohne Doppel, in Listenreihenfolge. Was der Browser schickt,
  * ist Eingabe: ein erfundener Punkt stünde sonst für immer in der Meldung.
  */

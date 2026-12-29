@@ -169,6 +169,7 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks =
             {darfVerwalten && <Button onClick={() => setOffen({ was: "technik" })}>Technische Daten bearbeiten</Button>}
             <Button onClick={() => setOffen({ was: "einsatz" })}>Einsatzbereitschaft ändern</Button>
             <Button href={`/technik?${new URLSearchParams({ fahrzeug: f.id })}`} data-rolle="technik-starten">Technischen Check starten</Button>
+            <Button href={`/melden?${new URLSearchParams({ fahrzeug: f.id })}`} data-rolle="mangel-melden">Mangel melden</Button>
           </>
         }
       />

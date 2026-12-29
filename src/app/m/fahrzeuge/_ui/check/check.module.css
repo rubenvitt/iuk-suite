@@ -60,3 +60,17 @@
 .fuss { display: grid; gap: 8px; position: sticky; bottom: 0; padding: 10px 0 4px; background: var(--fz-papier); }
 .einsatzText { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; color: var(--fz-tinte); }
 .kennzeichen { font-family: var(--fz-mono); font-size: 13px; color: var(--fz-stahl); }
+/* Mangel melden: Fahrzeug oder Ausrüstung, die Punkte als Marken, darunter ein Formular je Punkt. */
+.segment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border: 1px solid var(--fz-linie); border-radius: 14px; background: var(--fz-karte); }
+.segment > * { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 10px; font-weight: 700; font-size: 16px; color: var(--fz-tinte); text-decoration: none; overflow-wrap: anywhere; }
+.segment > [aria-current] { background: var(--fz-tinte); color: var(--fz-papier); }
+.segment > a:focus-visible { outline: 2px solid var(--fz-tinte); outline-offset: 2px; }
+.marken { display: flex; flex-wrap: wrap; gap: 8px; }
+.marke {
+  font: inherit; font-weight: 600; font-size: 15px; line-height: 1.2; min-height: 48px; padding: 6px 16px; max-width: 100%;
+  border: 1.5px solid var(--fz-linie); border-radius: 999px; background: var(--fz-karte); color: var(--fz-tinte); cursor: pointer; overflow-wrap: anywhere;
+}
+.marke[aria-pressed="true"] { background: var(--fz-tinte); border-color: var(--fz-tinte); color: var(--fz-papier); }
+.marke:focus-visible { outline: 2px solid var(--fz-tinte); outline-offset: 2px; }
+.wahl[data-spalten="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fussReihe { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }

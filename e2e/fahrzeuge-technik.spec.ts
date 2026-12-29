@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { devLogin, E2E_PORT, warteAufGestreamteInhalte } from "./fixtures";
 import { E2E_TECHNIK_FAHRZEUG_ID } from "./helpers/fahrzeuge";
 import { E2E_TECHNIK_EINHEIT_ID, E2E_TOKEN_TECHNIK, lagerbuchUrl } from "./helpers/lagerbuch";
@@ -10,10 +10,12 @@ import { E2E_TECHNIK_EINHEIT_ID, E2E_TOKEN_TECHNIK, lagerbuchUrl } from "./helpe
  * „nicht einsatzbereit“ → abschließen. Danach steht in der Verwaltung die Meldung, und das Fahrzeug ist rot.
  * Dieselbe Sendung ein zweites Mal legt nichts doppelt an.
  *
- * Nur diese Spec liest das Fahrzeug: es ist danach gesperrt.
+ * Nur diese Spec liest das Fahrzeug: es ist danach gesperrt. Die beiden Tests laufen nacheinander.
  */
 const FAHRZEUGE = `http://fahrzeuge.localtest.me:${E2E_PORT}`;
 const BESCHREIBUNG = `E2E Bremslicht hinten links ohne Funktion ${Date.now() % 100_000}`;
+
+test.describe.configure({ mode: "serial" });
 
 test("Technischer Check aus dem Lagerbuch: neuer Mangel sperrt das Fahrzeug, Verwaltung sieht ihn", async ({ page, browser, request }) => {
   // Falle 10: der POST soll nicht in die Erstkompilierung des Route Handlers laufen.
@@ -81,5 +83,75 @@ test("Technischer Check aus dem Lagerbuch: neuer Mangel sperrt das Fahrzeug, Ver
   await seite.goto(`${FAHRZEUGE}/fahrzeug/${E2E_TECHNIK_FAHRZEUG_ID}`);
   await warteAufGestreamteInhalte(seite);
   await expect(seite.getByText("nicht einsatzbereit").first()).toBeVisible();
+  await verwaltung.close();
+});
+
+test("Mangel am Fahrzeug melden: vom Fahrzeug-QR zur Ausrüstung und zurück, und ohne Anmeldung über den Meldelink", async ({ page, browser, request }) => {
+  await request.get(`${FAHRZEUGE}/melden/senden`, { maxRedirects: 0 }).catch(() => undefined);
+  const gesendet = (p: Page) => p.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/melden/senden");
+
+  // Vom Fahrzeug-QR: „Mangel melden“ beginnt am Fahrzeug, „Ausrüstung“ führt ins Lagerbuch und wieder zurück.
+  await page.goto(lagerbuchUrl(`/t/${E2E_TOKEN_TECHNIK}`));
+  await page.locator("[data-rolle='wahl-mangel']").click();
+  await page.waitForURL((u) => u.hostname === "fahrzeuge.localtest.me" && u.pathname === "/melden");
+  await warteAufGestreamteInhalte(page);
+  await page.locator("[data-rolle='zu-ausruestung']").click();
+  await page.waitForURL((u) => u.pathname === "/helfer/mangel" && u.searchParams.get("ort") === E2E_TECHNIK_EINHEIT_ID);
+  await page.locator("[data-rolle='zu-fahrzeug']").click();
+  await page.waitForURL((u) => u.pathname === "/melden");
+  await warteAufGestreamteInhalte(page);
+  await page.getByRole("button", { name: "Blinker", exact: true }).click();
+  await page.locator("[data-rolle='weiter']").click();
+  const mangel = page.locator("[data-rolle='mangel']");
+  await expect(mangel).toHaveCount(1);
+  await mangel.locator("[data-rolle='beschreibung']").fill(`E2E Blinker vorn links flackert ${BESCHREIBUNG}`);
+  await mangel.getByRole("radio", { name: "Ja", exact: true }).click();
+  await page.getByLabel("Vor- und Nachname").fill("Erika Beispiel");
+  const ausDemLagerbuch = gesendet(page);
+  await page.locator("[data-rolle='senden']").click();
+  expect((await ausDemLagerbuch).status()).toBe(200);
+  await expect(page.locator("[data-rolle='melden-fertig']")).toContainText("Mangel gemeldet");
+
+  // Die Verwaltung legt einen Meldelink an.
+  const verwaltung = await browser.newContext();
+  const seite = await verwaltung.newPage();
+  await devLogin(seite, { host: "fahrzeuge.localtest.me", groups: "fahrzeuge-admin", callbackPath: "/meldungen" });
+  await seite.goto(`${FAHRZEUGE}/meldungen`);
+  await warteAufGestreamteInhalte(seite);
+  const bezeichnung = `E2E Aushang ${Date.now() % 100_000}`;
+  await seite.getByLabel("Neuer Link").fill(bezeichnung);
+  await seite.getByRole("button", { name: "Link anlegen" }).click();
+  const adresse = (await seite.getByTestId("neuer-meldelink").textContent())!;
+  await expect(seite.getByRole("img", { name: `QR-Code: ${bezeichnung}` })).toBeVisible();
+
+  // Ohne Anmeldung: Fahrzeug wählen, melden.
+  const halle = await browser.newContext();
+  const telefon = await halle.newPage();
+  await telefon.goto(adresse);
+  await warteAufGestreamteInhalte(telefon);
+  await telefon.locator("[data-rolle='fahrzeugwahl']").getByRole("link", { name: /99-65-1/ }).click();
+  await expect(telefon.locator("[data-rolle='mangel-melden']")).toBeVisible();
+  await telefon.getByRole("button", { name: "Anderer Schaden", exact: true }).click();
+  await telefon.locator("[data-rolle='weiter']").click();
+  await telefon.locator("[data-rolle='beschreibung']").fill(`E2E Sitzbezug gerissen ${BESCHREIBUNG}`);
+  await telefon.getByRole("radio", { name: "Ja", exact: true }).click();
+  await telefon.getByLabel("Vor- und Nachname").fill("Max Beispiel");
+  const ueberLink = gesendet(telefon);
+  await telefon.locator("[data-rolle='senden']").click();
+  expect((await ueberLink).status()).toBe(200);
+  await expect(telefon.locator("[data-rolle='melden-fertig']")).toBeVisible();
+
+  // Beide stehen in der Verwaltung; nach dem Widerruf öffnet der Link nichts mehr.
+  await seite.goto(`${FAHRZEUGE}/meldungen?fahrzeug=${E2E_TECHNIK_FAHRZEUG_ID}`);
+  await warteAufGestreamteInhalte(seite);
+  const zeilen = seite.getByRole("table", { name: "Meldungen" }).locator("[data-row-key]").filter({ hasText: "Direktmeldung" });
+  await expect(zeilen.filter({ hasText: "E2E Blinker" }).first()).toBeVisible();
+  await expect(zeilen.filter({ hasText: "E2E Sitzbezug" }).first()).toBeVisible();
+  await seite.getByRole("button", { name: `Link widerrufen: ${bezeichnung}` }).click();
+  await seite.getByRole("button", { name: "Widerrufen", exact: true }).last().click();
+  await expect(seite.getByRole("button", { name: `Link widerrufen: ${bezeichnung}` })).toHaveCount(0);
+  await telefon.goto(adresse);
+  await expect(telefon.locator("[data-rolle='ohne-zugang']")).toBeVisible();
+  await halle.close();
   await verwaltung.close();
 });

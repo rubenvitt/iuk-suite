@@ -151,3 +151,12 @@ nur Anhänger, sonst beide; `[X]` = nur mit Besonderheit X der Akte; `¬E` = nic
 
 Eine Kategorie ohne sichtbaren Punkt entfällt. Neue Vorschläge in `BESONDERHEITEN`: „AdBlue", „Rampe",
 „Elektrische Trittstufe".
+
+## Direktmeldung (Etappe 3)
+
+`/melden` auf dem Host der Fahrzeuge, drei Zugänge: Konto mit Modulzugang (jedes Fahrzeug), Sitzung aus dem
+Lagerbuch (ihr Fahrzeug), Meldelink `?k=` (jedes Fahrzeug im Dienst, Turnstile und Notbremse). Das
+Übergangs-Token trägt den Umfang: Karten ohne Reichweite „check“ bekommen `melden` und kommen damit nicht in den
+Check. Über den Meldelink stehen bekannte Mängel nur mit ihrer Kurzfassung, der Status ohne Begründung. Eine
+Sendung trägt mehrere Punkte, je Punkt ein neuer Mangel oder eine Ergänzung (`_lib/technik/direkt.ts`). Vom
+Lagerbuch führt „Fahrzeug | Ausrüstung“ hin und zurück; die Ausrüstung bleibt im Mangelweg des Lagerbuchs.

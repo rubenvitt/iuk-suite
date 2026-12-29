@@ -45,7 +45,10 @@ describe("IDA-490 — der Übergang in den Technischen Check", () => {
     const f = speichereFahrzeug(db, null, fahrzeugEingabe.parse(RTW));
     const token = await technikUebergang(f.id, "Lagerbuch: Karte RTW", db);
     expect(token).toEqual(expect.any(String));
-    expect(await pruefeUebergang(token!)).toEqual({ stammId: f.id, quelle: "Lagerbuch: Karte RTW" });
+    expect(await pruefeUebergang(token!)).toEqual({ stammId: f.id, quelle: "Lagerbuch: Karte RTW", umfang: "check", einheit: null });
+    const nurMelden = await technikUebergang(f.id, "Karte", db, { umfang: "melden", einheit: "rtw" });
+    expect(await pruefeUebergang(nurMelden!)).toEqual({ stammId: f.id, quelle: "Karte", umfang: "melden", einheit: "rtw" });
+    expect(technikUebergangPfad("t", "melden")).toBe("/technik/uebergang?u=t&ziel=melden");
     expect(technikUebergangPfad(token!)).toBe(`/technik/uebergang?u=${encodeURIComponent(token!)}`);
   });
 
@@ -62,9 +65,9 @@ describe("IDA-490 — die Einsatzbereitschaft für die Auswahl im Lagerbuch", ()
   it("Status und Wort; ein gelöschtes oder unbekanntes Fahrzeug ist null", () => {
     const db = testDb();
     const f = speichereFahrzeug(db, null, fahrzeugEingabe.parse(RTW));
-    expect(einsatzbereitschaft(f.id, db)).toEqual({ status: "einsatzbereit", wort: "einsatzbereit" });
+    expect(einsatzbereitschaft(f.id, db)).toEqual({ status: "einsatzbereit", wort: "einsatzbereit", offen: 0 });
     db.update(stammfahrzeug).set({ einsatzStatus: "nicht_einsatzbereit" }).run();
-    expect(einsatzbereitschaft(f.id, db)).toEqual({ status: "nicht_einsatzbereit", wort: "nicht einsatzbereit" });
+    expect(einsatzbereitschaft(f.id, db)).toEqual({ status: "nicht_einsatzbereit", wort: "nicht einsatzbereit", offen: 0 });
     expect(einsatzbereitschaft("gibt-es-nicht", db)).toBeNull();
   });
 });

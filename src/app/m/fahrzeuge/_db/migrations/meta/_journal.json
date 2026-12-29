@@ -50,6 +50,13 @@
       "when": 1798524837980,
       "tag": "0006_technik",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798533873326,
+      "tag": "0007_meldelink",
+      "breakpoints": true
     }
   ]
 }

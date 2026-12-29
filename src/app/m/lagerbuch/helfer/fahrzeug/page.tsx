@@ -9,7 +9,6 @@ import { bereichsAbweisung, startPfad } from "../../_lib/helferBereich";
 import { requireHelferSitzung } from "../../_lib/helferZugang";
 import { fahrzeugListe } from "../../_lib/lesepfade/fahrzeuge";
 import { letzterCheckZeitpunkt } from "../../_lib/lesepfade/checks";
-import { meldeOrt } from "../../_lib/maengel/daten";
 import { fmtDatumZeit } from "../../_lib/zeit";
 import { einWert } from "../../_lib/suchparameter";
 import { darfTechnikCheck, hatTechnikCheck, technikEinheit, technikPfad } from "../../_lib/technikUebergang";
@@ -27,7 +26,7 @@ export const dynamic = "force-dynamic";
  * NACH DEM FAHRZEUG-QR: FAHRZEUG PRÜFEN (IDA-490, Etappe 2) — `/helfer/fahrzeug?fz=<Einheit>`. Oben das Fahrzeug
  * mit Kennung und Einsatzbereitschaft (aus der Fahrzeugverwaltung), darunter der Kurz-Check als größte Fläche
  * (direkt `art=kurz`, die Zwischenfrage `CheckArtWahl` kommt so nicht ein zweites Mal), dann ruhige Zeilen:
- * „Mangel melden“ (der Mangelweg des Lagerbuchs, nur wenn er die Einheit kennt), „Technik prüfen“ (der
+ * „Mangel melden“ (am Fahrzeug, in der Fahrzeugverwaltung; von dort weiter zur Ausrüstung), „Technik prüfen“ (der
  * technische Check der Fahrzeugverwaltung, über `fahrzeug/technik/route.ts`) und „Mehr“ mit dem Voll-Check.
  * Gibt es den technischen Check nicht (Tasche, keine Verknüpfung, Fahrzeugverwaltung ohne Adresse, Zugang reicht
  * nicht), geht es direkt in den Lagerbuch-Check wie bisher. Die Einheit wählt die Seite wie die Check-Seite: die
@@ -61,9 +60,8 @@ export default async function FahrzeugAuswahl({ searchParams }: { searchParams: 
     q.set("art", art);
     return `/helfer/check?${q}`;
   };
-  // „Mangel melden“ nur, wenn der Mangelweg des Lagerbuchs diese Einheit kennt.
-  const mangelOrt = meldeOrt(db, gewaehlt.id);
-  const offen = mangelOrt ? offeneMaengel(db, gewaehlt.id) : 0;
+  // „Mangel melden“ beginnt am Fahrzeug, die Ausrüstung ist dort einen Tipp entfernt; gezählt wird beides.
+  const offen = offeneMaengel(db, gewaehlt.id) + (einsatz?.offen ?? 0);
   return (
     <HelferRahmen aktiv="check" titel="Check" reichweite={zugang.reichweite} sitzungsetikett={sitzungsEtikett(zugang)} laeuftAb={zugang.laeuftAb}>
       {uebergangen && <ScanHinweis gescannt={uebergangen} gezeigt={gewaehlt} />}
@@ -84,16 +82,14 @@ export default async function FahrzeugAuswahl({ searchParams }: { searchParams: 
         </span>
       </Link>
       <div className={s.wahlListe} data-rolle="pruef-wahl">
-        {mangelOrt && (
-          <Link className={`${s.zeile} ${s.wahlZeile}`} href={`/helfer/mangel?${new URLSearchParams({ ort: gewaehlt.id })}`} data-rolle="wahl-mangel">
-            <span className={s.zeileHaupt}>
-              <span className={s.wahlText}>Mangel melden</span>
-              {offen > 0 && <> <HelferChip ton="gelb">{offen} offen</HelferChip></>}
-            </span>
-            <Ikone name="chevron-rechts" groesse={16} />
-          </Link>
-        )}
-        {/* Ein einfacher Link: das Ziel leitet auf einen anderen Host um (Falle 25). */}
+        {/* Einfache Links: das Ziel leitet auf einen anderen Host um (Falle 25). */}
+        <a className={`${s.zeile} ${s.wahlZeile}`} href={technikPfad(gewaehlt.id, "melden")} data-rolle="wahl-mangel">
+          <span className={s.zeileHaupt}>
+            <span className={s.wahlText}>Mangel melden</span>
+            {offen > 0 && <> <HelferChip ton="gelb">{offen} offen</HelferChip></>}
+          </span>
+          <Ikone name="chevron-rechts" groesse={16} />
+        </a>
         <a className={`${s.zeile} ${s.wahlZeile}`} href={technikPfad(gewaehlt.id)} data-rolle="wahl-technik">
           <span className={s.zeileHaupt}><span className={s.wahlText}>Technik prüfen</span></span>
           <Ikone name="chevron-rechts" groesse={16} />

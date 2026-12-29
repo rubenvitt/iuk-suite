@@ -8,7 +8,7 @@ import { istTag } from "../akte/eingabe";
 import { BEGRUENDUNG_MAX, BEMERKUNG_MAX, BESCHREIBUNG_MAX, MAX_FOTOS_JE_MANGEL, MAX_MAENGEL, NAME_MAX, STELLE_MAX } from "./grenzen";
 import {
   CHECK_ARTEN, EINSATZ_STATUS, EINSCHAETZUNGEN, ERGEBNISSE, FUELLSTUFEN, MELDUNG_STATUS,
-  type CheckEingabe, type CheckFilter, type EinsatzEingabe, type MeldungEingabe, type MeldungFilter, type SperrEingabe,
+  type CheckEingabe, type CheckFilter, type DirektEingabe, type EinsatzEingabe, type MeldungEingabe, type MeldungFilter, type SperrEingabe,
 } from "./typen";
 
 const text = (max: number) => z.string({ error: "Bitte als Text angeben." }).trim().max(max, `Höchstens ${max} Zeichen.`);
@@ -91,12 +91,15 @@ export function checkFilterAus(r: Roh, heute: string): ListenFilter<CheckFilter>
 const kennung = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Ungültige Kennung.");
 const anzahlFotos = z.number().int().min(0).max(MAX_FOTOS_JE_MANGEL);
 
+const neuerMangel = z.object({
+  art: z.literal("neu"), schluessel: kennung, beschreibung: text(BESCHREIBUNG_MAX), schadensstelle: text(STELLE_MAX).default(""),
+  einschaetzung: z.enum(EINSCHAETZUNGEN, { error: "Wähl eine Einschätzung." }), fotos: anzahlFotos.default(0),
+});
+const bekannterMangel = z.object({ art: z.literal("bekannt"), schluessel: kennung, meldungId: kennung, beobachtung: text(BESCHREIBUNG_MAX).default(""), fotos: anzahlFotos.default(0) });
+
 export const mangelEintrag = z.discriminatedUnion("art", [
-  z.object({
-    art: z.literal("neu"), schluessel: kennung, beschreibung: text(BESCHREIBUNG_MAX), schadensstelle: text(STELLE_MAX).default(""),
-    einschaetzung: z.enum(EINSCHAETZUNGEN, { error: "Wähl eine Einschätzung." }), fotos: anzahlFotos.default(0),
-  }),
-  z.object({ art: z.literal("bekannt"), schluessel: kennung, meldungId: kennung, beobachtung: text(BESCHREIBUNG_MAX).default(""), fotos: anzahlFotos.default(0) }),
+  neuerMangel,
+  bekannterMangel,
   z.object({ art: z.literal("gesperrt"), schluessel: kennung, meldungId: kennung }),
 ]);
 
@@ -126,6 +129,19 @@ export const sperrEingabe = z.object({
   schadensstelle: text(STELLE_MAX).default(""),
   fotos: anzahlFotos.default(0),
 });
+
+/** Mangel direkt melden (Etappe 3): mindestens ein Punkt, jeder neu oder eine Ergänzung. */
+export const direktEingabe = z.object({
+  stammId: kennung,
+  vorgangId: kennung,
+  name: text(NAME_MAX).min(1, "Name fehlt."),
+  eintraege: z.array(z.object({
+    punkt: kennung.nullable().default(null),
+    mangel: z.discriminatedUnion("art", [neuerMangel, bekannterMangel]),
+  })).min(1, "Wähl mindestens einen Punkt.").max(MAX_MAENGEL, `Höchstens ${MAX_MAENGEL} Mängel auf einmal.`),
+});
+const _vertragDirekt: Gleich<z.output<typeof direktEingabe>, DirektEingabe> = true;
+void _vertragDirekt;
 
 const _vertragCheck: [Gleich<z.output<typeof checkEingabe>, CheckEingabe>, Gleich<z.output<typeof sperrEingabe>, SperrEingabe>] = [true, true];
 void _vertragCheck;
