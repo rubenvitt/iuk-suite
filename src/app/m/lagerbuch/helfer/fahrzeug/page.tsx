@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
  * (direkt `art=kurz`, die Zwischenfrage `CheckArtWahl` kommt so nicht ein zweites Mal), dann ruhige Zeilen:
  * „Mangel melden“ (am Fahrzeug, in der Fahrzeugverwaltung; von dort weiter zur Ausrüstung), „Technik prüfen“ (der
  * technische Check der Fahrzeugverwaltung, über `fahrzeug/technik/route.ts`) und „Mehr“ mit dem Voll-Check.
- * Gibt es den technischen Check nicht (Tasche, keine Verknüpfung, Fahrzeugverwaltung ohne Adresse, Zugang reicht
+ * Gibt es den technischen Check nicht (kein Fahrzeug zur Einheit, Fahrzeugverwaltung ohne Adresse, Zugang reicht
  * nicht), geht es direkt in den Lagerbuch-Check wie bisher. Die Einheit wählt die Seite wie die Check-Seite: die
  * Bindung der Karte vor `?fz=`. `gescannt` reist mit (DRK-373, `_lib/ortZiel.ts`).
  */

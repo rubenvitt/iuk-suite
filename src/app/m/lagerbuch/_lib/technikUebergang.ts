@@ -3,31 +3,59 @@
  * die Auswahlseite (`helfer/fahrzeug/page.tsx`) neben dem Lagerbuch-Check „Fahrzeug technisch prüfen“ an; der
  * Knopf geht auf `helfer/fahrzeug/technik/route.ts`, die hier prüft und weiterleitet.
  *
- * Angeboten wird er nur, wenn die Einheit ein Fahrzeug ist, mit einem Stammfahrzeug verknüpft (`stammId`), und
- * die Fahrzeugverwaltung eine Adresse hat (`moduleUrl`). Erlaubt nur mit Reichweite „check“ und einer Karte, die
+ * Angeboten wird er nur, wenn die Einheit zu einem Stammfahrzeug gehört und die Fahrzeugverwaltung eine Adresse hat
+ * (`moduleUrl`). Sie gehört dazu über den Abgleich (`stammId`), sonst über Kennzeichen oder Funkkenner: die Karten, die
+ * schon in den Fahrzeugen kleben, hängen auch an Taschen und an nie abgeglichenen Einheiten (IDA-493). Erlaubt nur mit Reichweite „check“ und einer Karte, die
  * an keine oder an GENAU diese Einheit gebunden ist, oder mit einer Anmeldung.
  *
  * Aus dem Modul fahrzeuge kommt nur, was `fahrzeuge/_lib/bereitstellung.ts` herausgibt. Kein `"use client"`.
  */
 import { eq } from "drizzle-orm";
+import { bereitgestellteFahrzeuge, kurzname, type BereitgestelltesFahrzeug } from "@/app/m/fahrzeuge/_lib/bereitstellung";
 import { moduleUrl } from "@/core/shell/moduleUrl";
 import type { DB } from "../_db/client";
 import { lagerorte } from "../_db/schema";
 import { darf } from "./helferBereich";
 import type { HelferZugang } from "./helferZugang";
 
-export type TechnikEinheit = { id: string; einheitenart: string | null; stammId: string | null };
+export type TechnikEinheit = { id: string; stammId: string | null };
 
-/** Die Verknüpfung einer Einheit; `null`, wenn es sie nicht gibt. */
-export function technikEinheit(db: DB, lagerortId: string): TechnikEinheit | null {
-  const e = db.select({ id: lagerorte.id, einheitenart: lagerorte.einheitenart, stammId: lagerorte.stammId, typ: lagerorte.typ, aktiv: lagerorte.aktiv })
-    .from(lagerorte).where(eq(lagerorte.id, lagerortId)).get();
-  return e && e.typ === "fahrzeug" && e.aktiv ? { id: e.id, einheitenart: e.einheitenart, stammId: e.stammId } : null;
+const eng = (s: string | null): string => (s ?? "").toUpperCase().replace(/[^A-ZÄÖÜ0-9]/g, "");
+
+/**
+ * Das eine Fahrzeug im Dienst, das dasselbe Kennzeichen trägt, sonst das eine, dessen Funkkenner oder Kurzname der Name
+ * der Einheit ist. Trifft es mehrere, ist es keins. Ein Kennzeichen ohne Ziffer („UE-RK ?“) ist ein Platzhalter.
+ */
+export function stammZurEinheit(e: { name: string; kennung: string | null }, stamm: readonly BereitgestelltesFahrzeug[]): string | null {
+  const imDienst = stamm.filter((f) => f.aktiv);
+  const schild = eng(e.kennung);
+  const einer = (treffer: BereitgestelltesFahrzeug[]) => (treffer.length === 1 ? treffer[0].id : null);
+  if (/\d/.test(schild)) {
+    const treffer = imDienst.filter((f) => eng(f.kennzeichen) === schild);
+    if (treffer.length > 0) return einer(treffer);
+  }
+  const name = eng(e.name);
+  return name === "" ? null : einer(imDienst.filter((f) => f.funkkenner && (eng(f.funkkenner) === name || eng(kurzname(f)) === name)));
 }
 
-/** Hat diese Einheit einen technischen Check? Fahrzeug, verknüpft, Fahrzeugverwaltung erreichbar. */
+/** Die Einheit mit ihrem Stammfahrzeug; `null`, wenn es sie nicht gibt. */
+export function technikEinheit(db: DB, lagerortId: string): TechnikEinheit | null {
+  const e = db.select({ id: lagerorte.id, name: lagerorte.name, kennung: lagerorte.kennung, einheitenart: lagerorte.einheitenart, stammId: lagerorte.stammId, typ: lagerorte.typ, aktiv: lagerorte.aktiv })
+    .from(lagerorte).where(eq(lagerorte.id, lagerortId)).get();
+  if (!e || e.typ !== "fahrzeug" || !e.aktiv) return null;
+  // Der Verweis gilt nur am Fahrzeug; an einer Tasche ist er ein Rest.
+  if (e.einheitenart === "fahrzeug" && e.stammId) return { id: e.id, stammId: e.stammId };
+  try {
+    return { id: e.id, stammId: stammZurEinheit(e, bereitgestellteFahrzeuge().fahrzeuge) };
+  } catch {
+    // Fahrzeugverwaltung nicht lesbar: der Lagerbuch-Check läuft weiter.
+    return { id: e.id, stammId: null };
+  }
+}
+
+/** Hat diese Einheit einen technischen Check? Fahrzeug bekannt, Fahrzeugverwaltung erreichbar. */
 export function hatTechnikCheck(e: TechnikEinheit | null, url: (key: string) => string | null = moduleUrl): e is TechnikEinheit & { stammId: string } {
-  return e !== null && e.einheitenart === "fahrzeug" && !!e.stammId && url("fahrzeuge") !== null;
+  return e !== null && !!e.stammId && url("fahrzeuge") !== null;
 }
 
 /** Darf dieser Zugang an dieser Einheit technisch prüfen? */
