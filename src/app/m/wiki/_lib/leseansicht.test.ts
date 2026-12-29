@@ -15,7 +15,7 @@ const IP = "203.0.113.9";
 
 function aufbau() {
   const db = testDb();
-  const funk = bereichAnlegen(db, ADMIN, { name: "Funk und Kommunikation", schreiben: [GRUPPE.iuk] });
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk und Kommunikation", lesenAlle: true, schreiben: [GRUPPE.iuk] });
   const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
   const kanaele = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Kanäle", inhalt: "Rufgruppe TMO 1 für die Führung." });
   const akkus = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Akkus", inhalt: "Laden nach jedem Dienst.", elternId: kanaele.id });

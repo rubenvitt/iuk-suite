@@ -21,8 +21,10 @@ import { requireWikiAktion, type PersonAkteur } from "../_lib/zugang";
 
 /** Riegel, dann der Vorgang im Audit-Kontext der Person; ein `WikiFehler` wird zum Ergebnis. */
 async function fuehreAus<T>(optionen: { admin?: boolean; frisch?: boolean }, arbeit: (db: WikiDb, akteur: PersonAkteur) => T | Promise<T>): Promise<Ergebnis<T>> {
-  const akteur = await requireWikiAktion({ admin: optionen.admin });
-  const r = await withAuditContext({ actor: auditAkteur(akteur) }, () => alsErgebnis(() => arbeit(getDb(), akteur)));
+  const r = await alsErgebnis(async () => {
+    const akteur = await requireWikiAktion({ admin: optionen.admin });
+    return withAuditContext({ actor: auditAkteur(akteur) }, () => arbeit(getDb(), akteur));
+  });
   if (r.ok && optionen.frisch !== false) revalidatePath("/m/wiki", "layout");
   return r;
 }

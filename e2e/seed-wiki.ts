@@ -44,7 +44,7 @@ function seede(): void {
   if (db.select({ id: bereiche.id }).from(bereiche).where(eq(bereiche.id, WIKI_E2E_BEREICH.id)).get()) return;
   db.transaction((tx) => {
     tx.insert(bereiche).values({
-      ...WIKI_E2E_BEREICH, sortierung: 90, lesen: [], schreiben: [WIKI_E2E_GRUPPE.id], freigabeAn: true, freigabeToken: WIKI_E2E_TOKEN,
+      ...WIKI_E2E_BEREICH, sortierung: 90, lesenAlle: true, lesen: [], schreiben: [WIKI_E2E_GRUPPE.id], freigabeAn: true, freigabeToken: WIKI_E2E_TOKEN,
       freigabeHash: freigabeHash(WIKI_E2E_TOKEN), freigabeGueltigTage: null, freigabeAblaufAm: null, angelegtAm: jetzt, geaendertAm: jetzt,
     }).run();
     tx.insert(bereiche).values({ ...WIKI_E2E_INTERN, sortierung: 91, lesen: [WIKI_E2E_GRUPPE.id], schreiben: [WIKI_E2E_GRUPPE.id], angelegtAm: jetzt, geaendertAm: jetzt }).run();

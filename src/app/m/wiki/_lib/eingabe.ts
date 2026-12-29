@@ -20,15 +20,29 @@ const gruppen = z.array(idSchema).max(GRUPPEN_MAX).transform((g) => [...new Set(
 
 const slug = z.string().trim().toLowerCase().min(1).max(SLUG_MAX).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Nur Kleinbuchstaben, Ziffern und Bindestriche.");
 
+const bereichName = z.string().trim().min(1, "Bitte einen Namen eingeben.").max(NAME_MAX);
+
+/** Ohne Angabe beginnt ein Bereich geschlossen: nur die Admins des Wikis. */
 export const bereichEingabe = z.object({
-  name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(NAME_MAX),
+  name: bereichName,
   slug: slug.optional(),
+  lesenAlle: z.boolean().default(false),
   lesen: gruppen.default([]),
   schreiben: gruppen.default([]),
 });
 export type BereichEingabe = z.input<typeof bereichEingabe>;
 
-export const bereichAenderung = bereichEingabe.partial();
+/**
+ * Nicht `bereichEingabe.partial()`: Zod 4 setzt dort die Vorgaben auch für fehlende Felder ein, und wer nur den Namen
+ * oder nur `schreiben` ändert, leerte damit `lesen`.
+ */
+export const bereichAenderung = z.object({
+  name: bereichName.optional(),
+  slug: slug.optional(),
+  lesenAlle: z.boolean().optional(),
+  lesen: gruppen.optional(),
+  schreiben: gruppen.optional(),
+});
 export type BereichAenderung = z.input<typeof bereichAenderung>;
 
 export const seiteAnlegenEingabe = z.object({

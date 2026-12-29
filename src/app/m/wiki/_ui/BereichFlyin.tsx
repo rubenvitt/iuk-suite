@@ -21,6 +21,8 @@ const GUELTIG: { value: string; label: string; tage: FreigabeGueltigkeit }[] = [
   { value: "90", label: "90 Tage", tage: 90 },
 ];
 
+type Zugriff = Pick<BereichVerwaltungDTO, "lesenAlle" | "lesen" | "schreiben">;
+
 function adresse(token: string): string {
   return `${typeof window === "undefined" ? "" : window.location.origin}${freigabePfad(token)}`;
 }
@@ -40,6 +42,8 @@ export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
   const { message } = App.useApp();
   const [laeuft, starte] = useTransition();
   const [offen, setOffen] = useState(true);
+  // Eigener Stand der Auswahl: mehrere Gruppen lassen sich nacheinander wählen, ohne auf den Server zu warten.
+  const [zugriff, setZugriff] = useState<Zugriff>({ lesenAlle: bereich.lesenAlle, lesen: bereich.lesen, schreiben: bereich.schreiben });
   const f = bereich.freigabe;
   const an = f.an && !!f.token;
 
@@ -48,6 +52,18 @@ export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
       const r = await arbeit();
       if (!r.ok) message.error(r.fehler);
       else if (erfolg) message.success(erfolg);
+    });
+  }
+
+  /** Speichert nur das geänderte Feld; lehnt der Server ab, steht wieder der vorige Wert da. */
+  function setze<K extends keyof Zugriff>(feld: K, wert: Zugriff[K]) {
+    const vorher = zugriff[feld];
+    setZugriff((z) => ({ ...z, [feld]: wert }));
+    starte(async () => {
+      const r = await bereichAendernAction(bereich.id, { [feld]: wert });
+      if (r.ok) return;
+      message.error(r.fehler);
+      setZugriff((z) => ({ ...z, [feld]: vorher }));
     });
   }
 
@@ -152,17 +168,21 @@ export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
             label: "Zugriff",
             children: (
               <div className={s.stapel}>
+                <label className={s.schalterZeile}>
+                  <strong>Lesen für alle mit Zugang zum Wiki</strong>
+                  <Switch checked={zugriff.lesenAlle} aria-label="Lesen für alle mit Zugang zum Wiki" onChange={(an) => setze("lesenAlle", an)} />
+                </label>
                 <div className={`${s.feldgruppe} ${s.senkrecht}`}>
                   <label className={s.feldname} htmlFor="wiki-zugriff-lesen">Lesen</label>
                   <Select
                     id="wiki-zugriff-lesen"
                     mode="multiple"
                     optionFilterProp="label"
-                    value={bereich.lesen}
+                    value={zugriff.lesen}
                     options={optionen}
-                    placeholder="Alle mit Zugang zum Wiki"
-                    disabled={laeuft}
-                    onChange={(v: string[]) => fuehre(() => bereichAendernAction(bereich.id, { lesen: v }))}
+                    placeholder={zugriff.lesenAlle ? "Alle mit Zugang zum Wiki" : "Nur Admins des Wikis"}
+                    disabled={zugriff.lesenAlle}
+                    onChange={(v: string[]) => setze("lesen", v)}
                   />
                 </div>
                 <div className={`${s.feldgruppe} ${s.senkrecht}`}>
@@ -171,11 +191,10 @@ export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
                     id="wiki-zugriff-schreiben"
                     mode="multiple"
                     optionFilterProp="label"
-                    value={bereich.schreiben}
+                    value={zugriff.schreiben}
                     options={optionen}
                     placeholder="Nur Admins des Wikis"
-                    disabled={laeuft}
-                    onChange={(v: string[]) => fuehre(() => bereichAendernAction(bereich.id, { schreiben: v }))}
+                    onChange={(v: string[]) => setze("schreiben", v)}
                   />
                 </div>
                 <div className={s.knopfreihe}>

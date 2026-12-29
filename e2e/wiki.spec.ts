@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { devLogin, E2E_PORT, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
+import { WIKI_E2E_GRUPPE } from "./helpers/wiki";
 
 /**
  * MODUL WIKI im echten Browser: Bereich anlegen, Seite schreiben und lesen, bearbeiten, über die Suchpalette
@@ -142,27 +143,34 @@ test.describe("Wiki am Desktop", () => {
     await dialog.locator("button", { hasText: "Schließen" }).click();
     await expect(page.getByTestId("wiki-gruppe-zeile").filter({ hasText: gruppe })).toContainText("1 Mitglied");
 
-    // Vorher darf sie im Bereich nur lesen.
+    // Ein neuer Bereich ist geschlossen: ohne Gruppe sieht sie ihn nicht.
     await nutzer.goto(bereichUrl);
     await warteAufGestreamteInhalte(nutzer);
-    await expect(nutzer.getByRole("heading", { level: 1, name: bereich })).toBeVisible();
-    await expect(nutzer.getByRole("main").getByRole("button", { name: "Neue Seite" })).toHaveCount(0);
+    await expect(nutzer.getByRole("heading", { level: 1, name: bereich })).toHaveCount(0);
 
     await page.goto(bereichUrl);
     await warteAufGestreamteInhalte(page);
     await klickeWennRuhig(page.getByRole("main").getByRole("button", { name: "Zugriff", exact: true }));
     const flyin = page.getByTestId("wiki-bereich-flyin");
     await expect(flyin).toBeVisible();
-    await flyin.getByLabel("Schreiben").click();
-    await page.keyboard.type(`Redakteure ${nr}`);
-    const speichern = page.waitForResponse((r) => r.request().method() === "POST" && r.url().startsWith(url("/")));
-    await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: gruppe }).click();
-    expect((await speichern).ok()).toBe(true);
-    await page.keyboard.press("Escape");
+    async function waehle(feld: "Lesen" | "Schreiben", name: string): Promise<void> {
+      await flyin.getByRole("combobox", { name: feld, exact: true }).click();
+      await page.keyboard.type(name);
+      const speichern = page.waitForResponse((r) => r.request().method() === "POST" && r.url().startsWith(url("/")));
+      await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: name }).click();
+      expect((await speichern).ok()).toBe(true);
+      await flyin.getByRole("tab", { name: "Zugriff" }).click(); // schließt die offene Auswahl, sie verdeckt das nächste Feld
+      await expect(page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")).toHaveCount(0);
+    }
+    // Erst lesend eine Gruppe, dann schreibend eine andere: beide bleiben stehen.
+    await waehle("Lesen", WIKI_E2E_GRUPPE.name);
+    await waehle("Schreiben", gruppe);
+    await expect(flyin).toContainText(WIKI_E2E_GRUPPE.name);
 
     await page.goto(url("/bereiche"));
     await warteAufGestreamteInhalte(page);
     await expect(page.getByTestId("wiki-bereich-zeile").filter({ hasText: bereich })).toContainText(`Schreiben: ${gruppe}`);
+    await expect(page.getByTestId("wiki-bereich-zeile").filter({ hasText: bereich })).toContainText(`Lesen: ${WIKI_E2E_GRUPPE.name}`);
     await page.goto(url("/gruppen"));
     await warteAufGestreamteInhalte(page);
     await expect(page.getByTestId("wiki-gruppe-zeile").filter({ hasText: gruppe })).toContainText("in 1 Bereich");

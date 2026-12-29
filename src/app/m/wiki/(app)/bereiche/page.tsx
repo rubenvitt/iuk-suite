@@ -17,6 +17,7 @@ export default async function BereicheSeite() {
     id: b.id,
     name: b.name,
     slug: b.slug,
+    lesenAlle: b.lesenAlle,
     lesen: namen(b.lesen),
     schreiben: namen(b.schreiben),
     freigabeAktiv: b.freigabeAktiv,

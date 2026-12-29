@@ -392,7 +392,7 @@ export async function dateiLoeschen(db: WikiDb, akteur: Akteur, dateiId: string)
 
 function verwaltungDto(db: WikiDb, akteur: Akteur, b: BereichZeile, jetzt: number): BereichVerwaltungDTO {
   return {
-    ...bereichDto(akteur, b, jetzt), lesen: b.lesen, schreiben: b.schreiben,
+    ...bereichDto(akteur, b, jetzt), lesenAlle: b.lesenAlle, lesen: b.lesen, schreiben: b.schreiben,
     freigabe: {
       an: b.freigabeAn, token: b.freigabeToken, gueltigTage: b.freigabeGueltigTage as FreigabeGueltigkeit, ablaufAm: b.freigabeAblaufAm,
       abgelaufen: freigabeAbgelaufen(b, jetzt), ...aufrufStatistik(db, b.id, jetzt),
@@ -420,7 +420,7 @@ export function bereichAnlegen(db: WikiDb, akteur: Akteur, eingabe: unknown): Be
     const m = tx.select({ m: max(bereiche.sortierung) }).from(bereiche).get();
     const zeile = tx.insert(bereiche).values({
       id: randomUUID(), name: e.name, slug: freierBereichSlug(tx, e.slug ?? e.name), sortierung: (m?.m ?? -1) + 1,
-      lesen: e.lesen, schreiben: e.schreiben, angelegtAm: jetzt, geaendertAm: jetzt,
+      lesenAlle: e.lesenAlle, lesen: e.lesen, schreiben: e.schreiben, angelegtAm: jetzt, geaendertAm: jetzt,
     }).returning().get();
     return verwaltungDto(tx, akteur, zeile, jetzt);
   });
@@ -433,7 +433,7 @@ function pruefeGruppen(tx: WikiDb, ids: readonly string[], feld: "lesen" | "schr
   if (ids.some((id) => !da.has(id))) throw new WikiFehler("ungueltig", GRUPPE_FEHLT, { [feld]: GRUPPE_FEHLT });
 }
 
-/** Umbenennen, Slug und Zugriff (`lesen`/`schreiben`) ändern. Ein belegter Slug wird abgelehnt, nicht umgebogen. */
+/** Umbenennen, Slug und Zugriff (`lesenAlle`/`lesen`/`schreiben`) ändern. Ein belegter Slug wird abgelehnt, nicht umgebogen. */
 export function bereichAendern(db: WikiDb, akteur: Akteur, bereichId: string, eingabe: unknown): BereichVerwaltungDTO {
   mussAdmin(akteur);
   const e = geprueft(bereichAenderung, eingabe);
@@ -447,6 +447,7 @@ export function bereichAendern(db: WikiDb, akteur: Akteur, bereichId: string, ei
     const jetzt = Date.now();
     const zeile = tx.update(bereiche).set({
       ...(e.name !== undefined ? { name: e.name } : {}), ...(e.slug !== undefined ? { slug: e.slug } : {}),
+      ...(e.lesenAlle !== undefined ? { lesenAlle: e.lesenAlle } : {}),
       ...(e.lesen !== undefined ? { lesen: e.lesen } : {}), ...(e.schreiben !== undefined ? { schreiben: e.schreiben } : {}), geaendertAm: jetzt,
     }).where(eq(bereiche.id, b.id)).returning().get();
     return verwaltungDto(tx, akteur, zeile, jetzt);
@@ -584,8 +585,8 @@ export function gruppeUmbenennen(db: WikiDb, akteur: Akteur, gruppeId: string, e
 }
 
 /**
- * Löscht eine Gruppe — nur, wenn kein Bereich sie nennt. Fiele sie aus einem `lesen` heraus und das wäre danach
- * leer, könnten plötzlich alle mit Zugang lesen.
+ * Löscht eine Gruppe — nur, wenn kein Bereich sie nennt. Sonst verlören ihre Mitglieder dort still
+ * den Zugriff.
  */
 export function gruppeLoeschen(db: WikiDb, akteur: Akteur, gruppeId: string): void {
   mussAdmin(akteur);

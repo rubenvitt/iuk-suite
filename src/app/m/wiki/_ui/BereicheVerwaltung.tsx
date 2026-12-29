@@ -16,6 +16,7 @@ export interface BereichZeile {
   id: string;
   name: string;
   slug: string;
+  lesenAlle: boolean;
   /** Namen der Wiki-Gruppen. */
   lesen: string[];
   schreiben: string[];
@@ -68,7 +69,7 @@ export function BereicheVerwaltung({ bereiche }: { bereiche: BereichZeile[] }) {
                 </span>
               </span>
               <span className={s.zeileAktionen}>
-                <span className={`${s.chip} ${s.chipLang}`}>Lesen: {b.lesen.length ? b.lesen.join(", ") : "alle"}</span>
+                <span className={`${s.chip} ${s.chipLang}`}>Lesen: {b.lesenAlle ? "alle" : b.lesen.length ? b.lesen.join(", ") : "nur Admins"}</span>
                 <span className={`${s.chip} ${s.chipLang}`}>Schreiben: {b.schreiben.length ? b.schreiben.join(", ") : "nur Admins"}</span>
                 {b.freigabeAktiv && <span className={s.chip}><Icons8Ikone name="link" groesse={12} />Freigabelink aktiv</span>}
               </span>
