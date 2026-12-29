@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ladeAkten, speicherePruefung, speichereReifensatz } from "./akte/daten";
 import { speichereFahrzeug } from "./daten";
 import { fahrzeugEingabe } from "./eingabe";
-import { seedLokalAkten, seedLokalFahrzeuge } from "./seedLokal";
+import { seedLokalAkten, seedLokalFahrzeuge, seedLokalTechnik } from "./seedLokal";
+import { listeChecks, listeMeldungen } from "./technik/daten";
 import { testDb, type TestDb } from "./testDb";
 
 const zaehle = (db: TestDb) => Object.fromEntries(["stammfahrzeug", "fahrzeugakte", "pruefung", "reifensatz"].map((t) =>
@@ -11,11 +12,11 @@ const zaehle = (db: TestDb) => Object.fromEntries(["stammfahrzeug", "fahrzeugakt
 describe("seedLokalFahrzeuge", () => {
   it("füllt einen leeren Bestand mit Fahrzeugen und Akten und ist beim zweiten Lauf still", async () => {
     const db = testDb();
-    expect(await seedLokalFahrzeuge(db)).toEqual(["fahrzeuge: 6 Beispielfahrzeuge angelegt", "fahrzeuge: 6 Fahrzeugakten gefüllt"]);
+    expect(await seedLokalFahrzeuge(db)).toEqual(["fahrzeuge: 6 Beispielfahrzeuge angelegt", "fahrzeuge: 6 Fahrzeugakten gefüllt", "fahrzeuge: 5 Fahrzeugmeldungen angelegt"]);
     const stand = zaehle(db);
     expect(stand).toEqual({ stammfahrzeug: 6, fahrzeugakte: 6, pruefung: 24, reifensatz: 10 });
     const vorher = ladeAkten(db);
-    expect(await seedLokalFahrzeuge(db)).toEqual(["fahrzeuge: Bestand vorhanden, kein Fahrzeug angelegt", "fahrzeuge: Akten vorhanden, nichts geändert"]);
+    expect(await seedLokalFahrzeuge(db)).toEqual(["fahrzeuge: Bestand vorhanden, kein Fahrzeug angelegt", "fahrzeuge: Akten vorhanden, nichts geändert", "fahrzeuge: Meldungen oder Checks vorhanden, nichts geändert"]);
     expect(zaehle(db)).toEqual(stand);
     expect(ladeAkten(db)).toEqual(vorher);
   });
@@ -24,7 +25,7 @@ describe("seedLokalFahrzeuge", () => {
     const db = testDb();
     await seedLokalFahrzeuge(db);
     db.$client.exec("DELETE FROM pruefung; DELETE FROM reifensatz; DELETE FROM fahrzeugakte");
-    expect(await seedLokalFahrzeuge(db)).toEqual(["fahrzeuge: Bestand vorhanden, kein Fahrzeug angelegt", "fahrzeuge: 6 Fahrzeugakten gefüllt"]);
+    expect(await seedLokalFahrzeuge(db)).toEqual(["fahrzeuge: Bestand vorhanden, kein Fahrzeug angelegt", "fahrzeuge: 6 Fahrzeugakten gefüllt", "fahrzeuge: Meldungen oder Checks vorhanden, nichts geändert"]);
     expect(zaehle(db)).toEqual({ stammfahrzeug: 6, fahrzeugakte: 6, pruefung: 24, reifensatz: 10 });
   });
 
@@ -58,5 +59,20 @@ describe("seedLokalFahrzeuge", () => {
     expect(nach("Rotkreuz Uelzen 11-11-1").aufgezogen).toBe("Sommer");
     const anhaenger = nach("Anhänger Betreuung Uelzen");
     expect(anhaenger).toMatchObject({ km: null, kmAm: null, technik: { staerke: null, besonderheiten: ["Tempo 100", "Auflaufbremse"] } });
+  });
+
+  it("legt Meldungen und Checks an: der RTW ist nicht einsatzbereit, der KTW ungeklärt — und nur einmal", async () => {
+    const db = testDb();
+    await seedLokalFahrzeuge(db);
+    const nach = (name: string) => ladeAkten(db, { mitInaktiven: true }).find((a) => a.fahrzeug.funkrufname === name)!.fahrzeug;
+    expect(nach("Rotkreuz Uelzen 11-83-1").einsatz).toMatchObject({ status: "nicht_einsatzbereit", text: "Bremse zieht beim Bremsen deutlich nach links" });
+    expect(nach("Rotkreuz Uelzen 11-85-1").einsatz.status).toBe("ungeklaert");
+    expect(nach("Rotkreuz Uelzen 11-11-1").einsatz.status).toBe("einsatzbereit");
+    expect(listeMeldungen(db).map((m) => m.status).sort()).toEqual(["erledigt", "in_bearbeitung", "offen", "offen", "offen"]);
+    const checks = listeChecks(db);
+    expect(checks).toHaveLength(4);
+    expect(checks.find((c) => c.maengel > 0)).toMatchObject({ fahrzeug: "RTW 11-83-1", maengel: 2 });
+    expect(seedLokalTechnik(db)).toBe(0);
+    expect(listeMeldungen(db)).toHaveLength(5);
   });
 });

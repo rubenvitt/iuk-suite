@@ -56,8 +56,10 @@ Verfall und MHD sind fachlich verschieden und bleiben getrennt; „Kritische Art
 |---|---|
 | **einsatzbereit** | darf raus, nichts offen |
 | **einsatzbereit mit Mangel** | darf raus, ein Mangel ist gemeldet |
+| **eingeschränkt** | darf nur für den genannten Einsatzbereich raus (Fahrzeuge, IDA-490) |
+| **ungeklärt** | ein Mangel ist gemeldet, ob es raus darf, ist noch offen (Fahrzeuge, IDA-490) |
 | **nicht einsatzbereit** | darf nicht raus |
-| **außer Dienst** | vorübergehend aus dem Bestand genommen (Gegenstück: **im Dienst**, nicht „aktiv") |
+| **außer Dienst** | vorübergehend aus dem Bestand genommen (Gegenstück: **im Dienst**, nicht „aktiv"); bei Fahrzeugen unabhängig von der Einsatzbereitschaft |
 | **ausgemustert** | endgültig weg, bleibt als Nachweis |
 
 ## Ausleihen

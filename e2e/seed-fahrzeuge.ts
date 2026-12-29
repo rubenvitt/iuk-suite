@@ -14,10 +14,11 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { openModuleDatabase, moduleDbPath } from "@/core/db";
 import { getDb } from "@/app/m/fahrzeuge/_db/client";
-import { fahrzeugakte, pruefung, reifensatz, stammfahrzeug } from "@/app/m/fahrzeuge/_db/schema";
+import { fahrzeugakte, fahrzeugmeldung, meldungsverknuepfung, meldungsverlauf, pruefung, reifensatz, stammfahrzeug, technikcheck } from "@/app/m/fahrzeuge/_db/schema";
+import { punkteFuer } from "@/app/m/fahrzeuge/_lib/technik/katalog";
 import { heute } from "@/app/m/fahrzeuge/_lib/akte/heute";
 import { saisonPflicht } from "@/app/m/fahrzeuge/_lib/akte/regeln";
-import { E2E_TAFEL_FAHRZEUG_ID } from "./helpers/fahrzeuge";
+import { E2E_CHECK_ID, E2E_MELDUNG_ID, E2E_TAFEL_FAHRZEUG_ID } from "./helpers/fahrzeuge";
 
 function migriere(): void {
   const sqlite = openModuleDatabase(moduleDbPath("fahrzeuge"));
@@ -60,7 +61,40 @@ function seede(): void {
   });
 }
 
+/**
+ * IDA-490: eine offene Meldung mit langem Text und ein Check mit allen Prüfpunkten am Tafelfahrzeug — für die
+ * Breitenmessung der Listen, der Detailseiten und der Stichpunkte in Tafel und Akte. Direkt in die Tabellen,
+ * ohne Statuswechsel (das Fahrzeug bleibt einsatzbereit, andere Specs zählen auf seine Termine). Idempotent.
+ */
+function seedeTechnik(): void {
+  const db = getDb();
+  const id = E2E_TAFEL_FAHRZEUG_ID;
+  if (db.select({ id: technikcheck.id }).from(technikcheck).where(eq(technikcheck.id, E2E_CHECK_ID)).get()) return;
+  const jetzt = new Date();
+  const vorlage = punkteFuer({ fahrzeug: { art: "fahrzeug" }, technik: { motorArt: "diesel-hybrid", besonderheiten: ["Sondersignal", "AdBlue", "Rückfahrkamera", "Ladebordwand", "Rampe", "Elektrische Trittstufe", "Anhängerkupplung", "Landstrom"] } });
+  const ergebnisse = vorlage.flatMap((k) => k.punkte.map((p) =>
+    p.schluessel === "betriebsbremse" ? { punkt: p.schluessel, ergebnis: "mangel", meldungen: [E2E_MELDUNG_ID] }
+      : p.schluessel === "hupe" ? { punkt: p.schluessel, ergebnis: "nicht_geprueft", begruendung: "Nachtruhe auf dem Gelände der Wache, Hupe beim nächsten Check prüfen" }
+        : p.stufe ? { punkt: p.schluessel, ergebnis: "ok", stufe: "dreiviertel" } : { punkt: p.schluessel, ergebnis: "ok" }));
+  db.transaction((tx) => {
+    tx.insert(technikcheck).values({
+      id: E2E_CHECK_ID, stammId: id, art: "technisch", name: "Maximiliane Beispiel-Langername", km: 152_340, kmVorher: 152_340, kmHinweis: "gleich",
+      vorlage, ergebnisse, bemerkung: "Fahrzeug nach dem Check gewaschen und mit vollem Tank in die Halle gestellt.", abgeschlossenAm: jetzt,
+      vorgangId: "e2e-check-vorgang", quelleTyp: "oidc", quelleId: null,
+    }).run();
+    tx.insert(fahrzeugmeldung).values({
+      id: E2E_MELDUNG_ID, stammId: id, vorgangId: "e2e-check-vorgang", position: 0, herkunft: "technikcheck", kategorie: "bremsen", punkt: "betriebsbremse",
+      punktTitel: "Betriebsbremse", beschreibung: "Bremse zieht beim Anbremsen aus höherer Geschwindigkeit deutlich nach links, Bremsscheibe vorn links mit Riefen\nBitte vor dem nächsten Einsatz prüfen lassen.",
+      schadensstelle: "vorn links", einschaetzung: "einsatzbereit", status: "in_bearbeitung", zustaendig: "Fuhrparkleitung Bad Bevensen",
+      name: "Maximiliane Beispiel-Langername", gemeldetAm: jetzt, fotos: 0,
+    }).run();
+    tx.insert(meldungsverknuepfung).values({ meldungId: E2E_MELDUNG_ID, checkId: E2E_CHECK_ID, art: "neu" }).run();
+    tx.insert(meldungsverlauf).values({ id: "e2e-verlauf-1", meldungId: E2E_MELDUNG_ID, am: jetzt, name: "Maximiliane Beispiel-Langername", was: "Gemeldet" }).run();
+  });
+}
+
 // Kein Top-Level-`await`: `tsx` übersetzt dieses Skript nach CJS.
 migriere();
 seede();
+seedeTechnik();
 console.log(`[e2e] fahrzeuge migriert + Tafelfahrzeug sichergestellt: ${moduleDbPath("fahrzeuge")}`);

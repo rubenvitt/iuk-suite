@@ -17,7 +17,8 @@ export const LEERE_TECHNIK: TechnikDTO = {
 export function fahrzeug(teil: Partial<FahrzeugDTO> = {}): FahrzeugDTO {
   return {
     id: "fz-rtw", art: "fahrzeug", typ: "RTW", funkrufname: "Rotkreuz Uelzen 11-83-1", funkkenner: "11-83-1", kennzeichen: "UE-RK 1101",
-    standort: "Uelzen", bemerkung: null, aktiv: true, aktualisiertAm: "2026-11-01T08:00:00.000Z", ...teil,
+    standort: "Uelzen", bemerkung: null, aktiv: true, aktualisiertAm: "2026-11-01T08:00:00.000Z",
+    einsatz: { status: "einsatzbereit", text: null, seit: null }, ...teil,
   };
 }
 

@@ -1,0 +1,61 @@
+/**
+ * Kleine Bausteine für Einsatzbereitschaft und Meldungen (IDA-490) — ohne `"use client"` und ohne antd,
+ * damit die Hallentafel (Server) und die Client-Inseln sie gleich benutzen (Falle 1, Falle 6).
+ *
+ * Farben: einsatzbereit grün, eingeschränkt und ungeklärt orange, nicht einsatzbereit rot — immer mit Wort.
+ * Rot ist hier eine Fachbedeutung auf einem Chip (das Fahrzeug darf nicht raus), keine Datenfläche und keine
+ * Aktion (Falle 3).
+ */
+import Link from "next/link";
+import { Statuschip, type Statuston } from "@/core/status/Statuschip";
+import { zeitFormat } from "@/core/zeit";
+import { EINSATZ_WORT, MELDUNG_STATUS_WORT, type EinsatzStand, type EinsatzStatus, type MeldungStatus, type OffeneMeldung } from "../../_lib/technik/typen";
+import s from "./technik.module.css";
+
+export const EINSATZ_TON: Record<EinsatzStatus, Statuston> = {
+  einsatzbereit: "ok",
+  eingeschraenkt: "warnung",
+  ungeklaert: "warnung",
+  nicht_einsatzbereit: "fehler",
+};
+
+export const MELDUNG_TON: Record<MeldungStatus, Statuston> = { offen: "warnung", in_bearbeitung: "info", erledigt: "ok" };
+
+/** Der Chip der Einsatzbereitschaft; mit `mitText` steht der Text (Einsatzbereich, Begründung) im Chip. */
+export function EinsatzChip({ einsatz, mitText = false, className }: { einsatz: EinsatzStand; mitText?: boolean; className?: string }) {
+  const wort = EINSATZ_WORT[einsatz.status];
+  return (
+    <Statuschip ton={EINSATZ_TON[einsatz.status]} className={className} title={einsatz.text ?? undefined}>
+      {mitText && einsatz.text ? `${wort}: ${einsatz.text}` : wort}
+    </Statuschip>
+  );
+}
+
+export function MeldungStatusChip({ status, className }: { status: MeldungStatus; className?: string }) {
+  return <Statuschip ton={MELDUNG_TON[status]} className={className}>{MELDUNG_STATUS_WORT[status]}</Statuschip>;
+}
+
+/**
+ * Offene und in Bearbeitung befindliche Meldungen eines Fahrzeugs als orange Stichpunkte (Kurzbeschreibung
+ * und Status). Mit `verlinkt` führt jeder Stichpunkt zur Meldung (Tafel, Akte); auf der Hallentafel nicht.
+ */
+export function MeldungsPunkte({ meldungen, verlinkt = false, className }: { meldungen: readonly OffeneMeldung[]; verlinkt?: boolean; className?: string }) {
+  if (meldungen.length === 0) return null;
+  return (
+    <ul className={`${s.punkte}${className ? ` ${className}` : ""}`} aria-label="Offene Meldungen" data-rolle="meldungen">
+      {meldungen.map((m) => {
+        const inhalt = <><span className={s.kurz}>{m.kurz}</span><span className={s.punktStatus}> · {MELDUNG_STATUS_WORT[m.status]}</span></>;
+        return <li key={m.id}>{verlinkt ? <Link href={`/meldungen/${m.id}`} className={s.punktLink}>{inhalt}</Link> : inhalt}</li>;
+      })}
+    </ul>
+  );
+}
+
+const zeitpunkt = (mitZeit: boolean): Intl.DateTimeFormatOptions =>
+  mitZeit ? { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "2-digit", year: "numeric" };
+
+/** Datum (und Uhrzeit) eines ISO-Zeitpunkts in der Suite-Zone. */
+export function zeitText(iso: string, mitZeit = true): string {
+  // `zeitFormat` je Aufruf, nie auf Modulebene (CLAUDE.md, „Zeitzone“).
+  return zeitFormat("de-DE", zeitpunkt(mitZeit)).format(new Date(iso));
+}

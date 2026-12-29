@@ -43,6 +43,13 @@
       "when": 1798475243796,
       "tag": "0005_reifengroesse",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798524837980,
+      "tag": "0006_technik",
+      "breakpoints": true
     }
   ]
 }

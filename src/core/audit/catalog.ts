@@ -700,6 +700,49 @@ export const AUDIT_TABLES = {
         ],
         "reason": "Technische Kontaktzeit: die Hallentafel lädt sich etwa minütlich neu, das ist keine fachliche Änderung am Link."
       }
+    },
+    "technikcheck": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "fahrzeugmeldung": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ],
+      "unauditedColumns": {
+        "columns": [
+          "sofort_vermerkt_am"
+        ],
+        "reason": "Vermerk des Sofort-Pushs über „Was steht an“; Meldung, Bearbeitung und Erledigen sind auditiert."
+      }
+    },
+    "einsatzwechsel": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "meldungsergaenzung": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "meldungsverknuepfung": {
+      "mode": "audited",
+      "primaryKey": [
+        "meldung_id",
+        "check_id"
+      ]
+    },
+    "meldungsverlauf": {
+      "mode": "audited",
+      "primaryKey": [
+        "id"
+      ]
     }
   },
   "schichtplan": {

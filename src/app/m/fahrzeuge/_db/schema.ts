@@ -11,7 +11,7 @@
  */
 export { auditOutbox } from "@/core/audit/_db/schema";
 import { sql } from "drizzle-orm";
-import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 /**
  * Ein Fahrzeug oder ein Anhänger. Die Tabelle heißt `stammfahrzeug` und nicht `fahrzeug`, weil das
@@ -43,6 +43,17 @@ export const stammfahrzeug = sqliteTable("stammfahrzeug", {
    * Fahrzeugverwaltung ist sie weg; Funkkenner und Kennzeichen sind wieder frei.
    */
   geloeschtAm: integer("geloescht_am", { mode: "timestamp" }),
+  /**
+   * Einsatzbereitschaft (IDA-490): ein eigener Status neben `aktiv`. „Außer Dienst“ meldet ab und lässt die
+   * anderen Apps die Einheit deaktivieren; eine Sperre wegen eines Bremslichts darf das nicht. Werte in
+   * `_lib/technik/typen.ts` (`EINSATZ_STATUS`), geprüft beim Schreiben — keine Tabellenprüfung, weil
+   * drizzle-kit dafür die Tabelle neu anlegen müsste.
+   */
+  einsatzStatus: text("einsatz_status").notNull().default("einsatzbereit"),
+  /** Einsatzbereich (eingeschränkt), Begründung (nicht einsatzbereit), offene Frage (ungeklärt); bei einsatzbereit `null`. */
+  einsatzText: text("einsatz_text"),
+  /** Seit wann der Status gilt; `null`, solange er nie gewechselt hat. */
+  einsatzSeit: integer("einsatz_seit", { mode: "timestamp" }),
 }, (t) => [
   uniqueIndex("stammfahrzeug_funkkenner_idx").on(t.funkkenner).where(sql`geloescht_am IS NULL`),
   uniqueIndex("stammfahrzeug_kennzeichen_idx").on(t.kennzeichen).where(sql`geloescht_am IS NULL`),
@@ -160,3 +171,129 @@ export const hallenlink = sqliteTable("hallenlink", {
   angelegtVon: text("angelegt_von").notNull(),
   zuletztGesehenAm: integer("zuletzt_gesehen_am", { mode: "timestamp" }),
 }, (t) => [uniqueIndex("hallenlink_schluessel_idx").on(t.schluesselHash)]);
+
+/* ---------- Technische Fahrzeugchecks, Fahrzeugmeldungen, Einsatzbereitschaft (IDA-490) ---------- */
+
+/**
+ * Ein abgeschlossener Check (technischer Check oder Fuhrparkcheck). `vorlage` hält die Fassung der
+ * Prüfpunkte, mit der geprüft wurde (Titel und Reihenfolge), damit ein späterer Katalog alte Checks nicht
+ * umschreibt; `ergebnisse` je Punkt das Ergebnis (`_lib/technik/typen.ts`). `vorgangId` macht das
+ * Speichern idempotent: dieselbe Sendung zweimal schreibt nichts Neues.
+ */
+export const technikcheck = sqliteTable("technikcheck", {
+  id: text("id").primaryKey(),
+  stammId: text("stamm_id").notNull().references(() => stammfahrzeug.id),
+  art: text("art", { enum: ["technisch", "fuhrpark"] }).notNull(),
+  /** Vor- und Nachname, Pflicht. */
+  name: text("name").notNull(),
+  /** `null` beim Anhänger. */
+  km: integer("km"),
+  /** Stand der Akte beim Abschluss. */
+  kmVorher: integer("km_vorher"),
+  kmHinweis: text("km_hinweis", { enum: ["uebernommen", "gleich", "niedriger", "anhaenger"] }),
+  vorlage: text("vorlage", { mode: "json" }).notNull(),
+  ergebnisse: text("ergebnisse", { mode: "json" }).notNull(),
+  bemerkung: text("bemerkung"),
+  abgeschlossenAm: integer("abgeschlossen_am", { mode: "timestamp" }).notNull(),
+  vorgangId: text("vorgang_id").notNull(),
+  quelleTyp: text("quelle_typ", { enum: ["oidc", "uebergang", "meldelink"] }).notNull(),
+  quelleId: text("quelle_id"),
+}, (t) => [
+  uniqueIndex("technikcheck_vorgang_idx").on(t.vorgangId),
+  index("technikcheck_stamm_idx").on(t.stammId, t.abgeschlossenAm),
+  check("technikcheck_art", sql`art IN ('technisch','fuhrpark')`),
+  check("technikcheck_km_hinweis", sql`km_hinweis IS NULL OR km_hinweis IN ('uebernommen','gleich','niedriger','anhaenger')`),
+  check("technikcheck_quelle_typ", sql`quelle_typ IN ('oidc','uebergang','meldelink')`),
+]);
+
+/**
+ * Ein Mangel am Fahrzeug, ein Vorgang. `vorgangId` + `position` sind zusammen eindeutig (Idempotenz einer
+ * Sendung mit mehreren Mängeln). `kategorie`/`punkt` sind Schlüssel aus `_lib/technik/katalog.ts`, `null`
+ * = freier Eintrag; `punktTitel` hält den Titel zum Zeitpunkt der Meldung. `erledigtAm` ist ein
+ * Kalendertag `JJJJ-MM-TT`. `sofortVermerktAm` setzt der Sofort-Push — deshalb ohne Audit.
+ */
+export const fahrzeugmeldung = sqliteTable("fahrzeugmeldung", {
+  id: text("id").primaryKey(),
+  stammId: text("stamm_id").notNull().references(() => stammfahrzeug.id),
+  vorgangId: text("vorgang_id").notNull(),
+  position: integer("position").notNull(),
+  herkunft: text("herkunft", { enum: ["technikcheck", "fuhrparkcheck", "direkt"] }).notNull(),
+  kategorie: text("kategorie"),
+  punkt: text("punkt"),
+  punktTitel: text("punkt_titel"),
+  beschreibung: text("beschreibung").notNull(),
+  schadensstelle: text("schadensstelle"),
+  einschaetzung: text("einschaetzung", { enum: ["einsatzbereit", "unklar", "nicht_einsatzbereit"] }).notNull(),
+  status: text("status", { enum: ["offen", "in_bearbeitung", "erledigt"] }).notNull().default("offen"),
+  zustaendig: text("zustaendig"),
+  notizen: text("notizen"),
+  massnahme: text("massnahme"),
+  erledigtAm: text("erledigt_am"),
+  /** Wer gemeldet hat. */
+  name: text("name").notNull(),
+  gemeldetAm: integer("gemeldet_am", { mode: "timestamp" }).notNull(),
+  /** Anzahl der Fotos unter `meldungen/<id>-<n>.jpg`. */
+  fotos: integer("fotos").notNull().default(0),
+  sofortVermerktAm: integer("sofort_vermerkt_am", { mode: "timestamp" }),
+}, (t) => [
+  uniqueIndex("fahrzeugmeldung_vorgang_idx").on(t.vorgangId, t.position),
+  index("fahrzeugmeldung_stamm_idx").on(t.stammId, t.status),
+  check("fahrzeugmeldung_herkunft", sql`herkunft IN ('technikcheck','fuhrparkcheck','direkt')`),
+  check("fahrzeugmeldung_einschaetzung", sql`einschaetzung IN ('einsatzbereit','unklar','nicht_einsatzbereit')`),
+  check("fahrzeugmeldung_status", sql`status IN ('offen','in_bearbeitung','erledigt')`),
+]);
+
+/**
+ * Jeder Wechsel der Einsatzbereitschaft. `meldungId` ist gesetzt, wenn eine Meldung ihn ausgelöst hat;
+ * `bestaetigt` hält die ausdrückliche Bestätigung einer Freigabe aus `nicht_einsatzbereit` fest.
+ */
+export const einsatzwechsel = sqliteTable("einsatzwechsel", {
+  id: text("id").primaryKey(),
+  stammId: text("stamm_id").notNull().references(() => stammfahrzeug.id),
+  von: text("von").notNull(),
+  nach: text("nach").notNull(),
+  text: text("text"),
+  /** Wer gewechselt hat. */
+  name: text("name").notNull(),
+  am: integer("am", { mode: "timestamp" }).notNull(),
+  meldungId: text("meldung_id").references((): AnySQLiteColumn => fahrzeugmeldung.id),
+  bestaetigt: integer("bestaetigt", { mode: "boolean" }).notNull().default(false),
+}, (t) => [index("einsatzwechsel_stamm_idx").on(t.stammId, t.am)]);
+
+/**
+ * Eine Ergänzung zu einer bestehenden Meldung (Etappe 3; im Check „Bereits gemeldet“). `checkId` ist
+ * gesetzt, wenn sie aus einem Check kommt. `vorgangId` + `meldungId` zusammen eindeutig (Idempotenz).
+ */
+export const meldungsergaenzung = sqliteTable("meldungsergaenzung", {
+  id: text("id").primaryKey(),
+  meldungId: text("meldung_id").notNull().references(() => fahrzeugmeldung.id),
+  name: text("name").notNull(),
+  am: integer("am", { mode: "timestamp" }).notNull(),
+  beobachtung: text("beobachtung").notNull(),
+  fotos: integer("fotos").notNull().default(0),
+  checkId: text("check_id").references(() => technikcheck.id),
+  vorgangId: text("vorgang_id").notNull(),
+}, (t) => [
+  uniqueIndex("meldungsergaenzung_vorgang_idx").on(t.vorgangId, t.meldungId),
+  index("meldungsergaenzung_meldung_idx").on(t.meldungId),
+]);
+
+/** Meldung ↔ Check: `neu` (im Check gemeldet) oder `erneut` (im Check als bereits gemeldet bestätigt). */
+export const meldungsverknuepfung = sqliteTable("meldungsverknuepfung", {
+  meldungId: text("meldung_id").notNull().references(() => fahrzeugmeldung.id),
+  checkId: text("check_id").notNull().references(() => technikcheck.id),
+  art: text("art", { enum: ["neu", "erneut"] }).notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.meldungId, t.checkId] }),
+  index("meldungsverknuepfung_check_idx").on(t.checkId),
+  check("meldungsverknuepfung_art", sql`art IN ('neu','erneut')`),
+]);
+
+/** Was sich an einer Meldung geändert hat, als Satz („Status: In Bearbeitung“), mit Name und Zeit. */
+export const meldungsverlauf = sqliteTable("meldungsverlauf", {
+  id: text("id").primaryKey(),
+  meldungId: text("meldung_id").notNull().references(() => fahrzeugmeldung.id),
+  am: integer("am", { mode: "timestamp" }).notNull(),
+  name: text("name").notNull(),
+  was: text("was").notNull(),
+}, (t) => [index("meldungsverlauf_meldung_idx").on(t.meldungId, t.am)]);

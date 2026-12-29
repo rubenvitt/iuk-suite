@@ -7,6 +7,7 @@ import { auswerten } from "../../_lib/akte/regeln";
 import type { AkteMitStand } from "../../_lib/akte/typen";
 import { listeHallenlinks } from "../../_lib/hallenlink";
 import { requireFahrzeugeHost } from "../../_lib/host";
+import { offeneMeldungen } from "../../_lib/technik/daten";
 import { darfFahrzeugeVerwalten, requireFahrzeugeZugang } from "../../_lib/zugang";
 import { Fahrzeugtafel } from "../../_ui/akte/Fahrzeugtafel";
 import { HallenLinks } from "../../_ui/akte/HallenLinks";
@@ -23,7 +24,8 @@ export default async function FahrzeugtafelSeite() {
   requireFahrzeugeHost(await headers());
   const viewer = await requireFahrzeugeZugang();
   const tag = heute();
-  const liste: AkteMitStand[] = ladeAkten(getDb()).map((akte) => ({ akte, stand: auswerten(akte, tag) }));
+  const offen = offeneMeldungen(getDb());
+  const liste: AkteMitStand[] = ladeAkten(getDb()).map((akte) => ({ akte, stand: auswerten(akte, tag), meldungen: offen.get(akte.fahrzeug.id) ?? [] }));
   return (
     <Seite typ="liste">
       <Fahrzeugtafel liste={liste} />

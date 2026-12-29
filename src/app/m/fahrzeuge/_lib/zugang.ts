@@ -53,7 +53,25 @@ export async function requireFahrzeugeVerwaltenAktion(): Promise<Viewer> {
   return viewer;
 }
 
+/**
+ * Riegel für Server Actions, die jede Person mit Zugang darf (IDA-490): Einsatzbereitschaft setzen und
+ * Meldungen bearbeiten. Host, Sitzung, Zugangsgruppe — kein Verwaltungsrecht. Wurf statt Umleitung.
+ */
+export async function requireFahrzeugeZugangAktion(): Promise<Viewer> {
+  const kopf = await headers();
+  const viewer = (await auth())?.user;
+  if (!istFahrzeugeHost(kopf)) { auditDenied("fahrzeuge", auditActor(viewer)); throw new Error("Forbidden"); }
+  if (!viewer) { throw new Error("Forbidden"); }
+  if (!hatFahrzeugeZugang(viewer.groups)) { auditDenied("fahrzeuge", auditActor(viewer)); throw new Error("Forbidden"); }
+  return viewer;
+}
+
 /** Wer entschieden hat, für die Zuordnungen des Erstimports (wie `helfer/_lib/zugang.ts`). */
 export function anzeigeName(viewer: Viewer): string {
   return (viewer.name?.trim() || viewer.id).slice(0, 120);
+}
+
+/** Der Name für ein Namensfeld (Einsatzbereitschaft ändern): aus der Anmeldung, sonst leer — nie die Konto-Kennung. */
+export function vorbelegterName(viewer: Viewer): string {
+  return (viewer.name?.trim() ?? "").slice(0, 120);
 }

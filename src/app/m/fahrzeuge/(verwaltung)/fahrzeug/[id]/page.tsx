@@ -7,10 +7,14 @@ import { heute } from "../../../_lib/akte/heute";
 import { auswerten } from "../../../_lib/akte/regeln";
 import { akteVerweise } from "../../../_lib/akte/verweise";
 import { requireFahrzeugeHost } from "../../../_lib/host";
-import { darfFahrzeugeVerwalten, requireFahrzeugeZugang } from "../../../_lib/zugang";
+import { listeChecks, offeneMeldungen } from "../../../_lib/technik/daten";
+import { darfFahrzeugeVerwalten, requireFahrzeugeZugang, vorbelegterName } from "../../../_lib/zugang";
 import { Fahrzeugakte } from "../../../_ui/akte/Fahrzeugakte";
 
 export const dynamic = "force-dynamic";
+
+/** So viele Checks zeigt die Akte; alle stehen unter `/checks?fahrzeug=…`. */
+const AKTE_CHECKS = 3;
 
 /**
  * Die Akte eines Fahrzeugs (IDA-299). Lesen darf, wer Zugang zum Modul hat — auch die Akte eines
@@ -29,8 +33,10 @@ export default async function FahrzeugakteSeite({ params }: { params: Promise<{ 
   return (
     <Seite typ="uebersicht">
       <Fahrzeugakte
-        eintrag={{ akte, stand: auswerten(akte, tag) }}
+        eintrag={{ akte, stand: auswerten(akte, tag), meldungen: offeneMeldungen(db, [akte.fahrzeug.id]).get(akte.fahrzeug.id) ?? [] }}
         darfVerwalten={darfFahrzeugeVerwalten(viewer.groups)}
+        checks={listeChecks(db, { fahrzeug: akte.fahrzeug.id }, AKTE_CHECKS)}
+        name={vorbelegterName(viewer)}
         heute={tag}
         verweise={akteVerweise(db, akte.fahrzeug, viewer.groups)}
       />

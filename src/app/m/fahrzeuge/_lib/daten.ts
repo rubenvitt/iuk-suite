@@ -8,6 +8,7 @@ import { nanoid } from "nanoid";
 import type { FahrzeugeDb, FahrzeugeSchreiber } from "../_db/client";
 import { fahrzeugakte, pruefung, reifensatz, stammfahrzeug } from "../_db/schema";
 import type { Art, FahrzeugEingabe } from "./eingabe";
+import { EINSATZBEREIT, istEinsatzStatus, type EinsatzStand } from "./technik/typen";
 
 export interface FahrzeugDTO {
   id: string;
@@ -20,6 +21,8 @@ export interface FahrzeugDTO {
   bemerkung: string | null;
   aktiv: boolean;
   aktualisiertAm: string;
+  /** Einsatzbereitschaft (IDA-490), unabhängig von `aktiv`. */
+  einsatz: EinsatzStand;
 }
 
 export class NichtGefunden extends Error {
@@ -57,6 +60,10 @@ type Zeile = typeof stammfahrzeug.$inferSelect;
 const alsDTO = (z: Zeile): FahrzeugDTO => ({
   id: z.id, art: z.art, typ: z.typ, funkrufname: z.funkrufname, funkkenner: z.funkkenner, kennzeichen: z.kennzeichen,
   standort: z.standort, bemerkung: z.bemerkung, aktiv: z.aktiv, aktualisiertAm: z.aktualisiertAm.toISOString(),
+  // Ein Wert, den die Datenbank nicht kennen sollte (von Hand geändert), zählt als einsatzbereit.
+  einsatz: istEinsatzStatus(z.einsatzStatus)
+    ? { status: z.einsatzStatus, text: z.einsatzText, seit: z.einsatzSeit?.toISOString() ?? null }
+    : EINSATZBEREIT,
 });
 
 /** Bedingung für alles, was die Fahrzeugverwaltung selbst zeigt oder ändert. */

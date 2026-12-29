@@ -202,6 +202,8 @@
   "src/app/m/fahrzeuge/_actions/akte.ts#reifensatzSpeichernAction": { "kind": "context", "via": "ausfuehren" },
   "src/app/m/fahrzeuge/_actions/akte.ts#reifenwechselAction": { "kind": "context", "via": "ausfuehren" },
   "src/app/m/fahrzeuge/_actions/akte.ts#technikSpeichernAction": { "kind": "context", "via": "ausfuehren" },
+  "src/app/m/fahrzeuge/_actions/technik.ts#einsatzSetzenAction": { "kind": "context", "via": "ausfuehren" },
+  "src/app/m/fahrzeuge/_actions/technik.ts#meldungBearbeitenAction": { "kind": "context", "via": "ausfuehren" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#aktivSetzenAction": { "kind": "context", "via": "aktivSetzenAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#erstimportAction": { "kind": "context", "via": "erstimportAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#fahrzeugSpeichernAction": { "kind": "context", "via": "fahrzeugSpeichernAction" },

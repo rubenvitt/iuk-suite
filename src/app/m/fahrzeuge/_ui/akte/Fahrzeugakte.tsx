@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Button, Card, ConfigProvider, Tag, type TableProps } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
@@ -11,6 +12,10 @@ import { abstandText, cmAlsMeter, dotAlterJahre, jahreText, kgText } from "../..
 import { datum, kmText, REIFEN_GELB_JAHRE, REIFEN_ROT_JAHRE, REIFEN_ROT_JAHRE_TEMPO_100 } from "../../_lib/akte/regeln";
 import { TEMPO_100, type AkteMitStand, type PruefStand, type PruefungDTO, type ReifensatzDTO, MOTORARTEN, type TechnikDTO } from "../../_lib/akte/typen";
 import type { AkteVerweis, AkteVerweise } from "../../_lib/akte/verweise";
+import { CHECK_ART_WORT, type CheckZeile } from "../../_lib/technik/typen";
+import { maengelText } from "../technik/ChecksListe";
+import { EinsatzDialog } from "../technik/EinsatzDialog";
+import { EinsatzChip, MeldungsPunkte, zeitText } from "../technik/teile";
 import { ErledigtDialog, KilometerDialog, PruefungDialog, ReifensatzDialog, ReifenwechselDialog } from "./Dialoge";
 import { karteAus } from "./karten";
 import { TechnikFlyin } from "./TechnikFlyin";
@@ -22,7 +27,7 @@ type Offen =
   | { was: "erledigt"; pruefung: PruefungDTO }
   | { was: "pruefung"; pruefung: PruefungDTO | null }
   | { was: "satz"; satz: ReifensatzDTO | null }
-  | { was: "km" | "technik" | "wechsel" }
+  | { was: "km" | "technik" | "wechsel" | "einsatz" }
   | null;
 
 const NICHT_ERFASST = <span className={s.neben}>nicht erfasst</span>;
@@ -102,9 +107,12 @@ const NAECHSTE: Spalte = {
  * direkt importiert (Falle 9). Nach jedem Speichern kommt die Akte über die Props neu (`revalidatePath`).
  *
  * Lesen darf jede Person mit Zugang zum Modul. Alles, was ändert, steht nur mit `darfVerwalten` da —
- * dasselbe Prädikat (`darfFahrzeugeVerwalten`) riegelt auf dem Server jede Action.
+ * dasselbe Prädikat (`darfFahrzeugeVerwalten`) riegelt auf dem Server jede Action. Ausnahme ist
+ * „Einsatzbereitschaft ändern“ (IDA-490): das darf jede Person mit Zugang; `name` belegt den Dialog vor.
  */
-export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise }: { eintrag: AkteMitStand; darfVerwalten: boolean; heute: string; verweise: AkteVerweise }) {
+export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks = [], name = "" }: {
+  eintrag: AkteMitStand; darfVerwalten: boolean; heute: string; verweise: AkteVerweise; checks?: CheckZeile[]; name?: string;
+}) {
   const { akte, stand } = eintrag;
   const f = akte.fahrzeug;
   const t = akte.technik;
@@ -150,16 +158,18 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise }: { eint
         titel={f.funkrufname}
         beschreibung={
           <span className={s.reihe}>
+            <EinsatzChip einsatz={f.einsatz} />
             {f.aktiv ? null : <Statuschip ton="neutral">außer Dienst</Statuschip>}
             <span>{kopfzeile}</span>
           </span>
         }
-        aktionen={darfVerwalten ? (
+        aktionen={
           <>
-            {!anhaenger && <Button type="primary" onClick={() => setOffen({ was: "km" })}>Kilometerstand eintragen</Button>}
-            <Button onClick={() => setOffen({ was: "technik" })}>Technische Daten bearbeiten</Button>
+            {darfVerwalten && !anhaenger && <Button type="primary" onClick={() => setOffen({ was: "km" })}>Kilometerstand eintragen</Button>}
+            {darfVerwalten && <Button onClick={() => setOffen({ was: "technik" })}>Technische Daten bearbeiten</Button>}
+            <Button onClick={() => setOffen({ was: "einsatz" })}>Einsatzbereitschaft ändern</Button>
           </>
-        ) : undefined}
+        }
       />
 
       <div className={s.akte}>
@@ -269,6 +279,18 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise }: { eint
         </div>
 
         <div className={s.spalte}>
+          <Card title="Einsatzbereitschaft" data-karte="einsatz">
+            {f.einsatz.text || f.einsatz.seit ? (
+              <p className={s.neben} style={{ margin: 0 }}>
+                {[f.einsatz.text, f.einsatz.seit ? `seit ${zeitText(f.einsatz.seit)}` : null].filter(Boolean).join(" · ")}
+              </p>
+            ) : null}
+            {(eintrag.meldungen ?? []).length > 0 ? <MeldungsPunkte meldungen={eintrag.meldungen ?? []} verlinkt /> : <p className={s.neben} style={{ margin: 0 }}>Keine offenen Meldungen.</p>}
+            <div className={s.kartenfuss}>
+              <Link href={`/meldungen?fahrzeug=${encodeURIComponent(f.id)}`} className={s.verweisLink}>Alle Meldungen<Icons8Ikone name="chevron-right" groesse={16} /></Link>
+            </div>
+          </Card>
+
           <Card title="Technische Daten" data-karte="technik">
             {technikLeer(t) ? (
               <div className={s.leer}>
@@ -333,6 +355,22 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise }: { eint
             </Card>
           )}
 
+          <Card title="Checks" data-karte="checks">
+            {checks.length === 0 ? <p className={s.neben} style={{ margin: 0 }}>Noch keine Checks.</p> : (
+              <ul className={s.checks}>
+                {checks.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/checks/${c.id}`}>{CHECK_ART_WORT[c.art]} vom {zeitText(c.abgeschlossenAm, false)}</Link>
+                    <span className={s.unter}>{c.name} · {maengelText(c.maengel)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className={s.kartenfuss}>
+              <Link href={`/checks?fahrzeug=${encodeURIComponent(f.id)}`} className={s.verweisLink}>Alle Checks<Icons8Ikone name="chevron-right" groesse={16} /></Link>
+            </div>
+          </Card>
+
           <VerweisKarte
             titel="Beladung laut Lagerbuch"
             text="Was auf dem Fahrzeug liegt, führt das Lagerbuch: Fächer, Artikel und Verfall."
@@ -358,6 +396,7 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise }: { eint
       {offen?.was === "satz" && <ReifensatzDialog akte={akte} satz={offen.satz} schliessen={zu} />}
       {offen?.was === "wechsel" && <ReifenwechselDialog akte={akte} schliessen={zu} />}
       {offen?.was === "technik" && <TechnikFlyin akte={akte} schliessen={zu} />}
+      {offen?.was === "einsatz" && <EinsatzDialog fahrzeugId={f.id} fahrzeugName={f.funkrufname} einsatz={f.einsatz} name={name} schliessen={zu} />}
     </div>
   );
 }
