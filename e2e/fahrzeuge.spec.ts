@@ -60,12 +60,15 @@ test("anlegen, doppelten Funkkenner abweisen, außer Dienst stellen", async ({ p
   await expect(page.getByRole("menuitem", { name: "Außer Dienst stellen" })).toBeVisible();
 });
 
-test("ohne Admin-Gruppe nur lesend, ohne Gruppe 403", async ({ page, browser }) => {
+test("ohne Admin-Gruppe nur Einsatzbereitschaft und Werkstatt, ohne Gruppe 403", async ({ page, browser }) => {
   await devLogin(page, { host: HOST, groups: "fahrzeuge-nutzer", callbackPath: "/" });
   await oeffne(page);
   await expect(page.getByRole("heading", { name: "Fahrzeuge" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Fahrzeug anlegen" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Aktionen für / })).toHaveCount(0);
+  // Einsatzbereitschaft und Werkstatt darf jede Person mit Zugang (IDA-490, IDA-495), sonst nichts.
+  await klickeWennRuhig(page.getByRole("button", { name: /^Aktionen für / }).first());
+  await expect(page.getByRole("menuitem")).toHaveText(["Einsatzbereitschaft ändern", "In die Werkstatt"]);
+  await page.keyboard.press("Escape");
 
   // IDA-488: die Liste als Excel darf jede Person mit Zugang herunterladen.
   const [datei] = await Promise.all([
