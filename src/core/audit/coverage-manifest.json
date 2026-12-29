@@ -205,6 +205,7 @@
   "src/app/m/fahrzeuge/_actions/technik.ts#einsatzSetzenAction": { "kind": "context", "via": "ausfuehren" },
   "src/app/m/fahrzeuge/_actions/technik.ts#fuhrparkTerminAction": { "kind": "context", "via": "ausfuehren" },
   "src/app/m/fahrzeuge/_actions/technik.ts#fuhrparkZusatzAction": { "kind": "context", "via": "ausfuehren" },
+  "src/app/m/fahrzeuge/_actions/technik.ts#hallenplanSpeichernAction": { "kind": "context", "via": "ausfuehren" },
   "src/app/m/fahrzeuge/_actions/technik.ts#meldungBearbeitenAction": { "kind": "context", "via": "ausfuehren" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#aktivSetzenAction": { "kind": "context", "via": "aktivSetzenAction" },
   "src/app/m/fahrzeuge/_actions/verwaltung.ts#erstimportAction": { "kind": "context", "via": "erstimportAction" },

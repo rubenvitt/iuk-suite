@@ -10,6 +10,7 @@ import type { SuiteNavItem } from "@/core/shell/types";
 export const FAHRZEUGE_NAV: SuiteNavItem[] = [
   { key: "tafel", title: "Fahrzeugtafel", href: "/tafel", ikon: "uebersicht", auffang: true },
   { key: "liste", title: "Fahrzeuge", href: "/", ikon: "fahrzeuge" },
+  { key: "hallenplan", title: "Hallenplan", href: "/hallenplan", ikon: "plaene" },
   // IDA-490: Mängel und Checks. Ihre Detailseiten (`/meldungen/<id>`, `/checks/<id>`) liegen unter ihnen.
   { key: "meldungen", title: "Meldungen", href: "/meldungen", ikon: "maengel" },
   { key: "checks", title: "Checks", href: "/checks", ikon: "checks" },

@@ -64,6 +64,13 @@
       "when": 1798535579522,
       "tag": "0008_fuhrparkplan",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798537314029,
+      "tag": "0009_hallenplan",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { fahrzeugTitel, fahrzeugUnterzeile, pruefungenDerArt, reifenTeil, schlim
 import { datum } from "../../_lib/akte/regeln";
 import type { AkteMitStand, PruefArt } from "../../_lib/akte/typen";
 import { EinsatzChip, MeldungsPunkte } from "../technik/teile";
+import { HallenAnsichten, type HallenAnsicht } from "../halle/HallenAnsichten";
 import { HallenSeiten } from "./HallenSeiten";
 import { HallenUhr } from "./HallenUhr";
 import { Entfaellt, ohneEintrag, StandZelle, STUFE_KLASSE, StufenChip } from "./teile";
@@ -21,13 +22,14 @@ function Zelle({ x, art }: { x: AkteMitStand; art: PruefArt }) {
  * schlichte Tabelle; nur Uhr und Takt (`HallenUhr`) laufen im Browser. Den Weg zurück zur Fahrzeugtafel gibt es nur
  * angemeldet (`zurueck`), nicht auf dem Bildschirm mit Hallenlink (IDA-409).
  */
-export function Hallentafel({ liste, zurueck = false }: { liste: AkteMitStand[]; zurueck?: boolean }) {
+export function Hallentafel({ liste, zurueck = false, ansichten = [] }: { liste: AkteMitStand[]; zurueck?: boolean; ansichten?: HallenAnsicht[] }) {
   // Fahrzeuge außer Dienst stehen sichtbar markiert am Ende, nach denen im Dienst.
   const zeilen = [...schlimmsteZuerst(liste)].sort((a, b) => Number(b.akte.fahrzeug.aktiv) - Number(a.akte.fahrzeug.aktiv));
   return (
     <main className={s.halle}>
       <div className={s.halleKopf}>
         <h1 className={s.halleTitel}>Fahrzeuge · Termine</h1>
+        <HallenAnsichten ansichten={ansichten} />
         <HallenUhr className={s.uhr} hinweisKlasse={s.halleVeraltet} />
       </div>
       {zeilen.length === 0 ? <p className={s.halleLeer}>Noch keine Fahrzeuge.</p> : (

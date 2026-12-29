@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { devLogin, E2E_PORT, warteAufGestreamteInhalte } from "./fixtures";
+import { devLogin, E2E_PORT, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
 import { E2E_TECHNIK_FAHRZEUG_ID } from "./helpers/fahrzeuge";
 import { E2E_TECHNIK_EINHEIT_ID, E2E_TOKEN_TECHNIK, lagerbuchUrl } from "./helpers/lagerbuch";
 
@@ -207,4 +207,58 @@ test("Fuhrparkcheck: überfällig in Tafel und Akte, neuer eigener Punkt im Chec
   await warteAufGestreamteInhalte(page);
   await expect(karte).not.toContainText("überfällig");
   await expect(karte.locator("[data-rolle='fuhrpark-termin']")).not.toHaveText(termin!);
+});
+
+test("Hallenplan: Stellplatz anlegen, ziehen, zu großes Fahrzeug gewarnt, Hallentafel zeigt ihn mit und ohne Anmeldung (IDA-492)", async ({ page, browser }) => {
+  const platz = `E2E ${Date.now() % 100_000}`;
+  const HALLE = "standort=Bad+Bevensen";
+  await devLogin(page, { host: "fahrzeuge.localtest.me", groups: "fahrzeuge-admin" });
+  await page.goto(`${FAHRZEUGE}/hallenplan?${HALLE}`);
+  await warteAufGestreamteInhalte(page);
+  await klickeWennRuhig(page.getByRole("button", { name: "Grundriss bearbeiten" }));
+  await page.getByRole("button", { name: "Stellplatz", exact: true }).click();
+  await page.locator("#hp-name").fill(platz);
+  await page.locator("#hp-laenge").fill("6,5");
+  await page.locator("#hp-hoehe").fill("3,5");
+
+  // Der neue Platz liegt in der Mitte; gezogen wird er nach rechts unten (Falle 11: schrittweise).
+  const teil = page.locator("[data-teil='platz']").filter({ hasText: platz });
+  await teil.scrollIntoViewIfNeeded();
+  const vorher = (await teil.boundingBox())!;
+  const [x, y] = [vorher.x + vorher.width / 2, vorher.y + vorher.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y + 30, { steps: 6 });
+  await page.mouse.move(x + 120, y + 60, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await teil.boundingBox())!.x - vorher.x).toBeGreaterThan(90);
+
+  // Die Auswahl führt das zu lange Fahrzeug gesondert; wählen lässt es sich trotzdem.
+  await page.locator("#hp-fahrzeug").click();
+  const liste = page.locator(".ant-select-dropdown:visible");
+  await expect(liste.getByText("Passt nicht", { exact: true })).toBeVisible();
+  await liste.getByText(/99-65-1.*0,5 m zu lang/).click();
+  await expect(page.locator("[data-rolle='fahrzeug-masse']")).toContainText("0,5 m zu lang");
+  await klickeWennRuhig(page.getByRole("button", { name: "Speichern", exact: true }));
+  await expect(page.getByText("Grundriss gespeichert.")).toBeVisible();
+
+  await page.goto(`${FAHRZEUGE}/hallenplan?${HALLE}`);
+  await warteAufGestreamteInhalte(page);
+  await expect(teil).toContainText("99-65-1");
+  await expect(teil).toContainText("0,5 m zu lang");
+
+  // Die Hallentafel ohne Anmeldung: ein bestehender Link öffnet auch den Grundriss.
+  await page.goto(`${FAHRZEUGE}/tafel`);
+  await warteAufGestreamteInhalte(page);
+  await page.getByLabel("Neuer Link").fill(`Hallenplan ${platz}`);
+  await klickeWennRuhig(page.getByRole("button", { name: "Link anlegen" }));
+  const adresse = (await page.getByTestId("neuer-hallenlink").textContent())!;
+  const bildschirm = await browser.newContext();
+  const halle = await bildschirm.newPage();
+  await halle.goto(adresse);
+  await expect(halle.getByRole("heading", { name: "Fahrzeuge · Termine" })).toBeVisible();
+  await halle.getByRole("link", { name: "Halle Bad Bevensen" }).click();
+  await expect(halle.locator("[data-teil='platz']").filter({ hasText: platz })).toContainText("99-65-1");
+  expect((await halle.goto(`${FAHRZEUGE}/hallentafel?${HALLE}`))?.status()).toBe(404);
+  await bildschirm.close();
 });

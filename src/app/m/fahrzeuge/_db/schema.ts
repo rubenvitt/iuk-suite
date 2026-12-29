@@ -185,6 +185,20 @@ export const meldelink = sqliteTable("meldelink", {
   zuletztGesehenAm: integer("zuletzt_gesehen_am", { mode: "timestamp" }),
 }, (t) => [uniqueIndex("meldelink_schluessel_idx").on(t.schluesselHash)]);
 
+/**
+ * Der Grundriss der Fahrzeughalle eines Standorts (IDA-492), gespeichert als Ganzes. `standort` ist der Freitext aus
+ * `stammfahrzeug.standort`. Maße in Zentimetern; `teile` sind Hallenteile, Räume, Tore und Stellplätze samt Fahrzeug
+ * (`_lib/halle/regeln.ts`, `PlanTeil`). `stand` zählt mit jedem Speichern hoch und verhindert stilles Überschreiben.
+ */
+export const hallenplan = sqliteTable("hallenplan", {
+  standort: text("standort").primaryKey(),
+  breite: integer("breite").notNull(),
+  laenge: integer("laenge").notNull(),
+  teile: text("teile", { mode: "json" }).notNull(),
+  stand: integer("stand").notNull(),
+  geaendertAm: integer("geaendert_am", { mode: "timestamp" }).notNull(),
+});
+
 /* ---------- Technische Fahrzeugchecks, Fahrzeugmeldungen, Einsatzbereitschaft (IDA-490) ---------- */
 
 /**
