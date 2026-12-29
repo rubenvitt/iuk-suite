@@ -24,7 +24,7 @@ const pdf = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
 
 function aufbau() {
   const db = testDb();
-  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", schreiben: [GRUPPE.iuk] });
+  const funk = bereichAnlegen(db, ADMIN, { name: "Funk", lesenAlle: true, schreiben: [GRUPPE.iuk] });
   const drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
   const seite = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Kanäle" });
   return { db, funk, drohnen, seite };

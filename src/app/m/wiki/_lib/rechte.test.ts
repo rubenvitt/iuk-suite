@@ -10,8 +10,8 @@ import {
   mitgliedEntfernen, mitgliedHinzufuegen, papierkorb, schluesselAnlegen, seiteAendern, seiteAnlegen, seiteLesen, seitenLesen,
 } from "./vorgaenge";
 
-const offen = { id: "b1", lesen: [], schreiben: [GRUPPE.iuk] };
-const geschlossen = { id: "b2", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] };
+const offen = { id: "b1", lesenAlle: true, lesen: [], schreiben: [GRUPPE.iuk] };
+const geschlossen = { id: "b2", lesenAlle: false, lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] };
 
 describe("Modulzugang", () => {
   it("wiki-nutzer oder Modul-Admin; der Suite-Admin zählt als Admin", () => {
@@ -37,13 +37,14 @@ describe("Modulzugang", () => {
 });
 
 describe("Rechte je Bereich", () => {
-  it("lesen: leere Liste = alle mit Modulzugang; sonst Gruppe, Schreibrecht oder Admin", () => {
+  it("lesen: `lesenAlle` = alle mit Modulzugang; sonst Gruppe, Schreibrecht oder Admin", () => {
     expect(darfLesen(NUTZER, offen)).toBe(true);
     expect(darfLesen(NUTZER, geschlossen)).toBe(false);
+    expect(darfLesen(NUTZER, { id: "b4", lesenAlle: false, lesen: [], schreiben: [] })).toBe(false);
     expect(darfLesen(UAV, geschlossen)).toBe(true);
     expect(darfLesen(ADMIN, geschlossen)).toBe(true);
     expect(darfLesen(person(["helfer"], "sub-uav", "Pilotin", [GRUPPE.uav]), geschlossen)).toBe(false); // Gruppe ohne Modulzugang
-    expect(darfLesen(person(["wiki-nutzer"], "s", "S", ["x"]), { id: "b3", lesen: ["y"], schreiben: ["x"] })).toBe(true);
+    expect(darfLesen(person(["wiki-nutzer"], "s", "S", ["x"]), { id: "b3", lesenAlle: false, lesen: ["y"], schreiben: ["x"] })).toBe(true);
   });
 
   it("eine Pocket-ID-Gruppe gleichen Namens zählt nicht — nur Wiki-Gruppen (WIKI-3)", () => {
@@ -81,7 +82,7 @@ describe("Rechte je Bereich", () => {
 describe("Vorgänge prüfen die Rechte aus der Datenbank", () => {
   function aufbau() {
     const db = testDb();
-    const funk = bereichAnlegen(db, ADMIN, { name: "Funk", lesen: [], schreiben: [GRUPPE.iuk] });
+    const funk = bereichAnlegen(db, ADMIN, { name: "Funk", lesenAlle: true, schreiben: [GRUPPE.iuk] });
     const uav = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
     const seite = seiteAnlegen(db, ADMIN, { bereichId: uav.id, titel: "Akkus", inhalt: "geheim" });
     return { db, funk, uav, seite };
@@ -124,8 +125,25 @@ describe("Vorgänge prüfen die Rechte aus der Datenbank", () => {
   it("ändert ein Admin den Zugriff, gilt er sofort", () => {
     const { db, uav } = aufbau();
     expect(bereicheLesen(db, NUTZER)).toHaveLength(1);
-    bereichAendern(db, ADMIN, uav.id, { lesen: [] });
+    bereichAendern(db, ADMIN, uav.id, { lesenAlle: true });
     expect(bereicheLesen(db, NUTZER)).toHaveLength(2);
+  });
+
+  it("ein neuer Bereich ist geschlossen: nur Admins, bis eine Gruppe dazukommt", () => {
+    const { db } = aufbau();
+    const neu = bereichAnlegen(db, ADMIN, { name: "Neu" });
+    expect(neu).toMatchObject({ lesenAlle: false, lesen: [], schreiben: [] });
+    for (const wer of [NUTZER, IUK, UAV]) expect(bereicheLesen(db, wer).map((b) => b.id)).not.toContain(neu.id);
+    expect(bereicheLesen(db, ADMIN).map((b) => b.id)).toContain(neu.id);
+  });
+
+  it("jede Änderung lässt die übrigen Angaben stehen: lesende und schreibende Gruppen, Umbenennen", () => {
+    const { db } = aufbau();
+    const b = bereichAnlegen(db, ADMIN, { name: "Neu" });
+    bereichAendern(db, ADMIN, b.id, { lesen: [GRUPPE.uav] });
+    expect(bereichAendern(db, ADMIN, b.id, { schreiben: [GRUPPE.iuk] })).toMatchObject({ lesenAlle: false, lesen: [GRUPPE.uav], schreiben: [GRUPPE.iuk] });
+    expect(bereichAendern(db, ADMIN, b.id, { name: "Anders" })).toMatchObject({ name: "Anders", lesenAlle: false, lesen: [GRUPPE.uav], schreiben: [GRUPPE.iuk] });
+    expect(bereichAendern(db, ADMIN, b.id, { lesen: [GRUPPE.uav, GRUPPE.iuk] })).toMatchObject({ lesen: [GRUPPE.uav, GRUPPE.iuk], schreiben: [GRUPPE.iuk] });
   });
 
   it("die Mitgliedschaft kommt aus der Datenbank und gilt sofort", () => {
@@ -170,7 +188,7 @@ describe("Gruppen verwalten (WIKI-3)", () => {
     expect(gruppenVerwalten(db, ADMIN).find((g) => g.id === GRUPPE.uav)?.mitglieder).toEqual([{ nutzer: "sub-v", name: "Verena Verzeichnis" }]);
   });
 
-  it("eine Gruppe im Zugriff eines Bereichs lässt sich nicht löschen — sonst stünde der Bereich offen", () => {
+  it("eine Gruppe im Zugriff eines Bereichs lässt sich nicht löschen", () => {
     const db = testDb();
     const b = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav] });
     expect(gruppenVerwalten(db, ADMIN).find((g) => g.id === GRUPPE.uav)?.bereiche).toBe(1);

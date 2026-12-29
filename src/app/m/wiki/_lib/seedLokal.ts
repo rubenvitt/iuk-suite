@@ -179,7 +179,7 @@ export async function seedLokalWiki(db: WikiDb, jetzt = Date.now()): Promise<str
   for (const sb of SEED_BEREICHE) {
     let bereichId = db.select({ id: bereiche.id }).from(bereiche).where(eq(bereiche.slug, sb.slug)).get()?.id;
     if (!bereichId) {
-      bereichId = bereichAnlegen(db, ADMIN, { name: sb.name, slug: sb.slug, lesen: ids(sb.lesen), schreiben: ids(sb.schreiben) }).id;
+      bereichId = bereichAnlegen(db, ADMIN, { name: sb.name, slug: sb.slug, lesenAlle: sb.lesen.length === 0, lesen: ids(sb.lesen), schreiben: ids(sb.schreiben) }).id;
       protokoll.push(`wiki: Bereich „${sb.name}“ angelegt`);
       if (sb.slug === "funk") {
         freigabeEinschalten(db, ADMIN, bereichId, null, jetzt);

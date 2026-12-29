@@ -32,7 +32,7 @@ beforeEach(() => {
   db = testDb();
   abgelehnt = vi.fn<(a: Akteur) => void>();
   u = { db, schranken: neueApiSchranken(), absender: "203.0.113.7", abgelehnt };
-  funk = bereichAnlegen(db, ADMIN, { name: "Funk und Kommunikation", schreiben: [GRUPPE.iuk] });
+  funk = bereichAnlegen(db, ADMIN, { name: "Funk und Kommunikation", lesenAlle: true, schreiben: [GRUPPE.iuk] });
   drohnen = bereichAnlegen(db, ADMIN, { name: "Drohnen", lesen: [GRUPPE.uav], schreiben: [GRUPPE.uav] });
   seite = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Kanäle", inhalt: "# Rufgruppen\n\nTMO 1 für die Führung." });
   geheim = seiteAnlegen(db, ADMIN, { bereichId: drohnen.id, titel: "Aufstieg", inhalt: "Nur für UAV." });

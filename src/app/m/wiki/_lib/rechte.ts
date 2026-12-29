@@ -6,7 +6,7 @@
  *   (`SUITE_ADMIN_GROUP_WIKI`, Vorgabe `wiki-admin`; der Suite-Admin zählt nach `isModuleAdmin` mit).
  * - Gruppen je Bereich sind die eigenen Gruppen des Wikis (WIKI-3), keine Pocket-ID-Gruppen: `akteur.gruppen`
  *   trägt die Kennungen der Wiki-Gruppen, in denen die Person Mitglied ist (`gruppenVon` in `zugang.ts`).
- * - Lesen eines Bereichs: Modul-Admin, oder Modulzugang und (`lesen` leer oder eine Gruppe darin oder
+ * - Lesen eines Bereichs: Modul-Admin, oder Modulzugang und (`lesenAlle` oder eine Gruppe in `lesen` oder
  *   Schreibrecht).
  * - Schreiben: Modul-Admin, oder Modulzugang und eine Gruppe in `schreiben`.
  * - Bereiche, Zugriff, Freigabelinks, API-Schlüssel: nur Modul-Admins (Personen, nie ein Schlüssel).
@@ -24,7 +24,7 @@ import type { Akteur } from "./typen";
 type EnvLike = Record<string, string | undefined>;
 
 /** Was die Rechteprüfung von einem Bereich braucht. */
-export interface BereichRechte { id: string; lesen: readonly string[]; schreiben: readonly string[] }
+export interface BereichRechte { id: string; lesenAlle: boolean; lesen: readonly string[]; schreiben: readonly string[] }
 
 export function istWikiAdmin(groups: readonly string[] | null | undefined, env: EnvLike = process.env): boolean {
   return isModuleAdmin(getModule("wiki"), groups ? [...groups] : null, env);
@@ -68,7 +68,7 @@ export function darfSchreiben(a: Akteur, b: BereichRechte): boolean {
 
 export function darfLesen(a: Akteur, b: BereichRechte): boolean {
   switch (a.art) {
-    case "person": return a.admin || (a.zugang && (b.lesen.length === 0 || hasAnyGroup(a.gruppen, b.lesen) || darfSchreiben(a, b)));
+    case "person": return a.admin || (a.zugang && (b.lesenAlle || hasAnyGroup(a.gruppen, b.lesen) || darfSchreiben(a, b)));
     case "schluessel": return a.bereichIds.includes(b.id);
     case "freigabe": return a.bereichId === b.id;
   }

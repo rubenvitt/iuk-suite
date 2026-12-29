@@ -14,8 +14,10 @@ import { schluesselAnlegen, schluesselWiderrufen } from "../_lib/vorgaenge";
 import { requireWikiAktion, type PersonAkteur } from "../_lib/zugang";
 
 async function verwalte<T>(arbeit: (akteur: PersonAkteur) => T): Promise<Ergebnis<T>> {
-  const akteur = await requireWikiAktion({ admin: true });
-  const r = await withAuditContext({ actor: auditAkteur(akteur) }, () => alsErgebnis(() => arbeit(akteur)));
+  const r = await alsErgebnis(async () => {
+    const akteur = await requireWikiAktion({ admin: true });
+    return withAuditContext({ actor: auditAkteur(akteur) }, () => arbeit(akteur));
+  });
   if (r.ok) revalidatePath("/m/wiki", "layout");
   return r;
 }

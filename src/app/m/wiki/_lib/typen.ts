@@ -99,6 +99,8 @@ export interface FreigabeDTO {
 
 /** Was nur Modul-Admins sehen: Zugriff und Freigabe. */
 export interface BereichVerwaltungDTO extends BereichDTO {
+  /** Alle mit Zugang zum Wiki dürfen lesen. */
+  lesenAlle: boolean;
   /** Kennungen der Wiki-Gruppen (`GruppeKurzDTO.id`). */
   lesen: string[];
   schreiben: string[];

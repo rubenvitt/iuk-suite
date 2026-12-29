@@ -38,8 +38,9 @@ describe("0001_gruppen (WIKI-3)", () => {
     const b = Object.fromEntries(db.select().from(schema.bereiche).all().map((x) => [x.id, x]));
     expect([...b.b1!.lesen].sort()).toEqual([id("uav"), id("zugfuehrung")].sort());
     expect(b.b1!.schreiben).toEqual([id("uav")]);
-    expect(b.b2).toMatchObject({ lesen: [], schreiben: [id("iuk")] });
-    expect(b.b3).toMatchObject({ lesen: [], schreiben: [] });
+    expect(b.b1!.lesenAlle).toBe(false);
+    expect(b.b2).toMatchObject({ lesenAlle: true, lesen: [], schreiben: [id("iuk")] });
+    expect(b.b3).toMatchObject({ lesenAlle: true, lesen: [], schreiben: [] });
     expect(db.select().from(schema.gruppenMitglieder).all()).toEqual([]);
   });
 });
