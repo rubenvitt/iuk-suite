@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "geteilter-plan-als-liste",
   datum: "2026-11-10",
+  uhrzeit: "13:01",
   titel: "Geteilte Pläne am Telefon als Liste",
   inhalt: [
     absatz(

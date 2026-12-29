@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "gemeinschaft",
   slug: "dokumente-ausfuellen",
   datum: "2026-11-05",
+  uhrzeit: "09:40",
   titel: "Mietvertrag, Übergabe und Rückgabe ausfüllen",
   inhalt: [
     absatz(

@@ -30,6 +30,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "feedback-geben",
   datum: "2026-09-22",
+  uhrzeit: "10:56",
   titel: "Feedback geben, aus jeder App heraus",
   inhalt: [
     absatz(

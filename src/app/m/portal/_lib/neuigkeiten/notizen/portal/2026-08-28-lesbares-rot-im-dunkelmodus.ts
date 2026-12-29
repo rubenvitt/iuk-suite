@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "lesbares-rot-im-dunkelmodus",
   datum: "2026-08-28",
+  uhrzeit: "18:22",
   titel: "Rote Schrift im Dunkelmodus",
   inhalt: [
     absatz(

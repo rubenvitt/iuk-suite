@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagemonitor",
   slug: "lagekarte",
   datum: "2026-11-04",
+  uhrzeit: "16:33",
   titel: "Feste Punkte und Flächen auf allen Lagemonitoren",
   inhalt: [
     absatz(

@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "freie-stellen",
   datum: "2026-11-05",
+  uhrzeit: "00:00",
   titel: "Freie Stellen neben dem Hauptbaum",
   inhalt: [
     absatz(

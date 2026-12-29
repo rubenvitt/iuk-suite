@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "neue-schrift-und-weitere-zeichen",
   datum: "2026-10-18",
+  uhrzeit: "14:56",
   titel: "Neue Schrift in den Plänen und 38 weitere Zeichen",
   inhalt: [
     absatz(

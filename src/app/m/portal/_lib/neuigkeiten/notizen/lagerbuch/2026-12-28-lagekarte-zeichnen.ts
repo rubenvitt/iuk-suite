@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "lagekarte-zeichnen",
   datum: "2026-12-28",
+  uhrzeit: "00:02",
   titel: "Lagekarte frei gestalten",
   inhalt: [
     absatz(

@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "radio",
   slug: "fahrzeuge-im-update-modus",
   datum: "2026-10-09",
+  uhrzeit: "12:20",
   titel: "Fahrzeuge im Update-Modus",
   inhalt: [
     absatz(

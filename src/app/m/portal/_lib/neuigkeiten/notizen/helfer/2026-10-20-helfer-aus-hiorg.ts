@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "helfer",
   slug: "helfer-aus-hiorg",
   datum: "2026-10-20",
+  uhrzeit: "23:59",
   titel: "Aktive Helfer aus HiOrg-Server übernehmen",
   inhalt: [
     absatz(

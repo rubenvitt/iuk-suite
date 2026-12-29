@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagemonitor",
   slug: "meldekategorien",
   datum: "2026-10-31",
+  uhrzeit: "17:55",
   titel: "Kategorien für Meldungen am Lagemonitor",
   inhalt: [
     absatz(

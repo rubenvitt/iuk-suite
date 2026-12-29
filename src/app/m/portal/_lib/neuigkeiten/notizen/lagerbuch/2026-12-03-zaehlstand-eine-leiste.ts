@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "zaehlstand-eine-leiste",
   datum: "2026-12-03",
+  uhrzeit: "08:23",
   titel: "Beim Zählen nur noch eine Leiste",
   inhalt: [
     absatz(

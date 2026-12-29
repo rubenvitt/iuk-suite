@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "springen-mit-strg-k",
   datum: "2026-10-31",
+  uhrzeit: "12:15",
   titel: "Mit Strg+K überall hinspringen",
   inhalt: [
     absatz(

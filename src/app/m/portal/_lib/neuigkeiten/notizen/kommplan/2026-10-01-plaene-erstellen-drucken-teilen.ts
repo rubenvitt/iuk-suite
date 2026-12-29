@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "plaene-erstellen-drucken-teilen",
   datum: "2026-10-01",
+  uhrzeit: "20:16",
   titel: "Pläne und Fernmeldeskizzen erstellen, drucken und teilen",
   inhalt: [
     absatz(

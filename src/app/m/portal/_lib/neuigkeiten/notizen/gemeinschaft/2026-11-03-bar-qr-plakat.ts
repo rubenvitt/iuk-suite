@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "gemeinschaft",
   slug: "bar-qr-plakat",
   datum: "2026-11-03",
+  uhrzeit: "09:48",
   titel: "Bar-Anfrage teilen und aushängen",
   inhalt: [
     absatz(

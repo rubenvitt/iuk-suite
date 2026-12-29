@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "zeilenaktionen-im-menue",
   datum: "2026-11-10",
+  uhrzeit: "16:22",
   titel: "Aktionen einer Zeile im Menü",
   inhalt: [
     absatz(

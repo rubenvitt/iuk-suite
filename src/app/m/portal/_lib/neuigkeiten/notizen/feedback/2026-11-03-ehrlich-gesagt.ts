@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "feedback",
   slug: "ehrlich-gesagt",
   datum: "2026-11-03",
+  uhrzeit: "20:24",
   titel: "Ehrlich gesagt",
   inhalt: [
     absatz(

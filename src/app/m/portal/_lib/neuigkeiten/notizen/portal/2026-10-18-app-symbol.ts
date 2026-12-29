@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "app-symbol",
   datum: "2026-10-18",
+  uhrzeit: "16:39",
   titel: "Eigenes Symbol auf dem Startbildschirm",
   inhalt: [
     absatz(

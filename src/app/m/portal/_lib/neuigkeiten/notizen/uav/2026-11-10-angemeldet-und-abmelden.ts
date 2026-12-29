@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "uav",
   slug: "angemeldet-und-abmelden",
   datum: "2026-11-10",
+  uhrzeit: "15:41",
   titel: "Du siehst, wer angemeldet ist, und kannst dich abmelden",
   inhalt: [
     absatz(

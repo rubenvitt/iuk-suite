@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "radio",
   slug: "funk-zugangscodes",
   datum: "2026-11-10",
+  uhrzeit: "14:18",
   titel: "Zugänge heißen jetzt Zugangscodes",
   inhalt: [
     absatz(

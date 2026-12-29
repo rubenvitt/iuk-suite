@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "veranstaltungen",
   slug: "veranstaltungen-pflegen",
   datum: "2026-11-25",
+  uhrzeit: "00:00",
   titel: "Veranstaltungen an einem Ort pflegen",
   inhalt: [
     absatz(

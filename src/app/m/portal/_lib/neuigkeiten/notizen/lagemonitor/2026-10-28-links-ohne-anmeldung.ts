@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagemonitor",
   slug: "links-ohne-anmeldung",
   datum: "2026-10-28",
+  uhrzeit: "14:45",
   titel: "Den Lagemonitor auch außerhalb des FüKw zeigen",
   inhalt: [
     absatz(

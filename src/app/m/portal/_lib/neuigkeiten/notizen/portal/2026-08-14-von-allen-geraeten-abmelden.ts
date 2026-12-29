@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "von-allen-geraeten-abmelden",
   datum: "2026-08-14",
+  uhrzeit: "23:59",
   titel: "Von allen Geräten abmelden",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "zeichen-entfernt",
   datum: "2026-09-23",
+  uhrzeit: "08:23",
   titel: "Taktische Zeichen gibt es nicht mehr",
   inhalt: [
     absatz(

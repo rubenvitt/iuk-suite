@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "versionsnummer-im-profil",
   datum: "2026-09-08",
+  uhrzeit: "14:24",
   titel: "Die Suite nennt ihre Versionsnummer",
   inhalt: [
     absatz(

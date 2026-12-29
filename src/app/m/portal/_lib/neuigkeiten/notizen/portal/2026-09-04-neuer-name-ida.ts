@@ -9,6 +9,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "neuer-name-ida",
   datum: "2026-09-04",
+  uhrzeit: "09:16",
   titel: "Die Suite heißt jetzt IDA",
   inhalt: [
     absatz(

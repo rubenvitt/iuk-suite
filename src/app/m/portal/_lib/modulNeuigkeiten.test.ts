@@ -7,7 +7,7 @@ import {
 } from "@/app/m/portal/_lib/modulNeuigkeiten";
 
 function n(modul: string, slug: string, datum: string): Neuigkeit {
-  return { modul, slug, datum, titel: `Titel ${slug}`, inhalt: [absatz("Text.")], modulTitel: modul.toUpperCase(), icon: "apps" };
+  return { modul, slug, datum, uhrzeit: "12:00", titel: `Titel ${slug}`, inhalt: [absatz("Text.")], modulTitel: modul.toUpperCase(), icon: "apps" };
 }
 
 // Neueste zuerst, wie `ALLE_NOTIZEN`.

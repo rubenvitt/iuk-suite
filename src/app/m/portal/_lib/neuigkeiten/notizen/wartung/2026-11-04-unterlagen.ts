@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "wartung",
   slug: "unterlagen",
   datum: "2026-11-04",
+  uhrzeit: "08:28",
   titel: "Anleitung und Handbuch am QR-Code",
   inhalt: [
     absatz(

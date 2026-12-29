@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "plomben-umbenennen-loeschen",
   datum: "2026-11-30",
+  uhrzeit: "00:00",
   titel: "Plomben umbenennen und löschen",
   inhalt: [
     absatz(

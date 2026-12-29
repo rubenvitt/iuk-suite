@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "einheit-in-reitern",
   datum: "2026-10-19",
+  uhrzeit: "00:00",
   titel: "Die Seite einer Einheit ist in Reiter gegliedert",
   inhalt: [
     absatz(

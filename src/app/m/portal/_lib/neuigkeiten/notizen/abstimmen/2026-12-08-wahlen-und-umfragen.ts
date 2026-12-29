@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "abstimmen",
   slug: "wahlen-und-umfragen",
   datum: "2026-12-08",
+  uhrzeit: "17:56",
   titel: "Geheime Wahlen und Umfragen in der App Abstimmen",
   inhalt: [
     absatz(

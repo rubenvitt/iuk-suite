@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "suchlage-einsatz-verknuepfen",
   datum: "2026-11-05",
+  uhrzeit: "10:29",
   titel: "Desktop-App: Einsatz mit Suchlage verknüpfen",
   inhalt: [
     absatz(

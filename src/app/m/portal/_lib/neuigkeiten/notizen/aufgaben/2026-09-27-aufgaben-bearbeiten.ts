@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "aufgaben",
   slug: "aufgaben-bearbeiten",
   datum: "2026-09-27",
+  uhrzeit: "12:21",
   titel: "Aufgaben nachträglich ändern",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "wiki",
   slug: "gruppen-im-wiki",
   datum: "2026-12-29",
+  uhrzeit: "09:05",
   titel: "Gruppen im Wiki",
   inhalt: [
     absatz(

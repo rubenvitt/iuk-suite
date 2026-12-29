@@ -28,6 +28,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "checks-laufend",
   datum: "2026-09-19",
+  uhrzeit: "14:18",
   titel: "Laufende Checks stehen nicht mehr zwischen den fertigen",
   inhalt: [
     absatz(

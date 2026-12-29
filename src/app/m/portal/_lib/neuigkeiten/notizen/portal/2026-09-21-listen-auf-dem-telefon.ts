@@ -33,6 +33,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "listen-auf-dem-telefon",
   datum: "2026-09-21",
+  uhrzeit: "23:59",
   titel: "Listen auf dem Telefon als Karten",
   inhalt: [
     absatz(

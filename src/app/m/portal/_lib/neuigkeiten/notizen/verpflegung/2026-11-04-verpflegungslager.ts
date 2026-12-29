@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "verpflegung",
   slug: "verpflegungslager",
   datum: "2026-11-04",
+  uhrzeit: "09:48",
   titel: "Getränke und Lebensmittel mit Haltbarkeit im Blick",
   inhalt: [
     absatz(

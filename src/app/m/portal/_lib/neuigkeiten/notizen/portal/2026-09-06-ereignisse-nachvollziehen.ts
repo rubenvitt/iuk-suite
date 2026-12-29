@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "ereignisse-nachvollziehen",
   datum: "2026-09-06",
+  uhrzeit: "15:12",
   titel: "Änderungen und Abrufe nachvollziehen",
   inhalt: [
     absatz(

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { MODULES } from "@/core/registry";
 import { ALLE_NOTIZEN, sortiereNotizen } from "@/app/m/portal/_lib/neuigkeiten/register";
-import { ISO_DATUM, NOTIZ_GRENZEN, type Releasenotiz } from "@/app/m/portal/_lib/neuigkeiten/typen";
+import { ISO_DATUM, NOTIZ_GRENZEN, UHRZEIT, type Releasenotiz } from "@/app/m/portal/_lib/neuigkeiten/typen";
 import { formatiereDatum } from "@/app/m/portal/_lib/neuigkeiten/datum";
 
 /**
@@ -83,6 +83,10 @@ describe("Release Notes — Felder", () => {
     // gültiger Tag ist (z. B. `2026-13-01`). Ein Ergebnis, das anders aussieht
     // als die Eingabe, ist also der Beleg, dass der Tag existiert.
     expect(formatiereDatum(notiz.datum)).not.toBe(notiz.datum);
+  });
+
+  it.each(notizen)("%s: Uhrzeit steht als HH:MM", (_pfad, notiz) => {
+    expect(notiz.uhrzeit).toMatch(UHRZEIT);
   });
 
   it.each(notizen)("%s: slug ist klein, ohne Umlaute, mit Bindestrichen", (_pfad, notiz) => {
@@ -187,23 +191,33 @@ describe("Release Notes — Felder", () => {
 
 describe("Release Notes — Sortierung", () => {
   it("neueste zuerst", () => {
-    const daten = ALLE_NOTIZEN.map((n) => n.datum);
+    const daten = ALLE_NOTIZEN.map((n) => `${n.datum} ${n.uhrzeit}`);
     expect([...daten].sort().reverse()).toEqual(daten);
   });
 
-  it("bei gleichem Datum nach slug — damit die Reihenfolge in jedem Lauf dieselbe ist", () => {
+  it("am selben Tag die spätere Uhrzeit zuerst, auch gegen die Reihenfolge der slugs", () => {
+    const tag = { modul: "portal", datum: "2026-08-16", titel: "A", inhalt: [] };
     const gemischt: Releasenotiz[] = [
-      { modul: "portal", slug: "zwei", datum: "2026-08-16", titel: "B", inhalt: [] },
-      { modul: "portal", slug: "eins", datum: "2026-08-16", titel: "A", inhalt: [] },
-      { modul: "portal", slug: "alt", datum: "2026-08-15", titel: "C", inhalt: [] },
+      { ...tag, slug: "a-morgens", uhrzeit: "09:05" },
+      { ...tag, slug: "c-abends", uhrzeit: "18:30" },
+      { ...tag, slug: "b-mittags", uhrzeit: "12:00" },
+    ];
+    expect(sortiereNotizen(gemischt).map((n) => n.slug)).toEqual(["c-abends", "b-mittags", "a-morgens"]);
+  });
+
+  it("bei gleicher Uhrzeit nach slug — damit die Reihenfolge in jedem Lauf dieselbe ist", () => {
+    const gemischt: Releasenotiz[] = [
+      { modul: "portal", slug: "zwei", datum: "2026-08-16", uhrzeit: "10:00", titel: "B", inhalt: [] },
+      { modul: "portal", slug: "eins", datum: "2026-08-16", uhrzeit: "10:00", titel: "A", inhalt: [] },
+      { modul: "portal", slug: "alt", datum: "2026-08-15", uhrzeit: "18:00", titel: "C", inhalt: [] },
     ];
     expect(sortiereNotizen(gemischt).map((n) => n.slug)).toEqual(["eins", "zwei", "alt"]);
   });
 
   it("lässt die Eingabe unangetastet", () => {
     const eingabe: Releasenotiz[] = [
-      { modul: "portal", slug: "alt", datum: "2026-08-15", titel: "A", inhalt: [] },
-      { modul: "portal", slug: "neu", datum: "2026-08-16", titel: "B", inhalt: [] },
+      { modul: "portal", slug: "alt", datum: "2026-08-15", uhrzeit: "18:00", titel: "A", inhalt: [] },
+      { modul: "portal", slug: "neu", datum: "2026-08-16", uhrzeit: "10:00", titel: "B", inhalt: [] },
     ];
     sortiereNotizen(eingabe);
     expect(eingabe.map((n) => n.slug)).toEqual(["alt", "neu"]);

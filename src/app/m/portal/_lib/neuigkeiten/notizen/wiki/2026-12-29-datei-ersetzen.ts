@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "wiki",
   slug: "datei-ersetzen",
   datum: "2026-12-29",
+  uhrzeit: "14:20",
   titel: "Neue Version, gleiche Adresse",
   inhalt: [
     absatz(

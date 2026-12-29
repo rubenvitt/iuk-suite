@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "mehrere-artikel-bearbeiten",
   datum: "2026-09-14",
+  uhrzeit: "19:19",
   titel: "Mehrere Artikel auf einmal ändern",
   inhalt: [
     absatz(

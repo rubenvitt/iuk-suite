@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "rechte-vergeben",
   datum: "2026-10-21",
+  uhrzeit: "09:24",
   titel: "Rechte im Portal vergeben",
   inhalt: [
     absatz(

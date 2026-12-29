@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "radio",
   slug: "uebersicht-ausleihen-und-bereitschaft",
   datum: "2026-11-10",
+  uhrzeit: "12:44",
   titel: "Übersicht zeigt Ausleihen und nicht einsatzbereite Geräte",
   inhalt: [
     absatz(

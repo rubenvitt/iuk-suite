@@ -8,6 +8,7 @@ const notiz: Releasenotiz = {
   modul: "feedback",
   slug: "danke-seite-nur-danke",
   datum: "2026-09-19",
+  uhrzeit: "13:47",
   titel: "Die Danke-Seite sagt nur noch danke",
   inhalt: [
     absatz(

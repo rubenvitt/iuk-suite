@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "nachfuellen-je-zeile",
   datum: "2026-11-29",
+  uhrzeit: "21:13",
   titel: "Nachfüllen Zeile für Zeile",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagemonitor",
   slug: "ohne-blitzer",
   datum: "2026-12-08",
+  uhrzeit: "13:55",
   titel: "Keine Blitzer mehr auf der Karte",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "qualifikationen-zuordnen",
   datum: "2026-10-21",
+  uhrzeit: "23:25",
   titel: "Qualifikationen aus HiOrg selbst zuordnen",
   inhalt: [
     absatz(

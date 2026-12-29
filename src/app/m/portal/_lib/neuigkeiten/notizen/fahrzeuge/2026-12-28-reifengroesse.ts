@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "fahrzeuge",
   slug: "reifengroesse",
   datum: "2026-12-28",
+  uhrzeit: "20:42",
   titel: "Reifengröße je Reifensatz",
   inhalt: [
     absatz(

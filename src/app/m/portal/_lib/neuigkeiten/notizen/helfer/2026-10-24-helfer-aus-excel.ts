@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "helfer",
   slug: "helfer-aus-excel",
   datum: "2026-10-24",
+  uhrzeit: "23:19",
   titel: "Helfer aus einer Excel-Datei übernehmen",
   inhalt: [
     absatz(

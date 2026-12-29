@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "eingaben-bleiben-erhalten",
   datum: "2026-11-05",
+  uhrzeit: "00:01",
   titel: "Eingaben bleiben erhalten",
   inhalt: [
     absatz(

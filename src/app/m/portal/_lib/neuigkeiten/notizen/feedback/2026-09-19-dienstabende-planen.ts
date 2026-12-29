@@ -8,6 +8,7 @@ const notiz: Releasenotiz = {
   modul: "feedback",
   slug: "dienstabende-planen",
   datum: "2026-09-19",
+  uhrzeit: "15:29",
   titel: "Dienstabende im Voraus planen",
   inhalt: [
     absatz(

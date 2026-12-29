@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "dienste-fuer-gruppen",
   datum: "2026-10-18",
+  uhrzeit: "15:41",
   titel: "Dienste nur für bestimmte Gruppen",
   inhalt: [
     absatz(

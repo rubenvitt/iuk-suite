@@ -8,6 +8,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "desktop-app-installieren",
   datum: "2026-09-25",
+  uhrzeit: "23:59",
   titel: "Eine Desktop-App für die Einsatzbuch-Rechner",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "radio",
   slug: "geraeteliste-als-excel",
   datum: "2026-09-24",
+  uhrzeit: "15:21",
   titel: "Geräteliste als Excel-Datei",
   inhalt: [
     absatz(

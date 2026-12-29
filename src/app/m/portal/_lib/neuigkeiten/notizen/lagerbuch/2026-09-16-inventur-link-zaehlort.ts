@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "inventur-link-zaehlort",
   datum: "2026-09-16",
+  uhrzeit: "23:59",
   titel: "Gespeicherte Inventur-Links öffnen den ganzen Handlager",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "abstimmen",
   slug: "wahl-loeschen",
   datum: "2026-12-08",
+  uhrzeit: "23:59",
   titel: "Wahlen löschen",
   inhalt: [
     absatz(

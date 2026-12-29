@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "zeichen-grosser-text-und-beschriftung-aussen",
   datum: "2026-10-05",
+  uhrzeit: "21:05",
   titel: "Eigene Zeichen: großer Mitteltext und Text neben dem Zeichen",
   inhalt: [
     absatz(

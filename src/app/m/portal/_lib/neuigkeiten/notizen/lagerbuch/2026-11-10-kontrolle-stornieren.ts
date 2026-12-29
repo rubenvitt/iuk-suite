@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "kontrolle-stornieren",
   datum: "2026-11-10",
+  uhrzeit: "13:18",
   titel: "BZ-Kontrolle stornieren",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "check-auf-dem-tablet",
   datum: "2026-12-07",
+  uhrzeit: "21:38",
   titel: "Der Check auf dem Tablet",
   inhalt: [
     absatz(

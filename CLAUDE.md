@@ -155,7 +155,7 @@ Alte `DRK-<n>`-Verweise sind historisch. Funde außerhalb des Auftrags werden ei
 Sätze, für Anwender (kein Datei-, Funktions- oder Ticketname), Du-Form, Wege mit den Wörtern vom
 Bildschirm, keine Werbewörter, kein Markdown. Eine Datei je Notiz unter
 `src/app/m/portal/_lib/neuigkeiten/notizen/<modul>/<YYYY-MM-DD>-<slug>.ts` plus eine Zeile in
-`register.ts`; `datum` ist der Rollout-Tag. Kein Modul importiert `portal/_lib/neuigkeiten`.
+`register.ts`; `datum` ist der Rollout-Tag, `uhrzeit` (`HH:MM`, deutsche Zeit) ordnet innerhalb des Tages. Kein Modul importiert `portal/_lib/neuigkeiten`.
 `register.test.ts` prüft Grenzen und Stil; Langfassung in `docs/release-notes.md`.
 
 ## Versionsnummern

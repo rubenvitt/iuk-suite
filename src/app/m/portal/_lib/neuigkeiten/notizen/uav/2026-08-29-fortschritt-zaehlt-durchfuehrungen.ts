@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "uav",
   slug: "fortschritt-zaehlt-durchfuehrungen",
   datum: "2026-08-29",
+  uhrzeit: "21:42",
   titel: "Der Fortschritt zählt einzelne Durchführungen",
   inhalt: [
     absatz(

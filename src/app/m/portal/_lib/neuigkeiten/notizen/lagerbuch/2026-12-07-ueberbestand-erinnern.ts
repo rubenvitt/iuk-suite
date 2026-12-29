@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "ueberbestand-erinnern",
   datum: "2026-12-07",
+  uhrzeit: "19:18",
   titel: "Erinnerung an zu viel an Bord",
   inhalt: [
     absatz(

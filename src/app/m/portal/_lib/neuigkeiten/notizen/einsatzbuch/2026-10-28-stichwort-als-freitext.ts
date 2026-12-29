@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "stichwort-als-freitext",
   datum: "2026-10-28",
+  uhrzeit: "12:54",
   titel: "Desktop-App: Alarmstichwort als Freitext",
   inhalt: [
     absatz(

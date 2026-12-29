@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "fahrzeuge",
   slug: "technischer-check",
   datum: "2026-12-29",
+  uhrzeit: "10:07",
   titel: "Technischer Check am Fahrzeug",
   inhalt: [
     absatz(

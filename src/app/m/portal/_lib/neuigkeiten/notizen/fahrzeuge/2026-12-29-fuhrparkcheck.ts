@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "fahrzeuge",
   slug: "fuhrparkcheck",
   datum: "2026-12-29",
+  uhrzeit: "10:38",
   titel: "Fuhrparkcheck alle sechs Monate",
   inhalt: [
     absatz(

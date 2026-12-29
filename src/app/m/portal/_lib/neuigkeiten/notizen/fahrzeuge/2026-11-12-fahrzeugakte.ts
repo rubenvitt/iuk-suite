@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "fahrzeuge",
   slug: "fahrzeugakte",
   datum: "2026-11-12",
+  uhrzeit: "12:02",
   titel: "Prüftermine, Reifen und Kilometer je Fahrzeug",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "radio",
   slug: "funk-in-der-suite",
   datum: "2026-08-28",
+  uhrzeit: "17:45",
   titel: "Ausleihe und Verwaltung der Funkgeräte in einer App",
   inhalt: [
     absatz(

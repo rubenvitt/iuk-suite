@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "typische-einsatzmittel",
   datum: "2026-11-03",
+  uhrzeit: "13:43",
   titel: "Über 250 typische Einsatzmittel als Zeichen",
   inhalt: [
     absatz(

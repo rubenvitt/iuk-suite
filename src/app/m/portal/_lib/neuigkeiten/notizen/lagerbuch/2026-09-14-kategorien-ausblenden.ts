@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "kategorien-ausblenden",
   datum: "2026-09-14",
+  uhrzeit: "15:49",
   titel: "Artikel nach Kategorie ausblenden",
   inhalt: [
     absatz(

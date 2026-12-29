@@ -26,6 +26,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "charge-waehlen",
   datum: "2026-09-17",
+  uhrzeit: "19:19",
   titel: "Beim Entnehmen die Charge wählen",
   inhalt: [
     absatz(

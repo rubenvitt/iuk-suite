@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "fahrzeuge",
   slug: "motordaten-und-loeschen",
   datum: "2026-12-28",
+  uhrzeit: "00:00",
   titel: "Motordaten erfassen und Fahrzeuge löschen",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagemonitor",
   slug: "kartenzoom",
   datum: "2026-10-29",
+  uhrzeit: "18:41",
   titel: "Zoomstufe der Karte am Lagemonitor",
   inhalt: [
     absatz(
