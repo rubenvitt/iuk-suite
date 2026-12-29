@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { devLogin, E2E_PORT, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
 import { E2E_TECHNIK_FAHRZEUG_ID } from "./helpers/fahrzeuge";
 import { E2E_TECHNIK_EINHEIT_ID, E2E_TOKEN_TECHNIK, lagerbuchUrl } from "./helpers/lagerbuch";
@@ -209,43 +209,63 @@ test("Fuhrparkcheck: überfällig in Tafel und Akte, neuer eigener Punkt im Chec
   await expect(karte.locator("[data-rolle='fuhrpark-termin']")).not.toHaveText(termin!);
 });
 
-test("Hallenplan: Stellplatz anlegen, ziehen, zu großes Fahrzeug gewarnt, Hallentafel zeigt ihn mit und ohne Anmeldung (IDA-492)", async ({ page, browser }) => {
+test("Hallenplan: Stellplatz zeichnen, Fahrzeug von Platz zu Platz ziehen, Akte und Hallentafel zeigen es mit und ohne Anmeldung (IDA-492, IDA-497)", async ({ page, browser }) => {
   const platz = `E2E ${Date.now() % 100_000}`;
   const HALLE = "standort=Bad+Bevensen";
+  /** Schrittweise mit der Maus (Falle 11), von Mitte zu Mitte oder um einen Weg. */
+  const ziehe = async (von: Locator, nach: Locator | { x: number; y: number }) => {
+    const mitte = async (l: Locator) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const a = await mitte(von);
+    const z = "x" in nach ? { x: a.x + nach.x, y: a.y + nach.y } : await mitte(nach);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move((a.x + z.x) / 2, (a.y + z.y) / 2, { steps: 6 });
+    await page.mouse.move(z.x, z.y, { steps: 6 });
+    await page.mouse.up();
+  };
   await devLogin(page, { host: "fahrzeuge.localtest.me", groups: "fahrzeuge-admin" });
   await page.goto(`${FAHRZEUGE}/hallenplan?${HALLE}`);
   await warteAufGestreamteInhalte(page);
   await klickeWennRuhig(page.getByRole("button", { name: "Grundriss bearbeiten" }));
-  await page.getByRole("button", { name: "Stellplatz", exact: true }).click();
+  const editor = page.locator("[data-rolle='plan-editor']");
+
+  // Werkzeug wählen, Stelle in der Halle antippen: der Platz steht da und ist ausgewählt.
+  await editor.locator("[data-werkzeug='platz']").click();
+  const halle = (await editor.locator("[data-teil='halle']").boundingBox())!;
+  await page.mouse.click(halle.x + halle.width * 0.55, halle.y + halle.height * 0.5);
   await page.locator("#hp-name").fill(platz);
   await page.locator("#hp-laenge").fill("6,5");
   await page.locator("#hp-hoehe").fill("3,5");
-
-  // Der neue Platz liegt in der Mitte; gezogen wird er nach rechts unten (Falle 11: schrittweise).
-  const teil = page.locator("[data-teil='platz']").filter({ hasText: platz });
-  await teil.scrollIntoViewIfNeeded();
-  const vorher = (await teil.boundingBox())!;
-  const [x, y] = [vorher.x + vorher.width / 2, vorher.y + vorher.height / 2];
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + 60, y + 30, { steps: 6 });
-  await page.mouse.move(x + 120, y + 60, { steps: 6 });
-  await page.mouse.up();
-  await expect.poll(async () => (await teil.boundingBox())!.x - vorher.x).toBeGreaterThan(90);
-
-  // Die Auswahl führt das zu lange Fahrzeug gesondert; wählen lässt es sich trotzdem.
-  await page.locator("#hp-fahrzeug").click();
-  const liste = page.locator(".ant-select-dropdown:visible");
-  await expect(liste.getByText("Passt nicht", { exact: true })).toBeVisible();
-  await liste.getByText(/99-65-1.*0,5 m zu lang/).click();
-  await expect(page.locator("[data-rolle='fahrzeug-masse']")).toContainText("0,5 m zu lang");
-  await klickeWennRuhig(page.getByRole("button", { name: "Speichern", exact: true }));
+  const gezeichnet = editor.locator("[data-teil='platz']").filter({ hasText: platz });
+  const vorher = (await gezeichnet.boundingBox())!;
+  await ziehe(gezeichnet, { x: 120, y: 0 });
+  await expect.poll(async () => (await gezeichnet.boundingBox())!.x - vorher.x).toBeGreaterThan(90);
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => Math.abs((await gezeichnet.boundingBox())!.x - vorher.x)).toBeLessThan(2);
+  await klickeWennRuhig(editor.getByRole("button", { name: "Speichern", exact: true }));
   await expect(page.getByText("Grundriss gespeichert.")).toBeVisible();
+  await expect(editor).toHaveCount(0);
 
-  await page.goto(`${FAHRZEUGE}/hallenplan?${HALLE}`);
+  // Zuordnen ohne Zeichnen: das zu lange Fahrzeug aus der Liste auf den neuen Platz ziehen.
+  const teil = page.locator("[data-teil='platz']").filter({ hasText: platz });
+  const karte = page.locator(`[data-fahrzeug='${E2E_TECHNIK_FAHRZEUG_ID}']`);
+  await karte.scrollIntoViewIfNeeded();
+  await ziehe(karte, teil);
+  await expect(page.getByText(new RegExp(`99-65-1 steht auf ${platz}`))).toBeVisible();
+  await page.reload();
   await warteAufGestreamteInhalte(page);
   await expect(teil).toContainText("99-65-1");
   await expect(teil).toContainText("0,5 m zu lang");
+
+  // Antippen öffnet die Auswahl; sie führt gesondert, was nicht passt.
+  await klickeWennRuhig(teil);
+  await page.locator("[data-rolle='platz-wahl'] .ant-select").click();
+  await expect(page.locator(".ant-select-dropdown:visible").getByText("Passt nicht", { exact: true })).toBeVisible();
+
+  // Die Akte zeigt den Platz und gibt ihn frei.
+  await page.goto(`${FAHRZEUGE}/fahrzeug/${E2E_TECHNIK_FAHRZEUG_ID}`);
+  await warteAufGestreamteInhalte(page);
+  await expect(page.locator("[data-karte='stellplatz']")).toContainText(platz);
 
   // Die Hallentafel ohne Anmeldung: ein bestehender Link öffnet auch den Grundriss.
   await page.goto(`${FAHRZEUGE}/tafel`);
@@ -254,13 +274,26 @@ test("Hallenplan: Stellplatz anlegen, ziehen, zu großes Fahrzeug gewarnt, Halle
   await klickeWennRuhig(page.getByRole("button", { name: "Link anlegen" }));
   const adresse = (await page.getByTestId("neuer-hallenlink").textContent())!;
   const bildschirm = await browser.newContext();
-  const halle = await bildschirm.newPage();
-  await halle.goto(adresse);
-  await expect(halle.getByRole("heading", { name: "Fahrzeuge · Termine" })).toBeVisible();
-  await halle.getByRole("link", { name: "Halle Bad Bevensen" }).click();
-  await expect(halle.locator("[data-teil='platz']").filter({ hasText: platz })).toContainText("99-65-1");
-  expect((await halle.goto(`${FAHRZEUGE}/hallentafel?${HALLE}`))?.status()).toBe(404);
+  const schirm = await bildschirm.newPage();
+  await schirm.goto(adresse);
+  await expect(schirm.getByRole("heading", { name: "Fahrzeuge · Termine" })).toBeVisible();
+  await schirm.getByRole("link", { name: "Halle Bad Bevensen" }).click();
+  await expect(schirm.locator("[data-teil='platz']").filter({ hasText: platz })).toContainText("99-65-1");
+  expect((await schirm.goto(`${FAHRZEUGE}/hallentafel?${HALLE}`))?.status()).toBe(404);
   await bildschirm.close();
+
+  // Eine zweite Halle aus der Startvorlage, danach wieder weg.
+  await page.goto(`${FAHRZEUGE}/hallenplan?${HALLE}`);
+  await warteAufGestreamteInhalte(page);
+  await klickeWennRuhig(page.getByRole("button", { name: "Weitere Halle" }));
+  await klickeWennRuhig(editor.getByRole("button", { name: "Übernehmen" }));
+  await klickeWennRuhig(editor.getByRole("button", { name: "Speichern", exact: true }));
+  await expect(page.getByRole("radio", { name: "Halle 2" })).toBeChecked();
+  await expect(page.locator("[data-teil='tor']")).toHaveCount(4);
+  await klickeWennRuhig(page.getByRole("button", { name: "Grundriss bearbeiten" }));
+  await klickeWennRuhig(editor.getByRole("button", { name: "Halle löschen" }));
+  await page.getByRole("dialog", { name: "Halle 2 löschen?" }).getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByRole("radio", { name: "Halle 2" })).toHaveCount(0);
 });
 
 test("Letzter Mangel erledigt: Freigabe an der Meldung; Werkstatt steht auf den Tafeln und geht wieder (IDA-495)", async ({ page }) => {

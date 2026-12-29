@@ -1,12 +1,13 @@
 /**
- * DER GRUNDRISS ZUM ANSEHEN (IDA-492): Fahrzeugverwaltung und Hallentafel zeichnen denselben Plan. Kein
- * `"use client"` und kein antd (Falle 1), damit die Hallentafel ihn auf dem Server rechnet. Der Editor
- * (`PlanEditor.tsx`) benutzt `flaecheStil`, `teilStil` und `PlatzInhalt` mit.
+ * WIE EIN GRUNDRISS AUSSIEHT (IDA-492): Hallentafel (`Grundriss`), Ansicht mit Zuordnen (`HallenplanAnsicht.tsx`) und
+ * Editor (`PlanEditor.tsx`) zeichnen dieselben Teile. Kein `"use client"` und kein antd (Falle 1), damit die
+ * Hallentafel ihn auf dem Server rechnet.
  */
 import { Fragment, type CSSProperties } from "react";
 import Link from "next/link";
 import { Statuschip } from "@/core/status/Statuschip";
 import { inZeichenfolge, passt, TEIL_WORT, type Flaeche, type Hallenplan, type HallenFahrzeug, type PlanTeil } from "../../_lib/halle/regeln";
+import { aufschlag } from "../../_lib/halle/zeichnen";
 import { ANZEIGE_WORT, einsatzAnzeige } from "../../_lib/technik/typen";
 import { EinsatzChip, MeldungsPunkte } from "../technik/teile";
 import s from "./halle.module.css";
@@ -22,8 +23,10 @@ export const teilStil = (t: Pick<PlanTeil, "x" | "y" | "breite" | "laenge">, f: 
   left: `${(t.x / f.breite) * 100}%`, top: `${(t.y / f.laenge) * 100}%`, width: `${(t.breite / f.breite) * 100}%`, height: `${(t.laenge / f.laenge) * 100}%`,
 });
 
-const KLASSE: Record<PlanTeil["art"], string> = { halle: s.halle, raum: s.raum, tor: s.tor, platz: s.platz };
-export const teilKlasse = (t: PlanTeil): string => `${s.teil} ${KLASSE[t.art]}`;
+const KLASSE: Record<PlanTeil["art"], string> = {
+  halle: s.halle, raum: s.raum, saeule: s.saeule, einrichtung: s.einrichtung, platz: s.platz, fenster: s.fenster, tor: s.tor, tuer: s.tuer,
+};
+export const teilKlasse = (t: Pick<PlanTeil, "art">): string => `${s.teil} ${KLASSE[t.art]}`;
 
 /** Außenwände aller Hallenteile und Räume, unter den Böden: so verschmelzen aneinanderliegende Teile. */
 export function Waende({ plan }: { plan: Pick<Hallenplan, "breite" | "laenge" | "teile"> }) {
@@ -47,7 +50,7 @@ export function ansage(t: PlanTeil, f: HallenFahrzeug | undefined): string {
 export const platzDaten = (t: PlanTeil, f: HallenFahrzeug | undefined) =>
   t.art === "platz" ? { "data-belegt": f ? "ja" : "nein", "data-einsatz": f?.aktiv ? einsatzAnzeige(f.einsatz) : undefined } : {};
 
-function FahrzeugStatus({ f }: { f: HallenFahrzeug }) {
+export function FahrzeugStatus({ f }: { f: HallenFahrzeug }) {
   return f.aktiv ? <EinsatzChip einsatz={f.einsatz} className={s.chip} /> : <Statuschip className={s.chip}>außer Dienst</Statuschip>;
 }
 
@@ -56,11 +59,12 @@ function Titel({ text }: { text: string }) {
   return text.split(" ").map((wort, i) => <Fragment key={i}>{i > 0 ? " " : null}{/^[\d-]+$/.test(wort) ? <span className={s.ganz}>{wort}</span> : wort}</Fragment>);
 }
 
-/** Was auf einem Teil steht. Tore tragen keine Schrift, dafür sind sie zu schmal. */
-export function TeilInhalt({ t, f, verlinkt = false, hinweise = false, mitMeldungen = false }: {
-  t: PlanTeil; f: HallenFahrzeug | undefined; verlinkt?: boolean; hinweise?: boolean; mitMeldungen?: boolean;
+/** Was auf einem Teil steht. Tore, Türen, Fenster und Säulen tragen keine Schrift, dafür sind sie zu schmal. */
+export function TeilInhalt({ t, f, teile, verlinkt = false, hinweise = false, mitMeldungen = false }: {
+  t: PlanTeil; f: HallenFahrzeug | undefined; teile: readonly PlanTeil[]; verlinkt?: boolean; hinweise?: boolean; mitMeldungen?: boolean;
 }) {
-  if (t.art === "tor") return null;
+  if (t.art === "tuer") return <span className={s.schwung} data-seite={aufschlag(t, teile)} />;
+  if (t.art === "tor" || t.art === "fenster" || t.art === "saeule") return null;
   const warnungen = hinweise ? platzHinweise(t, f) : [];
   return (
     <>
@@ -77,31 +81,28 @@ export function TeilInhalt({ t, f, verlinkt = false, hinweise = false, mitMeldun
   );
 }
 
-export function Grundriss({ plan, fahrzeuge, verwaltung = false }: { plan: Hallenplan; fahrzeuge: readonly HallenFahrzeug[]; verwaltung?: boolean }) {
+/** Der Plan auf der Hallentafel; `ohne` sind die Fahrzeuge, die in keiner Halle des Standorts stehen. */
+export function Grundriss({ plan, fahrzeuge, ohne }: { plan: Hallenplan; fahrzeuge: readonly HallenFahrzeug[]; ohne: readonly HallenFahrzeug[] }) {
   const je = new Map(fahrzeuge.map((f) => [f.id, f]));
-  const belegt = new Set(plan.teile.map((t) => t.fahrzeugId));
-  const ohne = fahrzeuge.filter((f) => !belegt.has(f.id));
   return (
     <>
       <div className={s.rahmen}>
-        <div className={verwaltung ? s.flaeche : `${s.flaeche} ${s.gross}`} style={flaecheStil(plan)} data-rolle="grundriss">
+        <div className={`${s.flaeche} ${s.gross}`} style={flaecheStil(plan)} data-rolle="grundriss">
           <Waende plan={plan} />
           {inZeichenfolge(plan.teile).map((t) => {
             const f = t.fahrzeugId ? je.get(t.fahrzeugId) : undefined;
             return (
               <div key={t.id} role="group" aria-label={ansage(t, f)} className={teilKlasse(t)} style={teilStil(t, plan)} data-teil={t.art} {...platzDaten(t, f)}>
-                <TeilInhalt t={t} f={f} verlinkt={verwaltung} hinweise={verwaltung} mitMeldungen />
+                <TeilInhalt t={t} f={f} teile={plan.teile} mitMeldungen />
               </div>
             );
           })}
         </div>
       </div>
       {ohne.length > 0 ? (
-        <section className={verwaltung ? s.ohnePlatz : `${s.ohnePlatz} ${s.ohnePlatzGross}`} data-rolle="ohne-platz">
+        <section className={s.ohnePlatz} data-rolle="ohne-platz">
           <h2>Ohne Stellplatz</h2>
-          <ul>
-            {ohne.map((f) => <li key={f.id}>{verwaltung ? <Link href={`/fahrzeug/${f.id}`}>{f.titel}</Link> : f.titel}<FahrzeugStatus f={f} /></li>)}
-          </ul>
+          <ul>{ohne.map((f) => <li key={f.id}>{f.titel}<FahrzeugStatus f={f} /></li>)}</ul>
         </section>
       ) : null}
     </>

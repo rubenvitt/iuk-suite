@@ -13,8 +13,8 @@ import { getDb } from "../_db/client";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { heute } from "../_lib/akte/heute";
 import { NichtGefunden } from "../_lib/daten";
-import { speicherePlan } from "../_lib/halle/daten";
-import { planEingabe } from "../_lib/halle/regeln";
+import { setzeStellplatz, speicherePlan } from "../_lib/halle/daten";
+import { planEingabe, stellplatzEingabe } from "../_lib/halle/regeln";
 import { bearbeiteMeldung, setzeEinsatz, setzeWerkstatt, TechnikFehler } from "../_lib/technik/daten";
 import { einsatzEingabe, meldungEingabe } from "../_lib/technik/eingabe";
 import { setzeTermin, speichereZusatz } from "../_lib/technik/fuhrpark";
@@ -69,7 +69,12 @@ export async function fuhrparkZusatzAction(fahrzeugId: unknown, eingabe: unknown
   return ausfuehren(fahrzeugId, zusatzEingabe, eingabe, (id, e) => { speichereZusatz(getDb(), id, e.kategorien); }, requireFahrzeugeVerwaltenAktion);
 }
 
-/** Den Grundriss eines Standorts speichern; die Kennung ist der Name des Standorts. */
-export async function hallenplanSpeichernAction(standort: unknown, eingabe: unknown): Promise<ActionErgebnis> {
-  return ausfuehren(standort, planEingabe, eingabe, (id, e) => { speicherePlan(getDb(), id, e); }, requireFahrzeugeVerwaltenAktion);
+/** Eine Halle speichern; eine neue bringt ihre Kennung mit. Ohne Teile fällt sie weg. */
+export async function hallenplanSpeichernAction(planId: unknown, eingabe: unknown): Promise<ActionErgebnis> {
+  return ausfuehren(planId, planEingabe, eingabe, (id, e) => { speicherePlan(getDb(), id, e); }, requireFahrzeugeVerwaltenAktion);
+}
+
+/** Ein Fahrzeug auf einen Stellplatz stellen oder herunternehmen (`null`). */
+export async function stellplatzSetzenAction(fahrzeugId: unknown, ziel: unknown): Promise<ActionErgebnis> {
+  return ausfuehren(fahrzeugId, stellplatzEingabe, ziel, (id, z) => { setzeStellplatz(getDb(), id, z); }, requireFahrzeugeVerwaltenAktion);
 }

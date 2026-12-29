@@ -6,6 +6,7 @@ import { ladeAkte } from "../../../_lib/akte/daten";
 import { heute } from "../../../_lib/akte/heute";
 import { auswerten } from "../../../_lib/akte/regeln";
 import { akteVerweise } from "../../../_lib/akte/verweise";
+import { stellplaetzeFuer } from "../../../_lib/halle/daten";
 import { requireFahrzeugeHost } from "../../../_lib/host";
 import { listeChecks, offeneMeldungen } from "../../../_lib/technik/daten";
 import { fuhrparkStaende, ladeZusatz, standVon } from "../../../_lib/technik/fuhrpark";
@@ -40,6 +41,7 @@ export default async function FahrzeugakteSeite({ params }: { params: Promise<{ 
         name={vorbelegterName(viewer)}
         heute={tag}
         fuhrpark={{ stand: standVon(fuhrparkStaende(db, tag), akte.fahrzeug.id, tag), zusatz: ladeZusatz(db, akte.fahrzeug.id) }}
+        stellplaetze={stellplaetzeFuer(db, akte.fahrzeug.id)}
         verweise={akteVerweise(db, akte.fahrzeug, viewer.groups)}
       />
     </Seite>

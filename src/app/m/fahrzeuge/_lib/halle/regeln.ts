@@ -3,15 +3,18 @@
  * Direktive und ohne Datenbank: Editor, Server Action und Hallentafel lesen dieselben Regeln (Falle 6).
  *
  * Alle Maße in Zentimetern, der Ursprung liegt oben links. `breite` läuft nach rechts, `laenge` nach unten. Es gibt
- * nur Rechtecke, gedreht wird um 90 Grad (Breite und Länge tauschen).
+ * nur Rechtecke, gedreht wird um 90 Grad (Breite und Länge tauschen). Das Zeichnen selbst steht in `zeichnen.ts`.
  */
 import { z } from "zod";
 import type { TechnikDTO } from "../akte/typen";
 import type { EinsatzStand, OffeneMeldung } from "../technik/typen";
 
-export const TEIL_ARTEN = ["halle", "raum", "tor", "platz"] as const;
+/** In Zeichenfolge, von unten nach oben. */
+export const TEIL_ARTEN = ["halle", "raum", "saeule", "einrichtung", "platz", "fenster", "tor", "tuer"] as const;
 export type TeilArt = (typeof TEIL_ARTEN)[number];
-export const TEIL_WORT: Record<TeilArt, string> = { halle: "Hallenteil", raum: "Raum", tor: "Tor", platz: "Stellplatz" };
+export const TEIL_WORT: Record<TeilArt, string> = {
+  halle: "Halle", raum: "Raum", saeule: "Säule", einrichtung: "Einrichtung", platz: "Stellplatz", fenster: "Fenster", tor: "Tor", tuer: "Tür",
+};
 
 export interface PlanTeil {
   id: string;
@@ -33,7 +36,10 @@ export interface Flaeche {
 }
 
 export interface Hallenplan extends Flaeche {
+  id: string;
   standort: string;
+  /** Name der Halle, je Standort einmal („Halle 1“). */
+  name: string;
   /** Zählt mit jedem Speichern hoch; 0 = noch kein Grundriss. */
   stand: number;
   teile: PlanTeil[];
@@ -51,52 +57,33 @@ export interface HallenFahrzeug {
   meldungen: OffeneMeldung[];
 }
 
-/** Raster beim Ziehen und mit den Pfeiltasten: ein halber Meter. */
-export const RASTER = 50;
+/** Raster beim Zeichnen und Schritt der Pfeiltasten (mit Umschalt ein Meter). */
+export const RASTER = 10;
 export const TEIL_MIN = 20;
-export const FLAECHE_MIN = 500;
 /** Höchstens zwei Stellen vor dem Komma (`meterAlsCm`). */
-export const FLAECHE_MAX = 9900;
-export const TEILE_MAX = 120;
+export const TEIL_MAX = 9900;
+/** So weit reichen alle Teile zusammen höchstens. */
+export const FLAECHE_MAX = 20000;
+export const TEILE_MAX = 200;
 export const NAME_MAX = 40;
 export const HOEHE_MAX = 1500;
-export const NEUE_FLAECHE: Flaeche = { breite: 2700, laenge: 1800 };
+/** Luft um die Teile, damit Außenwände und Auswahlring sichtbar bleiben. */
+export const PLAN_RAND = 60;
 
-const START: Record<TeilArt, Flaeche> = {
-  halle: { breite: 1000, laenge: 800 }, raum: { breite: 500, laenge: 400 }, tor: { breite: 400, laenge: 50 }, platz: { breite: 400, laenge: 700 },
-};
-
-const zwischen = (wert: number, min: number, max: number): number => Math.min(max, Math.max(min, Math.round(wert)));
 export const aufRaster = (cm: number): number => Math.round(cm / RASTER) * RASTER;
+/** Tor, Tür und Fenster: sie sitzen auf einer Wand. */
+export const istOeffnung = (art: TeilArt): boolean => art === "tor" || art === "tuer" || art === "fenster";
 
-/** Hält ein Teil in seiner Größe und ganz auf der Fläche. */
-export function klemme(t: PlanTeil, f: Flaeche): PlanTeil {
-  const breite = zwischen(t.breite, TEIL_MIN, f.breite);
-  const laenge = zwischen(t.laenge, TEIL_MIN, f.laenge);
-  return { ...t, breite, laenge, x: zwischen(t.x, 0, f.breite - breite), y: zwischen(t.y, 0, f.laenge - laenge) };
+/** Die Fläche folgt den Teilen: alles rückt an den Ursprung, mit etwas Luft darum. Niemand stellt sie ein. */
+export function schneideZu(teile: readonly PlanTeil[]): Flaeche & { teile: PlanTeil[] } {
+  if (teile.length === 0) return { breite: 0, laenge: 0, teile: [] };
+  const [x, y] = [Math.min(...teile.map((t) => t.x)) - PLAN_RAND, Math.min(...teile.map((t) => t.y)) - PLAN_RAND];
+  return {
+    breite: Math.max(...teile.map((t) => t.x + t.breite)) + PLAN_RAND - x, laenge: Math.max(...teile.map((t) => t.y + t.laenge)) + PLAN_RAND - y,
+    teile: teile.map((t) => ({ ...t, x: t.x - x, y: t.y - y })),
+  };
 }
 
-export const drehe = (t: PlanTeil, f: Flaeche): PlanTeil => klemme({ ...t, breite: t.laenge, laenge: t.breite }, f);
-
-/** Die kleinste Fläche, auf der alle Teile noch ganz liegen. */
-export const mindestFlaeche = (teile: readonly PlanTeil[]): Flaeche => ({
-  breite: Math.max(FLAECHE_MIN, ...teile.map((t) => t.x + t.breite)), laenge: Math.max(FLAECHE_MIN, ...teile.map((t) => t.y + t.laenge)),
-});
-
-/** Ein neues Teil in der Mitte der Fläche; der Name zählt weiter („Platz 6“), ohne einen vergebenen zu treffen. */
-export function neuesTeil(id: string, art: TeilArt, teile: readonly PlanTeil[], f: Flaeche): PlanTeil {
-  const wort = art === "platz" ? "Platz" : art === "halle" ? "Halle" : TEIL_WORT[art];
-  const vergeben = new Set(teile.map((t) => t.name));
-  let n = teile.filter((t) => t.art === art).length + 1;
-  while (vergeben.has(`${wort} ${n}`)) n++;
-  const { breite, laenge } = START[art];
-  return klemme({
-    id, art, name: `${wort} ${n}`, breite, laenge, x: aufRaster((f.breite - breite) / 2), y: aufRaster((f.laenge - laenge) / 2),
-    hoehe: null, fahrzeugId: null,
-  }, f);
-}
-
-/** Zeichenfolge: Hallenteile unten, dann Räume, Tore und Stellplätze. */
 export const inZeichenfolge = (teile: readonly PlanTeil[]): PlanTeil[] =>
   teile.map((t, i) => ({ t, i })).sort((a, b) => TEIL_ARTEN.indexOf(a.t.art) - TEIL_ARTEN.indexOf(b.t.art) || a.i - b.i).map((x) => x.t);
 
@@ -141,6 +128,22 @@ export function auswahlgruppen(platz: Pick<PlanTeil, "breite" | "laenge" | "hoeh
   return gruppen.filter((g) => g.fahrzeuge.length > 0);
 }
 
+/** Ein Stellplatz für die Auswahl in der Fahrzeugakte. */
+export interface StellplatzWahl {
+  planId: string;
+  halle: string;
+  platzId: string;
+  name: string;
+  /** „RTW 11-83-1“, wenn dort ein anderes Fahrzeug steht. */
+  belegt: string | null;
+  hier: boolean;
+  zuGross: string[];
+}
+
+/** Eine Halle heißt nach ihrem Standort; erst ab der zweiten steht ihr eigener Name dabei. */
+export const hallenTitel = (p: Pick<Hallenplan, "standort" | "name">, anzahlAmStandort: number): string =>
+  anzahlAmStandort > 1 ? `${p.standort} · ${p.name}` : `Halle ${p.standort}`;
+
 /** Setzt das Fahrzeug auf den Platz und nimmt es von einem anderen herunter: es steht höchstens einmal im Plan. */
 export function stelleAb(teile: readonly PlanTeil[], platzId: string, fahrzeugId: string | null): PlanTeil[] {
   return teile.map((t) => (t.id === platzId ? { ...t, fahrzeugId } : fahrzeugId !== null && t.fahrzeugId === fahrzeugId ? { ...t, fahrzeugId: null } : t));
@@ -155,23 +158,32 @@ const teilEingabe = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
   art: z.enum(TEIL_ARTEN),
   name: z.string().trim().max(NAME_MAX, `Kürz den Namen auf höchstens ${NAME_MAX} Zeichen.`),
-  x: cm(0, FLAECHE_MAX), y: cm(0, FLAECHE_MAX), breite: cm(TEIL_MIN, FLAECHE_MAX), laenge: cm(TEIL_MIN, FLAECHE_MAX),
+  x: cm(-FLAECHE_MAX, FLAECHE_MAX), y: cm(-FLAECHE_MAX, FLAECHE_MAX), breite: cm(TEIL_MIN, TEIL_MAX), laenge: cm(TEIL_MIN, TEIL_MAX),
   hoehe: cm(TEIL_MIN, HOEHE_MAX).nullable(),
   fahrzeugId: z.string().min(1).max(64).nullable(),
 });
 
+const teileEingabe = z.array(teilEingabe).max(TEILE_MAX, `Ein Grundriss hat höchstens ${TEILE_MAX} Teile.`).superRefine((teile, ctx) => {
+  const doppelt = (werte: string[]) => new Set(werte).size !== werte.length;
+  if (doppelt(teile.map((t) => t.id))) ctx.addIssue({ code: "custom", message: "Ein Teil steht doppelt im Grundriss." });
+  if (doppelt(teile.flatMap((t) => t.fahrzeugId ?? []))) ctx.addIssue({ code: "custom", message: "Ein Fahrzeug steht auf zwei Stellplätzen." });
+  const f = schneideZu(teile);
+  if (Math.max(f.breite, f.laenge) > FLAECHE_MAX) ctx.addIssue({ code: "custom", message: "Der Grundriss ist zu groß. Rück die Teile näher zusammen." });
+  // Höhe und Fahrzeug gibt es nur am Stellplatz.
+}).transform((teile) => teile.map((t): PlanTeil => (t.art === "platz" ? t : { ...t, hoehe: null, fahrzeugId: null })));
+
+/** Die Spalte `teile`; `null` = von Hand geändert und unlesbar. */
+export const leseTeile = (roh: unknown): PlanTeil[] | null => teileEingabe.safeParse(roh).data ?? null;
+
 export const planEingabe = z.object({
+  standort: z.string().min(1).max(200),
+  name: z.string().trim().min(1, "Gib der Halle einen Namen.").max(NAME_MAX, `Kürz den Namen auf höchstens ${NAME_MAX} Zeichen.`),
   /** Der Stand, auf dem bearbeitet wurde (`Hallenplan.stand`). */
   stand: z.number().int().min(0),
-  breite: cm(FLAECHE_MIN, FLAECHE_MAX), laenge: cm(FLAECHE_MIN, FLAECHE_MAX),
-  teile: z.array(teilEingabe).max(TEILE_MAX, `Ein Grundriss hat höchstens ${TEILE_MAX} Teile.`),
-}).superRefine((p, ctx) => {
-  const doppelt = (werte: string[]) => new Set(werte).size !== werte.length;
-  if (doppelt(p.teile.map((t) => t.id))) ctx.addIssue({ code: "custom", path: ["teile"], message: "Ein Teil steht doppelt im Grundriss." });
-  if (doppelt(p.teile.flatMap((t) => t.fahrzeugId ?? []))) ctx.addIssue({ code: "custom", path: ["teile"], message: "Ein Fahrzeug steht auf zwei Stellplätzen." });
-  if (p.teile.some((t) => t.x + t.breite > p.breite || t.y + t.laenge > p.laenge)) ctx.addIssue({ code: "custom", path: ["teile"], message: "Ein Teil liegt außerhalb der Fläche." });
-}).transform((p) => ({
-  // Höhe und Fahrzeug gibt es nur am Stellplatz.
-  ...p, teile: p.teile.map((t): PlanTeil => (t.art === "platz" ? t : { ...t, hoehe: null, fahrzeugId: null })),
-}));
+  teile: teileEingabe,
+});
 export type PlanEingabe = z.output<typeof planEingabe>;
+
+/** Wohin ein Fahrzeug kommt; `null` = von seinem Stellplatz herunter. */
+export const stellplatzEingabe = z.object({ planId: z.string().min(1).max(64), platzId: z.string().min(1).max(64) }).nullable();
+export type StellplatzZiel = z.output<typeof stellplatzEingabe>;
