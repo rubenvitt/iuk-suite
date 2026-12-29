@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "tabellen-sortieren-filtern",
   datum: "2026-09-14",
+  uhrzeit: "23:59",
   titel: "Tabellen sortieren und filtern in der Spalte",
   inhalt: [
     absatz(

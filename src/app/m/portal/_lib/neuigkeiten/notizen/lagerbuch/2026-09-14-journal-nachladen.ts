@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "journal-nachladen",
   datum: "2026-09-14",
+  uhrzeit: "23:59",
   titel: "Journal reicht weiter als die neuesten 100",
   inhalt: [
     absatz(

@@ -19,6 +19,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "menue-filtern",
   datum: "2026-09-17",
+  uhrzeit: "23:59",
   titel: "Das Menü der Verwaltung lässt sich filtern",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "entnahme-rueckgaengig",
   datum: "2026-11-10",
+  uhrzeit: "15:07",
   titel: "Entnahme rückgängig machen",
   inhalt: [
     absatz(

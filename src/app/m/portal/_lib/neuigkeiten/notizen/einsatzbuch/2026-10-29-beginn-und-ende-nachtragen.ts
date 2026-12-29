@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "beginn-und-ende-nachtragen",
   datum: "2026-10-29",
+  uhrzeit: "10:02",
   titel: "Desktop-App: Beginn und Ende trägst du selbst ein",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "wartungshinweis",
   datum: "2026-12-06",
+  uhrzeit: "11:40",
   titel: "Hinweis vor Wartungsarbeiten",
   inhalt: [
     absatz(

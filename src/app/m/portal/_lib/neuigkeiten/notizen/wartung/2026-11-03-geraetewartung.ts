@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "wartung",
   slug: "geraetewartung",
   datum: "2026-11-03",
+  uhrzeit: "15:03",
   titel: "Stromerzeuger, Heizungen und Technik im Blick",
   inhalt: [
     absatz(

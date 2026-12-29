@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "verweis-auf-plan",
   datum: "2026-11-05",
+  uhrzeit: "08:04",
   titel: "Stellen verweisen auf andere Pläne",
   inhalt: [
     absatz(

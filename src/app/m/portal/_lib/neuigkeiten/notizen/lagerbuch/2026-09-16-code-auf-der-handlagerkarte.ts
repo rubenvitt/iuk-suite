@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "code-auf-der-handlagerkarte",
   datum: "2026-09-16",
+  uhrzeit: "23:57",
   titel: "Zugangs-Code auf der Handlager-Karte",
   inhalt: [
     absatz(

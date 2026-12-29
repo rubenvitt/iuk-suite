@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "radio",
   slug: "alte-qr-codes-gelten-weiter",
   datum: "2026-08-28",
+  uhrzeit: "19:32",
   titel: "Die alten QR-Codes gelten weiter",
   inhalt: [
     absatz(

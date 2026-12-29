@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "gemeinschaft",
   slug: "zusage-rueckgaengig",
   datum: "2026-11-10",
+  uhrzeit: "12:24",
   titel: "Eine Zusage für die Bar lässt sich rückgängig machen",
   inhalt: [
     absatz(

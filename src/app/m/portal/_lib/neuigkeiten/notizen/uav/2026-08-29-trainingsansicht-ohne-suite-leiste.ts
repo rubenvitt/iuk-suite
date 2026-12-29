@@ -7,6 +7,7 @@ const notiz: Releasenotiz = {
   modul: "uav",
   slug: "trainingsansicht-ohne-suite-leiste",
   datum: "2026-08-29",
+  uhrzeit: "21:42",
   titel: "Mehr Platz in der Trainingsansicht",
   inhalt: [
     absatz(

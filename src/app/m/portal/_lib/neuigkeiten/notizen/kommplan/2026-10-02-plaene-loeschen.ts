@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "plaene-loeschen",
   datum: "2026-10-02",
+  uhrzeit: "09:36",
   titel: "Pläne endgültig löschen",
   inhalt: [
     absatz(

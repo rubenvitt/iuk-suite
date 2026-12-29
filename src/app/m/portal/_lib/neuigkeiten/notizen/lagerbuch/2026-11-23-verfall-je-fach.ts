@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "verfall-je-fach",
   datum: "2026-11-23",
+  uhrzeit: "00:00",
   titel: "Verfall je Fach",
   inhalt: [
     absatz(

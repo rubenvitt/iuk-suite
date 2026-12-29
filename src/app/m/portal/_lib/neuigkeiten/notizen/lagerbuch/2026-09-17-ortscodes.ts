@@ -25,6 +25,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "ortscodes",
   datum: "2026-09-17",
+  uhrzeit: "14:09",
   titel: "Jede Ortskarte hat ihren eigenen Zugangs-Code",
   inhalt: [
     absatz(

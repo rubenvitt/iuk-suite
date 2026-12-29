@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "fahrzeuge",
   slug: "mangel-melden",
   datum: "2026-12-29",
+  uhrzeit: "10:22",
   titel: "Mangel am Fahrzeug melden",
   inhalt: [
     absatz(

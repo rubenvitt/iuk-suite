@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "radio",
   slug: "listen-nachladen",
   datum: "2026-09-21",
+  uhrzeit: "21:33",
   titel: "Geräte und Ausleihen laden beim Scrollen weiter",
   inhalt: [
     absatz(

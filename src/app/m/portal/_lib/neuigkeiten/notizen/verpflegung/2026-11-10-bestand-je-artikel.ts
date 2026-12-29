@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "verpflegung",
   slug: "bestand-je-artikel",
   datum: "2026-11-10",
+  uhrzeit: "13:15",
   titel: "Bestand je Artikel, Buchen auch am Schreibtisch",
   inhalt: [
     absatz(

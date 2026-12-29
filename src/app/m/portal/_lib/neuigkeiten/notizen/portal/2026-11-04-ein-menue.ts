@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "ein-menue",
   datum: "2026-11-04",
+  uhrzeit: "17:22",
   titel: "Ein Menü für Seiten und Apps",
   inhalt: [
     absatz(

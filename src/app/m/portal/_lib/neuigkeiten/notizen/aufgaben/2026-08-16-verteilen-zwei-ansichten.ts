@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "aufgaben",
   slug: "verteilen-zwei-ansichten",
   datum: "2026-08-16",
+  uhrzeit: "23:59",
   titel: "Verteilen: Liste oder Brett",
   inhalt: [
     absatz(

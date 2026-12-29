@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "feedback-in-der-suite",
   datum: "2026-10-12",
+  uhrzeit: "19:51",
   titel: "Feedback direkt in der Suite",
   inhalt: [
     absatz(

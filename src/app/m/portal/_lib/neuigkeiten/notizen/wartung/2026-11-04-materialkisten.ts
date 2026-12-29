@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "wartung",
   slug: "materialkisten",
   datum: "2026-11-04",
+  uhrzeit: "11:52",
   titel: "Materialkisten mit Inhaltsliste",
   inhalt: [
     absatz(

@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "anleitung-fuer-den-rechner",
   datum: "2026-10-29",
+  uhrzeit: "08:11",
   titel: "Anleitung für den Einsatzbuch-Rechner",
   inhalt: [
     absatz(

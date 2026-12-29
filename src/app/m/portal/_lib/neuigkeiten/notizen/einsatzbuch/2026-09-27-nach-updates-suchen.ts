@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "nach-updates-suchen",
   datum: "2026-09-27",
+  uhrzeit: "16:44",
   titel: "Desktop-App: Nach Updates suchen",
   inhalt: [
     absatz(

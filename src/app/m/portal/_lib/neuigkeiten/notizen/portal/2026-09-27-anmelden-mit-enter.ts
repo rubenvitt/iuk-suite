@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "anmelden-mit-enter",
   datum: "2026-09-27",
+  uhrzeit: "21:45",
   titel: "Anmelden mit Enter",
   inhalt: [
     absatz(

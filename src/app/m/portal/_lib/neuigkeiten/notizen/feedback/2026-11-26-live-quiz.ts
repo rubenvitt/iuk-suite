@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "feedback",
   slug: "live-quiz",
   datum: "2026-11-26",
+  uhrzeit: "11:22",
   titel: "Live-Quiz am Dienstabend",
   inhalt: [
     absatz(

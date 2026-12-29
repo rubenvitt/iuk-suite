@@ -7,6 +7,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "berichte-als-excel",
   datum: "2026-09-16",
+  uhrzeit: "22:22",
   titel: "Berichte kommen als Excel-Datei",
   inhalt: [
     absatz(

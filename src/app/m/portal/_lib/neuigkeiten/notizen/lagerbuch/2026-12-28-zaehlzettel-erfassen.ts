@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "zaehlzettel-erfassen",
   datum: "2026-12-28",
+  uhrzeit: "00:01",
   titel: "Zählzettel vom Papier erfassen",
   inhalt: [
     absatz(

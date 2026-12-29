@@ -12,6 +12,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "lange-zugangs-codes",
   datum: "2026-09-24",
+  uhrzeit: "23:58",
   titel: "Neue Zugangs-Codes haben 28 Zeichen",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "angaben-je-patient",
   datum: "2026-10-28",
+  uhrzeit: "15:18",
   titel: "Einsatznummer und Transport je Patient",
   inhalt: [
     absatz(

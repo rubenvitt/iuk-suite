@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "fahrzeuge",
   slug: "stellplaetze-ziehen",
   datum: "2026-12-29",
+  uhrzeit: "14:56",
   titel: "Fahrzeuge auf ihren Stellplatz ziehen",
   inhalt: [
     absatz(

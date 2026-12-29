@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "strassen-zur-plz",
   datum: "2026-12-19",
+  uhrzeit: "09:20",
   titel: "Desktop-App: Straßen zur Postleitzahl",
   inhalt: [
     absatz(

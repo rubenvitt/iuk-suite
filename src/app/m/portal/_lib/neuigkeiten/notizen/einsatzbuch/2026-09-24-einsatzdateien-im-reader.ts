@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "einsatzdateien-im-reader",
   datum: "2026-09-24",
+  uhrzeit: "23:59",
   titel: "Einsatzdateien im Browser öffnen",
   inhalt: [
     absatz(

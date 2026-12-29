@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "gemeinschaft",
   slug: "bar-testanfragen",
   datum: "2026-11-09",
+  uhrzeit: "08:45",
   titel: "Testanfragen für die Bar räumen sich selbst weg",
   inhalt: [
     absatz(

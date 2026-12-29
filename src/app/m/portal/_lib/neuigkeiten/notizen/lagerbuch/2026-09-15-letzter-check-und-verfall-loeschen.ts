@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "letzter-check-und-verfall-loeschen",
   datum: "2026-09-15",
+  uhrzeit: "15:33",
   titel: "Der Check zeigt, wann zuletzt geprüft wurde",
   inhalt: [
     absatz(

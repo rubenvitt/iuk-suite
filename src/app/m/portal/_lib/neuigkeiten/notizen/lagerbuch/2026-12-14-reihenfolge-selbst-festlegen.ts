@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "reihenfolge-selbst-festlegen",
   datum: "2026-12-14",
+  uhrzeit: "20:26",
   titel: "Fächer und Fachinhalt in deiner Reihenfolge",
   inhalt: [
     absatz(

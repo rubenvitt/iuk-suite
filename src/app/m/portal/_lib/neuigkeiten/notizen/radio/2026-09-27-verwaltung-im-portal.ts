@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "radio",
   slug: "verwaltung-im-portal",
   datum: "2026-09-27",
+  uhrzeit: "23:59",
   titel: "Funkgeräte-Verwaltung direkt aus dem Portal",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "gemeinschaft",
   slug: "mietvertrag-digital",
   datum: "2026-11-04",
+  uhrzeit: "12:08",
   titel: "Mietvertrag digital unterschreiben",
   inhalt: [
     absatz(

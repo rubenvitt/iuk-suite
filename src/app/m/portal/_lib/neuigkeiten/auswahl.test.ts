@@ -18,7 +18,7 @@ import { absatz, type Releasenotiz } from "@/app/m/portal/_lib/neuigkeiten/typen
  * sind das, was hier gemeint ist.
  */
 function notiz(modul: string, slug: string, datum = "2026-08-16"): Releasenotiz {
-  return { modul, slug, datum, titel: `Notiz ${slug}`, inhalt: [absatz("Text.")] };
+  return { modul, slug, datum, uhrzeit: "12:00", titel: `Notiz ${slug}`, inhalt: [absatz("Text.")] };
 }
 
 const NOTIZEN = [

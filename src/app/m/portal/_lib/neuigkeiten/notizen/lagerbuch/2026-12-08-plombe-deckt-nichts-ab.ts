@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "plombe-deckt-nichts-ab",
   datum: "2026-12-08",
+  uhrzeit: "10:20",
   titel: "Eine Plombe verplombt kein Fach mehr",
   inhalt: [
     absatz(

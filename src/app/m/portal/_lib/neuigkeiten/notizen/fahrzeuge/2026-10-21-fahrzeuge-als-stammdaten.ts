@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "fahrzeuge",
   slug: "fahrzeuge-als-stammdaten",
   datum: "2026-10-21",
+  uhrzeit: "10:49",
   titel: "Fahrzeuge an einer Stelle pflegen",
   inhalt: [
     absatz(

@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "personal-ohne-ortsverein",
   datum: "2026-09-27",
+  uhrzeit: "10:03",
   titel: "Personal ohne Ortsverein, Qualifikation aus fester Liste",
   inhalt: [
     absatz(

@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "unterkunft",
   slug: "berechnung-drucken",
   datum: "2026-11-03",
+  uhrzeit: "00:00",
   titel: "Berechnung drucken",
   inhalt: [
     absatz(

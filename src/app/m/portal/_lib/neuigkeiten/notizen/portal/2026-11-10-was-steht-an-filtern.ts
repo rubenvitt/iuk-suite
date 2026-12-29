@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "was-steht-an-filtern",
   datum: "2026-11-10",
+  uhrzeit: "13:23",
   titel: "„Was steht an“ filtern",
   inhalt: [
     absatz(

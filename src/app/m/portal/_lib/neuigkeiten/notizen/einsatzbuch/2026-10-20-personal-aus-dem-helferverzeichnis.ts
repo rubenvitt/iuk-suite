@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "personal-aus-dem-helferverzeichnis",
   datum: "2026-10-20",
+  uhrzeit: "23:59",
   titel: "Personal aus dem Helferverzeichnis übernehmen",
   inhalt: [
     absatz(

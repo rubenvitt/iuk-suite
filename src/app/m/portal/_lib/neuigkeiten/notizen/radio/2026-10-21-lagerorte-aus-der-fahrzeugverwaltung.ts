@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "radio",
   slug: "lagerorte-aus-der-fahrzeugverwaltung",
   datum: "2026-10-21",
+  uhrzeit: "13:27",
   titel: "Fahrzeuge als Lagerort aus der Fahrzeugverwaltung",
   inhalt: [
     absatz(

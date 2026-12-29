@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "rueckfrage-hohe-zahl",
   datum: "2026-12-07",
+  uhrzeit: "19:18",
   titel: "Rückfrage bei sehr hoher Zahl",
   inhalt: [
     absatz(

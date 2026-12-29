@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "schrankname-eindeutig",
   datum: "2026-09-15",
+  uhrzeit: "23:57",
   titel: "Jeder Schrankname kommt nur einmal vor",
   inhalt: [
     absatz(

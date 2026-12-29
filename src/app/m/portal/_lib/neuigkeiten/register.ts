@@ -554,22 +554,23 @@ const NOTIZEN: readonly Releasenotiz[] = [
 ];
 
 /**
- * Neueste zuerst; bei gleichem Tag nach `slug`.
+ * Neueste zuerst: nach Tag, dann nach Uhrzeit; bei gleicher Uhrzeit nach `slug`.
  *
  * `a.datum < b.datum` UND KEIN `new Date(...)`: `YYYY-MM-DD` sortiert als
  * Zeichenkette exakt chronologisch (feste Feldbreiten, führende Nullen), und
  * ein Datumsobjekt brächte an dieser Stelle nur die Zeitzonenfrage zurück, die
  * `datum.ts` gerade erst beantwortet hat.
  *
- * Der Zweitschlüssel ist ein einfacher Zeichenkettenvergleich und ausdrücklich
+ * Der letzte Schlüssel ist ein einfacher Zeichenkettenvergleich und ausdrücklich
  * KEIN `localeCompare`: gebraucht wird hier keine Lesereihenfolge, sondern
- * Stabilität — zwei Notizen desselben Tages sollen in jedem Lauf und auf jeder
+ * Stabilität — zwei Notizen derselben Minute sollen in jedem Lauf und auf jeder
  * Maschine gleich stehen. `slug` und nicht `titel`, weil `slug` eindeutig ist
  * (`register.test.ts`) und ein Titel es nicht sein muss.
  */
 export function sortiereNotizen(notizen: readonly Releasenotiz[]): Releasenotiz[] {
   return [...notizen].sort((a, b) => {
     if (a.datum !== b.datum) return a.datum < b.datum ? 1 : -1;
+    if (a.uhrzeit !== b.uhrzeit) return a.uhrzeit < b.uhrzeit ? 1 : -1;
     if (a.slug === b.slug) return 0;
     return a.slug < b.slug ? -1 : 1;
   });

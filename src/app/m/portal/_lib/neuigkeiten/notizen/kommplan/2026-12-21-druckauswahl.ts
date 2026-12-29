@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "druckauswahl",
   datum: "2026-12-21",
+  uhrzeit: "16:13",
   titel: "Stellen beim Drucken weglassen",
   inhalt: [
     absatz(

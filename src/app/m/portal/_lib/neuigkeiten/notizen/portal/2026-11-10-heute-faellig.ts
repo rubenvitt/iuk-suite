@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "heute-faellig",
   datum: "2026-11-10",
+  uhrzeit: "21:50",
   titel: "„Fällig“ für alles, was heute ansteht",
   inhalt: [
     absatz(

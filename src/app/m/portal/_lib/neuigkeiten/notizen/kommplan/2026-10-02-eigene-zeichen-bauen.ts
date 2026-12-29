@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "eigene-zeichen-bauen",
   datum: "2026-10-02",
+  uhrzeit: "09:36",
   titel: "Eigene taktische Zeichen bauen",
   inhalt: [
     absatz(

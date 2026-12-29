@@ -40,7 +40,8 @@ Registerzeile; `register.test.ts` liest das Verzeichnis und hält alle drei zusa
 eingetragene Notiz ist ein roter Test und keine stille Auslassung. Kein Markdown, kein `fs`, keine
 Datenbank: die Notiz ist ein importiertes Modul und liegt im Bundle (Begründung im Kopf von
 `typen.ts`, kurz: alles andere kostet eine `COPY`-Zeile im `Dockerfile`, die zu vergessen still ist).
-`datum` ist der Tag des **Rollouts**, nicht des Commits.
+`datum` ist der Tag des **Rollouts**, nicht des Commits; `uhrzeit` (`HH:MM`, deutsche Zeit, beim
+Schreiben die aktuelle) ordnet mehrere Notizen desselben Tages und wird nicht angezeigt.
 
 **Sichtbar ausschließlich im Portal**, unter `/neuigkeiten`. Kein Modul importiert
 `portal/_lib/neuigkeiten` — auch dafür gibt es einen Quelltext-Scan in `register.test.ts`, weil ein

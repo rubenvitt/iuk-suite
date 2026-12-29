@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "wiki",
   slug: "wiki",
   datum: "2026-12-29",
+  uhrzeit: "00:00",
   titel: "Das Wiki ist da",
   inhalt: [
     absatz(

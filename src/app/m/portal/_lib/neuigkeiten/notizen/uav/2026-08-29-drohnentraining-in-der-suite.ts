@@ -7,6 +7,7 @@ const notiz: Releasenotiz = {
   modul: "uav",
   slug: "drohnentraining-in-der-suite",
   datum: "2026-08-29",
+  uhrzeit: "17:31",
   titel: "Das Drohnentraining ist in der Suite angekommen",
   inhalt: [
     absatz(

@@ -27,6 +27,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "qr-reichweite",
   datum: "2026-09-17",
+  uhrzeit: "19:19",
   titel: "Jeder Code öffnet nur noch seinen eigenen Vorgang",
   inhalt: [
     absatz(

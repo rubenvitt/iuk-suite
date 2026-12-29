@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "feedback",
   slug: "umfrage-starten",
   datum: "2026-11-10",
+  uhrzeit: "13:01",
   titel: "Feedback freigeben heißt jetzt Umfrage starten",
   inhalt: [
     absatz(

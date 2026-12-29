@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "einsatzbuch",
   slug: "qualifikationen-verwalten",
   datum: "2026-10-28",
+  uhrzeit: "14:50",
   titel: "Qualifikationen selbst anlegen",
   inhalt: [
     absatz(

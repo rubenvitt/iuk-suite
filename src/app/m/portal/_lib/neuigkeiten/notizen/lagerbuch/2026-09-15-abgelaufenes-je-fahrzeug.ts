@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "abgelaufenes-je-fahrzeug",
   datum: "2026-09-15",
+  uhrzeit: "09:23",
   titel: "Abgelaufenes Material je Einheit",
   inhalt: [
     absatz(

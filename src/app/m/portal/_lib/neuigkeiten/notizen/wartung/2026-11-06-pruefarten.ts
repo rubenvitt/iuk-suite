@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "wartung",
   slug: "pruefarten",
   datum: "2026-11-06",
+  uhrzeit: "13:20",
   titel: "Prüfarten einmal pflegen, je Gerät anpassen",
   inhalt: [
     absatz(

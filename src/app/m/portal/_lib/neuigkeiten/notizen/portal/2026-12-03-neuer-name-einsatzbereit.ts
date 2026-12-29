@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "neuer-name-einsatzbereit",
   datum: "2026-12-03",
+  uhrzeit: "13:58",
   titel: "Die Suite heißt jetzt Einsatzbereit",
   inhalt: [
     absatz(

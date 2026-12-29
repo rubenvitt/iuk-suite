@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "deaktivierte-artikel",
   datum: "2026-09-16",
+  uhrzeit: "23:43",
   titel: "Auf deaktivierte Artikel geht nichts mehr zu",
   inhalt: [
     absatz(

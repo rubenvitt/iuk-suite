@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "uav",
   slug: "katalog-ohne-code-ansehen",
   datum: "2026-08-29",
+  uhrzeit: "21:42",
   titel: "Der Aufgabenkatalog ist ohne Code lesbar",
   inhalt: [
     absatz(

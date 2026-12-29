@@ -72,6 +72,11 @@ export interface Releasenotiz {
   /** Der Tag der Veröffentlichung, `YYYY-MM-DD`. Nicht der Tag des Commits, der Tag des Rollouts. */
   readonly datum: string;
   /**
+   * Die Uhrzeit dazu, `HH:MM` in deutscher Zeit — sie ordnet mehrere Notizen desselben Tages und
+   * wird nicht angezeigt. Bei einer neuen Notiz die aktuelle Uhrzeit beim Schreiben.
+   */
+  readonly uhrzeit: string;
+  /**
    * Die Überschrift — eine Aussage über die Änderung, kein Etikett. „Fahrzeug-
    * Checklisten als PDF" statt „Neues Feature: PDF-Export". Ohne Versionsnummer,
    * ohne Modulnamen: beides steht daneben.
@@ -122,3 +127,6 @@ export const NOTIZ_GRENZEN = {
  * einem gültigen Datum haben.
  */
 export const ISO_DATUM = /^\d{4}-\d{2}-\d{2}$/;
+
+/** `HH:MM`, 24 Stunden mit führender Null — nur so sortiert die Zeichenkette zeitlich. */
+export const UHRZEIT = /^([01]\d|2[0-3]):[0-5]\d$/;

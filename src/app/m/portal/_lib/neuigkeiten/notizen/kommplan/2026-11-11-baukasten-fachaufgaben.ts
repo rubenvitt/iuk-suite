@@ -6,6 +6,7 @@ const notiz: Releasenotiz = {
   modul: "kommplan",
   slug: "baukasten-fachaufgaben",
   datum: "2026-11-11",
+  uhrzeit: "13:40",
   titel: "Eigene Zeichen einfacher bauen",
   inhalt: [
     absatz(

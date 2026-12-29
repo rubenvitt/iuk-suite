@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "mengen-selbst-zaehlen",
   datum: "2026-09-15",
+  uhrzeit: "13:00",
   titel: "Zählen beginnt bei 0",
   inhalt: [
     absatz(

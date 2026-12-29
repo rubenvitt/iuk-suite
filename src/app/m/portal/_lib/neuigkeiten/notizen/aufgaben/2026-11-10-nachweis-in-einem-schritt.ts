@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "aufgaben",
   slug: "nachweis-in-einem-schritt",
   datum: "2026-11-10",
+  uhrzeit: "13:19",
   titel: "Foto und Fertig melden in einem Schritt",
   inhalt: [
     absatz(

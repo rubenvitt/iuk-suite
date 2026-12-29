@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "wartung",
   slug: "grosse-unterlagen",
   datum: "2026-12-03",
+  uhrzeit: "18:59",
   titel: "Größere Unterlagen am Gerät",
   inhalt: [
     absatz(

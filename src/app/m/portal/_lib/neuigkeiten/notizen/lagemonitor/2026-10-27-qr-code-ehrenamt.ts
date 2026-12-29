@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagemonitor",
   slug: "qr-code-ehrenamt",
   datum: "2026-10-27",
+  uhrzeit: "23:59",
   titel: "QR-Code fürs Ehrenamt am Lagemonitor",
   inhalt: [
     absatz(

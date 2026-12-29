@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "portal",
   slug: "neuigkeiten-in-der-app",
   datum: "2026-12-03",
+  uhrzeit: "14:17",
   titel: "Neuigkeiten stehen in der App",
   inhalt: [
     absatz(

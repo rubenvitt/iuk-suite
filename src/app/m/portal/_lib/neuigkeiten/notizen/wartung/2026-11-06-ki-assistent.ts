@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "wartung",
   slug: "ki-assistent",
   datum: "2026-11-06",
+  uhrzeit: "12:21",
   titel: "Gerätewartung mit einem KI-Assistenten",
   inhalt: [
     absatz(

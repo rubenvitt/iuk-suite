@@ -5,6 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "checkliste-als-pdf",
   datum: "2026-08-16",
+  uhrzeit: "23:59",
   titel: "Fahrzeug-Checklisten als PDF",
   inhalt: [
     absatz(
