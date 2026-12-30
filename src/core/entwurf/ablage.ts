@@ -19,6 +19,13 @@
  * Dann trägt ein Speicher im Arbeitsspeicher weiter: er übersteht kein Neuladen,
  * hält aber wenigstens den Stand für die erneuten Sendeversuche derselben Seite.
  *
+ * JEDER EINTRAG GEHÖRT EINER PERSON (IDA-509). Der Server stempelt eine Marke auf `<html data-person>`
+ * (`app/_lib/person.ts`): Konto (`k-…`), Zugangskarte (`h-…`) oder leer. Sie steht im Speicherschlüssel, ein
+ * Entwurf ist also nur für die Marke da, unter der er entstand. Ist ein anderes KONTO angemeldet, löscht
+ * `raeumeAuf` ihn. Läuft nur die Sitzung ab, bleibt er liegen und ist nach der Anmeldung wieder da (IDA-358).
+ * ⚠️ `localStorage` gilt je Host: Abmelden räumt den Host, auf dem es geschieht (`abmelden.ts`). Auf den übrigen
+ * Modul-Hosts trägt die Bindung an die Person, bis dort das nächste Konto oder der Ablauf räumt.
+ *
  * KEIN "use client": nur Funktionen, kein Hook (Falle 6, `CLAUDE.md`).
  */
 import dayjs from "dayjs";
@@ -40,6 +47,9 @@ export const HALTBARKEIT_MS = 14 * 24 * 60 * 60 * 1000;
  */
 export const SELBST_SENDEN_MS = 24 * 60 * 60 * 1000;
 
+/** So weit darf ein Zeitstempel vorgehen (nachgestellte Geräteuhr). Alles darüber ist kein Eintrag von hier. */
+const UHR_SPIEL_MS = 5 * 60 * 1000;
+
 export type Sendung = {
   /** Bleibt über alle Versuche gleich — der Server erkennt daran eine Wiederholung. */
   id: string;
@@ -52,11 +62,34 @@ export type Sendung = {
 
 export type Eintrag<S = unknown> = {
   stand: S;
+  /** Letzte echte Änderung am Stand — Wiederherstellen und Sendeversuche verlängern die Haltbarkeit nicht. */
   geaendert: number;
   /** Wo der Entwurf entstand — für eine spätere Übersicht offener Entwürfe. */
   pfad: string;
   sendung: Sendung | null;
+  /** Setzt `speichereEntwurf`. Fehlt es, stammt der Eintrag aus der Zeit vor der Bindung (IDA-509). */
+  person?: string;
 };
+
+/** Die Marke der Person vor dem Gerät; `""` = ohne Anmeldung, `null` = die Seite trägt keine (Tests). */
+export function personMarke(): string | null {
+  return typeof document === "undefined" ? null : document.documentElement.dataset.person ?? null;
+}
+
+const MARKE = /^([kh]-[0-9a-f]+)\|/;
+const istKonto = (person: string) => person.startsWith("k-");
+
+function voll(schluessel: string): string {
+  const p = personMarke();
+  return PRAEFIX + (p ? `${p}|` : "") + schluessel;
+}
+
+/** Zerlegt einen vollen Schlüssel in Marke und Schlüssel des Formulars. */
+function zerlege(k: string): { person: string; schluessel: string } {
+  const rest = k.slice(PRAEFIX.length);
+  const person = MARKE.exec(rest)?.[1] ?? "";
+  return { person, schluessel: person ? rest.slice(person.length + 1) : rest };
+}
 
 /*
  * dayjs-Werte (antd `DatePicker`/`TimePicker`) überleben `JSON.stringify` nur als
@@ -89,6 +122,8 @@ export function deserialisiere<T>(text: string): T {
 }
 
 const fluechtig = new Map<string, string>();
+/** Zuletzt gelesener oder geschriebener Stand je vollem Schlüssel: daran zeigt sich, ob sich etwas geändert hat. */
+const zuletzt = new Map<string, { stand: string; geaendert: number }>();
 
 function speicher(): Storage | null {
   try {
@@ -105,8 +140,7 @@ function speicher(): Storage | null {
  * älteren Stand stehen, den ein zweites Lesen (Dialog erneut geöffnet) zurückholte.
  * Nach dem Neuladen ist der flüchtige Stand leer, dann gilt `localStorage`.
  */
-function roh(schluessel: string): string | null {
-  const k = PRAEFIX + schluessel;
+function roh(k: string): string | null {
   const neu = fluechtig.get(k);
   if (neu != null) return neu;
   try {
@@ -119,29 +153,81 @@ function roh(schluessel: string): string | null {
   return null;
 }
 
-export function ladeEntwurf<S>(schluessel: string, jetzt = Date.now()): Eintrag<S> | null {
-  const text = roh(schluessel);
-  if (text == null) return null;
+function entferne(k: string): void {
+  fluechtig.delete(k);
+  zuletzt.delete(k);
   try {
-    const e = deserialisiere<Eintrag<S>>(text);
-    if (!e || typeof e !== "object" || !("stand" in e)) return null;
-    // Auch eine offene Sendung verfällt: nach `SELBST_SENDEN_MS` geht sie ohnehin nicht
-    // mehr von selbst raus, und zwei Wochen später gehört sie nicht mehr auf das Gerät.
-    if (jetzt - (e.geaendert ?? 0) > HALTBARKEIT_MS) {
-      loescheEntwurf(schluessel);
-      return null;
-    }
-    return e;
+    speicher()?.removeItem(k);
+  } catch {
+    /* nichts zu tun */
+  }
+}
+
+/** Wechselt die Marke in einer offenen Seite (andere Zugangskarte), zieht der Eintrag um statt doppelt zu liegen. */
+function entferneUnterAndererMarke(k: string): void {
+  const { schluessel } = zerlege(k);
+  for (const alt of [...fluechtig.keys()]) {
+    if (alt !== k && zerlege(alt).schluessel === schluessel) entferne(alt);
+  }
+}
+
+/**
+ * Ein Zeitstempel in der Zukunft machte aus beiden Fristen (`HALTBARKEIT_MS`, `SELBST_SENDEN_MS`) keine: ein
+ * untergeschobener Eintrag ginge dann noch nach Monaten von selbst raus.
+ */
+const zeitGilt = (z: unknown, jetzt: number) =>
+  typeof z === "number" && Number.isFinite(z) && z <= jetzt + UHR_SPIEL_MS;
+
+/** Der Eintrag, wenn er lesbar ist und noch gilt, sonst `null`. */
+function gueltig<S>(k: string, text: string, jetzt: number): Eintrag<S> | null {
+  let e: Eintrag<S>;
+  try {
+    e = deserialisiere<Eintrag<S>>(text);
   } catch {
     return null;
   }
+  if (!e || typeof e !== "object" || !("stand" in e)) return null;
+  // Auch eine offene Sendung verfällt: nach `SELBST_SENDEN_MS` geht sie ohnehin nicht
+  // mehr von selbst raus, und zwei Wochen später gehört sie nicht mehr auf das Gerät.
+  if (!zeitGilt(e.geaendert, jetzt) || jetzt - e.geaendert > HALTBARKEIT_MS) return null;
+  if (e.sendung && !zeitGilt(e.sendung.seit, jetzt)) return null;
+  // Von wem ein Eintrag aus der Zeit vor der Bindung ist, weiß niemand. Damit das Update keine angefangene
+  // Arbeit kostet, gilt er noch einen Tag, aber nur als Eingabe: gesendet wird bewusst.
+  if (e.person === undefined) {
+    return jetzt - e.geaendert > SELBST_SENDEN_MS ? null : { ...e, sendung: null };
+  }
+  return e.person === zerlege(k).person ? e : null;
+}
+
+export function ladeEntwurf<S>(schluessel: string, jetzt = Date.now()): Eintrag<S> | null {
+  const k = voll(schluessel);
+  const text = roh(k);
+  if (text != null) {
+    const e = gueltig<S>(k, text, jetzt);
+    if (e) zuletzt.set(k, { stand: serialisiere(e.stand), geaendert: e.geaendert });
+    else entferne(k);
+    return e;
+  }
+  // Aus der Zeit vor der Bindung: einmal übernehmen, der alte Schlüssel verschwindet.
+  const altK = PRAEFIX + schluessel;
+  const altText = altK === k ? null : roh(altK);
+  const alt = altText == null ? null : gueltig<S>(altK, altText, jetzt);
+  if (!alt || alt.person !== undefined) return null;
+  speichereEntwurf(schluessel, alt);
+  entferne(altK);
+  return alt;
 }
 
 /** Gibt `false` zurück, wenn nur noch der flüchtige Speicher trägt. */
 export function speichereEntwurf<S>(schluessel: string, eintrag: Eintrag<S>): boolean {
-  const k = PRAEFIX + schluessel;
-  const text = serialisiere(eintrag);
+  const k = voll(schluessel);
+  const stand = serialisiere(eintrag.stand);
+  const vorher = zuletzt.get(k);
+  const geaendert = vorher?.stand === stand ? vorher.geaendert : eintrag.geaendert;
+  zuletzt.set(k, { stand, geaendert });
+  const text = serialisiere({ ...eintrag, geaendert, person: personMarke() ?? "" });
   fluechtig.set(k, text);
+  entferneUnterAndererMarke(k);
   try {
     const s = speicher();
     if (!s) return false;
@@ -153,13 +239,9 @@ export function speichereEntwurf<S>(schluessel: string, eintrag: Eintrag<S>): bo
 }
 
 export function loescheEntwurf(schluessel: string): void {
-  const k = PRAEFIX + schluessel;
-  fluechtig.delete(k);
-  try {
-    speicher()?.removeItem(k);
-  } catch {
-    /* nichts zu tun */
-  }
+  const k = voll(schluessel);
+  entferne(k);
+  entferneUnterAndererMarke(k);
 }
 
 /**
@@ -186,16 +268,15 @@ export function fingerabdruck(stand: unknown): string {
   return (h >>> 0).toString(36);
 }
 
-/** Alle Schlüssel (ohne Präfix) mit Entwurf auf diesem Gerät. */
-export function entwurfSchluessel(): string[] {
-  const aus = new Set<string>();
-  for (const k of fluechtig.keys()) aus.add(k.slice(PRAEFIX.length));
+/** Alle vollen Schlüssel auf diesem Gerät, gleich welcher Person. */
+function alleSchluessel(): string[] {
+  const aus = new Set<string>(fluechtig.keys());
   try {
     const s = speicher();
     if (s) {
       for (let i = 0; i < s.length; i++) {
         const k = s.key(i);
-        if (k?.startsWith(PRAEFIX)) aus.add(k.slice(PRAEFIX.length));
+        if (k?.startsWith(PRAEFIX)) aus.add(k);
       }
     }
   } catch {
@@ -204,12 +285,34 @@ export function entwurfSchluessel(): string[] {
   return [...aus];
 }
 
-/** Räumt abgelaufene Entwürfe weg (`ladeEntwurf` löscht beim Lesen). */
+/** Die Schlüssel (ohne Präfix und Marke) mit Entwurf der Person vor dem Gerät. */
+export function entwurfSchluessel(): string[] {
+  const p = personMarke() ?? "";
+  return alleSchluessel().map(zerlege).filter((z) => z.person === p).map((z) => z.schluessel);
+}
+
+/**
+ * Räumt bei jedem Seitenaufruf (`EntwurfWache`): Abgelaufenes und Unlesbares, und was einem anderen Konto
+ * gehört, sobald eines angemeldet ist. Entwürfe unter einer Zugangskarte bleiben: dieselbe Person scannt am
+ * nächsten Fahrzeug eine andere Karte.
+ */
 export function raeumeAuf(jetzt = Date.now()): void {
-  for (const k of entwurfSchluessel()) ladeEntwurf(k, jetzt);
+  const p = personMarke() ?? "";
+  for (const k of alleSchluessel()) {
+    const { person } = zerlege(k);
+    const fremd = istKonto(p) && istKonto(person) && person !== p;
+    const text = roh(k);
+    if (fremd || text == null || !gueltig(k, text, jetzt)) entferne(k);
+  }
+}
+
+/** Beim Abmelden: alles auf diesem Host, gleich von wem. */
+export function loescheAlleEntwuerfe(): void {
+  for (const k of alleSchluessel()) entferne(k);
 }
 
 /** Nur für Tests: den flüchtigen Speicher leeren. */
 export function vergissFluechtig(): void {
   fluechtig.clear();
+  zuletzt.clear();
 }

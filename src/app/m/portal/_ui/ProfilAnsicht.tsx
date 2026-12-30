@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Avatar, Button, Card, Modal, Space, Tag, Typography } from "antd";
-import { signOut } from "next-auth/react";
 
+import { meldeAb } from "@/core/entwurf/abmelden";
 import { initialen } from "@/core/shell/initialen";
 import { AVATAR_FARBEN } from "@/core/shell/profil";
 import { SPACE } from "@/core/theme/tokens";
@@ -83,7 +83,7 @@ export function ProfilAnsicht({
       // Widerruf geschrieben ist. Ueber `oidc-signout`, damit auch die Sitzung
       // beim Identitaetsanbieter endet (siehe die Begruendung in
       // `app/api/auth/oidc-signout/route.ts`).
-      await signOut({ callbackUrl: "/api/auth/oidc-signout" });
+      await meldeAb();
     } finally {
       setLaeuft(false);
       setFragt(false);

@@ -2,13 +2,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import dayjs from "dayjs";
 import {
-  HALTBARKEIT_MS, PRAEFIX, deserialisiere, fingerabdruck, entwurfSchluessel, ladeEntwurf, loescheEntwurf,
-  raeumeAuf, serialisiere, speichereEntwurf, vergissFluechtig,
+  HALTBARKEIT_MS, PRAEFIX, deserialisiere, fingerabdruck, entwurfSchluessel, ladeEntwurf, loescheAlleEntwuerfe,
+  loescheEntwurf, raeumeAuf, serialisiere, speichereEntwurf, vergissFluechtig,
 } from "./ablage";
 import { entwurfMeldung } from "./meldung";
 import { istVeralteteAktion, wartezeit } from "./senden";
 
 beforeEach(() => {
+  delete document.documentElement.dataset.person;
   localStorage.clear();
   vergissFluechtig();
 });
@@ -83,6 +84,114 @@ describe("ablage", () => {
   it("übersteht kaputten Inhalt", () => {
     localStorage.setItem(PRAEFIX + "m:kaputt", "{nicht json");
     expect(ladeEntwurf("m:kaputt")).toBeNull();
+  });
+});
+
+/** Ein neuer Seitenaufruf unter dieser Marke: der flüchtige Speicher ist leer, `localStorage` bleibt. */
+function alsPerson(marke: string) {
+  vergissFluechtig();
+  document.documentElement.dataset.person = marke;
+}
+const A = "k-00000000000000aa";
+const B = "k-00000000000000bb";
+const KARTE = "h-00000000000000cc";
+const KARTE2 = "h-00000000000000dd";
+
+describe("Bindung an die Person (IDA-509)", () => {
+  it("zeigt den Entwurf eines anderen Kontos nicht und löscht ihn beim Seitenaufruf", () => {
+    alsPerson(A);
+    speichereEntwurf("m:a", eintrag({ von: "A" }));
+    alsPerson(B);
+    expect(ladeEntwurf("m:a")).toBeNull();
+    expect(entwurfSchluessel()).toEqual([]);
+    raeumeAuf();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("behält den Entwurf, wenn nur die Sitzung abgelaufen ist", () => {
+    alsPerson(A);
+    speichereEntwurf("m:a", eintrag({ von: "A" }));
+    alsPerson("");
+    raeumeAuf();
+    expect(ladeEntwurf("m:a")).toBeNull();
+    alsPerson(A);
+    raeumeAuf();
+    expect(ladeEntwurf<{ von: string }>("m:a")?.stand.von).toBe("A");
+  });
+
+  it("trennt Zugangskarten, ohne die Eingaben der anderen zu löschen", () => {
+    alsPerson(KARTE);
+    speichereEntwurf("m:check", eintrag({ ist: 3 }));
+    alsPerson(KARTE2);
+    raeumeAuf();
+    expect(ladeEntwurf("m:check")).toBeNull();
+    alsPerson(KARTE);
+    expect(ladeEntwurf("m:check")).not.toBeNull();
+  });
+
+  it("zieht um, wenn die Karte in der offenen Seite wechselt", () => {
+    alsPerson(KARTE);
+    speichereEntwurf("m:check", eintrag({ ist: 3 }));
+    document.documentElement.dataset.person = KARTE2;
+    speichereEntwurf("m:check", eintrag({ ist: 4 }));
+    expect(localStorage.length).toBe(1);
+    loescheEntwurf("m:check");
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("glaubt keinem Eintrag, dessen Person nicht zum Schlüssel passt", () => {
+    localStorage.setItem(`${PRAEFIX}${B}|m:a`, JSON.stringify({ ...eintrag({ a: 1 }), person: A }));
+    alsPerson(B);
+    expect(ladeEntwurf("m:a")).toBeNull();
+  });
+
+  it("übernimmt einen Eintrag von vor der Bindung einen Tag lang, aber ohne seine Sendung", () => {
+    const alt = (geaendert: number) => JSON.stringify({
+      ...eintrag({ a: 1 }, geaendert), sendung: { id: "s", nutzlast: {}, seit: geaendert, versuche: 1 },
+    });
+    localStorage.setItem(`${PRAEFIX}m:gestern`, alt(Date.now() - 1000));
+    localStorage.setItem(`${PRAEFIX}m:aelter`, alt(Date.now() - 25 * 60 * 60 * 1000));
+    alsPerson(A);
+    raeumeAuf();
+    expect(ladeEntwurf("m:gestern")).toMatchObject({ stand: { a: 1 }, sendung: null });
+    expect(ladeEntwurf("m:aelter")).toBeNull();
+    expect(Object.keys(localStorage)).toEqual([`${PRAEFIX}${A}|m:gestern`]);
+  });
+
+  it("nimmt beim Abmelden alles von diesem Host, sonst nichts", () => {
+    localStorage.setItem("anderes", "x");
+    alsPerson(KARTE);
+    speichereEntwurf("m:karte", eintrag({ a: 1 }));
+    alsPerson(A);
+    speichereEntwurf("m:a", eintrag({ a: 1 }));
+    loescheAlleEntwuerfe();
+    expect(Object.keys(localStorage)).toEqual(["anderes"]);
+    expect(ladeEntwurf("m:a")).toBeNull();
+  });
+});
+
+describe("Zeitstempel (IDA-509)", () => {
+  const JAHR = 365 * 24 * 60 * 60 * 1000;
+  it("verwirft Einträge und Sendungen aus der Zukunft", () => {
+    speichereEntwurf("m:g", eintrag({ a: 1 }, Date.now() + JAHR));
+    speichereEntwurf("m:s", { ...eintrag({ a: 1 }), sendung: { id: "s", nutzlast: {}, seit: Date.now() + JAHR, versuche: 0 } });
+    localStorage.setItem(`${PRAEFIX}m:t`, JSON.stringify({ ...eintrag({ a: 1 }), geaendert: "9", person: "" }));
+    raeumeAuf();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("verlängert die 14 Tage nicht durch Wiederherstellen, wohl aber durch eine Änderung", () => {
+    const start = Date.now() - HALTBARKEIT_MS + 60_000;
+    speichereEntwurf("m:a", eintrag({ a: 1 }, start));
+    vergissFluechtig();
+    const e = ladeEntwurf<{ a: number }>("m:a")!;
+    speichereEntwurf("m:a", { ...e, geaendert: Date.now() });
+    expect(ladeEntwurf("m:a")?.geaendert).toBe(start);
+    expect(ladeEntwurf("m:a", Date.now() + 120_000)).toBeNull();
+
+    speichereEntwurf("m:b", eintrag({ a: 1 }, start));
+    speichereEntwurf("m:b", eintrag({ a: 2 }));
+    expect(ladeEntwurf("m:b", Date.now() + 120_000)).not.toBeNull();
   });
 });
 
