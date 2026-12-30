@@ -36,7 +36,16 @@ export function GeraetAnlegen({ gruppen, gewaehlt, arten, orte, fahrzeuge, onSch
   const [w, setW] = useState<Werte>({ name: "", gruppeId: gewaehlt ?? gruppen[0]?.id ?? "", artId: null, vorlage: null, ort: { ortArt: "lager", ort: "", fahrzeugId: null } });
   const entwurf = useEntwurf<Werte>({ schluessel: NEU_ENTWURF, stand: w, wiederherstellen: setW });
   const setze = (t: Partial<Werte>) => setW((alt) => ({ ...alt, ...t }));
-  const anlegen = () => fuehreAus(
+  const [versucht, setVersucht] = useState(false);
+  const fehlt: Record<string, string | false> = { name: !w.name.trim() && "Name fehlt.", artId: !(w.artId || w.vorlage) && "Wartungsplan oder Vorlage wählen.", ort: !w.ort.ort.trim() && "Ort fehlt." };
+  const erstes = Object.keys(fehlt).find((f) => fehlt[f]);
+  const anlegen = () => {
+    setVersucht(true);
+    // Der Knopf bleibt aktiv; er springt zum ersten Feld, dem etwas fehlt (`docs/design/README.md`, Formulare).
+    if (erstes) return void document.getElementById(`gw-neu-${erstes}`)?.scrollIntoView?.({ block: "center" });
+    speichere();
+  };
+  const speichere = () => fuehreAus(
     () => geraetAnlegenAction({
       gruppeId: w.gruppeId, artId: w.artId, vorlage: w.vorlage, name: w.name, ...w.ort, hersteller: "", typ: "", seriennr: "", fach: "", stunden: null, hinweise: "", pruefanleitung: "",
     }),
@@ -47,21 +56,24 @@ export function GeraetAnlegen({ gruppen, gewaehlt, arten, orte, fahrzeuge, onSch
       if (r.id) router.push(`/geraete/${r.id}`);
     },
   );
-  const fehler = (f: string) => feldFehler[f] && <span role="alert" className={p.fehler}>{feldFehler[f]}</span>;
+  const fehler = (f: string) => {
+    const text = (versucht && fehlt[f]) || feldFehler[f];
+    return text && <span role="alert" className={p.fehler}>{text}</span>;
+  };
   return (
     <Modal
       open title="Gerät anlegen" width={720} okText="Anlegen" cancelText="Abbrechen" confirmLoading={laeuft} onCancel={onSchliessen} onOk={anlegen}
-      okButtonProps={{ disabled: !w.name.trim() || !w.ort.ort.trim() || !(w.artId || w.vorlage) || !w.gruppeId }} destroyOnHidden
+      destroyOnHidden
     >
       <div className={p.neu}>
         <EntwurfHinweis entwurf={entwurf} />
-        <section>
+        <section id="gw-neu-name">
           <Input id="gw-name" autoFocus maxLength={NAME_MAX} placeholder="Name, zum Beispiel AP 04" aria-label="Name" value={w.name} onChange={(e) => setze({ name: e.target.value })} />
           {fehler("name")}
         </section>
-        {arten.length > 0 && <section><h3>Deine Wartungspläne</h3><PlanWahl arten={arten} wert={w.artId} onChange={(artId) => setze({ artId, vorlage: null })} />{fehler("artId")}</section>}
-        <section><h3>Vorlagen</h3><VorlagenWahl arten={arten} wert={w.vorlage} onChange={(vorlage) => setze({ vorlage, artId: null })} /></section>
-        <section><h3>Wo steht es?</h3><OrtWahl key={entwurf.wiederhergestellt ? "entwurf" : "neu"} wert={w.ort} onChange={(ort) => setze({ ort })} orte={orte} fahrzeuge={fahrzeuge} />{fehler("ort")}</section>
+        {arten.length > 0 && <section><h3>Deine Wartungspläne</h3><PlanWahl arten={arten} wert={w.artId} onChange={(artId) => setze({ artId, vorlage: null })} /></section>}
+        <section id="gw-neu-artId"><h3>Vorlagen</h3>{fehler("artId")}<VorlagenWahl arten={arten} wert={w.vorlage} onChange={(vorlage) => setze({ vorlage, artId: null })} /></section>
+        <section id="gw-neu-ort"><h3>Wo steht es?</h3><OrtWahl key={entwurf.wiederhergestellt ? "entwurf" : "neu"} wert={w.ort} onChange={(ort) => setze({ ort })} orte={orte} fahrzeuge={fahrzeuge} />{fehler("ort")}</section>
         {gruppen.length > 1 && <section><h3>Wer kümmert sich?</h3><Chipwahl name="Gruppe" optionen={gruppen} wert={w.gruppeId} onChange={(gruppeId) => setze({ gruppeId })} /></section>}
       </div>
     </Modal>

@@ -198,7 +198,7 @@ export function GeraetAkte({
           <FremdePruefungen g={g} staende={fremdeStaende(g.staende)} katalog={katalog} onEintragen={oeffneErledigt} laeuft={laeuft} />
           {g.kurz && g.aktiv && (
             <Card title="Ohne QR-Code öffnen" extra={<Button href={`/${g.kurz}`} type="text">Öffnen</Button>}>
-              <p className={p.adresse} data-rolle="kurzadresse">{adresse}/<strong>{g.kurz}</strong></p>
+              <p className={p.adresse} data-rolle="kurzadresse">{adresse}/<wbr /><strong>{g.kurz}</strong></p>
             </Card>
           )}
           <Card title="Stammdaten">

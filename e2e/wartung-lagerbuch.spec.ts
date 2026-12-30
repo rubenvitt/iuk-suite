@@ -31,9 +31,8 @@ test("Spineboard per Haken übernehmen; Lagerbuch führt Name und Ort", async ({
     const dialog = page.getByRole("dialog", { name: "Aus dem Lagerbuch" });
     await expect(dialog).toBeVisible();
     await ohneUeberlauf(page);
-    await dialog.getByLabel("Technik", { exact: true }).check();
-    await dialog.getByLabel("Geräteart").click();
-    await klickeWennRuhig(page.locator(".ant-select-item-option", { hasText: "Heizung" }));
+    await dialog.getByRole("radio", { name: "Technik", exact: true }).click();
+    await dialog.getByRole("radio", { name: "Heizungen", exact: true }).click();
     await dialog.getByRole("checkbox", { name: new RegExp(SPINEBOARD) }).check();
     await klickeWennRuhig(dialog.getByRole("button", { name: "Übernehmen" }));
     await expect(dialog).toBeHidden();

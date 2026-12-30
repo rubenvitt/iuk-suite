@@ -72,4 +72,14 @@ describe("Gerät anlegen (Modus 2)", () => {
     expect(speichern).toHaveBeenCalledWith(expect.objectContaining({ name: "Drucker 1", artId: null, vorlage: "drucker", ortArt: "lager", ort: "Lager 1" }));
     expect(ladeEntwurf(NEU_ENTWURF)).toBeNull();
   });
+
+  it("„Anlegen“ bleibt aktiv und nennt am Feld, was fehlt", async () => {
+    await ansicht();
+    await clickElement(knopf("Anlegen"));
+    const meldungen = () => Array.from(document.querySelectorAll("[role='alert']")).map((x) => x.textContent);
+    expect(meldungen()).toEqual(["Name fehlt.", "Wartungsplan oder Vorlage wählen.", "Ort fehlt."]);
+    expect(speichern).not.toHaveBeenCalled();
+    await fillElement(queryPortal<HTMLInputElement>("#gw-name"), "PC");
+    expect(meldungen()).toEqual(["Wartungsplan oder Vorlage wählen.", "Ort fehlt."]);
+  });
 });

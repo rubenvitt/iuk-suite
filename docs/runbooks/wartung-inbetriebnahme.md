@@ -9,8 +9,8 @@ Lagerbuch.
 | Wer | Wie | Was |
 | --- | --- | --- |
 | jeder, auch ohne Anmeldung | QR-Code am Gerät (`/g/<id>`) | Mangel mit Foto melden, Name freiwillig; gebremst je Gerät (5 in 10 Minuten) und insgesamt (60 je Stunde) |
-| Zugang | Pocket-ID-Gruppe `wartung-nutzer` (`SUITE_ACCESS_GROUP_WARTUNG`) | dazu Prüfung mit Checkliste, Betriebsstunden, Geräteliste |
-| Verwalter einer Gruppe | vom Admin unter **Gruppen** zugeordnet (Tabelle `verwalter`, je Person der OIDC-`sub`) | Geräte der Gruppe pflegen, Wartung/Elektroprüfung eintragen, Mängel beheben, Etiketten drucken; Gerätearten und Checklisten (gemeinsam für alle Gruppen) |
+| Zugang | Pocket-ID-Gruppe `wartung-nutzer` (`SUITE_ACCESS_GROUP_WARTUNG`) | dazu Wartung am Gerät, Betriebsstunden, Geräteliste |
+| Verwalter einer Gruppe | vom Admin unter **Gruppen** zugeordnet (Tabelle `verwalter`, je Person der OIDC-`sub`) | Geräte der Gruppe pflegen, Wartung/Elektroprüfung eintragen, Mängel beheben, Etiketten drucken; Wartungspläne (gemeinsam für alle Gruppen) |
 | Admin | `wartung-admin` (`SUITE_ADMIN_GROUP_WARTUNG`; der Suite-Admin zählt mit) | alles, dazu **Gruppen** anlegen und Verwalter zuordnen |
 
 Pocket ID kennt nur `wartung-nutzer` und `wartung-admin` (IDA-337). Wer welche Gruppe verwaltet, steht in der
@@ -36,7 +36,7 @@ gesetzt ist, auch dort (`wartung.iuk-ue.de`) — sonst scheitert jede Sendung an
 Reihenfolge wie bei jedem neuen Modul: erst das Image mit dem Modul ausrollen, dann den Host setzen.
 Der Host braucht DNS und die Traefik-Regel (`SUITE_TRAEFIK_RULE`). Die Datenbank `wartung.db` legt der
 Boot-Pfad an (`MODULE_MIGRATIONS`), mit Startbestand: Gruppen Technik und I&K (noch ohne Verwalter) und die
-vier Gerätearten mit Fristen und Checklisten. Mängelfotos liegen unter `DATA_DIR/wartung/maengel/`,
+vier Wartungsplänen (Tabelle `art`, Schritte in `checkpunkt`). Mängelfotos liegen unter `DATA_DIR/wartung/maengel/`,
 Unterlagen am Gerät (IDA-300) unter `DATA_DIR/wartung/unterlagen/`; `scripts/backup.sh` sichert die
 `wartung.db` und seit IDA-336 beide Verzeichnisse (`wartung/maengel/`, `wartung/unterlagen/` im Tarball).
 
@@ -46,12 +46,15 @@ Unterlagen am Gerät (IDA-300) unter `DATA_DIR/wartung/unterlagen/`; `scripts/ba
    am OIDC-Client „IDA“ erlauben.
 2. Die künftigen Verwalter öffnen das Modul einmal (oder stehen im Personenverzeichnis). Mit einem Admin
    anmelden und unter **Gruppen** je Gruppe die Verwalter zuordnen.
-3. Unter **Gerätearten und Checklisten** die Checklisten an die echten Geräte anpassen (der Startbestand
-   ist ein plausibler Entwurf).
-4. Geräte anlegen, beim ersten Mal die letzten Wartungen und Elektroprüfungen unter **Erledigt eintragen**
-   nachtragen; ohne Eintrag gilt eine Frist als überfällig.
+3. Unter **Wartungspläne** die Schritte an die echten Geräte anpassen (der Startbestand ist ein plausibler
+   Entwurf) oder eine Vorlage antippen.
+4. Geräte anlegen, beim ersten Mal die letzten Prüfungen durch andere (Elektroprüfung, MTK) unter **Erledigt
+   eintragen** nachtragen; ohne Eintrag gelten sie als überfällig. Die eigenen Schritte zählen ab dem Tag, an
+   dem das Gerät angelegt wurde.
 5. Unter **QR-Etiketten** drucken und aufkleben. Der Code zeigt auf `https://<host>/g/<id>` und bleibt
    gleich, wenn das Gerät umzieht.
+
+Ohne QR-Code öffnet sich ein Gerät über seine Kurzadresse, `https://<host>/ap01` (Akte, „Ohne QR-Code öffnen“).
 
 ## 4. Was hier bewusst fehlt
 

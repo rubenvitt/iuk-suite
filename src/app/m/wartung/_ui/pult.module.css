@@ -15,7 +15,7 @@
 .teil { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .teil > h2 { display: flex; gap: 10px; align-items: center; font-size: 19px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
-.suche { width: 260px; max-width: 100%; }
+.pult .suche { width: 260px; max-width: 100%; }
 
 /* Kacheln */
 .kachel {
@@ -52,12 +52,12 @@ button.kachel { cursor: pointer; }
 .leer:hover { color: var(--iuk-tinte); }
 
 /* Ein Block je Schritt */
-[data-takt="1"] { --f: var(--p1); }
-[data-takt="3"] { --f: var(--p3); }
-[data-takt="6"] { --f: var(--p6); }
-[data-takt="12"] { --f: var(--p12); }
-[data-takt="24"] { --f: var(--p24); }
-[data-takt="x"] { --f: var(--p-anlass); }
+.spalte[data-takt="1"], .stapel [data-takt="1"] { --f: var(--p1); }
+.spalte[data-takt="3"], .stapel [data-takt="3"] { --f: var(--p3); }
+.spalte[data-takt="6"], .stapel [data-takt="6"] { --f: var(--p6); }
+.spalte[data-takt="12"], .stapel [data-takt="12"] { --f: var(--p12); }
+.spalte[data-takt="24"], .stapel [data-takt="24"] { --f: var(--p24); }
+.spalte[data-takt="x"], .stapel [data-takt="x"] { --f: var(--p-anlass); }
 .stapel { display: flex; flex-direction: column; gap: 2px; flex: none; width: 38px; }
 .stapel b { height: 5px; border-radius: 2px; background: var(--f); }
 
@@ -152,11 +152,13 @@ button.name { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) { .pult *, .meld { transition: none !important; animation: none !important; } }
 @media (max-width: 767px) {
-  .suche { width: 100%; }
+  .pult .suche { width: 100%; }
   .auf { grid-column: auto; }
   .tafel { grid-template-columns: minmax(0, 1fr); }
   .jahr { padding: 8px; gap: 0; }
-  .jahr button { flex-basis: 70px; padding-inline: 5px; }
+  .jahr button { flex-basis: 58px; padding-inline: 3px; }
+  .jahr strong { font-size: 13px; }
+  .jahr small { font-size: 12px; }
   .jahr .stapel b { height: 9px; }
   .planName { font-size: 28px; }
 }

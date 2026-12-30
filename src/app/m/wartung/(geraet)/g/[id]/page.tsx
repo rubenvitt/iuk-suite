@@ -75,7 +75,7 @@ export default async function Steckbrief({ params }: { params: Promise<{ id: str
         <span className={s.artmarke}><ArtZeichen ikone={g.ikone} groesse={28} /></span>
         <div style={{ minWidth: 0 }}>
           <h1 className={s.geraetName} style={{ margin: 0 }}>{g.name}</h1>
-          <div className={s.neben}>{[g.hersteller, g.typ].filter(Boolean).join(" ")}{g.hersteller || g.typ ? " · " : ""}{g.gruppeName}</div>
+          <div className={s.neben}>{[g.hersteller, g.typ].filter(Boolean).join(" ")}{g.hersteller || g.typ ? ", " : ""}{g.gruppeName}</div>
         </div>
       </div>
       <div className={s.reihe} style={{ marginTop: 12 }}>
