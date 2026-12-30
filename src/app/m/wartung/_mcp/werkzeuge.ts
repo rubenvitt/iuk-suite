@@ -315,7 +315,7 @@ export const wartungMcp: McpModul = {
 
     server.registerTool("wartung_vorlagen", {
       title: "Vorlagen für Wartungspläne",
-      description: "Fertige Wartungspläne als Ausgangspunkt (Computer, Laptop, Drucker, Stromerzeuger, Medizinprodukt, Feuerlöscher …). Eine Vorlage übernehmen: wartung_plan_speichern mit ihrem Inhalt, auf Wunsch angepasst, oder wartung_geraet_anlegen mit vorlage.",
+      description: "Fertige Wartungspläne als Ausgangspunkt (Computer, Drucker, UAV, Stromerzeuger, Medizingeräte, Feuerlöscher …). Eine Vorlage übernehmen: wartung_plan_speichern mit ihrem Inhalt, auf Wunsch angepasst, oder wartung_geraet_anlegen mit vorlage.",
       inputSchema: {},
       annotations: LESEN,
     }, () => mit("verwalter", () => antwortJson(VORLAGEN)));
