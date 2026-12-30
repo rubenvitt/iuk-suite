@@ -16,6 +16,7 @@ import { FlascheAktivToggle } from "./FlascheAktivToggle";
 import { MessungForm } from "./MessungForm";
 import { ReferenzFelder } from "./ReferenzFelder";
 import { VerlaufTabelle, type VerlaufAnzeigeZeile } from "./VerlaufTabelle";
+import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -150,6 +151,7 @@ export default async function SauerstoffFlaschePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireLagerbuchAdmin();
   const { id } = await params;
   return o2FlascheInhalt(getDb(), id);
 }

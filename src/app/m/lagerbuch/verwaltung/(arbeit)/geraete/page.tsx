@@ -13,6 +13,7 @@ import {
   GeraeteListe,
   type GeraetAnzeigeZeile,
 } from "./GeraeteListe";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +93,8 @@ export function geraeteSeitenInhalt(db: Leser, jetzt: Date = new Date()) {
   );
 }
 
-export default function GeraeteSeite() {
+export default async function GeraeteSeite() {
+  await requireLagerbuchAdmin();
   return geraeteSeitenInhalt(getDb(), new Date());
 }
 

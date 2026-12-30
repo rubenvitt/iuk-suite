@@ -13,6 +13,7 @@ import { braucht } from "../../../_lib/domain/vorschlag";
 import { verwaltungDetailPfad } from "../../../_lib/verwaltungPfad";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { BundLagerListe, type BundLagerZeile } from "./BundLagerListe";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +100,8 @@ export function bundlagerInhalt(db: DB) {
   );
 }
 
-export default function BundLagerSeite() {
+export default async function BundLagerSeite() {
+  await requireLagerbuchAdmin();
   return bundlagerInhalt(getDb());
 }
 

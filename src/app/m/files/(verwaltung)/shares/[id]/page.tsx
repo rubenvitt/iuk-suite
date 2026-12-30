@@ -5,7 +5,7 @@ import { Button, Card } from "antd";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { ladeAuditLog, ladeShareDetail, type ShareDatei } from "../../../_db/queries";
 import type { AvStatus } from "../../../_lib/av";
-import { oeffentlicheUrl } from "../../../_lib/hostRolle";
+import { oeffentlicheUrl, requireRolle } from "../../../_lib/hostRolle";
 import { entschaerfeTitel } from "../../../_lib/zip";
 import { zeitpunktInZone, zeitpunktGenauInZone } from "../../../_lib/zeit";
 import { AuditLog, type AuditLogZeile } from "../../../_ui/AuditLog";
@@ -15,6 +15,7 @@ import {
   type SymbolName,
 } from "../../../_ui/ShareDateienTabelle";
 import { ShareDetailAktionen } from "../../../_ui/ShareDetailAktionen";
+import { requireFilesAccess } from "../../../_lib/access";
 
 /**
  * `/shares/[id]` — DIE DETAILSEITE EINER FREIGABE (Spec §7.3, §7.8, §7.9,
@@ -49,10 +50,10 @@ import { ShareDetailAktionen } from "../../../_ui/ShareDetailAktionen";
  *    importiert deshalb kein Symbol — die Zustandssymbole sind eigenes
  *    Inline-SVG und stehen mit der Tabelle in der Client-Insel.
  *
- * KEIN ZWEITER RIEGEL HIER. Host-Rolle und Zugriff stehen in
- * `(verwaltung)/layout.tsx` (`requireRolle("verwaltung", …)` und
- * `requireFilesAccess()`); jede Server Action ruft `requireFilesAccess()`
- * außerdem selbst (§2.4). Eine dritte Fassung wäre eine dritte Wahrheit.
+ * EIGENER ZUGRIFFSRIEGEL, vor jeder Abfrage (IDA-505): `(verwaltung)/layout.tsx`
+ * trägt denselben, ersetzt ihn hier aber nicht
+ * (`posteingang/page.tsx`). Jede Server Action ruft `requireFilesAccess()`
+ * ebenso selbst (§2.4).
  *
  * DIE ALT-ROUTE `GET /api/shares/[id]/logs` WIRD NICHT PORTIERT (§7.8): sie
  * prüfte nur `if (!session)`, lieferte zu **jeder** shareId aus der URL bis zu
@@ -234,6 +235,8 @@ export default async function ShareDetailSeite({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  requireRolle("verwaltung", await headers());
+  await requireFilesAccess();
   const { id } = await params;
   const detail = await ladeShareDetail(id);
   // `notFound()` und kein Wurf: das Modul verrät die Existenz einer Freigabe

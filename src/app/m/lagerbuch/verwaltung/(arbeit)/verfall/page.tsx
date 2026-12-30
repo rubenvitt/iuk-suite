@@ -19,6 +19,7 @@ import {
 } from "./OrtVerfallTabelle";
 import { zeitFormat } from "@/core/zeit";
 import { ortHref } from "./ortPfad";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -168,6 +169,7 @@ export default async function VerfallSeite({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireLagerbuchAdmin();
   return verfallSeitenInhalt(getDb(), new Date(), einWert((await searchParams).lager));
 }
 

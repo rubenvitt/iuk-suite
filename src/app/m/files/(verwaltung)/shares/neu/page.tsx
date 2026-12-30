@@ -1,8 +1,9 @@
 import { headers } from "next/headers";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
-import { oeffentlicheUrl } from "../../../_lib/hostRolle";
+import { oeffentlicheUrl, requireRolle } from "../../../_lib/hostRolle";
 import { grenzen } from "../../../_lib/grenzen";
 import { UploadInsel } from "../../../_ui/UploadInsel";
+import { requireFilesAccess } from "../../../_lib/access";
 
 /**
  * `/shares/neu` — DIE SEITE, DIE EINE FREIGABE ANLEGT (Spec §7.1, §10.1; Plan T35).
@@ -23,16 +24,18 @@ import { UploadInsel } from "../../../_ui/UploadInsel";
  *    einem Upload-Modul der naheliegende Griff und ergaebe eine
  *    Client-Referenz statt einer Zahl (`docs/design/README.md:87-103`).
  *
- * KEIN ZWEITER RIEGEL HIER. Host-Rolle und Zugriff stehen in
- * `(verwaltung)/layout.tsx` (`requireRolle("verwaltung", …)` und
- * `requireFilesAccess()`), und `anlegenAction` ruft `requireFilesAccess()`
- * ausserdem selbst — eine Layout-Pruefung erstreckt sich nicht auf die Actions
- * darunter (§2.4). Eine dritte Fassung hier waere eine dritte Wahrheit.
+ * EIGENER ZUGRIFFSRIEGEL (IDA-505): `(verwaltung)/layout.tsx` traegt denselben,
+ * ersetzt ihn hier aber nicht
+ * (`posteingang/page.tsx`). `anlegenAction` ruft `requireFilesAccess()`
+ * ebenso selbst (§2.4): eine Seitenpruefung erstreckt sich nicht auf die
+ * Actions darunter.
  *
  * `grenzen()` wird HIER gerufen und nicht in der Insel: die Funktion liest
  * `process.env`, und die ist im Browser leer.
  */
 export default async function NeueFreigabeSeite() {
+  requireRolle("verwaltung", await headers());
+  await requireFilesAccess();
   const g = grenzen();
   // Der Link traegt den Host der ROLLE, nicht den des Requests — dieselbe eine
   // Stelle wie auf der Detailseite (`shares/[id]/page.tsx`).

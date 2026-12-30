@@ -14,6 +14,7 @@ import {
   SauerstoffListe,
   type SauerstoffAnzeigeZeile,
 } from "./SauerstoffListe";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +64,8 @@ export function sauerstoffSeitenInhalt(db: Leser): ReactNode {
   );
 }
 
-export default function SauerstoffSeite() {
+export default async function SauerstoffSeite() {
+  await requireLagerbuchAdmin();
   return sauerstoffSeitenInhalt(getDb());
 }
 

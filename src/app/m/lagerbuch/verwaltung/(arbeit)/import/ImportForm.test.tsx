@@ -34,6 +34,9 @@ const { importArtikelCsvMock } = vi.hoisted(() => ({
   importArtikelCsvMock: vi.fn(),
 }));
 
+// Der Riegel der Seite ist hier nicht Gegenstand: `lagerbuch/riegel.test.ts`.
+vi.mock("../../../_lib/zugang", () => ({ requireLagerbuchAdmin: vi.fn() }));
+
 vi.mock("../../../_actions/csv", () => ({
   importArtikelCsv: importArtikelCsvMock,
 }));
@@ -408,9 +411,9 @@ describe("ImportForm", () => {
 });
 
 describe("Routengrenze", () => {
-  it("macht die Importseite dynamisch und setzt Kopf samt Formular zusammen", () => {
+  it("macht die Importseite dynamisch und setzt Kopf samt Formular zusammen", async () => {
     expect(dynamic).toBe("force-dynamic");
-    const seite = ImportSeite();
+    const seite = await ImportSeite();
     const kinder = Array.isArray(seite.props.children)
       ? seite.props.children
       : [seite.props.children];

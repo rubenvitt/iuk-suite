@@ -17,6 +17,7 @@ import { GeraetAktivToggle } from "./GeraetAktivToggle";
 import { GeraetForm } from "./GeraetForm";
 import { moduleUrl } from "@/core/shell/moduleUrl";
 import { wartungsakteZuLagerbuch } from "@/app/m/wartung/_lib/bereitstellung";
+import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 
 /** IDA-477: die Akte in der Gerätewartung, wenn es eine gibt; ohne Adresse der Wartung kein Verweis. */
 function wartungsakte(id: string): string | null {
@@ -125,6 +126,7 @@ export default async function GeraetblattSeite({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireLagerbuchAdmin();
   const { id } = await params;
   return geraetSeitenInhalt(getDb(), id, new Date());
 }

@@ -5,6 +5,7 @@ import { bzGeraetDetail } from "../../../../../_lib/lesepfade/bz";
 import { SeitenKopf } from "../../../../../_ui/SeitenKopf";
 import { KontrolleForm, type KontrolleLevelDto } from "./KontrolleForm";
 import { verwaltungDetailPfad } from "../../../../../_lib/verwaltungPfad";
+import { requireLagerbuchAdmin } from "../../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,7 @@ export default async function KontrolleSeite({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireLagerbuchAdmin();
   const { id } = await params;
   return kontrolleSeiteInhalt(getDb(), id);
 }
