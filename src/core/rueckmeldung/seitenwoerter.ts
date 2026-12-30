@@ -13,7 +13,7 @@
  */
 export const SEITENWOERTER: ReadonlySet<string> = new Set([
   "a", "a3", "a4", "abgleich", "abholen", "abstimmen", "admin", "alpha", "anfragen", "anmelden", "archiv",
-  "arten", "artikel", "audit", "auffuellen", "aufgabe", "aufgaben", "aushang", "ausleihen", "auswertung", "b",
+  "artikel", "audit", "auffuellen", "aufgabe", "aufgaben", "aushang", "ausleihen", "auswertung", "b",
   "bar", "beamer", "bearbeiten", "bereiche", "bestand", "bestellung", "beta", "bibliothek", "blatt", "box",
   "buchungen", "bundlager", "bz", "check", "checklisten", "checks", "contact", "dokument", "druck",
   "ehrlich-gesagt", "ehrlich-gesagt-aushang", "einrichtung", "einsatzbuch", "einstellungen", "entnahmebox",
@@ -23,8 +23,8 @@ export const SEITENWOERTER: ReadonlySet<string> = new Set([
   "inhalt", "inventur", "journal", "k", "kalender", "katalog", "kein-zugriff", "kioskdemo", "kisten",
   "kommplan", "kontrolle", "lagemonitor", "lagerbuch", "lagerorte", "links", "login", "m", "maengel",
   "mangel", "mein", "melden", "meldungen", "mhd", "mietvertrag", "mitglieder", "neu", "neuigkeiten", "o",
-  "orte", "ortsetiketten", "p", "papierkorb", "personen", "plan", "portal", "posteingang", "profil",
-  "projekte", "pruefarten", "pruefung", "pruefungen", "q", "qr", "quiz", "radio", "reader", "rechner",
+  "orte", "ortsetiketten", "p", "papierkorb", "personen", "plaene", "plan", "portal", "posteingang", "profil",
+  "projekte", "pruefung", "pruefungen", "q", "qr", "quiz", "radio", "reader", "rechner",
   "rechte", "routinen", "rueckgabe", "s", "sauerstoff", "scan", "schichtplan", "schnittstellen",
   "serverwartung", "shares", "software", "sperrzeiten", "stammdaten", "statistik", "status", "stunden",
   "suche", "t", "tafel", "technik", "teilnehmer", "tel", "thanks", "tokens", "trend", "u", "uav", "umfragen",
