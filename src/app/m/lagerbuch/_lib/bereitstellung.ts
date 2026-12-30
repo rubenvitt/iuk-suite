@@ -13,7 +13,7 @@
  */
 import { and, eq, ne, or, isNull } from "drizzle-orm";
 import { getDb, type DB } from "../_db/client";
-import { geraete, lagerorte } from "../_db/schema";
+import { geraete, lagerorte, tokens } from "../_db/schema";
 import { ENTNAHMEBOX_ID, istEchterKalendertag, TAG_REGEX } from "./konstanten";
 
 export interface BereitgestelltesGeraet {
@@ -62,6 +62,14 @@ export function bereitgestellteGeraete(db: DB = getDb()): BereitgestelltesGeraet
       mtkFaellig: g.typ === "medizin" ? g.mtkFaellig : null,
     };
   });
+}
+
+/**
+ * Gilt diese Zugangskarte noch (IDA-516)? Die Fahrzeugverwaltung fragt das bei jedem Zugriff einer Sitzung, die mit
+ * einer Karte herüberging; eine gesperrte oder gelöschte Karte beendet sie. Kein Code, kein Name, nur ja oder nein.
+ */
+export function karteAktiv(karteId: string, db: DB = getDb()): boolean {
+  return db.select({ aktiv: tokens.aktiv }).from(tokens).where(eq(tokens.id, karteId)).get()?.aktiv === true;
 }
 
 /**

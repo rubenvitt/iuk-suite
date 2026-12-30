@@ -146,7 +146,8 @@ export function FaelligkeitenProbe() {
   );
 }
 
-export function FaelligkeitenAboVerwalten() {
+/** `nurBeenden`: ohne Modulrechte bleibt nur das Beenden. */
+export function FaelligkeitenAboVerwalten({ nurBeenden = false }: { nurBeenden?: boolean }) {
   const [laeuft, starte] = useTransition();
   const [fehler, setFehler] = useState<ProbeErgebnis | null>(null);
   const ausfuehren = (aktion: () => Promise<void>) => starte(async () => {
@@ -158,9 +159,9 @@ export function FaelligkeitenAboVerwalten() {
     }
   });
   return (
-    <Card title="Thema ändern oder beenden" style={KARTE}>
+    <Card title={nurBeenden ? "Mitteilungen aufs Telefon" : "Thema ändern oder beenden"} style={KARTE}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.md }}>
-        <Popconfirm
+        {!nurBeenden && <Popconfirm
           title="Neues Thema anlegen?"
           description="Das bisherige Abo auf deinen Telefonen bekommt danach nichts mehr."
           okText="Neues Thema"
@@ -168,10 +169,10 @@ export function FaelligkeitenAboVerwalten() {
           onConfirm={() => ausfuehren(wechsleFaelligkeitenThemaAction)}
         >
           <Button loading={laeuft}>Neues Thema</Button>
-        </Popconfirm>
+        </Popconfirm>}
         <Popconfirm
           title="Mitteilungen beenden?"
-          description="Dein Thema wird gelöscht. Einrichten kannst du es jederzeit neu."
+          description={nurBeenden ? "Dein Thema wird gelöscht." : "Dein Thema wird gelöscht. Einrichten kannst du es jederzeit neu."}
           okText="Beenden"
           cancelText="Abbrechen"
           onConfirm={() => ausfuehren(beendeFaelligkeitenAboAction)}

@@ -26,7 +26,7 @@ function token(o: { aud?: string; sub?: string; exp?: number; iss?: string; key?
 
 type Userinfo = () => Promise<Record<string, unknown>>;
 function pruefer(userinfo = vi.fn<Userinfo>(async () => ({ sub: "sub-1", name: "Helfer A", groups: ["wartung-nutzer"] }))): TokenPruefer & { userinfo: typeof userinfo } {
-  return { issuer: ISSUER, clientIds: ["mcp-client"], schluessel, userinfo, jetzt: () => JETZT };
+  return { issuer: ISSUER, clientIds: ["mcp-client"], schluessel, userinfo, widerrufen: () => false, jetzt: () => JETZT };
 }
 
 describe("Token des MCP-Servers", () => {
@@ -64,6 +64,18 @@ describe("Token des MCP-Servers", () => {
   it("ein Userinfo zu einer anderen Person oder ein Fehler beim Abruf lehnt ab", async () => {
     expect((await pruefeToken(`Bearer ${await token()}`, pruefer(vi.fn<Userinfo>(async () => ({ sub: "sub-2", groups: ["wartung-admin"] }))))).ok).toBe(false);
     expect((await pruefeToken(`Bearer ${await token()}`, pruefer(vi.fn<Userinfo>(async () => { throw new Error("weg"); })))).ok).toBe(false);
+  });
+
+  it("nach „Von allen Geräten abmelden“ gilt ein Token von vorher nicht mehr, auch kein gemerktes (IDA-516)", async () => {
+    const p = pruefer();
+    const kopf = `Bearer ${await token()}`;
+    expect((await pruefeToken(kopf, p)).ok).toBe(true);
+    const widerrufen = vi.fn(() => true);
+    expect(await pruefeToken(kopf, { ...p, widerrufen })).toEqual({ ok: false, grund: "ungueltig" });
+    expect(widerrufen).toHaveBeenCalledWith("sub-1", kopf.slice("Bearer ".length));
+    vergissPersonen();
+    expect(await pruefeToken(kopf, { ...p, widerrufen })).toEqual({ ok: false, grund: "ungueltig" });
+    expect(p.userinfo).toHaveBeenCalledTimes(1);
   });
 
   it("merkt sich die Person eine Minute, danach fragt es neu", async () => {

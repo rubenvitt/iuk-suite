@@ -61,6 +61,25 @@ describe("aktuelleGruppen", () => {
     expect(await aktuelleGruppen("u-1", t.optionen())).toEqual([]);
   });
 
+  it("eine Antwort von VOR gruppenVergessen überschreibt den neueren Stand nicht (IDA-516)", async () => {
+    const offen: Array<(namen: string[]) => void> = [];
+    const transport: GruppenTransport = () =>
+      new Promise((fertig) => offen.push((namen) => fertig({ ok: true, status: 200, json: async () => gruppen(...namen) })));
+    const o = { ...aufbau([]).optionen(), transport };
+    const a = aktuelleGruppen("u-1", o);
+    gruppenVergessen("u-1", o.gedaechtnis);
+    const b = aktuelleGruppen("u-1", o);
+    offen[0](["admin"]);
+    await a;
+    // A ist durch, B noch offen: C wartet auf B, statt den alten Stand zu nehmen.
+    const c = aktuelleGruppen("u-1", o);
+    offen[1]([]);
+    expect(await b).toEqual([]);
+    expect(await c).toEqual([]);
+    expect(await aktuelleGruppen("u-1", o)).toEqual([]);
+    expect(offen).toHaveLength(2);
+  });
+
   it("gleichzeitige Aufrufe teilen sich einen Abruf", async () => {
     const t = aufbau([{ ok: true, status: 200, koerper: gruppen("a") }]);
     const [x, y] = await Promise.all([aktuelleGruppen("u-1", t.optionen()), aktuelleGruppen("u-1", t.optionen())]);

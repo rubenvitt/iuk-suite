@@ -214,6 +214,11 @@
   font-weight: 600;
 }
 
+.hinweis {
+  margin: 0 0 16px;
+  font-size: 16px;
+}
+
 .tipp {
   display: none;
   align-items: center;

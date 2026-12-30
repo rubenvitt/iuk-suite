@@ -6,13 +6,14 @@ import type { NextRequest } from "next/server";
 import { parseGroups, parseDevGroups } from "@/core/auth/groups";
 import { parseFachgruppen } from "@/core/auth/fachgruppen";
 import { devLoginEnabled } from "@/core/auth/devLogin";
-import { pocketIdProvider } from "@/core/auth/pocketId";
+import { POCKET_ID_PROVIDER_ID, pocketIdProvider } from "@/core/auth/pocketId";
 import { authCookies } from "@/core/auth/cookies";
 import { suiteRedirect } from "@/core/auth/redirect";
 import { suiteAdminGroup } from "@/core/groups";
 import { tokenAuffrischen } from "@/core/auth/refresh";
 import { aktuelleGruppen, gleicheGruppen } from "@/core/auth/gruppenAbgleich";
-import { istWiderrufen } from "@/core/konto/widerruf";
+import { brauchtPasskey, neuanmeldungPfad } from "@/core/auth/neuanmeldung";
+import { istTotesRefreshToken, istWiderrufen, vermerkeTotesRefreshToken } from "@/core/konto/widerruf";
 
 /**
  * Die NextAuth-Konfiguration — als FUNKTION ueber die Anfrage, nicht als Objekt.
@@ -111,6 +112,12 @@ export function authConfig(request: NextRequest | undefined): NextAuthConfig {
       },
     },
     callbacks: {
+      // Eine Pocket-ID-Sitzung von VOR „Von allen Geräten abmelden“ meldet nicht wortlos wieder an (`neuanmeldung.ts`).
+      signIn({ account, profile }) {
+        if (account?.provider !== POCKET_ID_PROVIDER_ID || !brauchtPasskey(profile?.sub, profile?.auth_time)) return true;
+        const ziel = request?.cookies?.get("__Secure-authjs.callback-url") ?? request?.cookies?.get("authjs.callback-url");
+        return neuanmeldungPfad(ziel?.value);
+      },
       async jwt({ token, profile, user, account }) {
         /*
          * NUR DAS REFRESH-TOKEN WANDERT IN DIE SITZUNG — `access_token` und
@@ -246,6 +253,18 @@ export function authConfig(request: NextRequest | undefined): NextAuthConfig {
          * ausfuehrlich in `api/auth/oidc-signout/route.ts`.
          */
         if (token.error === "RefreshTokenError") return null;
+        /*
+         * DASSELBE URTEIL FUER EIN AUFGEHOBENES COOKIE (IDA-516). `null` loescht das
+         * Cookie nur im Browser; wer den alten Wert behaelt, kam ueber `auth()` aus
+         * RSC, Server Action und Route Handler weiter hinein — dort wird nie
+         * aufgefrischt, und Module mit `requiresAuth: false` haelt der Proxy nicht
+         * auf. Der Proxy laeuft vor diesen Wegen und hat das Token bis dahin
+         * vermerkt. BEWUSST KEINE Regel „abgelaufen = keine Sitzung": nach einer
+         * Pause traegt die Anfrage, in der der Proxy gerade erfolgreich
+         * auffrischt, dahinter noch das alte Cookie — sie meldete lebende
+         * Sitzungen ab.
+         */
+        if (istTotesRefreshToken(token.refreshToken)) return null;
         const aufgefrischt = await tokenAuffrischen(token, { darfSchreiben: request !== undefined });
         if (aufgefrischt.error !== "RefreshTokenError") {
           // Rechte ohne Neuanmeldung: Gruppen frisch aus Pocket ID (`gruppenAbgleich.ts`).
@@ -253,6 +272,8 @@ export function authConfig(request: NextRequest | undefined): NextAuthConfig {
           if (frisch && !gleicheGruppen(aufgefrischt.groups, frisch)) return { ...aufgefrischt, groups: frisch };
           return aufgefrischt;
         }
+        if (request === undefined) return null;
+        vermerkeTotesRefreshToken(token.refreshToken);
         // Einmal, beim Uebergang — danach ist das Cookie geloescht, und jede weitere
         // Abweisung erschiene im Protokoll nur noch anonym.
         auditEvent({ module: "konto", action: "session_revoke", objectType: "idp_refresh", result: "success", origin: "server" }, auditActor({ id: token.sub, name: token.name }));

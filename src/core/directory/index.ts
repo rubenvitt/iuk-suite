@@ -453,7 +453,7 @@ export function createDirectory(config: DirectoryConfig = {}): Directory {
 let singleton: { schluessel: string; directory: Directory } | null = null;
 
 export function getDirectory(env: Record<string, string | undefined> = process.env): Directory {
-  const baseUrl = normalisiereBasis(env.POCKET_ID_API_URL ?? env.POCKET_ID_ISSUER);
+  const baseUrl = normalisiereBasis(env.POCKET_ID_API_URL?.trim() || env.POCKET_ID_ISSUER);
   const apiKey = (env.POCKET_ID_API_KEY ?? "").trim();
   const schluessel = JSON.stringify([baseUrl, apiKey]);
   if (!singleton || singleton.schluessel !== schluessel) {
@@ -467,7 +467,7 @@ export function isDirectoryConfigured(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return (
-    normalisiereBasis(env.POCKET_ID_API_URL ?? env.POCKET_ID_ISSUER) !== "" &&
+    normalisiereBasis(env.POCKET_ID_API_URL?.trim() || env.POCKET_ID_ISSUER) !== "" &&
     (env.POCKET_ID_API_KEY ?? "").trim() !== ""
   );
 }

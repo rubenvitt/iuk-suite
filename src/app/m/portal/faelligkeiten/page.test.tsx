@@ -27,7 +27,7 @@ import { auth } from "@/core/auth";
 import { aboVon, vermerkeGruppen } from "@/app/m/portal/_lib/faelligkeiten/abos";
 import { auditDenied } from "@/core/audit/server";
 import FaelligkeitenPage from "@/app/m/portal/faelligkeiten/page";
-import { FaelligkeitenAuswahl, FaelligkeitenEinrichten, FaelligkeitenProbe } from "@/app/m/portal/_ui/FaelligkeitenAbo";
+import { FaelligkeitenAboVerwalten, FaelligkeitenAuswahl, FaelligkeitenEinrichten, FaelligkeitenProbe } from "@/app/m/portal/_ui/FaelligkeitenAbo";
 import { FaelligkeitenListe } from "@/app/m/portal/_ui/FaelligkeitenListe";
 import { NtfyAnleitung } from "@/app/m/portal/_ui/ServerwartungAnleitung";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
@@ -79,6 +79,19 @@ describe("Seite „Was steht an“", () => {
     mitGruppen(groups);
     await expect(FaelligkeitenPage()).rejects.toThrow();
     expect(auditDenied).toHaveBeenCalledTimes(1);
+  });
+
+  it("ohne Modulrechte, aber mit Abo: nur noch das Beenden, und der Gruppenstand ist aktuell (IDA-516)", async () => {
+    mitGruppen(["nichts"]);
+    vi.mocked(aboVon).mockReturnValue({
+      personId: "person-1", thema: "iuk-faellig-beispielbeispielbeis", push: true, abgewaehlt: [],
+      gruppen: ["lager-admin"], gesendeteWoche: null, erstelltAm: new Date(0),
+    });
+    const baum = flatten(await FaelligkeitenPage());
+    expect(baum.find((el) => el.type === FaelligkeitenAboVerwalten)!.props).toEqual({ nurBeenden: true });
+    expect(baum.some((el) => el.type === FaelligkeitenListe || el.type === FaelligkeitenAuswahl)).toBe(false);
+    expect(vermerkeGruppen).toHaveBeenCalledWith(expect.objectContaining({ personId: "person-1" }), ["nichts", "person:person-1"]);
+    expect(auditDenied).not.toHaveBeenCalled();
   });
 
   it("ohne eingerichteten Versand kein Abo-Abschnitt", async () => {
