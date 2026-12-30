@@ -12,6 +12,7 @@ import { getDb } from "../../../_db/client";
 import { erledigteMaengel, offeneMaengel, type MangelZeile } from "../../../_lib/maengel/daten";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { ErledigteMaengel, OffeneMaengel, type MangelKarte } from "./MaengelListe";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,8 @@ function alsKarte(m: MangelZeile, format: ZeitFormat): MangelKarte {
   };
 }
 
-export default function MaengelSeite() {
+export default async function MaengelSeite() {
+  await requireLagerbuchAdmin();
   const db = getDb();
   const format = zeitFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const offen = offeneMaengel(db).map((m) => alsKarte(m, format));

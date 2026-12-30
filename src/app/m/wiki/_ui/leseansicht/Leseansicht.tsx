@@ -4,6 +4,7 @@ import { zeitFormat } from "@/core/zeit";
 import type { LeseDaten } from "../../_lib/leseansicht";
 import { MarkdownInhalt } from "../../_lib/markdown";
 import { freigabeDateiPfad, freigabePfad, freigabeSeitePfad } from "../../_lib/pfade";
+import { linkInFreigabe, verweisAufloeser } from "../../_lib/verweise";
 import s from "./leseansicht.module.css";
 
 /**
@@ -13,9 +14,15 @@ import s from "./leseansicht.module.css";
  */
 const STAND = zeitFormat("de-DE", { day: "numeric", month: "long", year: "numeric" });
 
-export function Leseansicht({ token, daten }: { token: string; daten: LeseDaten }) {
+/** `host`: der Wiki-Host dieser Anfrage; daran erkennt sie eingefügte Adressen der App. */
+export function Leseansicht({ token, daten, host = "" }: { token: string; daten: LeseDaten; host?: string }) {
   const { seite, liste, suche } = daten;
   const mitSuche = (pfad: string) => (suche ? `${pfad}?q=${encodeURIComponent(suche)}` : pfad);
+  const loese = verweisAufloeser(daten.ziele);
+  const seitenLink = (ziel: string) => {
+    const slug = loese(ziel);
+    return slug && freigabeSeitePfad(token, slug);
+  };
   return (
     <LeseRahmen>
       <header className={s.kopf}>
@@ -44,7 +51,14 @@ export function Leseansicht({ token, daten }: { token: string; daten: LeseDaten 
           <article key={seite.slug} className={s.artikel}>
             <h2 className={s.artikelTitel}>{seite.titel}</h2>
             <p className={s.stand}>Stand {STAND.format(seite.geaendertAm)}</p>
-            <MarkdownInhalt text={seite.inhalt} ebeneVersatz={1} dateiUrl={(id) => freigabeDateiPfad(token, id)} hervorheben={suche || undefined} />
+            <MarkdownInhalt
+              text={seite.inhalt}
+              ebeneVersatz={2}
+              dateiUrl={(id) => freigabeDateiPfad(token, id)}
+              linkZiel={linkInFreigabe(token, daten.bereichSlugs, host)}
+              seitenLink={seitenLink}
+              hervorheben={suche || undefined}
+            />
           </article>
         )}
       </div>

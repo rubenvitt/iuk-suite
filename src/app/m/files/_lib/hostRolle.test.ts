@@ -191,6 +191,15 @@ describe("oeffentlicheUrl: Host aus der ROLLE, Protokoll und Port aus dem REQUES
     ).toBe(`https://${VERWALTUNG}/s/abc`);
   });
 
+  it("IDA-508: ein nicht numerischer Port und ein fremdes Protokoll gelangen nicht in die Adresse", () => {
+    zweiHosts();
+    for (const boese of [":x@boese.example", ":80@boese.example", ":80/boese", ":443:x", ":"]) {
+      const k = kopf("10.0.3.14:3000", { "x-forwarded-host": `${VERWALTUNG}${boese}`, "x-forwarded-proto": "https://boese.example/?" });
+      expect(rolleOderNull(k), boese).toBeNull();
+      expect(oeffentlicheUrl("verwaltung", "/s/abc", k), boese).toBe(`http://${VERWALTUNG}:3000/s/abc`);
+    }
+  });
+
   it("wirft, wenn die Rolle keinen Host hat — der Aufrufer muss den Zustand vorher abfragen", () => {
     vi.stubEnv("SUITE_HOST_FILES", "");
     expect(() => oeffentlicheUrl("inbox", "/u/x", kopf(VERWALTUNG))).toThrow(/inbox/);

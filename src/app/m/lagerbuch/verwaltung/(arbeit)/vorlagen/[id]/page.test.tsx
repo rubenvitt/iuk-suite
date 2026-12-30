@@ -32,6 +32,9 @@ import VorlageDetailSeite, { dynamic } from "./page";
 
 const mocks = vi.hoisted(() => ({ getDb: vi.fn() }));
 
+// Der Riegel der Seite ist hier nicht Gegenstand: `lagerbuch/riegel.test.ts`, `e2e/verwaltungsriegel.spec.ts`.
+vi.mock("../../../../_lib/zugang", () => ({ requireLagerbuchAdmin: vi.fn() }));
+
 vi.mock("../../../../_db/client", () => ({
   getDb: () => mocks.getDb(),
 }));

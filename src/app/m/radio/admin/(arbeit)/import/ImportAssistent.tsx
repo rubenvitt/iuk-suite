@@ -126,9 +126,9 @@ const IMPORT_TEXTE = {
   ablegen: "CSV- oder Excel-Datei hierher ziehen oder klicken",
   /** ⛔ Woertlich `ImportWizard.tsx:163`. */
   laeuft: "Wird verarbeitet…",
-  /** ⛔ Woertlich `ImportWizard.tsx:101` — der Text des CLIENTS. Der Server antwortet mit
-   *  „Leere oder ungültige Datei" (`import.ts:28`, in der Suite `LESE_FEHLER`), und der
-   *  Bestand verwirft ihn hier ebenso: `onError` kennt den Rumpf nicht. */
+  /** ⛔ Woertlich `ImportWizard.tsx:101` — der Text des CLIENTS, wenn der Handler keinen
+   *  Satz geliefert hat (404, 500, Netz). Hat er einen, steht seiner da (IDA-507), etwa
+   *  „Leere oder ungültige Datei" (`LESE_FEHLER`). */
   leseFehler: "Datei konnte nicht gelesen werden",
   /** ⛔ Woertlich `ImportWizard.tsx:168`. */
   zuordnenTitel: "Spalten zuordnen",
@@ -322,13 +322,17 @@ export function ImportAssistent() {
       const antwort = await fetch(HOCHLADEN, { method: "POST", body: rumpf });
       if (!antwort.ok) throw new Error(String(antwort.status));
       const daten = (await antwort.json()) as HochladenAntwort;
-      if (!daten.ok) throw new Error(daten.fehler);
+      if (!daten.ok) {
+        // Der Satz des Handlers nennt den Grund (zu gross, zu viele Zeilen, Fund im Virenscan) — IDA-507.
+        setFehler(daten.fehler);
+        return;
+      }
       setGelesen({ spalten: daten.spalten, zeilen: daten.zeilen });
       setWahl(vorschlag(daten.spalten));
       setSchritt("mapping");
     } catch {
-      /* ⛔ EIN TEXT FUER JEDEN FEHLWEG — 1:1 `ImportWizard.tsx:101` (`onError`). Der Bestand
-         unterscheidet hier ebenfalls nicht zwischen 404, 500 und unlesbarer Datei. */
+      /* ⛔ EIN TEXT FUER JEDEN FEHLWEG OHNE ANTWORT DES HANDLERS — 1:1 `ImportWizard.tsx:101`
+         (`onError`): 404, 500 und Netzfehler bringen keinen Satz mit. */
       setFehler(IMPORT_TEXTE.leseFehler);
     } finally {
       setLaeuft(false);

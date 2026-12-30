@@ -9,12 +9,10 @@
  * trägt, sonst Nach- und Vorname. Beide Formen haben ein Präfix, damit eine Kennung nie zufällig
  * einem Namen gleicht.
  */
-import { istMappe, lesEinMappe, type EingeleseneMappe } from "@/core/export/lesen";
+import { IMPORT_HOECHSTENS_BYTES, IMPORT_ZU_GROSS, istMappe, lesEinMappe, MAPPEN_GRENZEN, MappeZuGross, type EingeleseneMappe } from "@/core/export/lesen";
 import { datumAlsIso, HIORG_STATUS, type Qualifikation, type QuellPerson } from "../hiorg/person";
 import { DATEI_SPALTEN, feldFuerKopf, normalisiereKopf, type DateiFeld } from "./spalten";
 
-/** Obergrenze der Datei; eine Liste mit zehntausend Personen bleibt weit darunter. */
-export const DATEI_HOECHSTENS_BYTES = 5 * 1024 * 1024;
 /** Dieselbe Obergrenze wie für eine Antwort von HiOrg (`../hiorg/person.ts`). */
 const HOECHSTENS_ZEILEN = 20_000;
 
@@ -31,9 +29,13 @@ function liste(zelle: string): string[] {
 
 /** `Rettungssanitäter (RS)` → Name und Kurzform; ohne Klammer bleibt die Kurzform leer. */
 function qualifikation(eintrag: string): Qualifikation {
-  const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(eintrag);
-  const name = (m ? m[1] : eintrag).trim();
-  const kurz = (m ? m[2] : "").trim();
+  // Kein regulärer Ausdruck (IDA-507): `\s*\(` springt über lange Leerzeichenfolgen quadratisch zurück.
+  const text = eintrag.trim();
+  const auf = text.endsWith(")") ? text.lastIndexOf("(") : -1;
+  const innen = auf < 0 ? "" : text.slice(auf + 1, -1);
+  const mitKurzform = auf >= 0 && !innen.includes(")");
+  const name = (mitKurzform ? text.slice(0, auf) : text).trim();
+  const kurz = (mitKurzform ? innen : "").trim();
   return { liste: "", name: name || kurz, kurz };
 }
 
@@ -52,6 +54,8 @@ function person(zeile: string[], spalte: Map<DateiFeld, number>): QuellPerson | 
     const i = spalte.get(f);
     return i === undefined ? "" : (zeile[i] ?? "").trim();
   };
+  // Zuerst die rohe Länge: erst danach laufen Ausdrücke und Zerlegung darüber.
+  if (zeile.some((zelle) => zelle.length > MAPPEN_GRENZEN.zeichenJeZelle)) return null;
   const vorname = wert("vorname").replace(/\s+/g, " ");
   const nachname = wert("nachname").replace(/\s+/g, " ");
   const kennung = wert("kennung");
@@ -108,12 +112,13 @@ export function ordneMappeZu(mappe: EingeleseneMappe): DateiGelesen {
 /** Liest das erste Blatt einer `.xlsx`. Eine kaputte oder fremde Datei ist eine Meldung, kein Wurf. */
 export function liesHelferMappe(bytes: Uint8Array): DateiGelesen {
   if (bytes.byteLength === 0) return { ok: false, fehler: "Die Datei ist leer." };
-  if (bytes.byteLength > DATEI_HOECHSTENS_BYTES) return { ok: false, fehler: "Die Datei ist größer als 5 MB." };
+  if (bytes.byteLength > IMPORT_HOECHSTENS_BYTES) return { ok: false, fehler: IMPORT_ZU_GROSS };
   if (!istMappe(bytes)) return { ok: false, fehler: KEINE_MAPPE };
   let mappe: EingeleseneMappe | null;
   try {
     mappe = lesEinMappe(bytes);
-  } catch {
+  } catch (fehler) {
+    if (fehler instanceof MappeZuGross) return { ok: false, fehler: fehler.message };
     return { ok: false, fehler: "Die Excel-Datei lässt sich nicht lesen. Ist sie beschädigt oder mit einem Kennwort geschützt?" };
   }
   if (mappe === null) return { ok: false, fehler: "Das erste Blatt der Datei ist leer." };

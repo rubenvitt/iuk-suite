@@ -12,6 +12,7 @@ import {
   type BestellAnzeigeZeile,
 } from "./BestellListe";
 import { zeitFormat } from "@/core/zeit";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export default async function BestellungSeite({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireLagerbuchAdmin();
   const db = getDb();
   const alle = lagerListe(db);
   const lager = lagerAus(db, einWert((await searchParams).lager)) ?? alle[0]!;

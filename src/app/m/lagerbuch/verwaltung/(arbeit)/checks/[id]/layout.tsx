@@ -1,13 +1,14 @@
 import { notFound } from "next/navigation";
 import { getDb } from "../../../../_db/client";
 import { detailVorhanden } from "../../../../_lib/lesepfade/vorhanden";
+import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 
 /**
  * DRK-480 — der 404 VOR der Ladegrenze dieses Segments. Unter der
  * `loading.tsx` kaeme das `notFound()` der Seite als HTTP 200 an (Falle 23,
  * `CLAUDE.md`); ein Layout rendert oberhalb der Grenze. Warum genau diese
- * Pruefung und nur sie: `_lib/lesepfade/vorhanden.ts`. Der Zugriff selbst
- * liegt schon im `(arbeit)`-Layout; hier haengt am 404 nur „gibt es nicht".
+ * Pruefung und nur sie: `_lib/lesepfade/vorhanden.ts`. Der Riegel
+ * davor gehoert dazu: das `(arbeit)`-Layout laeuft nicht immer mit (IDA-505).
  */
 export default async function CheckVorhanden({
   children,
@@ -16,6 +17,7 @@ export default async function CheckVorhanden({
   children: React.ReactNode;
   params: Promise<{ id: string }>;
 }) {
+  await requireLagerbuchAdmin();
   const { id } = await params;
   if (!detailVorhanden(getDb(), "check", id)) notFound();
   return children;

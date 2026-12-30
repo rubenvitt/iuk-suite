@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { ladeGeraet, ladeUnterlage, ladeUnterlagen } from "./daten";
 import { Abgelehnt, geraetAktiv, geraetAendern, geraetAnlegen, neueId, unterlageAnlegen, unterlageLoeschen, unterlageVerschieben } from "./schreiben";
 import { START } from "./startbestand";
@@ -153,6 +153,24 @@ describe("Unterlagen in Stücken", () => {
     const pfad = (await schliesseEingang(id, wer))!;
     expect(await legeUnterlageAusDateiAb(neueId(), pfad)).toEqual({ typ: "pdf", bytes: 10 });
     expect(await readdir(join(dir, "wartung", "unterlagen", "eingang"))).toEqual([]);
+  });
+
+  it("IDA-517 — zwei gleiche Stücke zugleich: genau eins wird angehängt", async () => {
+    const id = (await beginneEingang(wer, 20))!;
+    const stueck = new TextEncoder().encode("%PDF-");
+    const r = await Promise.all([haengeAn(id, wer, 0, stueck), haengeAn(id, wer, 0, stueck)]);
+    expect(r).toEqual([{ ok: true, bytes: 5 }, { ok: false, grund: "versatz", erwartet: 5 }]);
+    expect((await stat(join(dir, "wartung", "unterlagen", "eingang", `${id}.teil`))).size).toBe(5);
+  });
+
+  it("IDA-517 — schließen gibt eine eigene Datei zurück, und nur einmal", async () => {
+    const id = (await beginneEingang(wer, 5))!;
+    // Das letzte Stück ist noch unterwegs, und der Abschluss kommt zweimal.
+    const [, a, b] = await Promise.all([haengeAn(id, wer, 0, new TextEncoder().encode("%PDF-")), schliesseEingang(id, wer), schliesseEingang(id, wer)]);
+    expect(a).not.toContain(id);
+    expect(b).toBeNull();
+    expect(await readdir(join(dir, "wartung", "unterlagen", "eingang"))).toEqual([basename(a!)]);
+    expect(await haengeAn(id, wer, 5, new Uint8Array(1))).toEqual({ ok: false, grund: "unbekannt" });
   });
 
   it("gehört einer Person an einem Gerät", async () => {

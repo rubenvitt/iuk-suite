@@ -10,10 +10,13 @@
  * 2. Die Gruppen und der Name kommen vom Userinfo-Endpunkt, nicht aus dem Token: das Zugriffstoken trägt sie
  *    nicht, und so wirkt ein Gruppenentzug spätestens nach `PERSON_TTL_MS` — schneller als in der App, deren
  *    Gruppen nur mit dem Token-Refresh nachziehen.
+ * 3. „Von allen Geräten abmelden“ (IDA-516): bei JEDEM Aufruf, auch bei einem gemerkten Token
+ *    (`core/konto/mcpAnmeldung.ts`).
  */
 import { createHash } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { parseGroups } from "@/core/auth/groups";
+import { istMcpWiderrufen } from "@/core/konto/mcpAnmeldung";
 
 type EnvLike = Record<string, string | undefined>;
 
@@ -35,6 +38,8 @@ export interface TokenPruefer {
   clientIds: readonly string[];
   schluessel: JWTVerifyGetKey;
   userinfo: (token: string) => Promise<Record<string, unknown> | null>;
+  /** Stammt das Token aus einer Anmeldung vor „Von allen Geräten abmelden“? */
+  widerrufen: (sub: string, token: string) => boolean;
   jetzt?: () => number;
 }
 
@@ -70,7 +75,9 @@ export async function pruefeToken(kopf: string | null, p: TokenPruefer): Promise
 
   const schluessel = streuwert(token);
   const gemerkt = cache.get(schluessel);
-  if (gemerkt && gemerkt.bis > jetzt) return { ok: true, person: gemerkt.person };
+  if (gemerkt && gemerkt.bis > jetzt) {
+    return p.widerrufen(gemerkt.person.sub, token) ? { ok: false, grund: "ungueltig" } : { ok: true, person: gemerkt.person };
+  }
 
   let sub: string;
   let ablauf = Number.POSITIVE_INFINITY;
@@ -87,6 +94,7 @@ export async function pruefeToken(kopf: string | null, p: TokenPruefer): Promise
   } catch {
     return { ok: false, grund: "ungueltig" };
   }
+  if (p.widerrufen(sub, token)) return { ok: false, grund: "ungueltig" };
 
   let info: Record<string, unknown> | null;
   try {
@@ -146,6 +154,7 @@ export function pocketIdPruefer(env: EnvLike = process.env): TokenPruefer | null
   return {
     issuer,
     clientIds,
+    widerrufen: istMcpWiderrufen,
     schluessel: async (kopf, token) => {
       const { jwks_uri } = await entdecke(issuer);
       if (jwks?.uri !== jwks_uri) jwks = { uri: jwks_uri, set: createRemoteJWKSet(new URL(jwks_uri)) };

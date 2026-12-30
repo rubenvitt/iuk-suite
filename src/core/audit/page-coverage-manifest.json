@@ -443,6 +443,18 @@
     "kind": "excluded",
     "reason": "Leseansicht über den Freigabelink: diese Seite gibt es im freigegebenen Bereich nicht (anderer Bereich, Papierkorb, unbekannter Slug); keine Entscheidung gegen eine Person."
   },
+  "src/app/m/wiki/(app)/b/[bereich]/page.tsx#redirect:bereich.slug !== slug:1": {
+    "kind": "excluded",
+    "reason": "Frühere Adresse eines Bereichs, den die Person lesen darf (seiteNachSlug/bereichLesen prüfen vorher): Umleitung auf die heutige, keine Ablehnung."
+  },
+  "src/app/m/wiki/(app)/b/[bereich]/[seite]/page.tsx#redirect:bereich.slug !== bereichSlug:1": {
+    "kind": "excluded",
+    "reason": "Frühere Adresse eines Bereichs, den die Person lesen darf (seiteNachSlug/bereichLesen prüfen vorher): Umleitung auf die heutige, keine Ablehnung."
+  },
+  "src/app/m/wiki/(app)/b/[bereich]/[seite]/bearbeiten/page.tsx#redirect:bereich.slug !== bereichSlug:1": {
+    "kind": "excluded",
+    "reason": "Frühere Adresse eines Bereichs, den die Person lesen darf (seiteNachSlug/bereichLesen prüfen vorher): Umleitung auf die heutige, keine Ablehnung."
+  },
   "src/app/m/wiki/(app)/page.tsx#redirect:erster:1": {
     "kind": "excluded",
     "reason": "Umleitung zur Leseansicht bzw. zum ersten Bereich; die Leseansicht ist erlaubt, Schreiben nur ausgeblendet, keine Entscheidung gegen eine Person."

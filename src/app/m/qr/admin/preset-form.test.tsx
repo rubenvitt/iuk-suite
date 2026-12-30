@@ -307,3 +307,26 @@ describe("PresetForm: Symbol-Vorschläge (IDA-390)", () => {
     expect(query<HTMLInputElement>('input[name="icon"]').value).toBe("🔥");
   });
 });
+
+describe("PresetForm: WLAN-Passwort (IDA-509)", () => {
+  it("steht zu keinem Zeitpunkt im localStorage und ist nach dem Neuladen neu einzugeben", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    try {
+      await mount(<PresetForm />);
+      await selectKind("wifi");
+      await fill("fieldset input", "Wache");
+      await fill('fieldset label:nth-of-type(2) input', "streng-geheim");
+      expect(JSON.parse(valueFields()[0].value).password).toBe("streng-geheim");
+      const geschrieben = setItem.mock.calls.map(([, wert]) => wert);
+      expect(geschrieben.join()).toContain("Wache");
+      expect(geschrieben.join()).not.toContain("streng-geheim");
+    } finally {
+      setItem.mockRestore();
+    }
+    await unmount();
+    await mount(<PresetForm />);
+    const passwort = query<HTMLInputElement>('fieldset label:nth-of-type(2) input');
+    expect(passwort.value).toBe("");
+    expect(passwort.required).toBe(true);
+  });
+});

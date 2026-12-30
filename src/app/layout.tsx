@@ -8,6 +8,8 @@ import { RueckgaengigRahmen } from "@/core/rueckgaengig/Rueckgaengig";
 import { zeitzone } from "@/core/zeit";
 import { wartungshinweisText } from "@/core/wartungshinweis";
 import { WartungshinweisLeiste } from "@/core/wartungshinweis/WartungshinweisLeiste";
+import { EntwurfWache } from "@/core/entwurf/EntwurfWache";
+import { personMarkeAusAnfrage } from "./_lib/person";
 import { portalUrl } from "./_lib/portal";
 import { appleIconFuer, faviconFuer } from "@/core/favicon";
 import { moduleForHost } from "@/core/registry";
@@ -149,6 +151,8 @@ export default async function RootLayout({
   const system = parseThemeMode(keks.get(THEME_SYSTEM_COOKIE)?.value);
   const mode = resolveThemeMode(preference, system);
   const cookieDomain = process.env.AUTH_COOKIE_DOMAIN || undefined;
+  // Wem Entwürfe auf diesem Gerät gehören (`core/entwurf/ablage.ts`, IDA-509). Eine Marke, keine Kennung.
+  const person = await personMarkeAusAnfrage();
 
   return (
     <html
@@ -170,6 +174,7 @@ export default async function RootLayout({
       // Der Weg ins Portal fuer die Fehlergrenze (`app/error.tsx`, IDA-392): sie ist ein Client-Modul und
       // sieht `AUTH_URL` nicht. Je Anfrage gelesen wie die Zone, nicht eingebacken (Falle 21).
       data-portal={portalUrl()}
+      data-person={person}
       style={{ colorScheme: mode }}
       suppressHydrationWarning
     >
@@ -186,6 +191,7 @@ export default async function RootLayout({
               cookieDomain={cookieDomain}
             >
               <RueckgaengigRahmen>{children}</RueckgaengigRahmen>
+              <EntwurfWache person={person} />
               <WartungshinweisLeiste text={wartungshinweisText()} />
             </AntdProvider>
           </Providers>

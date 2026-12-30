@@ -5,7 +5,7 @@ import { flach } from "../../_lib/baum";
 import { neuPfad } from "../../_lib/appPfade";
 import { bereichPfad } from "../../_lib/pfade";
 import { WikiFehler, type BereichDTO } from "../../_lib/typen";
-import { bereichLesen, seitenbaum } from "../../_lib/vorgaenge";
+import { bereichLesen, seitenbaum, verweisziele } from "../../_lib/vorgaenge";
 import { requireWikiZugang } from "../../_lib/zugang";
 import { Editor } from "../../_ui/Editor";
 
@@ -40,6 +40,7 @@ export default async function NeueSeite({ searchParams }: { searchParams: Suche 
         key={`${bereich.id}:${eltern?.id ?? ""}`}
         bereich={{ id: bereich.id, name: bereich.name, slug: bereich.slug }}
         eltern={eltern ? { id: eltern.id, titel: eltern.titel } : null}
+        ziele={verweisziele(db, akteur, bereich.id)}
       />
     </Seite>
   );

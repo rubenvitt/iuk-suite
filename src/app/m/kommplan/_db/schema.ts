@@ -78,7 +78,7 @@ export const planMitglied = sqliteTable("plan_mitglied", {
 
 /**
  * BEKANNTE PERSONEN (Vorbild `feedback.known_users`): wer das Modul mit Zugang geöffnet hat, mit Anzeigenamen —
- * die Quelle der Einladungs-Suche, wenn das Personenverzeichnis fehlt, und der Beleg, dass jemand das Modul
+ * die Quelle der Einladungs-Suche, ohne Adminrecht die einzige, und der Beleg, dass jemand das Modul
  * überhaupt öffnen kann. Ein Namens-Cache, keine Rechte; im Audit-Katalog ausgenommen.
  */
 export const kommplanPerson = sqliteTable("kommplan_person", {

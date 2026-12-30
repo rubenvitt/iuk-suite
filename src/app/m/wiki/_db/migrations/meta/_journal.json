@@ -22,6 +22,13 @@
       "when": 1798547712885,
       "tag": "0002_lesen_alle",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798644475733,
+      "tag": "0003_alte_slugs",
+      "breakpoints": true
     }
   ]
 }

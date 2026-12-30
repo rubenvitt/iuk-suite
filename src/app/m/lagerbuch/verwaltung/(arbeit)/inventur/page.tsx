@@ -17,6 +17,7 @@ import { einWert } from "../../../_lib/suchparameter";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { InventurForm } from "./InventurForm";
 import { LagerWahl } from "../LagerWahl";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -133,6 +134,7 @@ export default async function InventurSeite({
 }: {
   searchParams: Promise<InventurSuchparameter>;
 }) {
+  await requireLagerbuchAdmin();
   return inventurSeitenInhalt(getDb(), new Date(), await searchParams);
 }
 

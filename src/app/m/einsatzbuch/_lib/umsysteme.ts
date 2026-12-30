@@ -15,6 +15,7 @@ import { umsystem, umsystemVerknuepfung } from "../_db/schema";
 import { zeitpunktInZone } from "./anbindung/stammdatenpaket";
 import type { UmsystemEinsatzAuswahl } from "./anbindung/vertrag";
 import type { Db } from "./stammdaten/daten";
+import { istErlaubtesZiel, rufeSuchlage, type SuchlageAnfrage } from "./suchlageAbruf";
 
 export const SUCHLAGE = "suchlage";
 
@@ -41,7 +42,12 @@ export const suchlageEingabe = z.object({
     .max(500)
     .refine((t) => suchlageLinkAus(t) !== null, "Das ist kein Großbild-Link. Er sieht so aus: https://…/kiosk#… (in Suchlage unter Großbild).")
     // Das Token geht bei jedem Abruf als Bearer mit, über http also im Klartext.
-    .refine((t) => suchlageLinkAus(t)?.adresse.startsWith("https://") !== false, "Der Großbild-Link muss mit https:// beginnen."),
+    .refine((t) => suchlageLinkAus(t)?.adresse.startsWith("https://") !== false, "Der Großbild-Link muss mit https:// beginnen.")
+    // Dieselbe Regel wie beim Abruf, hier nur früher gesagt. Ob ein Name ins eigene Netz zeigt, prüft erst die Verbindung.
+    .refine((t) => {
+      const adresse = suchlageLinkAus(t)?.adresse;
+      return !adresse?.startsWith("https://") || istErlaubtesZiel(new URL(adresse));
+    }, "Der Großbild-Link muss auf eine öffentliche Adresse ohne eigenen Port zeigen."),
 }).strict();
 
 /** Verbindet mit dem Großbild-Link aus Suchlage (`https://…/kiosk#<token>`); ersetzt eine bestehende Verbindung. */
@@ -72,14 +78,13 @@ const suchlageAntwort = z.object({
   })),
 });
 
-export type Abruf = (url: string, init: RequestInit) => Promise<Response>;
-const standardAbruf: Abruf = (url, init) => fetch(url, init);
+export type Abruf = (url: string, anfrage: SuchlageAnfrage) => Promise<Response>;
+const standardAbruf: Abruf = (url, anfrage) => rufeSuchlage(url, anfrage);
 
 export type Einsatzliste =
   | { ok: true; einsaetze: UmsystemEinsatzAuswahl[] }
   | { ok: false; grund: "nicht_verbunden" | "nicht_erreichbar" | "abgelehnt" };
 
-const ZEITLIMIT_MS = 10_000;
 /** Die Grenzen des Readers (`einsatzSchema`, `umsysteme`): Ein längerer Name würde beim Versiegeln abgelehnt. */
 const NAME_HOECHSTENS = 200;
 
@@ -106,9 +111,6 @@ export async function suchlageEinsaetze(db: Db, abruf: Abruf = standardAbruf): P
   try {
     antwort = await abruf(`${zeile.adresse}/api/einsatztagebuch/v1/einsaetze`, {
       headers: { Authorization: `Bearer ${zeile.token}`, Accept: "application/json" },
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(ZEITLIMIT_MS),
     });
   } catch {
     return { ok: false, grund: "nicht_erreichbar" };
@@ -173,9 +175,6 @@ export async function gibVerknuepfungenWeiter(db: Db, abruf: Abruf = standardAbr
       const antwort = await abruf(`${zeile.adresse}/api/einsatztagebuch/v1/einsaetze/${encodeURIComponent(id)}/verknuepfung`, {
         method: "POST",
         headers: { Authorization: `Bearer ${zeile.token}` },
-        redirect: "error",
-        cache: "no-store",
-        signal: AbortSignal.timeout(ZEITLIMIT_MS),
       });
       status = antwort.status;
     } catch {

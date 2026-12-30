@@ -1,9 +1,11 @@
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { ImportForm } from "./ImportForm";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
-export default function ImportSeite() {
+export default async function ImportSeite() {
+  await requireLagerbuchAdmin();
   return (
     <>
       <SeitenKopf

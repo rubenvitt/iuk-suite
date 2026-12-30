@@ -9,30 +9,10 @@
  *
  * Was ankommt, prüft danach `pruefeUnterlage` wie beim Hochladen in der App.
  */
-import { BlockList, isIP, type LookupFunction } from "node:net";
-import { lookup as dnsLookup } from "node:dns";
 import http from "node:http";
 import https from "node:https";
-
-const GESPERRT = new BlockList();
-for (const [netz, laenge] of [
-  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
-  ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
-  ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
-] as const) GESPERRT.addSubnet(netz, laenge, "ipv4");
-for (const [netz, laenge] of [
-  ["::", 128], ["::1", 128], ["100::", 64], ["2001:db8::", 32],
-  ["fc00::", 7], ["fe80::", 10], ["ff00::", 8],
-] as const) GESPERRT.addSubnet(netz, laenge, "ipv6");
-
-/** Eine öffentliche Adresse? IPv4 in IPv6 (`::ffff:10.0.0.1`) zählt wie IPv4. */
-export function istOeffentlich(ip: string): boolean {
-  const v4 = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i)?.[1];
-  if (v4) return !GESPERRT.check(v4, "ipv4");
-  const art = isIP(ip);
-  if (art === 0) return false;
-  return !GESPERRT.check(ip, art === 4 ? "ipv4" : "ipv6");
-}
+import { isIP } from "node:net";
+import { GESPERRT_CODE, istOeffentlich, sichererLookup } from "@/core/netz/oeffentlich";
 
 export type Abruf = { ok: true; bytes: Uint8Array } | { ok: false; fehler: string };
 
@@ -45,21 +25,6 @@ export interface AbrufOptionen {
 }
 
 const WEITERLEITUNGEN = 3;
-
-function sichererLookup(erlaubt: (ip: string) => boolean): LookupFunction {
-  return (host, optionen, fertig) => {
-    dnsLookup(host, { ...optionen, all: true }, (fehler, adressen) => {
-      if (fehler) return fertig(fehler, "", 0);
-      const liste = adressen as { address: string; family: number }[];
-      const frei = liste.filter((a) => erlaubt(a.address));
-      if (frei.length === 0 || frei.length !== liste.length) {
-        return fertig(Object.assign(new Error("nicht öffentlich"), { code: "EGESPERRT" }), "", 0);
-      }
-      if ((optionen as { all?: boolean }).all) return (fertig as unknown as (e: null, a: typeof frei) => void)(null, frei);
-      return fertig(null, frei[0].address, frei[0].family);
-    });
-  };
-}
 
 const ZU_LANGSAM = "Die Adresse antwortet nicht rechtzeitig.";
 
@@ -108,7 +73,7 @@ function einmal(url: URL, o: Required<AbrufOptionen>, signal: AbortSignal): Prom
     });
     anfrage.on("error", (e: NodeJS.ErrnoException) => fertig({
       ok: false,
-      fehler: e.code === "EGESPERRT" ? "Diese Adresse ist nicht öffentlich erreichbar."
+      fehler: e.code === GESPERRT_CODE ? "Diese Adresse ist nicht öffentlich erreichbar."
         : signal.aborted ? ZU_LANGSAM : "Die Adresse ist nicht erreichbar.",
     }));
   });

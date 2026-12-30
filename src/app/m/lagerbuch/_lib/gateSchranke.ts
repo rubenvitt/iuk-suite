@@ -1,4 +1,4 @@
-import { RateLimiter } from "@/core/ratelimit";
+import { RateLimiter, Sperrfristen } from "@/core/ratelimit";
 import { grenzen } from "./grenzen";
 import { istLangerCode, normalisiereCode } from "./code";
 
@@ -30,7 +30,7 @@ const g = grenzen();
  * EIGENE modulweite Eimer mit denselben Zahlen.
  *
  * WARUM ZWEI GRUPPEN UND NICHT „SPERRE HINTER DIE CODEPRÜFUNG": der Coderaum
- * ist 10^6, der Absenderschlüssel fälschbar (D6). Ohne modulweite Vorprüfung
+ * ist 10^6, der Absenderschlüssel rotierbar (`absender.ts`). Ohne modulweite Vorprüfung
  * vor der Datenbank rät ein Angreifer ungebremst — bei 30 aktiven Codes und 50
  * Anfragen je Sekunde liegt der erste Treffer bei rund elf Minuten. Die Sperre
  * MUSS also vor der Codesuche stehen. Früher traf sie dort aber JEDEN: 31
@@ -83,8 +83,8 @@ const bekanntStunde = new RateLimiter({ windowMs: 3_600_000, max: g.gateGesamtPr
  * zum GLEITENDEN Fenster. Die Schranke braucht die Restzeit (`grund=zuviele`)
  * und eine FESTE Deadline (`bucheKette`). Deshalb merkt sich diese Datei jedes
  * `false` selbst, und `gateGesperrt` liest nur diese Zahl — ohne DB-Zugriff.
+ * Gedeckelt und gefegt (`Sperrfristen`, IDA-510); die modulweiten Sperren weichen nie.
  */
-const gesperrtBis = new Map<string, number>();
 
 /** Die modulweiten Schlüssel sind Konstanten DIESER Datei — ein Schlüssel, den
  *  kein Aufrufer setzt, ist einer, den niemand rotieren kann. Merkmal-Schlüssel
@@ -93,6 +93,7 @@ const MODULWEIT_MIN = "modul:minute";
 const MODULWEIT_STD = "modul:stunde";
 const BEKANNT_MIN = "bekannt:minute";
 const BEKANNT_STD = "bekannt:stunde";
+const gesperrtBis = new Sperrfristen({ fest: [MODULWEIT_MIN, MODULWEIT_STD, BEKANNT_MIN, BEKANNT_STD] });
 const merkmalSchluessel = (m: string) => `merkmal:${m}`;
 
 /**
@@ -104,10 +105,7 @@ const merkmalSchluessel = (m: string) => `merkmal:${m}`;
 export type GateAnfrage = { merkmal?: string | null; eingabe?: string };
 
 function restMs(schluessel: string, jetzt: number): number {
-  const bis = gesperrtBis.get(schluessel);
-  if (bis === undefined) return 0;
-  if (bis <= jetzt) { gesperrtBis.delete(schluessel); return 0; }   // laeuft von selbst ab
-  return bis - jetzt;
+  return gesperrtBis.restMs(schluessel, jetzt);
 }
 
 /**
@@ -158,7 +156,7 @@ export function gateGesperrt(absender: string, anfrage: GateAnfrage = {}): numbe
 function bucheKette(jetzt: number, stufen: [string, RateLimiter, number][]): void {
   for (const [schluessel, zaehler, sperrMs] of stufen) {
     if (restMs(schluessel, jetzt) > 0) return;
-    if (!zaehler.check(schluessel)) { gesperrtBis.set(schluessel, jetzt + sperrMs); return; }
+    if (!zaehler.check(schluessel)) { gesperrtBis.setzen(schluessel, jetzt, sperrMs); return; }
   }
 }
 

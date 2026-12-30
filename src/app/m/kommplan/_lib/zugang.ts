@@ -67,8 +67,8 @@ export function pruefeKommplanBearbeiten(viewer: Viewer): void {
 export async function requireKommplanBearbeitenAktion(): Promise<Viewer> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istKommplanHost(kopf)) { auditDenied("kommplan", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   if (!darfKommplanBearbeiten(viewer.groups)) { auditDenied("kommplan", auditActor(viewer)); throw new Error("Forbidden"); }
   return viewer;
 }
@@ -81,8 +81,8 @@ export async function requireKommplanBearbeitenAktion(): Promise<Viewer> {
 export async function requireKommplanAktion(): Promise<Viewer> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istKommplanHost(kopf)) { auditDenied("kommplan", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   if (!hatKommplanZugang(viewer.groups)) { auditDenied("kommplan", auditActor(viewer)); throw new Error("Forbidden"); }
   return viewer;
 }

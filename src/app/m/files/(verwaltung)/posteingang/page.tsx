@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { desc, eq } from "drizzle-orm";
 
 import { getDb } from "../../_db/client";
@@ -5,6 +6,8 @@ import { inboxFiles, zugangslinks } from "../../_db/schema";
 import { AV_STATUS, istFreigegeben, type AvStatus } from "../../_lib/av";
 import { zeitpunktInZone } from "../../_lib/zeit";
 import { PosteingangTabelle, type PosteingangZeile } from "../../_ui/PosteingangTabelle";
+import { requireFilesAccess } from "../../_lib/access";
+import { requireRolle } from "../../_lib/hostRolle";
 
 /**
  * DIE POSTEINGANG-SEITE (Spec §8.6, §10.1; Plan T43).
@@ -20,12 +23,12 @@ import { PosteingangTabelle, type PosteingangZeile } from "../../_ui/Posteingang
  * Stunden" zeigte dann entweder alles oder nichts, und beides sieht wie eine
  * plausible Datenlage aus.
  *
- * KEIN EIGENER ZUGRIFFSRIEGEL, und das ist entschieden: diese Seite liegt IN
- * der Route-Group `(verwaltung)`, deren Layout `requireRolle("verwaltung")` und
- * `requireFilesAccess()` als erste Anweisungen traegt. Die Wurzelseite
- * `page.tsx` ruft beides ein zweites Mal, weil sie AUSSERHALB aller Groups
- * liegt und das Group-Layout fuer sie nicht greift (§3.5) — hier greift es.
- * Die Action darunter ruft den Riegel trotzdem selbst: eine Seitenpruefung
+ * EIGENER ZUGRIFFSRIEGEL, vor jeder Abfrage (IDA-505): das Layout der
+ * Route-Group `(verwaltung)` traegt denselben, aber es laeuft nicht immer mit.
+ * Meldet eine RSC-Anfrage seine Segmente im `Next-Router-State-Tree` als
+ * vorhanden, rendert Next nur diese Seite (gemessen am gebauten Stand;
+ * `e2e/verwaltungsriegel.spec.ts`, Bauform in `files/riegel.test.ts`).
+ * Die Action darunter ruft den Riegel ebenso selbst: eine Seitenpruefung
  * erstreckt sich nicht auf Server Actions.
  *
  * `select()` OHNE ARGUMENT IST IM MODUL NICHT ERLAUBT (§7.3): die Spalten
@@ -48,6 +51,8 @@ function alsAvStatus(roh: string): AvStatus {
 }
 
 export default async function FilesPosteingangSeite() {
+  requireRolle("verwaltung", await headers());
+  await requireFilesAccess();
   /*
    * EINE Uhr fuer alle Zeilen und fuer den Filter. Zwei Ablesungen liegen an
    * einer Sekundengrenze auseinander, und eine Zeile fiele dann aus einem

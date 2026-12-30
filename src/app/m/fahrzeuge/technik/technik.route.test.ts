@@ -8,9 +8,13 @@ import type { TestDb } from "../_lib/testDb";
  * IDA-490, Etappe 2 — die Routen des technischen Checks gegen eine echte Datenbank: Übergang (303, relatives
  * Location, Cookie), Senden (Riegel, Bindung an EIN Fahrzeug, Idempotenz), Fotos (Sitzung sieht nur ihr Fahrzeug).
  */
-const h = vi.hoisted(() => ({ viewer: null as null | { id: string; name?: string; groups: string[] }, db: null as unknown }));
+const h = vi.hoisted(() => ({ viewer: null as null | { id: string; name?: string; groups: string[] }, db: null as unknown, karten: new Set<string>() }));
 vi.mock("@/core/auth", () => ({ auth: async () => (h.viewer ? { user: h.viewer } : null) }));
 vi.mock("../_db/client", () => ({ getDb: () => h.db }));
+vi.mock("@/app/m/lagerbuch/_lib/bereitstellung", async (original) => ({
+  ...(await original<typeof import("@/app/m/lagerbuch/_lib/bereitstellung")>()),
+  karteAktiv: (id: string) => h.karten.has(id),
+}));
 
 process.env.AUTH_SECRET = "test-geheimnis-technik";
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "fz-technik-"));
@@ -33,8 +37,8 @@ function fahrzeug(db: TestDb, kenner: string) {
   }));
 }
 
-async function sitzungFuer(stammId: string): Promise<string> {
-  const token = await technikUebergang(stammId, "Karte RTW", h.db as TestDb);
+async function sitzungFuer(stammId: string, karte?: string): Promise<string> {
+  const token = await technikUebergang(stammId, "Karte RTW", h.db as TestDb, { karte });
   const r = await uebergang.GET(new Request(`http://${HOST}/m/fahrzeuge/technik/uebergang?u=${encodeURIComponent(token!)}`, { headers: { host: HOST } }));
   expect(r.status).toBe(303);
   expect(r.headers.get("location")).toBe("/technik");
@@ -89,6 +93,17 @@ describe("Senden", () => {
     expect((await post(sendung(db, f.id))).status).toBe(401);
     const keks = await sitzungFuer(f.id);
     expect((await post(sendung(db, f.id), keks, { origin: "https://boese.example" })).status).toBe(403);
+  });
+
+  it("eine im Lagerbuch gesperrte Karte beendet die Sitzung beim nächsten Zugriff (IDA-516)", async () => {
+    const db = h.db as TestDb;
+    const f = fahrzeug(db, "11-83-1");
+    h.karten.add("tk1");
+    const keks = await sitzungFuer(f.id, "tk1");
+    expect((await post(sendung(db, f.id), keks)).status).toBe(200);
+    h.karten.delete("tk1");
+    expect((await post(sendung(db, f.id, "vorgang-2"), keks)).status).toBe(401);
+    expect(anzahl(db, "technikcheck")).toBe(1);
   });
 
   it("die Sitzung gilt nur für ihr Fahrzeug", async () => {

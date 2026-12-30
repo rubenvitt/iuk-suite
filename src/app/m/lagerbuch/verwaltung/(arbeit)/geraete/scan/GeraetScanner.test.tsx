@@ -19,6 +19,9 @@ const mocks = vi.hoisted(() => ({
   scannerProps: null as ScannerProps | null,
 }));
 
+// Der Riegel der Seite ist hier nicht Gegenstand: `lagerbuch/riegel.test.ts`, `e2e/verwaltungsriegel.spec.ts`.
+vi.mock("../../../../_lib/zugang", () => ({ requireLagerbuchAdmin: vi.fn() }));
+
 vi.mock("../../../../_ui/BarcodeScanner", () => ({
   BarcodeScanner: (props: ScannerProps) => {
     mocks.scannerProps = props;
@@ -141,8 +144,8 @@ describe("GeraetScanner", () => {
 });
 
 describe("Geräte-Scan-Seite", () => {
-  it("ist dynamisch und führt per Seitenkopf-Rueckweg zurück zur Geräte-Liste", () => {
-    const inhalt = GeraetScanSeite();
+  it("ist dynamisch und führt per Seitenkopf-Rueckweg zurück zur Geräte-Liste", async () => {
+    const inhalt = await GeraetScanSeite();
     const kopf = elementeVomTyp(inhalt, SeitenKopf)[0];
 
     expect(dynamic).toBe("force-dynamic");

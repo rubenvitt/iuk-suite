@@ -30,13 +30,18 @@ export function Organisation({ planId, sichtbarkeit, mitglieder, onSichtbarkeit,
   const statuszeile = onMeldung ? null : <p className="kp-teilen-meldung" role="status">{meldung ?? ""}</p>;
   const [begriff, setBegriff] = useState("");
   const [vorschlaege, setVorschlaege] = useState<PersonVorschlag[]>([]);
+  const [gebremst, setGebremst] = useState(false);
   /** Nur die Antwort auf die NEUESTE Suche zählt — eine langsame ältere überschriebe sonst die Treffer. */
   const suche = useRef(0);
   useEffect(() => {
     const nr = ++suche.current;
     if (begriff.trim().length < MIN_ZEICHEN) return;
     const t = setTimeout(() => {
-      void suchePersonenAction(planId, begriff).then((v) => { if (nr === suche.current) setVorschlaege(v); }).catch(() => {});
+      void suchePersonenAction(planId, begriff).then((v) => {
+        if (nr !== suche.current) return;
+        setVorschlaege(v ?? []);
+        setGebremst(v === null);
+      }).catch(() => {});
     }, 200);
     return () => clearTimeout(t);
   }, [begriff, planId]);
@@ -80,7 +85,7 @@ export function Organisation({ planId, sichtbarkeit, mitglieder, onSichtbarkeit,
       <AutoComplete aria-labelledby={`kp-einladen-${planId}`} value={begriff} options={optionen} placeholder="Name eintippen"
         onSearch={(q) => { setBegriff(q); if (q.trim().length < MIN_ZEICHEN) setVorschlaege([]); }}
         onSelect={(nutzer: string) => { const v = vorschlaege.find((x) => x.nutzer === nutzer); if (v) void einladen(v); }}
-        notFoundContent={begriff.trim().length >= MIN_ZEICHEN ? "Niemand gefunden. Wer eingeladen werden soll, muss die Kommunikationspläne einmal geöffnet haben." : null} />
+        notFoundContent={begriff.trim().length < MIN_ZEICHEN ? null : gebremst ? "Zu viele Suchen. Warte kurz und tippe dann weiter." : "Niemand gefunden. Wer eingeladen werden soll, muss die Kommunikationspläne einmal geöffnet haben."} />
       {statuszeile}
       {mitglieder.length === 0 ? <p className="kp-hilfe">Noch niemand eingeladen.</p> : (
         <ul className="kp-freigaben" data-mitglieder="">

@@ -11,6 +11,7 @@ import { Kachel } from "../../../_ui/Kachel";
 import { Kennzahlen } from "@/core/kennzahl/Kennzahl";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { BoxAnsicht, type ZugangZeile } from "./BoxAnsicht";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 /**
  * DIE ENTNAHMEBOX IN DER VERWALTUNG — DRK-314.
@@ -182,6 +183,7 @@ export default async function EntnahmeboxSeite({
 }: {
   searchParams: Promise<{ von?: string }>;
 }) {
+  await requireLagerbuchAdmin();
   const { von } = await searchParams;
   return entnahmeboxInhalt(getDb(), von, new Date());
 }

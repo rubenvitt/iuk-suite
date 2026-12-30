@@ -23,6 +23,8 @@
  * Kein `"use client"`. Zeitzone je Aufruf aus `core/zeit` (CLAUDE.md, „Zeitzone").
  */
 import type { FaelligkeitenAbo } from "@/app/m/portal/_db/schema";
+import { istPocketIdKonfiguriert } from "@/app/m/portal/_lib/rechte";
+import { lokalUeberHttp } from "@/core/lokalHttp";
 import { moduleUrl } from "@/core/shell/moduleUrl";
 import { zeitzone } from "@/core/zeit";
 import { abosMitPush, vermerkeWoche } from "./abos";
@@ -79,7 +81,7 @@ export interface SchrittAbhaengigkeiten {
   zone: string;
   versand: Versand | null;
   abos: () => FaelligkeitenAbo[];
-  /** `null`: kein Verzeichnis, es gilt `abo.gruppen`. Wirft, wenn das Verzeichnis nicht antwortet. */
+  /** `null`: lokal ohne Verzeichnis, es gilt `abo.gruppen`. Wirft, wenn das Verzeichnis nicht antwortet. */
   verzeichnis: () => Promise<GruppenJePerson | null>;
   quellen: readonly FaelligkeitsQuelle[];
   sammeln: (quellen: readonly FaelligkeitsQuelle[], jetzt: Date) => FaelligkeitsGruppe[];
@@ -183,6 +185,11 @@ export function starteFaelligkeitenTakt(): void {
   if (gestartet) return;
   try {
     if (!versand()) return;
+    if (!lokalUeberHttp() && !istPocketIdKonfiguriert()) {
+      gestartet = true;
+      console.warn("Was steht an: POCKET_ID_API_KEY fehlt — ohne Verzeichnis geht keine Mitteilung aufs Telefon.");
+      return;
+    }
     gestartet = true;
     let laeuft = false;
     const schritt = async () => {

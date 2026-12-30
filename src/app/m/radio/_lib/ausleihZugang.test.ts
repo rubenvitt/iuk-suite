@@ -58,6 +58,9 @@ vi.mock("./host", async (echt) => ({
   requireRadioHost: (h: Headers) => hostRiegel(h),
 }));
 
+const abgelehnt = vi.hoisted(() => vi.fn());
+vi.mock("@/core/audit/server", async (echt) => ({ ...(await echt<typeof import("@/core/audit/server")>()), auditDenied: abgelehnt }));
+
 import { createAusleihSitzung, verifyAusleihSitzung } from "./ausleihSitzung";
 import {
   ausleihZugangOderNull,
@@ -650,3 +653,20 @@ function ohneKommentare(quelle: string): string {
     })
     .join("\n");
 }
+
+describe("Audit-Zeile nur, wenn ein Cookie mitkam (IDA-506)", () => {
+  beforeEach(() => { abgelehnt.mockClear(); cookieWert = undefined; });
+
+  it("ohne Cookie: Umleitung und Absage wie bisher, keine Zeile", async () => {
+    await expect(requireAusleihZugang(db)).rejects.toThrow("REDIRECT:/");
+    expect((await requireAusleihSchreibend(db)).ok).toBe(false);
+    expect(abgelehnt).not.toHaveBeenCalled();
+  });
+
+  it("mit ungueltigem Cookie: je Aufruf eine", async () => {
+    cookieWert = "unsinn";
+    await expect(requireAusleihZugang(db)).rejects.toThrow("REDIRECT:/abmelden");
+    await requireAusleihSchreibend(db);
+    expect(abgelehnt.mock.calls).toEqual([["radio"], ["radio"]]);
+  });
+});

@@ -19,7 +19,7 @@ const neu = () => Math.random().toString(36).slice(2, 7);
  * so nie die gezählten Abrufe eines früheren Versuchs (Kritik).
  */
 const LAUF = randomBytes(2).toString("hex");
-const ip = (n: number) => `2001:db8:${LAUF}::${n}`;
+const ip = (n: number) => `2001:db8:${LAUF}:${(n << 8).toString(16)}::1`; // je n ein eigenes /56, so zählt `clientIpAus`
 const TOKEN_URL = new RegExp(`^${url("/t/").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[A-Za-z0-9_-]{43}$`);
 
 async function anonym(browser: Browser, ip: string): Promise<Page> {
