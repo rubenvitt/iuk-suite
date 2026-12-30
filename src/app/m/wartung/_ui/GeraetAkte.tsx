@@ -15,7 +15,7 @@ import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { anlassVermerkenAction } from "../_actions/telefon";
 import { erledigtEintragenAction, geraetAendernAction, geraetAktivAction, geraetLoeschenAction, mangelBehebenAction } from "../_actions/verwaltung";
 import { NAME_MAX, NOTIZ_MAX } from "../_lib/eingabe";
-import { ERGEBNIS_TEXT, standName, WER_TEXT, type FristStand } from "../_lib/fristen";
+import { ERGEBNIS_TEXT, standName, type FristStand } from "../_lib/fristen";
 import type { FahrzeugWahl } from "../_lib/fahrzeugsuche";
 import type { PruefartZeile } from "../_lib/pruefplan";
 import { fremdeStaende } from "../_lib/pruefplan";

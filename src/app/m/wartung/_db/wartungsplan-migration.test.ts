@@ -7,6 +7,9 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { openModuleDatabase } from "@/core/db";
 import { START } from "../_lib/startbestand";
 
+/** „Quartalsprüfung“, die es seit `0010_wartungsplan.sql` nicht mehr gibt. */
+const QUARTAL = "d06ab9f8-8d7d-55c8-a1ab-17e081c17795";
+
 /**
  * `0010_wartungsplan.sql` (IDA-520) macht aus Prüfarten, die man selbst erledigt, Schritte mit eigenem Takt. Kein
  * Gerät darf dabei einen Termin, eine Abwahl oder einen Nachweis verlieren.
@@ -51,18 +54,18 @@ function vorher() {
   art.run(NIE, "Nirgends", 24, 12, null);
   roh.prepare("INSERT INTO art_pruefart (art_id, pruefart_id) VALUES (?, ?)").run(START.art.it, JAHR);
   const zu = roh.prepare("INSERT INTO checkpunkt_pruefart (checkpunkt_id, pruefart_id) VALUES (?, ?)");
-  zu.run(ANMELDEN, START.pruefart.quartal);
+  zu.run(ANMELDEN, QUARTAL);
   zu.run(ANMELDEN, NACHHER);
   zu.run(ZUBEHOER, NIE);
   const ab = roh.prepare("INSERT INTO geraet_pruefart (geraet_id, pruefart_id, an, monate, stunden) VALUES (?, ?, ?, ?, NULL)");
-  ab.run("ap2", START.pruefart.quartal, 1, 6);
+  ab.run("ap2", QUARTAL, 1, 6);
   ab.run("ap2", JAHR, 0, null);
   ab.run("ap2", START.pruefart.dguv, 1, 24);
   ab.run("oel", NACHHER, 1, null);
   const e = roh.prepare("INSERT INTO eintrag (id, geraet_id, typ, pruefart_id, titel, am, angelegt_am) VALUES (?, ?, ?, ?, ?, ?, ?)");
-  e.run("e-quartal", "ap1", "pruefung", START.pruefart.quartal, "Quartalsprüfung", "2026-12-30", 100);
+  e.run("e-quartal", "ap1", "pruefung", QUARTAL, "Quartalsprüfung", "2026-12-30", 100);
   e.run("e-dguv", "ap1", "erledigt", START.pruefart.dguv, "Elektroprüfung", "2026-04-14", 90);
-  e.run("e-box", "box", "pruefung", START.pruefart.quartal, "Quartalsprüfung", "2026-11-01", 80);
+  e.run("e-box", "box", "pruefung", QUARTAL, "Quartalsprüfung", "2026-11-01", 80);
   roh.prepare("DELETE FROM audit_outbox").run();
   migrate(db, { migrationsFolder: ORDNER });
   return roh;

@@ -7,6 +7,9 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { openModuleDatabase } from "@/core/db";
 import { START } from "../_lib/startbestand";
 
+/** „Quartalsprüfung“, die es seit `0010_wartungsplan.sql` nicht mehr gibt. */
+const QUARTAL = "d06ab9f8-8d7d-55c8-a1ab-17e081c17795";
+
 /**
  * `0006_pruefarten.sql` (IDA-368) auf einem Bestand von davor: der Verlauf zeigt danach auf die zusammengelegte
  * Prüfart, und wer vorher ein anderes Intervall hatte (IT: DGUV alle 24 Monate), behält es am Gerät.
@@ -66,8 +69,8 @@ describe("Migration 0006: Fristen werden Prüfarten", () => {
 
     expect(roh.prepare("SELECT id, pruefart_id FROM eintrag ORDER BY id").all()).toEqual([
       { id: "e1", pruefart_id: START.pruefart.dguv },
-      { id: "e2", pruefart_id: START.pruefart.quartal },
-      { id: "e3", pruefart_id: START.pruefart.quartal },
+      { id: "e2", pruefart_id: QUARTAL },
+      { id: "e3", pruefart_id: QUARTAL },
     ]);
     expect(roh.prepare("SELECT geraet_id, pruefart_id, an, monate, stunden FROM geraet_pruefart").all()).toEqual([
       { geraet_id: "g-it", pruefart_id: START.pruefart.dguv, an: 1, monate: 24, stunden: null },

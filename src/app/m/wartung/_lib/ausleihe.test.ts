@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
-import { eintrag, mangel } from "../_db/schema";
+import { eintrag, eintragSchritt, mangel } from "../_db/schema";
 import { entnehmen, ganzeSchliessen, zuruecklegen } from "./ausleihe";
 import { ladeArten, ladeGeraet, ladeInhalt } from "./daten";
 import {
-  Abgelehnt, anlassVermerken, artSpeichern, geraetAendern, geraetAktiv, geraetAnlegen, inhaltSpeichern, neueId, pruefartSpeichern, pruefplanSpeichern,
+  Abgelehnt, anlassVermerken, geraetAendern, geraetAktiv, geraetAnlegen, inhaltSpeichern, neueId, planSpeichern,
   pruefungAbschliessen, ungepushteAusfaelle,
 } from "./schreiben";
 import { START } from "./startbestand";
@@ -16,7 +16,7 @@ const basis = { hersteller: "", typ: "", seriennr: "", ortArt: "lager" as const,
 
 function setup() {
   const db = testDb();
-  const id = geraetAnlegen(db, { ...basis, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "Kiste 1" }, K.jetzt);
+  const id = geraetAnlegen(db, { ...basis, vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "Kiste 1" }, K);
   inhaltSpeichern(db, id, [
     { id: null, text: "Patchkabel 10 m", soll: 4, bemerkung: "" },
     { id: null, text: "Blitzschutz", soll: 2, bemerkung: "" },
@@ -51,7 +51,7 @@ describe("Entnehmen und Zurücklegen (IDA-372)", () => {
     const s = setup();
     const e = teil(s.patch, 1);
     entnehmen(s.db, s.id, e, K);
-    const anderes = geraetAnlegen(s.db, { ...basis, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "Kiste 2" }, K.jetzt);
+    const anderes = geraetAnlegen(s.db, { ...basis, vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "Kiste 2" }, K);
     inhaltSpeichern(s.db, anderes, [{ id: null, text: "Patchkabel 10 m", soll: 4, bemerkung: "" }]);
     expect(() => entnehmen(s.db, anderes, e, K)).toThrow(/unvollständig/);
   });
@@ -155,7 +155,7 @@ describe("Entnehmen und Zurücklegen (IDA-372)", () => {
 
   it("ein ausgemustertes Gerät lässt sich nicht entnehmen", () => {
     const s = setup();
-    geraetAktiv(s.db, s.id, false, K.jetzt);
+    geraetAktiv(s.db, s.id, false, K);
     expect(() => entnehmen(s.db, s.id, teil(s.patch, 1), K)).toThrow(/gibt es nicht mehr/);
   });
 
@@ -163,31 +163,30 @@ describe("Entnehmen und Zurücklegen (IDA-372)", () => {
     const s = setup();
     entnehmen(s.db, s.id, teil(s.patch, 1), K);
     const e = stand(s).entnahmen[0];
-    const anderes = geraetAnlegen(s.db, { ...basis, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "Kiste 2" }, K.jetzt);
+    const anderes = geraetAnlegen(s.db, { ...basis, vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "Kiste 2" }, K);
     expect(() => zuruecklegen(s.db, anderes, rueck(e.id, e.positionen[0].id, 1, 1), K)).toThrow(/schon zurückgelegt/);
   });
 
   it("Ausmustern mit offener Entnahme wird abgelehnt", () => {
     const s = setup();
     entnehmen(s.db, s.id, teil(s.patch, 1), K);
-    expect(() => geraetAktiv(s.db, s.id, false, K.jetzt)).toThrow(/Erst zurücklegen/);
+    expect(() => geraetAktiv(s.db, s.id, false, K)).toThrow(/Erst zurücklegen/);
   });
 
   it("Art ändern mit offener Entnahme wird abgelehnt", () => {
     const s = setup();
     entnehmen(s.db, s.id, teil(s.patch, 1), K);
-    expect(() => geraetAendern(s.db, s.id, { ...basis, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Kiste 1" }, K.jetzt)).toThrow(/Erst zurücklegen/);
+    expect(() => geraetAendern(s.db, s.id, { ...basis, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Kiste 1" }, K)).toThrow(/Erst zurücklegen/);
     const e = stand(s).entnahmen[0];
     zuruecklegen(s.db, s.id, rueck(e.id, e.positionen[0].id, 1, 1), K);
-    geraetAendern(s.db, s.id, { ...basis, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Kiste 1" }, K.jetzt);
+    geraetAendern(s.db, s.id, { ...basis, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Kiste 1" }, K);
   });
 
   it("Art zur Nicht-Kiste machen mit offener Entnahme wird abgelehnt", () => {
     const s = setup();
     entnehmen(s.db, s.id, teil(s.patch, 1), K);
     const a = ladeArten(s.db).find((x) => x.id === START.art.kiste)!;
-    const eingabe = { ...a, kiste: false, checkliste: a.checkliste.map((p) => ({ id: p.id, text: p.text, hinweis: p.hinweis })) };
-    expect(() => artSpeichern(s.db, a.id, eingabe, K.jetzt)).toThrow(/Erst zurücklegen/);
+    expect(() => planSpeichern(s.db, a.id, { ...a, pruefungen: [], kiste: false }, a.stand, K)).toThrow(/Erst zurücklegen/);
     expect(ladeArten(s.db).find((x) => x.id === START.art.kiste)!.kiste).toBe(true);
   });
 
@@ -214,7 +213,7 @@ describe("Entnehmen und Zurücklegen (IDA-372)", () => {
 
   it("Geräte (keine Kiste) werden abgelehnt, sie melden sich mit „Wird eingesetzt“", () => {
     const db = testDb();
-    const id = geraetAnlegen(db, { ...basis, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Strom 1" }, K.jetzt);
+    const id = geraetAnlegen(db, { ...basis, vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Strom 1" }, K);
     expect(() => entnehmen(db, id, ganz(), K)).toThrow("Geräte meldest du mit „Wird eingesetzt“.");
     expect(() => zuruecklegen(db, id, { entnahmeId: neueId(), positionen: [] }, K)).toThrow("Geräte meldest du mit „Wird eingesetzt“.");
     expect(unterwegsStand(db, id).entnahmen).toHaveLength(0);
@@ -230,18 +229,16 @@ describe("Entnehmen und Zurücklegen vermerken Einsatz und Rückkehr", () => {
   const k = () => ({ ...K, jetzt: (uhr += 60_000) });
   const vermerke = (db: ReturnType<typeof testDb>, id: string, typ: "einsatz" | "rueckkehr") =>
     db.select().from(eintrag).where(and(eq(eintrag.geraetId, id), eq(eintrag.typ, typ))).all();
-  const fristVon = (db: ReturnType<typeof testDb>, id: string, pruefartId: string) =>
-    ladeGeraet(db, id, K.heute)!.staende.find((f) => f.vorlage.id === pruefartId)!;
+  const fristVon = (db: ReturnType<typeof testDb>, id: string, art: string) =>
+    ladeGeraet(db, id, K.heute)!.staende.find((f) => f.vorlage.id === art)!;
 
-  /** Die Kiste mit Prüfung nach Frist (Quartal) und nach Benutzung; „vor Verwendung“ gibt es an Kisten nicht. */
-  function mitAnlass(nurAnlass = false) {
+  /** Die Kiste wird nach Plan und zusätzlich nach jeder Benutzung durchgezählt. */
+  function mitAnlass() {
     const s = setup();
-    const vorher = pruefartSpeichern(s.db, null, { name: "Kurzblick", wer: "intern", monate: null, stunden: null, anlass: "einsatz" });
-    const nachher = pruefartSpeichern(s.db, null, { name: "Nach dem Einsatz", wer: "intern", monate: null, stunden: null, anlass: "rueckkehr" });
     const a = ladeArten(s.db).find((x) => x.id === START.art.kiste)!;
-    const kistenArt = (pruefarten: string[]) => artSpeichern(s.db, a.id, { ...a, pruefarten, checkliste: [] }, k().jetzt);
-    kistenArt(nurAnlass ? [nachher] : [...a.pruefarten, nachher]);
-    return { ...s, vorher, nachher, kistenArt };
+    const nachher = { id: neueId(), text: "Durchzählen", hinweis: "", monate: null, stunden: null, anlass: "rueckkehr" as const };
+    planSpeichern(s.db, a.id, { ...a, pruefungen: [], schritte: [...a.schritte, nachher] }, a.stand, k());
+    return s;
   }
 
   it("Entnehmen schreibt einmal `einsatz`, auch bei zwei Teil-Entnahmen", () => {
@@ -259,8 +256,8 @@ describe("Entnehmen und Zurücklegen vermerken Einsatz und Rückkehr", () => {
     const r = zuruecklegen(s.db, s.id, rueck(e.id, e.positionen[0].id, 2, 2), k());
     expect(vermerke(s.db, s.id, "rueckkehr")).toHaveLength(1);
     expect(ladeGeraet(s.db, s.id, K.heute)!.imEinsatz).toBe(false);
-    expect(fristVon(s.db, s.id, s.nachher).stufe).toBe("ueberfaellig");
-    expect(r.weiter).toBe(s.nachher);
+    expect(fristVon(s.db, s.id, "rueckkehr").stufe).toBe("ueberfaellig");
+    expect(r.weiter).toBe("rueckkehr");
   });
 
   it("auch ein als fehlend gemeldeter Rest schließt ab und schreibt `rueckkehr`", () => {
@@ -282,7 +279,7 @@ describe("Entnehmen und Zurücklegen vermerken Einsatz und Rückkehr", () => {
     expect(r.weiter).toBeNull();
   });
 
-  it("ohne Prüfart nach Benutzung schreibt die letzte Rückgabe `rueckkehr`, führt aber nirgends hin", () => {
+  it("ohne Schritt nach Benutzung schreibt die letzte Rückgabe `rueckkehr`, führt aber nirgends hin", () => {
     const s = setup();
     entnehmen(s.db, s.id, teil(s.patch, 1), k());
     const e = stand(s).entnahmen[0];
@@ -290,23 +287,7 @@ describe("Entnehmen und Zurücklegen vermerken Einsatz und Rückkehr", () => {
     expect(vermerke(s.db, s.id, "rueckkehr")).toHaveLength(1);
   });
 
-  it("Rückgabe der ganzen Kiste bindet an die Prüfart nach Frist, nie an eine auf Anlass, und schreibt `rueckkehr`", () => {
-    const s = mitAnlass();
-    entnehmen(s.db, s.id, ganz(), k());
-    const rueckgabe = stand(s).ganz!.id;
-    const antworten = ladeInhalt(s.db, s.id).map((p) => ({ punktId: p.id, ok: true, text: "", soll: p.soll, punkt: p.text, hinweis: p.bemerkung, unterwegs: 0 }));
-    const sende = (pruefartId?: string) =>
-      pruefungAbschliessen(s.db, s.id, { sendung: neueId(), stunden: null, ergebnis: "ok", notiz: "", antworten, rueckgabe, pruefartId }, new Map(), k());
-    expect(() => sende(s.nachher)).toThrow(Abgelehnt);
-    const r = sende();
-    const p = s.db.select().from(eintrag).where(and(eq(eintrag.geraetId, s.id), eq(eintrag.typ, "pruefung"))).all();
-    expect(p.map((x) => x.pruefartId)).toContain(START.pruefart.quartal);
-    expect(vermerke(s.db, s.id, "rueckkehr")).toHaveLength(1);
-    expect(stand(s).entnahmen).toHaveLength(0);
-    expect(r.maengel).toBe(0);
-  });
-
-  it("das Durchzählen der ganzen Kiste erfüllt auch „nach Benutzung“: zwei Prüfungen, Mängel einmal, kein zweites Zählen", () => {
+  it("das Durchzählen der ganzen Kiste erfüllt auch „nach Benutzung“: ein Eintrag, Mängel einmal, kein zweites Zählen", () => {
     const s = mitAnlass();
     entnehmen(s.db, s.id, ganz(), k());
     const rueckgabe = stand(s).ganz!.id;
@@ -315,43 +296,14 @@ describe("Entnehmen und Zurücklegen vermerken Einsatz und Rückkehr", () => {
     const sendung = neueId();
     const r = pruefungAbschliessen(s.db, s.id, { sendung, stunden: null, ergebnis: "mangel", notiz: "Blitzschutz fehlt", antworten, rueckgabe }, new Map(), k());
     const p = s.db.select().from(eintrag).where(and(eq(eintrag.geraetId, s.id), eq(eintrag.typ, "pruefung"))).all();
-    expect(p.map((x) => x.pruefartId).sort()).toEqual([START.pruefart.quartal, s.nachher].sort());
-    const frist = p.find((x) => x.pruefartId === START.pruefart.quartal)!;
-    const nach = p.find((x) => x.pruefartId === s.nachher)!;
-    expect(frist).toMatchObject({ id: sendung, maengel: 1, ergebnis: "mangel" });
-    expect(nach).toMatchObject({ maengel: 0, ergebnis: "mangel", notiz: "Blitzschutz fehlt", antworten: frist.antworten, titel: "Nach dem Einsatz" });
-    expect(nach.id).not.toBe(sendung);
+    expect(p).toMatchObject([{ id: sendung, maengel: 1, ergebnis: "mangel", titel: "Durchzählen" }]);
+    expect(s.db.select().from(eintragSchritt).where(eq(eintragSchritt.eintragId, sendung)).all()).toHaveLength(2);
     expect(r.maengel).toBe(1);
     expect(s.db.select().from(mangel).where(and(eq(mangel.geraetId, s.id), isNull(mangel.behobenAm))).all()).toHaveLength(1);
-    expect(fristVon(s.db, s.id, s.nachher).stufe).toBe("ok");
-    expect(fristVon(s.db, s.id, START.pruefart.quartal).stufe).toBe("ok");
-    expect(r).not.toHaveProperty("weiter");
-  });
-
-  it("eine Kiste hat keine Prüfung vor Verwendung, weder an der Art noch im Prüfplan des Geräts", () => {
-    const s = mitAnlass();
-    expect(() => s.kistenArt([START.pruefart.quartal, s.vorher])).toThrow("Materialkisten: eine Materialkiste hat keine Prüfung vor Verwendung – beim Entnehmen genügt ein kurzer Blick.");
-    expect(() => pruefplanSpeichern(s.db, s.id, [{ pruefartId: s.vorher, an: true, eigenes: null }])).toThrow(/keine Prüfung vor Verwendung/);
-    expect(ladeGeraet(s.db, s.id, K.heute)!.staende.map((f) => f.vorlage.id)).not.toContain(s.vorher);
-  });
-
-  it("solange die ganze Kiste unterwegs ist, bleibt ihre Prüfung nach Frist (Prüfplan und Art)", () => {
-    const s = mitAnlass();
-    entnehmen(s.db, s.id, ganz(), k());
-    const ohneFrist = [{ pruefartId: START.pruefart.quartal, an: false, eigenes: null }];
-    expect(() => pruefplanSpeichern(s.db, s.id, ohneFrist)).toThrow(/^Erst zurücklegen/);
-    expect(() => s.kistenArt([s.nachher])).toThrow(/^Erst zurücklegen/);
-    expect(fristVon(s.db, s.id, START.pruefart.quartal)).toBeDefined();
-    // Eine Teil-Entnahme sperrt das nicht: sie kommt über das Zurücklegen zurück.
-    const t = mitAnlass();
-    entnehmen(t.db, t.id, teil(t.patch, 1), k());
-    pruefplanSpeichern(t.db, t.id, ohneFrist);
-  });
-
-  it("ohne Prüfart nach Frist geht die ganze Kiste nicht mit, denn sie käme nicht zurück", () => {
-    const s = mitAnlass(true);
-    expect(() => entnehmen(s.db, s.id, ganz(), k())).toThrow(/Prüfung nach Frist/);
-    entnehmen(s.db, s.id, teil(s.patch, 1), k());
+    expect(vermerke(s.db, s.id, "rueckkehr")).toHaveLength(1);
+    expect(stand(s).entnahmen).toHaveLength(0);
+    expect(fristVon(s.db, s.id, "rueckkehr").stufe).toBe("ok");
+    expect(fristVon(s.db, s.id, "wartung").stufe).toBe("ok");
   });
 
   it("„Wird eingesetzt“ gibt es für eine Kiste nicht, sie geht über Entnehmen", () => {

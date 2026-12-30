@@ -69,7 +69,7 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
     geraetAendern(db, a.id, {
       gruppeId: a.gruppeId, artId: a.artId, name: "anders", hersteller: "corpuls", typ: "C3", seriennr: "", ortArt: "lager", ort: "Halle",
       fahrzeugId: null, fach: "", stunden: null, hinweise: "Akku laden", pruefanleitung: "",
-    }, 2);
+    }, { jetzt: 2, heute: HEUTE });
     expect(akte(db, "c3")).toMatchObject({ name: "corpuls C3", ort: "RTW 83-1", fach: "Heck – Geräte", hersteller: "corpuls", hinweise: "Akku laden" });
   });
 
@@ -80,7 +80,7 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
     const a = akte(db, "c3");
     erledigtEintragen(db, a.id, { pruefartId: START.pruefart.mtk, am: "2026-12-10", stunden: null, wer: "Fachfirma", notiz: "" }, { jetzt: 5, heute: HEUTE, wer: "Gerätewart" });
     expect(mtkFuerLagerbuch(db, HEUTE)).toEqual([{ lagerbuchId: "c3", faellig: "2028-12-10" }]);
-    geraetAktiv(db, a.id, false, 6);
+    geraetAktiv(db, a.id, false, { jetzt: 6, heute: HEUTE });
     expect(mtkFuerLagerbuch(db, HEUTE)).toEqual([]);
   });
 
@@ -109,9 +109,9 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
 describe("Erste Frist (IDA-477)", () => {
   const MTK = { id: "m", name: "MTK", wer: "fachfirma" as const, monate: 24, stunden: null, anlass: null };
   it("gilt nur ohne Erledigung und rechnet wie eine Frist", () => {
-    expect(fristStand(MTK, null, null, HEUTE, null, "2027-03-01")).toMatchObject({ stufe: "ok", text: "fällig 01.03.2027" });
-    expect(fristStand(MTK, null, null, HEUTE, null, "2026-12-20")).toMatchObject({ stufe: "bald", text: "fällig in 6 Tagen" });
-    expect(fristStand(MTK, null, null, HEUTE, null, "2026-12-01")).toMatchObject({ stufe: "ueberfaellig", text: "seit 13 Tagen überfällig" });
-    expect(fristStand(MTK, { am: "2026-12-10", stunden: null, zeit: 1 }, null, HEUTE, null, "2026-12-01").faelligAm).toBe("2028-12-10");
+    expect(fristStand(MTK, null, null, HEUTE, "2027-03-01")).toMatchObject({ stufe: "ok", text: "fällig 01.03.2027" });
+    expect(fristStand(MTK, null, null, HEUTE, "2026-12-20")).toMatchObject({ stufe: "bald", text: "fällig in 6 Tagen" });
+    expect(fristStand(MTK, null, null, HEUTE, "2026-12-01")).toMatchObject({ stufe: "ueberfaellig", text: "seit 13 Tagen überfällig" });
+    expect(fristStand(MTK, { am: "2026-12-10", stunden: null, zeit: 1 }, null, HEUTE, "2026-12-01").faelligAm).toBe("2028-12-10");
   });
 });

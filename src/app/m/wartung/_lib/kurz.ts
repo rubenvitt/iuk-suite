@@ -21,5 +21,8 @@ export function freieAdresse(name: string, belegt: (kurz: string) => boolean): s
   const k = kurzAus(name);
   if (!k) return null;
   if (!KURZ_BELEGT.has(k) && !belegt(k)) return k;
-  for (let n = 2; ; n++) if (!belegt(`${k}-${n}`)) return `${k}-${n}`;
+  for (let n = 2; ; n++) {
+    const mit = `${k.slice(0, KURZ_ADRESSE_MAX - 1 - String(n).length)}-${n}`;
+    if (!belegt(mit)) return mit;
+  }
 }

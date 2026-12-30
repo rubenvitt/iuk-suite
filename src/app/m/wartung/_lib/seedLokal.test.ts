@@ -11,12 +11,12 @@ describe("lokale Demodaten der Gerätewartung", () => {
     const db = testDb();
     const jetzt = Date.UTC(2026, 10, 3, 10);
     await seedLokalWartung(db, jetzt);
-    expect(db.select().from(geraet).all()).toHaveLength(10);
+    expect(db.select().from(geraet).all()).toHaveLength(12);
     expect(db.select().from(mangel).all()).toHaveLength(3);
     expect(db.select().from(inhalt).all()).toHaveLength(11);
     const zweiter = await seedLokalWartung(db, jetzt);
     expect(zweiter).toEqual(["wartung: Geräte vorhanden, nichts geändert"]);
-    expect(db.select().from(geraet).all()).toHaveLength(10);
+    expect(db.select().from(geraet).all()).toHaveLength(12);
   });
 
   it("bringt die Materialkisten auch in eine Datenbank, die schon Geräte hat", async () => {
@@ -40,7 +40,17 @@ describe("lokale Demodaten der Gerätewartung", () => {
     const laptop = g.find((x) => x.name === "Einsatz-Laptop 1")!;
     expect(laptop.imEinsatz).toBe(false);
     expect(laptop.staende.filter((f) => f.vorlage.anlass).map((f) => [f.vorlage.name, f.stufe])).toEqual([
-      ["Kurzcheck vor dem Einsatz", "ok"], ["Nach dem Einsatz", "ueberfaellig"],
+      ["Vor Verwendung", "ok"], ["Nach Benutzung", "ueberfaellig"],
     ]);
+  });
+
+  it("an einem Rechner fallen Vierteljahr, Halbjahr und Jahr zusammen, der andere ist frisch gewartet (IDA-520)", async () => {
+    const db = testDb();
+    await seedLokalWartung(db, Date.UTC(2026, 10, 3, 10));
+    const g = ladeGeraete(db, { gruppen: null, heute: "2026-11-03" });
+    const wartung = (name: string) => g.find((x) => x.name === name)!.staende.find((f) => f.vorlage.id === "wartung")!;
+    expect(wartung("Einsatz-PC 1").umfang).toBe("Vierteljahr, Halbjahr und Jahr");
+    expect(wartung("Einsatz-PC 2")).toMatchObject({ stufe: "ok", umfang: "Vierteljahr" });
+    expect(g.find((x) => x.name === "Einsatz-PC 1")!.kurz).toBe("einsatzpc1");
   });
 });
