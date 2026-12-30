@@ -27,6 +27,7 @@ const { pruefeTurnstile } = await import("@/core/turnstile/server");
 const uebergang = await import("../technik/uebergang/route");
 const checkSenden = await import("../technik/senden/route");
 const senden = await import("./senden/route");
+const sperren = await import("../technik/sperren/route");
 
 const HOST = "fahrzeuge.localtest.me:3000";
 let db: TestDb;
@@ -123,6 +124,23 @@ describe("Zugang", () => {
     expect(stand).toEqual([200, 200, 200, 200, 200, 429]);
     h.viewer = { id: "sub-1", name: "Kim Muster", groups: ["fahrzeuge-nutzer"] };
     expect((await post(meldung(f, [neu()], "b9"))).status).toBe(200);
+  });
+});
+
+describe("Notbremse der Kartensitzung (IDA-508)", () => {
+  it("nach zehn Meldungen 429, auch beim Check; eine schon angekommene Sendung und ein Konto gehen weiter", async () => {
+    const f = fahrzeug("11-83-1");
+    const keks = await sitzungFuer(f);
+    for (let i = 0; i < 10; i++) expect((await post(meldung(f, [neu()], `s${i}`), { keks })).status).toBe(200);
+    expect((await post(meldung(f, [neu()], "s10"), { keks })).status).toBe(429);
+    expect(anzahl("fahrzeugmeldung")).toBe(10);
+    expect((await post(meldung(f, [neu()], "s0"), { keks })).status).toBe(200);
+    const fd = new FormData();
+    fd.set("daten", JSON.stringify({ stammId: f, vorgangId: "sp1", art: "technisch", name: "Alex Beispiel", punkt: "bremslicht", beschreibung: "Bremslicht aus", schadensstelle: "", fotos: 0 }));
+    const r = await sperren.POST(new Request(`http://${HOST}/m/fahrzeuge/technik/sperren`, { method: "POST", body: fd, headers: { host: HOST, cookie: keks } }));
+    expect(r.status).toBe(429);
+    h.viewer = { id: "sub-1", name: "Kim Muster", groups: ["fahrzeuge-nutzer"] };
+    expect((await post(meldung(f, [neu()], "s11"))).status).toBe(200);
   });
 });
 

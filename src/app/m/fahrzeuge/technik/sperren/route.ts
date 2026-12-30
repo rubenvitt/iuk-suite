@@ -8,6 +8,7 @@ import { nanoid } from "nanoid";
 import { withAuditContext } from "@/core/audit/server";
 import { getDb } from "../../_db/client";
 import { NichtGefunden } from "../../_lib/daten";
+import { sitzungsMeldungErlaubt, ZU_VIELE_MELDUNGEN } from "../../_lib/technik/bremse";
 import { sperreMitMeldung, sperreVorhanden } from "../../_lib/technik/check";
 import { TechnikFehler } from "../../_lib/technik/daten";
 import { sperrEingabe } from "../../_lib/technik/eingabe";
@@ -48,6 +49,7 @@ export async function POST(req: Request): Promise<Response> {
       throw f;
     }
     if (schon) return antwort(200, { ok: true, meldungId: schon });
+    if (zugriff.art === "sitzung" && !sitzungsMeldungErlaubt(zugriff.sitzung)) return antwort(429, { ok: false, fehler: ZU_VIELE_MELDUNGEN });
 
     const id = nanoid();
     const fotos = await nimmFotos(formular, new Map([["m", { art: "meldungen" as const, id, anzahl: eingabe.fotos }]]));

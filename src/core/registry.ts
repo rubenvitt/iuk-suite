@@ -1,6 +1,6 @@
 import { envHostsFor } from "@/core/hosts";
 import { adminGroupsFor, envAccessGroupsFor, hasAnyGroup } from "@/core/groups";
-import type { Icons8Name } from "@/core/ikonen/katalog";
+import { istHostMitPort } from "@/core/hostform"; import type { Icons8Name } from "@/core/ikonen/katalog";
 
 /** Wie in `hosts.ts`: nur „String rein, String oder undefined raus" — bewusst nicht `NodeJS.ProcessEnv`. */
 type EnvLike = Record<string, string | undefined>;
@@ -347,7 +347,7 @@ export function requiredGroupsFor(mod: ModuleDef, env: EnvLike = process.env): s
 }
 
 export function moduleForHost(host: string, env: EnvLike = process.env): ModuleDef | null {
-  const h = host.split(":")[0].toLowerCase();
+  if (!istHostMitPort(host)) return null; const h = host.split(":")[0].toLowerCase();
   for (const m of MODULES) {
     if (h === `${m.key}.localtest.me`) return m;
     if (prodHostsFor(m, env).some((p) => p.toLowerCase() === h)) return m;

@@ -415,7 +415,7 @@ test("7 — T44 Punkt 1: alle DREIZEHN Handler-Methoden antworten auf dem fremde
     const fremd = await request.fetch(`${fall.fremd}${fall.pfad}`, { method: fall.methode });
     expect(fremd.status(), `${fall.name} auf dem FREMDEN Host`).toBe(404);
     /*
-     * KEIN UMWEG ueber `/login`. Sechs der dreizehn Methoden rufen nach der
+     * KEIN UMWEG ueber `/login`. Sieben der dreizehn Methoden rufen nach der
      * Rollensperre `requireFilesAccess()`, und das leitet einen ANONYMEN
      * Aufruf um (gemessen: 307). `APIResponse.url()` ist die Adresse NACH allen
      * Weiterleitungen — bliebe die Sperre weg und antwortete die Anmeldeseite

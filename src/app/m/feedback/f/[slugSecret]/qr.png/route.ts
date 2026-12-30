@@ -1,4 +1,5 @@
 import { qrPng } from "@/core/qr";
+import { resolveProto } from "@/core/hostform";
 import { resolveHost } from "@/core/routing";
 import { getDb } from "../../../_db/client";
 import { getGroupBySlug } from "../../../_db/queries";
@@ -52,7 +53,7 @@ export async function GET(
   // Die Vorrangregel kommt aus `core/routing.resolveHost` — WIEDERVERWENDET, weil
   // eine zweite Auflösung genau der Ort wäre, an dem beide auseinanderlaufen.
   const host = resolveHost(req.headers) || new URL(req.url).host;
-  const proto = req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "");
+  const proto = resolveProto(req.headers);
   const url = `${proto}://${host}/f/${slugSecret}`;
   const png = await qrPng(url, { width: breiteAus(req.url) });
   return new Response(Buffer.from(png), {

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getModule, prodHostsFor } from "@/core/registry";
-import { resolveHost } from "@/core/routing";
+import { resolveProto } from "@/core/hostform"; import { resolveHost } from "@/core/routing";
 
 /**
  * HOST-ROLLEN DES MODULS `files` — sechs Funktionen, eine Aufgabe je Funktion
@@ -159,8 +159,8 @@ export function oeffentlicheUrl(rolle: Rolle, pfad: string, headers: Headers): s
         `Vor dem Cutover muss der Aufrufer diesen Zustand ueber hostFuerRolle() abfragen.`,
     );
   }
-  const proto = headers.get("x-forwarded-proto")?.split(",")[0].trim() || "http";
-  const port = resolveHost(headers).split(":")[1];
+  const proto = resolveProto(headers);
+  const port = resolveHost(headers).match(/:(\d+)$/)?.[1]; // nur Ziffern: der Kopf kommt vom Client (IDA-508)
   return `${proto}://${host}${port ? `:${port}` : ""}${pfad}`;
 }
 
