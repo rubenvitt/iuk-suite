@@ -43,7 +43,7 @@ on:
 # `github.sha` bekommt jeder Push seine eigene Gruppe, also wieder das
 # Ausgangsverhalten (jeder Commit laeuft unabhaengig durch) — nur PR-Laeufe teilen
 # sich weiterhin eine Gruppe je PR-Nummer. Die Jobs `merge`/`release`/`deploy`
-# tragen ihre eigenen, engeren Gruppen (je SHA) bereits selbst; diese hier ersetzt
+# tragen ihre eigenen Gruppen bereits selbst (`merge`/`deploy` mit `queue: max`); diese ersetzt
 # sie nicht, sie verhindert nur, dass ein PR-Lauf einen anderen, laengst
 # ueberholten PR-Lauf ausbremst.
 concurrency:
@@ -781,16 +781,16 @@ jobs:
     needs: [build, test, version]
     if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.test.result == 'success' && needs.version.result == 'success' && needs.version.outputs.ausliefern == 'true' }}
     runs-on: ubuntu-latest
-    # Zwei Laeufe DESSELBEN Commits (ein workflow_dispatch neben seinem Push-Lauf, ein
-    # „Re-run all jobs" waehrend der erste noch laeuft) duerfen diesen Job nicht
-    # gleichzeitig durchlaufen: beide saehen die Registry noch ohne `:X.Y.Z`, und der
-    # zweite schoebe das Tag auf seinen eigenen Digest. Die Gruppe ist BEWUSST je SHA,
-    # nicht je Workflow — Laeufe verschiedener Commits ueberholen sich weiter, und
-    # GitHubs Regel „nur ein wartender Lauf je Gruppe, aeltere werden abgebrochen" trifft
-    # so nur Wiederholungen desselben Standes, nie den Merge dazwischen. Der zweite Lauf
-    # sieht das Tag danach in der Registry und laesst es stehen (naechster Schritt).
+    # EINE Gruppe fuer alle Laeufe, nicht je Commit: `:latest` wird unten erst gelesen und
+    # dann geschrieben. Zwei Laeufe verschiedener Commits gleichzeitig saehen beide den
+    # alten Stand, und der aeltere koennte zuletzt schreiben — dann ginge `:latest` doch
+    # rueckwaerts, und daran haengt der Rollout (Job `deploy`). Fuer zwei Laeufe DESSELBEN
+    # Commits gilt dasselbe beim Tag `:X.Y.Z`: der zweite sieht es danach und laesst es stehen.
+    # `queue: max` laesst alle warten (bis 100); ohne die Zeile haelt GitHub je Gruppe nur
+    # EINEN wartenden Job und bricht die uebrigen ab (IDA-526).
     concurrency:
-      group: merge-${{ github.sha }}
+      group: merge-images
+      queue: max
       cancel-in-progress: false
     permissions:
       contents: read
@@ -1031,8 +1031,15 @@ jobs:
     # `up -d` stehen. Ein ueberholter Lauf endet ohnehin folgenlos und gruen als
     # UEBERHOLT — sein Commit steht dann nicht mehr auf :latest (Schritt 2 in
     # scripts/deploy.sh).
+    #
+    # ⚠️ `queue: max` IST PFLICHT (IDA-526). Ohne die Zeile wartet je Gruppe nur EIN Job,
+    # und jeder spaeter kommende bricht den wartenden ab — auch der eines AELTEREN Commits
+    # den des neuesten. So geschehen am 30.12.2026 (Lauf 52795333976): der Rollout des
+    # neuesten Stands war abgebrochen, der verdraengende endete gruen als UEBERHOLT, und
+    # nichts war live.
     concurrency:
       group: deploy-produktion
+      queue: max
       cancel-in-progress: false
     permissions:
       contents: read
@@ -1077,3 +1084,16 @@ jobs:
       - name: ghcr-Zugangsdaten wieder entfernen
         if: always()
         run: docker logout ${{ env.REGISTRY }}
+
+  # Ein ABGEBROCHENER oder uebersprungener `deploy` ist nicht rot, und genau so blieb am
+  # 30.12.2026 der neueste Stand unbemerkt liegen (IDA-526). Hier wird er rot. Ein roter
+  # `deploy` meldet sich selbst, ein ueberholter ist gruen — beide starten diesen Job nicht.
+  rollout-fehlt:
+    needs: [merge, deploy]
+    if: ${{ always() && github.ref == 'refs/heads/main' && vars.SUITE_STACK_DIR != '' && needs.merge.result == 'success' && needs.deploy.result != 'success' && needs.deploy.result != 'failure' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: |
+          echo "::error::Das Image fuer $GITHUB_SHA ist veroeffentlicht, der Rollout lief aber nicht (deploy: ${{ needs.deploy.result }}). Job deploy neu starten — docs/runbooks/auto-rollout.md, E3."
+          exit 1

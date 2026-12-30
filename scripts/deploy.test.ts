@@ -84,9 +84,11 @@ describe("ci.yml — `:latest` geht nie rückwärts", () => {
     expect(mergeJob).toContain('grep -vxF "$LATESTTAG"');
   });
 
-  it("deploy.sh rollt nur den Kopf von main aus, ein älterer Lauf endet als ÜBERHOLT", () => {
-    expect(deploySh).toContain('merge-base --is-ancestor "$ERWARTET" "$main_kopf"');
-    expect(deploySh).toContain("ÜBERHOLT: main steht schon auf dem NEUEREN Commit");
+  it("alle merge-Jobs laufen nacheinander — `:latest` wird erst gelesen, dann geschrieben", () => {
+    const nebenlauf = rumpf(rumpf(jobs, "merge", 2), "concurrency", 4).join("\n");
+    // Kein `github.sha`: verschiedene Commits müssen sich dieselbe Gruppe teilen.
+    expect(nebenlauf).toMatch(/group:\s*merge-images\s*$/m);
+    expect(nebenlauf).toMatch(/queue:\s*max/);
   });
 });
 
@@ -130,6 +132,24 @@ describe("ci.yml — der deploy-Job hängt hinter der ganzen Pipeline", () => {
     // Ein Abbruch zwischen `.env`-Pin und `docker compose up -d` liesse den Server in
     // einem Zustand zurück, den niemand angeordnet hat.
     expect(nebenlauf).toMatch(/cancel-in-progress:\s*false/);
+  });
+
+  it("ein wartender Rollout wird nicht verdrängt, und die Gruppe ist für alle Läufe dieselbe (IDA-526)", () => {
+    // Ohne `queue: max` bricht jeder neu wartende Job den schon wartenden ab, auch der
+    // eines älteren Commits den des neuesten (30.12.2026, Lauf 52795333976).
+    const nebenlauf = rumpf(deployJob.split("\n"), "concurrency", 4).join("\n");
+    expect(nebenlauf).toMatch(/group:\s*deploy-produktion\s*$/m);
+    expect(nebenlauf).toMatch(/queue:\s*max/);
+  });
+
+  it("ein abgebrochener Rollout wird rot, obwohl `deploy` selbst es nicht ist (IDA-526)", () => {
+    const job = rumpf(jobs, "rollout-fehlt", 2).join("\n");
+    const bedingung = /if:\s*(.+)/.exec(job)?.[1] ?? "";
+    expect(job).toMatch(/needs:\s*\[merge, deploy\]/);
+    expect(bedingung).toContain("always()");
+    expect(bedingung).toContain("needs.merge.result == 'success'");
+    expect(bedingung).toContain("needs.deploy.result != 'success'");
+    expect(job).toMatch(/exit 1/);
   });
 
   it("er ruft das Rollout-Skript des Repos auf, statt Befehle zu duplizieren", () => {
@@ -245,7 +265,8 @@ describe("ci.yml → Dockerfile → version.ts — die Versionsnummer geht dense
       expect(bedingung, `\`${n}\` braucht eine Statusfunktion im if`).toMatch(/always\(\)|!cancelled\(\)/);
       // `test` wertet die Ergebnisse im Schritt selbst aus (und muss dafür laufen);
       // alle anderen prüfen jeden direkten Bedarf im `if`.
-      if (n === "test") continue;
+      // `rollout-fehlt` läuft gerade dann, wenn `deploy` NICHT durchgelaufen ist (IDA-526).
+      if (n === "test" || n === "rollout-fehlt") continue;
       for (const v of needsVon.get(n) ?? []) {
         expect(bedingung, `\`${n}\` prüft needs.${v}.result`).toContain(`needs.${v}.result == 'success'`);
       }
@@ -300,17 +321,19 @@ describe("ci.yml → Dockerfile → version.ts — die Versionsnummer geht dense
     expect(mergeJob).not.toMatch(/needs\.version\.outputs\.getaggt/);
   });
 
-  it("`merge` und `release` laufen je Commit nacheinander, nie gleichzeitig", () => {
+  it("`merge` und `release` laufen für denselben Commit nacheinander, nie gleichzeitig", () => {
     // Prüfen-dann-Anlegen bleibt ein Rennen, wenn zwei Läufe DESSELBEN Commits
-    // gleichzeitig darin stehen. Die Gruppe hängt am SHA — nicht am Workflow —, damit
-    // Läufe verschiedener Commits sich weiter überholen dürfen und GitHubs Abbruch
-    // wartender Läufe nie einen Merge dazwischen trifft.
+    // gleichzeitig darin stehen. `merge` wartet sogar über alle Commits hinweg, wegen
+    // `:latest` (oben, IDA-526); `release` nur je SHA, Läufe verschiedener Commits
+    // überholen sich dort weiter.
     for (const [name, job] of [
       ["merge", mergeJob],
       ["release", releaseJob],
     ] as const) {
       const nebenlauf = rumpf(job.split("\n"), "concurrency", 4).join("\n");
-      expect(nebenlauf, `${name}: concurrency steht`).toMatch(/group:.*\$\{\{\s*github\.sha\s*\}\}/);
+      expect(nebenlauf, `${name}: concurrency steht`).toMatch(
+        name === "merge" ? /group:\s*merge-images/ : /group:.*\$\{\{\s*github\.sha\s*\}\}/,
+      );
       expect(nebenlauf, `${name}: kein Abbruch`).toMatch(/cancel-in-progress:\s*false/);
     }
   });
@@ -566,7 +589,7 @@ case "$1" in
     echo "{\"status\":\"ok\",\"revision\":\"$r\"}"; exit 0 ;;
   image)
     case "$*" in
-      *revision*) echo "$ERWARTET" ;;
+      *revision*) if [ -n "$LATEST" ]; then echo "$LATEST"; else echo "$ERWARTET"; fi ;;
       *Config.Env*) echo "SUITE_REVISION=$ERWARTET" ;;
       *RepoDigests*) echo "$BASIS@sha256:neu" ;;
     esac
@@ -645,6 +668,8 @@ describe("scripts/deploy.sh — Stack-Dateien ausrollen (DRK-509)", () => {
     /** Läuft vor dem Rollout ein suite-Container? Vorgabe: ja (`alt`). */
     alt?: boolean;
     falscheRevision?: boolean;
+    /** main ist einen Commit weiter als dieser Lauf; trägt `:latest` ihn schon? */
+    neuererMerge?: "mit Image" | "ohne Image";
     umgebung?: Record<string, string>;
   };
 
@@ -674,6 +699,28 @@ describe("scripts/deploy.sh — Stack-Dateien ausrollen (DRK-509)", () => {
     writeFileSync(path.join(kladde, "suite.ids"), lage.alt === false ? "" : "alt\n");
     writeFileSync(path.join(bin, "docker"), ATTRAPPE);
     chmodSync(path.join(bin, "docker"), 0o755);
+    let erwartet = ERWARTET;
+    let latest = "";
+    if (lage.neuererMerge) {
+      const git = (...a: string[]) => {
+        const g = spawnSync(
+          "git",
+          ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", ...a],
+          { cwd: repo, encoding: "utf8" },
+        );
+        expect(g.status, g.stderr).toBe(0);
+        return g.stdout.trim();
+      };
+      git("init", "-q", "-b", "main");
+      git("commit", "-q", "--allow-empty", "-m", "dieser Lauf");
+      erwartet = git("rev-parse", "HEAD");
+      git("commit", "-q", "--allow-empty", "-m", "neuerer Merge");
+      const neuer = git("rev-parse", "HEAD");
+      // `origin` ist das Repo selbst: dann holt auch der `fetch` im Skript den neuen Kopf.
+      git("remote", "add", "origin", repo);
+      git("fetch", "-q", "origin", "main");
+      if (lage.neuererMerge === "mit Image") latest = neuer;
+    }
     const p = spawnSync("bash", [path.join(repo, "scripts/deploy.sh")], {
       encoding: "utf8",
       timeout: 60_000,
@@ -681,13 +728,14 @@ describe("scripts/deploy.sh — Stack-Dateien ausrollen (DRK-509)", () => {
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
         KLADDE: kladde,
-        ERWARTET,
+        ERWARTET: erwartet,
+        LATEST: latest,
         BASIS,
         GESUND: lage.gesund === false ? "nein" : "ja",
         FALSCH: lage.falscheRevision ? "ja" : "nein",
         SUITE_DEPLOY_TRAEFIK_PAUSE: "0",
         SUITE_STACK_DIR: stack,
-        SUITE_REVISION_ERWARTET: ERWARTET,
+        SUITE_REVISION_ERWARTET: erwartet,
         SUITE_HEALTH_URL: "aus",
         SUITE_BACKUP_CMD: "",
         SUITE_BACKUP_GESUND_FRIST: "0",
@@ -710,6 +758,20 @@ describe("scripts/deploy.sh — Stack-Dateien ausrollen (DRK-509)", () => {
     } finally {
       l.aufraeumen();
     }
+  });
+
+  it("main ist weiter, aber ohne Image (rote CI, reiner App-Merge): dieser Lauf rollt aus (IDA-526)", () => {
+    const l = fahre({ neuererMerge: "ohne Image" });
+    expect(l.code, l.aus).toBe(0);
+    expect(l.aus).not.toContain("ÜBERHOLT");
+    expect(l.up).not.toBe("");
+  });
+
+  it("`:latest` trägt schon den neueren Merge: grün beendet, nichts angefasst (IDA-526)", () => {
+    const l = fahre({ neuererMerge: "mit Image" });
+    expect(l.code, l.aus).toBe(0);
+    expect(l.aus).toContain("ÜBERHOLT");
+    expect(l.up).toBe("");
   });
 
   it("eine Merkliste von vor INFRA-25 (mit `clamd.files.conf`) hält den Rollout nicht auf", () => {
