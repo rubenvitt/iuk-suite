@@ -971,6 +971,9 @@ beantwortet, was die Analyse offen ließ: **der Suite-Container ist auf dem Serv
 also an Cloudflare und Traefik vorbei. Diese Antwort wählt keine der beiden vorhandenen Richtungen
 aus — **sie zeigt, dass beide unter dieser Topologie falsch sind.**
 
+> **Abgelöst am 30.12.2026 (IDA-510):** der direkte Weg ist seit dem Umzug auf iuk-server zu, Nachtrag unter D6 in
+> `ENTSCHEIDUNGEN-lagerbuch.md`. Das Folgende ist der Stand vom 04.08.2026.
+
 ⚠️ **Betreiberentscheidung D6 vom 04.08.2026: der direkte Weg bleibt OFFEN.** „An der Infra ändere
 ich nichts, das Deployment liegt auf dem Server." Damit ist die Restlücke unten kein hypothetischer
 Zweig mehr, sondern der **Ist-Zustand** — und sie gehört genau deshalb ausgeschrieben und nicht in

@@ -1,4 +1,4 @@
-import { RateLimiter } from "@/core/ratelimit";
+import { RateLimiter, Sperrfristen } from "@/core/ratelimit";
 import { grenzen } from "./grenzen";
 import { istCodeForm, normalisiereCode } from "./code";
 
@@ -117,22 +117,20 @@ const gateStunde = new RateLimiter({ windowMs: 3_600_000, max: g.gateGesamtProSt
  * erschoepft gilt. `RateLimiter.istGesperrt` sieht ohne Buchung nach, sagt aber nur ja/nein
  * zum GLEITENDEN Fenster; gebraucht sind die Restzeit und eine FESTE Deadline (Kette in
  * `gateFehlversuchBuchen`). Deshalb merkt sich diese Datei jedes `false` selbst.
+ * Gedeckelt und gefegt (`Sperrfristen`, IDA-510); die modulweiten Sperren weichen nie.
  */
-const gesperrtBis = new Map<string, number>();
 
 /** Konstanten DIESER Datei — ein Schluessel, den kein Aufrufer setzt, ist einer, den
  *  niemand rotieren kann. */
 const MODULWEIT_MIN = "modul:minute";
 const MODULWEIT_STD = "modul:stunde";
+const gesperrtBis = new Sperrfristen({ fest: [MODULWEIT_MIN, MODULWEIT_STD] });
 
 /** Was eine Anfrage ueber sich mitbringt: die ROHE Eingabe, so wie sie ankam. */
 export type GateAnfrage = { eingabe?: string };
 
 function restMs(schluessel: string, jetzt: number): number {
-  const bis = gesperrtBis.get(schluessel);
-  if (bis === undefined) return 0;
-  if (bis <= jetzt) { gesperrtBis.delete(schluessel); return 0; }   // laeuft von selbst ab
-  return bis - jetzt;
+  return gesperrtBis.restMs(schluessel, jetzt);
 }
 
 /**
@@ -177,13 +175,13 @@ export function gateFehlversuchBuchen(absender: string): void {
   const jetzt = Date.now();
 
   if (restMs(absender, jetzt) > 0) return;
-  if (!proAbsender.check(absender)) { gesperrtBis.set(absender, jetzt + 60_000); return; }
+  if (!proAbsender.check(absender)) { gesperrtBis.setzen(absender, jetzt, 60_000); return; }
 
   if (restMs(MODULWEIT_MIN, jetzt) > 0) return;
-  if (!gateMinute.check(MODULWEIT_MIN)) { gesperrtBis.set(MODULWEIT_MIN, jetzt + 60_000); return; }
+  if (!gateMinute.check(MODULWEIT_MIN)) { gesperrtBis.setzen(MODULWEIT_MIN, jetzt, 60_000); return; }
 
   if (restMs(MODULWEIT_STD, jetzt) > 0) return;
-  if (!gateStunde.check(MODULWEIT_STD)) { gesperrtBis.set(MODULWEIT_STD, jetzt + 3_600_000); }
+  if (!gateStunde.check(MODULWEIT_STD)) { gesperrtBis.setzen(MODULWEIT_STD, jetzt, 3_600_000); }
 }
 
 /*

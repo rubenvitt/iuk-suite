@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash } from "node:crypto"; import { formatiereIPv6Netz, liesAdresse } from "./ipAdresse";
 /**
  * Notbremse gegen Massenzugriffe auf anonyme Schreibpfade — gehoben aus dem Modul `feedback`, weil
  * `files` beide Bausteine ebenfalls braucht (zweiter, heute belegbarer Nutznießer; `docs/design/README.md`).
@@ -38,16 +38,16 @@ export class RateLimiter {
   /** Für Tests und Diagnose. */ get schluesselAnzahl(): number { return this.hits.anzahl; } get schluesselLaengeMax(): number { return this.hits.laengsterSchluessel(); }
 }
 /**
- * Absenderadresse aus den Anfrage-Headern: `cf-connecting-ip`, sonst der
- * konstante Sammelwert `"unknown"`.
+ * Absenderschlüssel aus `cf-connecting-ip` (IPv6 auf sein /56, `ABSENDER_IPV6_BIT_GRUPPE4`),
+ * sonst, auch wenn der Kopf keine IP-Adresse ist, der konstante Sammelwert `"unknown"`.
  *
  * CWE-348-UMSTELLUNG (2026-08-21, Vorarbeit vor Planteil 3 des Moduls
  * `radio`, `.superpowers/sdd/VORARBEIT-ratelimit.md`): `x-forwarded-for` wird
  * seit dieser Änderung in KEINER Richtung mehr gelesen. Zuvor nahm die
  * Funktion ohne `cf-connecting-ip` den ERSTEN `x-forwarded-for`-Eintrag — den
- * vom Client selbst behaupteten Wert. Der Suite-Container ist auf dem Server
- * direkt erreichbar, an Cloudflare und Traefik vorbei (Betreiber, 03.08.2026,
- * `src/app/m/lagerbuch/_lib/absender.ts:6-7`); wer ihn so erreicht, setzt
+ * vom Client selbst behaupteten Wert. Der Suite-Container war auf dem alten
+ * Server direkt erreichbar, an Cloudflare und Traefik vorbei (Betreiber,
+ * 03.08.2026; heute zu, siehe unten); wer ihn so erreichte, setzte
  * `x-forwarded-for` vollständig selbst und bekam pro Versuch einen frischen
  * Ratenbegrenzungs-Schlüssel — CWE-348 („Use of Less Trusted Source").
  *
@@ -61,10 +61,10 @@ export class RateLimiter {
  *
  * WAS DER WERT NICHT IST: ein Beweis. Vor der Suite stehen Cloudflare und
  * Traefik; `cf-connecting-ip` setzt Cloudflare, wer den Container direkt
- * erreicht, kann ihn fälschen. Ob dieser Direktzugriff am Rand geschlossen
- * ist, bleibt eine offene, benannte Betriebsentscheidung (D6, 04.08.2026,
- * `docs/superpowers/specs/2026-08-03-lagerbuch-modul-design.md` §3.5.2) —
- * diese Änderung schließt sie nicht. Die Adresse ist Notbremsen-Schlüssel,
+ * erreichte, könnte ihn fälschen. Dieser Weg ist seit dem Umzug auf iuk-server
+ * zu (D6, Nachtrag vom 30.12.2026 in `ENTSCHEIDUNGEN-lagerbuch.md`): er hängt
+ * daran, dass Traefik nur an 127.0.0.1 lauscht und die Suite keinen Port
+ * veröffentlicht. Die Adresse ist Notbremsen-Schlüssel,
  * nie Primärschlüssel — in der Datenbank heißt sie darum
  * `client_ip_unbestaetigt`.
  *
@@ -111,8 +111,8 @@ export class RateLimiter {
  *   geplant, nicht gebaut: `.superpowers/sdd/VORARBEIT-selfhop.md`.
  */
 export function clientIpAus(headers: Headers): string {
-  const cfIp = headers.get("cf-connecting-ip");
-  return cfIp || "unknown";
+  const a = liesAdresse(headers.get("cf-connecting-ip")); if (a === null) return "unknown";
+  return a.art === "v4" ? a.text : formatiereIPv6Netz([...a.gruppen.slice(0, 3), a.gruppen[3] & ABSENDER_IPV6_BIT_GRUPPE4]);
 }
 
 /**
@@ -259,3 +259,57 @@ class Schluesselspeicher {
     return true;
   }
 }
+
+/**
+ * IPv6 zählt je /56 (IDA-510, CWE-307), nicht je Adresse: die unteren 64 Bit wählt der Absender frei, und ein
+ * Hausanschluss bekommt meist ein ganzes /56, also 256 /64-Netze. Beim /64 hätte er 256 volle Budgets. Der Preis
+ * ist klein: Nachbarn in einem /56 teilen sich ein Budget, wie es hinter jeder NAT mit IPv4 ohnehin ist. Wer ein
+ * /48 hat, behält 256 Schlüssel; dagegen hilft nur ein Zähler, dessen Schlüssel der Absender nicht wählt.
+ * Die Maske lässt vom vierten 16-Bit-Block die oberen 8 Bit stehen (3 × 16 + 8 = 56).
+ */
+const ABSENDER_IPV6_BIT_GRUPPE4 = 0xff00;
+
+/**
+ * Feste Sperrfristen je Schlüssel, für Bremsen, die eine Restzeit nennen (die Tore von `lagerbuch` und `radio`).
+ * `RateLimiter` kennt nur sein gleitendes Fenster. Vorher hielt jedes Tor dafür eine nackte `Map`, aus der ein
+ * Eintrag nur verschwand, wenn derselbe Schlüssel noch einmal nachgeschlagen wurde (IDA-510, CWE-770).
+ *
+ * - Abgelaufene Fristen fegt `setzen` höchstens einmal je `KEHRAUS_MS` hinaus.
+ * - Bei `maxKeys` weicht die älteste Frist. Anders als im `RateLimiter` darf hier eine laufende Sperre weichen:
+ *   sie ist die Bequemlichkeitsgrenze je Absender. Die tragenden Sperren stehen in `fest` und weichen nie.
+ * - Lange Schlüssel werden gehasht wie im `RateLimiter`.
+ */
+export class Sperrfristen {
+  private readonly bis = new Map<string, number>();
+  private readonly fest: ReadonlySet<string>;
+  private readonly maxKeys: number;
+  private naechsterKehraus = -Infinity;
+
+  /** `fest`: die Schlüssel, die der Aufrufer selbst festlegt (modulweite Sperren). */
+  constructor(opts: { fest: readonly string[]; maxKeys?: number }) {
+    this.fest = new Set(opts.fest);
+    this.maxKeys = opts.maxKeys ?? RATELIMIT_MAX_SCHLUESSEL;
+  }
+
+  /** Verbleibende Millisekunden, 0 = nicht gesperrt. */
+  restMs(key: string, jetzt: number): number {
+    return Math.max(0, (this.bis.get(schluesselFuer(key)) ?? 0) - jetzt);
+  }
+
+  setzen(key: string, jetzt: number, dauerMs: number): void {
+    if (jetzt >= this.naechsterKehraus) {
+      this.naechsterKehraus = jetzt + KEHRAUS_MS;
+      for (const [k, b] of this.bis) if (b <= jetzt) this.bis.delete(k);
+    }
+    const k = schluesselFuer(key);
+    this.bis.delete(k); // hinten neu einreihen: vorn steht die älteste Frist
+    if (this.bis.size >= this.maxKeys) {
+      for (const alt of this.bis.keys()) if (!this.fest.has(alt)) { this.bis.delete(alt); break; }
+    }
+    this.bis.set(k, jetzt + dauerMs);
+  }
+
+  /** Für Tests und Diagnose. */
+  get anzahl(): number { return this.bis.size; }
+}
+const KEHRAUS_MS = 60_000;
