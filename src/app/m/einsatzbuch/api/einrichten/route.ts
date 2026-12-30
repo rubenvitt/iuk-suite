@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   const jetzt = new Date();
   const s = sitzungAus(db, bearerAus(req), jetzt);
   if (!s) {
-    auditDenied("einsatzbuch");
+    if (bearerAus(req)) auditDenied("einsatzbuch");
     return fehler(401, "sitzung_ungueltig", "Die Sitzung gilt nicht mehr.");
   }
 

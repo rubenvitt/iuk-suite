@@ -145,6 +145,7 @@ export function aktionFuer(viewer: Viewer | null | undefined, stufe: Stufe): { v
 export async function requireAktion(stufe: Stufe): Promise<{ viewer: Viewer; rechte: Rechte }> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istWartungHost(kopf)) { auditDenied("wartung", auditActor(viewer)); throw new Error("Forbidden"); }
   return aktionFuer(viewer, stufe);
 }

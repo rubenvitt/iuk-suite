@@ -154,6 +154,6 @@ export async function beenden(): Promise<void> {
    */
   const actor = await logoutActor((await cookies()).get?.(HELFER_COOKIE)?.value);
   (await cookies()).set(HELFER_COOKIE, "", helferCookieOptionen(0));
-  auditEvent({ module: "lagerbuch", action: "sign_out", objectType: "session", result: "success", origin: "server" }, actor);
+  if (actor.kind !== "anonymous") auditEvent({ module: "lagerbuch", action: "sign_out", objectType: "session", result: "success", origin: "server" }, actor);
   redirect("/");   // AEUSSERER Pfad — die Modulwurzel ist das Gate (§2.1 b)
 }

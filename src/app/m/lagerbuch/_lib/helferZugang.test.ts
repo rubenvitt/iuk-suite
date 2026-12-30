@@ -39,6 +39,9 @@ vi.mock("./konto", () => ({
   merkeNutzer: (_db: unknown, v: { sub: string }) => { gemerkteNutzer.push(v.sub); },
 }));
 
+const abgelehnt = vi.hoisted(() => vi.fn());
+vi.mock("@/core/audit/server", async (echt) => ({ ...(await echt<typeof import("@/core/audit/server")>()), auditDenied: abgelehnt }));
+
 import { bereichText } from "./actionTypen";
 import { bereichsAbweisung, VOLLE_REICHWEITE } from "./helferBereich";
 import { createHelferSitzung } from "./helferSitzung";
@@ -666,5 +669,22 @@ describe("reichweite — der gescannte Ortscode entscheidet, was geht", () => {
     for (const b of ["entnahme", "box", "check"] as const) {
       expect(bereichsAbweisung(frei, b)).toBeNull();
     }
+  });
+});
+
+describe("Audit-Zeile nur, wenn ein Cookie mitkam (IDA-506)", () => {
+  beforeEach(() => { abgelehnt.mockClear(); });
+
+  it("ohne Cookie: Umleitung und Absage wie bisher, keine Zeile", async () => {
+    await expect(requireHelferSitzung(t.db)).rejects.toThrow("NEXT_REDIRECT:/");
+    expect((await requireHelferSchreibend(t.db)).ok).toBe(false);
+    expect(abgelehnt).not.toHaveBeenCalled();
+  });
+
+  it("mit ungueltigem Cookie: je Aufruf eine", async () => {
+    cookieWert = "unsinn";
+    await expect(requireHelferSitzung(t.db)).rejects.toThrow("NEXT_REDIRECT:/abmelden");
+    await requireHelferSchreibend(t.db);
+    expect(abgelehnt.mock.calls).toEqual([["lagerbuch"], ["lagerbuch"]]);
   });
 });
