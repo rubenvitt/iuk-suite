@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rmSync } from "node:fs";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 
 /**
  * Die Rechte an den Lagekarten-Actions: nur Modul-Admins auf dem Host des Moduls. Die Fachlogik prüft
@@ -22,7 +22,7 @@ beforeEach(() => {
   rmSync(DIR, { recursive: true, force: true });
   process.env.DATA_DIR = DIR;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("lagemonitor");
   nutzer = null;
   host = "lagemonitor.localtest.me";
 });

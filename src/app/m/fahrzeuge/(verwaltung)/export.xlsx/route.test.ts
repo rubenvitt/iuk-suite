@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rmSync } from "node:fs";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 import { blattnamen, mappenBytes, zeichenketten } from "@/core/export/test-mappe";
 
 const DIR = "./.data/fahrzeuge-export-test";
@@ -13,7 +13,7 @@ beforeEach(() => {
   process.env.DATA_DIR = DIR;
   process.env.SUITE_HOST_FAHRZEUGE = HOST;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("fahrzeuge");
   gruppen = null;
 });
 

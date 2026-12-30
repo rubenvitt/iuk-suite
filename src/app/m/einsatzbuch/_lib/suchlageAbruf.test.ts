@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 import { istErlaubtesZiel, rufeSuchlage, type SuchlageAbrufOptionen } from "./suchlageAbruf";
 
 const DIR = "./.data/einsatzbuch-suchlage-abruf-test";
@@ -50,7 +50,7 @@ async function verbunden(adresse: string) {
   rmSync(DIR, { recursive: true, force: true });
   process.env.DATA_DIR = DIR;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("einsatzbuch");
   const { getDb } = await import("../_db/client");
   const { umsystemVerknuepfung } = await import("../_db/schema");
   const { verbindeSuchlage } = await import("./umsysteme");

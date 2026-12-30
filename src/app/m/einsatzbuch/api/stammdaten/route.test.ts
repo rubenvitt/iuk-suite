@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 import { setzeAktiveZeitzone, STANDARD_ZEITZONE } from "@/core/zeit";
 
 const DIR = "./.data/einsatzbuch-api-stammdaten-test";
@@ -15,7 +15,7 @@ beforeEach(() => {
   delete process.env.SUITE_HOST_EINSATZBUCH;
   delete process.env.EINSATZBUCH_SCHLUESSEL_KEK;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("einsatzbuch");
   setzeAktiveZeitzone(STANDARD_ZEITZONE);
 });
 afterEach(() => setzeAktiveZeitzone(STANDARD_ZEITZONE));

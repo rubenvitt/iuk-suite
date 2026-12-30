@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { rmSync } from "node:fs";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 import { NotFound } from "../_lib/queries";
 import { TITEL_MAX_LAENGE } from "@/core/titel";
 
@@ -14,7 +14,7 @@ beforeEach(() => {
   process.env.DATA_DIR = DIR;
   process.env.SUITE_HOST_UAV = "uav-training.iuk-ue.de";
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("uav");
   gruppen = null;
 });
 

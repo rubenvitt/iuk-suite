@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rmSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 
 /** 16 Hex-Zeichen (`schluesselpaar_id_hex`), abgeleitet aus `id` statt frei erfunden. */
 const alsSchluesselId = (id: string) => createHash("sha256").update(id).digest("hex").slice(0, 16);
@@ -19,7 +19,7 @@ beforeEach(() => {
   rmSync(DIR, { recursive: true, force: true });
   process.env.DATA_DIR = DIR;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("einsatzbuch");
   gruppen = ["einsatzbuch-nutzer"];
   host = "einsatzbuch.localtest.me";
 });
