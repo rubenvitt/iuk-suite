@@ -51,7 +51,7 @@ test("anlegen, doppelten Funkkenner abweisen, außer Dienst stellen", async ({ p
   await expect(zeile.getByRole("button", { name: `Aktionen für Rotkreuz Test ${kenner}` })).toBeVisible();
 
   // IDA-384: eine Meldung nennt die Folge in den anderen Apps und holt es mit „Rückgängig“ zurück.
-  const meldung = page.getByTestId("ausser-dienst-meldung");
+  const meldung = page.locator('[data-rolle="rueckgaengig"]');
   await expect(meldung).toContainText(`Rotkreuz Test ${kenner} ist außer Dienst.`);
   await expect(meldung).toContainText("beim nächsten Abgleich");
   await meldung.getByRole("button", { name: "Rückgängig" }).click();

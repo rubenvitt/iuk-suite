@@ -110,9 +110,6 @@
 .passend { display: flex; flex-direction: column; gap: 2px; max-width: min(360px, 80vw); }
 .kartenZeile { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 
-/* Meldung mit „Rückgängig“ nach dem Ziehen (IDA-385). */
-.meldung { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-
 /* ── Flyins ── */
 .abschnitt { display: flex; flex-direction: column; gap: 8px; margin-block-end: 20px; }
 .personZeile { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-block-end: 1px solid var(--iuk-linie); }

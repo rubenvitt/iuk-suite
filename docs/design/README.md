@@ -558,11 +558,16 @@ Dialog der Suite (`Popconfirm` oder `Modal`), nie `window.confirm`; ihr Text nen
 was danach anders ist („Es fällt aus Listen und Fristen, der Verlauf bleibt.“). Wo das Rückgängig
 billig ist, ist es der Rückfrage vorzuziehen — eine Rückfrage vor jedem Schritt wird weggeklickt.
 Zerstörende Knöpfe stehen nicht direkt neben harmlosen und nicht als roter Knopf in jeder
-Tabellenzeile (Falle 3). Vorbilder: Kommunikationspläne für „Rückgängig“ („Stelle gelöscht“ mit
-Knopf im Hinweis), Wartungsplan der Gerätewartung (speichert beim Tun, `_ui/Rueckgaengig.tsx`), dort „Akte endgültig löschen“ für die Rückfrage mit Folge, Lagerbuch für den
-schweren Fall (Artikel löschen erst nach Abtippen des Namens). Einen gemeinsamen Rückgängig-Baustein
-gibt es noch nicht: der Verlauf der Kommunikationspläne gehört zu ihrem Editor, die Meldung der
-Gerätewartung zu ihrem Layout. Wer die nächste baut, hebt die der Gerätewartung nach `core` (Regel oben).
+Tabellenzeile (Falle 3). Das „Rückgängig“ ist überall dieselbe Meldung: `melde(text, zurueck)` aus
+`useRueckgaengig` (`core/rueckgaengig`), unten in der Mitte, acht Sekunden, über den Seitenwechsel
+hinweg; nie ein selbst gebauter Knopf in `message` (`rueckgaengig.test.tsx` riegelt ab). Wo mehrere
+Schritte einzeln umkehrbar sind, bekommt jeder Gegenstand seinen `schluessel`; schreibt „Rückgängig“ den
+ganzen vorigen Stand zurück, bleibt er weg. Verschwindet mit der Aktion das Element unter dem Fokus,
+`fokus: true`. Eigene Wege behalten, was keine Meldung ist: der Verlauf der Editoren
+(Kommunikationspläne, Hallenplan), die Entnahme im Lagerbuch (zehn Minuten, am Vorgang) und die
+Gerätekarte im Update-Modus der Funkgeräte. Vorbilder: Wartungsplan der Gerätewartung (speichert beim
+Tun), dort „Akte endgültig löschen“ für die Rückfrage mit Folge, Lagerbuch für den schweren Fall
+(Artikel löschen erst nach Abtippen des Namens).
 
 ## Was eine Oberfläche zeigen muss, damit sie benutzbar ist
 

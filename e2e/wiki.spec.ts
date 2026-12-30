@@ -11,8 +11,12 @@ import { WIKI_E2E_GRUPPE } from "./helpers/wiki";
 const HOST = "wiki.localtest.me";
 const url = (p: string) => `http://${HOST}:${E2E_PORT}${p}`;
 
-async function anmelden(page: Page, wer: string): Promise<void> {
-  await devLogin(page, { host: HOST, email: `${wer}-${Date.now()}@localtest.me`, groups: "wiki-admin" });
+/**
+ * Immer dieselbe Person: in der e2e heißen alle „Dev User“, und die Personensuche der Gruppen rendert nur die ersten
+ * Treffer. Eine neue Person je Test schob die gesuchte dort aus dem Bild.
+ */
+async function anmelden(page: Page): Promise<void> {
+  await devLogin(page, { host: HOST, email: "wiki-verwaltung@localtest.me", groups: "wiki-admin" });
   await warteAufGestreamteInhalte(page);
 }
 
@@ -47,7 +51,7 @@ test.describe("Wiki am Desktop", () => {
 
   test("Seite anlegen, lesen, bearbeiten und speichern", async ({ page }) => {
     const nr = Date.now();
-    await anmelden(page, "wiki-schreiben");
+    await anmelden(page);
     await bereichAnlegen(page, `Technik ${nr}`);
     await seiteSchreiben(page, `Funkgeräte ${nr}`, "## Ausgabe\n\nGeräte gibt es im **Lager**.");
 
@@ -72,9 +76,25 @@ test.describe("Wiki am Desktop", () => {
     await expect(page.getByTestId("wiki-vergleich")).toContainText("Funkraum");
   });
 
+  // IDA-521: die gemeinsame Meldung hängt am Wurzel-Layout und übersteht den Wechsel auf die Bereichsseite.
+  test("Papierkorb: „Rückgängig“ steht nach dem Seitenwechsel noch da und holt die Seite zurück", async ({ page }) => {
+    const nr = Date.now();
+    await anmelden(page);
+    await bereichAnlegen(page, `Korb ${nr}`);
+    await seiteSchreiben(page, `Weg damit ${nr}`, "Inhalt");
+    await klickeWennRuhig(page.getByRole("button", { name: `Aktionen für Weg damit ${nr}` }));
+    await klickeWennRuhig(page.getByRole("menuitem", { name: "In den Papierkorb" }));
+    await expect(page.getByRole("heading", { level: 1, name: `Korb ${nr}` })).toBeVisible();
+    const meldung = page.locator('[data-rolle="rueckgaengig"]');
+    await expect(meldung).toContainText("Im Papierkorb.");
+    await klickeWennRuhig(meldung.getByRole("button", { name: "Rückgängig" }));
+    await expect(page.getByRole("heading", { level: 1, name: `Weg damit ${nr}` })).toBeVisible();
+    await expect(meldung).toHaveCount(0);
+  });
+
   test("Suchpalette findet eine Seite über Strg+K", async ({ page }) => {
     const nr = Date.now();
-    await anmelden(page, "wiki-suchen");
+    await anmelden(page);
     await bereichAnlegen(page, `Ausbildung ${nr}`);
     await seiteSchreiben(page, `Sprechfunk ${nr}`, "Das Rufzeichen kommt zuerst, dann die Meldung.");
     await page.goto(url("/"));
@@ -91,7 +111,7 @@ test.describe("Wiki am Desktop", () => {
 
   test("Freigabelink im Bereich-Flyin einschalten", async ({ page }) => {
     const nr = Date.now();
-    await anmelden(page, "wiki-freigabe");
+    await anmelden(page);
     const name = `Lage ${nr}`;
     await bereichAnlegen(page, name);
 
@@ -115,7 +135,7 @@ test.describe("Wiki am Desktop", () => {
 
   test("PDF durch eine neue Version ersetzen, die öffentliche Adresse bleibt", async ({ page, playwright }) => {
     const nr = Date.now();
-    await anmelden(page, "wiki-ersetzen");
+    await anmelden(page);
     const name = `Ordnung ${nr}`;
     await bereichAnlegen(page, name);
     await klickeWennRuhig(page.getByRole("main").getByRole("button", { name: "Freigabelink", exact: true }));
@@ -166,7 +186,7 @@ test.describe("Wiki am Desktop", () => {
   test("neue Seite mit Bild und Link auf eine Seite; neue Adresse des Bereichs; Datei und Papierkorb löschen (IDA-489)", async ({ page }) => {
     test.setTimeout(120_000);
     const nr = Date.now();
-    await anmelden(page, "wiki-folge");
+    await anmelden(page);
     const bereich = `Folge ${nr}`;
     await bereichAnlegen(page, bereich);
     await seiteSchreiben(page, `Akkus ${nr}`, "Nach dem Dienst laden.");
@@ -246,7 +266,7 @@ test.describe("Wiki am Desktop", () => {
     await devLogin(nutzer, { host: HOST, email, groups: "wiki-nutzer" });
     await warteAufGestreamteInhalte(nutzer);
 
-    await anmelden(page, "wiki-gruppen");
+    await anmelden(page);
     const bereich = `Redaktion ${nr}`;
     await bereichAnlegen(page, bereich);
     const bereichUrl = page.url();
@@ -310,7 +330,7 @@ for (const breite of [320, 390] as const) {
   test(`Wiki bei ${breite}px ohne seitlichen Überlauf`, async ({ page }) => {
     await page.setViewportSize({ width: breite, height: 800 });
     const nr = Date.now();
-    await anmelden(page, `wiki-schmal-${breite}`);
+    await anmelden(page);
     await bereichAnlegen(page, `Verpflegung und Unterkunft ${nr}`);
     await seiteSchreiben(page, `Ein recht langer Seitentitel mit Zusammensetzungen wie Feldkochherdbetriebsanleitung ${nr}`,
       "| Spalte | Wert |\n|---|---|\n| Feldkochherd | 1 |\n\n```\neine sehr lange Zeile im Codeblock, die nicht umbrechen darf, aber auch nicht die Seite breiter machen darf\n```");

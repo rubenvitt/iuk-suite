@@ -14,7 +14,7 @@ import type { Fremd } from "../_lib/pruefplan";
 import type { ArtDTO, PruefartDTO } from "../_lib/typen";
 import { oft, planJahr } from "../_lib/wartungsplan";
 import { planAusArt, planFuerServer, planKopie, type PlanPruefung, type PlanStand } from "./planBearbeiten";
-import { useRueckgaengig } from "./Rueckgaengig";
+import { useRueckgaengig } from "@/core/rueckgaengig/Rueckgaengig";
 import { Pillen, Tafel } from "./Tafel";
 import { ArtZeichen } from "./teile";
 import { usePlanAnlegen } from "./usePlanAnlegen";
@@ -28,7 +28,7 @@ const TIPP_MS = 700;
 export function PlanBlatt({ plan, katalog, geraete, heute }: { plan: ArtDTO; katalog: PruefartDTO[]; geraete: { id: string; name: string }[]; heute: string }) {
   const { message } = App.useApp();
   const router = useRouter();
-  const sag = useRueckgaengig();
+  const { melde } = useRueckgaengig();
   const anlegen = usePlanAnlegen();
   const [stand, setStand] = useState<PlanStand>(() => planAusArt(plan, katalog));
   const [zeichen, setZeichen] = useState(false);
@@ -49,7 +49,7 @@ export function PlanBlatt({ plan, katalog, geraete, heute }: { plan: ArtDTO; kat
     jetzt.current = neu;
     setStand(neu);
     speicher.plane(neu, ms);
-    if (was) sag(was, () => aendere(alt));
+    if (was) melde(was, () => aendere(alt));
   };
   const teil = (t: Partial<PlanStand>, was?: string, ms = 0) => aendere({ ...jetzt.current, ...t }, was, ms);
   const loeschen = async () => {
@@ -57,7 +57,7 @@ export function PlanBlatt({ plan, katalog, geraete, heute }: { plan: ArtDTO; kat
     const r = await planLoeschenAction(plan.id).catch(() => null);
     if (!r?.ok) return void message.error(r?.fehler ?? "Das Löschen ging nicht durch. Bitte noch einmal versuchen.");
     const alt = jetzt.current;
-    sag(`${alt.name} gelöscht`, () => anlegen(alt, undefined, plan.id));
+    melde(`${alt.name} gelöscht`, () => anlegen(alt, undefined, plan.id));
     router.push("/plaene");
   };
 

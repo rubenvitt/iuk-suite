@@ -7,6 +7,7 @@ import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { Statuschip } from "@/core/status/Statuschip";
 import { Kartentabelle, Zeilenaktionen, filterAktiv, nachText, trifftWert, werteAlsFilter, zustandsFilter, type FilterZustand } from "@/core/tabelle";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
+import { useRueckgaengig } from "@/core/rueckgaengig/Rueckgaengig";
 import { flyinBreite } from "@/core/theme/flyin";
 import { SPACE } from "@/core/theme/tokens";
 import { aktivSetzenAction, fahrzeugLoeschenAction } from "../_actions/verwaltung";
@@ -42,6 +43,7 @@ const ART_TEXT = Object.fromEntries(ARTEN.map((a) => [a.wert, a.text])) as Recor
  */
 export function FahrzeugVerwaltung({ liste, darfVerwalten, name, aufgaben = [] }: { liste: FahrzeugDTO[]; darfVerwalten: boolean; name: string; aufgaben?: Aufgabenliste[] }) {
   const { message, modal } = App.useApp();
+  const { melde } = useRueckgaengig();
   const [filter, setFilter] = useState<FilterZustand>({});
   const [formular, setFormular] = useState<{ eintrag: FahrzeugDTO | null } | null>(null);
   const [laeuft, setLaeuft] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten, name, aufgaben = [] }
    */
   function umschalten(f: Pick<FahrzeugDTO, "id" | "funkrufname">, aktiv: boolean): void {
     setLaeuft(f.id);
-    const key = `dienst-${f.id}`;
+    const schluessel = `dienst-${f.id}`;
     void aktivSetzenAction(f.id, aktiv)
       .then((ergebnis) => {
         if (!ergebnis.ok) {
@@ -67,21 +69,10 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten, name, aufgaben = [] }
           return;
         }
         if (aktiv) {
-          void message.success({ key, content: `${f.funkrufname} ist wieder im Dienst.` });
+          melde(`${f.funkrufname} ist wieder im Dienst.`, undefined, { schluessel });
           return;
         }
-        void message.info({
-          key,
-          duration: 10,
-          content: (
-            <span data-testid="ausser-dienst-meldung">
-              {f.funkrufname} ist außer Dienst. {FOLGE_AUSSER_DIENST}{" "}
-              <Button type="link" style={{ paddingInline: 0, height: "auto" }} onClick={() => { message.destroy(key); umschalten(f, true); }}>
-                Rückgängig
-              </Button>
-            </span>
-          ),
-        });
+        melde(`${f.funkrufname} ist außer Dienst. ${FOLGE_AUSSER_DIENST}`, () => umschalten(f, true), { schluessel });
       })
       .catch(() => void message.warning("Der Status ließ sich nicht ändern. Bitte die Seite neu laden."))
       .finally(() => setLaeuft(null));

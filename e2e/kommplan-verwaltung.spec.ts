@@ -80,7 +80,7 @@ test("Vorlage: als Kopie speichern, Neu aus Vorlage übernimmt den Inhalt, Vorla
   const keine = page.waitForResponse((r) => istAktion(r));
   await klickeWennRuhig(page.getByRole("menuitem", { name: "Vorlage archivieren" }));
   expect((await keine).status()).toBe(200);
-  await expect(page.locator(".kp-listenhinweis")).toContainText(`Vorlage „${titel}“ archiviert.`);
+  await expect(page.locator('[data-rolle="rueckgaengig"]')).toContainText(`Vorlage „${titel}“ archiviert.`);
   await expect(page.getByRole("table", { name: "Vorlagen" }).getByRole("link", { name: titel, exact: true })).toHaveCount(0);
   await expect(page.getByRole("table", { name: "Pläne" }).getByRole("link", { name: titel, exact: true })).toBeVisible();
   await page.goto(url("/archiv"));
@@ -99,9 +99,11 @@ test("Archiv: archivieren, Rückgängig, nur lesbar unter /p/<id>, wiederherstel
   let a = archiv();
   await klickeWennRuhig(page.getByRole("menuitem", { name: "Archivieren" }));
   expect((await a).status()).toBe(200);
-  await expect(page.locator(".kp-listenhinweis")).toContainText(`„${titel}“ archiviert.`);
+  const meldung = page.locator('[data-rolle="rueckgaengig"]');
+  await expect(meldung).toContainText(`„${titel}“ archiviert.`);
+  await expect(meldung.getByRole("button", { name: "Rückgängig" })).toBeFocused(); // die Zeile ist weg
   a = archiv();
-  await klickeWennRuhig(page.locator(".kp-listenhinweis").getByRole("button", { name: "Rückgängig" }));
+  await klickeWennRuhig(meldung.getByRole("button", { name: "Rückgängig" }));
   expect((await a).status()).toBe(200);
   await expect(page.getByRole("table", { name: "Pläne" }).getByRole("link", { name: titel })).toBeVisible();
   // endgültig archivieren und ansehen

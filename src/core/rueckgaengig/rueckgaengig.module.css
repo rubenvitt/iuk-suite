@@ -1,0 +1,19 @@
+/* Über Flyin und Dialog (antd 1000 plus Versatz): eine Zusage aus dem Flyin meldet sich, während er offen ist. */
+.stapel {
+  position: fixed; inset-inline: 16px; bottom: calc(24px + var(--iuk-rueckmeldung-platz, 0px)); z-index: 2010;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+/* Passt der Text nicht in eine Zeile, rutscht „Rückgängig“ darunter, statt ihn am Telefon zur schmalen Spalte zu machen. */
+.meldung {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; max-width: min(100%, 560px); padding: 4px 6px 4px 20px; border-radius: 18px; pointer-events: auto;
+  background: var(--iuk-tinte); color: var(--iuk-karte); box-shadow: 0 12px 32px -8px rgb(0 0 0 / .4); font-size: 15px; line-height: 1.45;
+  animation: hoch .28s cubic-bezier(.2, .9, .25, 1);
+}
+.meldung span { min-width: 0; padding-block: 11px; padding-inline-end: 8px; overflow-wrap: anywhere; }
+.meldung span:last-child { padding-inline-end: 14px; }
+.meldung button { margin-inline-start: auto; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.meldung button:hover { background: rgb(128 128 128 / .3); }
+.meldung button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+@keyframes hoch { from { transform: translateY(20px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .meldung { animation: none; } }
+@media print { .stapel { display: none; } }
