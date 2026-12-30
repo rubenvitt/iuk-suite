@@ -1,7 +1,8 @@
 /**
  * WER DARF DEN TECHNISCHEN CHECK ÖFFNEN UND SENDEN (IDA-490, Etappe 2). Zwei Wege:
  * - angemeldet mit Zugang zum Modul (`hatFahrzeugeZugang`): jedes Fahrzeug;
- * - die Sitzung aus dem Übergang (`sitzung.ts`): genau das eine Fahrzeug, an das sie gebunden ist.
+ * - die Sitzung aus dem Übergang (`sitzung.ts`): genau das eine Fahrzeug, an das sie gebunden ist, und nur solange
+ *   die Lagerbuch-Karte dahinter nicht gesperrt ist (IDA-516, bei jedem Zugriff gefragt).
  * Seite und Routen fragen beide dasselbe. Dazu die Hilfen der multipart-Routen (Vorbild `wartung/_lib/koerper.ts`).
  * Kein `"use client"`.
  */
@@ -9,6 +10,7 @@ import type { Session } from "next-auth";
 import type { AuditActor } from "@/core/audit/types";
 import { auditActor } from "@/core/audit/server";
 import { auth } from "@/core/auth";
+import { karteAktiv } from "@/app/m/lagerbuch/_lib/bereitstellung";
 import { getDb } from "../../_db/client";
 import { istFahrzeugeHost } from "../host";
 import { pruefeMeldelink } from "../meldelink";
@@ -25,7 +27,8 @@ export async function technikZugriff(cookie: string | undefined): Promise<Techni
   const viewer = (await auth())?.user ?? null;
   if (viewer && hatFahrzeugeZugang(viewer.groups)) return { art: "konto", viewer };
   const sitzung = await leseSitzung(cookie);
-  return sitzung ? { art: "sitzung", sitzung } : null;
+  if (!sitzung || (sitzung.karte && !karteAktiv(sitzung.karte))) return null;
+  return { art: "sitzung", sitzung };
 }
 
 /** Darf dieser Zugriff an diesem Fahrzeug arbeiten? Die Sitzung nur an ihrem. */

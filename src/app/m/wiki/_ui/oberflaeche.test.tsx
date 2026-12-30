@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "antd";
 import { exists, fillElement, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
-import { speichereEntwurf } from "@/core/entwurf/ablage";
+import { speichereEntwurf, vergissFluechtig } from "@/core/entwurf/ablage";
 import { flach, mitNachkommen, slugsAusPfad } from "../_lib/baum";
 import type { BereichMitBaum } from "../_lib/rahmen";
 import type { SeitenKnoten } from "../_lib/typen";
@@ -107,5 +107,19 @@ describe("Editor", () => {
     speichereEntwurf("wiki:seite:s1", { stand: { titel: "Funk", text: "# Entwurf", basis: 3 }, geaendert: Date.now(), pfad: "/", sendung: null });
     await mount(<App><Editor {...props} /></App>);
     expect(query<HTMLTextAreaElement>("#wiki-inhalt").value).toBe("# Entwurf");
+  });
+
+  it("zeigt den Entwurf einer anderen Person nicht (IDA-509)", async () => {
+    const html = document.documentElement;
+    try {
+      html.dataset.person = "k-00000000000000aa";
+      speichereEntwurf("wiki:seite:s1", { stand: { titel: "Funk", text: "# Von A", basis: 3 }, geaendert: Date.now(), pfad: "/", sendung: null });
+      vergissFluechtig();
+      html.dataset.person = "k-00000000000000bb";
+      await mount(<App><Editor {...props} /></App>);
+      expect(query<HTMLTextAreaElement>("#wiki-inhalt").value).toBe("# Alt");
+    } finally {
+      delete html.dataset.person;
+    }
   });
 });

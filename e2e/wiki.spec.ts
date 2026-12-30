@@ -52,8 +52,8 @@ test.describe("Wiki am Desktop", () => {
     await seiteSchreiben(page, `Funkgeräte ${nr}`, "## Ausgabe\n\nGeräte gibt es im **Lager**.");
 
     const artikel = page.getByRole("main");
-    // `##` wird `<h3>`: `#` ist `<h2>`, weil der Seitentitel das `<h1>` ist (`_lib/markdown/optionen.ts`, `ebeneVersatz`).
-    await expect(artikel.getByRole("heading", { level: 3, name: "Ausgabe" })).toBeVisible();
+    // Die erste benutzte Ebene ist `<h2>`, auch wenn sie im Text `##` ist: der Seitentitel ist das `<h1>`.
+    await expect(artikel.getByRole("heading", { level: 2, name: "Ausgabe" })).toBeVisible();
     await expect(artikel.locator("strong", { hasText: "Lager" })).toBeVisible();
 
     await klickeWennRuhig(page.getByTestId("wiki-bearbeiten"));
@@ -163,6 +163,79 @@ test.describe("Wiki am Desktop", () => {
     if (process.env.WIKI_BILD) await page.screenshot({ path: process.env.WIKI_BILD });
   });
 
+  test("neue Seite mit Bild und Link auf eine Seite; neue Adresse des Bereichs; Datei und Papierkorb löschen (IDA-489)", async ({ page }) => {
+    test.setTimeout(120_000);
+    const nr = Date.now();
+    await anmelden(page, "wiki-folge");
+    const bereich = `Folge ${nr}`;
+    await bereichAnlegen(page, bereich);
+    await seiteSchreiben(page, `Akkus ${nr}`, "Nach dem Dienst laden.");
+    await page.getByRole("main").getByRole("link", { name: bereich }).click();
+    await expect(page.getByRole("heading", { level: 1, name: bereich })).toBeVisible();
+    await warteAufGestreamteInhalte(page);
+
+    await klickeWennRuhig(page.getByRole("main").getByRole("button", { name: "Neue Seite" }));
+    const editor = page.getByTestId("wiki-editor");
+    await page.getByLabel("Titel", { exact: true }).fill(`Lageplan ${nr}`);
+    const inhalt = page.getByLabel("Inhalt", { exact: true });
+    await inhalt.fill("## Eins\n\n## Zwei\n\n");
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    const pdf = Buffer.from("%PDF-1.4\n% plan\n%%EOF");
+    await editor.locator('input[type="file"]').setInputFiles([{ name: "plan.png", mimeType: "image/png", buffer: png }, { name: "liste.pdf", mimeType: "application/pdf", buffer: pdf }]);
+    // Die Vorschau zeigt das Bild, bevor es die Seite gibt.
+    await expect.poll(() => editor.getByRole("img", { name: "plan.png" }).evaluate((b: HTMLImageElement) => b.naturalWidth)).toBe(1);
+    await editor.getByRole("button", { name: "Seite verlinken" }).click();
+    await page.getByRole("dialog", { name: "Seite verlinken" }).getByRole("combobox").fill(`Akkus ${nr}`);
+    await page.keyboard.press("Enter");
+    await expect(inhalt).toHaveValue(new RegExp(`\\[\\[Akkus ${nr}\\]\\]`));
+    await expect(inhalt).toBeFocused();
+    await page.getByTestId("wiki-speichern").click();
+    await expect(editor).toHaveCount(0, { timeout: 20_000 });
+    await warteAufGestreamteInhalte(page);
+    const artikel = page.getByTestId("wiki-artikel");
+    await expect.poll(() => artikel.getByRole("img", { name: "plan.png" }).evaluate((b: HTMLImageElement) => b.naturalWidth)).toBe(1);
+    await expect(artikel.getByRole("link", { name: `Akkus ${nr}` })).toHaveAttribute("href", new RegExp(`/akkus-${nr}$`));
+    await expect(page.getByTestId("wiki-datei")).toHaveCount(2);
+
+    // Das Inhaltsverzeichnis: schmal eingeklappt über dem Text, breit daneben; nie beides.
+    await expect(page.getByText("Auf dieser Seite").filter({ visible: true })).toHaveCount(1);
+    await page.setViewportSize({ width: 1700, height: 860 });
+    await expect(page.getByRole("navigation", { name: "Auf dieser Seite" }).getByRole("link", { name: "Zwei" })).toBeVisible();
+    await expect(page.getByText("Auf dieser Seite").filter({ visible: true })).toHaveCount(1);
+    await page.setViewportSize({ width: 1280, height: 860 });
+
+    const seite = page.url();
+    const zeile = page.getByTestId("wiki-datei").filter({ hasText: "liste.pdf" });
+    await klickeWennRuhig(zeile.getByRole("button", { name: "liste.pdf löschen" }));
+    await expect(page.getByText("Die Datei steht noch im Text der Seite.")).toBeVisible();
+    await page.getByRole("button", { name: "Löschen", exact: true }).click();
+    await expect(page.getByTestId("wiki-datei")).toHaveCount(1);
+
+    // Neue Adresse: die alte leitet um.
+    await page.goto(url("/bereiche"));
+    await warteAufGestreamteInhalte(page);
+    await klickeWennRuhig(page.getByRole("button", { name: `Aktionen für ${bereich}` }));
+    await klickeWennRuhig(page.getByRole("menuitem", { name: "Umbenennen" }));
+    const dialog = page.getByRole("dialog", { name: "Bereich umbenennen" });
+    await dialog.getByLabel("Adresse").fill(`Übung ${nr}`);
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(dialog).toBeHidden();
+    await page.goto(seite);
+    await page.waitForURL(url(`/b/uebung-${nr}/lageplan-${nr}`));
+    await warteAufGestreamteInhalte(page);
+
+    await klickeWennRuhig(page.getByRole("button", { name: `Aktionen für Lageplan ${nr}` }));
+    await klickeWennRuhig(page.getByRole("menuitem", { name: "In den Papierkorb" }));
+    await expect(page.getByRole("heading", { level: 1, name: bereich })).toBeVisible();
+    await page.goto(url("/papierkorb"));
+    await warteAufGestreamteInhalte(page);
+    const weg = page.getByTestId("wiki-papierkorb-zeile").filter({ hasText: `Lageplan ${nr}` });
+    await klickeWennRuhig(weg.getByRole("button", { name: `Aktionen für Lageplan ${nr}` }));
+    await klickeWennRuhig(page.getByRole("menuitem", { name: "Endgültig löschen" }));
+    await klickeWennRuhig(page.getByRole("dialog").getByRole("button", { name: "Endgültig löschen" }));
+    await expect(weg).toHaveCount(0);
+  });
+
   test("Gruppe anlegen, Person aufnehmen und ihr im Bereich das Schreiben geben (WIKI-3)", async ({ page, browser }) => {
     test.setTimeout(120_000);
     const nr = Date.now();
@@ -249,6 +322,13 @@ for (const breite of [320, 390] as const) {
     await klickeWennRuhig(page.getByTestId("wiki-bearbeiten"));
     await expect(page.getByTestId("wiki-editor")).toBeVisible();
     await pruefe("Editor");
+    // Die Werkzeugleiste bleibt eine Zeile, der Wechsel zur Vorschau immer erreichbar.
+    const leiste = page.getByRole("toolbar", { name: "Formatieren" });
+    expect((await leiste.boundingBox())!.height).toBeLessThan(56);
+    await page.getByRole("button", { name: "Vorschau zeigen" }).click();
+    await expect(page.getByLabel("Inhalt", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Text schreiben" }).click();
+    await expect(page.getByLabel("Inhalt", { exact: true })).toBeVisible();
     await page.goto(url("/"));
     await warteAufGestreamteInhalte(page);
     await klickeWennRuhig(page.getByTestId("wiki-seiten-knopf"));

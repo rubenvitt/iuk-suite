@@ -9,6 +9,7 @@ import { zeitFormat } from "@/core/zeit";
 import type { WikiDb } from "../_db/client";
 import { WIKI_WERKZEUGE } from "../_mcp/werkzeuge";
 import { API_BASIS, ENDPUNKTE, type Verb } from "./api/endpunkte";
+import { istWikiHost } from "./host";
 import type { Recht } from "./typen";
 import { bereicheLesen, schluesselListe } from "./vorgaenge";
 import type { PersonAkteur } from "./zugang";
@@ -31,16 +32,23 @@ const ZULETZT = zeitFormat("de-DE", { dateStyle: "medium", timeStyle: "short" })
 
 const ohneSchema = (adresse: string) => adresse.replace(/^https?:\/\//, "");
 
+/** Die Adresse, unter der die Anfrage kam; über den Apex (`/m/wiki`) die des Wiki-Hosts, dort liegt die API. */
 export function apiAdresseAus(kopf: Headers): string {
-  const host = prodHostsFor(getModule("wiki"))[0] ?? resolveHost(kopf);
+  const host = (istWikiHost(kopf) ? null : prodHostsFor(getModule("wiki"))[0]) ?? resolveHost(kopf);
   const proto = kopf.get("x-forwarded-proto")?.split(",")[0].trim() || (host.includes("localtest.me") || host.startsWith("localhost") ? "http" : "https");
   return `${proto}://${host}${API_BASIS}`;
+}
+
+/** Lokal der MCP-Host der Entwicklungsumgebung, sonst der eingerichtete. */
+export function mcpHostAus(kopf: Headers): string | null {
+  const lokal = /\.localtest\.me(:\d+)?$/.exec(resolveHost(kopf));
+  return lokal ? `mcp${lokal[0]}` : prodHostsFor(getModule("mcp"))[0] ?? null;
 }
 
 export function schnittstellenDaten(db: WikiDb, akteur: PersonAkteur, kopf: Headers): SchnittstellenDaten {
   const bereiche = bereicheLesen(db, akteur).map((b) => ({ id: b.id, name: b.name }));
   const namen = new Map(bereiche.map((b) => [b.id, b.name]));
-  const mcpHost = prodHostsFor(getModule("mcp"))[0];
+  const mcpHost = mcpHostAus(kopf);
   const api = apiAdresseAus(kopf);
   return {
     werkzeuge: WIKI_WERKZEUGE.map((w) => ({ name: w.name, titel: w.titel, schreibt: w.schreibt })),

@@ -19,6 +19,9 @@
  */
 import { randomBytes } from "node:crypto";
 import { herkunft, istMcpHost, MCP_SCOPES } from "./ressource";
+import { idTokenAnsprueche } from "@/core/auth/refresh";
+import { mcpAngemeldetSeit, vermerkeMcpAnmeldung } from "@/core/konto/mcpAnmeldung";
+import { istWiderrufen, widerrufenAb } from "@/core/konto/widerruf";
 import { entdecke, mcpClientIds, type Discovery } from "./token";
 
 export const PFADE = { registrierung: "/register", anmeldung: "/authorize", rueckweg: "/callback", token: "/token" } as const;
@@ -151,6 +154,16 @@ function mitParametern(basis: string, p: Record<string, string | null | undefine
 
 // ---------------------------------------------------------------- /authorize
 
+/**
+ * Verbinden verlangt immer den Passkey (IDA-516): sonst holte ein Gerät mit lebender Pocket-ID-Sitzung den Zugang nach
+ * „Von allen Geräten abmelden“ wortlos zurück. `none` bleibt stehen — da darf Pocket ID nichts fragen, und eine zu alte
+ * Anmeldung fällt bei `/token` durch.
+ */
+function promptMitPasskey(prompt: string | null): string {
+  const werte = (prompt ?? "").split(/\s+/).filter(Boolean);
+  return werte.includes("none") || werte.includes("login") ? werte.join(" ") : [...werte, "login"].join(" ");
+}
+
 export function anmeldungStarten(q: URLSearchParams, u: Umfeld): Weiter {
   const rueckweg = q.get("redirect_uri");
   // Ohne gültigen Rückweg wird nicht umgeleitet (RFC 6749, 4.1.2.1).
@@ -178,7 +191,7 @@ export function anmeldungStarten(q: URLSearchParams, u: Umfeld): Weiter {
       state: unserState,
       code_challenge: challenge,
       code_challenge_method: "S256",
-      prompt: q.get("prompt"),
+      prompt: promptMitPasskey(q.get("prompt")),
     }),
   };
 }
@@ -237,4 +250,31 @@ export function tokenAnfrage(f: URLSearchParams, u: Umfeld): TokenWeiter {
     return { ok: true, formular: new URLSearchParams({ grant_type: art, refresh_token: refresh, client_id: u.clientId }) };
   }
   return nein("unsupported_grant_type", "Nur authorization_code und refresh_token.");
+}
+
+/**
+ * Darf diese Antwort von Pocket ID an den Client? `false` = die Anmeldung dahinter liegt vor „Von allen Geräten
+ * abmelden“ (IDA-516) — dann bekommt er `invalid_grant` und verbindet sich neu. Beim Code sagt `auth_time` im
+ * ID-Token, wann sich die Person ausgewiesen hat, beim Refresh der Vermerk zum alten Refresh-Token. Die Tokens kommen
+ * hier frisch vom Token-Endpunkt, deshalb genügt Dekodieren ohne Signaturprüfung.
+ */
+export function antwortErlaubt(anfrage: URLSearchParams, rumpf: string, jetzt = Date.now()): boolean {
+  let t: Record<string, unknown> | null;
+  try {
+    t = JSON.parse(rumpf) as Record<string, unknown> | null;
+  } catch {
+    return true; // Kein Token darin, der Client bekommt die Antwort, wie sie ist.
+  }
+  const sub = idTokenAnsprueche(t?.access_token)?.sub;
+  if (typeof sub !== "string" || widerrufenAb(sub) === null) return true;
+  let seit: number | undefined;
+  if (anfrage.get("grant_type") === "refresh_token") {
+    seit = mcpAngemeldetSeit(anfrage.get("refresh_token") ?? "");
+  } else {
+    const authTime = idTokenAnsprueche(t?.id_token)?.auth_time;
+    seit = typeof authTime === "number" ? authTime : undefined;
+  }
+  if (seit === undefined || istWiderrufen(sub, seit)) return false;
+  vermerkeMcpAnmeldung(sub, [t?.access_token, t?.refresh_token].filter((x) => typeof x === "string"), seit, jetzt);
+  return true;
 }

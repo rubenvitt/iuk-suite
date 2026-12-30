@@ -57,6 +57,8 @@ function seede(): void {
     };
     seite(WIKI_E2E_SEITEN.start, WIKI_E2E_BEREICH.id, START, null, 0);
     seite(WIKI_E2E_SEITEN.unter, WIKI_E2E_BEREICH.id, "Nach jedem Dienst laden.", WIKI_E2E_SEITEN.start.id, 0);
+    // Slug aus der Zeit, als `dateien` noch nicht gesperrt war: die Leseansicht zeigt die Seite trotzdem.
+    seite(WIKI_E2E_SEITEN.dateien, WIKI_E2E_BEREICH.id, `Siehe [[${WIKI_E2E_SEITEN.unter.titel}|Laden]] und [Start](/b/${WIKI_E2E_BEREICH.slug}/${WIKI_E2E_SEITEN.start.slug}), nicht [intern](/b/${WIKI_E2E_INTERN.slug}/${WIKI_E2E_SEITEN.intern.slug}).`, null, 1);
     seite(WIKI_E2E_SEITEN.intern, WIKI_E2E_INTERN.id, "Steht nicht im Link.", null, 0);
     for (const [recht, klartext] of Object.entries(WIKI_E2E_SCHLUESSEL) as ["lesen" | "schreiben", string][]) {
       tx.insert(apiSchluessel).values({

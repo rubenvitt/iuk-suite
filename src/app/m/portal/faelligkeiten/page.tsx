@@ -22,6 +22,7 @@ export const dynamic = "force-dynamic";
 /**
  * „WAS STEHT AN" (IDA-297) — die Fristen aller Module an einer Stelle, je Person auf die Module
  * beschränkt, die sie verwaltet (`sichtbareQuellen`, dasselbe Prädikat wie der Riegel des Moduls).
+ * Wer keines mehr verwaltet, aber noch ein Abo hat, sieht nur, wie er es beendet.
  *
  * 404 statt 403 für alle ohne ein solches Modul, mit Audit-Zeile — dieselbe Bauform wie
  * `serverwartung/page.tsx`. Das Portal hat keine `loading.tsx`, der 404 ist also echt (Falle 23).
@@ -33,14 +34,25 @@ export const dynamic = "force-dynamic";
 export default async function FaelligkeitenPage() {
   const session = await auth();
   const quellen = sichtbareQuellen(sichtSchluessel(session?.user));
+  const personId = session?.user?.id;
   if (quellen.length === 0) {
+    // Wer alle Module verloren hat, kann sein Abo noch beenden (IDA-516); sonst bleibt es beim 404.
+    const rest = personId ? aboVon(personId) : null;
+    if (rest) {
+      vermerkeGruppen(rest, sichtSchluessel(session?.user));
+      return (
+        <>
+          <Seitenkopf titel="Was steht an" zurueck={{ titel: "Apps & Dienste", href: "/" }} />
+          <FaelligkeitenAboVerwalten nurBeenden />
+        </>
+      );
+    }
     auditDenied("portal", auditActor(session?.user));
     notFound();
   }
 
   const gruppen = nurSichtbare(sammle(quellen, new Date()), sichtSchluessel(session?.user));
   const v = versand();
-  const personId = session?.user?.id;
   const abo = v && personId ? aboVon(personId) : null;
   // Der Stand für den Fall ohne Verzeichnis (lokal); mit Pocket ID fragt der Takt dort (`personenGruppen.ts`).
   if (abo) vermerkeGruppen(abo, sichtSchluessel(session?.user));

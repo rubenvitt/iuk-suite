@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Avatar, Button, Dropdown } from "antd";
 import type { MenuProps } from "antd";
-import { signOut } from "next-auth/react";
 
+import { meldeAb } from "@/core/entwurf/abmelden";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { oeffneRueckmeldung } from "@/core/rueckmeldung/flyinZustand";
 import type { Rueckmeldeweg } from "@/core/rueckmeldung/konfiguration";
@@ -30,7 +30,7 @@ import s from "./menue.module.css";
  *   Server nur der Knopf und braucht kein `montiert`-Gatter.
  * - PROFIL und FEEDBACK sind echte `<a>`: das Profil liegt im Portal auf einem anderen Host, das
  *   Formular auf einem fremden. Kein Ziel, kein Eintrag — ein toter Link ist schlimmer als keiner.
- * - ABMELDEN läuft über `oidc-signout`, damit auch die Sitzung bei Pocket ID endet; `void`, damit
+ * - ABMELDEN läuft über `oidc-signout`, damit auch die Sitzung bei Pocket ID endet, und räumt die Entwürfe (`meldeAb`); `void`, damit
  *   ein scheiternder Aufruf keine unbehandelte Ablehnung hinterlässt.
  * - Anonym steht an derselben Stelle ein Anmelden-Knopf, und KEINE Modulliste.
  *
@@ -119,7 +119,7 @@ export function Nutzermenue({
     icon: <Icons8Ikone name="logout" />,
     label: "Abmelden",
     "data-testid": "abmelden",
-    onClick: () => void signOut({ callbackUrl: "/api/auth/oidc-signout" }),
+    onClick: () => void meldeAb(),
   };
 
   // Die Modulversion, ganz unten und gedämpft (IDA-328): eine Auskunft, keine Handlung.

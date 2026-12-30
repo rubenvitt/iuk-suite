@@ -372,8 +372,70 @@
   color: var(--wk-tinte);
 }
 
-.toc3 {
-  padding-inline-start: 12px !important;
+.toc a.toc2,
+.tocSchmal a.toc2 {
+  padding-inline-start: 12px;
+}
+
+.toc a.toc3,
+.tocSchmal a.toc3 {
+  padding-inline-start: 24px;
+}
+
+.tocSchmal {
+  margin-block: -16px 20px;
+  border-block-end: 1px solid var(--wk-linie);
+  font-size: 14px;
+}
+
+.tocSchmal summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 44px;
+  color: var(--wk-stahl);
+  cursor: pointer;
+  list-style: none;
+}
+
+.tocSchmal summary::-webkit-details-marker {
+  display: none;
+}
+
+.tocSchmal summary::after {
+  content: "";
+  inline-size: 7px;
+  block-size: 7px;
+  margin-inline-end: 4px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform 0.2s;
+}
+
+.tocSchmal[open] summary::after {
+  transform: rotate(-135deg);
+}
+
+.tocSchmal nav {
+  display: flex;
+  flex-direction: column;
+  padding-block-end: 8px;
+}
+
+.tocSchmal a {
+  display: flex;
+  align-items: center;
+  min-block-size: 40px;
+  color: var(--wk-tinte);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+@container lesen (min-width: 940px) {
+  .tocSchmal {
+    display: none;
+  }
 }
 
 .pfad {
@@ -603,6 +665,12 @@
   text-underline-offset: 3px;
 }
 
+.farben :global(.md-fehlt) {
+  color: var(--wk-stahl);
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
 .farben :global(.md) img {
   display: block;
   max-inline-size: 100%;
@@ -777,6 +845,39 @@
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
+}
+
+.modusKnopf {
+  flex: none;
+}
+
+@container wiki (min-width: 800px) {
+  .werkzeugleiste .modusKnopf {
+    display: none;
+  }
+}
+
+/* Am Telefon eine Zeile: die Werkzeuge scrollen seitlich, rechts steht der Wechsel zur Vorschau. */
+@container wiki (max-width: 799px) {
+  .werkzeugleiste {
+    flex-wrap: nowrap;
+  }
+
+  .werkzeugleiste .modusWahl {
+    display: none;
+  }
+
+  .werkzeuge {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .werkzeuge > * {
+    flex: none;
+  }
 }
 
 .editor {

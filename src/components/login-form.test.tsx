@@ -170,6 +170,14 @@ describe("Enter auf der Anmeldeseite führt zu Pocket ID", () => {
     expect(signInMock.mock.calls[0][1]).toEqual({ redirectTo: `${ORIGIN}/verwaltung` });
   });
 
+  it("nach „Von allen Geräten abmelden“ verlangt Pocket ID den Passkey (IDA-516)", async () => {
+    suchparameter.wert = new URLSearchParams({ callbackUrl: "/verwaltung", neu: "1" });
+    await mount(<LoginForm devLogin={false} />);
+    expect(document.querySelector("[role='status']")?.textContent).toContain("mit deinem Passkey neu an");
+    enter(document.body);
+    expect(signInMock.mock.calls[0]).toEqual(["pocket-id", { redirectTo: `${ORIGIN}/verwaltung` }, { prompt: "login" }]);
+  });
+
   // Ein zweites Enter während der Weiterleitung darf keinen zweiten
   // Autorisierungsfluss starten (zwei `state`-Cookies, einer läuft ins Leere).
   it("löst nur einmal aus, auch bei mehrfachem Enter", async () => {

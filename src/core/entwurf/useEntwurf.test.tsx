@@ -48,6 +48,7 @@ function Formular() {
 const gespeichert = () => ladeEntwurf<{ text: string }>("test:formular");
 
 beforeEach(() => {
+  delete document.documentElement.dataset.person;
   localStorage.clear();
   vergissFluechtig();
   antworten = [];
@@ -57,6 +58,7 @@ beforeEach(() => {
 afterEach(async () => {
   await unmount();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("useEntwurf", () => {
@@ -202,5 +204,77 @@ describe("useEntwurf", () => {
     await click("#verwerfen");
     expect(query<HTMLInputElement>("#feld").value).toBe("");
     expect(gespeichert()).toBeNull();
+  });
+
+  describe("eine liegende Sendung gehört der Person, die sie angestoßen hat (IDA-509)", () => {
+    const A = "k-00000000000000aa";
+    const B = "k-00000000000000bb";
+    let angemeldet = A;
+    const seiteVon = (marke: string) => {
+      vergissFluechtig();
+      angemeldet = marke;
+      document.documentElement.dataset.person = marke;
+    };
+    const ruhe = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    async function hinterlasse() {
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ person: angemeldet })));
+      seiteVon(A);
+      senden = async () => { throw new TypeError("Failed to fetch"); };
+      await mount(<Formular />);
+      await fill("#feld", "von A");
+      await click("#senden");
+      expect(query("#zustand").textContent).toBe("wartet");
+    }
+
+    it("B öffnet dasselbe Formular: nichts geht raus, nichts erscheint", async () => {
+      await hinterlasse();
+      await unmount();
+      const s = vi.fn(async () => ({ ok: true }));
+      senden = s;
+      seiteVon(B);
+      await mount(<Formular />);
+      await ruhe();
+      expect(s).not.toHaveBeenCalled();
+      expect(query<HTMLInputElement>("#feld").value).toBe("");
+      expect(query("#zustand").textContent).toBe("ruhe");
+    });
+
+    it("A öffnet es wieder: die Sendung geht raus", async () => {
+      await hinterlasse();
+      await unmount();
+      const s = vi.fn(async () => ({ ok: true }));
+      senden = s;
+      seiteVon(A);
+      await mount(<Formular />);
+      await ruhe();
+      expect(s).toHaveBeenCalledOnce();
+      expect(gespeichert()).toBeNull();
+    });
+
+    it("im offenen Tab von A wartet sie, solange der Server B oder niemanden sieht", async () => {
+      await hinterlasse();
+      const s = vi.fn(async () => ({ ok: true }));
+      senden = s;
+      for (const wer of [B, ""]) {
+        angemeldet = wer;
+        await act(async () => { window.dispatchEvent(new Event("online")); });
+        await ruhe();
+        expect(s).not.toHaveBeenCalled();
+        expect(query("#zustand").textContent).toBe("wartet");
+      }
+      angemeldet = A;
+      await act(async () => { window.dispatchEvent(new Event("online")); });
+      await ruhe();
+      expect(s).toHaveBeenCalledOnce();
+    });
+
+    it("schreibt nach dem Abmelden in einem anderen Tab den Entwurf nicht wieder hin", async () => {
+      await hinterlasse();
+      localStorage.clear();
+      angemeldet = "";
+      await act(async () => { window.dispatchEvent(new Event("online")); });
+      await ruhe();
+      expect(localStorage.length).toBe(0);
+    });
   });
 });

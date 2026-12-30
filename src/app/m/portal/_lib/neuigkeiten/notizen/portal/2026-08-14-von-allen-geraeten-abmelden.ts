@@ -10,7 +10,7 @@ const notiz: Releasenotiz = {
   inhalt: [
     absatz(
       "Im Nutzermenü oben rechts steht jetzt „Profil“. Darunter liegt „Von allen Geräten " +
-        "abmelden“: der Knopf beendet jede Sitzung deines Kontos, nicht nur die in diesem " +
+        "abmelden“: der Knopf beendet jede Sitzung in dieser Suite, nicht nur die in diesem " +
         "Browser. Der kurze Weg, wenn ein Gerät abhandenkommt.",
     ),
   ],

@@ -1207,6 +1207,14 @@ export const AUDIT_TABLES = {
       "primaryKey": [
         "sub"
       ]
+    },
+    "totes_refresh_token": {
+      "mode": "excluded",
+      "reason": "Technischer Vermerk (Fingerabdruck) zu einem von Pocket ID abgelehnten Refresh-Token; das Ende der Sitzung steht als session_revoke/idp_refresh im Protokoll."
+    },
+    "mcp_anmeldung": {
+      "mode": "excluded",
+      "reason": "Technischer Vermerk (Fingerabdruck) je MCP-Token, bei jedem Refresh neu; der Widerruf selbst ist über sitzung_widerruf auditiert."
     }
   }
 } as const satisfies Record<AuditModule, Record<string, AuditTableDecision>>;

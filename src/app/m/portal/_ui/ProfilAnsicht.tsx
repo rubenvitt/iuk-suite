@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Avatar, Button, Card, Modal, Space, Tag, Typography } from "antd";
-import { signOut } from "next-auth/react";
 
+import { meldeAb } from "@/core/entwurf/abmelden";
 import { initialen } from "@/core/shell/initialen";
 import { AVATAR_FARBEN } from "@/core/shell/profil";
 import { SPACE } from "@/core/theme/tokens";
@@ -83,7 +83,7 @@ export function ProfilAnsicht({
       // Widerruf geschrieben ist. Ueber `oidc-signout`, damit auch die Sitzung
       // beim Identitaetsanbieter endet (siehe die Begruendung in
       // `app/api/auth/oidc-signout/route.ts`).
-      await signOut({ callbackUrl: "/api/auth/oidc-signout" });
+      await meldeAb();
     } finally {
       setLaeuft(false);
       setFragt(false);
@@ -184,7 +184,8 @@ export function ProfilAnsicht({
         cancelText="Abbrechen"
         okButtonProps={{ danger: true, "data-testid": "alle-abmelden-ja" }}
       >
-        Alle bestehenden Sitzungen werden sofort ungültig. Das lässt sich nicht rückgängig machen.
+        Alle Sitzungen in Bereitstand und die Verbindungen zu KI-Assistenten enden sofort. Danach brauchst du überall
+        wieder deinen Passkey. Andere Dienste mit deinem Pocket-ID-Konto bleiben angemeldet.
       </Modal>
     </Space>
   );

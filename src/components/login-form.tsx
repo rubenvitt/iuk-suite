@@ -55,7 +55,10 @@ export function LoginForm({
    */
   hintergrund?: Hintergrund;
 }) {
-  const callbackUrl = useSearchParams().get("callbackUrl") ?? "/";
+  const suche = useSearchParams();
+  const callbackUrl = suche.get("callbackUrl") ?? "/";
+  // Nach „Von allen Geräten abmelden“ (`core/auth/neuanmeldung.ts`): Pocket ID muss den Passkey verlangen.
+  const neu = suche.get("neu") === "1";
   const [email, setEmail] = useState("dev@localtest.me");
   const [groups, setGroups] = useState("");
   const [angehakt, setAngehakt] = useState<string[]>([]);
@@ -72,7 +75,7 @@ export function LoginForm({
     // Allowlist in core/auth/redirect.ts sicher.
     signIn("pocket-id", {
       redirectTo: absoluteCallbackUrl(callbackUrl, window.location.origin),
-    }).catch(() => setWeiter(false));
+    }, neu ? { prompt: "login" } : undefined).catch(() => setWeiter(false));
   }
 
   const beiTaste = useEffectEvent((e: KeyboardEvent) => {
@@ -127,6 +130,12 @@ export function LoginForm({
           </div>
           <p className={styles.kicker}>Anmeldung</p>
           <h1 className={styles.titel}>Willkommen zurück</h1>
+
+          {neu && (
+            <p role="status" className={styles.hinweis}>
+              Du hast dich von allen Geräten abgemeldet. Melde dich mit deinem Passkey neu an.
+            </p>
+          )}
 
           <Button type="primary" block loading={weiter} onClick={zuPocketId}>
             <span className={styles.knopfInhalt}>

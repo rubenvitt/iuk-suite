@@ -238,7 +238,11 @@ describe("Auswahl", () => {
 });
 
 describe("personenGruppen", () => {
-  it("ohne Verzeichnis null, bei Ausfall wirft es", async () => {
+  it("im Betrieb ohne Verzeichnis wirft es, statt den alten Stand gelten zu lassen (IDA-516)", async () => {
+    await expect(personenGruppen(async () => ({ status: "unconfigured", gruppen: [], personen: [] }), false)).rejects.toThrow();
+  });
+
+  it("lokal ohne Verzeichnis null, bei Ausfall wirft es", async () => {
     expect(await personenGruppen(async () => ({ status: "unconfigured", gruppen: [], personen: [] }))).toBeNull();
     await expect(personenGruppen(async () => ({ status: "error", gruppen: [], personen: [] }))).rejects.toThrow();
   });
