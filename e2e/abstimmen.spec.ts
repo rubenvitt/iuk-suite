@@ -236,6 +236,21 @@ test("geheime Wahl: anlegen, öffnen, drei Stimmen am Telefon (eine ohne Antwort
   expect(bild.headers()["content-type"]).toContain("image/png");
   expect((await bild.body()).subarray(0, 4).toString("hex")).toBe("89504e47");
 
+  // 7b. Öffentliches Ergebnis an und wieder aus: der Bildoptimierer von Next gibt das Bild nie her (IDA-518). Er
+  //     hielte es trotz `no-store` mindestens vier Stunden vor, auch wenn die Route selbst längst 404 antwortet.
+  const schalter = page.getByRole("switch", { name: "Ergebnis über einen Link ohne Anmeldung zeigen" });
+  const zeichen = page.getByText(new RegExp(`^${BASIS}/ergebnis/`));
+  await klickeWennRuhig(schalter);
+  await expect(schalter).toBeChecked();
+  const bildpfad = `/m/abstimmen${new URL((await zeichen.first().innerText()).trim()).pathname}/bild.png`;
+  const optimierer = url(`/_next/image?url=${encodeURIComponent(bildpfad)}&w=1200&q=75`);
+  expect((await page.request.get(url(bildpfad))).status()).toBe(200);
+  expect((await page.request.get(optimierer)).status()).toBe(404);
+  await klickeWennRuhig(schalter);
+  await expect(schalter).not.toBeChecked();
+  await expect.poll(async () => (await page.request.get(url(bildpfad))).status()).toBe(404);
+  expect((await page.request.get(optimierer)).status()).toBe(404);
+
   // 8. Löschen nach der Auszählung: die Rückfrage nennt das Ergebnis und bietet vorher das Ergebnisbild an (IDA-471).
   await klickeWennRuhig(page.getByRole("button", { name: "Wahl löschen" }));
   const loeschfrage = page.getByRole("dialog").filter({ hasText: "Wahl löschen?" });
