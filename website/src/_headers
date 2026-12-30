@@ -2,7 +2,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://puls.rubeen.dev; connect-src 'self' https://puls.rubeen.dev; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 
 /schrift/*
   Cache-Control: public, max-age=31536000, immutable
