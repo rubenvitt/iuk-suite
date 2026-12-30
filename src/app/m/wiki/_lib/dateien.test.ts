@@ -3,12 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { revisionen } from "../_db/schema";
 import { DATEI_MAX_BYTES } from "./dateiGrenzen";
 import { dateinameAus, dateiWurzel, erkenneTyp } from "./dateien";
 import { ADMIN, IUK, NUTZER, person, GRUPPE } from "./testAkteure";
 import { testDb } from "./testDb";
 import {
-  bereichAnlegen, dateiErsetzen, dateiLesen, dateiLoeschen, dateienDerSeite, dateiSpeichern, freigabeEinschalten, freigabeOeffnen, seiteAnlegen, seiteLoeschen,
+  bereichAnlegen, bereichLoeschen, dateiErsetzen, dateiLesen, dateiLoeschen, dateienDerSeite, dateiSpeichern, freigabeEinschalten, freigabeOeffnen, papierkorb, seiteAnlegen, seiteEndgueltigLoeschen, seiteLesen, seiteLoeschen,
 } from "./vorgaenge";
 // Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
 const av = vi.hoisted(() => ({ pruefeUpload: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
@@ -120,6 +121,26 @@ describe("Dateien an Seiten", () => {
     await expect(laeuft).rejects.toBeInstanceOf(Error);
     expect(readFileSync(join(dateiWurzel(), d.id))).toEqual(pdf);
     expect(readdirSync(dateiWurzel())).toHaveLength(vorher);
+  });
+
+  it("endgültig aus dem Papierkorb: nur Admins, mit Unterseiten desselben Vorgangs, Fassungen und Ablage", async () => {
+    const { db, funk, seite } = aufbau();
+    const kind = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Kind", elternId: seite.id });
+    const frueher = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Früher weg", elternId: seite.id });
+    const d = await dateiSpeichern(db, IUK, kind.id, { name: "a.pdf", bytes: pdf });
+    const { ablage } = dateiLesen(db, IUK, d.id);
+    seiteLoeschen(db, IUK, frueher.id);
+    await new Promise((r) => setTimeout(r, 3)); // ein eigener Löschvorgang: anderer Zeitpunkt
+    await expect(seiteEndgueltigLoeschen(db, ADMIN, seite.id)).rejects.toMatchObject({ code: "ungueltig" });
+    seiteLoeschen(db, IUK, seite.id);
+    await expect(seiteEndgueltigLoeschen(db, IUK, seite.id)).rejects.toMatchObject({ code: "verboten" });
+    expect(await seiteEndgueltigLoeschen(db, ADMIN, seite.id)).toBe(2);
+    expect(existsSync(ablage)).toBe(false);
+    expect(() => seiteLesen(db, ADMIN, kind.id, { auchGeloescht: true })).toThrow(expect.objectContaining({ code: "nicht_gefunden" }));
+    expect(papierkorb(db, ADMIN, funk.id).map((s) => s.id)).toEqual([frueher.id]);
+    expect(db.select().from(revisionen).all().map((r) => r.seiteId)).toEqual([frueher.id]);
+    await seiteEndgueltigLoeschen(db, ADMIN, frueher.id);
+    expect(() => bereichLoeschen(db, ADMIN, funk.id)).not.toThrow();
   });
 
   it("löschen entfernt Zeile und Ablage", async () => {

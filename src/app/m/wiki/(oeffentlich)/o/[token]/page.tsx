@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { resolveHost } from "@/core/routing";
 import { getDb } from "../../../_db/client";
 import { aufrufZaehlen, freigabeOder404, ladeLeseansicht } from "../../../_lib/leseansicht";
 import { LESEANSICHT_METADATEN } from "../../../_lib/leseansichtMetadaten";
@@ -18,5 +20,5 @@ export default async function FreigabeStart({ params, searchParams }: {
   const daten = ladeLeseansicht(getDb(), f, null, typeof q === "string" ? q : "");
   if (!daten) notFound();
   await aufrufZaehlen(token, "");
-  return <Leseansicht token={token} daten={daten} />;
+  return <Leseansicht token={token} daten={daten} host={resolveHost(await headers())} />;
 }

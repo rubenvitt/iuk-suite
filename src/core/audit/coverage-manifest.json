@@ -1830,6 +1830,8 @@
   "src/app/m/wiki/_actions/wiki.ts#seiteVerschiebenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
   "src/app/m/wiki/_actions/wiki.ts#seiteLoeschenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
   "src/app/m/wiki/_actions/wiki.ts#seiteWiederherstellenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#seiteEndgueltigLoeschenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#dateiLoeschenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
   "src/app/m/wiki/_actions/wiki.ts#bereichAnlegenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
   "src/app/m/wiki/_actions/wiki.ts#bereichAendernAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
   "src/app/m/wiki/_actions/wiki.ts#bereicheSortierenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },

@@ -18,7 +18,9 @@ import { clientIpAus, RateLimiter } from "@/core/ratelimit";
 import { getDb, type WikiDb } from "../_db/client";
 import { istWikiHost } from "./host";
 import { WikiFehler, type Akteur, type BereichDTO, type SeitenKnoten } from "./typen";
-import { freigabeAufrufZaehlen, freigabeOeffnen, seiteNachSlug, seitenbaum, suchen } from "./vorgaenge";
+import { ladeBereich } from "./seiten";
+import type { Verweisziel } from "./verweise";
+import { freigabeAufrufZaehlen, freigabeOeffnen, seiteNachSlug, seitenbaum, suchen, verweisziele } from "./vorgaenge";
 
 export type FreigabeAkteur = Extract<Akteur, { art: "freigabe" }>;
 export interface Freigabe { akteur: FreigabeAkteur; bereich: BereichDTO }
@@ -78,6 +80,10 @@ export interface LeseDaten {
   liste: LeseEintrag[];
   seite: LeseSeite | null;
   suche: string;
+  /** Heutiger und frühere Slugs des Bereichs, für Links `/b/<bereich>/…` im Text. */
+  bereichSlugs: string[];
+  /** Für `[[Titel]]`: die Seiten dieses Bereichs, `pfad` ist der Slug. Leer, wenn der Text keinen solchen Link hat. */
+  ziele: Verweisziel[];
 }
 
 function flach(knoten: readonly SeitenKnoten[], tiefe = 0): LeseEintrag[] {
@@ -107,5 +113,9 @@ export function ladeLeseansicht(db: WikiDb, f: Freigabe, seitenSlug: string | nu
       } else throw e;
     }
   }
-  return { bereich: f.bereich.name, liste, seite, suche: q };
+  return {
+    bereich: f.bereich.name, liste, seite, suche: q,
+    bereichSlugs: [f.bereich.slug, ...(ladeBereich(db, f.bereich.id)?.alteSlugs ?? [])],
+    ziele: seite?.inhalt.includes("[[") ? verweisziele(db, f.akteur, f.bereich.id, (_, slug) => slug) : [],
+  };
 }
