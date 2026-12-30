@@ -384,6 +384,54 @@ describe("Rate-Limit auf demselben ${shareId}|${ip}", () => {
 });
 
 // ---------------------------------------------------------------------------
+// 4b. Erfundene IDs belegen keine Plätze echter Freigaben (IDA-510, CWE-410).
+// ---------------------------------------------------------------------------
+
+describe("erfundene Freigabe-IDs", () => {
+  /** Zwanzig Plätze statt zehntausend: dieselbe Mechanik, ohne 100 000 Anfragen. */
+  beforeEach(() => {
+    vi.doMock("@/core/ratelimit", async (original) => {
+      const echt = await original<typeof import("@/core/ratelimit")>();
+      return {
+        ...echt,
+        RateLimiter: class extends echt.RateLimiter {
+          constructor(opts: ConstructorParameters<typeof echt.RateLimiter>[0]) { super({ ...opts, maxKeys: 20 }); }
+        },
+      };
+    });
+  });
+  afterEach(() => vi.doUnmock("@/core/ratelimit"));
+
+  it("sperren eine echte Freigabe nicht, auch wenn ihr Speicher voll gesperrt ist", async () => {
+    for (let s = 0; s < 25; s++) for (let i = 0; i < 11; i++) await rufe(`erfunden-${s}`, { password: "x" }, { ip: "198.51.100.1" });
+    expect((await rufe("erfunden-neu", { password: "x" }, { ip: "198.51.100.1" })).status).toBe(429); // wirklich voll
+    expect((await rufe(SHARE_A, { password: PASSWORT }, { ip: "203.0.113.7" })).status).toBe(200);
+  });
+
+  it("verdrängen keinen halb verbrauchten Zähler einer echten Freigabe", async () => {
+    const versuch = () => rufe(SHARE_A, { password: FALSCHES_PASSWORT }, { ip: "203.0.113.7" });
+    for (let i = 0; i < 9; i++) await versuch();
+    for (let s = 0; s < 100; s++) await rufe(`erfunden-${s}`, { password: "x" }, { ip: "203.0.113.7" });
+    expect((await versuch()).status).toBe(401);
+    expect((await versuch()).status).toBe(429);
+  });
+
+  it("eine passwortfreie Freigabe zählt wie eine erfundene, und beide bekommen ihr 429", async () => {
+    for (const id of [UNBEKANNT, SHARE_OHNE_PASSWORT]) {
+      for (let i = 0; i < 10; i++) expect((await rufe(id, { password: "x" }, { ip: "203.0.113.9" })).status).toBe(401);
+      expect((await rufe(id, { password: "x" }, { ip: "203.0.113.9" })).status).toBe(429);
+    }
+  });
+
+  it("wechselnde IPv6-Adressen aus einem Netz bekommen zusammen zehn Versuche", async () => {
+    const status: number[] = [];
+    for (let i = 0; i < 12; i++) status.push((await rufe(SHARE_A, { password: FALSCHES_PASSWORT }, { ip: `2001:db8:1:200::${i}` })).status);
+    expect(status.filter((s) => s === 401)).toHaveLength(10);
+    expect(status.slice(10)).toEqual([429, 429]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // 5. Share-Bindung des Cookies.
 // ---------------------------------------------------------------------------
 
