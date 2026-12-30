@@ -62,6 +62,8 @@ export const ABRUF_OHNE_LOGIN = [
   { modul: "veranstaltungen", pfad: "/api/abruf" },
   // Die Hallentafel auf einem Bildschirm ohne Anmeldung (IDA-409); die Seite prüft Host und Schlüssel (`?k=`).
   { modul: "fahrzeuge", pfad: "/hallentafel" },
+  // Ihr Service Worker (IDA-503): reiner Programmtext, die Route prüft den Host.
+  { modul: "fahrzeuge", pfad: "/hallentafel/sw.js" },
   // Der technische Check am Fahrzeug (IDA-490): Übergang aus dem Lagerbuch, Seite, Senden, Sperren und Fotos. Jeder
   // Pfad prüft Host und Zugriff selbst (Konto mit Zugang oder die an ein Fahrzeug gebundene Sitzung).
   { modul: "fahrzeuge", pfad: "/technik" },

@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { zeitFormat } from "@/core/zeit";
+import { ERREICHBAR_PFAD, GESPEICHERT_KOPF, TAFEL_KENNUNG } from "../../_lib/halle/kopie";
 import { SeitenDauer } from "./HallenSeiten";
 import { seiteNeuLaden } from "./seiteNeuLaden";
 import s from "./akte.module.css";
@@ -15,10 +16,12 @@ export const HALLE_VERALTET_MS = 3 * HALLE_TAKT_MS;
 export const WECHSEL_MS = 30_000;
 const UHR_TAKT_MS = 15_000;
 const GEDULD_MS = 20_000;
-/** Ohne Anmeldung erreichbar (`core/routing.ts`) und 503, wenn die Datenbank des Moduls fehlt. */
-const ERREICHBAR_PFAD = "/api/health/fahrzeuge";
-/** Steht nur in einer fertigen Tafel, nicht auf einer Fehlerseite. */
-const KENNUNG = 'data-rolle="hallentafel"';
+
+/** Wann die gespeicherte Tafel vom Server kam (`_lib/halle/swQuelle.ts`); `null` ohne gespeicherte Tafel. */
+async function gespeichertUm(): Promise<number | null> {
+  const kopie = "caches" in window ? await caches.match(window.location.href) : undefined;
+  return Number(kopie?.headers.get(GESPEICHERT_KOPF)) || null;
+}
 
 export interface Schirmansicht { id: string; titel: string; inhalt: ReactNode }
 
@@ -34,6 +37,7 @@ export interface Schirmansicht { id: string; titel: string; inhalt: ReactNode }
  * - Dieselbe Fassung der App (`revision`): `router.refresh()` holt die Stände.
  * - Eine neue Fassung: die Seite lädt ganz neu, aber erst, wenn sie in zwei Takten nacheinander antwortet. Während
  *   der Übergabe laufen alte und neue nebeneinander.
+ * - Beim Start ist die App nicht da: dann steht hier die gespeicherte Tafel, sofort mit dem Hinweis (IDA-503).
  * - 404 (Link widerrufen) oder Umleitung (Sitzung abgelaufen) in zwei Takten nacheinander: dann zeigt sie das auch.
  */
 export function HallenSchirm({ ansichten, revision }: { ansichten: Schirmansicht[]; revision: string }) {
@@ -44,6 +48,8 @@ export function HallenSchirm({ ansichten, revision }: { ansichten: Schirmansicht
   const [dauer, setDauer] = useState(0);
   // Wann zuletzt eine fertige Tafel kam (Laden der Seite zählt mit), in der Zeit des Browsers.
   const zuletzt = useRef(0);
+  /** Beim Start war die App nicht da, und seither kam keine fertige Tafel. */
+  const ohneApp = useRef(false);
   /** Was der vorige Takt vorfand und dieser bestätigen muss. */
   const vorher = useRef("");
 
@@ -52,7 +58,11 @@ export function HallenSchirm({ ansichten, revision }: { ansichten: Schirmansicht
     const zeige = () => {
       const jetzt = Date.now();
       setText(format({ weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }, jetzt));
-      setVeraltetSeit(jetzt - zuletzt.current > HALLE_VERALTET_MS ? format({ hour: "2-digit", minute: "2-digit" }, zuletzt.current) : null);
+      const seit = zuletzt.current;
+      const tag = (t: number) => format({ day: "2-digit", month: "2-digit" }, t);
+      setVeraltetSeit(ohneApp.current || jetzt - seit > HALLE_VERALTET_MS
+        ? `${tag(seit) === tag(jetzt) ? "" : `${tag(seit)}, `}${format({ hour: "2-digit", minute: "2-digit" }, seit)}`
+        : null);
     };
     const bestaetigt = (fund: string): boolean => {
       const ja = vorher.current === fund;
@@ -70,15 +80,30 @@ export function HallenSchirm({ ansichten, revision }: { ansichten: Schirmansicht
         if (bestaetigt("gesperrt")) router.refresh();
         return;
       }
-      if (!probe.ok || !(await probe.text()).includes(KENNUNG)) return;
+      if (!probe.ok || !(await probe.text()).includes(TAFEL_KENNUNG)) return;
       zuletzt.current = Date.now();
+      ohneApp.current = false;
       zeige();
       if (!laeuft || laeuft === revision) {
         vorher.current = "";
         router.refresh();
       } else if (bestaetigt(`neu ${laeuft}`)) seiteNeuLaden();
     };
-    if (zuletzt.current === 0) zuletzt.current = Date.now();
+    const pruefeStart = async () => {
+      const geladen = zuletzt.current;
+      const da = await fetch(ERREICHBAR_PFAD, { cache: "no-store", signal: AbortSignal.timeout?.(GEDULD_MS) }).then((a) => a.ok, () => false);
+      if (da) return;
+      const stand = await gespeichertUm().catch(() => null);
+      // Ein Takt kann inzwischen eine fertige Tafel geholt haben.
+      if (zuletzt.current !== geladen) return;
+      ohneApp.current = true;
+      zuletzt.current = stand ?? geladen;
+      zeige();
+    };
+    if (zuletzt.current === 0) {
+      zuletzt.current = Date.now();
+      void pruefeStart();
+    }
     zeige();
     const uhr = setInterval(zeige, UHR_TAKT_MS);
     const takt = setInterval(() => { hole().catch(() => {}); }, HALLE_TAKT_MS);

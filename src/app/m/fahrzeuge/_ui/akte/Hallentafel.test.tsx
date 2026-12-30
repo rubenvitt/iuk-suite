@@ -111,8 +111,9 @@ describe("Hallentafel", () => {
 
   it("antwortet der Server drei Takte lang nicht, sagt die Tafel es; antwortet er wieder, ist der Hinweis weg", async () => {
     vi.useFakeTimers();
-    server(null);
+    server({});
     await mount(schirm([leereAkte()]));
+    server(null);
     await takt(HALLE_VERALTET_MS - HALLE_TAKT_MS);
     expect(queryAll('[role="status"]')).toEqual([]);
     await takt(HALLE_TAKT_MS + 15_000);
@@ -122,6 +123,20 @@ describe("Hallentafel", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(queryAll('[role="status"]')).toEqual([]);
   });
+
+  it.each([["vom selben Tag", 2 * 3_600_000, /^Keine Verbindung seit 10:00 Uhr/], ["von gestern", 24 * 3_600_000, /^Keine Verbindung seit 29\.12\.?, 12:00 Uhr/]])(
+    "startet ohne App mit der gespeicherten Tafel %s: der Hinweis steht sofort da, mit ihrem Stand (IDA-503)", async (_, alter, hinweis) => {
+      vi.useFakeTimers({ now: new Date("2026-12-30T11:00:00Z") });
+      vi.stubGlobal("caches", { match: async () => new Response("", { headers: { "x-gespeichert": String(Date.now() - alter) } }) });
+      server(null);
+      await mount(schirm([leereAkte()]));
+      await takt(0);
+      expect(query('[role="status"]').textContent).toMatch(hinweis);
+      server({});
+      await takt();
+      expect(queryAll('[role="status"]')).toEqual([]);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
 
   it("mehrere Ansichten wechseln sich ab, eine blätternde zeigt vorher alle Seiten", async () => {
     vi.useFakeTimers();
