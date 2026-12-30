@@ -13,7 +13,7 @@ describe("absenderAus", () => {
      * DIE ZEILE, WEGEN DER ES DIESE DATEI GIBT. Sie ersetzt
      * `lagerbuch/src/lib/auth/rateLimit.test.ts:33-38`.
      *
-     * Der Suite-Container ist direkt erreichbar (Betreiber, 03.08.2026). Wer ihn
+     * Der Suite-Container war direkt erreichbar (Betreiber, 03.08.2026). Wer ihn
      * direkt erreicht, setzt den Header VOLLSTAENDIG selbst — den ersten Eintrag
      * zu nehmen (`clientIpAus` bis 2026-08-21) oder den letzten
      * (lagerbuch/rateLimit.ts:29-35) macht dabei keinen Unterschied: beide
@@ -44,12 +44,18 @@ describe("absenderAus", () => {
     expect(absenderAus(kopf({ "cf-connecting-ip": "   " }))).toBe("direkt");
   });
 
-  it("der Praefix trennt die Namensraeume", () => {
-    // Ohne ihn koennte ein gefaelschtes `cf-connecting-ip: direkt` den
-    // Sammel-Eimer der kopflosen Aufrufer mitbenutzen oder umgekehrt verstopfen.
-    expect(absenderAus(kopf({ "cf-connecting-ip": "direkt" }))).toBe("cf:direkt");
-    expect(absenderAus(kopf({ "cf-connecting-ip": "direkt" })))
-      .not.toBe(absenderAus(kopf({})));
+  it("was keine IP-Adresse ist, bekommt keinen eigenen Eimer", () => {
+    // Seit IDA-510: ein erfundener Wert faellt in den Sammel-Eimer. Ein eigener
+    // Eimer je erfundenem Wert waere genau die Umgehung.
+    for (const wert of ["direkt", "modul:minute", "irgendwas-1", "irgendwas-2"]) {
+      expect(absenderAus(kopf({ "cf-connecting-ip": wert }))).toBe("direkt");
+    }
+  });
+
+  it("zaehlt IPv6 je Netz und IPv4-gemappt wie IPv4", () => {
+    expect(absenderAus(kopf({ "cf-connecting-ip": "2001:db8:1:200::1" }))).toBe("cf:2001:db8:1:200::");
+    expect(absenderAus(kopf({ "cf-connecting-ip": "2001:db8:1:2ff:9::7" }))).toBe("cf:2001:db8:1:200::");
+    expect(absenderAus(kopf({ "cf-connecting-ip": "::ffff:203.0.113.7" }))).toBe("cf:203.0.113.7");
   });
 
   it("trimmt den Wert, damit ein Leerzeichen keinen zweiten Eimer oeffnet", () => {

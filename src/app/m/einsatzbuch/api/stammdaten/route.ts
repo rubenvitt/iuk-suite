@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const db = getDb();
   const r = rechnerAusToken(db, bearerAus(req));
   if (!r) {
-    auditDenied("einsatzbuch");
+    if (bearerAus(req)) auditDenied("einsatzbuch");
     return fehler(401, "geraet_ungueltig", "Das Geräte-Token gilt nicht mehr.");
   }
   // Beide Ausgänge (200 und 304) zählen als Kontakt (Tabelle „Schnittstellen", Nr. 4).

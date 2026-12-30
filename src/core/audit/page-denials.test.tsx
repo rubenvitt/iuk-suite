@@ -25,6 +25,7 @@ import FreigabenPage from "@/app/m/aufgaben/freigaben/page";
 import RoutinenPage from "@/app/m/aufgaben/routinen/page";
 import VerteilenPage from "@/app/m/aufgaben/verteilen/page";
 import PersonenPage from "@/app/m/aufgaben/personen/page";
+import { moduleAdminPageOrNotFound, requireModuleAdmin } from "@/core/auth/guards";
 import VergleichPage from "@/app/m/feedback/(admin)/vergleich/page";
 let dir:string;
 let central:Database.Database;
@@ -93,6 +94,17 @@ it("no session at all writes no audit row, the 404 stays",async()=>{
  const events=queryAuditEvents().events;
  expect(events).toHaveLength(0);
  expect(events.some(e=>e.objectType==="login_required")).toBe(false);
+});
+
+it("module-admin guards write no row without a session, but one per signed-in refusal",async()=>{
+ session=null;
+ await expect(moduleAdminPageOrNotFound("qr")).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+ await expect(requireModuleAdmin("qr")).rejects.toThrow("Forbidden");
+ expect(queryAuditEvents().events).toEqual([]);
+ session={user:{id:caller.sub,groups:[]}};
+ await expect(moduleAdminPageOrNotFound("qr")).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+ await expect(requireModuleAdmin("qr")).rejects.toThrow("Forbidden");
+ expect(queryAuditEvents().events.map(e=>e.actor)).toEqual([{kind:"user",id:caller.sub},{kind:"user",id:caller.sub}]);
 });
 
 it("synthetic predicate fault: defensive plan denial also persists one event and preserves 404",async()=>{

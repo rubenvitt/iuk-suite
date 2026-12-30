@@ -49,8 +49,8 @@ export async function requireHelferZugang(): Promise<Viewer> {
 export async function requireHelferVerwaltenAktion(): Promise<Viewer> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istHelferHost(kopf)) { auditDenied("helfer", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   if (!darfHelferVerwalten(viewer.groups)) { auditDenied("helfer", auditActor(viewer)); throw new Error("Forbidden"); }
   return viewer;
 }

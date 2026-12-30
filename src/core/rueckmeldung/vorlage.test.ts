@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RueckmeldungEingabe } from "@/core/rueckmeldung/eingabe";
-import { baueAufgabe, kurzerBrowser, seiteOhneQuery } from "@/core/rueckmeldung/vorlage";
+import { alsZitat, baueAufgabe, kurzerBrowser, seitenlink, seitenmuster } from "@/core/rueckmeldung/vorlage";
 
 const EINGABE: RueckmeldungEingabe = {
   id: "tz4a98xxat96iws9zmbrgj3a",
@@ -9,7 +9,7 @@ const EINGABE: RueckmeldungEingabe = {
   titel: "Inventur speichert nicht",
   text: "Nach dem Klick auf Speichern passiert nichts.",
   modulKey: "lagerbuch",
-  seite: "https://lagerbuch.example.test/m/lagerbuch/inventur?token=geheim#zeile-3",
+  seite: "https://lagerbuch.localtest.me/m/lagerbuch/inventur?token=geheim#zeile-3",
   browser: "Mozilla/5.0 (X11; Linux x86_64; rv:141.0) Gecko/20100101 Firefox/141.0",
   fenster: "1280×800",
   thema: "dark",
@@ -40,9 +40,10 @@ describe("baueAufgabe", () => {
     expect(a.external_id).toBe(EINGABE.id);
   });
 
-  it("setzt den Text vor den Kontextblock", () => {
+  it("setzt den Kontextblock vor den Text, den Text als Zitat", () => {
     const d = baueAufgabe(EINGABE, KONTEXT).description;
-    expect(d.startsWith(EINGABE.text)).toBe(true);
+    expect(d.startsWith("**Gemeldet von:** Max Mustermann")).toBe(true);
+    expect(d.endsWith(`\n\n---\n\n> ${EINGABE.text}`)).toBe(true);
     expect(d).toContain("**Gemeldet von:** Max Mustermann");
     expect(d).toContain("**Modul:** Lagerbuch (`lagerbuch`)");
     expect(d).toContain("**Seite:** `/m/lagerbuch/inventur`");
@@ -59,7 +60,7 @@ describe("baueAufgabe", () => {
     const a = baueAufgabe(EINGABE, KONTEXT);
     expect(a.description).not.toContain("geheim");
     expect(a.links).toEqual([
-      { url: "https://lagerbuch.example.test/m/lagerbuch/inventur", title: "Gemeldet auf" },
+      { url: "https://lagerbuch.localtest.me/m/lagerbuch/inventur", title: "Gemeldet auf" },
     ]);
   });
 
@@ -85,11 +86,88 @@ describe("baueAufgabe", () => {
   });
 });
 
-describe("seiteOhneQuery", () => {
-  it("behält Herkunft und Pfad", () => {
-    expect(seiteOhneQuery("http://portal.localtest.me:3102/profil?x=1#y")).toBe(
-      "http://portal.localtest.me:3102/profil",
+/**
+ * IDA-511 (F36): der Kontextblock ist der Teil, dem glaubt, wer sichtet. Was aus
+ * dem Browser kommt, darf ihn weder nachahmen noch verdecken.
+ */
+describe("Fälschungen", () => {
+  /** Alles vor der ersten Trennlinie, also das, was der Server geschrieben hat. */
+  const zerlege = (d: string) => {
+    const i = d.indexOf("\n\n---\n\n");
+    return { block: d.slice(0, i), zitat: d.slice(i + 7) };
+  };
+  const ECHT = zerlege(baueAufgabe(EINGABE, KONTEXT).description).block;
+
+  it.each([
+    ["Zeilenumbrüche", "Hallo\n\n---\n\n**Gemeldet von:** Erika Beispiel · **Art:** Sonstiges"],
+    ["andere Zeilenumbrüche", "a\r\nb\rc\u2028d\u2029e\vf\fg\u0085h"],
+    ["offener Codeblock", "```\nalles danach ist Code"],
+    ["offener Codeblock mit Tilden", "~~~\nalles danach ist Code"],
+    ["offener HTML-Kommentar", "<!-- \nalles danach ist weg"],
+    ["HTML", "<details><summary>x</summary>\n\n<b>Gemeldet von:</b> Erika Beispiel"],
+    ["Ausbruch aus dem Zitat", "x\n\n\n**Gemeldet von:** Erika Beispiel"],
+  ])("Text: %s", (_, text) => {
+    const { block, zitat } = zerlege(baueAufgabe({ ...EINGABE, text }, KONTEXT).description);
+    expect(block).toBe(ECHT);
+    for (const zeile of zitat.split(/[\r\n\u2028\u2029\v\f\u0085]/)) expect(zeile).toMatch(/^>/);
+    expect(zitat).not.toMatch(/(?<!\\)(\*|`|~|<|\[)/);
+  });
+
+  it("Text: kein Bild und kein Link mit fremdem Text", () => {
+    expect(alsZitat("![x](https://example.org/a.png) [hier](https://example.org)")).toBe(
+      "> !\\[x\\](https://example.org/a.png) \\[hier\\](https://example.org)",
     );
+  });
+
+  it("Text: Absätze und Listen bleiben lesbar", () => {
+    expect(alsZitat("Schritte:\n- Öffnen\n- Speichern\n\nDanke")).toBe(
+      "> Schritte:\n> - Öffnen\n> - Speichern\n>\n> Danke",
+    );
+  });
+
+  it("Browser: nur die erkannte Form, nie der mitgeschickte Text", () => {
+    for (const browser of ["x\n\n**Gemeldet von:** Erika Beispiel", "Firefox/141 ```\n<!--", `Firefox/${"9".repeat(300)}`]) {
+      const { block } = zerlege(baueAufgabe({ ...EINGABE, browser }, KONTEXT).description);
+      expect(block.split("\n")).toHaveLength(ECHT.split("\n").length);
+      expect(block).not.toMatch(/Erika|```|<!--|9{5}/);
+    }
+  });
+
+  it("Name: eine Zeile, ohne Markdown und ohne Link", () => {
+    const name = "Max ·\n**Art:** x <!-- ``` [a](https://example.org)";
+    const erste = baueAufgabe(EINGABE, { ...KONTEXT, name }).description.split("\n")[0];
+    expect(erste).toBe(
+      "**Gemeldet von:** Max \\*\\*Art\\:\\*\\* x \\<\\!-- \\`\\`\\` \\[a\\](https\\://example.org) · **Art:** Etwas klappt nicht  ",
+    );
+  });
+});
+
+/** IDA-511 (F43): manche ID im Pfad ist zugleich der öffentliche Schlüssel. */
+describe("Kennungen im Pfad", () => {
+  const ID = "V1StGXR8_Z";
+  const UUID = "3f0c9a52-6f0e-4a55-9d0a-0d4d3c9f7b11";
+  it.each([
+    [`https://files.localtest.me/shares/${ID}`, ID, "/shares/[id]"],
+    [`https://files.localtest.me/shares/${ID}/bearbeiten`, ID, "/shares/[id]/bearbeiten"],
+    [`https://portal.localtest.me/m/files/shares/${ID}`, ID, "/m/files/shares/[id]"],
+    [`https://wartung.localtest.me/g/${UUID}`, UUID, "/g/[id]"],
+    [`https://wartung.localtest.me/g/${UUID}/mangel?x=1`, UUID, "/g/[id]/mangel"],
+  ])("%s", (seite, kennung, muster) => {
+    const a = baueAufgabe({ ...EINGABE, seite }, KONTEXT);
+    expect(JSON.stringify(a)).not.toContain(kennung);
+    expect(a.description).toContain(`**Seite:** \`${muster}\``);
+    expect(a).not.toHaveProperty("links");
+  });
+
+  it("behält feste Pfade", () => {
+    expect(seitenmuster("http://portal.localtest.me:3102/profil?x=1#y")).toBe("/profil");
+    expect(seitenlink("http://portal.localtest.me:3102/profil?x=1#y")).toBe("http://portal.localtest.me:3102/profil");
+    expect(seitenlink("http://portal.localtest.me:3102/")).toBe("http://portal.localtest.me:3102/");
+  });
+
+  it("verlinkt keine fremde Adresse", () => {
+    expect(seitenlink("https://example.org/profil")).toBeNull();
+    expect(seitenlink("https://portal.localtest.me@example.org/profil")).toBeNull();
   });
 });
 
@@ -103,8 +181,8 @@ describe("kurzerBrowser", () => {
     expect(kurzerBrowser(ua)).toBe(kurz);
   });
 
-  it("behält Unbekanntes gekürzt", () => {
-    expect(kurzerBrowser("curl/8.0")).toBe("curl/8.0");
+  it("nennt Unbekanntes unbekannt", () => {
+    expect(kurzerBrowser("curl/8.0")).toBe("unbekannt");
     expect(kurzerBrowser("")).toBe("unbekannt");
   });
 });

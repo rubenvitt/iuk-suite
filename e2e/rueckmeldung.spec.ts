@@ -138,7 +138,7 @@ test("eine Rückmeldung kommt in Zunder an — mit Name, ohne E-Mail, ohne Query
 
   const einwuerfe = (await (await request.get(`${ZUNDER}/__test/einwuerfe`)).json()) as {
     ref: string;
-    aufgabe: { title: string; description: string; type?: string; links: { url: string }[] };
+    aufgabe: { title: string; description: string; type?: string; links?: { url: string }[] };
   }[];
   const ref = await kennung.textContent();
   const eintrag = einwuerfe.find((e) => e.ref === ref);
@@ -150,7 +150,7 @@ test("eine Rückmeldung kommt in Zunder an — mit Name, ohne E-Mail, ohne Query
   expect(eintrag?.aufgabe.description).toContain("**Gemeldet von:**");
   expect(eintrag?.aufgabe.description).not.toContain("@");
   expect(eintrag?.aufgabe.description).not.toContain("geheim");
-  expect(eintrag?.aufgabe.links[0]?.url).toBe(portal("/"));
+  expect(eintrag?.aufgabe.links?.[0]?.url).toBe(portal("/"));
 });
 
 test("fällt Zunder aus, bleibt der Text stehen", async ({ page }) => {

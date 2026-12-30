@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { beforeEach, vi } from "vitest";
 
 /**
  * ZEITBUDGET FUER DOM-TESTS (IDA-244): 30 s statt Vitests 5 s, aber NUR in der
@@ -169,3 +169,12 @@ function bewegungAbschalten(): void {
     }
   }
 }
+
+/*
+ * Die Grenze für Ablehnungen im Audit (`core/audit/drossel.ts`, `ablehnungEntscheiden`) zählt prozessweit je
+ * Stunde und liegt auf `globalThis`, überlebt also auch `vi.resetModules()`. Ohne das Leeren hinge ein Test
+ * davon ab, wie oft die Tests davor abgewiesen wurden.
+ */
+beforeEach(() => {
+  delete (globalThis as { __suiteAuditAblehnungen?: unknown }).__suiteAuditAblehnungen;
+});
