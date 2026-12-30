@@ -29,6 +29,6 @@ it("kein Test legt vor jedem Fall alle Datenbanken an", () => {
     .split("\0")
     .filter((d) => d !== "" && d !== "src/core/test-datenbank.test.ts");
   expect(dateien.length).toBeGreaterThan(100);
-  const verstoesse = dateien.filter((d) => /beforeEach\((?:(?!\n\}\);)[\s\S])*?^\s*migrateAllModules\(\)/m.test(readFileSync(d, "utf8")));
+  const verstoesse = dateien.filter((d) => /beforeEach\((?!.*\}\);$)(?:(?!\n\}\);)[\s\S])*?^\s*migrateAllModules\(\)/m.test(readFileSync(d, "utf8")));
   expect(verstoesse, "migriereModule(\"<modul>\") aus core/test-datenbank verwenden").toEqual([]);
 });

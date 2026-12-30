@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { rmSync } from "node:fs";
 import { queryAuditEvents } from "@/core/audit/storage";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 import { SID_COOKIE } from "../_lib/sitzung";
 import { POST as abmeldung } from "./abmeldung/route";
 import { GET as progress } from "./progress/route";
@@ -15,7 +15,7 @@ beforeEach(() => {
   rmSync(DIR, { recursive: true, force: true });
   process.env.DATA_DIR = DIR; process.env.SUITE_HOST_UAV = HOST;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("uav");
 });
 
 const req = (method: string, cookie?: string) => new Request("http://x/api", { method, headers: { host: HOST, ...(cookie ? { cookie } : {}) } });
