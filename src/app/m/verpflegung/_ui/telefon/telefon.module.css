@@ -62,12 +62,9 @@
 .feldzeile .knopf { flex: none }
 .karteRaster { display: grid; grid-template-columns: minmax(0, 1fr) }
 .lesebahn { margin-inline: auto }
-.titelzeile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 2px 12px }
+.titelzeile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 0 2px 12px }
 .titel { font-family: var(--vt-display); font-weight: 720; font-stretch: 110%; font-size: 28px; line-height: 1.1; letter-spacing: -.012em; overflow-wrap: anywhere; text-wrap: balance; max-width: 100% }
-.fach {
-  font-size: 12px; font-weight: 600; border: 1px solid var(--vt-linie); border-radius: 7px;
-  padding: 2px 7px; background: var(--vt-karte); white-space: nowrap; color: var(--vt-tinte);
-}
+.unterTitel { font-size: 14px; color: var(--vt-stahl) }
 .bestandszahl { font-family: var(--vt-display); font-weight: 700; font-size: 36px; line-height: 1.05; font-variant-numeric: tabular-nums }
 .bestandszahl small { font-size: 16px; margin-left: 4px }
 .unterzeile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; margin-top: 12px }
@@ -85,6 +82,8 @@
 .zeilehaupt { flex: 1; min-width: 0 }
 .name { font-weight: 600; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere }
 .meta { display: flex; align-items: center; gap: 7px; margin-top: 5px; flex-wrap: wrap; font-size: 13px; color: var(--vt-stahl) }
+/* Höchstens ein Etikett je Zeile, und es steht rechts (Abschnitt „Halle“, `docs/design/README.md`). */
+.metaWeit { justify-content: space-between }
 .mono { font-family: var(--vt-mono); font-size: 13px }
 .mhd { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums }
 .mengenchip { font-family: var(--vt-display); font-weight: 700; font-size: 20px; line-height: 1; text-align: right; font-variant-numeric: tabular-nums }

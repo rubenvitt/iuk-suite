@@ -16,7 +16,7 @@ import {
 import { zustandAus } from "../../_lib/bestand";
 import type { ArtikelDTO, ChargeSicht, Ergebnis, OrtDTO } from "../../_lib/typen";
 import { Kamera } from "./Kamera";
-import { Ampel, ArtikelListe, Fehler, Menge, Stepper, Zurueck, ZustandChips, type ListenZeile, type Treffer } from "./teile";
+import { Ampel, ArtikelListe, Fehler, Menge, Stepper, Zurueck, DringendChip, type ListenZeile, type Treffer } from "./teile";
 import s from "./telefon.module.css";
 
 /**
@@ -118,17 +118,19 @@ function ArtikelKopf({ art, chargen, ort, onZurueck }: { art: ArtikelDTO; charge
       <Zurueck onClick={onZurueck} />
       <div className={s.titelzeile}>
         <h1 className={s.titel} style={{ margin: 0 }}>{art.name}</h1>
-        <span className={s.fach}>{art.kategorie}</span>
+        <div className={s.unterTitel}>{art.kategorie}{art.vorlaeufig && ", vorläufig"}</div>
       </div>
       <div className={`${s.karte} ${s.pad}`}>
         <div className={s.kartentitel} style={{ padding: 0 }}>{ort ? `Bestand ${ort.kurz}` : "Bestand"}</div>
         <div className={s.unterzeile} style={{ marginTop: 2 }}>
           <div className={s.bestandszahl} data-rolle="bestand-zahl">{zahlText(summe)}<small>{einheitText(summe, art.einheit)}</small></div>
-          {naechste && <div className={s.meta} style={{ marginTop: 0 }}><span className={s.mhd} style={{ fontSize: 13 }}>{datumLang(naechste.mhd)}</span><Ampel status={naechste.status} /></div>}
+          <DringendChip zustand={zustand} ampel={naechste?.status ?? null} />
         </div>
-        {zustand.gesperrt + zustand.abgelaufen > 0 && <div className={s.meta}><ZustandChips zustand={zustand} /></div>}
-        {(art.ean || art.vorlaeufig) && (
-          <div className={s.meta}>{art.ean && <span className={s.mono}>{art.ean}</span>}{art.vorlaeufig && <span className={`${s.chip} ${s.gelb}`}>vorläufig</span>}</div>
+        {(naechste || art.ean) && (
+          <div className={`${s.meta} ${s.metaWeit}`}>
+            {naechste && <span>Läuft als Nächstes ab: {datumLang(naechste.mhd)}</span>}
+            {art.ean && <span className={s.mono}>{art.ean}</span>}
+          </div>
         )}
       </div>
     </>
@@ -163,7 +165,7 @@ function ChargenWahl({ chargen, art, wahl, setWahl, zuerst, sperrtGesperrte, mit
               <div className={s.mhd}>{datumLang(c.mhd)}</div>
               <div className={s.meta}>
                 <Ampel status={c.status} />
-                {mitOrt && <span className={s.mono}>{c.ortKurz}</span>}
+                {mitOrt && <span>{c.ortKurz}</span>}
                 {aus && <span>Verbrauchsdatum überschritten</span>}
               </div>
             </div>
@@ -576,7 +578,7 @@ function OrtWahl({ orte, ortId, onWahl, onZu }: { orte: OrtDTO[]; ortId: string 
               <Icons8Ikone name="marker" groesse={20} />
               <div className={s.zeilehaupt}>
                 <div className={s.name}>{o.name}</div>
-                <div className={s.meta}><span className={s.mono}>{o.kurz}</span></div>
+                <div className={s.meta}>{o.kurz}</div>
               </div>
               {o.id === ortId && <span className={`${s.chip} ${s.grau}`}>gewählt</span>}
             </button>

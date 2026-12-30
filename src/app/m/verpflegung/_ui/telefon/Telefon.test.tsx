@@ -110,8 +110,20 @@ describe("Telefon — Helferliste und Knöpfe (IDA-382)", () => {
   it("nennt bei gemischtem Bestand, wie viel ausgebbar und wie viel gesperrt ist", async () => {
     await mount(<Telefon d={gemischt} />);
     const zeile = query("[data-rolle='artikel-zeile']");
-    expect(zeile.querySelector("[data-rolle='bestand']")!.textContent).toBe("8 von 10 Dosen ausgebbar");
+    expect(zeile.querySelector("[data-rolle='bestand']")!.textContent).toBe("8 von 10 ausgebbar");
     expect(zeile.querySelector("[data-rolle='gesperrt']")!.textContent).toBe("2 gesperrt");
+  });
+
+  it("zeigt je Artikel höchstens ein Etikett, das dringendste, und bei guter Ware keins", async () => {
+    const alt = { ...D.chargen[0], id: "ch-mhd", menge: 4, status: { ampel: "rot" as const, tage: -3, abgelaufen: true, gesperrt: false } };
+    const bald = { ...D.chargen[0], id: "ch-bald", status: { ampel: "gelb" as const, tage: 9, abgelaufen: false, gesperrt: false } };
+    const gut = { ...D.chargen[0], id: "ch-gut", status: { ampel: "ok" as const, tage: 400, abgelaufen: false, gesperrt: false } };
+    const chips = () => [...query("[data-rolle='artikel-zeile']").querySelectorAll("[class*='chip']")].map((c) => c.textContent);
+    for (const [chargen, soll] of [[[alt, bald], ["4 abgelaufen"]], [[bald, gut], ["in 9 Tagen"]], [[gut], []]] as const) {
+      await mount(<Telefon d={{ ...D, chargen: [...chargen] }} />);
+      expect(chips()).toEqual(soll);
+      await unmount();
+    }
   });
 
   it("der gesperrte Einbuchen-Knopf sagt, was fehlt", async () => {

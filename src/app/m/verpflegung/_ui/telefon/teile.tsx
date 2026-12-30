@@ -10,8 +10,10 @@ import s from "./telefon.module.css";
 
 /** Bausteine der Telefonansicht. Ohne antd (öffentliche Ansichtsklasse). */
 
+/** Restzeit einer Charge: farbig nur, wenn etwas zu tun ist. Was in Ordnung ist, bleibt Text. */
 export function Ampel({ status }: { status: MhdStatus }) {
-  return <span className={`${s.chip} ${s[status.ampel]}`}>{status.gesperrt ? "gesperrt" : restKurz(status.tage)}</span>;
+  const text = status.gesperrt ? "gesperrt" : restKurz(status.tage);
+  return status.ampel === "ok" ? <span>{text}</span> : <span className={`${s.chip} ${s[status.ampel]}`}>{text}</span>;
 }
 
 export function Menge({ menge, einheit }: { menge: number; einheit: string }) {
@@ -73,21 +75,17 @@ export type Treffer = { ean: string; artikelId: string | null };
  */
 export type ListenZeile = { artikel: ArtikelDTO; bestand: number; ampel: MhdStatus | null; zustand: Zustand };
 
-/** „8 von 10 Packungen ausgebbar“ bei gesperrter Ware, sonst „Bestand 10 Packungen“. */
+/** „8 von 10 ausgebbar“ bei gesperrter Ware, sonst „10 Packungen“. */
 export function bestandText(bestand: number, z: Zustand, einheit: string): string {
-  if (z.gesperrt <= 0) return `Bestand ${zahlText(bestand)} ${einheitText(bestand, einheit)}`;
-  const frei = runde(bestand - z.gesperrt);
-  return `${zahlText(frei)} von ${zahlText(bestand)} ${einheitText(bestand, einheit)} ausgebbar`;
+  if (z.gesperrt <= 0) return `${zahlText(bestand)} ${einheitText(bestand, einheit)}`;
+  return `${zahlText(runde(bestand - z.gesperrt))} von ${zahlText(bestand)} ausgebbar`;
 }
 
-/** Die Mengenchips daneben: „2 gesperrt“, „4 abgelaufen“. */
-export function ZustandChips({ zustand }: { zustand: Zustand }) {
-  return (
-    <>
-      {zustand.gesperrt > 0 && <span className={`${s.chip} ${s.rot}`} data-rolle="gesperrt">{zahlText(zustand.gesperrt)} gesperrt</span>}
-      {zustand.abgelaufen > 0 && <span className={`${s.chip} ${s.rot}`} data-rolle="abgelaufen">{zahlText(zustand.abgelaufen)} abgelaufen</span>}
-    </>
-  );
+/** Das EINE Etikett eines Artikels, das Dringendste zuerst: gesperrt, abgelaufen, läuft bald ab. Sonst keins. */
+export function DringendChip({ zustand, ampel }: { zustand: Zustand; ampel: MhdStatus | null }) {
+  if (zustand.gesperrt > 0) return <span className={`${s.chip} ${s.rot}`} data-rolle="gesperrt">{zahlText(zustand.gesperrt)} gesperrt</span>;
+  if (zustand.abgelaufen > 0) return <span className={`${s.chip} ${s.rot}`} data-rolle="abgelaufen">{zahlText(zustand.abgelaufen)} abgelaufen</span>;
+  return ampel && ampel.ampel !== "ok" ? <Ampel status={ampel} /> : null;
 }
 
 const falte = (x: string) => x.toLocaleLowerCase("de").normalize("NFD").replace(/\p{M}/gu, "");
@@ -142,12 +140,9 @@ export function ArtikelListe({ zeilen, artikel, onWahl, onTreffer, leerText }: {
           <button type="button" key={z.artikel.id} className={s.zeile} onClick={() => onWahl(z.artikel.id)} data-rolle="artikel-zeile">
             <div className={s.zeilehaupt}>
               <div className={s.name}>{z.artikel.name}</div>
-              <div className={s.meta}>
-                <span className={s.fach}>{z.artikel.kategorie}</span>
+              <div className={`${s.meta} ${s.metaWeit}`}>
                 <span data-rolle="bestand">{bestandText(z.bestand, z.zustand, z.artikel.einheit)}</span>
-                <ZustandChips zustand={z.zustand} />
-                {z.ampel && z.ampel.ampel !== "ok" && <Ampel status={z.ampel} />}
-                {z.artikel.vorlaeufig && <span className={`${s.chip} ${s.gelb}`}>vorläufig</span>}
+                <DringendChip zustand={z.zustand} ampel={z.ampel} />
               </div>
             </div>
             <Icons8Ikone name="chevron-right" groesse={18} />
