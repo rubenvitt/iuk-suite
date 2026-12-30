@@ -4,6 +4,7 @@ import { RateLimiter, clientIpAus } from "@/core/ratelimit";
 import { ladeVerifikationsdaten } from "../../../../_db/queries";
 import { bcryptVerify, erzeugeShareCookie } from "../../../../_lib/passwort";
 import { rolleOderNull } from "../../../../_lib/hostRolle";
+import { mitPruefplatz } from "../../../../_lib/pruefPlatz";
 
 /**
  * `POST /api/s/<id>/verify` — der EINE Setzweg des Entsperr-Cookies (Spec §7.4).
@@ -69,6 +70,7 @@ const versucheOhneFreigabe = new RateLimiter({ windowMs: FENSTER_MS, max: VERSUC
  * Orakel in Prosa.
  */
 const ABLEHNUNG = { fehler: "Passwort falsch." } as const;
+const ZU_VIELE = { fehler: "Zu viele Versuche. Bitte später erneut." } as const;
 
 export async function POST(
   req: Request,
@@ -92,10 +94,7 @@ export async function POST(
   const daten = await ladeVerifikationsdaten(id);
   const zaehler = daten?.passwortHash ? versuche : versucheOhneFreigabe;
   if (!zaehler.check(`${id}|${clientIpAus(req.headers)}`)) {
-    return NextResponse.json(
-      { fehler: "Zu viele Versuche. Bitte später erneut." },
-      { status: 429 },
-    );
+    return NextResponse.json(ZU_VIELE, { status: 429 });
   }
 
   const passwort = await passwortAus(req);
@@ -104,7 +103,13 @@ export async function POST(
   // Auflösung endet in derselben Ablehnung wie ein falsches Passwort. Der
   // Unterschied, der bleibt, ist die Laufzeit (ohne Zeile kein bcrypt-Vergleich)
   // — und gegen das Ausmessen dieses Unterschieds steht die Notbremse oben.
-  if (daten === null || !bcryptVerify(passwort, daten.passwortHash)) {
+  // Gerechnet wird nur mit einem Prüfplatz (IDA-514): der Zähler oben hält einen
+  // Absender auf, viele zusammen hält erst die begrenzte Zahl gleichzeitiger
+  // Prüfungen auf. Ohne Passwort im Rumpf oder am Share gibt es nichts zu rechnen.
+  const hash = daten?.passwortHash;
+  const stimmt = hash && passwort ? await mitPruefplatz(id, () => bcryptVerify(passwort, hash)) : false;
+  if (stimmt === null) return NextResponse.json(ZU_VIELE, { status: 429, headers: { "retry-after": "10" } });
+  if (daten === null || !stimmt) {
     if (daten !== null) auditDenied("files");
     return NextResponse.json(ABLEHNUNG, { status: 401 });
   }

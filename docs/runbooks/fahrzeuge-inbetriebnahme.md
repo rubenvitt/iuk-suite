@@ -51,5 +51,7 @@ doppelt angelegt.
 Sind `TURNSTILE_SITE_KEY` und `TURNSTILE_SECRET` gesetzt, verlangt „Mangel melden“ über den Meldelink ein
 Turnstile-Token. Der Host muss im Cloudflare-Widget als Domain stehen und, falls `TURNSTILE_HOSTNAMES` gesetzt
 ist, auch dort. Mit Konto und über das Lagerbuch läuft die Seite ohne Turnstile.
-Meldungen über den Meldelink und über das Lagerbuch sind je Fahrzeug und insgesamt begrenzt, über das Lagerbuch auch je
-Karte (`_lib/technik/bremse.ts`); darüber kommt „Gerade kommen zu viele Meldungen an“. Ein Neustart setzt die Zähler zurück.
+Meldungen über den Meldelink und über das Lagerbuch sind je Fahrzeug, je Link bzw. Karte und insgesamt begrenzt
+(`_lib/technik/bremse.ts`); darüber kommt „Gerade kommen zu viele Meldungen an“. Ein Meldelink sperrt dabei keinen anderen:
+ist ein Stundenbudget verbraucht, gehen je Link und Fahrzeug noch zwei Meldungen je Stunde durch. Welcher Link flutet, steht im
+Audit-Log (`fahrzeuge:meldelink:<id>`); diesen Link widerrufen. Ein Neustart setzt die Zähler zurück.

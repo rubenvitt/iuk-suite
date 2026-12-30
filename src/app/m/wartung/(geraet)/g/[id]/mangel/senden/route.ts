@@ -3,7 +3,8 @@
  * höchstens ein `foto`, dazu `sendung` (die ID vom Telefon: ein zweites Senden legt nichts doppelt an).
  * Melden darf jeder mit dem QR-Code, auch ohne Anmeldung (IDA-337); dann mit freiwilligem `name` und hinter der
  * Notbremse (`_lib/bremse.ts`) und, wenn konfiguriert, Cloudflare Turnstile (IDA-341, Feld `cf-turnstile-response`):
- * VOR der Notbremse, damit Meldungen ohne gültiges Token sie nicht für echte leeren. Eine schon angelegte Sendung
+ * VOR der Notbremse, damit Meldungen ohne gültiges Token sie nicht für echte leeren. Davor schlägt die Route das Gerät
+ * nach, und gebucht wird erst die angenommene Meldung (IDA-514): weder erfundene Geräte noch Abgelehntes zählen. Eine schon angelegte Sendung
  * kommt ohne neue Prüfung durch — ihr Token ist bei Cloudflare verbraucht. Der Handler riegelt selbst (kein Layout).
  */
 import { auditActor, withAuditContext } from "@/core/audit/server";
@@ -17,11 +18,13 @@ import { entferneFotos, FOTO_MAX_BYTES, legeFotoAb, rechneFotoNeu } from "../../
 import { heute } from "../../../../../_lib/heute";
 import { hostAbweisung } from "../../../../../_lib/host";
 import { antwort, datei, formularGelesen, fremdeHerkunft, RAHMEN_MAX } from "../../../../../_lib/koerper";
-import { Abgelehnt, mangelMelden, schonGesendet } from "../../../../../_lib/schreiben";
-import { meldungOhneAnmeldungErlaubt } from "../../../../../_lib/bremse";
+import { Abgelehnt, aktivesGeraet, mangelMelden, schonGesendet } from "../../../../../_lib/schreiben";
+import { fotoVersuchErlaubt, meldungGebucht, meldungGesperrt } from "../../../../../_lib/bremse";
 import { anzeigename, hatWartungZugang } from "../../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
+
+const ZU_VIELE = "Gerade kommen zu viele Meldungen an. Bitte in ein paar Minuten noch einmal senden.";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
   const ab = hostAbweisung(req);
@@ -53,14 +56,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const schon = schonGesendet(getDb(), "mangel", mangelId, id);
     if (schon === "fremd") return antwort(400, { ok: false, fehler: "Die Meldung kam nicht vollständig an. Bitte noch einmal senden." });
     if (schon) return antwort(200, { ok: true });
+    try {
+      aktivesGeraet(getDb(), id);
+    } catch (e) {
+      if (e instanceof Abgelehnt) return antwort(404, { ok: false, fehler: e.message });
+      throw e;
+    }
     const token = formular.get(TURNSTILE_FELD);
     if (!mitZugang && !(await pruefeTurnstile(typeof token === "string" ? token : "", TURNSTILE_AKTIONEN.mangel))) {
       return antwort(400, { ok: false, fehler: TURNSTILE_ABGELEHNT });
     }
-    if (!mitZugang && !meldungOhneAnmeldungErlaubt(id)) {
-      return antwort(429, { ok: false, fehler: "Gerade kommen zu viele Meldungen an. Bitte in ein paar Minuten noch einmal senden." });
-    }
+    if (!mitZugang && meldungGesperrt(id)) return antwort(429, { ok: false, fehler: ZU_VIELE });
     const d = datei(formular.get("foto"));
+    if (!mitZugang && d && !fotoVersuchErlaubt(id)) return antwort(429, { ok: false, fehler: ZU_VIELE });
     if (d) {
       const bytes = new Uint8Array(await d.arrayBuffer());
       const ablehnung = await pruefeFoto(bytes, "wartung");
@@ -70,9 +78,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       await legeFotoAb(mangelId, bild);
     }
     try {
+      // Noch einmal: während Virenscan und Umrechnen können andere Meldungen das Budget verbraucht haben.
+      if (!mitZugang && meldungGesperrt(id)) {
+        if (d) await entferneFotos([mangelId]);
+        return antwort(429, { ok: false, fehler: ZU_VIELE });
+      }
       mangelMelden(getDb(), id, { id: mangelId, text: m.data.text, foto: d !== null, einsatzbereit: m.data.einsatzbereit }, {
         jetzt: Date.now(), heute: heute(), wer: mitZugang && viewer ? anzeigename(viewer) : m.data.name || "Ohne Anmeldung",
       });
+      if (!mitZugang) meldungGebucht(id);
       return antwort(200, { ok: true });
     } catch (e) {
       if (d) await entferneFotos([mangelId]);

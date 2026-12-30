@@ -58,6 +58,7 @@ const meldungId = () => (db.$client.prepare("SELECT id FROM fahrzeugmeldung").ge
 beforeEach(() => {
   h.viewer = null;
   h.turnstile = true;
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for("iuk.fahrzeuge.technik.bremse")];
   vi.mocked(pruefeTurnstile).mockClear();
   db = testDb();
   h.db = db;
@@ -124,6 +125,26 @@ describe("Zugang", () => {
     expect(stand).toEqual([200, 200, 200, 200, 200, 429]);
     h.viewer = { id: "sub-1", name: "Kim Muster", groups: ["fahrzeuge-nutzer"] };
     expect((await post(meldung(f, [neu()], "b9"))).status).toBe(200);
+  });
+});
+
+describe("Notbremse des Meldelinks (IDA-514)", () => {
+  it("abgelehnte Meldungen verbrauchen nichts", async () => {
+    const f = fahrzeug("11-83-1");
+    const { schluessel } = legeMeldelinkAn(db, "Halle", "Admin");
+    for (let i = 0; i < 10; i++) expect((await post(meldung(f, [{ ...neu(), punkt: "ladebordwand" }], `x${i}`), { k: schluessel })).status).toBe(400);
+    for (let i = 0; i < 5; i++) expect((await post(meldung(f, [neu()], `v${i}`), { k: schluessel })).status).toBe(200);
+    expect((await post(meldung(f, [neu()], "v5"), { k: schluessel })).status).toBe(429);
+  });
+
+  it("ein gefluteter Link sperrt einen anderen nicht, auch nicht am selben Fahrzeug", async () => {
+    const autos = Array.from({ length: 8 }, (_, i) => fahrzeug(`11-83-${i + 1}`));
+    const a = legeMeldelinkAn(db, "Halle", "Admin").schluessel;
+    const b = legeMeldelinkAn(db, "Tor", "Admin").schluessel;
+    const flut: number[] = [];
+    for (const [n, f] of autos.entries()) for (let i = 0; i < 6; i++) flut.push((await post(meldung(f, [neu()], `a${n}-${i}`), { k: a })).status);
+    expect(flut.filter((s) => s === 429).length).toBeGreaterThan(8);
+    expect((await post(meldung(autos[0], [neu()], "b1"), { k: b })).status).toBe(200);
   });
 });
 

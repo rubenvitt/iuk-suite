@@ -8,10 +8,11 @@ import { clientIpAus, RateLimiter } from "@/core/ratelimit";
 import { TURNSTILE_ABGELEHNT, TURNSTILE_AKTIONEN } from "@/core/turnstile/aktionen";
 import { pruefeTurnstile } from "@/core/turnstile/server";
 import { getDb } from "../_db/client";
+import { absenderVon, ANFRAGEN_JE_STUNDE, anfrageGebucht, anfrageGesperrt } from "../_lib/bremse";
 import { istLinkCode, neuerLinkCode } from "../_lib/kennung";
 import { fassungMitMieter } from "../_lib/dokumentErzeugen";
 import {
-  Abgelehnt, anfragenSeit, codeDerSendung, dokumentGrundlage, legeAnfrageAn, legeUnterschriebenAb, NichtGefunden, pruefeUnterschreibbar, zeichnenErlaubt, zieheZurueck,
+  Abgelehnt, anfragenOhneAnmeldungSeit, codeDerSendung, dokumentGrundlage, legeAnfrageAn, legeUnterschriebenAb, NichtGefunden, pruefeUnterschreibbar, zeichnenErlaubt, zieheZurueck,
 } from "../_lib/vermietung";
 import { istDokumentart } from "../_lib/vermietungTypen";
 import { scanneVertrag, scanSatz } from "../_lib/vertragScan";
@@ -25,20 +26,18 @@ import { requireGemeinschaftHostAktion } from "../_lib/zugang";
  * SCHUTZ GEGEN MASSENABSENDEN, drei Schichten (Vorbild `feedback/actions.ts`, `core/ratelimit.ts`):
  * 1. Längen- und Wertgrenzen jedes Feldes in zod (`_lib/vermietungEingabe.ts`), Zeitraum höchstens drei Tage,
  *    höchstens 18 Monate im Voraus.
- * 2. Ein Zähler je Absender (`clientIpAus`, Prozessspeicher, Notbremse): 15 Anfragen je Stunde, also weniger
- *    als das Budget aus 3 — ein einzelner Absender kann die Bar so nicht für alle anderen sperren.
- * 3. Ein Mengenbudget in der Datenbank (überlebt Neustarts, gilt über alle Absender): höchstens
- *    `ANFRAGEN_JE_STUNDE` neue Anfragen je Stunde. Danach bittet die Seite, es später zu versuchen.
+ * 2. Zähler je Absender und je Netz, für Angemeldete je Konto (`_lib/bremse.ts`, Prozessspeicher, Notbremse): ein
+ *    Netz erreicht höchstens ein Sechstel des Budgets aus 3, wenige Absender sperren die Bar also nicht für alle.
+ * 3. Ein Mengenbudget in der Datenbank (überlebt Neustarts, gilt über alle Absender ohne Anmeldung): höchstens
+ *    `ANFRAGEN_JE_STUNDE` neue Anfragen je Stunde. Danach bittet die Seite, es später zu versuchen; Angemeldete
+ *    fragen weiter an.
  * Dazu ein Honigtopf-Feld (`webseite`), das ein Mensch nie sieht: ist es gefüllt, antwortet die Action wie
  * bei Erfolg, speichert aber nichts. Und Cloudflare Turnstile (IDA-341, `core/turnstile`), wenn konfiguriert: VOR
- * dem Zähler je Absender, denn der ist auf dem Modulhost faktisch ein Sammel-Eimer (`clientIpAus`) — ein Bot ohne
- * Token soll ihn nicht für alle anderen leeren. Eine Wiederholung einer schon angelegten Sendung kommt ohne neue
+ * den Zählern, und gebucht wird erst eine angelegte Anfrage. Ob auf dem Modulhost die Adresse des Clients ankommt,
+ * ist am Server nicht abgenommen (`clientIpAus`); wäre sie für alle gleich, blieben die Angemeldeten. Eine Wiederholung einer schon angelegten Sendung kommt ohne neue
  * Prüfung durch (ihr Token ist bei Cloudflare verbraucht) und bekommt den Statuslink von damals.
  */
 
-const jeAbsender = new RateLimiter({ windowMs: 60 * 60_000, max: 15 });
-// Nicht exportiert: in einer `"use server"`-Datei darf jeder Export nur eine async-Funktion sein.
-const ANFRAGEN_JE_STUNDE = 60;
 const ZU_VIELE = "Gerade kommen sehr viele Anfragen an. Versuch es bitte in einer Stunde noch einmal.";
 
 function neuLaden(): void {
@@ -73,12 +72,15 @@ export async function anfrageSendenAction(eingabe: unknown): Promise<Ergebnis<{ 
   const frueher = sendung ? codeDerSendung(getDb(), sendung) : null;
   if (frueher) return { ok: true, wert: { code: frueher } };
   if (!(await pruefeTurnstile(tokenAus(eingabe), TURNSTILE_AKTIONEN.bar))) return { ok: false, fehler: TURNSTILE_ABGELEHNT };
-  if (!jeAbsender.check(clientIpAus(await headers()))) return { ok: false, fehler: ZU_VIELE };
+  const absender = absenderVon(viewer?.id ?? null, await headers());
   return withAuditContext({ actor: viewer ? auditActor(viewer) : { kind: "anonymous" } }, async () => {
     const db = getDb();
-    if (anfragenSeit(db, jetzt - 3_600_000) >= ANFRAGEN_JE_STUNDE) return { ok: false, fehler: ZU_VIELE };
+    // Ab hier ohne `await`: zwischen Frage und Buchung kommt keine zweite Anfrage dazwischen.
+    if (anfrageGesperrt(absender)) return { ok: false, fehler: ZU_VIELE };
+    if (absender.konto === null && anfragenOhneAnmeldungSeit(db, jetzt - 3_600_000) >= ANFRAGEN_JE_STUNDE) return { ok: false, fehler: ZU_VIELE };
     try {
       const code = legeAnfrageAn(db, p.wert, viewer !== null, jetzt, sendung);
+      anfrageGebucht(absender);
       neuLaden();
       return { ok: true, wert: { code } };
     } catch (e) {
