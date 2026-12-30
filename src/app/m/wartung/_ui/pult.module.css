@@ -167,3 +167,7 @@ button.name { cursor: pointer; }
   .jahr button { flex-basis: 48px; padding-inline: 2px; }
   .jahr strong, .jahr small { font-size: 11px; letter-spacing: -.02em; }
 }
+/* Eine Vorlage vor dem Übernehmen: ihre Schritte je Intervall. */
+.ansehen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding-block: 8px; }
+.ansehen h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.ansehen ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }

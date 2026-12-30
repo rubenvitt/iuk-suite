@@ -310,17 +310,18 @@ test("Vor Verwendung: Schritt nur an diesem Gerät, eingesetzt vermerken, am Ger
 });
 
 /**
- * IDA-520: aus der Vorlage „Laptop“ wird ein eigener Wartungsplan; ein Schritt wird ins Jahr gezogen, „Rückgängig“ holt
+ * IDA-520: aus der Vorlage „Computer“ wird ein eigener Wartungsplan; ein Schritt wird ins Jahr gezogen, „Rückgängig“ holt
  * ihn zurück, und alles steht nach dem Neuladen noch da. Das Gerät dazu öffnet sich ohne QR-Code über seine Kurzadresse.
  */
 test("Wartungsplan aus einer Vorlage: ziehen, zurücknehmen, Gerät über die Kurzadresse öffnen", async ({ page }) => {
   test.setTimeout(150_000);
   const nr = Date.now() % 100_000;
-  const planName = `Laptop E2E ${nr}`;
+  const planName = `Computer E2E ${nr}`;
   await devLogin(page, { host: HOST, email: "admin@localtest.me", groups: "wartung-admin", callbackPath: "/plaene" });
   await page.goto(url("/plaene"));
   await warteAufGestreamteInhalte(page);
-  await klickeWennRuhig(page.locator('[data-vorlage="laptop"]'));
+  await klickeWennRuhig(page.locator('[data-vorlage="computer"]'));
+  await page.getByRole("dialog", { name: "Computer" }).getByRole("button", { name: "Übernehmen" }).click();
   await page.waitForURL(/\/plaene\/[0-9a-f-]{36}$/);
   await warteAufGestreamteInhalte(page);
 
