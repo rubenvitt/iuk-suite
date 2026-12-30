@@ -13,9 +13,13 @@
  * Erst werden alle Fotos auf Viren geprüft und neu gerechnet, dann abgelegt, dann steht die Zeile. Scheitert ein Bild, gibt es
  * keine Meldung und keine Datei; scheitert erst das Schreiben der Zeile, bleiben höchstens Bilder ohne
  * Zeile liegen, die niemand ausliefert.
+ *
+ * Über einen Helfercode gilt vorher die Notbremse (`maengel/bremse.ts`, IDA-508), und Fotos nimmt die Route nur, solange
+ * auf dem Datenvolume Platz ist.
  */
 import { withAuditContext } from "@/core/audit/server";
 import { pruefeFoto } from "@/core/av/upload";
+import { KEIN_PLATZ_FUER_FOTOS, platzFuerDateien } from "@/core/speicherplatz";
 import { headers } from "next/headers";
 import { getDb } from "../../../_db/client";
 import { eq } from "drizzle-orm";
@@ -23,6 +27,7 @@ import { maengel, newId } from "../../../_db/schema";
 import { requireHelferSchreibend } from "../../../_lib/helferZugang";
 import { lagerbuchHostOderNull } from "../../../_lib/host";
 import { journalQuelle, zugangsAkteur } from "../../../_lib/zugangHerkunft";
+import { kartenMeldungErlaubt } from "../../../_lib/maengel/bremse";
 import { bereinigePunkte, SONSTIGES } from "../../../_lib/maengel/checkliste";
 import { legeMangelAn, meldeOrt } from "../../../_lib/maengel/daten";
 import { FOTO_MAX_BYTES, legeFotoAb, MAX_FOTOS, rechneFotoNeu } from "../../../_lib/maengel/fotos";
@@ -133,6 +138,10 @@ export async function POST(req: Request): Promise<Response> {
 
     const dateien = formData.getAll("foto").filter((f): f is File => f instanceof File && f.size > 0);
     if (dateien.length > MAX_FOTOS) return antwort(400, { ok: false, fehler: `Höchstens ${MAX_FOTOS} Fotos.`, feld: "fotos" });
+    if (zugang.zugang.herkunft === "token" && !kartenMeldungErlaubt(zugang.zugang.tokenId)) {
+      return fehler(429, "Gerade kommen zu viele Meldungen an. Bitte in ein paar Minuten noch einmal senden.");
+    }
+    if (dateien.length > 0 && !(await platzFuerDateien())) return antwort(507, { ok: false, fehler: KEIN_PLATZ_FUER_FOTOS, feld: "fotos" });
     const bilder: Buffer[] = [];
     for (const datei of dateien) {
       const bytes = new Uint8Array(await datei.arrayBuffer());

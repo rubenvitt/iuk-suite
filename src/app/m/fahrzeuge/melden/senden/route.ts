@@ -5,14 +5,14 @@
  *
  * Über den Meldelink zusätzlich Turnstile (wenn eingerichtet), danach die Notbremse — in dieser Reihenfolge, damit
  * Sendungen ohne gültiges Token sie nicht für echte leeren. Eine schon angelegte Sendung kommt ohne neue Prüfung
- * durch: ihr Token ist bei Cloudflare verbraucht.
+ * durch: ihr Token ist bei Cloudflare verbraucht. Die Kartensitzung hat ihre eigene Notbremse (IDA-508).
  */
 import { withAuditContext } from "@/core/audit/server";
 import { TURNSTILE_ABGELEHNT, TURNSTILE_AKTIONEN, TURNSTILE_FELD } from "@/core/turnstile/aktionen";
 import { pruefeTurnstile } from "@/core/turnstile/server";
 import { getDb } from "../../_db/client";
 import { NichtGefunden } from "../../_lib/daten";
-import { linkMeldungErlaubt } from "../../_lib/technik/bremse";
+import { linkMeldungErlaubt, sitzungsMeldungErlaubt, ZU_VIELE_MELDUNGEN } from "../../_lib/technik/bremse";
 import { vorabKennungen } from "../../_lib/technik/check";
 import { TechnikFehler } from "../../_lib/technik/daten";
 import { direktVorhanden, meldeFahrzeuge, speichereDirektmeldung } from "../../_lib/technik/direkt";
@@ -60,9 +60,10 @@ export async function POST(req: Request): Promise<Response> {
       const token = formular.get(TURNSTILE_FELD);
       if (!(await pruefeTurnstile(typeof token === "string" ? token : "", TURNSTILE_AKTIONEN.fahrzeug))) return antwort(400, { ok: false, fehler: TURNSTILE_ABGELEHNT });
       if (!linkMeldungErlaubt(eingabe.stammId)) {
-        return antwort(429, { ok: false, fehler: "Gerade kommen zu viele Meldungen an. Bitte in ein paar Minuten noch einmal senden." });
+        return antwort(429, { ok: false, fehler: ZU_VIELE_MELDUNGEN });
       }
     }
+    if (zugriff.art === "sitzung" && !sitzungsMeldungErlaubt(zugriff.sitzung)) return antwort(429, { ok: false, fehler: ZU_VIELE_MELDUNGEN });
 
     const alle = eingabe.eintraege.map((x) => x.mangel);
     const vorab = vorabKennungen({ punkte: [], frei: alle });
