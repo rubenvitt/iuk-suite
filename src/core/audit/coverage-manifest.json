@@ -47,6 +47,10 @@
     "kind": "excluded",
     "reason": "Provider redirect only; actual local logout is observed in the Auth.js signOut hook."
   },
+  "src/app/api/auth/person/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Read-only lookup of an opaque owner marker for local drafts; no business data, mutation or export."
+  },
   "src/app/api/health/[modul]/route.ts#GET": {
     "kind": "excluded",
     "reason": "Read-only lookup, health, discovery or legacy redirect; no business mutation or export."

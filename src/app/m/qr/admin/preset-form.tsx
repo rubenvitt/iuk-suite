@@ -124,6 +124,9 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
    * IDA-358: die Eingaben liegen je Preset auf dem Geraet, bis die Action durchgelaufen ist (sie
    * wirft bei jedem Fehler). Nach dem Anlegen leert `verwerfen` das Formular; nach dem Bearbeiten
    * wird nur der Entwurf geloescht — `verwerfen` setzte die Felder auf den Stand vor dem Speichern.
+   *
+   * OHNE `password` (IDA-509): das WLAN-Passwort laege sonst im Klartext im `localStorage`. Nach dem
+   * Wiederherstellen ist es neu einzutippen; `required` am Feld verhindert einen Code ohne Passwort.
    */
   // Beim Bearbeiten der Serverstand beim Aufbau (`fingerabdruck`): ein Entwurf gegen einen aelteren
   // Stand ueberschreibt keine neueren Werte.
@@ -132,10 +135,10 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
   const [gesichert, setGesichert] = useState(false);
   const entwurf = useEntwurf({
     schluessel,
-    stand: { label, icon, kind, value, ssid, password, encryption, hidden, name, tel, email, org },
+    stand: { label, icon, kind, value, ssid, encryption, hidden, name, tel, email, org },
     wiederherstellen: (w) => {
       setLabel(w.label); setIcon(w.icon); setKind(w.kind); setValue(w.value);
-      setSsid(w.ssid); setPassword(w.password); setEncryption(w.encryption); setHidden(w.hidden);
+      setSsid(w.ssid); setEncryption(w.encryption); setHidden(w.hidden);
       setName(w.name); setTel(w.tel); setEmail(w.email); setOrg(w.org);
     },
   });
@@ -333,6 +336,7 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
               type="text"
               size="large"
               value={password}
+              required={encryption !== "nopass"}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="off"
             />
