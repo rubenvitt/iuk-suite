@@ -42,7 +42,7 @@ const SEITEN: Record<string, readonly (string | { pfad: string; klick: string })
   // IDA-490: Meldungen und Checks, mit Meldung und Check aus demselben Seed (die Detailseiten tragen keine Tabelle).
   fahrzeuge: ["/", "/erstimport", "/tafel", `/fahrzeug/${E2E_TAFEL_FAHRZEUG_ID}`, "/meldungen", "/checks"],
   helfer: ["/abgleich"],
-  wartung: ["/geraete", "/pruefungen", "/maengel", "/gruppen", "/pruefarten", "/arten"],
+  wartung: ["/pruefungen", "/maengel", "/gruppen"],
   verpflegung: ["/artikel", "/bestand", "/mhd", "/buchungen", "/orte", "/links"],
   radio: ["/admin/zugaenge", "/admin/geraete", "/admin/ausleihen", "/admin/versionen"],
   portal: ["/admin", "/admin/audit"],
@@ -61,7 +61,7 @@ const OHNE_TABELLE = new Set<string>([
   "lagerbuch/verwaltung/checklisten", "lagerbuch/verwaltung/fahrzeuge/e2e-box-fahrzeug",
   "lagerbuch/verwaltung/maengel", "verpflegung/artikel", "verpflegung/bestand",
   "verpflegung/buchungen", "verpflegung/links", "verpflegung/mhd", "verpflegung/orte",
-  "wartung/arten", "wartung/geraete", "wartung/maengel", "wartung/pruefungen",
+  "wartung/maengel", "wartung/pruefungen",
 ]);
 
 async function tabellenUeberstand(page: Page) {

@@ -940,11 +940,18 @@ export const AUDIT_TABLES = {
         "id"
       ]
     },
-    "checkpunkt_pruefart": {
+    "geraet_schritt": {
       "mode": "audited",
       "primaryKey": [
-        "checkpunkt_id",
-        "pruefart_id"
+        "geraet_id",
+        "checkpunkt_id"
+      ]
+    },
+    "eintrag_schritt": {
+      "mode": "audited",
+      "primaryKey": [
+        "eintrag_id",
+        "checkpunkt_id"
       ]
     },
     "geraet": {

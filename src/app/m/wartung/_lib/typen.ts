@@ -3,7 +3,8 @@
  * Client-Inseln geht (Falle 9). Kein `"use client"` (Falle 6).
  */
 import type { FristStand, Wer, Zustand } from "./fristen";
-import type { PlanPunkt, PruefartZeile } from "./pruefplan";
+import type { PlanPruefart, PlanPunkt, PruefartZeile } from "./pruefplan";
+import type { GeraetSchritt, PlanSchritt } from "./wartungsplan";
 
 export interface GruppeDTO {
   id: string;
@@ -25,20 +26,21 @@ export interface PersonVorschlag {
   email: string | null;
 }
 
-/** Eine Prüfart des Katalogs (IDA-368) mit den Gerätearten, die sie von sich aus haben, und den Geräten, an denen sie gilt. */
+/** Eine Prüfung des Katalogs mit den Wartungsplänen, die sie haben, und der Zahl der Geräte, an denen sie gilt. */
 export interface PruefartDTO extends PruefartZeile {
   arten: string[];
   geraete: number;
 }
 
+/** Ein Schritt am Telefon; bei einer Materialkiste eine Position ihrer Inhaltsliste. */
 export interface CheckpunktDTO {
   id: string;
   text: string;
   hinweis: string;
   /** Nur beim Durchzählen einer Materialkiste: die Soll-Menge der Position. */
   soll?: number;
-  /** Zu welchen Prüfarten der Punkt gehört (IDA-369); leer heißt zu allen. */
-  pruefarten?: string[];
+  /** Wie oft der Schritt dran ist („Jedes Vierteljahr“), Überschrift am Telefon. */
+  takt?: string;
 }
 
 /** Eine Position der Inhaltsliste einer Materialkiste (IDA-335). */
@@ -49,6 +51,7 @@ export interface InhaltDTO {
   bemerkung: string;
 }
 
+/** Eine Geräteart, also ein Wartungsplan (IDA-520). */
 export interface ArtDTO {
   id: string;
   name: string;
@@ -56,10 +59,13 @@ export interface ArtDTO {
   ikone: string;
   stundenPflicht: boolean;
   kiste: boolean;
-  /** Die Prüfarten, die jedes Gerät dieser Art von sich aus hat, in der Reihenfolge des Katalogs. */
-  pruefarten: string[];
-  checkliste: CheckpunktDTO[];
+  /** Was man selbst macht, in der Reihenfolge des Plans. */
+  schritte: PlanSchritt[];
+  /** Was jemand anderes macht, in der Reihenfolge des Katalogs. */
+  pruefungen: PlanPruefart[];
   geraete: number;
+  /** Stand beim Laden (`aktualisiert_am`): wer speichert, schickt ihn mit, damit keine fremde Änderung untergeht. */
+  stand: number;
 }
 
 export interface GeraetZeile {
@@ -90,7 +96,11 @@ export interface GeraetZeile {
   pruefanleitung: string;
   aktiv: boolean;
   zustand: Zustand;
-  /** Die Prüfarten der Art und die zusätzlichen, mit dem, was am Gerät gilt (IDA-368). */
+  /** Die Kurzadresse ohne QR-Code (IDA-520). */
+  kurz: string | null;
+  /** Was man selbst macht, mit dem Stand am Gerät (IDA-520). */
+  schritte: GeraetSchritt[];
+  /** Was jemand anderes macht: die Prüfungen des Plans und die zusätzlichen (IDA-368). */
   plan: PlanPunkt[];
   staende: FristStand[];
   naechste: FristStand | null;
@@ -126,7 +136,8 @@ export interface EintragDTO {
   wer: string;
   notiz: string;
   ergebnis: Zustand | null;
-  antworten: { text: string; ok: boolean }[] | null;
+  /** `spaeter`: „Heute nicht“, der Schritt blieb fällig. */
+  antworten: { text: string; ok: boolean; spaeter?: boolean }[] | null;
   maengel: number;
 }
 
@@ -158,11 +169,12 @@ export interface FristZeile {
   frist: FristStand;
 }
 
-export type { PlanPunkt, Wer, Zustand };
+export type { GeraetSchritt, PlanPunkt, PlanSchritt, Wer, Zustand };
 
 /** Ergebnis einer Server Action, mit Fehlern am Feld. */
-/** `weiter`: nach dem Zurücklegen die Prüfart „nach Benutzung“, die jetzt fällig ist (das Telefon geht dorthin). */
-export type Ergebnis = { ok: true; id?: string; weiter?: string } | { ok: false; fehler: string; feldFehler?: Record<string, string> };
+/** `stand`: der Wartungsplan nach dem Speichern (`ArtDTO.stand`), für die nächste Änderung. */
+/** `weiter`: nach dem Zurücklegen die Wartung, die jetzt fällig ist (`rueckkehr`; das Telefon geht dorthin). */
+export type Ergebnis = { ok: true; id?: string; weiter?: string; stand?: number } | { ok: false; fehler: string; feldFehler?: Record<string, string> };
 
 /** Orte, die schon vorkommen, je Art — Vorschläge im Gerät-Formular. */
 export interface BekannteOrte {

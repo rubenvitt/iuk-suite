@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, DatePicker, Descriptions, Form, Input, InputNumber, Modal, Popconfirm, Progress, Tag } from "antd";
+import { Button, Card, DatePicker, Descriptions, Form, Input, InputNumber, Modal, Popconfirm, Tag } from "antd";
 import dayjs from "dayjs";
 import { loescheEntwurf } from "@/core/entwurf/ablage";
 import { fingerabdruck } from "@/core/entwurf/ablage";
@@ -15,23 +15,29 @@ import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { anlassVermerkenAction } from "../_actions/telefon";
 import { erledigtEintragenAction, geraetAendernAction, geraetAktivAction, geraetLoeschenAction, mangelBehebenAction } from "../_actions/verwaltung";
 import { NAME_MAX, NOTIZ_MAX } from "../_lib/eingabe";
-import { ERGEBNIS_TEXT, intervallText, WER_TEXT, type FristStand } from "../_lib/fristen";
+import { ERGEBNIS_TEXT, standName, type FristStand } from "../_lib/fristen";
 import type { FahrzeugWahl } from "../_lib/fahrzeugsuche";
 import type { PruefartZeile } from "../_lib/pruefplan";
+import { fremdeStaende } from "../_lib/pruefplan";
 import { mitAnlassKnopf, seitText } from "../_lib/unterwegsText";
 import type { BekannteOrte, EintragDTO, EntnahmeDTO, GeraetZeile, InhaltDTO, MangelDTO, UnterlageDTO } from "../_lib/typen";
 import { GeraetFormular } from "./GeraetFormular";
+import type { ArtAuswahl } from "./auswahl";
+import { startHref, startText } from "./bausteine";
+import { GeraetPlan } from "./GeraetPlan";
+import { FremdePruefungen } from "./FremdePruefungen";
 import { MangelEintrag } from "./MangelEintrag";
-import { PruefplanDialog } from "./PruefplanDialog";
 import { UnterlagenKarte } from "./UnterlagenKarte";
-import { Chip, datum, FristChip, OrtText, stundenText, ZUSTAND_FARBE, ZustandChip } from "./teile";
+import { Chip, datum, OrtText, STUFE_FARBE, stundenText, ZUSTAND_FARBE, ZustandChip } from "./teile";
 import { useAktion } from "./useAktion";
+import { useRueckgaengig } from "./Rueckgaengig";
+import p from "./pult.module.css";
 import s from "./wartung.module.css";
 
 type Erledigt = { am: string; stunden: number | null; wer: string; notiz: string };
 
 export function GeraetAkte({
-  g, inhalt, maengel, verlauf, unterlagen, entnahmen, unterwegsText, darfLoeschen, qr, heute, arten, gruppen, orte, fahrzeuge, katalog,
+  g, inhalt, maengel, verlauf, unterlagen, entnahmen, unterwegsText, darfLoeschen, qr, adresse, heute, arten, gruppen, orte, fahrzeuge, katalog,
 }: {
   g: GeraetZeile;
   /** Nur bei einer Materialkiste (IDA-335). */
@@ -46,12 +52,14 @@ export function GeraetAkte({
   /** Ausgemustert und ohne Verlauf: die Akte lässt sich endgültig löschen. */
   darfLoeschen: boolean;
   qr: string;
+  /** Host der Kurzadresse (IDA-520). */
+  adresse: string;
   heute: string;
-  arten: { id: string; einzahl: string }[];
+  arten: ArtAuswahl[];
   gruppen: { id: string; name: string }[];
   orte: BekannteOrte;
   fahrzeuge: FahrzeugWahl[];
-  /** Der Katalog der Prüfarten (IDA-368), zum Anpassen des Prüfplans. */
+  /** Alle Prüfungen, die jemand anderes macht (IDA-368): was sich am Gerät dazunehmen lässt. */
   katalog: PruefartZeile[];
 }) {
   const router = useRouter();
@@ -59,14 +67,12 @@ export function GeraetAkte({
   const [eintragen, setEintragen] = useState<FristStand | null>(null);
   const [erledigt, setErledigt] = useState<Erledigt>({ am: heute, stunden: g.stunden, wer: "", notiz: "" });
   const [aendern, setAendern] = useState(false);
-  const [planOffen, setPlanOffen] = useState(false);
-  const eigen = new Set(g.plan.filter((p) => p.eigenes).map((p) => p.pruefart.id));
-  const zusaetzlich = new Set(g.plan.filter((p) => p.an && !p.standard).map((p) => p.pruefart.id));
-  const abgewaehlt = g.plan.filter((p) => p.standard && !p.an);
-  // „Wird eingesetzt“ / „Zurück“ nur, wo eine Prüfart darauf wartet (IDA-369), und nie an einer Kiste.
+  const sag = useRueckgaengig();
+  const selbst = g.staende.filter((f) => f.vorlage.wer === "intern");
+  // „Wird eingesetzt“ / „Zurück“ nur, wo ein Schritt darauf wartet (IDA-369), und nie an einer Kiste.
   const mitAnlass = g.aktiv && mitAnlassKnopf(g);
   // Der Fingerabdruck nur über die Felder des Formulars; derselbe Schlüssel fürs Formular und fürs Löschen.
-  const aendernStart = { gruppeId: g.gruppeId, artId: g.artId, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr, ortArt: g.ortArt, ort: g.ort, fahrzeugId: g.fahrzeugId, fach: g.fach, stunden: g.stunden, hinweise: g.hinweise, pruefanleitung: g.pruefanleitung };
+  const aendernStart = { gruppeId: g.gruppeId, artId: g.artId, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr, ortArt: g.ortArt, ort: g.ort, fahrzeugId: g.fahrzeugId, fach: g.fach, stunden: g.stunden, hinweise: g.hinweise, pruefanleitung: g.pruefanleitung, ...(g.kurz ? { kurz: g.kurz } : {}) };
   const aendernSchluessel = `wartung:geraet:${g.id}:${fingerabdruck(aendernStart)}`;
   // IDA-358: die Angaben zu „… eintragen" liegen je Gerät und Prüfart auf dem Gerät, bis das Eintragen bestätigt ist.
   const erledigtEntwurf = useEntwurf<Erledigt>({
@@ -80,32 +86,33 @@ export function GeraetAkte({
     setErledigt({ am: heute, stunden: g.stunden, wer: "", notiz: "" });
     setEintragen(f);
   };
+  const aktiv = (an: boolean) => fuehreAus(() => geraetAktivAction(g.id, an), null, () => sag(an ? `${g.name} zurückgeholt` : `${g.name} ausgemustert`, () => aktiv(!an)));
   const fehler = (feld: string) => (feldFehler[feld] ? { validateStatus: "error" as const, help: feldFehler[feld] } : {});
 
   return (
-    <>
+    <div className={p.pult}>
       <Seitenkopf
         zurueck={{ href: "/geraete", titel: "Geräte" }}
         titel={g.name}
         beschreibung={
           <span className={s.reihe}>
             {g.aktiv ? <ZustandChip z={g.zustand} /> : <Chip farbe="grau">Ausgemustert</Chip>}
-            <span className={s.neben}>{g.gruppeName} · {g.artEinzahl}{g.hersteller || g.typ ? ` · ${[g.hersteller, g.typ].filter(Boolean).join(" ")}` : ""}</span>
+            <span className={s.neben}>{[g.artEinzahl, g.ort, g.gruppeName].join(", ")}</span>
           </span>
         }
         aktionen={
           <span className={s.reihe}>
-            {g.aktiv && <Button href={`/g/${g.id}`} icon={<Icons8Ikone name="qr-code" groesse={16} />}>Am Gerät öffnen</Button>}
+            {mitAnlass && (
+              <Button
+                disabled={laeuft}
+                icon={<Icons8Ikone name={g.imEinsatz ? "undo" : "truck"} groesse={16} />}
+                onClick={() => fuehreAus(() => anlassVermerkenAction(g.id, g.imEinsatz ? "rueckkehr" : "einsatz"), g.imEinsatz ? "Als zurück vermerkt." : "Als eingesetzt vermerkt.")}
+              >
+                {g.imEinsatz ? "Zurück" : "Wird eingesetzt"}
+              </Button>
+            )}
             {g.aktiv && <Button icon={<Icons8Ikone name="pencil" groesse={16} />} onClick={() => { setFeldFehler({}); setAendern(true); }}>Bearbeiten</Button>}
-            <Popconfirm
-              title={g.aktiv ? "Gerät ausmustern?" : "Gerät zurückholen?"}
-              description={g.aktiv ? "Es fällt aus Listen und Fristen, der Verlauf bleibt." : undefined}
-              okText={g.aktiv ? "Ausmustern" : "Zurückholen"}
-              cancelText="Abbrechen"
-              onConfirm={() => fuehreAus(() => geraetAktivAction(g.id, !g.aktiv), g.aktiv ? "Ausgemustert." : "Zurückgeholt.")}
-            >
-              <Button type="text" disabled={laeuft}>{g.aktiv ? "Ausmustern" : "Zurückholen"}</Button>
-            </Popconfirm>
+            <Button type="text" disabled={laeuft} onClick={() => aktiv(!g.aktiv)}>{g.aktiv ? "Ausmustern" : "Zurückholen"}</Button>
             {darfLoeschen && (
               <Popconfirm
                 title="Akte endgültig löschen?"
@@ -121,62 +128,21 @@ export function GeraetAkte({
           </span>
         }
       />
+      {selbst.length > 0 && (
+        <div className={p.gitter} role="group" aria-label="Wartung">
+          {selbst.map((f) => (
+            <div key={f.vorlage.id} className={`${p.kachel} ${p.kleinKachel}`} data-stand={f.vorlage.id}>
+              <span><Chip farbe={f.stufe === "ok" ? "grau" : STUFE_FARBE[f.stufe]}>{f.text}</Chip></span>
+              <strong>{standName(f)}</strong>
+              <span className={p.leise}>{f.letzte ? `Zuletzt ${datum(f.letzte.am)}${f.letzte.stunden != null ? ` bei ${stundenText(f.letzte.stunden)}` : ""}` : "Noch nie erledigt"}</span>
+              {g.aktiv && (!g.kiste || inhalt.length > 0) && <Link href={startHref(g.id, f, "akte")} prefetch={false} className={`${p.los} ${f.stufe === "ok" ? p.ruhig : ""}`}>{startText(g, f)}</Link>}
+            </div>
+          ))}
+        </div>
+      )}
+      {!g.kiste && <GeraetPlan g={g} heute={heute} />}
       <div className={s.akte}>
         <div className={s.spalte}>
-          <Card
-            title="Prüfungen"
-            extra={
-              <span className={s.reihe}>
-                {mitAnlass && (
-                  <Button
-                    disabled={laeuft}
-                    icon={<Icons8Ikone name={g.imEinsatz ? "undo" : "truck"} groesse={16} />}
-                    onClick={() => fuehreAus(() => anlassVermerkenAction(g.id, g.imEinsatz ? "rueckkehr" : "einsatz"), g.imEinsatz ? "Als zurück vermerkt." : "Als eingesetzt vermerkt.")}
-                  >
-                    {g.imEinsatz ? "Zurück" : "Wird eingesetzt"}
-                  </Button>
-                )}
-                <Button icon={<Icons8Ikone name="sliders" groesse={16} />} onClick={() => setPlanOffen(true)}>Anpassen</Button>
-              </span>
-            }
-          >
-            {g.staende.length === 0 && <p className={s.neben} style={{ margin: 0 }}>Keine Prüfungen.</p>}
-            <ul className={s.zeilen} aria-label="Prüfungen">
-              {g.staende.map((f) => {
-                const seit = f.letzte?.stunden != null && g.stunden !== null && f.vorlage.stunden ? g.stunden - f.letzte.stunden : null;
-                return (
-                  <li key={f.vorlage.id} className={s.frist}>
-                    <div className={s.quer}>
-                      <div>
-                        <span className={s.reihe}>
-                          <strong>{f.vorlage.name}</strong> <FristChip f={f} />
-                          {zusaetzlich.has(f.vorlage.id) && <Tag>zusätzlich</Tag>}
-                          {eigen.has(f.vorlage.id) && <Tag>eigenes Intervall</Tag>}
-                        </span>
-                        <div className={s.neben}>{intervallText(f.vorlage)} · {WER_TEXT[f.vorlage.wer]}</div>
-                      </div>
-                      {f.vorlage.wer !== "intern" && g.aktiv && <Button onClick={() => oeffneErledigt(f)}>Erledigt eintragen</Button>}
-                    </div>
-                    <div className={s.fristwerte}>
-                      <span>Zuletzt: {f.letzte ? `${datum(f.letzte.am)}${f.letzte.stunden != null ? ` bei ${stundenText(f.letzte.stunden)}` : ""}` : "nie"}</span>
-                      <strong>{f.text}</strong>
-                    </div>
-                    {seit !== null && f.vorlage.stunden ? (
-                      <Progress
-                        percent={Math.min(100, Math.round((seit / f.vorlage.stunden) * 100))}
-                        format={() => `${seit} von ${f.vorlage.stunden} h`}
-                        aria-label="Betriebsstunden seit der letzten Erledigung"
-                      />
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-            {abgewaehlt.length > 0 && (
-              <p className={s.neben} style={{ margin: "8px 0 0" }}>Abgewählt: {abgewaehlt.map((p) => p.pruefart.name).join(", ")}</p>
-            )}
-          </Card>
-          {planOffen && <PruefplanDialog geraetId={g.id} plan={g.plan} katalog={katalog} offen schliessen={() => setPlanOffen(false)} />}
           {maengel.length > 0 && (
             <Card title={`Offene Mängel (${maengel.length})`}>
               {maengel.map((m) => (
@@ -195,7 +161,7 @@ export function GeraetAkte({
                         <strong>{e.wer || "—"}</strong>
                         {e.zurueckAm === null ? <Tag>unterwegs</Tag> : <span className={s.neben}>zurück am {seitText(e.zurueckAm)}{e.zurueckWer ? ` (${e.zurueckWer})` : ""}</span>}
                       </span>
-                      <div className={s.neben}>{[e.zweck, e.ganz ? (g.kiste ? "ganze Kiste" : "ganzes Gerät") : e.positionen.join(", ")].filter(Boolean).join(" · ")}</div>
+                      <div className={s.neben}>{[e.zweck, e.ganz ? (g.kiste ? "ganze Kiste" : "ganzes Gerät") : e.positionen.join(", ")].filter(Boolean).join(", ")}</div>
                     </div>
                   </li>
                 ))}
@@ -214,12 +180,13 @@ export function GeraetAkte({
                         {v.ergebnis && <Chip farbe={ZUSTAND_FARBE[v.ergebnis]}>{ERGEBNIS_TEXT[v.ergebnis]}</Chip>}
                       </span>
                       <div className={s.neben}>
-                        {[v.wer, v.stunden != null ? stundenText(v.stunden) : null, v.maengel ? `${v.maengel} ${v.maengel === 1 ? "Mangel" : "Mängel"}` : null].filter(Boolean).join(" · ")}
+                        {[v.wer, v.stunden != null ? stundenText(v.stunden) : null, v.maengel ? `${v.maengel} ${v.maengel === 1 ? "Mangel" : "Mängel"}` : null].filter(Boolean).join(", ")}
                       </div>
                       {v.notiz && <div>{v.notiz}</div>}
                       {v.antworten && v.antworten.some((a) => !a.ok) && (
                         <div className={s.neben}>{g.kiste ? "Unvollständig (Soll)" : "Mangel bei"}: {v.antworten.filter((a) => !a.ok).map((a) => a.text).join(", ")}</div>
                       )}
+                      {v.antworten?.some((a) => a.spaeter) && <div className={s.neben}>Offen geblieben: {v.antworten.filter((a) => a.spaeter).map((a) => a.text).join(", ")}</div>}
                     </div>
                   </li>
                 ))}
@@ -228,12 +195,18 @@ export function GeraetAkte({
           </Card>
         </div>
         <div className={s.spalte}>
+          <FremdePruefungen g={g} staende={fremdeStaende(g.staende)} katalog={katalog} onEintragen={oeffneErledigt} laeuft={laeuft} />
+          {g.kurz && g.aktiv && (
+            <Card title="Ohne QR-Code öffnen" extra={<Button href={`/${g.kurz}`} type="text">Öffnen</Button>}>
+              <p className={p.adresse} data-rolle="kurzadresse">{adresse}/<wbr /><strong>{g.kurz}</strong></p>
+            </Card>
+          )}
           <Card title="Stammdaten">
             <Descriptions
               column={1}
               items={[
                 { key: "g", label: "Gruppe", children: g.gruppeName },
-                { key: "a", label: "Geräteart", children: g.artEinzahl },
+                { key: "a", label: "Wartungsplan", children: <Link href={`/plaene/${g.artId}`}>{arten.find((a) => a.id === g.artId)?.name ?? g.artEinzahl}</Link> },
                 { key: "h", label: "Hersteller und Typ", children: [g.hersteller, g.typ].filter(Boolean).join(" ") || "—" },
                 { key: "s", label: "Seriennummer", children: <span className={s.mono}>{g.seriennr || "—"}</span> },
                 { key: "o", label: g.ortArt === "fahrzeug" ? "Fahrzeug" : "Standort", children: <OrtText ortArt={g.ortArt} ort={g.ort} /> },
@@ -246,7 +219,7 @@ export function GeraetAkte({
             />
           </Card>
           {unterwegsText && <Card title={g.kiste ? "Unterwegs" : "Im Einsatz"}><p style={{ margin: 0 }}>{unterwegsText}</p></Card>}
-          {g.pruefanleitung && <Card title="Prüfanleitung"><p className={s.hinweise}>{g.pruefanleitung}</p></Card>}
+          {g.pruefanleitung && <Card title="Anleitung zur Wartung"><p className={s.hinweise}>{g.pruefanleitung}</p></Card>}
           {g.kiste && (
             <Card
               title={`Inhalt (${inhalt.length})`}
@@ -254,10 +227,10 @@ export function GeraetAkte({
             >
               {inhalt.length === 0 ? <p className={s.neben} style={{ margin: 0 }}>Noch keine Inhaltsliste.</p> : (
                 <ul className={s.inhaltListe} aria-label="Inhalt">
-                  {inhalt.map((p) => (
-                    <li key={p.id} className={s.inhaltPosten}>
-                      <span className={s.soll}>{p.soll} ×</span>
-                      <span>{p.text}{p.bemerkung && <span className={s.neben}> · {p.bemerkung}</span>}</span>
+                  {inhalt.map((x) => (
+                    <li key={x.id} className={s.inhaltPosten}>
+                      <span className={s.soll}>{x.soll} ×</span>
+                      <span>{x.text}{x.bemerkung && <span className={s.neben}> ({x.bemerkung})</span>}</span>
                     </li>
                   ))}
                 </ul>
@@ -327,9 +300,10 @@ export function GeraetAkte({
         laeuft={laeuft}
         feldFehler={feldFehler}
         ausLagerbuch={g.ausLagerbuch}
+        adresse={adresse}
         onAbbrechen={() => setAendern(false)}
         onSpeichern={(w) => fuehreAus(() => geraetAendernAction(g.id, w), "Gespeichert.", () => { loescheEntwurf(aendernSchluessel); setAendern(false); })}
       />}
-    </>
+    </div>
   );
 }

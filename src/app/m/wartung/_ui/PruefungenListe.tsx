@@ -16,10 +16,10 @@ export function PruefungenListe({ zeilen, gruppenWahl, gewaehlt }: {
 }) {
   return (
     <>
-      <Seitenkopf titel="Prüfungen und Wartungen" aktionen={<GruppenFilter wahl={gruppenWahl} gewaehlt={gewaehlt} />} />
+      <Seitenkopf titel="Verlauf" aktionen={<GruppenFilter wahl={gruppenWahl} gewaehlt={gewaehlt} />} />
       <Kartentabelle<EintragDTO>
         rowKey="id"
-        aria-label="Prüfungen und Wartungen"
+        aria-label="Verlauf"
         dataSource={zeilen}
         leer={{ nichts: "Noch nichts erledigt", figur: "wartung" }}
         karte={{ titel: "geraet", kennzeichen: ["ergebnis"] }}

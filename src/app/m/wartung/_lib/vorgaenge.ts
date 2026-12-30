@@ -21,16 +21,16 @@ import { getDb } from "../_db/client";
 import { geraet } from "../_db/schema";
 import { ladeMangel } from "./daten";
 import {
-  anlassEingabe, artEingabe, entnahmeEingabe, erledigtEingabe, feldFehlerAus, geraetEingabe, gruppeEingabe, idSchema, inhaltEingabe, lagerbuchUebernahme, mangelEingabe,
-  pruefartEingabe, pruefplanEingabe, pruefungEingabe, rueckgabeEingabe, stundenEingabe, unterlageTitel, verwalterEingabe,
+  anlassEingabe, entnahmeEingabe, erledigtEingabe, feldFehlerAus, geraetEingabe, geraetNeuEingabe, geraetPlanEingabe, gruppeEingabe, idSchema, inhaltEingabe, lagerbuchUebernahme, mangelEingabe,
+  planEingabe, pruefartEingabe, pruefungEingabe, rueckgabeEingabe, stundenEingabe, unterlageTitel, verwalterEingabe,
 } from "./eingabe";
 import { entnehmen, zuruecklegen } from "./ausleihe";
 import { verwalterEntfernen, verwalterHinzufuegen } from "./personen";
 import { heute } from "./heute";
 import {
-  Abgelehnt, anlassVermerken, artLoeschen, artSpeichern, erledigtEintragen, geraetAendern, geraetAktiv, geraetAnlegen, geraetLoeschen, gruppeLoeschen,
-  gruppeSpeichern, inhaltSpeichern, mangelBeheben, mangelMelden, neueId, pruefartLoeschen, pruefartSpeichern, pruefartVerschieben,
-  pruefplanSpeichern, pruefungAbschliessen, schonGesendet, stundenEintragen, unterlageAnlegen,
+  Abgelehnt, anlassVermerken, erledigtEintragen, geraetAendern, geraetAktiv, geraetAnlegen, geraetLoeschen, geraetPlanSpeichern, gruppeLoeschen,
+  gruppeSpeichern, inhaltSpeichern, mangelBeheben, mangelMelden, neueId, planLoeschen, planSpeichern, pruefartLoeschen, pruefartSpeichern,
+  pruefungAbschliessen, schonGesendet, stundenEintragen, unterlageAnlegen,
 } from "./schreiben";
 import { entferneUnterlage, entferneUnterlagen, legeUnterlageAusDateiAb } from "./unterlagen";
 import { eingangAusBytes, schliesseEingang } from "./eingang";
@@ -122,7 +122,7 @@ export const zuruecklegenVorgang = (z: Akteur, geraetId: unknown, eingabe: unkno
   return { ok: true, ...(weiter ? { weiter } : {}) };
 });
 
-/** „Wird eingesetzt“ bzw. „Zurück“ (IDA-369): macht die Prüfart mit diesem Anlass fällig. */
+/** „Wird eingesetzt“ bzw. „Zurück“ (IDA-369): macht die Schritte mit diesem Anlass fällig. */
 export const anlassVermerkenVorgang = (z: Akteur, geraetId: unknown, anlass: unknown) => ausfuehren(z, ({ viewer }) => {
   pruefeId(geraetId);
   const a = anlassEingabe.safeParse(anlass);
@@ -132,7 +132,7 @@ export const anlassVermerkenVorgang = (z: Akteur, geraetId: unknown, anlass: unk
 
 /**
  * Die Prüfung am Gerät ohne Fotos — für den MCP-Server; das Telefon geht über `g/[id]/pruefung/senden`, weil Fotos
- * mitkommen. Dieselben Prüfungen: Stufe „zugang“, Sendungs-ID gegen doppeltes Ankommen, die Checkliste und das
+ * mitkommen. Dieselben Prüfungen: Stufe „zugang“, Sendungs-ID gegen doppeltes Ankommen, die Schritte und das
  * Ergebnis prüft `pruefungAbschliessen`.
  */
 export const pruefungOhneFotosVorgang = (z: Akteur, geraetId: unknown, eingabe: unknown) => ausfuehren(z, ({ viewer }) => {
@@ -166,9 +166,9 @@ export const mangelMeldenVorgang = (z: Akteur, geraetId: unknown, eingabe: unkno
 // ---------------------------------------------------------------- Stufe „verwalter“: Geräte
 
 export const geraetAnlegenVorgang = (z: Akteur, eingabe: unknown) => ausfuehren(z, ({ rechte }) => {
-  const e = geprueft(geraetEingabe, eingabe);
+  const e = geprueft(geraetNeuEingabe, eingabe);
   if (!verwaltetGruppe(rechte, e.gruppeId)) throw new Abgelehnt("Diese Gruppe verwaltest du nicht.", "gruppeId");
-  return { ok: true, id: geraetAnlegen(getDb(), mitFahrzeugbezug(e, bereitgestellteFahrzeuge().fahrzeuge), Date.now()) };
+  return { ok: true, id: geraetAnlegen(getDb(), mitFahrzeugbezug(e, bereitgestellteFahrzeuge().fahrzeuge), { jetzt: Date.now(), heute: heute() }) };
 });
 
 export const geraetAendernVorgang = (z: Akteur, id: unknown, eingabe: unknown) => ausfuehren(z, ({ rechte }) => {
@@ -178,7 +178,7 @@ export const geraetAendernVorgang = (z: Akteur, id: unknown, eingabe: unknown) =
   if (!alt) throw new Abgelehnt("Dieses Gerät gibt es nicht mehr.");
   if (!verwaltetGruppe(rechte, alt.gruppeId)) throw new Abgelehnt(NICHT_DEINE);
   if (!verwaltetGruppe(rechte, e.gruppeId)) throw new Abgelehnt("Diese Gruppe verwaltest du nicht.", "gruppeId");
-  geraetAendern(getDb(), id, mitFahrzeugbezug(e, bereitgestellteFahrzeuge().fahrzeuge, alt.fahrzeugId), Date.now());
+  geraetAendern(getDb(), id, mitFahrzeugbezug(e, bereitgestellteFahrzeuge().fahrzeuge, alt.fahrzeugId), { jetzt: Date.now(), heute: heute() });
 });
 
 /** Ausmustern (aktiv = false) und zurückholen. */
@@ -186,7 +186,7 @@ export const geraetAktivVorgang = (z: Akteur, id: unknown, aktiv: unknown) => au
   pruefeId(id);
   if (typeof aktiv !== "boolean") throw new Abgelehnt(UNGUELTIG);
   eigenesGeraet(rechte, id);
-  geraetAktiv(getDb(), id, aktiv, Date.now());
+  geraetAktiv(getDb(), id, aktiv, { jetzt: Date.now(), heute: heute() });
 });
 
 /**
@@ -214,12 +214,12 @@ export const erledigtEintragenVorgang = (z: Akteur, geraetId: unknown, eingabe: 
   erledigtEintragen(getDb(), geraetId, e, kontext(viewer));
 });
 
-/** Der Prüfplan eines Geräts (IDA-368): Prüfarten der Art abwählen, weitere zuschalten, eigenes Intervall. */
-export const pruefplanSpeichernVorgang = (z: Akteur, geraetId: unknown, eingabe: unknown) => ausfuehren(z, ({ rechte }) => {
+/** Wo ein Gerät von seinem Wartungsplan abweicht (IDA-520): Schritte und Prüfungen abwählen, eigene dazu, eigenes Intervall. */
+export const geraetPlanSpeichernVorgang = (z: Akteur, geraetId: unknown, eingabe: unknown) => ausfuehren(z, ({ rechte }) => {
   pruefeId(geraetId);
-  const e = geprueft(pruefplanEingabe, eingabe);
+  const e = geprueft(geraetPlanEingabe, eingabe);
   eigenesGeraet(rechte, geraetId);
-  pruefplanSpeichern(getDb(), geraetId, e);
+  geraetPlanSpeichern(getDb(), geraetId, e, heute());
 });
 
 /** Die Inhaltsliste einer Materialkiste (IDA-335) — Verwalter ihrer Gruppe, auch am Telefon in der Halle. */
@@ -290,20 +290,22 @@ export const unterlageHochladenVorgang = (z: Akteur, geraetId: unknown, titel: u
     return { ok: true, id };
   });
 
-// ---------------------------------------------------------------- Stufe „verwalter“: Gerätearten (gemeinsam)
+// ---------------------------------------------------------------- Stufe „verwalter“: Wartungspläne (gemeinsam, IDA-520)
 
-export const artSpeichernVorgang = (z: Akteur, id: unknown, eingabe: unknown) => ausfuehren(z, () => {
-  if (id !== null) pruefeId(id);
-  const e = geprueft(artEingabe, eingabe);
-  return { ok: true, id: artSpeichern(getDb(), id as string | null, e, Date.now()) };
-});
-
-export const artLoeschenVorgang = (z: Akteur, id: unknown) => ausfuehren(z, () => {
+/** `stand`: siehe `planSpeichern` — `null` legt neu an, `undefined` (nur MCP) prüft nicht auf fremde Änderungen. */
+export const planSpeichernVorgang = (z: Akteur, id: unknown, eingabe: unknown, stand: unknown) => ausfuehren(z, () => {
   pruefeId(id);
-  artLoeschen(getDb(), id);
+  if (stand !== undefined && stand !== null && typeof stand !== "number") throw new Abgelehnt(UNGUELTIG);
+  const e = geprueft(planEingabe, eingabe);
+  return { ok: true, id, stand: planSpeichern(getDb(), id, e, stand, { jetzt: Date.now(), heute: heute() }) };
 });
 
-// ---------------------------------------------------------------- Stufe „verwalter“: Prüfarten (gemeinsam, IDA-368)
+export const planLoeschenVorgang = (z: Akteur, id: unknown) => ausfuehren(z, () => {
+  pruefeId(id);
+  planLoeschen(getDb(), id);
+});
+
+// ---------------------------------------------------------------- Stufe „verwalter“: Prüfungen, die jemand anderes macht (nur MCP; in der App am Wartungsplan)
 
 export const pruefartSpeichernVorgang = (z: Akteur, id: unknown, eingabe: unknown) => ausfuehren(z, () => {
   if (id !== null) pruefeId(id);
@@ -314,12 +316,6 @@ export const pruefartSpeichernVorgang = (z: Akteur, id: unknown, eingabe: unknow
 export const pruefartLoeschenVorgang = (z: Akteur, id: unknown) => ausfuehren(z, () => {
   pruefeId(id);
   pruefartLoeschen(getDb(), id);
-});
-
-export const pruefartVerschiebenVorgang = (z: Akteur, id: unknown, richtung: unknown) => ausfuehren(z, () => {
-  pruefeId(id);
-  if (richtung !== -1 && richtung !== 1) throw new Abgelehnt(UNGUELTIG);
-  pruefartVerschieben(getDb(), id, richtung);
 });
 
 // ---------------------------------------------------------------- Stufe „admin“: Gruppen und ihre Verwalter (IDA-337)

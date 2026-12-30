@@ -33,7 +33,7 @@ export default async function GeraeteSeite({ searchParams }: { searchParams: Pro
       key={`${filter.frist}|${filter.zustand}`}
       filter={filter}
       zeilen={zeilen}
-      arten={ladeArten(db).map((a) => ({ id: a.id, name: a.name, einzahl: a.einzahl }))}
+      arten={ladeArten(db).map((a) => ({ id: a.id, name: a.name, einzahl: a.einzahl, ikone: a.ikone }))}
       gruppen={alleGruppen.filter((g) => rechte.gruppen.includes(g.id)).map((g) => ({ id: g.id, name: g.name }))}
       orte={verwalter ? bekannteOrte(db) : { lager: [], fahrzeug: [] }}
       fahrzeuge={verwalter ? fahrzeugWahl(bereitgestellteFahrzeuge().fahrzeuge) : []}
