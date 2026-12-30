@@ -51,4 +51,14 @@ describe("Suchlage verbinden und trennen", () => {
     const ergebnis = await suchlageVerbindenAction({ link: `http://s.example.org/kiosk#${TOKEN}` });
     expect(ergebnis.ok ? null : ergebnis.feldFehler?.link).toBe("Der Großbild-Link muss mit https:// beginnen.");
   });
+
+  it("eigener Port und Adressen im eigenen Netz sind ein Feldfehler, der Port 443 ist keiner (IDA-515)", async () => {
+    gruppen = ["einsatzbuch-nutzer"];
+    const { suchlageVerbindenAction } = await import("./umsysteme");
+    for (const ziel of ["s.example.org:8443", "127.0.0.1", "10.0.0.5", "[::1]", "2130706433"]) {
+      const ergebnis = await suchlageVerbindenAction({ link: `https://${ziel}/kiosk#${TOKEN}` });
+      expect(ergebnis.ok ? null : ergebnis.feldFehler?.link, ziel).toBe("Der Großbild-Link muss auf eine öffentliche Adresse ohne eigenen Port zeigen.");
+    }
+    expect((await suchlageVerbindenAction({ link: `https://s.example.org:443/kiosk#${TOKEN}` })).ok).toBe(true);
+  });
 });
