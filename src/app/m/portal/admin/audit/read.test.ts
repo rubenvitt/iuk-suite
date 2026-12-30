@@ -2,12 +2,15 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@/core/auth",()=>({auth:vi.fn()}));
 vi.mock("@/core/audit/storage",()=>({queryAuditEvents:vi.fn(),recordAuditEvent:vi.fn()}));
 vi.mock("@/core/audit/transfer",()=>({transferAuditEvents:vi.fn()}));
+const directory=vi.hoisted(()=>({list:vi.fn()}));
+vi.mock("@/core/directory",()=>({getDirectory:()=>directory}));
 import { auth } from "@/core/auth";
 import { queryAuditEvents } from "@/core/audit/storage";
 import { transferAuditEvents } from "@/core/audit/transfer";
 import { readAuditView } from "./read";
 import { GET } from "./data/route";
 beforeEach(()=>{
+ directory.list.mockReset().mockResolvedValue({status:"ok",people:[]});
  vi.stubEnv("ADMIN_GROUP","admin");vi.stubEnv("SUITE_ADMIN_GROUP_PORTAL","portal-only");
  vi.mocked(auth).mockResolvedValue({user:{id:"suite",groups:["admin"]}} as never);
  vi.mocked(queryAuditEvents).mockReset().mockReturnValue({events:[]});
@@ -48,4 +51,21 @@ it("direct handler validates the complete exact object scope before querying",as
  expect(queryAuditEvents).not.toHaveBeenCalled();
  expect((await GET(new Request(`http://portal.localtest.me/admin/audit/data?module=feedback&objectType=groups&objectRefHash=${hash}`))).status).toBe(200);
  expect(queryAuditEvents).toHaveBeenLastCalledWith({module:"feedback",objectType:"groups",objectRefHash:hash,limit:50,excludeSystem:true});
+});
+
+const eventOf=(actor:object)=>({id:"e",occurredAt:1,module:"qr",action:"create",objectType:"presets",actor,result:"success",origin:"server"});
+const person=(userId:string,name:string|null)=>({userId,name,email:`${userId}@example.org`});
+it("resolves current names by sub, only for the people on this page",async()=>{
+ vi.mocked(queryAuditEvents).mockReturnValue({events:[eventOf({kind:"user",id:"sub-a",name:"Alter Name"}),eventOf({kind:"access",id:"sub-b"}),eventOf({kind:"user",id:"sub-c"})]} as never);
+ directory.list.mockResolvedValue({status:"ok",people:[person("sub-a","Heutiger Name"),person("sub-b","Zugang ist keine Person"),person("sub-c",null),person("sub-d","Nicht auf der Seite")]});
+ expect(await readAuditView({})).toMatchObject({state:"ready",names:{"sub-a":"Heutiger Name"}});
+ expect(Object.keys((await readAuditView({}) as {names:object}).names)).toEqual(["sub-a"]);
+});
+it("stays readable without the directory and does not ask it without people",async()=>{
+ vi.mocked(queryAuditEvents).mockReturnValue({events:[eventOf({kind:"system"})]} as never);
+ await readAuditView({});
+ expect(directory.list).not.toHaveBeenCalled();
+ vi.mocked(queryAuditEvents).mockReturnValue({events:[eventOf({kind:"user",id:"sub-a",name:"Alter Name"})]} as never);
+ directory.list.mockResolvedValue({status:"error",people:[]});
+ expect(await readAuditView({})).toMatchObject({state:"ready",names:{},page:{events:[{actor:{id:"sub-a",name:"Alter Name"}}]}});
 });

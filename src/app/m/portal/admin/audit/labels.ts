@@ -30,9 +30,20 @@ export const OBJECT_LABELS: Record<string,string> = {
  lagemonitor_anzeige:"Anzeige des Lagemonitors",lagemonitor_zugang:"Zugang des Lagemonitors",helfer_zugang:"Zugang für Lifeline Hub (Helfer)",lagemonitor_meldung:"Meldung am Lagemonitor",lagemonitor_link:"Link für den Online-Lagemonitor",lagemonitor_kategorie:"Meldekategorie des Lagemonitors",lagemonitor_fahrzeug:"Fahrzeug auf der Karte des Lagemonitors",lagemonitor_kartenobjekt:"Objekt der Lagekarte",quellzuordnung:"Fahrzeugzuordnung (Stammdaten)",
 };
 export function objectLabel(type: string): string { return OBJECT_LABELS[type] ?? "Weiteres Objekt"; }
-export function actorLabel(event: AuditEvent): string {
+/** `sub` → heutiger Name aus dem Verzeichnis. Fehlt jemand (gelöscht, gesperrt, Ausfall), gilt der Name aus dem Eintrag. */
+export type AuditNames = Record<string,string>;
+/** Nur für die Liste: eine UUID schrumpft auf ihre ersten acht Zeichen, jeder Zusatz davor bleibt. Voll steht sie in den Details. */
+export function shortActorId(id: string): string { return id.replace(/\b([0-9a-f]{8})(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, "$1"); }
+/**
+ * `label` darf bei `kind: "user"` selbst gewählt sein, also auch „System“ lauten. Deshalb gehören
+ * Art und Kennung (`kindLabel`, `id`) immer daneben: Nur System und Anonym stehen ohne beides da.
+ */
+export function actorLabel(event: AuditEvent, names: AuditNames = {}): { label: string; kindLabel?: string; id?: string } {
  const actor=event.actor;
- return actor.kind === "anonymous" ? "Anonym" : actor.kind === "system" ? "System" : actor.kind === "access" ? "Gemeinsamer Zugang" : "id" in actor ? actor.name || actor.id : "Anonym";
+ if (!("id" in actor)) return { label:actor.kind === "system" ? "System" : "Anonym" };
+ if (actor.kind === "access") return { label:"Gemeinsamer Zugang", kindLabel:"Zugang", id:actor.id };
+ const current=Object.hasOwn(names,actor.id) ? names[actor.id] : undefined;
+ return { label:current?.trim() || actor.name?.trim() || "Ohne Namen", kindLabel:"Person", id:actor.id };
 }
 // In der Suite-Zone (DRK-469), mit Zonenkürzel („MESZ"): ein Protokolleintrag muss eindeutig bleiben, auch rund um die Zeitumstellung.
 const formatter = zeitFormat("de-DE", { year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",timeZoneName:"short" });
