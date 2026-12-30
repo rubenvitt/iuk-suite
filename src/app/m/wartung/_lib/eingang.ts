@@ -6,12 +6,13 @@
  *
  * Ein Eingang gehört einer Person an einem Gerät (`<id>.json` neben `<id>.teil`): ein Stück einer anderen Person
  * oder an ein anderes Gerät wird abgewiesen. Ein Stück muss genau an der Stelle ansetzen, an der die Teildatei
- * endet; sonst nennt die Antwort die richtige Stelle. Liegengebliebene Eingänge räumt der Beginn des nächsten weg.
+ * endet; sonst nennt die Antwort die richtige Stelle. Alles an einem Eingang läuft nacheinander (`nacheinander`), und
+ * der Abschluss gibt eine eigene Kopie heraus: abgelegt wird, was ClamAV geprüft hat (IDA-517). Liegengebliebene Eingänge räumt der Beginn des nächsten weg.
  *
  * `DATA_DIR` wird bei jedem Aufruf gelesen (`wurzel()`). Nur serverseitig.
  */
 import { randomUUID } from "node:crypto";
-import { appendFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { UNTERLAGE_MAX_BYTES, UNTERLAGE_STUECK_BYTES } from "./unterlagenGrenzen";
 import { wurzel } from "./unterlagen";
@@ -50,6 +51,23 @@ async function leseMeta(id: string, besitz: Besitz): Promise<Meta | null> {
   }
 }
 
+// Auf `globalThis`: Next bündelt je Route, einen Zustand auf Modulebene gäbe es sonst mehrfach.
+const KETTEN = Symbol.for("iuk.wartung.eingang");
+type MitKetten = typeof globalThis & { [KETTEN]?: Map<string, Promise<unknown>> };
+
+/** Führt `arbeit` nach allem aus, was für diesen Eingang schon läuft. Ein Wurf hält die Nächsten nicht auf. */
+async function nacheinander<T>(id: string, arbeit: () => Promise<T>): Promise<T> {
+  const ketten = ((globalThis as MitKetten)[KETTEN] ??= new Map());
+  const lauf = (ketten.get(id) ?? Promise.resolve()).then(arbeit);
+  const ende = lauf.catch(() => {});
+  ketten.set(id, ende);
+  try {
+    return await lauf;
+  } finally {
+    if (ketten.get(id) === ende) ketten.delete(id);
+  }
+}
+
 /** Räumt Eingänge weg, an die seit `EINGANG_VERFALL_MS` nichts mehr gehängt wurde. Fehler hier stören nie. */
 export async function raeumeEingangAuf(jetzt = Date.now()): Promise<void> {
   let namen: string[];
@@ -77,7 +95,11 @@ export async function beginneEingang(besitz: Besitz, gesamt: number): Promise<st
 }
 
 /** Hängt ein Stück an, wenn es genau am Ende der Teildatei ansetzt und die angekündigte Größe nicht überschreitet. */
-export async function haengeAn(id: string, besitz: Besitz, ab: number, stueck: Uint8Array): Promise<Anhaengen> {
+export function haengeAn(id: string, besitz: Besitz, ab: number, stueck: Uint8Array): Promise<Anhaengen> {
+  return nacheinander(id, () => haengeAnAllein(id, besitz, ab, stueck));
+}
+
+async function haengeAnAllein(id: string, besitz: Besitz, ab: number, stueck: Uint8Array): Promise<Anhaengen> {
   const m = await leseMeta(id, besitz);
   if (!m) return { ok: false, grund: "unbekannt" };
   const { teil } = pfade(id);
@@ -94,27 +116,42 @@ export async function haengeAn(id: string, besitz: Besitz, ab: number, stueck: U
 }
 
 /**
- * Schließt einen vollständigen Eingang: gibt den Pfad der Teildatei zurück, die der Aufrufer danach ablegt
- * (`legeUnterlageAusDateiAb` entfernt sie in jedem Fall). `null`: unbekannt, fremd oder noch nicht vollständig.
+ * Schließt einen vollständigen Eingang: gibt den Pfad einer eigenen Kopie zurück, die der Aufrufer prüft und danach
+ * ablegt (`legeUnterlageAusDateiAb` entfernt sie in jedem Fall). `null`: unbekannt, fremd oder noch nicht vollständig.
+ *
+ * Eine Kopie, kein Umbenennen: ein verspätetes Anhängen aus einem zweiten Prozess (Übergabe beim Ausrollen) träfe
+ * über seinen offenen Deskriptor auch die umbenannte Datei. Die Kopie kennt nur der Aufrufer.
  */
-export async function schliesseEingang(id: string, besitz: Besitz): Promise<string | null> {
-  const m = await leseMeta(id, besitz);
-  if (!m) return null;
-  const { teil, meta } = pfade(id);
-  try {
-    if ((await stat(teil)).size !== m.gesamt) return null;
-  } catch {
-    return null;
-  }
-  await rm(meta, { force: true });
-  return teil;
+export function schliesseEingang(id: string, besitz: Besitz): Promise<string | null> {
+  return nacheinander(id, async () => {
+    const m = await leseMeta(id, besitz);
+    if (!m) return null;
+    const { teil, meta } = pfade(id);
+    const fertig = pfade(randomUUID()).teil;
+    try {
+      if ((await stat(teil)).size !== m.gesamt) return null;
+      await copyFile(teil, fertig);
+      if ((await stat(fertig)).size !== m.gesamt) {
+        await rm(fertig, { force: true });
+        return null;
+      }
+    } catch (fehler) {
+      await rm(fertig, { force: true });
+      if ((fehler as NodeJS.ErrnoException)?.code === "ENOENT") return null;
+      throw fehler; // etwa kein Platz mehr: der Eingang bleibt liegen
+    }
+    await Promise.all([rm(teil, { force: true }), rm(meta, { force: true })]);
+    return fertig;
+  });
 }
 
 /** Wirft einen Eingang weg (Abbruch in der App). Ein fremder bleibt liegen. */
-export async function verwirfEingang(id: string, besitz: Besitz): Promise<void> {
-  if (!(await leseMeta(id, besitz))) return;
-  const { teil, meta } = pfade(id);
-  await Promise.all([rm(teil, { force: true }), rm(meta, { force: true })]);
+export function verwirfEingang(id: string, besitz: Besitz): Promise<void> {
+  return nacheinander(id, async () => {
+    if (!(await leseMeta(id, besitz))) return;
+    const { teil, meta } = pfade(id);
+    await Promise.all([rm(teil, { force: true }), rm(meta, { force: true })]);
+  });
 }
 
 /** Schreibt Bytes, die schon ganz im Speicher sind (MCP-Werkzeug), als fertige Teildatei; gibt ihren Pfad zurück. */
