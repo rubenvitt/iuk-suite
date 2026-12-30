@@ -18,8 +18,8 @@ import { zugangscodes } from "../_db/schema";
  * Das Modell für `radio`: eine WOHLGEFORMTE Eingabe ist nie gesperrt — weder
  * durch die modulweiten Zähler noch durch den Absender-Eimer. Der Coderaum
  * (140 bit) trägt die Abwehr; gesperrt wird nur, was gar kein Code sein kann.
- * Der zweite Fall ist der, den A-L12 wahrscheinlich macht: ALLE Clients teilen
- * einen Absenderschlüssel — dann sperrten fünf Fehlversuche eines Klopfers
+ * Der zweite Fall ist der gemeinsame Uplink (oder ein Rückfall von A-L12): ALLE Clients
+ * teilen einen Absenderschlüssel — dann sperrten fünf Fehlversuche eines Klopfers
  * früher den ganzen Funkraum.
  */
 

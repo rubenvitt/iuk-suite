@@ -95,20 +95,20 @@ export class RateLimiter {
  *   gemessen (`5.5.5.5` kam unverändert an). Dieser Kopf darf NIE als Quelle
  *   für diese Funktion dienen — er ist die naheliegendste falsche Abhilfe,
  *   sobald `cf-connecting-ip` einmal als „unzuverlässig" gilt.
- * — ⛔ AUF MODUL-HOSTS (jedes Modul mit eigenem `SUITE_HOST_<KEY>` außer
- *   `portal` — `qr`, `feedback`, `files`, `lagerbuch`, `aufgaben`,
- *   `src/core/registry.ts:57-186`) ist `cf-connecting-ip` bei jeder Anfrage
- *   die EGRESS-ADRESSE DIESES SERVERS, nicht die des Clients: der
- *   Modul-Host-Rewrite (`src/proxy.ts`) erzeugt einen zweiten, externen
- *   Round-Trip über Cloudflare zurück auf den Apex. **Diese Änderung ist für
- *   diese Hosts KEIN Rate-Limit-Fix** — der Sammel-Eimer aus K2/W2 des
- *   Reviews bestand schon vor `7d71b6c`, weil der alte Code
- *   `cf-connecting-ip` dort ebenfalls Vorrang gab. Die Commit-Botschaft von
- *   `7d71b6c` („CWE-348 aus clientIpAus entfernen") gilt darum nur für den
- *   Apex — nicht generell, und ⛔ Planteil 3 des Moduls `radio` darf sich
- *   NICHT darauf verlassen, solange `radio` selbst auf einem Modul-Host läuft
- *   (`.superpowers/sdd/KONTEXT-radio-planteil2.md`, Nachtrag). Abhilfe
- *   geplant, nicht gebaut: `.superpowers/sdd/VORARBEIT-selfhop.md`.
+ * — AUF MODUL-HOSTS (jedes Modul mit eigenem `SUITE_HOST_<KEY>` außer
+ *   `portal`, `src/core/registry.ts`) kommt HEUTE ebenfalls die Adresse des
+ *   Clients an, gemessen am 2026-12-30 (IDA-524;
+ *   `docs/superpowers/berichte/2026-08-22-proxy-rewrite-abnahme.md`,
+ *   Nachtrag am Ende): der Absenderzähler hinter dieser Funktion führte auf
+ *   einem Modul-Host drei Clientadressen getrennt.
+ *   Am 2026-08-22 war es noch die EGRESS-ADRESSE DIESES SERVERS, weil der
+ *   Modul-Host-Rewrite einen zweiten, externen Round-Trip über Cloudflare
+ *   zurück auf den Apex erzeugte. Behoben hat das `src/proxy.ts`
+ *   (`rewriteZielAufAnfrageOrigin`), bewacht von
+ *   `src/proxy.selbsthop.test.ts`. ⛔ Wer dort oder an `AUTH_URL` dreht,
+ *   misst nach dem Ausrollen nach: kommt der zweite Round-Trip zurück, teilen
+ *   sich alle Besucher eines Modul-Hosts einen Eimer, und die Seiten sehen
+ *   dabei normal aus. Kein Test hier kann das am laufenden Server sehen.
  */
 export function clientIpAus(headers: Headers): string {
   const a = liesAdresse(headers.get("cf-connecting-ip")); if (a === null) return "unknown";

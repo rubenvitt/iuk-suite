@@ -28,16 +28,16 @@ import { istCodeForm, normalisiereCode } from "./code";
  * — NICHT die Brute-Force-Abwehr. Die Abwehr sind die beiden modulweiten Zaehler in
  * `gateSchranke.ts`, weil ihr Schluessel der einzige ist, den niemand rotieren kann."
  *
- * ⬜ A-L12 — OB `cf-connecting-ip` AUF EINEM MODUL-HOST HEUTE DIE CLIENT-ADRESSE TRAEGT,
- * IST UNBESTIMMT. Der Befund vom 2026-08-22 sagt nein: dort liefert der Kopf bei jeder
- * Anfrage die Egress-Adresse dieses Servers, weil der Modul-Host-Rewrite einen zweiten,
- * externen Round-Trip erzeugt (`clientIpAus`, „AUF MODUL-HOSTS"). Der Umbau dagegen ist
- * gebaut (`src/core/routing.ts:59-61`: „Seit `src/proxy.ts` das Rewrite-Ziel auf die
- * Origin der Anfrage zurueckschreibt, entfaellt der zweite, externe Round-Trip"). Die
- * Abnahme am Server steht aus
- * (`docs/superpowers/berichte/2026-08-22-proxy-rewrite-abnahme.md:29-32`: „⛔ Es ist
- * NICHT belegt, dass der Befund behoben ist … Belegt ist die Reparatur erst mit P6" —
- * P1 und P6 sind offen).
+ * A-L12 — TRAEGT `cf-connecting-ip` AUF EINEM MODUL-HOST DIE CLIENT-ADRESSE? JA, gemessen
+ * am 2026-12-30 (IDA-524): ein Absenderzaehler fuehrte auf einem Modul-Host drei
+ * Clientadressen getrennt, und Cloudflare sah je Aufruf genau eine Anfrage (Nachtrag in
+ * `docs/superpowers/berichte/2026-08-22-proxy-rewrite-abnahme.md`).
+ * Am 2026-08-22 war die Antwort noch nein: der Kopf trug bei jeder Anfrage die
+ * Egress-Adresse dieses Servers, weil der Modul-Host-Rewrite einen zweiten, externen
+ * Round-Trip erzeugte. Seit `src/proxy.ts` das Rewrite-Ziel auf die Origin der Anfrage
+ * zurueckschreibt, entfaellt er (`clientIpAus`, „AUF MODUL-HOSTS").
+ * Die Messung gilt fuer den Stand jenes Tages; kein Tor dieses Repos sieht einen
+ * Rueckfall am laufenden Server.
  *
  * ⛔ SEIT DRK-291 SETZT DIESE DATEI KEINE DER BEIDEN ANTWORTEN MEHR VORAUS, weil keine Sperre
  * mehr eine WOHLGEFORMTE Eingabe trifft (`gateGesperrt`): die Abwehr ist der Coderaum
@@ -45,10 +45,10 @@ import { istCodeForm, normalisiereCode } from "./code";
  * Kollabiert der Absenderschluessel (A-L12), sperrt ein Klopfer damit hoechstens Muell aus,
  * nie einen richtigen Code — vorher sperrte er nach fuenf Fehlversuchen den ganzen Funkraum.
  *
- * ⬜ A-L6 — eine Abhilfe fuer den Egress-IP-Kollaps ist als Bauplan beschrieben, NICHT
- * gebaut: `.superpowers/sdd/VORARBEIT-selfhop.md`; sie hat selbst zwei offene
- * Leerstellen (⬜ L1: wie die eigene Egress-IP zur Laufzeit erkannt wird; ⬜ L2: welche
- * internen Hops es wirklich gibt). Diese Datei setzt NICHT voraus, dass sie kommt.
+ * A-L6 — die als Bauplan beschriebene Abhilfe fuer den Egress-IP-Kollaps
+ * (`.superpowers/sdd/VORARBEIT-selfhop.md`) ist damit gegenstandslos: es gibt keinen
+ * Selbst-Hop mehr zu erkennen. Gebaut wurde sie nie, und diese Datei hat sie nie
+ * vorausgesetzt.
  *
  * ⛔ UND SIE BRAUCHT KEINE ZWISCHENSCHICHT (Spec:3033-3035): `radio` ruft
  * `clientIpAus(kopf)` (aus `src/core/ratelimit.ts`) unmittelbar an der Aufrufstelle
@@ -79,9 +79,9 @@ const g = grenzen();
  * Env: RADIO_GATE_VERSUCHE_PRO_ABSENDER_PRO_MIN (`./grenzen.ts:82`).
  *
  * ⚠️ DIE BEQUEMLICHKEITSGRENZE, NICHT DIE ABWEHR — gegen Tippfehler und ungezieltes
- * Klopfen. Der Schluessel ist rotierbar (und auf einem Modul-Host moeglicherweise fuer
- * alle derselbe, ⬜ A-L12 im Kopfkommentar); was er allein deckelt, deckelt er nur fuer
- * den, der nicht rotiert.
+ * Klopfen. Der Schluessel ist rotierbar (dass er auf einem Modul-Host je Client
+ * verschieden ist, steht unter A-L12 im Kopfkommentar); was er allein deckelt, deckelt er
+ * nur fuer den, der nicht rotiert.
  */
 const proAbsender = new RateLimiter({ windowMs: 60_000, max: g.gateProAbsenderProMin });
 
