@@ -10,6 +10,8 @@ import { VOLLE_REICHWEITE } from "../../../_lib/helferBereich";
 // Der Virenscan (IDA-494): sauber, solange ein Test nichts anderes sagt. Das Protokoll prüft `core/av/upload.test.ts`.
 const av = vi.hoisted(() => ({ pruefeFoto: vi.fn<(b: unknown, modul: string) => Promise<{ grund: "fund" | "scanner"; status: 422 | 503; fehler: string } | null>>(async () => null) }));
 vi.mock("@/core/av/upload", () => av);
+const platz = vi.hoisted(() => ({ frei: true }));
+vi.mock("@/core/speicherplatz", async (echt) => ({ ...(await echt<typeof import("@/core/speicherplatz")>()), platzFuerDateien: async () => platz.frei }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "lagerbuch.example" }) }));
 vi.mock("../../../_lib/host", () => ({ lagerbuchHostOderNull: () => "lagerbuch" }));
 
@@ -36,6 +38,7 @@ beforeEach(() => {
   t = migrierteTestDb();
   t.db.insert(lagerorte).values({ id: "rtw", name: "RTW 1", typ: "fahrzeug", einheitenart: "fahrzeug" }).run();
   zugang = KARTE;
+  platz.frei = true;
   vorher = process.env.DATA_DIR;
   daten = mkdtempSync(join(tmpdir(), "lagerbuch-mangel-"));
   process.env.DATA_DIR = daten;
@@ -134,6 +137,36 @@ describe("POST /helfer/mangel/melden", () => {
     }
     expect(t.db.select().from(maengel).all()).toHaveLength(0);
     expect(readdirSync(daten)).toEqual([]);
+  });
+
+  it("IDA-508 — zu viele Meldungen über eine Karte: 429, kein Scan, kein Foto; eine schon angekommene bleibt angekommen", async () => {
+    const karte = (tokenId: string): Zugang => ({ ...KARTE, zugang: { ...KARTE.zugang, tokenId } }) as Zugang;
+    zugang = karte("tok-flut");
+    const sendung = "aaaaaaaa-4b5a-4697-8877-665544332211";
+    const m = { ort: "rtw", punkt: "Verschmutzt" };
+    expect((await POST(anfrage({ ...m, sendung }))).status).toBe(200);
+    for (let i = 0; i < 9; i++) expect((await POST(anfrage(m))).status).toBe(200);
+    av.pruefeFoto.mockClear();
+    const r = await POST(anfrage(m, [await jpeg()]));
+    expect(r.status).toBe(429);
+    expect(await r.json()).toMatchObject({ ok: false, fehler: expect.stringContaining("zu viele Meldungen") });
+    expect(av.pruefeFoto).not.toHaveBeenCalled();
+    expect(readdirSync(daten)).toEqual([]);
+    expect(t.db.select().from(maengel).all()).toHaveLength(10);
+    expect((await POST(anfrage({ ...m, sendung }))).status).toBe(200);
+    zugang = karte("tok-andere");
+    expect((await POST(anfrage(m))).status).toBe(200);
+  });
+
+  it("IDA-508 — ohne freien Platz kein Foto, die Meldung ohne Foto geht", async () => {
+    zugang = { ...KARTE, zugang: { ...KARTE.zugang, tokenId: "tok-platz" } } as Zugang;
+    platz.frei = false;
+    const r = await POST(anfrage({ ort: "rtw", punkt: "Verschmutzt" }, [await jpeg()]));
+    expect(r.status).toBe(507);
+    expect(await r.json()).toMatchObject({ ok: false, feld: "fotos" });
+    expect(readdirSync(daten)).toEqual([]);
+    expect(t.db.select().from(maengel).all()).toHaveLength(0);
+    expect((await POST(anfrage({ ort: "rtw", punkt: "Verschmutzt" }))).status).toBe(200);
   });
 
   it("nimmt höchstens drei Fotos", async () => {

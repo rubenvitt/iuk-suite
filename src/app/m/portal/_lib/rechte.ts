@@ -98,7 +98,7 @@ export function rechteKatalog(
 }
 
 function basisUndSchluessel(env: EnvLike): { basis: string; apiKey: string } | null {
-  const basis = (env.POCKET_ID_API_URL ?? env.POCKET_ID_ISSUER ?? "").trim().replace(/\/+$/, "");
+  const basis = (env.POCKET_ID_API_URL?.trim() || env.POCKET_ID_ISSUER || "").trim().replace(/\/+$/, "");
   const apiKey = (env.POCKET_ID_API_KEY ?? "").trim();
   return basis === "" || apiKey === "" ? null : { basis, apiKey };
 }

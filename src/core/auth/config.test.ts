@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { NextRequest } from "next/server";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { NextRequest } from "next/server";
 
 const { auffrischenMock } = vi.hoisted(() => ({ auffrischenMock: vi.fn() }));
 
@@ -16,7 +16,12 @@ vi.mock("@/core/auth/refresh", () => ({ tokenAuffrischen: auffrischenMock }));
  * wird, besitzt `core/konto/widerruf.test.ts`.
  */
 const { widerrufenMock } = vi.hoisted(() => ({ widerrufenMock: vi.fn() }));
-vi.mock("@/core/konto/widerruf", () => ({ istWiderrufen: widerrufenMock }));
+const { totMock, vermerkeMock, epocheMock } = vi.hoisted(() => ({
+  totMock: vi.fn(() => false), vermerkeMock: vi.fn(), epocheMock: vi.fn((): number | null => null),
+}));
+vi.mock("@/core/konto/widerruf", () => ({
+  istWiderrufen: widerrufenMock, istTotesRefreshToken: totMock, vermerkeTotesRefreshToken: vermerkeMock, widerrufenAb: epocheMock,
+}));
 
 /** Das Protokoll als Spion: der Uebergang nach `invalid_grant` muss eine Person nennen (DRK-284). */
 const { auditMock } = vi.hoisted(() => ({ auditMock: vi.fn() }));
@@ -504,5 +509,32 @@ describe("authConfig — Rechte ohne Neuanmeldung", () => {
     widerrufenMock.mockReturnValue(true);
     await jwtCallback(anfrage)({ token: { sub: "s-9", angemeldetSeit: 1 } } as never);
     expect(gruppenMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("authConfig — nach „Von allen Geräten abmelden“ den Passkey (IDA-516)", () => {
+  const anmelden = (authTime: unknown, provider = "pocket-id", ziel?: string) => {
+    const req = ziel === undefined ? undefined : new NextRequest("http://portal.localtest.me/api/auth/callback/pocket-id", {
+      headers: { cookie: `authjs.callback-url=${encodeURIComponent(ziel)}` },
+    });
+    return authConfig(req).callbacks!.signIn!({
+      user: {}, account: { provider, type: "oidc", providerAccountId: "sub-1" }, profile: { sub: "sub-1", auth_time: authTime },
+    } as never);
+  };
+  afterEach(() => epocheMock.mockReset().mockReturnValue(null));
+
+  it("eine Pocket-ID-Sitzung von vor der Epoche führt zurück auf /login, mit dem Ziel der Anmeldung", () => {
+    epocheMock.mockReturnValue(5_000);
+    expect(anmelden(4_999)).toBe("/login?neu=1");
+    expect(anmelden(4_999, "pocket-id", "http://lagerbuch.localtest.me/verwaltung"))
+      .toBe(`/login?neu=1&callbackUrl=${encodeURIComponent("http://lagerbuch.localtest.me/verwaltung")}`);
+  });
+
+  it("wer sich danach ausgewiesen hat, ist angemeldet; ohne Epoche, ohne auth_time und im Dev-Login wie bisher", () => {
+    expect(anmelden(1)).toBe(true);
+    epocheMock.mockReturnValue(5_000);
+    expect(anmelden(5_000)).toBe(true);
+    expect(anmelden(undefined)).toBe(true);
+    expect(anmelden(1, "dev-login")).toBe(true);
   });
 });

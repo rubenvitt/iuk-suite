@@ -13,8 +13,8 @@ import { seitePfad } from "../_lib/pfade";
 import { auditAkteur } from "../_lib/rechte";
 import { alsErgebnis, type Ergebnis, type RevisionMitInhaltDTO, type SuchTrefferDTO } from "../_lib/typen";
 import {
-  bereichAendern, bereichAnlegen, bereichLoeschen, bereicheSortieren, freigabeAusschalten, freigabeEinschalten, freigabeNeuErzeugen,
-  revisionLesen, revisionWiederherstellen, seiteAendern, seiteAnlegen, seiteLesen, seiteLoeschen, seiteVerschieben, seiteWiederherstellen,
+  bereichAendern, bereichAnlegen, bereichLoeschen, bereicheSortieren, dateiLoeschen, freigabeAusschalten, freigabeEinschalten, freigabeNeuErzeugen,
+  revisionLesen, revisionWiederherstellen, seiteAendern, seiteAnlegen, seiteEndgueltigLoeschen, seiteLesen, seiteLoeschen, seiteVerschieben, seiteWiederherstellen,
   suchen,
 } from "../_lib/vorgaenge";
 import { requireWikiAktion, type PersonAkteur } from "../_lib/zugang";
@@ -85,6 +85,18 @@ export async function seiteWiederherstellenAction(seiteId: string): Promise<Erge
   return fuehreAus({}, (db, a) => {
     const s = seiteWiederherstellen(db, a, seiteId);
     return { pfad: pfadDerSeite(db, a, s.id) };
+  });
+}
+
+/** Aus dem Papierkorb für immer (Modul-Admin), mit Fassungen und Dateien. */
+export async function seiteEndgueltigLoeschenAction(seiteId: string): Promise<Ergebnis<number>> {
+  return fuehreAus({ admin: true }, (db, a) => seiteEndgueltigLoeschen(db, a, seiteId));
+}
+
+export async function dateiLoeschenAction(dateiId: string): Promise<Ergebnis<null>> {
+  return fuehreAus({}, async (db, a) => {
+    await dateiLoeschen(db, a, dateiId);
+    return null;
   });
 }
 

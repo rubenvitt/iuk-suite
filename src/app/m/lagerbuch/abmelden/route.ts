@@ -93,6 +93,6 @@ export async function GET(req: Request) {
   const cookie = req.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith(`${HELFER_COOKIE}=`))?.slice(HELFER_COOKIE.length + 1);
   const actor = await logoutActor(cookie);
   antw.cookies.set(HELFER_COOKIE, "", helferCookieOptionen(0));
-  auditEvent({ module: "lagerbuch", action: "sign_out", objectType: "session", result: "success", origin: "server" }, actor);
+  if (actor.kind !== "anonymous") auditEvent({ module: "lagerbuch", action: "sign_out", objectType: "session", result: "success", origin: "server" }, actor);
   return antw;
 }

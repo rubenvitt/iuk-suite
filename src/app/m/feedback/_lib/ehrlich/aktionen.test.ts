@@ -28,6 +28,7 @@ vi.mock("../../_db/client", () => ({ getDb: () => h.db }));
 import {
   abholenAktion, antwortAktion, einwerfenAktion, einwerfenOeffentlichAktion, notizAktion, rueckfrageAktion, statusAktion, zurueckschreibenAktion,
 } from "./aktionen";
+import { abholcodeHash } from "./abholcode";
 import { kastenSecret } from "./daten";
 
 function fd(werte: Record<string, string>): FormData {
@@ -82,7 +83,7 @@ describe("einwerfenAktion", () => {
   it("gibt den Abholcode genau einmal heraus und speichert nur seinen Hash", async () => {
     const r = await einwerfenAktion(kastenSecret(h.db), null, fd({ text: "Bitte früher planen.", antwortweg: "code" }));
     if (!r.ok || !r.code) throw new Error("kein Code");
-    expect(r.code).toMatch(/^[A-Z]+-\d{4}-[A-Z]+$/);
+    expect(r.code).toMatch(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/);
     const roh = JSON.stringify(h.sqlite.prepare("SELECT * FROM ehrlich_mitteilungen").all());
     expect(roh).not.toContain(r.code);
     const abgeholt = await abholenAktion(null, fd({ code: r.code.toLowerCase().replace(/-/g, " ") }));
@@ -151,6 +152,34 @@ describe("abholen und zurückschreiben", () => {
   it("bremst Raten nach zehn Fehlversuchen", async () => {
     for (let i = 0; i < 10; i += 1) expect((await abholenAktion(null, fd({ code: `RABE-${1000 + i}-WOLF` }))).ok).toBe(false);
     expect(await abholenAktion(null, fd({ code: "RABE-2000-WOLF" }))).toMatchObject({ ok: false, fehler: "ratelimit" });
+  });
+
+  it("bremst alte Codes modulweit, auch bei wechselnden Adressen; neue Codes bleiben offen (IDA-512)", async () => {
+    vi.useFakeTimers({ now: Date.now() + 2 * 3_600_000 }); // frisches Fenster: der Zähler ist prozessweit
+    try {
+      const r = await einwerfenAktion(kastenSecret(h.db), null, fd({ text: "neu", antwortweg: "code" }));
+      if (!r.ok || !r.code) throw new Error("kein Code");
+      await einwerfenAktion(kastenSecret(h.db), null, fd({ text: "alt", antwortweg: "code" }));
+      h.sqlite.prepare("UPDATE ehrlich_mitteilungen SET code_hash = ? WHERE text = 'alt'").run(abholcodeHash("MOEWE-1234-FALKE"));
+      expect(await abholenAktion(null, fd({ code: "Möwe 1234 Falke" }))).toMatchObject({ ok: true, abholung: { text: "alt" } });
+
+      for (let i = 0; i < 60; i += 1) {
+        h.ip = `198.51.100.${i}`;
+        expect(await abholenAktion(null, fd({ code: `RABE-${3000 + i}-WOLF` }))).toMatchObject({ fehler: "unbekannt" });
+      }
+      h.ip = "198.51.100.200";
+      // Gesperrt: richtig und falsch sehen gleich aus, auf beiden Wegen.
+      for (const code of ["RABE-9999-WOLF", "MOEWE-1234-FALKE"]) {
+        expect(await abholenAktion(null, fd({ code }))).toEqual({ ok: false, fehler: "pause", code });
+        expect(await zurueckschreibenAktion(null, fd({ code, text: "x" }))).toEqual({ ok: false, fehler: "pause", code });
+      }
+      expect(await abholenAktion(null, fd({ code: r.code }))).toMatchObject({ ok: true, abholung: { text: "neu" } });
+
+      vi.advanceTimersByTime(3_600_001);
+      expect(await abholenAktion(null, fd({ code: "MOEWE-1234-FALKE" }))).toMatchObject({ ok: true });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lässt nur nach Freischaltung und auf eine Antwort hin zurückschreiben; die Antwort zeigt keinen Namen", async () => {

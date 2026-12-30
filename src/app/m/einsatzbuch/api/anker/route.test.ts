@@ -10,12 +10,19 @@ vi.mock("next/server", async (original) => ({
   after: (f: () => Promise<unknown>) => { nachher.push(f()); },
 }));
 
+/** Steht für die Anfrage an Suchlage; was davor erlaubt ist, prüft `_lib/suchlageAbruf.test.ts`. */
+const suchlage = vi.hoisted(() => vi.fn<(url: string, anfrage: { method?: string; headers: Record<string, string> }) => Promise<Response>>());
+vi.mock("../../_lib/suchlageAbruf", async (original) => ({
+  ...(await original<typeof import("../../_lib/suchlageAbruf")>()),
+  rufeSuchlage: suchlage,
+}));
+
 const DIR = "./.data/einsatzbuch-api-anker-test";
 const HOST = "einsatzbuch.localtest.me";
 
 beforeEach(() => {
   nachher.length = 0;
-  vi.unstubAllGlobals();
+  suchlage.mockReset();
   vi.resetModules();
   vi.restoreAllMocks();
   rmSync(DIR, { recursive: true, force: true });
@@ -122,7 +129,7 @@ describe("POST /api/anker mit umsysteme (IDA-359)", () => {
     const { umsystemVerknuepfung } = await import("../../_db/schema");
     verbindeSuchlage(db, LINK, "Verwaltung", new Date());
     const abruf = vi.fn(async () => new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", abruf);
+    suchlage.mockImplementation(abruf);
     const { POST } = await import("./route");
 
     expect((await POST(req({ bearer: token, body: MIT(1) }))).status).toBe(204);
@@ -148,7 +155,7 @@ describe("POST /api/anker mit umsysteme (IDA-359)", () => {
     const { umsystemVerknuepfung } = await import("../../_db/schema");
     verbindeSuchlage(db, LINK, "Verwaltung", new Date());
     const abruf = vi.fn((): Promise<Response> => Promise.reject(new Error("weg")));
-    vi.stubGlobal("fetch", abruf);
+    suchlage.mockImplementation(abruf);
     const { POST } = await import("./route");
 
     expect((await POST(req({ bearer: token, body: MIT(1) }))).status).toBe(204);

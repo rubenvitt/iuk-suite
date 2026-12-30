@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEven
 import { Alert, Button, Drawer, Input, Radio, Result, type InputRef } from "antd";
 import { nanoid } from "nanoid";
 
+import { personMarke } from "@/core/entwurf/ablage";
+import { RUECKMELDUNG_ENTWURF } from "@/core/entwurf/abmelden";
 import {
   ARTEN,
   TEXT_MAX,
@@ -56,8 +58,11 @@ const PLATZHALTER: Record<RueckmeldungArt, string> = {
  * Der Entwurf überlebt ein versehentliches Schließen und einen Fehlschlag,
  * aber nicht den Tab. `sessionStorage` kann werfen (privates Fenster,
  * gesperrte Website-Daten); dann gibt es eben keinen Entwurf.
+ *
+ * Er liegt unter der Marke der Person (IDA-509): meldet sich im selben Tab
+ * jemand anderes an, findet das Formular den fremden Text nicht.
  */
-const ENTWURF = "iuk-rueckmeldung-entwurf";
+const entwurfSchluessel = () => `${RUECKMELDUNG_ENTWURF}:${personMarke() ?? ""}`;
 interface Entwurf {
   art: RueckmeldungArt | null;
   titel: string;
@@ -67,7 +72,7 @@ const LEER: Entwurf = { art: null, titel: "", text: "" };
 
 function liesEntwurf(): Entwurf {
   try {
-    const roh = JSON.parse(globalThis.sessionStorage?.getItem(ENTWURF) ?? "null") as Partial<Entwurf> | null;
+    const roh = JSON.parse(globalThis.sessionStorage?.getItem(entwurfSchluessel()) ?? "null") as Partial<Entwurf> | null;
     if (!roh) return LEER;
     return {
       art: (ARTEN as readonly unknown[]).includes(roh.art) ? (roh.art as RueckmeldungArt) : null,
@@ -81,8 +86,8 @@ function liesEntwurf(): Entwurf {
 
 function schreibeEntwurf(entwurf: Entwurf | null): void {
   try {
-    if (entwurf) globalThis.sessionStorage?.setItem(ENTWURF, JSON.stringify(entwurf));
-    else globalThis.sessionStorage?.removeItem(ENTWURF);
+    if (entwurf) globalThis.sessionStorage?.setItem(entwurfSchluessel(), JSON.stringify(entwurf));
+    else globalThis.sessionStorage?.removeItem(entwurfSchluessel());
   } catch {
     // Kein Speicher, kein Entwurf.
   }

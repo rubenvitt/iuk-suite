@@ -25,8 +25,10 @@ import { requireFilesAccess } from "../../_lib/access";
  *    auf „gueltig", waehrend jede Abgabe abgewiesen wird.
  *
  * EIGENER ZUGRIFFSRIEGEL, vor jeder Abfrage (IDA-505): das Layout der
- * Route-Group `(verwaltung)` traegt denselben, ersetzt ihn hier aber nicht
- * (`posteingang/page.tsx`).
+ * Route-Group `(verwaltung)` traegt denselben, aber es laeuft nicht immer mit.
+ * Meldet eine RSC-Anfrage seine Segmente im `Next-Router-State-Tree` als
+ * vorhanden, rendert Next nur diese Seite (`posteingang/page.tsx`,
+ * `e2e/verwaltungsriegel.spec.ts`).
  *
  * `select()` OHNE ARGUMENT IST IM MODUL NICHT ERLAUBT: die Spalten werden
  * aufgezaehlt, damit `token_hash` die Datenbank gar nicht erst verlaesst. Die

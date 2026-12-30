@@ -37,6 +37,17 @@ test("ohne Anmeldung: Bereich, Seitenliste, Inhalt, Stand — mit noindex und no
   await expect(page.getByRole("heading", { level: 2, name: WIKI_E2E_SEITEN.unter.titel })).toBeVisible();
 });
 
+test("Links im Text: Seiten des Bereichs über den Freigabelink, alles andere ohne Link; auch die Seite „Dateien“", async ({ page }) => {
+  const antwort = await page.goto(url(`${START}/${WIKI_E2E_SEITEN.dateien.slug}`));
+  expect(antwort?.status()).toBe(200);
+  await warteAufGestreamteInhalte(page);
+  const artikel = page.getByRole("article");
+  await expect(artikel.getByRole("link")).toHaveCount(2);
+  await expect(artikel.getByRole("link", { name: "Start" })).toHaveAttribute("href", `${START}/${WIKI_E2E_SEITEN.start.slug}`);
+  await artikel.getByRole("link", { name: "Laden" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: WIKI_E2E_SEITEN.unter.titel })).toBeVisible();
+});
+
 test("Suche im Bereich: Treffer markiert, eine Seite eines anderen Bereichs findet sie nicht", async ({ page }) => {
   await page.goto(url(START));
   await warteAufGestreamteInhalte(page);

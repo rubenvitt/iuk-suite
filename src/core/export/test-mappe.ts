@@ -1,4 +1,4 @@
-import { inflateRawSync } from "node:zlib";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 
 /**
  * DAS PRÜFHARNESS FÜR EXCEL-AUSGABEN (DRK-186) — eine Stelle, kein zweites
@@ -181,4 +181,50 @@ export function blattZellen(
   const breite = raster.reduce((max, z) => Math.max(max, z.length), 0);
   for (const zeile of raster) while (zeile.length < breite) zeile.push(null);
   return raster;
+}
+
+/**
+ * Baut ein ZIP aus Pfad → Inhalt, für Mappen, die `write-excel-file` nie schreibt; `packen` entscheidet zwischen
+ * Verfahren 8 (deflate) und 0 (gespeichert). Minimal (keine Prüfsumme, der Leser prüft keine), aber gültig im
+ * Aufbau: lokale Köpfe, zentrales Verzeichnis, Endsatz.
+ */
+export function packeZip(dateien: Record<string, string>, packen = true): Uint8Array {
+  const lokal: Buffer[] = [];
+  const zentral: Buffer[] = [];
+  let versatz = 0;
+  for (const [name, inhalt] of Object.entries(dateien)) {
+    const roh = Buffer.from(inhalt, "utf8");
+    const daten = packen ? deflateRawSync(roh) : roh;
+    const namenBytes = Buffer.from(name, "utf8");
+
+    const kopf = Buffer.alloc(30);
+    kopf.writeUInt32LE(0x04034b50, 0);
+    kopf.writeUInt16LE(20, 4);
+    kopf.writeUInt16LE(packen ? 8 : 0, 8);
+    kopf.writeUInt32LE(daten.length, 18);
+    kopf.writeUInt32LE(roh.length, 22);
+    kopf.writeUInt16LE(namenBytes.length, 26);
+    lokal.push(kopf, namenBytes, daten);
+
+    const eintrag = Buffer.alloc(46);
+    eintrag.writeUInt32LE(0x02014b50, 0);
+    eintrag.writeUInt16LE(20, 4);
+    eintrag.writeUInt16LE(20, 6);
+    eintrag.writeUInt16LE(packen ? 8 : 0, 10);
+    eintrag.writeUInt32LE(daten.length, 20);
+    eintrag.writeUInt32LE(roh.length, 24);
+    eintrag.writeUInt16LE(namenBytes.length, 28);
+    eintrag.writeUInt32LE(versatz, 42);
+    zentral.push(eintrag, namenBytes);
+
+    versatz += kopf.length + namenBytes.length + daten.length;
+  }
+  const verzeichnis = Buffer.concat(zentral);
+  const ende = Buffer.alloc(22);
+  ende.writeUInt32LE(0x06054b50, 0);
+  ende.writeUInt16LE(Object.keys(dateien).length, 8);
+  ende.writeUInt16LE(Object.keys(dateien).length, 10);
+  ende.writeUInt32LE(verzeichnis.length, 12);
+  ende.writeUInt32LE(versatz, 16);
+  return new Uint8Array(Buffer.concat([...lokal, verzeichnis, ende]));
 }

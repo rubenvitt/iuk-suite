@@ -39,8 +39,11 @@ export async function qrSvg(text: string): Promise<string> {
   return QRCode.toString(text, { type: "svg", ...QR_OPTIONS });
 }
 
+/** Breiter wird kein Code: die Kodierung läuft auf dem Event-Loop, und `?w=` kommt oft aus der Adresse (IDA-508). */
+export const QR_MAX_BREITE = 2048;
+
 export async function qrPng(text: string, opts?: { width?: number }): Promise<Uint8Array> {
   assertQrCapacity(text);
-  const buffer = await QRCode.toBuffer(text, { ...QR_OPTIONS, width: opts?.width ?? 512 });
+  const buffer = await QRCode.toBuffer(text, { ...QR_OPTIONS, width: Math.min(opts?.width ?? 512, QR_MAX_BREITE) });
   return new Uint8Array(buffer);
 }

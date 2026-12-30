@@ -15,6 +15,7 @@ export async function POST(req: Request) {
   if (roh) sessionLoeschen(getDb(), roh);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SID_COOKIE, "", { ...sidCookieOptionen(), maxAge: 0 });
-  auditEvent({ module: "uav", action: "sign_out", objectType: "session", result: "success", origin: "server" }, participant?.kind === "participant" ? auditParticipantActor(participant.id) : { kind: "anonymous" });
+  // Öffentlicher POST: nur eine beendete Teilnehmer-Sitzung ist ein Ereignis (IDA-506).
+  if (participant?.kind === "participant") auditEvent({ module: "uav", action: "sign_out", objectType: "session", result: "success", origin: "server" }, auditParticipantActor(participant.id));
   return res;
 }

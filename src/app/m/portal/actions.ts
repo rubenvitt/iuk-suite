@@ -160,10 +160,16 @@ export async function wechsleFaelligkeitenThemaAction(): Promise<void> {
   });
 }
 
+/** Beenden geht IMMER, auch ohne Modulrechte und ohne Versand (IDA-516): es betrifft nur das eigene Abo. */
 export async function beendeFaelligkeitenAboAction(): Promise<void> {
-  const p = await faelligkeitenPerson();
-  return withAuditContext({ actor: p.actor }, async () => {
-    beendeAbo(p.personId);
+  const session = await auth();
+  const personId = session?.user?.id;
+  if (!personId) {
+    auditDenied("portal", auditActor(session?.user));
+    throw new Error("Nicht erlaubt.");
+  }
+  return withAuditContext({ actor: auditActor(session?.user) }, async () => {
+    beendeAbo(personId);
     revalidatePath(FAELLIG_PFAD);
   });
 }

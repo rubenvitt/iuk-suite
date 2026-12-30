@@ -1297,13 +1297,13 @@ Die Festlegung steht in §2.1 (a); §3.8.2 stützt sich darauf.
 **Der Preis, ausgeschrieben.** Ein Riegel im Layout greift später als einer vor dem Rendern, und
 zwar in drei getrennten Hinsichten:
 
-1. **Layout und Seite werden nicht garantiert nacheinander ausgewertet.** Der Layout-Riegel
-   verhindert zuverlässig die *Antwort*, aber nicht, dass die Datenzugriffe der Seite darunter
-   bereits begonnen haben. Deshalb gilt für dieses Modul dieselbe Zwei-Linien-Regel wie in
-   `feedback`: der Layout-Riegel ist die erste Linie, und **jede Seite, die eine Kennung aus der URL
-   auflöst, prüft die Zugehörigkeit selbst gegen die Datenbank** (`requireFeedbackAccess.ts:20-23`
-   nennt die Aufteilung, `m/feedback/(admin)/layout.tsx:25-26` bestätigt sie). Keine Seite unter
-   `/verwaltung` darf eine Nebenwirkung im Rendern haben.
+1. **Das Layout läuft nicht immer mit.** *Berichtigt am 2026-12-30 (IDA-505):* Hier stand, der
+   Layout-Riegel verhindere zuverlässig die *Antwort*. Das stimmt nicht: meldet eine RSC-Anfrage die
+   Layouts im `Next-Router-State-Tree` als vorhanden, rendert Next allein das Seitensegment. Gemessen
+   am gebauten Stand lieferten so 29 Verwaltungsseiten ihre Daten ohne Anmeldung aus. Deshalb ruft
+   **jede Seite und jedes Layout unter `/verwaltung` `requireLagerbuchAdmin()` als erste Anweisung**
+   (`lagerbuch/riegel.test.ts`, `e2e/verwaltungsriegel.spec.ts`). Keine Seite unter `/verwaltung`
+   darf eine Nebenwirkung im Rendern haben.
 2. **Route Handler haben kein Layout.** Das ist die Verankerung, die man vergisst
    (`m/files/_lib/hostRolle.ts:19-25` schreibt es aus). Bei lagerbuch trifft es `/t/<code>` — den
    einzigen Weg in die Helfer-Sitzung und die einzige Tür mit bleibender Datenwirkung.
@@ -1930,7 +1930,7 @@ const gateMinute = new RateLimiter({ windowMs: 60_000, max: g.gateGesamtProMin }
  * WIEDER HER, die das Per-IP-Limit nur unter der Annahme einer wahrhaftigen
  * Absenderadresse je hatte. Der schlimmste Fall nach dieser Spec (unbegrenzte
  * Rotation) ist damit nicht schlechter als der beste Fall heute (ein Absender).
- * Env: LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE, Vorgabe 300.
+ * Env: LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE, Vorgabe 60 (IDA-512).
  */
 const gateStunde = new RateLimiter({ windowMs: 3_600_000, max: g.gateGesamtProStunde });
 
@@ -2129,7 +2129,8 @@ Reihenfolge „Sperre vor Normalisieren" des Bauform-Scans stehen bleibt. Ein fa
 weiter gebucht, in die Gruppe der Anfrage — er kann damit höchstens die alte Form sperren, nie die
 lange.
 
-**Der Übergang (Betreiberentscheidung 24.09.2026): alte Codes gelten bis zum Neudruck.** Ein
+**Der Übergang: alte Codes gelten bis einschließlich 31.01.2027** (IDA-512; bis dahin hieß es „bis zum
+Neudruck“, Betreiberentscheidung 24.09.2026). Danach lehnt `redeemToken` die Form `NNN-NNN` ab. Ein
 6-stelliger Code läuft weiter hinter der Schranke aus §3.5.3a, mit bekannten Geräten und dem dort
 benannten Rest. Erzeugt wird die alte Form nie mehr — weder beim Anlegen einer Einheit noch beim
 Nachzug der Ortsetiketten noch beim Zurücksetzen. Die Ortsetiketten zählen die Karten mit altem Code
@@ -10033,7 +10034,7 @@ ABLAGE-PROBE" in `files/_lib/grenzen.ts:22-26`.
 | `LAGERBUCH_HELFER_SITZUNG_SECRET` | **keine** — Pflicht, sobald das Modul erreichbar ist | ≠ leer, ≠ `dev-insecure-secret-change-me`, ≠ `AUTH_SECRET`, ≥ 32 Zeichen | Env, Betreiber; **Wert 1:1 aus der alten `stack.env`** | Leer: `jose` verweigert einen Nullschlüssel („Zero-length key is not supported"), `createHelferSitzung` wirft — heute fängt das der Boot ab (`config.ts:109-113`), ohne den Riegel bootet der Container grün und fällt erst beim ersten `/t/<code>`-Scan mit 500 um. **Das Scheitern wanderte von der Startzeit in die Nutzungszeit** (Falle 23). Gleich `AUTH_SECRET`: keine Domänentrennung mehr zwischen Suite-Sitzung und Helfer-Sitzung — dieselbe Signatur trägt zwei Bedeutungen |
 | `LAGERBUCH_GATE_VERSUCHE_PRO_ABSENDER_PRO_MIN` | 5 (`lib/auth/rateLimit.ts:4-5`) | 1 … 60, **≤ GESAMT_PRO_MIN** | Env, Betreiber | Zu groß: der Coderaum ist 10⁶ (§8.3), und ein Treffer gibt nicht nur Lesezugriff, sondern Entnahmebuchung und Check-Abschluss. Zu klein: alle Helferinnen hinter demselben Uplink teilen sich den Eimer, sobald der Absenderschlüssel zusammenfällt — eine Bereitschaft an einem Anschluss kommt dann zu Schichtbeginn nicht herein. ⚠️ Der Eimer wird **nur bei Fehlversuchen** verbraucht (§3.5.3); dieselbe Zahl ist damit deutlich großzügiger als heute |
 | `LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_MIN` | 30 | 1 … 600, **≥ ABSENDER**, **≤ GESAMT_PRO_STUNDE** | Env, Betreiber | Die modulweite Burst-Kappe gegen Rotation des Absenderschlüssels (§3.5.3). 30 = sechs Absender-Budgets. Zu groß: sie trägt nichts. Zu klein: sie trägt zu viel — bei 1 genügt ein Tippfehler pro Minute im ganzen Haus. **Sie greift ausdrücklich nur bei Fehlversuchen und ausdrücklich nach der Codeprüfung**, ein gültiger Code kommt also immer durch |
-| `LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE` | 300 | 1 … 3600, **≥ GESAMT_PRO_MIN** | Env, Betreiber | **Der tragende Zähler** (§3.5.3). 300 = 5/min × 60 — die Zahl stellt genau die Zusage wieder her, die das Per-Absender-Limit nur unter der Annahme einer wahrhaftigen Adresse je hatte. ⚠️ **Runbook-Eingabe:** `select count(*) from tokens where aktiv = 1`; liegt die Zahl oberhalb von etwa 60, gehört der Wert gesenkt |
+| `LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE` | 60 (IDA-512, vorher 300) | 1 … 3600, **≥ GESAMT_PRO_MIN** | Env, Betreiber | **Der tragende Zähler** (§3.5.3). 300 = 5/min × 60 — die Zahl stellt genau die Zusage wieder her, die das Per-Absender-Limit nur unter der Annahme einer wahrhaftigen Adresse je hatte. ⚠️ **Runbook-Eingabe:** `select count(*) from tokens where aktiv = 1`; liegt die Zahl oberhalb von etwa 60, gehört der Wert gesenkt |
 | `JOURNAL_GRENZE` | 100 (`db/queries.ts:87`) | **Konstante**, nicht Env | Spec | Die stille Obergrenze des Journals, Entscheidung 35 (a). Sie ist heute ein Vorgabewert, den kein Aufrufer je überschreibt; sie zur Env-Variablen zu machen, hieße einen Regler anzubieten, der bei 5000 die Journalseite bei realer Datenmenge stehen lässt (Falle 10). Gelesen wird `GRENZE + 1`, angezeigt `GRENZE`, und der Hinweis erscheint **nur**, wenn die Grenze tatsächlich griff (§5.14.3) |
 | `CHECK_GRENZE` | 50 (`db/queries.ts:350`) | **Konstante** | Spec | Dieselbe Regel, und der strengere Fall: die Checks-Seite nennt ihre 50 heute **an keiner Stelle** |
 | `BZ_LOGBUCH_GRENZE` | 100 (`src/db/bz.ts:124`) | **Konstante** | Spec | dito |
@@ -10067,7 +10068,7 @@ Die Namen tragen in **beiden** Fällen ihre Einheit; das ist der Punkt, nicht di
 | `LAGERBUCH_HELFER_SITZUNG_STUNDEN` | `12` | 1:1; kürzer bringt nichts, weil kein Test 12 h wartet |
 | `LAGERBUCH_GATE_VERSUCHE_PRO_ABSENDER_PRO_MIN` | `5` | Der Sperrtest braucht eine erreichbare Grenze; bei 5 sind es sechs Fehleingaben |
 | `LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_MIN` | `30` | `≥ ABSENDER`; der Absendertest darf die Gesamtbremse nicht auslösen und damit die Ursache verwischen |
-| `LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE` | `300` | `≥ GESAMT_PRO_MIN` |
+| `LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE` | `60` | `≥ GESAMT_PRO_MIN` |
 
 ⚠️ **`SUITE_ACCESS_GROUP_LAGERBUCH` wird NICHT gesetzt** — ein gesetzter Wert bricht den Boot ab
 (§2.5, §10.5 Prüfung 6).

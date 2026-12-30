@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../../_db/testdb";
 import { lagerorte } from "../../_db/schema";
 import { HANDLAGER_ID } from "../konstanten";
@@ -93,5 +93,25 @@ describe("Mängel auf „Was steht an“ und im Sofort-Push", () => {
     expect(JSON.stringify(push)).not.toMatch(/Geheimer|Kim/);
     vermerkeLagerbuchSofortmeldungen([push[0]!.id], jetzt, t.db);
     expect(lagerbuchSofortmeldungen(new Date("2026-10-30T12:00:00Z"), t.db)).toEqual([]);
+  });
+});
+
+describe("Alarm zur Stundensperre der Zugangscodes im Sofort-Push (IDA-512)", () => {
+  it("steht einmal da, ohne Code und Adresse, und ist nach dem Vermerken weg", async () => {
+    const { lagerbuchSofortmeldungen, vermerkeLagerbuchSofortmeldungen } = await import("../faelligkeiten");
+    const { meldeStundensperre, _gateAlarmZuruecksetzen } = await import("../gateAlarm");
+    _gateAlarmZuruecksetzen();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const jetzt = new Date("2026-12-30T12:00:00Z");
+    const seit = new Date("2026-12-29T12:00:00Z");
+    meldeStundensperre(jetzt.getTime());
+    const push = lagerbuchSofortmeldungen(seit, t.db);
+    expect(push).toEqual([{
+      id: expect.any(String), art: "Zugangscodes", titel: "Zugangscodes: viele falsche Eingaben",
+      zeilen: ["Kurze Codes sind für eine Stunde gesperrt"], pfad: "/verwaltung/tokens",
+    }]);
+    vermerkeLagerbuchSofortmeldungen([push[0]!.id], jetzt, t.db);
+    expect(lagerbuchSofortmeldungen(seit, t.db)).toEqual([]);
+    log.mockRestore();
   });
 });

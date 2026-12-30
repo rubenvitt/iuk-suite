@@ -40,6 +40,7 @@ import type { Leser } from "./lesepfade/bestand";
 import { HANDLAGER_ID, istOhneVerfall } from "./konstanten";
 import { lagerListe } from "./lesepfade/lager";
 import { heuteIso, monatsEnde } from "./zeit";
+import { offenerGateAlarm, vermerkeGateAlarm } from "./gateAlarm";
 import { verwaltungDetailPfad } from "./verwaltungPfad";
 
 /**
@@ -47,7 +48,7 @@ import { verwaltungDetailPfad } from "./verwaltungPfad";
  * diese an, auch wenn gerade nichts davon fällig ist. Eine neue Art gehört hier dazu, sonst lässt sie
  * sich nicht abwählen.
  */
-export const LAGERBUCH_FAELLIGKEITS_ARTEN = ["Verfall", "Sauerstoff", "BZ-Kontrolle", "Gerät", "Plombe", "Mangel"] as const;
+export const LAGERBUCH_FAELLIGKEITS_ARTEN = ["Verfall", "Sauerstoff", "BZ-Kontrolle", "Gerät", "Plombe", "Mangel", "Zugangscodes"] as const;
 /** Der Typ hält `art` an der Liste oben fest: eine Art außerhalb davon bricht `pnpm typecheck`. */
 type LagerbuchFaelligkeit = Faelligkeit & { art: (typeof LAGERBUCH_FAELLIGKEITS_ARTEN)[number] };
 
@@ -95,9 +96,17 @@ function maengel(db: Leser): Faelligkeit[] {
   }));
 }
 
-/** Neue Mängel für den Sofort-Push — ohne Freitext und ohne Namen (`core/faelligkeiten.ts`). */
+/** Neue Mängel und der Alarm zur Stundensperre (`gateAlarm.ts`) für den Sofort-Push — ohne Freitext und ohne Namen (`core/faelligkeiten.ts`). */
 export function lagerbuchSofortmeldungen(seit: Date, db: Leser = getDb()): Sofortmeldung[] {
-  return ungemeldeteMaengel(db, seit).map((m) => ({
+  const alarm = offenerGateAlarm(seit);
+  const sperre: Sofortmeldung[] = alarm ? [{
+    id: alarm.id,
+    art: "Zugangscodes",
+    titel: "Zugangscodes: viele falsche Eingaben",
+    zeilen: ["Kurze Codes sind für eine Stunde gesperrt"],
+    pfad: "/verwaltung/tokens",
+  }] : [];
+  return [...sperre, ...ungemeldeteMaengel(db, seit).map((m) => ({
     id: m.id,
     art: "Mangel",
     titel: `Mangel gemeldet: ${m.ort}`,
@@ -106,10 +115,11 @@ export function lagerbuchSofortmeldungen(seit: Date, db: Leser = getDb()): Sofor
       ...(m.fotos > 0 ? [m.fotos === 1 ? "1 Foto" : `${m.fotos} Fotos`] : []),
     ],
     pfad: MAENGEL_PFAD,
-  }));
+  }))];
 }
 
 export function vermerkeLagerbuchSofortmeldungen(ids: readonly string[], jetzt: Date, db: Leser = getDb()): void {
+  vermerkeGateAlarm(ids);
   vermerkeGemeldet(db, ids, jetzt);
 }
 

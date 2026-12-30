@@ -24,6 +24,8 @@ async function oeffne(page: Page, pfad: string) {
 
 /** Füllt das öffentliche Formular aus und schickt es ab; gibt den Statuspfad zurück. */
 async function frageAn(page: Page, tag: string, anlass: string): Promise<string> {
+  // Je Anfrage ein eigenes Netz: die Bremse zählt je Absender und je Netz (IDA-514), ohne Kopf wären alle derselbe.
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": `10.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.7` });
   await oeffne(page, "/bar");
   await klickeWennRuhig(page.getByRole("button", { name: "Bar anfragen" }));
   const datum = page.locator('input[type="date"]');

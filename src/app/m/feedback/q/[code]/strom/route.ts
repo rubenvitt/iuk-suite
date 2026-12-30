@@ -6,19 +6,14 @@
 // nach einem geschlossenen Strom, ob es die Runde noch gibt, ohne einen Platz im Verteiler zu
 // belegen (`Handy.tsx`). Ihr `cache-control` setzt der Proxy wie für jeden Strom (`registry.ts`,
 // `VERTRAULICHE_STROEME`) und überschreibt einen eigenen Kopf hier ohnehin.
-import { clientIpAus } from "@/core/ratelimit";
 import { getDb } from "@/app/m/feedback/_db/client";
+import { teilnahmePerToken } from "@/app/m/feedback/_db/quiz";
+import { sucheRunde } from "@/app/m/feedback/_lib/quiz/codeSuche";
 import {
-  offeneRundePerCode,
-  teilnahmePerToken,
-} from "@/app/m/feedback/_db/quiz";
-import {
-  CODE_MAX,
   cookieWert,
   fehler,
   quizCookie,
 } from "@/app/m/feedback/_lib/quiz/http";
-import { probeGrenze } from "@/app/m/feedback/_lib/quiz/grenzen";
 import { handySicht } from "@/app/m/feedback/_lib/quiz/sichten";
 import { sseAntwort } from "@/app/m/feedback/_lib/quiz/sse";
 import { holeAutoEndeNach, leseStand } from "@/app/m/feedback/_lib/quiz/stand";
@@ -31,15 +26,11 @@ export async function GET(
   const db = getDb();
   const jetzt = new Date();
   holeAutoEndeNach(db, jetzt);
-  const runde =
-    code.length <= CODE_MAX ? offeneRundePerCode(db, code) : undefined;
-  if (!runde) {
-    // Ein Fehlgriff zählt gegen die Adresse (`probeGrenze`, eigener Zähler neben dem Beitritt),
-    // sonst wäre der Strom ein Orakel zum Durchprobieren von Codes.
-    return probeGrenze.check(clientIpAus(req.headers))
-      ? fehler(404, "unbekannt")
-      : fehler(429, "zu_viele");
-  }
+  // Ein Fehlgriff zählt gegen die Adresse (`probeGrenze`, eigener Zähler neben dem Beitritt); gesperrt
+  // ist es 429 auch für einen gültigen Code, sonst wäre der Strom ein Orakel zum Durchprobieren.
+  const suche = sucheRunde(db, code, req.headers, (name) => cookieWert(req, name) ?? undefined);
+  if (!suche.runde) return suche.gesperrt ? fehler(429, "zu_viele") : fehler(404, "unbekannt");
+  const runde = suche.runde;
   if (new URL(req.url).searchParams.has("pruefen"))
     return new Response(null, { status: 204 });
   const token = cookieWert(req, quizCookie(runde.id));

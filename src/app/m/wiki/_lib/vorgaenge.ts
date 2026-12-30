@@ -30,14 +30,15 @@ import {
 } from "./eingabe";
 import { gruppenMitMitgliedern, nameZu } from "./gruppen";
 import { aufrufStatistik, aufrufZaehlen, bereichAusFreigabe, freigabeAbgelaufen, freigabeAktiv, freigabeAus, freigabeSetzen } from "./freigabe";
-import { dateiPfad } from "./pfade";
+import { dateiPfad, seitePfad } from "./pfade";
 import { auditAkteur, darfLesen, darfSchreiben, istAdmin } from "./rechte";
 import { legeSchluesselAn, listeSchluessel, widerrufeSchluessel } from "./schluessel";
 import {
-  baumAus, freierBereichSlug, freierSeitenSlug, ladeBereich, ladeSeite, nachkommen, pfadZu, seiteKurz, seiteVoll, seitenDesBereichs,
+  baumAus, belegteBereichSlugs, bereichNachSlug, freierBereichSlug, freierSeitenSlug, ladeBereich, ladeSeite, nachkommen, pfadZu, seiteKurz, seiteVoll, seitenDesBereichs,
   type BereichZeile, type SeiteZeile,
 } from "./seiten";
 import { sucheInBereichen } from "./suche";
+import { verweisAufloeser, type Verweisziel } from "./verweise";
 import {
   RevisionsKonflikt, WikiFehler, type Akteur, type BereichDTO, type BereichVerwaltungDTO, type DateiDTO, type FreigabeGueltigkeit,
   type GruppeDTO, type RevisionDTO, type RevisionMitInhaltDTO, type SchluesselDTO, type SeiteDTO, type SeiteKurzDTO, type SeitenKnoten, type SuchTrefferDTO,
@@ -121,9 +122,9 @@ export function bereicheLesen(db: WikiDb, akteur: Akteur, jetzt = Date.now()): B
   return alleBereiche(db).filter((b) => darfLesen(akteur, b)).map((b) => bereichDto(akteur, b, jetzt));
 }
 
-/** Ein lesbarer Bereich nach Kennung oder Slug. */
+/** Ein lesbarer Bereich nach Kennung oder Slug. Ein früherer Slug findet ihn auch; `slug` im Ergebnis ist der heutige. */
 export function bereichLesen(db: WikiDb, akteur: Akteur, idOderSlug: string, jetzt = Date.now()): BereichDTO {
-  const b = db.select().from(bereiche).where(idSchema.safeParse(idOderSlug).success ? eq(bereiche.id, idOderSlug) : eq(bereiche.slug, idOderSlug)).get();
+  const b = idSchema.safeParse(idOderSlug).success ? ladeBereich(db, idOderSlug) : bereichNachSlug(db, idOderSlug);
   if (!b || !darfLesen(akteur, b)) throw new WikiFehler("nicht_gefunden", BEREICH_FEHLT);
   return bereichDto(akteur, b, jetzt);
 }
@@ -148,11 +149,25 @@ export function seiteLesen(db: WikiDb, akteur: Akteur, seiteId: string, optionen
 
 /** Wie `seiteLesen`, über die Slugs aus der Adresse (`/b/<bereich>/<seite>`). */
 export function seiteNachSlug(db: WikiDb, akteur: Akteur, bereichSlug: string, seitenSlug: string, jetzt = Date.now()): SeiteMitPfad {
-  const b = db.select().from(bereiche).where(eq(bereiche.slug, bereichSlug)).get();
+  const b = bereichNachSlug(db, bereichSlug);
   if (!b || !darfLesen(akteur, b)) throw new WikiFehler("nicht_gefunden", SEITE_FEHLT);
   const s = db.select().from(seiten).where(and(eq(seiten.bereichId, b.id), eq(seiten.slug, seitenSlug), isNull(seiten.geloeschtAm))).get();
   if (!s) throw new WikiFehler("nicht_gefunden", SEITE_FEHLT);
   return { seite: seiteVoll(s), bereich: bereichDto(akteur, b, jetzt), pfad: pfadZu(db, s) };
+}
+
+/**
+ * Alle Seiten, auf die eine Seite im Bereich `bereichId` mit `[[Titel]]` zeigen kann: nur, was der Akteur lesen darf
+ * (die Freigabe also nur ihren Bereich, mit den Adressen aus `pfad`).
+ */
+export function verweisziele(db: WikiDb, akteur: Akteur, bereichId: string, pfad: (bereichSlug: string, seitenSlug: string) => string = seitePfad): Verweisziel[] {
+  return alleBereiche(db).filter((b) => darfLesen(akteur, b)).flatMap((b) =>
+    seitenDesBereichs(db, b.id).map((s) => ({ titel: s.titel, slug: s.slug, pfad: pfad(b.slug, s.slug), hier: b.id === bereichId, bereich: b.name })));
+}
+
+/** Die Auflösung für `seitenLink` der Darstellung; ohne `[[` im Text spart sie sich die Abfrage. */
+export function verweisLink(db: WikiDb, akteur: Akteur, seite: { inhalt: string; bereichId: string }): (ziel: string) => string | null {
+  return seite.inhalt.includes("[[") ? verweisAufloeser(verweisziele(db, akteur, seite.bereichId)) : () => null;
 }
 
 /** Die Fassungen einer Seite, neueste zuerst. */
@@ -329,6 +344,26 @@ export function seiteWiederherstellen(db: WikiDb, akteur: Akteur, seiteId: strin
   });
 }
 
+/**
+ * Löscht eine Seite im Papierkorb endgültig, mit den Seiten aus demselben Löschvorgang, allen Fassungen und Dateien.
+ * Nur Modul-Admins: das holt niemand zurück. Gibt die Anzahl der Seiten zurück.
+ */
+export async function seiteEndgueltigLoeschen(db: WikiDb, akteur: Akteur, seiteId: string): Promise<number> {
+  mussAdmin(akteur);
+  const { seite } = lesbareSeite(db, akteur, seiteId, true);
+  if (seite.geloeschtAm === null) throw new WikiFehler("ungueltig", "Diese Seite liegt nicht im Papierkorb.");
+  const { ids, ablagen } = schreibend(db, akteur, (tx) => {
+    const ids = [seite, ...nachkommen(tx, seite.bereichId, seite.id)].filter((s) => s.geloeschtAm === seite.geloeschtAm).map((s) => s.id);
+    const ablagen = tx.select({ id: dateien.id }).from(dateien).where(inArray(dateien.seiteId, ids)).all().map((d) => d.id);
+    tx.delete(dateien).where(inArray(dateien.seiteId, ids)).run(); // ausdrücklich, damit jede Datei im Audit steht
+    tx.delete(revisionen).where(inArray(revisionen.seiteId, ids)).run();
+    tx.delete(seiten).where(inArray(seiten.id, ids)).run();
+    return { ids, ablagen };
+  });
+  for (const id of ablagen) await entferneDatei(id);
+  return ids.length;
+}
+
 // ---------------------------------------------------------------- Dateien
 
 function dateiDto(d: typeof dateien.$inferSelect): DateiDTO {
@@ -480,20 +515,24 @@ function pruefeGruppen(tx: WikiDb, ids: readonly string[], feld: "lesen" | "schr
   if (ids.some((id) => !da.has(id))) throw new WikiFehler("ungueltig", GRUPPE_FEHLT, { [feld]: GRUPPE_FEHLT });
 }
 
-/** Umbenennen, Slug und Zugriff (`lesenAlle`/`lesen`/`schreiben`) ändern. Ein belegter Slug wird abgelehnt, nicht umgebogen. */
+/**
+ * Umbenennen, Slug und Zugriff (`lesenAlle`/`lesen`/`schreiben`) ändern. Ein belegter Slug wird abgelehnt, nicht
+ * umgebogen; der bisherige bleibt als Umleitung (`alteSlugs`).
+ */
 export function bereichAendern(db: WikiDb, akteur: Akteur, bereichId: string, eingabe: unknown): BereichVerwaltungDTO {
   mussAdmin(akteur);
   const e = geprueft(bereichAenderung, eingabe);
   const b = lesbarerBereich(db, akteur, bereichId);
   return schreibend(db, akteur, (tx) => {
-    if (e.slug !== undefined && e.slug !== b.slug && tx.select({ id: bereiche.id }).from(bereiche).where(eq(bereiche.slug, e.slug)).get()) {
-      throw new WikiFehler("ungueltig", "Diese Adresse hat schon ein anderer Bereich.", { slug: "Diese Adresse hat schon ein anderer Bereich." });
+    const neuerSlug = e.slug !== undefined && e.slug !== b.slug ? e.slug : null;
+    if (neuerSlug && belegteBereichSlugs(tx, b.id).has(neuerSlug)) {
+      throw new WikiFehler("ungueltig", "Diese Adresse hat oder hatte schon ein anderer Bereich.", { slug: "Diese Adresse hat oder hatte schon ein anderer Bereich." });
     }
     if (e.lesen !== undefined) pruefeGruppen(tx, e.lesen, "lesen");
     if (e.schreiben !== undefined) pruefeGruppen(tx, e.schreiben, "schreiben");
     const jetzt = Date.now();
     const zeile = tx.update(bereiche).set({
-      ...(e.name !== undefined ? { name: e.name } : {}), ...(e.slug !== undefined ? { slug: e.slug } : {}),
+      ...(e.name !== undefined ? { name: e.name } : {}), ...(neuerSlug ? { slug: neuerSlug, alteSlugs: [...b.alteSlugs.filter((s) => s !== neuerSlug), b.slug] } : {}),
       ...(e.lesenAlle !== undefined ? { lesenAlle: e.lesenAlle } : {}),
       ...(e.lesen !== undefined ? { lesen: e.lesen } : {}), ...(e.schreiben !== undefined ? { schreiben: e.schreiben } : {}), geaendertAm: jetzt,
     }).where(eq(bereiche.id, b.id)).returning().get();

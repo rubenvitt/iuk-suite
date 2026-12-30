@@ -9,6 +9,7 @@
 import { withAuditContext } from "@/core/audit/server";
 import { getDb } from "../../_db/client";
 import { NichtGefunden } from "../../_lib/daten";
+import { sitzungsMeldungErlaubt, ZU_VIELE_MELDUNGEN } from "../../_lib/technik/bremse";
 import { checkVorhanden, speichereCheck, vorabKennungen } from "../../_lib/technik/check";
 import { TechnikFehler } from "../../_lib/technik/daten";
 import { checkEingabe } from "../../_lib/technik/eingabe";
@@ -57,6 +58,7 @@ export async function POST(req: Request): Promise<Response> {
 
     const alle: MangelEintrag[] = [...eingabe.punkte.flatMap((p) => p.maengel), ...eingabe.frei];
     if (alle.length > MAX_MAENGEL) return antwort(400, { ok: false, fehler: `Höchstens ${MAX_MAENGEL} Mängel je Check.` });
+    if (zugriff.art === "sitzung" && !sitzungsMeldungErlaubt(zugriff.sitzung)) return antwort(429, { ok: false, fehler: ZU_VIELE_MELDUNGEN });
     const vorab = vorabKennungen(eingabe);
     const ziele = new Map<string, FotoZiel>();
     for (const m of alle) {

@@ -64,6 +64,15 @@ describe("q/[code] page", () => {
     expect(probeGrenze.istGesperrt(ip)).toBe(true);
     // Gesperrt: dieselbe Antwort wie für jeden Fehlgriff, kein Fehler, kein 429.
     expect(await anfang("ZZZZZZ")).toBeNull();
+    // IDA-512: auch für einen gültigen Code. Wer schon teilnimmt, bleibt drin.
+    expect(await anfang(r.beitrittCode)).toBeNull();
+    keks = { [`iuk-quiz-${r.id}`]: "geraten" };
+    expect(await anfang(r.beitrittCode)).toBeNull();
+    tritteBei(db, r, { token: "tok", spitzname: "Anna" });
+    meldeRunde(r);
+    keks = { [`iuk-quiz-${r.id}`]: "tok" };
+    expect(await anfang(r.beitrittCode)).toMatchObject({ dabei: true });
+    keks = {};
     ip = "10.9.1.2";
     expect(probeGrenze.istGesperrt(ip)).toBe(false);
   });

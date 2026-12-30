@@ -15,6 +15,8 @@ const daten = (mehr: Partial<LeseDaten> = {}): LeseDaten => ({
   liste: [{ slug: "kanaele", titel: "Kanäle", tiefe: 0 }, { slug: "akkus", titel: "Akkus", tiefe: 1 }],
   seite: { slug: "kanaele", titel: "Kanäle", inhalt: `# Rufgruppen\n\nTMO 1 für die Führung.\n\n![Karte](/dateien/${BILD})`, geaendertAm: Date.UTC(2026, 11, 20, 12) },
   suche: "",
+  bereichSlugs: ["funk"],
+  ziele: [],
   ...mehr,
 });
 
@@ -45,6 +47,16 @@ describe("Leseansicht", () => {
     expect(html).toContain('value="TMO"');
     const leer = renderToStaticMarkup(<Leseansicht token={TOKEN} daten={daten({ suche: "xyz", liste: [], seite: null })} />);
     expect(leer).toContain("Nichts gefunden");
+  });
+
+  it("Überschriften unter dem Artikeltitel; Links in den Bereich führen über den Link, andere interne sind Text", () => {
+    const inhalt = "## Gruppen\n\n[a](/b/funk/akkus) [b](/b/intern/x) [c](https://wiki.example/b/funk/akkus) [[Akkus|Laden]] [[Geheim]]";
+    const html = renderToStaticMarkup(<Leseansicht token={TOKEN} host="wiki.example" daten={daten({
+      seite: { slug: "kanaele", titel: "Kanäle", inhalt, geaendertAm: 0 }, ziele: [{ titel: "Akkus", slug: "akkus", pfad: "akkus", hier: true, bereich: "Funk" }],
+    })} />);
+    expect(html).toContain(`<h3 id="gruppen">`);
+    expect(html).toContain(`<a href="/o/${TOKEN}/akkus">a</a> b <a href="/o/${TOKEN}/akkus">c</a> <a href="/o/${TOKEN}/akkus">Laden</a> <span class="md-fehlt">Geheim</span>`);
+    expect(html).not.toContain("/b/");
   });
 
   it("ungültiger Link: ein Satz, kein Weg", () => {

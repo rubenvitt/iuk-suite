@@ -27,6 +27,7 @@ const { pruefeTurnstile } = await import("@/core/turnstile/server");
 const uebergang = await import("../technik/uebergang/route");
 const checkSenden = await import("../technik/senden/route");
 const senden = await import("./senden/route");
+const sperren = await import("../technik/sperren/route");
 
 const HOST = "fahrzeuge.localtest.me:3000";
 let db: TestDb;
@@ -57,6 +58,7 @@ const meldungId = () => (db.$client.prepare("SELECT id FROM fahrzeugmeldung").ge
 beforeEach(() => {
   h.viewer = null;
   h.turnstile = true;
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for("iuk.fahrzeuge.technik.bremse")];
   vi.mocked(pruefeTurnstile).mockClear();
   db = testDb();
   h.db = db;
@@ -123,6 +125,43 @@ describe("Zugang", () => {
     expect(stand).toEqual([200, 200, 200, 200, 200, 429]);
     h.viewer = { id: "sub-1", name: "Kim Muster", groups: ["fahrzeuge-nutzer"] };
     expect((await post(meldung(f, [neu()], "b9"))).status).toBe(200);
+  });
+});
+
+describe("Notbremse des Meldelinks (IDA-514)", () => {
+  it("abgelehnte Meldungen verbrauchen nichts", async () => {
+    const f = fahrzeug("11-83-1");
+    const { schluessel } = legeMeldelinkAn(db, "Halle", "Admin");
+    for (let i = 0; i < 10; i++) expect((await post(meldung(f, [{ ...neu(), punkt: "ladebordwand" }], `x${i}`), { k: schluessel })).status).toBe(400);
+    for (let i = 0; i < 5; i++) expect((await post(meldung(f, [neu()], `v${i}`), { k: schluessel })).status).toBe(200);
+    expect((await post(meldung(f, [neu()], "v5"), { k: schluessel })).status).toBe(429);
+  });
+
+  it("ein gefluteter Link sperrt einen anderen nicht, auch nicht am selben Fahrzeug", async () => {
+    const autos = Array.from({ length: 8 }, (_, i) => fahrzeug(`11-83-${i + 1}`));
+    const a = legeMeldelinkAn(db, "Halle", "Admin").schluessel;
+    const b = legeMeldelinkAn(db, "Tor", "Admin").schluessel;
+    const flut: number[] = [];
+    for (const [n, f] of autos.entries()) for (let i = 0; i < 6; i++) flut.push((await post(meldung(f, [neu()], `a${n}-${i}`), { k: a })).status);
+    expect(flut.filter((s) => s === 429).length).toBeGreaterThan(8);
+    expect((await post(meldung(autos[0], [neu()], "b1"), { k: b })).status).toBe(200);
+  });
+});
+
+describe("Notbremse der Kartensitzung (IDA-508)", () => {
+  it("nach zehn Meldungen 429, auch beim Check; eine schon angekommene Sendung und ein Konto gehen weiter", async () => {
+    const f = fahrzeug("11-83-1");
+    const keks = await sitzungFuer(f);
+    for (let i = 0; i < 10; i++) expect((await post(meldung(f, [neu()], `s${i}`), { keks })).status).toBe(200);
+    expect((await post(meldung(f, [neu()], "s10"), { keks })).status).toBe(429);
+    expect(anzahl("fahrzeugmeldung")).toBe(10);
+    expect((await post(meldung(f, [neu()], "s0"), { keks })).status).toBe(200);
+    const fd = new FormData();
+    fd.set("daten", JSON.stringify({ stammId: f, vorgangId: "sp1", art: "technisch", name: "Alex Beispiel", punkt: "bremslicht", beschreibung: "Bremslicht aus", schadensstelle: "", fotos: 0 }));
+    const r = await sperren.POST(new Request(`http://${HOST}/m/fahrzeuge/technik/sperren`, { method: "POST", body: fd, headers: { host: HOST, cookie: keks } }));
+    expect(r.status).toBe(429);
+    h.viewer = { id: "sub-1", name: "Kim Muster", groups: ["fahrzeuge-nutzer"] };
+    expect((await post(meldung(f, [neu()], "s11"))).status).toBe(200);
   });
 });
 

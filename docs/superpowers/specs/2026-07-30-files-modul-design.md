@@ -189,7 +189,7 @@ Actions darunter". Verbindliche Zuordnung:
 | Route | Rolle | Zugriff |
 |---|---|---|
 | `POST /api/s/[id]/verify` | `verwaltung` | öffentlich (Rate-Limit, §7.4) |
-| `GET /api/s/[id]/qr.png` | `verwaltung` | öffentlich (geklemmtes `?w=`, §7.9) |
+| `GET /api/s/[id]/qr.png` | `verwaltung` | `requireFilesAccess()` (seit IDA-508, §7.9) |
 | `GET /api/download/[id]` | `verwaltung` | öffentlich + Passwort-Cookie |
 | `GET /api/download/[id]/zip` | `verwaltung` | öffentlich + Passwort-Cookie |
 | `GET /api/preview/[id]` | `verwaltung` | öffentlich + Passwort-Cookie |
@@ -1975,8 +1975,8 @@ Titel. Alt gab es an allen drei Stellen nur `filename="${encodeURIComponent(name
 - Erzeugt über `core/qr` (`qrPng`), also mit der **einen** verbindlichen Konfiguration:
   `errorCorrectionLevel: "H"`, `margin: 4`, Schwarz auf Weiß (`core/qr/index.ts:24-28`).
 - `?w=` wird geklemmt wie in `feedback/f/[slugSecret]/qr.png/route.ts:26-31` (Vorgabe 512, Obergrenze
-  2048): die Route ist öffentlich und `cache-control: public` schlüsselt auf die ganze URL, ein
-  ungeprüftes `?w=100000` wäre Rechenlast- **und** Cache-Verstärkung.
+  2048). Seit IDA-508 verlangt die Route `requireFilesAccess()` und antwortet `private, no-store`: das
+  Bild brauchen nur die Dialoge der Verwaltung, öffentlich war es Rechenlast ohne Konto.
 - **PNG-Download** im Dialog (Dateiname `<entschärfter-titel>-qr.png`). `drop` hatte das, und es darf
   nicht unbemerkt wegfallen; `easy-filesharing` hatte es nicht und bekommt es damit.
 - `assertQrCapacity` **wirft** (`core/qr/index.ts:30-35`) — in einem Route Handler wäre das eine 500.

@@ -52,6 +52,9 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get }),
 }));
 
+const person = vi.hoisted(() => ({ marke: "" }));
+vi.mock("./_lib/person", () => ({ personMarkeAusAnfrage: async () => person.marke }));
+
 import RootLayout from "./layout";
 
 async function htmlElement(kekse: { pref?: string; system?: string }) {
@@ -207,5 +210,15 @@ describe("Wurzel-Layout: Zeitzone fuer den Browser (DRK-469)", () => {
       setzeAktiveZeitzone(STANDARD_ZEITZONE);
     }
     expect((await htmlElement({})).props["data-zeitzone"]).toBe("Europe/Berlin");
+  });
+});
+
+describe("Wurzel-Layout: Marke der Person (IDA-509)", () => {
+  // Fehlte das Attribut, fragte `core/entwurf/wer.ts` nie nach und eine liegende Sendung ginge für jeden raus.
+  it("stempelt sie immer auf <html>, ohne Anmeldung leer", async () => {
+    expect((await htmlElement({})).props["data-person"]).toBe("");
+    person.marke = "k-00000000000000aa";
+    expect((await htmlElement({})).props["data-person"]).toBe("k-00000000000000aa");
+    person.marke = "";
   });
 });

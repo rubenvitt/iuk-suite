@@ -2,7 +2,7 @@
  * Kanonische Form eines Zugangs-Codes. Seit DRK-442 sind es ZWEI: die lange
  * Form (28 Zeichen Crockford-Base32 in Vierergruppen, `_lib/tokenForm.ts`) und
  * die alte (6 Ziffern mit Bindestrich nach der dritten, Erzeugerform
- * `lagerbuch/src/actions/tokens.ts:15`), die bis zum Neudruck gilt.
+ * `lagerbuch/src/actions/tokens.ts:15`), die bis `KURZE_CODES_BIS` gilt.
  *
  * Die Suche laeuft auf Gleichheit gegen `tokens.code`, deshalb wird die EINGABE
  * auf die Erzeugerform gebracht und nicht die Spalte aufgeweicht. Damit kann die
@@ -25,7 +25,8 @@
  * Zusammen mit `CODEFELD_MUSTER` und `CODEFELD_LAENGE` am Feld (§7.2.4,
  * `_lib/tokenForm.ts`) ist das die vollstaendige Abhilfe.
  */
-import { TOKEN_ALPHABET, TOKEN_GRUPPE, TOKEN_ZEICHEN } from "./tokenForm";
+import { KURZE_CODES_BIS, TOKEN_ALPHABET, TOKEN_GRUPPE, TOKEN_ZEICHEN } from "./tokenForm";
+import { heuteIso } from "./zeit";
 
 /**
  * ⚠️ DIE ZURUECKBILDUNG VON O, I UND L GILT NUR FUER GENAU 28 ZEICHEN. Das
@@ -86,5 +87,22 @@ export function istLangerCode(wert: string): boolean {
 export function codeEingabeMangel(roh: string): "leer" | "form" | null {
   const code = normalisiereCode(roh);
   if (code === "") return "leer";
-  return /^\d{3}-\d{3}$/.test(code) || istLangerCode(code) ? null : "form";
+  return istKurzerCode(code) || istLangerCode(code) ? null : "form";
+}
+
+/** Die alte Form `NNN-NNN`, auf dem Ergebnis von `normalisiereCode`. */
+export function istKurzerCode(wert: string): boolean {
+  return /^\d{3}-\d{3}$/.test(wert);
+}
+
+/** Was die Code-Liste an einem aktiven, nicht langen Code zeigt. */
+export function kurzerCodeHinweis(wert: string, jetzt: Date): string {
+  if (!istKurzerCode(wert)) return "kurzer Code";
+  if (!kurzeCodesGelten(jetzt)) return "kurzer Code, gilt nicht mehr";
+  return `kurzer Code, gilt bis ${KURZE_CODES_BIS.split("-").reverse().join(".")}`;
+}
+
+/** Gelten kurze Codes an diesem Tag noch? Der Stichtag selbst zaehlt mit (Suite-Zone). */
+export function kurzeCodesGelten(jetzt: Date): boolean {
+  return heuteIso(jetzt) <= KURZE_CODES_BIS;
 }

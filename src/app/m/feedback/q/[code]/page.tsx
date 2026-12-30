@@ -5,14 +5,13 @@
 // Ohne JavaScript steht damit wenigstens der Stand beim Laden da, insbesondere „Das Quiz ist
 // beendet.“ für einen beendeten oder unbekannten Code — gleiche Antwort für beide, die Seite
 // ist kein Orakel für geratene Codes. Ein Fehlgriff zählt wie bei Strom und Antwort gegen die
-// Absenderadresse (`probeGrenze`); gesperrt bleibt es bei derselben Antwort, nie 429.
+// Absenderadresse (`sucheRunde`); gesperrt gilt dieselbe Antwort auch für einen gültigen Code.
 // Mitmachen braucht JavaScript.
 import { cookies, headers } from "next/headers";
-import { clientIpAus } from "@/core/ratelimit";
 import { getDb } from "@/app/m/feedback/_db/client";
-import { offeneRundePerCode, teilnahmePerToken } from "@/app/m/feedback/_db/quiz";
-import { CODE_MAX, quizCookie } from "@/app/m/feedback/_lib/quiz/http";
-import { probeGrenze } from "@/app/m/feedback/_lib/quiz/grenzen";
+import { teilnahmePerToken } from "@/app/m/feedback/_db/quiz";
+import { sucheRunde } from "@/app/m/feedback/_lib/quiz/codeSuche";
+import { quizCookie } from "@/app/m/feedback/_lib/quiz/http";
 import { handySicht, type HandySicht } from "@/app/m/feedback/_lib/quiz/sichten";
 import { holeAutoEndeNach, leseStand } from "@/app/m/feedback/_lib/quiz/stand";
 import { Handy } from "./Handy";
@@ -22,14 +21,12 @@ async function sichtBeimLaden(code: string): Promise<HandySicht | null> {
   const db = getDb();
   const jetzt = new Date();
   holeAutoEndeNach(db, jetzt);
-  const runde = code.length <= CODE_MAX ? offeneRundePerCode(db, code) : undefined;
-  if (!runde) {
-    probeGrenze.check(clientIpAus(await headers()));
-    return null;
-  }
+  const [kopf, keks] = await Promise.all([headers(), cookies()]);
+  const { runde } = sucheRunde(db, code, kopf, (name) => keks.get(name)?.value);
+  if (!runde) return null;
   const stand = leseStand(db, runde.id);
   if (!stand || stand.daten.runde.beendetAt !== null) return null;
-  const token = (await cookies()).get(quizCookie(runde.id))?.value;
+  const token = keks.get(quizCookie(runde.id))?.value;
   const teilnahmeId = token ? teilnahmePerToken(db, runde.id, token) : null;
   return handySicht(stand.daten, stand.titel, teilnahmeId, jetzt);
 }

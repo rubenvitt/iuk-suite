@@ -22,7 +22,7 @@ import { isModuleAdmin } from "@/core/groups";
 export async function requireModuleAdmin(moduleKey: string) {
   const session = await auth();
   if (!isModuleAdmin(getModule(moduleKey), session?.user?.groups)) {
-    auditDenied(moduleKey as AuditModule, auditActor(session?.user));
+    if (session?.user) auditDenied(moduleKey as AuditModule, auditActor(session.user));
     throw new Error("Forbidden");
   }
   return session?.user;
@@ -32,7 +32,7 @@ export async function requireModuleAdmin(moduleKey: string) {
 export async function moduleAdminPageOrNotFound(moduleKey: string): Promise<void> {
   const session = await auth();
   if (!isModuleAdmin(getModule(moduleKey), session?.user?.groups)) {
-    auditDenied(moduleKey as AuditModule, auditActor(session?.user));
+    if (session?.user) auditDenied(moduleKey as AuditModule, auditActor(session.user));
     notFound();
   }
 }

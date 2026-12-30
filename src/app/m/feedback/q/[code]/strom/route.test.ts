@@ -110,7 +110,18 @@ describe("GET q/[code]/strom", () => {
     expect(PROBE_JE_MINUTE).toBe(600);
     for (let i = 0; i < PROBE_JE_MINUTE; i++)
       expect((await strom("ZZZZZZ", undefined, { ip: "10.2.0.1" })).res.status).toBe(404);
-    expect((await strom("ZZZZZZ", undefined, { ip: "10.2.0.1" })).res.status).toBe(429);
+    const falsch = (await strom("ZZZZZZ", undefined, { ip: "10.2.0.1" })).res;
+    expect(falsch.status).toBe(429);
+    // IDA-512: ein gültiger Code bekommt dieselbe Antwort, mit und ohne `pruefen`.
+    const r = starteOderHoleRunde(db, mkQuiz(db), JETZT);
+    const erwartet = await falsch.text();
+    for (const suche of ["", "?pruefen=1"]) {
+      const richtig = (await strom(r.beitrittCode, undefined, { ip: "10.2.0.1", suche })).res;
+      expect([richtig.status, await richtig.text()]).toEqual([429, erwartet]);
+    }
+    // Wer schon teilnimmt, spielt hinter derselben Adresse weiter.
+    tritteBei(db, r, { token: "tok", spitzname: "Anna" });
+    expect((await strom(r.beitrittCode, `iuk-quiz-${r.id}=tok`, { ip: "10.2.0.1", suche: "?pruefen=1" })).res.status).toBe(204);
     expect((await strom("ZZZZZZ", undefined, { ip: "10.2.0.2" })).res.status).toBe(404);
   });
 

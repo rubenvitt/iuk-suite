@@ -47,6 +47,7 @@ import verweisAufPlan from "@/app/m/portal/_lib/neuigkeiten/notizen/kommplan/202
 import geteilterPlanAlsListe from "@/app/m/portal/_lib/neuigkeiten/notizen/kommplan/2026-11-10-geteilter-plan-als-liste";
 import baukastenFachaufgaben from "@/app/m/portal/_lib/neuigkeiten/notizen/kommplan/2026-11-11-baukasten-fachaufgaben";
 import druckauswahl from "@/app/m/portal/_lib/neuigkeiten/notizen/kommplan/2026-12-21-druckauswahl";
+import einladenBekanntePersonen from "@/app/m/portal/_lib/neuigkeiten/notizen/kommplan/2026-12-30-einladen-bekannte-personen";
 import helferAusHiorg from "@/app/m/portal/_lib/neuigkeiten/notizen/helfer/2026-10-20-helfer-aus-hiorg";
 import helferAusExcel from "@/app/m/portal/_lib/neuigkeiten/notizen/helfer/2026-10-24-helfer-aus-excel";
 import zugangLifeline from "@/app/m/portal/_lib/neuigkeiten/notizen/helfer/2026-11-25-zugang-lifeline";
@@ -218,6 +219,7 @@ import lagerbuchEigenerFachplan from "@/app/m/portal/_lib/neuigkeiten/notizen/la
 import lagerbuchGeraeteImFach from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-geraete-im-fach";
 import lagerbuchLagekarteZeichnen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-lagekarte-zeichnen";
 import lagerbuchZaehlzettelErfassen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-zaehlzettel-erfassen";
+import lagerbuchKurzeCodesEnden from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-30-kurze-codes-enden";
 import lagerbuchFahrzeugTechnischPruefen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-29-fahrzeug-technisch-pruefen";
 import lagerbuchGeraeteFristen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-geraete-fristen";
 import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
@@ -267,6 +269,7 @@ import trainingsansichtOhneSuiteLeiste from "@/app/m/portal/_lib/neuigkeiten/not
 import angemeldetUndAbmelden from "@/app/m/portal/_lib/neuigkeiten/notizen/uav/2026-11-10-angemeldet-und-abmelden";
 import wikiStart from "@/app/m/portal/_lib/neuigkeiten/notizen/wiki/2026-12-29-wiki";
 import wikiDatei from "@/app/m/portal/_lib/neuigkeiten/notizen/wiki/2026-12-29-datei-ersetzen";
+import wikiVerlinken from "@/app/m/portal/_lib/neuigkeiten/notizen/wiki/2026-12-30-seiten-verlinken";
 import wikiGruppen from "@/app/m/portal/_lib/neuigkeiten/notizen/wiki/2026-12-29-gruppen-im-wiki";
 
 /**
@@ -343,6 +346,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   wikiStart,
   wikiGruppen,
   wikiDatei,
+  wikiVerlinken,
   verpflegungVerpflegungslager,
   verpflegungBestandJeArtikel,
   unterkunftUndZelteBerechnen,
@@ -477,6 +481,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchGeraeteImFach,
   lagerbuchLagekarteZeichnen,
   lagerbuchZaehlzettelErfassen,
+  lagerbuchKurzeCodesEnden,
   lagerbuchFahrzeugTechnischPruefen,
   kontrolleStornieren,
   ruecklaufVomFahrzeug,
@@ -557,6 +562,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   geteilterPlanAlsListe,
   baukastenFachaufgaben,
   druckauswahl,
+  einladenBekanntePersonen,
 ];
 
 /**

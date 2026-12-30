@@ -1,7 +1,19 @@
-import { eq } from "drizzle-orm";
+import { createHash } from "node:crypto";
+
+import { eq, lt } from "drizzle-orm";
 
 import { getDb } from "@/core/konto/_db/client";
-import { sitzungWiderruf } from "@/core/konto/_db/schema";
+import { sitzungWiderruf, totesRefreshToken } from "@/core/konto/_db/schema";
+
+/** Die Epoche der Person in Unix-Sekunden, `null` ohne Widerruf. */
+export function widerrufenAb(sub: string | undefined): number | null {
+  if (!sub) return null;
+  return getDb()
+    .select({ widerrufenAb: sitzungWiderruf.widerrufenAb })
+    .from(sitzungWiderruf)
+    .where(eq(sitzungWiderruf.sub, sub))
+    .get()?.widerrufenAb ?? null;
+}
 
 /**
  * „Ist diese Sitzung widerrufen?" — die Frage, die der `jwt`-Callback bei JEDER
@@ -20,20 +32,13 @@ export function istWiderrufen(
   sub: string | undefined,
   angemeldetSeit: number | undefined,
 ): boolean {
-  if (!sub) return false;
-
-  const zeile = getDb()
-    .select({ widerrufenAb: sitzungWiderruf.widerrufenAb })
-    .from(sitzungWiderruf)
-    .where(eq(sitzungWiderruf.sub, sub))
-    .get();
-
-  if (!zeile) return false;
+  const ab = widerrufenAb(sub);
+  if (ab === null) return false;
 
   // Fehlendes `angemeldetSeit` gilt als 0 — Bestandstokens tragen das Feld
   // nicht und sind nach einem Widerruf tot. Gleichstand gilt als gueltig, siehe
   // den Grenzfall in `widerruf.test.ts`.
-  return (angemeldetSeit ?? 0) < zeile.widerrufenAb;
+  return (angemeldetSeit ?? 0) < ab;
 }
 
 /**
@@ -51,4 +56,27 @@ export function widerrufeAlleSitzungen(sub: string, jetztSekunden?: number): voi
       set: { widerrufenAb: ab, aktualisiertAm: jetzt },
     })
     .run();
+}
+
+/** Der Fingerabdruck eines Tokens in `konto.db` — das Token selbst steht nie dort. */
+export function tokenHash(token: string): string {
+  return createHash("sha256").update(token).digest("base64url");
+}
+
+/** Laenger als die Sitzung (30 Tage, `core/auth/config.ts`): danach ist das Cookie von selbst abgelaufen. */
+const TOT_AUFBEWAHREN_MS = 31 * 24 * 60 * 60 * 1000;
+
+/** Haelt das endgueltige Urteil von Pocket ID fest (`invalid_grant`) — fuer alle Wege, nicht nur fuer den schreibenden. */
+export function vermerkeTotesRefreshToken(token: unknown, jetzt = new Date()): void {
+  if (typeof token !== "string" || token === "") return;
+  const db = getDb();
+  db.delete(totesRefreshToken).where(lt(totesRefreshToken.gestorbenAm, new Date(jetzt.getTime() - TOT_AUFBEWAHREN_MS))).run();
+  db.insert(totesRefreshToken).values({ hash: tokenHash(token), gestorbenAm: jetzt }).onConflictDoNothing().run();
+}
+
+/** Hat Pocket ID dieses Refresh-Token schon endgueltig abgelehnt? */
+export function istTotesRefreshToken(token: unknown): boolean {
+  if (typeof token !== "string" || token === "") return false;
+  return getDb().select({ hash: totesRefreshToken.hash }).from(totesRefreshToken)
+    .where(eq(totesRefreshToken.hash, tokenHash(token))).get() !== undefined;
 }

@@ -133,4 +133,25 @@ describe("RueckmeldungFlyin", () => {
     await clickElement(schliessen);
     expect(liesFlyinStand()).toBe("zu");
   });
+
+  it("zeigt den Entwurf der einen Person nicht der nächsten im selben Tab (IDA-509)", async () => {
+    const html = document.documentElement;
+    try {
+      html.dataset.person = "k-00000000000000aa";
+      await oeffne();
+      await fillElement(titel(), "Vertraulich");
+      await act(async () => schliesseRueckmeldung());
+      await unmount();
+      html.dataset.person = "k-00000000000000bb";
+      await oeffne();
+      expect(titel().value).toBe("");
+      await act(async () => schliesseRueckmeldung());
+      await unmount();
+      html.dataset.person = "k-00000000000000aa";
+      await oeffne();
+      expect(titel().value).toBe("Vertraulich");
+    } finally {
+      delete html.dataset.person;
+    }
+  });
 });

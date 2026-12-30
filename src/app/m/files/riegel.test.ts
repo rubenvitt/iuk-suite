@@ -4,7 +4,10 @@ import { join } from "node:path";
 
 /**
  * DIE BAUFORM DES ZUGANGSSCHUTZES (IDA-505). files steht mit `requiresAuth: false` in der Registry, der Proxy
- * schützt also nichts. Hostrolle und Zugriff stehen als erste Anweisungen in jeder Seite UND jedem Layout.
+ * schützt also nichts, und ein Riegel nur im Layout genügt nicht: meldet eine RSC-Anfrage das Layout im
+ * `Next-Router-State-Tree` als vorhanden, rendert Next allein das Seitensegment. Deshalb stehen Hostrolle und
+ * Zugriff als erste Anweisungen in jeder Seite UND jedem Layout. Die Wirkung misst
+ * `e2e/verwaltungsriegel.spec.ts`.
  */
 const WURZEL = "src/app/m/files/(verwaltung)";
 const dateien = readdirSync(WURZEL, { recursive: true, encoding: "utf8" })

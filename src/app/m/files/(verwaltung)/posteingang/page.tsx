@@ -24,8 +24,10 @@ import { requireRolle } from "../../_lib/hostRolle";
  * plausible Datenlage aus.
  *
  * EIGENER ZUGRIFFSRIEGEL, vor jeder Abfrage (IDA-505): das Layout der
- * Route-Group `(verwaltung)` traegt denselben, ersetzt ihn hier aber nicht
- * (Bauform in `files/riegel.test.ts`).
+ * Route-Group `(verwaltung)` traegt denselben, aber es laeuft nicht immer mit.
+ * Meldet eine RSC-Anfrage seine Segmente im `Next-Router-State-Tree` als
+ * vorhanden, rendert Next nur diese Seite (gemessen am gebauten Stand;
+ * `e2e/verwaltungsriegel.spec.ts`, Bauform in `files/riegel.test.ts`).
  * Die Action darunter ruft den Riegel ebenso selbst: eine Seitenpruefung
  * erstreckt sich nicht auf Server Actions.
  *

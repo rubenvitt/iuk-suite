@@ -46,7 +46,7 @@ const ERWARTET = [
   { name: "LAGERBUCH_HELFER_SITZUNG_STUNDEN",              einheit: "Stunden",     vorgabe: 12,  min: 1, max: 24 },
   { name: "LAGERBUCH_GATE_VERSUCHE_PRO_ABSENDER_PRO_MIN",  einheit: "Anzahl/min",  vorgabe: 5,   min: 1, max: 60 },
   { name: "LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_MIN",    einheit: "Anzahl/min",  vorgabe: 30,  min: 1, max: 600 },
-  { name: "LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE", einheit: "Anzahl/h",    vorgabe: 300, min: 1, max: 3600 },
+  { name: "LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE", einheit: "Anzahl/h",    vorgabe: 60,  min: 1, max: 3600 },
 ] as const;
 
 /**
@@ -117,7 +117,7 @@ describe("grenzen() — Vorbelegungen", () => {
     expect(g.helferSitzungStunden).toBe(12);
     expect(g.gateProAbsenderProMin).toBe(5);
     expect(g.gateGesamtProMin).toBe(30);
-    expect(g.gateGesamtProStunde).toBe(300);
+    expect(g.gateGesamtProStunde).toBe(60);
   });
 
   it("LEER GESETZT gilt wie NICHT GESETZT", () => {

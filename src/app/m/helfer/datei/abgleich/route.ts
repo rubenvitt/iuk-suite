@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { auditActor, withAuditContext } from "@/core/audit/server";
 import { pruefeUpload } from "@/core/av/upload";
 import type { ActionErgebnis } from "../../_lib/actionErgebnis";
-import { DATEI_HOECHSTENS_BYTES } from "../../_lib/datei/lesen";
+import { IMPORT_HOECHSTENS_BYTES, IMPORT_ZU_GROSS } from "@/core/export/lesen";
 import { istHelferHost } from "../../_lib/host";
 import { planeLauf, uebernehmeLauf } from "../../_lib/lauf";
 import { helferVerwaltenZugang } from "../../_lib/zugang";
@@ -27,8 +27,8 @@ export async function POST(req: Request): Promise<Response> {
   if (!z.ok) return z.response;
   return withAuditContext({ actor: auditActor(z.viewer) }, async (): Promise<Response> => {
     const groesse = Number(req.headers.get("content-length") ?? "0");
-    if (Number.isFinite(groesse) && groesse > DATEI_HOECHSTENS_BYTES + 64 * 1024) {
-      return antwort({ ok: false, fehler: "Die Datei ist größer als 5 MB." });
+    if (Number.isFinite(groesse) && groesse > IMPORT_HOECHSTENS_BYTES + 64 * 1024) {
+      return antwort({ ok: false, fehler: IMPORT_ZU_GROSS });
     }
     const felder = await req.formData().catch(() => null);
     const datei = felder?.get("datei");

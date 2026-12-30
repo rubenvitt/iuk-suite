@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { verify } from "@node-rs/bcrypt";
 import bcrypt from "bcryptjs";
 import { ZipArchive } from "archiver";
 
@@ -54,6 +55,24 @@ describe("bcryptjs — die 1:1-Pflicht der Passwort-Hashes", () => {
     // `true` liefert, wuerde sie beide bestehen.
     expect(bcrypt.compareSync("falsch", ALT_HASH_2B)).toBe(false);
     expect(bcrypt.compareSync("falsch", FREMD_HASH_2Y)).toBe(false);
+  });
+});
+
+describe("@node-rs/bcrypt — prüft dieselben Hashes wie bcryptjs (IDA-514)", () => {
+  it("verifiziert beide Bestands-Vektoren und weist ein falsches Passwort ab", async () => {
+    for (const hash of [ALT_HASH_2B, FREMD_HASH_2Y]) {
+      expect(await verify(PASSWORT, hash)).toBe(true);
+      expect(await verify("falsch", hash)).toBe(false);
+    }
+  });
+
+  it("liest auch Umlaute und Passwörter über bcrypts 72 Bytes wie bcryptjs", async () => {
+    for (const p of ["Grüße-ß-🚒", "a".repeat(72), "a".repeat(71) + "ü", "ü".repeat(60), "a".repeat(500)]) {
+      const hash = bcrypt.hashSync(p, 4);
+      expect(await verify(p, hash)).toBe(true);
+      const anders = `${p.slice(0, -1)}~`;
+      expect(await verify(anders, hash)).toBe(bcrypt.compareSync(anders, hash));
+    }
   });
 });
 

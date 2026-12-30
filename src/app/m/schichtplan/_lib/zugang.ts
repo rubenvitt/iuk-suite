@@ -50,8 +50,8 @@ export async function requireSchichtplanZugang(): Promise<Viewer> {
 export async function requireSchichtplanAktion(admin = false): Promise<Viewer> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istSchichtplanHost(kopf)) { auditDenied("schichtplan", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   const darf = admin ? darfPlanungLoeschen(viewer.groups) : hatSchichtplanZugang(viewer.groups);
   if (!darf) { auditDenied("schichtplan", auditActor(viewer)); throw new Error("Forbidden"); }
   return viewer;

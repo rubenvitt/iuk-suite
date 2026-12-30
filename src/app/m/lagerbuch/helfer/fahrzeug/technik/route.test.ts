@@ -58,12 +58,12 @@ describe("GET /helfer/fahrzeug/technik", () => {
     const r = await GET(anfrage("rtw"));
     expect(r.status).toBe(303);
     expect(r.headers.get("Location")).toBe("https://fahrzeuge.example.org/technik/uebergang?u=tok");
-    expect(uebergang).toHaveBeenCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "rtw" });
+    expect(uebergang).toHaveBeenCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "rtw", karte: "tk1" });
   });
 
   it("eine Tasche mit dem Kennzeichen eines Fahrzeugs führt zu diesem Fahrzeug (IDA-493)", async () => {
     await GET(anfrage("kdow-tasche"));
-    expect(uebergang).toHaveBeenCalledWith("stamm-kdow", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "kdow-tasche" });
+    expect(uebergang).toHaveBeenCalledWith("stamm-kdow", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "kdow-tasche", karte: "tk1" });
   });
 
   it("eine Anmeldung darf jede verknüpfte Einheit", async () => {
@@ -96,7 +96,7 @@ describe("GET /helfer/fahrzeug/technik", () => {
     const melden = () => GET(anfrage("rtw", undefined, "&ziel=melden"));
     riegel.mockResolvedValue(TOKEN(null, ["box"]));
     expect((await melden()).headers.get("Location")).toBe("https://fahrzeuge.example.org/technik/uebergang?u=tok&ziel=melden");
-    expect(uebergang).toHaveBeenLastCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "melden", einheit: "rtw" });
+    expect(uebergang).toHaveBeenLastCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "melden", einheit: "rtw", karte: "tk1" });
     uebergang.mockClear();
     riegel.mockResolvedValue(TOKEN("lose"));
     expect((await melden()).headers.get("Location")).toBe("/helfer/mangel?ort=rtw");

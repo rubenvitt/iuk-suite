@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { registerAuditFunctions } from "@/core/audit/context";
 import * as schema from "../../_db/schema";
-import { abholcodeHash, neuerAbholcode, normiereAbholcode } from "./abholcode";
+import { abholcodeHash, istAlterAbholcode, neuerAbholcode, normiereAbholcode } from "./abholcode";
 import {
   erneuereKastenSecret, istKastenSecret, kastenSecret, legeMitteilungAn, legeNotizAn, listeMitteilungen, loescheAbgelaufene,
   loeschGrenze, setzeStatus, ungemeldete, vermerkeGemeldet, zuLesen, type EhrlichDb,
@@ -27,13 +27,19 @@ describe("Abholcode", () => {
     expect(normiereAbholcode(" möwe 1234 falke ")).toBe("MOEWE-1234-FALKE");
     expect(abholcodeHash("moewe-1234-falke")).toBe(abholcodeHash("MOEWE 1234 FALKE"));
   });
-  it("hat die gedruckte Form", () => {
-    expect(neuerAbholcode()).toMatch(/^[A-Z]+-[1-9]\d{3}-[A-Z]+$/);
+  it("neue Form: 16 Zeichen Crockford-Base32 (80 bit), Trenner und Verwechsler egal", () => {
+    expect(neuerAbholcode()).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$/);
+    for (const roh of ["7K3M-Q9XD-2RT0-4W81", "7k3m q9xd 2rto 4w8l", "7K3MQ9XD2RT04W8I"]) expect(normiereAbholcode(roh)).toBe("7K3M-Q9XD-2RT0-4W81");
+  });
+  it("erkennt die alte Form auch bei genau 16 Zeichen und lässt sie stehen", () => {
+    expect(normiereAbholcode("kranich 1234 birke")).toBe("KRANICH-1234-BIRKE");
+    expect(istAlterAbholcode("KRANICH-1234-BIRKE")).toBe(true);
+    expect(istAlterAbholcode("7K3M-Q9XD-2RT0-4W81")).toBe(false);
   });
   it("würfelt bei einer Kollision neu", () => {
-    const folge = [0, 0, 0, 0, 0, 0, 1, 1, 1];
+    // Zwei gleiche Codes (32 Nullen), danach Einsen.
     let i = 0;
-    const zufall = () => folge[Math.min(i++, folge.length - 1)];
+    const zufall = () => (i++ < 32 ? 0 : 1);
     const a = legeMitteilungAn(db, { ...einwurf, antwortweg: "code" }, "2026-11-03", zufall);
     const b = legeMitteilungAn(db, { ...einwurf, antwortweg: "code" }, "2026-11-03", zufall);
     expect(a.code).not.toBe(b.code);

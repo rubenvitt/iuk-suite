@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { RATELIMIT_MAX_SCHLUESSEL, RateLimiter, clientIpAus } from "./ratelimit";
+import { RATELIMIT_MAX_SCHLUESSEL, RateLimiter, Sperrfristen, clientIpAus } from "./ratelimit";
 
 describe("RateLimiter", () => {
   it("erlaubt bis max und blockt dann im Fenster", () => {
@@ -166,7 +166,7 @@ describe("clientIpAus", () => {
    * DIE ZEILE, WEGEN DER ES DIESEN TEST GIBT — CWE-348, Vorarbeit vor
    * Planteil 3 des Moduls `radio` (2026-08-21). `clientIpAus` nahm bislang
    * ohne `cf-connecting-ip` den ERSTEN `x-forwarded-for`-Eintrag — den vom
-   * Client selbst behaupteten Wert. Der Suite-Container ist auf dem Server
+   * Client selbst behaupteten Wert. Der Suite-Container war auf dem alten Server
    * direkt erreichbar (Betreiber, 03.08.2026,
    * `src/app/m/lagerbuch/_lib/absender.ts:6-7`); wer ihn direkt erreicht,
    * setzt den Header vollständig selbst — gleich ob der erste oder ein
@@ -203,5 +203,74 @@ describe("clientIpAus", () => {
    */
   it('ein gefälschtes "cf-connecting-ip: unknown" trifft denselben Sammel-Eimer wie ein kopfloser Aufruf', () => {
     expect(clientIpAus(new Headers({ "cf-connecting-ip": "unknown" }))).toBe("unknown");
+  });
+});
+
+/** IDA-510: der Schlüssel darf sich nicht mit Bits ändern, die der Absender frei wählt. */
+describe("clientIpAus — ein Absender, ein Schlüssel (IDA-510)", () => {
+  const ip = (wert: string) => clientIpAus(new Headers({ "cf-connecting-ip": wert }));
+
+  it("fasst alle Adressen aus demselben IPv6-/56 zusammen", () => {
+    const schluessel = ip("2001:db8:1234:5678::1");
+    expect(schluessel).toBe("2001:db8:1234:5600::");
+    expect(ip("2001:db8:1234:5678:dead:beef:0:42")).toBe(schluessel); // selbes /64
+    expect(ip("2001:DB8:1234:56ff::1")).toBe(schluessel); // anderes /64, selbes /56
+  });
+
+  it("trennt verschiedene /56", () => {
+    expect(ip("2001:db8:1234:5700::1")).not.toBe(ip("2001:db8:1234:5678::1"));
+  });
+
+  it("eine IPv4-gemappte Adresse ist dieselbe wie ihre IPv4-Form, IPv4 bleibt voll", () => {
+    expect(ip("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(ip("::ffff:cb00:7107")).toBe("203.0.113.7");
+    expect(ip("203.0.113.8")).not.toBe(ip("203.0.113.7"));
+  });
+
+  it("was keine IP-Adresse ist, wird nie ein eigener Schlüssel", () => {
+    for (const wert of ["direkt", "modul:minute", "1.2.3", "203.0.113.7, 198.51.100.1", "203.0.113.7:80", "x".repeat(5000)]) {
+      expect(ip(wert), wert.slice(0, 40)).toBe("unknown");
+    }
+  });
+
+  it("die Bremse greift trotz wechselnder IPv6-Adressen", () => {
+    const rl = new RateLimiter({ windowMs: 1000, max: 10, now: () => 1000 });
+    const erlaubt = Array.from({ length: 200 }, (_, i) => rl.check(ip(`2001:db8:1:200::${i.toString(16)}`))).filter(Boolean);
+    expect(erlaubt).toHaveLength(10);
+  });
+});
+
+describe("Sperrfristen (IDA-510)", () => {
+  it("nennt die Restzeit und läuft von selbst ab", () => {
+    const s = new Sperrfristen({ fest: [] });
+    s.setzen("a", 1000, 500);
+    expect(s.restMs("a", 1200)).toBe(300);
+    expect(s.restMs("a", 1500)).toBe(0);
+    expect(s.restMs("b", 1200)).toBe(0);
+  });
+
+  it("räumt abgelaufene Einträge auf, ohne dass jemand sie nachschlägt", () => {
+    const s = new Sperrfristen({ fest: [] });
+    for (let i = 0; i < 500; i++) s.setzen(`k${i}`, 0, 60_000);
+    s.setzen("neu", 60_000, 60_000);
+    expect(s.anzahl).toBe(1);
+  });
+
+  it("hält bei vielen wechselnden Schlüsseln die Obergrenze, und eine feste Sperre weicht nie", () => {
+    const s = new Sperrfristen({ fest: ["modul"], maxKeys: 100 });
+    s.setzen("modul", 0, 3_600_000);
+    for (let i = 0; i < 50_000; i++) s.setzen(`k${i}`, 1, 60_000);
+    expect(s.anzahl).toBe(100);
+    expect(s.restMs("modul", 1)).toBe(3_599_999);
+    expect(s.restMs("k49999", 1)).toBe(60_000);
+    expect(s.restMs("k0", 1)).toBe(0);
+  });
+
+  it("hat ohne Angabe eine Vorgabe-Obergrenze und unterscheidet auch überlange Schlüssel", () => {
+    const s = new Sperrfristen({ fest: [] });
+    for (let i = 0; i < 20_000; i++) s.setzen("x".repeat(100) + i, 0, 60_000);
+    expect(s.anzahl).toBe(RATELIMIT_MAX_SCHLUESSEL);
+    expect(s.restMs("x".repeat(100) + 19_999, 0)).toBe(60_000);
+    expect(s.restMs("x".repeat(100) + "nie", 0)).toBe(0);
   });
 });

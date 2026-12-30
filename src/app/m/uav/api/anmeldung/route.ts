@@ -1,10 +1,10 @@
-import { withAuditContext, auditParticipantActor, auditEvent } from "@/core/audit/server";
+import { withAuditContext, auditDenied, auditParticipantActor, auditEvent } from "@/core/audit/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { clientIpAus } from "@/core/ratelimit";
 import { getDb } from "../../_db/client";
 import { hostAbweisung } from "../../_lib/hostRiegel";
-import { ablehnungProtokollieren, codeVersuchErlaubt, fehlversuchBuchen } from "../../_lib/anmeldeSchranke";
+import { codeVersuchErlaubt, fehlversuchBuchen } from "../../_lib/anmeldeSchranke";
 import { begrenztesJson } from "../../_lib/begrenztesJson";
 import { CODE_ROH_MAX_ZEICHEN, codeFormatGueltig, codeNormalisieren } from "../../_lib/code";
 import { teilnehmerGesehen, teilnehmerPerCode } from "../../_lib/queries";
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   // Zwei Zähler, je Code und je Absender — Begründung in `_lib/anmeldeSchranke.ts`.
   const absender = clientIpAus(req.headers);
   const code = codeNormalisieren(parsed.data.code);
-  const abgelehnt = () => { fehlversuchBuchen(absender); ablehnungProtokollieren(); return fehler(401, "invalid_code", "Ungültiger oder inaktiver Code."); };
+  const abgelehnt = () => { fehlversuchBuchen(absender); auditDenied("uav"); return fehler(401, "invalid_code", "Ungültiger oder inaktiver Code."); };
   if (!codeFormatGueltig(code)) return abgelehnt();
   if (!codeVersuchErlaubt(code, absender)) return zuVieleVersuche();
   const db = getDb();

@@ -35,7 +35,7 @@ import { requireRolle } from "../../../../_lib/hostRolle";
  * holt ihn gar nicht erst, `hatPasswort` entsteht in SQLite (`_db/queries.ts`).
  *
  * EIGENER ZUGRIFFSRIEGEL, vor jeder Abfrage (IDA-505): `(verwaltung)/layout.tsx`
- * traegt denselben, ersetzt ihn hier aber nicht
+ * traegt denselben, laeuft bei einer reinen Seitensegment-Anfrage aber nicht mit
  * (`posteingang/page.tsx`). `bearbeitenAction` ruft `requireFilesAccess()`
  * ebenso selbst (§2.4).
  */

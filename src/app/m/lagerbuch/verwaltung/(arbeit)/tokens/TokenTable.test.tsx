@@ -57,7 +57,7 @@ const mocks = vi.hoisted(() => ({
   etikettOrte: vi.fn(),
 }));
 
-// Der Riegel der Seite ist hier nicht Gegenstand: `lagerbuch/riegel.test.ts`.
+// Der Riegel der Seite ist hier nicht Gegenstand: `lagerbuch/riegel.test.ts`, `e2e/verwaltungsriegel.spec.ts`.
 vi.mock("../../../_lib/zugang", () => ({ requireLagerbuchAdmin: vi.fn() }));
 
 vi.mock("../../../_actions/tokens", () => ({
@@ -872,9 +872,9 @@ describe("TokenTable — alte Form (DRK-442)", () => {
   // IDA-379 — „kurzer Code" statt „alte Form": genannt wird, was man sieht.
   it("markiert aktive 6-stellige Codes und sagt, was zu tun ist", async () => {
     await mount(<App><TokenTable zeilen={[FAHRZEUG, ARTIKEL, LISTE, LANG]} /></App>);
-    expect(hinweisIn(FAHRZEUG.code)).toBe("kurzer Code — neu erzeugen und Karte neu drucken");
+    expect(hinweisIn(FAHRZEUG.code)).toMatch(/^kurzer Code, gilt (bis 31\.01\.2027|nicht mehr) — neu erzeugen und Karte neu drucken$/);
     // Altbestand ohne Karte: kein Nachfolger, nur die Auskunft.
-    expect(hinweisIn(LISTE.code)).toBe("kurzer Code");
+    expect(hinweisIn(LISTE.code)).toMatch(/^kurzer Code, gilt (bis 31\.01\.2027|nicht mehr)$/);
     // Gesperrt ist erledigt; lang ist nie „alt".
     expect(hinweisIn(ARTIKEL.code)).toBeNull();
     expect(hinweisIn(LANG.code)).toBeNull();

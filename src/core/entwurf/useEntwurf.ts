@@ -7,6 +7,7 @@ import {
   type Sendung,
 } from "./ablage";
 import { istVeralteteAktion, wartezeit, type SendeZustand } from "./senden";
+import { nochDieselbePerson } from "./wer";
 
 /**
  * EINGABEN, DIE NICHTS VERLIERT — IDA-358.
@@ -40,6 +41,11 @@ import { istVeralteteAktion, wartezeit, type SendeZustand } from "./senden";
  * nächste Versuch dasselbe noch einmal. Wer `sendungId` serverseitig als
  * Wiederholungsschutz auswertet (Vorbild: `lagerbuch/_actions/check.ts`), bucht
  * dann nicht doppelt.
+ *
+ * ⚠️ VON SELBST GEHT EINE SENDUNG NUR FÜR DIE PERSON RAUS, DIE SIE ANGESTOSSEN HAT (IDA-509). Der Entwurf
+ * hängt an ihrer Marke (`ablage.ts`); vor jedem Versuch, den niemand antippt, fragt der Hook den Server, wer
+ * gerade angemeldet ist (`wer.ts`). Sonst buchte ein offener Tab von A unter dem Konto von B, das sich in
+ * einem anderen Tab oder auf einem anderen Modul-Host angemeldet hat. Passt die Person nicht, wartet die Sendung.
  */
 
 export type { SendeZustand };
@@ -93,7 +99,7 @@ export function useEntwurf<S, N = unknown, R = unknown>(opt: EntwurfOptionen<S, 
    * der Speicherlauf den eben gelesenen Entwurf wieder.
    */
   const wartetAufStand = useRef(false);
-  const versuchRef = useRef<() => void>(() => {});
+  const versuchRef = useRef<(vonSelbst?: boolean) => void>(() => {});
 
   useLayoutEffect(() => {
     aktuell.current = opt;
@@ -139,10 +145,10 @@ export function useEntwurf<S, N = unknown, R = unknown>(opt: EntwurfOptionen<S, 
       ablegen(standText.current);
       return;
     }
-    versuchRef.current();
+    versuchRef.current(true);
   }, [ablegen]);
 
-  const versuch = useCallback(async () => {
+  const versuch = useCallback(async (vonSelbst = false) => {
     const s = sendung.current;
     const senden = aktuell.current.senden;
     if (laeuft.current || !s || !senden) return;
@@ -151,6 +157,29 @@ export function useEntwurf<S, N = unknown, R = unknown>(opt: EntwurfOptionen<S, 
     setZustand("sendet");
     setNaechsterVersuch(null);
     s.versuche += 1;
+    const warteWeiter = () => {
+      const warte = wartezeit(s.versuche);
+      setZustand("wartet");
+      setNaechsterVersuch(Date.now() + warte);
+      timer.current = setTimeout(selbst, warte);
+    };
+    // `ablegen` erst danach: nach dem Abmelden in einem anderen Tab schriebe dieser den Entwurf sonst wieder hin.
+    const pruefung = vonSelbst ? nochDieselbePerson() : null;
+    if (pruefung) {
+      const dieselbe = await pruefung;
+      if (!bereit.current || sendung.current !== s) {
+        // Inzwischen abgebaut, anderer Gegenstand oder neu gesendet.
+        laeuft.current = false;
+        setZustand("ruhe");
+        if (bereit.current && sendung.current) versuchRef.current(true);
+        return;
+      }
+      if (!dieselbe) {
+        laeuft.current = false;
+        warteWeiter();
+        return;
+      }
+    }
     ablegen(standText.current);
     let ergebnis: unknown;
     try {
@@ -165,10 +194,7 @@ export function useEntwurf<S, N = unknown, R = unknown>(opt: EntwurfOptionen<S, 
         neuladen();
         return;
       }
-      const warte = wartezeit(s.versuche);
-      setZustand("wartet");
-      setNaechsterVersuch(Date.now() + warte);
-      timer.current = setTimeout(selbst, warte);
+      warteWeiter();
       return;
     }
     laeuft.current = false;
@@ -185,7 +211,7 @@ export function useEntwurf<S, N = unknown, R = unknown>(opt: EntwurfOptionen<S, 
   }, [ablegen, selbst]);
 
   useLayoutEffect(() => {
-    versuchRef.current = () => void versuch();
+    versuchRef.current = (vonSelbst) => void versuch(vonSelbst);
   }, [versuch]);
 
   // Aufbau: Entwurf lesen, wiederherstellen, eine liegende Sendung erneut versuchen.
@@ -206,7 +232,7 @@ export function useEntwurf<S, N = unknown, R = unknown>(opt: EntwurfOptionen<S, 
       }
     }
     bereit.current = true;
-    if (sendung.current) versuchRef.current();
+    if (sendung.current) versuchRef.current(true);
     return () => {
       bereit.current = false;
       halteAn();

@@ -78,12 +78,12 @@ const ZAHLEN = {
   // Die modulweite Burst-Kappe gegen Rotation des Absenderschluessels.
   // 30 = sechs Absender-Budgets.
   LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_MIN: { einheit: "Anzahl/min", min: 1, max: 600, vorgabe: 30 },
-  // DER tragende Zaehler. 300 = 5/min x 60 — die Zahl stellt genau die Zusage
-  // wieder her, die das Per-Absender-Limit nur unter der Annahme einer
-  // wahrhaftigen Absenderadresse je hatte.
-  // Regel: Wert <= 18.000 / K, K = `select count(*) from tokens where aktiv = 1`
-  // (Produktion; DRK-443 am 24.09.2026: K = 54, 300 bestaetigt; ab K > 60 senken).
-  LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE: { einheit: "Anzahl/h", min: 1, max: 3600, vorgabe: 300 },
+  // DER tragende Zaehler, und er bremst nur die kurze Form (`NNN-NNN`, 10^6).
+  // Regel: Wert <= 18.000 / K, K = Zahl der aktiven KURZEN Codes. IDA-512 am
+  // 30.12.2026: K = 26 (66 aktive insgesamt), also hoechstens 692; gewaehlt sind
+  // 60, das sind 0,16 % Trefferchance je Stunde. Bis dahin galten 300. Mit
+  // `KURZE_CODES_BIS` (`tokenForm.ts`) entfaellt der Bedarf ganz.
+  LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE: { einheit: "Anzahl/h", min: 1, max: 3600, vorgabe: 60 },
 } as const satisfies Record<string, ZahlRegel>;
 
 type ZahlName = keyof typeof ZAHLEN;

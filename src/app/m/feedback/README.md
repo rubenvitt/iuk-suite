@@ -94,5 +94,5 @@ Entscheidungen stehen an IDA-309 (POC) und IDA-314 in Zunder.
 | keine Uhrzeit | `tag` ist ein Kalendertag `JJJJ-MM-TT`; auch der Push-Merker `gemeldet` ist ein Wahrheitswert, kein Zeitpunkt, und der Push kommt erst am Folgetag (`MELDESTUNDE`). |
 
 `_lib/ehrlich/aktionen.test.ts` hält die Zusage gegen die echte Aktion fest. Der Abholcode steht nie im
-Klartext in der Datenbank (nur SHA-256), die Verwaltung sieht ihn also nicht. Gegen jemanden mit Zugriff auf die
-Datenbank schützt der Hash bei 14,4 Mio. möglichen Codes nicht.
+Klartext in der Datenbank (nur SHA-256), die Verwaltung sieht ihn also nicht. Neue Codes haben
+80 bit; Codes der alten Form `WORT-0000-WORT` gelten weiter, hinter einem Zähler für das ganze Modul (IDA-512).

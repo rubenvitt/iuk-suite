@@ -114,40 +114,40 @@ describe("cookieName — ein Cookie JE Share", () => {
 });
 
 describe("bcryptVerify — die 1:1-Pflicht am Bestands-Hash", () => {
-  it("nimmt einen Bestands-Hash der Alt-App an und weist ein falsches Passwort ab", () => {
+  it("nimmt einen Bestands-Hash der Alt-App an und weist ein falsches Passwort ab", async () => {
     // Die Vektoren gehören `abhaengigkeiten.test.ts` (die Bibliothek); hier
     // steht, dass UNSERE Funktion sie durchreicht und nicht etwa `true`
     // zurückgibt, weil ein Hash vorliegt.
-    expect(bcryptVerify(PASSWORT, ALT_HASH_2B)).toBe(true);
-    expect(bcryptVerify("falsch", ALT_HASH_2B)).toBe(false);
-    expect(bcryptVerify("", ALT_HASH_2B)).toBe(false);
+    expect(await bcryptVerify(PASSWORT, ALT_HASH_2B)).toBe(true);
+    expect(await bcryptVerify("falsch", ALT_HASH_2B)).toBe(false);
+    expect(await bcryptVerify("", ALT_HASH_2B)).toBe(false);
   });
 
-  it("liefert für NULL und Unrat `false`, statt zu werfen", () => {
-    // `bcrypt.compareSync("x", null)` WIRFT („Illegal arguments: string,
-    // object") — gemessen an bcryptjs@3.0.3. `shares.password_hash` ist
+  it("liefert für NULL und Unrat `false`, statt zu werfen", async () => {
+    // `verify("x", null)` lehnt mit einem TypeError ab (gemessen an
+    // @node-rs/bcrypt@2.0.0). `shares.password_hash` ist
     // nullable, und die drei Byte-Wege bekommen die Spalte, wie sie ist. Ohne
     // diesen Riegel wäre ein Share ohne Passwort auf einer öffentlichen Route
     // ein HTTP 500 statt der spezifizierten 401 (§7.4, „das Orakel wird
     // geschlossen").
-    expect(bcryptVerify(PASSWORT, null)).toBe(false);
-    expect(bcryptVerify(PASSWORT, undefined)).toBe(false);
-    expect(bcryptVerify(PASSWORT, "")).toBe(false);
-    expect(bcryptVerify(PASSWORT, "nichts")).toBe(false);
-    expect(bcryptVerify(PASSWORT, "$2b$12$abgeschnitten")).toBe(false);
+    expect(await bcryptVerify(PASSWORT, null)).toBe(false);
+    expect(await bcryptVerify(PASSWORT, undefined)).toBe(false);
+    expect(await bcryptVerify(PASSWORT, "")).toBe(false);
+    expect(await bcryptVerify(PASSWORT, "nichts")).toBe(false);
+    expect(await bcryptVerify(PASSWORT, "$2b$12$abgeschnitten")).toBe(false);
   });
 });
 
 describe("bcryptHash — auch NEUE Passwörter in die Alt-Familie", () => {
-  it("schreibt $2b$12$ und wird von bcryptVerify wieder angenommen", () => {
+  it("schreibt $2b$12$ und wird von bcryptVerify wieder angenommen", async () => {
     // Ein Wechsel der Hash-Familie oder des cost macht keinen Bestands-Share
     // unöffenbar — aber er teilt den Bestand in zwei Welten, und die Spec
     // verlangt cost 12 ausdrücklich auch für neue Passwörter (§4.2).
     const hash = bcryptHash("Neues-Passwort-2026");
     expect(hash).toMatch(/^\$2b\$12\$/);
     expect(hash).toHaveLength(60);
-    expect(bcryptVerify("Neues-Passwort-2026", hash)).toBe(true);
-    expect(bcryptVerify("Neues-Passwort-2027", hash)).toBe(false);
+    expect(await bcryptVerify("Neues-Passwort-2026", hash)).toBe(true);
+    expect(await bcryptVerify("Neues-Passwort-2027", hash)).toBe(false);
   });
 });
 

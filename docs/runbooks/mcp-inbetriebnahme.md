@@ -24,6 +24,11 @@ Die Suite ist Resource Server (MCP-Autorisierung, RFC 9728) und **vermittelt** d
 4. Mit dem Zugriffstoken prüft der Server Signatur (JWKS von Pocket ID), Aussteller, Ablauf und Empfänger
    (`aud` muss ein Eintrag aus `MCP_CLIENT_ID` sein). Gruppen und Name holt er vom Userinfo-Endpunkt und merkt
    sie sich eine Minute; ein Gruppenentzug wirkt also spätestens nach einer Minute.
+5. **„Von allen Geräten abmelden“** (IDA-516) beendet auch diese Verbindungen, sofort. Hat eine Person den Knopf je
+   gedrückt, gelten für sie nur noch Tokens, die der MCP-Host danach selbst vermittelt hat
+   (`core/konto/mcpAnmeldung.ts`); `/token` lehnt ältere Anmeldungen mit `invalid_grant` ab. `/authorize` hängt immer
+   `prompt=login` an, Verbinden verlangt also den Passkey. Clients, die an der Vermittlung vorbei direkt zu Pocket ID
+   gehen, müssen sich nach einem Widerruf über den MCP-Host neu verbinden.
 
 Offene Anmeldungen merkt sich der Prozess zehn Minuten. Wer genau während einer Deploy-Übergabe zwischen zwei
 Containern anmeldet, muss eventuell neu verbinden.

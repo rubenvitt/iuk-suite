@@ -21,13 +21,19 @@ vi.mock("@/app/m/portal/_lib/einstellungen", () => ({
   setzeAnsprechpartner: vi.fn(),
   setzeZeitzone: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("@/app/m/portal/_lib/faelligkeiten/abos", async (original) => ({
+  ...(await original<typeof import("@/app/m/portal/_lib/faelligkeiten/abos")>()),
+  beendeAbo: vi.fn(),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { auth } from "@/core/auth";
 import { legeDienstAn, deleteService, updateService } from "@/app/m/portal/_lib/services";
 import { setzeZeitzone } from "@/app/m/portal/_lib/einstellungen";
+import { beendeAbo } from "@/app/m/portal/_lib/faelligkeiten/abos";
 import { revalidatePath } from "next/cache";
 import {
+  beendeFaelligkeitenAboAction,
   bearbeiteServiceAction,
   createServiceAction,
   deleteServiceAction,
@@ -170,5 +176,21 @@ describe("portal admin actions: authorization boundary", () => {
     await setzeZeitzoneAction(formData({ zeitzone: "Europe/Lisbon" }));
     expect(vi.mocked(setzeZeitzone)).toHaveBeenCalledWith("Europe/Lisbon");
     expect(vi.mocked(revalidatePath)).toHaveBeenCalledWith("/", "layout");
+  });
+});
+
+describe("beendeFaelligkeitenAboAction (IDA-516)", () => {
+  beforeEach(() => vi.mocked(beendeAbo).mockClear());
+
+  it("geht ohne Modulrechte und ohne eingerichteten Versand, für das eigene Abo", async () => {
+    authMock.mockResolvedValue({ user: { id: "person-1", groups: [] } } as never);
+    await beendeFaelligkeitenAboAction();
+    expect(beendeAbo).toHaveBeenCalledWith("person-1");
+  });
+
+  it("anonym nicht", async () => {
+    authMock.mockResolvedValue(null as never);
+    await expect(beendeFaelligkeitenAboAction()).rejects.toThrow("Nicht erlaubt");
+    expect(beendeAbo).not.toHaveBeenCalled();
   });
 });

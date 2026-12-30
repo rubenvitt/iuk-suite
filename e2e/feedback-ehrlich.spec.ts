@@ -34,7 +34,7 @@ test("anonym einwerfen, antworten, unter dem Code lesen und zurückschreiben", a
   await ein.getByRole("button", { name: "Mitteilung absenden" }).click();
   await expect(ein.getByRole("heading", { name: "Danke." })).toBeVisible();
   const code = (await ein.getByTestId("abholcode").locator("span").nth(1).textContent())!.trim();
-  expect(code).toMatch(/^[A-Z]+-\d{4}-[A-Z]+$/);
+  expect(code).toMatch(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/);
 
   // 2. Die Vertrauensperson antwortet und erlaubt die Rückfrage.
   const vpCtx = await browser.newContext();

@@ -56,6 +56,9 @@ let t: TestDb;
 let altesGeheimnis: string | undefined;
 
 beforeEach(async () => {
+  // Vor `KURZE_CODES_BIS` (`tokenForm.ts`): `CODE` ist mit Absicht ein kurzer, nur er steht hinter der Sperre.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-09-21T09:00:00Z"));
   altesGeheimnis = process.env.LAGERBUCH_HELFER_SITZUNG_SECRET;
   process.env.LAGERBUCH_HELFER_SITZUNG_SECRET = GEHEIM;
   t = migrierteTestDb("lagerbuch-gate-zugang-");

@@ -53,7 +53,12 @@ describe("GET q/[code]/qr.svg", () => {
       expect((await GET(get(`/q/${code}/qr.svg`, mitIp), params({ code }))).status).toBe(404);
     }
     expect(probeGrenze.istGesperrt(ip)).toBe(true);
-    expect((await GET(get("/q/ZZZZZZ/qr.svg", mitIp), params({ code: "ZZZZZZ" }))).status).toBe(404);
+    const falsch = await GET(get("/q/ZZZZZZ/qr.svg", mitIp), params({ code: "ZZZZZZ" }));
+    // IDA-512: ein gültiger Code ist gesperrt von einem falschen nicht zu unterscheiden.
+    const r = starteOderHoleRunde(db, mkQuiz(db), JETZT);
+    const richtig = await GET(get(`/q/${r.beitrittCode}/qr.svg`, mitIp), params({ code: r.beitrittCode }));
+    expect([richtig.status, await richtig.text()]).toEqual([falsch.status, await falsch.text()]);
+    expect(richtig.status).toBe(404);
     expect(qrSvg).not.toHaveBeenCalled();
   });
 });

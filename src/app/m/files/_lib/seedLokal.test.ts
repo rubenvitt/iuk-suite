@@ -374,8 +374,8 @@ describe("seedLokalFiles — die Prüfkette sieht dieselben Daten", { timeout: 2
     // mit dem echten Verify-Weg nicht zu oeffnen.
     expect(hash?.hash?.startsWith("$2b$12$")).toBe(true);
     expect(hash?.hash).toHaveLength(60);
-    expect(bcryptVerify("Uebung-2026", hash!.hash)).toBe(true);
-    expect(bcryptVerify("falsch", hash!.hash)).toBe(false);
+    expect(await bcryptVerify("Uebung-2026", hash!.hash)).toBe(true);
+    expect(await bcryptVerify("falsch", hash!.hash)).toBe(false);
   });
 
   it("meldet den abgelaufenen Share als abgelaufen", async () => {

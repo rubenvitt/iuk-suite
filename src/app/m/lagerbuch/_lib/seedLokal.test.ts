@@ -669,19 +669,19 @@ describe("seedLokalLagerbuch", { timeout: 20_000 }, () => {
 
     const alle = t.db.select().from(tokens).all();
     const codes = alle.map((x) => x.code);
-    expect(codes).toEqual(expect.arrayContaining(["100-100", "200-200", "300-300", "900-900"]));
+    expect(codes).toEqual(expect.arrayContaining(["1000-1000-1000-1000-1000-1000-1000", "2000-2000-2000-2000-2000-2000-2000", "3000-3000-3000-3000-3000-3000-3000", "9000-9000-9000-9000-9000-9000-9000"]));
     // ⚠️ `aktiv` ist der einzige Widerruf, den es gibt — ein Seed, der alles auf
     // true setzt, macht den gesperrten Fall lokal unsichtbar.
-    expect(alle.find((x) => x.code === "900-900")?.aktiv).toBe(false);
+    expect(alle.find((x) => x.code === "9000-9000-9000-9000-9000-9000-9000")?.aktiv).toBe(false);
     expect(alle.filter((x) => x.zielTyp === "fahrzeug").length).toBeGreaterThan(0);
     expect(alle.filter((x) => x.zielTyp === "artikel").length).toBeGreaterThan(0);
 
     // Das Protokoll nennt die Codes UND die aeussere Adresse — die innere Form
     // (/m/lagerbuch/…) erreicht der Browser auf dem Modul-Host nie.
     const text = protokoll.join("\n");
-    for (const c of ["100-100", "200-200", "300-300", "900-900"]) expect(text).toContain(c);
+    for (const c of ["1000-1000-1000-1000-1000-1000-1000", "2000-2000-2000-2000-2000-2000-2000", "3000-3000-3000-3000-3000-3000-3000", "9000-9000-9000-9000-9000-9000-9000"]) expect(text).toContain(c);
     expect(text).toContain("http://lagerbuch.localtest.me:3000/verwaltung");
-    expect(text).toContain("http://lagerbuch.localtest.me:3000/t/100-100");
+    expect(text).toContain("http://lagerbuch.localtest.me:3000/t/1000-1000-1000-1000-1000-1000-1000");
     // T175, Review-Fund 5: die Etikettenseite stand bis dahin in KEINER
     // Zusicherung. Sie ist die einzige Adresse der Liste, die Token-Codes im
     // KLARTEXT und als QR zeigt — faellt die Zeile heraus, prueft niemand mehr

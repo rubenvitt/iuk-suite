@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import QRCode from "qrcode";
-import { qrSvg, qrPng, exceedsQrCapacity, QR_MAX_LENGTH, QR_OPTIONS } from "@/core/qr";
+import { qrSvg, qrPng, exceedsQrCapacity, QR_MAX_BREITE, QR_MAX_LENGTH, QR_OPTIONS } from "@/core/qr";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -29,6 +29,13 @@ describe("qrSvg", () => {
 });
 
 describe("qrPng", () => {
+  it("deckelt die Breite selbst, auch wenn der Aufrufer es vergisst (IDA-508)", async () => {
+    const png = await qrPng("https://example.org", { width: 100_000 });
+    const breite = new DataView(png.buffer, png.byteOffset).getUint32(16);
+    expect(breite).toBeGreaterThan(1024);
+    expect(breite).toBeLessThanOrEqual(QR_MAX_BREITE);
+  });
+
   it("liefert Bytes mit PNG-Signatur", async () => {
     const png = await qrPng("https://example.org");
     expect(png).toBeInstanceOf(Uint8Array);

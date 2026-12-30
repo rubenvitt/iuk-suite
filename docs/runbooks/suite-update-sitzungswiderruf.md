@@ -111,7 +111,7 @@ docker compose logs -f suite   # bis der Boot durch ist
    - In Browser A auf `/profil` den Knopf drücken und bestätigen. A wird abgemeldet.
    - In Browser B irgendwohin navigieren → B landet auf `/login`, ohne dass in B
      etwas getan wurde.
-   - In B neu anmelden → es funktioniert wieder. (Diese Gegenprobe gehört dazu: sonst
+   - In B neu anmelden → Pocket ID verlangt den Passkey, auch wenn B dort noch angemeldet war (IDA-516), und es funktioniert wieder. (Diese Gegenprobe gehört dazu: sonst
      wäre der Knopf eine Falle, einmal gedrückt und nie wieder hinein.)
 4. **Die Datei liegt im Volume:**
    ```bash
@@ -159,10 +159,11 @@ tar -tzf <letztes-backup>.tar.gz | grep konto.db
 
 ## 7. Die Grenze, die auch nach diesem Update bleibt
 
-Der Knopf beendet alle Sitzungen **dieser Suite**. Er beendet **nicht** die Sitzung
-beim Identitätsanbieter (Pocket ID) auf fremden Geräten: wer dort auf „Anmelden"
-klickt, ist wortlos wieder drin, solange das Pocket-ID-Cookie lebt. Die Seite betextet
-das entsprechend („Beendet alle Sitzungen dieser Suite").
+Der Knopf beendet alle Sitzungen **dieser Suite** und die Verbindungen zu KI-Assistenten (MCP). Er beendet
+**nicht** die Sitzung beim Identitätsanbieter (Pocket ID) auf fremden Geräten. Zurück in die Suite führt sie seit
+IDA-516 trotzdem nicht mehr: liegt `auth_time` vor dem Widerruf, geht die Anmeldung zurück auf `/login`, und der
+nächste Versuch läuft mit `prompt=login` (`core/auth/neuanmeldung.ts`). In **andere Dienste** mit demselben
+Pocket-ID-Konto kommt das Gerät weiter, solange das Pocket-ID-Cookie lebt.
 
 Das ist geprüft und nicht bloß vermutet — Stand Pocket ID **v2.13.0** (07.08.2026):
 

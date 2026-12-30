@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { App, Button, Tooltip } from "antd";
+import { App, Button, Popconfirm, Tooltip } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
+import { dateiLoeschenAction } from "../_actions/wiki";
 import { groesse, wann } from "../_lib/anzeige";
 import { DATEI_MAX_BYTES, ERLAUBTE_TYPEN } from "../_lib/dateiGrenzen";
 import { freigabeDateiPfad } from "../_lib/pfade";
@@ -15,9 +16,9 @@ const PDF = "application/pdf";
 
 /**
  * Die Dateien einer Seite für alle, die dort schreiben: eine neue Version hochladen, die Adresse bleibt (etwa hinter
- * einem gedruckten QR-Code). Ist der Freigabelink an, kopieren Admins hier die Adresse ohne Anmeldung.
+ * einem gedruckten QR-Code), oder löschen. Ist der Freigabelink an, kopieren Admins hier die Adresse ohne Anmeldung.
  */
-export function Dateien({ bereichId, dateien }: { bereichId: string; dateien: DateiDTO[] }) {
+export function Dateien({ bereichId, dateien, imText }: { bereichId: string; dateien: DateiDTO[]; /** Kennungen, die im Text der Seite stehen. */ imText: string[] }) {
   const router = useRouter();
   const { message } = App.useApp();
   const { daten } = useWiki();
@@ -50,6 +51,12 @@ export function Dateien({ bereichId, dateien }: { bereichId: string; dateien: Da
     } finally {
       setLaedt(null);
     }
+  }
+
+  async function loeschen(d: DateiDTO) {
+    const r = await dateiLoeschenAction(d.id);
+    if (!r.ok) message.error(r.fehler);
+    else message.success("Datei gelöscht");
   }
 
   async function kopieren(d: DateiDTO, t: string) {
@@ -90,6 +97,16 @@ export function Dateien({ bereichId, dateien }: { bereichId: string; dateien: Da
               >
                 Neue Version
               </Button>
+              <Popconfirm
+                title={`„${d.name}“ löschen?`}
+                description={`${imText.includes(d.id) ? "Die Datei steht noch im Text der Seite. " : ""}Ihre Adresse funktioniert danach nicht mehr.`}
+                okText="Löschen"
+                okButtonProps={{ danger: true }}
+                cancelText="Abbrechen"
+                onConfirm={() => loeschen(d)}
+              >
+                <Button icon={<Icons8Ikone name="trash" groesse={16} />} aria-label={`${d.name} löschen`} disabled={laedt !== null} />
+              </Popconfirm>
             </span>
           </li>
         ))}

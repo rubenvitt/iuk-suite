@@ -50,6 +50,15 @@ describe("GET /api/stammdaten", () => {
     expect((await res.json()).error.code).toBe("geraet_ungueltig");
   });
 
+  it("Audit: ohne Token keine Zeile, mit unbekanntem Token eine (IDA-506)", async () => {
+    const { queryAuditEvents } = await import("@/core/audit/storage");
+    const { GET } = await import("./route");
+    await GET(req());
+    expect(queryAuditEvents({ module: "einsatzbuch", action: "access_denied" }).events).toHaveLength(0);
+    await GET(req({ bearer: "x".repeat(43) }));
+    expect(queryAuditEvents({ module: "einsatzbuch", action: "access_denied" }).events).toHaveLength(1);
+  });
+
   it("widerrufenes Geräte-Token → 401 geraet_ungueltig", async () => {
     const { db, geraeteToken, rechnerId } = await einRechner();
     const { widerrufe } = await import("../../_lib/anbindung/rechner");
