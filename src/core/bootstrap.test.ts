@@ -786,11 +786,14 @@ describe("Boot-Haken der Module sind verdrahtet", () => {
      *
      * ⛔ ANGEHOBEN VON `7` AUF `8` (IDA-477): `starteWartungHintergrund`
      * (`src/app/m/wartung/_lib/lagerbuchLauf.ts`), der Abgleich mit den Geräten des Lagerbuchs.
+     *
+     * ⛔ ANGEHOBEN VON `8` AUF `10` (IDA-523): `starteLagerbuchHintergrund` und `starteFahrzeugeHintergrund`
+     * (`maengel/fotoFrist.ts` und `fahrzeuge/_lib/hintergrund.ts`), die Löschfrist für Fotos erledigter Mängel.
      */
     for (const name of starterAufrufe) {
       expect(importierteNamen, `${name}: kein benannter Import in bootstrap.ts`).toContain(name);
     }
-    expect(starterAufrufe.length).toBe(8);
+    expect(starterAufrufe.length).toBe(10);
   });
 
   it("kein Blockkommentar in den zwei gelesenen Ausschnitten, denn der Filter kennt nur //", () => {

@@ -23,6 +23,8 @@ import { starteFaelligkeitenTakt } from "@/app/m/portal/_lib/faelligkeiten/takt"
 import { starteFeedbackHintergrund } from "@/app/m/feedback/_lib/ehrlich/hintergrund";
 import { starteGemeinschaftHintergrund } from "@/app/m/gemeinschaft/_lib/hintergrund";
 import { starteWartungHintergrund } from "@/app/m/wartung/_lib/lagerbuchLauf";
+import { starteLagerbuchHintergrund } from "@/app/m/lagerbuch/_lib/maengel/fotoFrist";
+import { starteFahrzeugeHintergrund } from "@/app/m/fahrzeuge/_lib/hintergrund";
 import { lokalHttpFehler } from "@/core/lokalHttp";
 // Module mit eigener SQLite-DB + Migrationen. Neue Module hier eintragen.
 // Migrations-Pfad ist cwd-relativ: Dev = Repo-Root, Prod = /app (Dockerfile
@@ -200,6 +202,10 @@ export function startBackgroundWork(): void {
   // wartung: Abgleich mit den Geräten des Lagerbuchs (IDA-477) — alle zehn Minuten, synchron und wirft nie,
   // siehe `wartung/_lib/lagerbuchLauf.ts`.
   starteWartungHintergrund();
+  // lagerbuch und fahrzeuge: Löschfrist für Fotos erledigter Mängel (IDA-523) — alle sechs Stunden, synchron und
+  // wirft nie; ohne `MANGELFOTOS_LOESCHEN_NACH_MONATEN` löscht sie nichts, siehe `core/mangelfotos/frist.ts`.
+  starteLagerbuchHintergrund();
+  starteFahrzeugeHintergrund();
 }
 
 export async function seedAllModules(): Promise<void> {

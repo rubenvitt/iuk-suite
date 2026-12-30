@@ -89,13 +89,14 @@ describe("Modulgrenze", () => {
       e.isDirectory() ? dateien(join(ordner, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [join(ordner, e.name)] : []);
   }
   // Zwei weitere veröffentlichte Dateien fürs Portal: `_lib/suiteSuche` (suiteweite Suche, IDA-301) und `_lib/faelligkeiten` („Was steht an“, IDA-299);
-  // dazu die Werkzeuge für den MCP-Server der Suite (`_mcp/werkzeuge`, IDA-488), den nur `mcp/_lib/module.ts` einsammelt.
+  // dazu die Werkzeuge für den MCP-Server der Suite (`_mcp/werkzeuge`, IDA-488), den nur `mcp/_lib/module.ts` einsammelt. `_lib/hintergrund` (IDA-523) ruft allein der Boot-Pfad.
   const ERLAUBT = ["@/app/m/fahrzeuge/_lib/bereitstellung", "@/app/m/fahrzeuge/_lib/suiteSuche", "@/app/m/fahrzeuge/_lib/faelligkeiten", "@/app/m/fahrzeuge/_mcp/werkzeuge"];
   it("andere Module importieren aus fahrzeuge nur `_lib/bereitstellung`, `_lib/suiteSuche`, `_lib/faelligkeiten` und `_mcp/werkzeuge`", () => {
     const fremd: string[] = [];
     for (const datei of [...dateien("src/app"), ...dateien("src/core")]) {
       if (datei.startsWith(join("src/app/m/fahrzeuge"))) continue;
       for (const m of readFileSync(datei, "utf8").matchAll(/from\s+["'](@\/app\/m\/fahrzeuge\/[^"']+)["']/g)) {
+        if (m[1] === "@/app/m/fahrzeuge/_lib/hintergrund" && datei === join("src/core/bootstrap.ts")) continue;
         if (!ERLAUBT.includes(m[1])) fremd.push(`${datei}: ${m[1]}`);
       }
     }

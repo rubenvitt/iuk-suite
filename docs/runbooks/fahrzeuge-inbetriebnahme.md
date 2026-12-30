@@ -33,6 +33,14 @@ ohne den Wert wird er aus `AUTH_SECRET` abgeleitet. Fotos der Meldungen liegen u
 `DATA_DIR/fahrzeuge/meldungen` und `DATA_DIR/fahrzeuge/ergaenzungen` und gehören mit ins Backup. Den Weg
 aus dem Lagerbuch gibt es nur für Einheiten der Art „Fahrzeug“, die mit einem Fahrzeug verknüpft sind.
 
+### Löschfrist für Mängelfotos (IDA-523, IDA-525)
+
+`MANGELFOTOS_LOESCHEN_NACH_MONATEN` gilt für dieses Modul, das Lagerbuch und die Gerätewartung. Ohne den
+Wert, und bei einem unlesbaren, wird nichts gelöscht. Mit Wert verschwinden die Fotos erledigter Mängel so viele Monate nach dem
+Erledigen; die Meldung selbst bleibt. In Fahrzeuge zählt der letzte Eintrag im Verlauf, wenn er später liegt als
+das eingetragene Erledigt-Datum. Der Lauf kommt zehn Minuten nach dem Start und dann alle sechs Stunden. In
+älteren Sicherungen stehen die Fotos noch, bis diese ablaufen.
+
 ## 3. Erste Daten
 
 Bis zum Erstimport (IDA-256) werden Fahrzeuge von Hand unter **Fahrzeug anlegen** erfasst. Der
