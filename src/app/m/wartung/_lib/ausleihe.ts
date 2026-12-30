@@ -9,7 +9,6 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { WartungDb, WartungSchreiber } from "../_db/client";
 import { art, eintrag, entnahme, entnahmePosition, inhalt, mangel } from "../_db/schema";
 import type { EntnahmeEingabe, RueckgabeEingabe } from "./eingabe";
-import type { FristVorlage } from "./fristen";
 import { ladeGeraet } from "./daten";
 import { Abgelehnt, aktivesGeraet, anlassSchreiben, neueId, UNGUELTIG, type Kontext } from "./schreiben";
 import { hatOffeneEntnahme, unterwegsStand } from "./unterwegs";
@@ -39,10 +38,6 @@ export function entnehmen(db: WartungDb, geraetId: string, e: EntnahmeEingabe, k
       if (e.positionen.length > 0) throw new Abgelehnt(UNGUELTIG);
       if (stand.entnahmen.length > 0) throw new Abgelehnt("Es ist schon etwas unterwegs. Erst zurücklegen.");
       if (liste.length === 0) throw new Abgelehnt("Die Kiste hat noch keine Inhaltsliste.");
-      // Zurück kommt sie über das Durchzählen nach Frist; ohne diese Prüfart bliebe sie für immer unterwegs.
-      if (!ladeGeraet(tx, geraetId, k.heute)?.staende.some((f) => f.vorlage.wer === "intern" && !f.vorlage.anlass)) {
-        throw new Abgelehnt("Die ganze Kiste geht nur mit, wenn sie eine Prüfung nach Frist hat; zurück kommt sie über das Durchzählen.");
-      }
       positionen.push(...liste.map((p) => ({ inhaltId: p.id, text: p.text, menge: p.soll })));
     } else {
       if (stand.ganz) throw new Abgelehnt("Die ganze Kiste ist schon unterwegs.");
@@ -67,28 +62,28 @@ export function entnehmen(db: WartungDb, geraetId: string, e: EntnahmeEingabe, k
 }
 
 /**
- * Ist keine Entnahme mehr offen, ist die Kiste zurück: Vermerk `rueckkehr`. Liefert die Prüfart „nach Benutzung“,
- * die jetzt fällig ist (das Telefon geht dorthin, die Rückgabe der ganzen Kiste erfüllt sie gleich mit); sonst null.
+ * Ist keine Entnahme mehr offen, ist die Kiste zurück: Vermerk `rueckkehr`. Liefert `rueckkehr`, wenn
+ * sie jetzt „nach Benutzung“ durchgezählt werden soll (das Telefon geht dorthin); sonst null.
  */
-function zurueckWennLeer(tx: WartungSchreiber, geraetId: string, k: Kontext): FristVorlage | null {
+function zurueckWennLeer(tx: WartungSchreiber, geraetId: string, k: Kontext): string | null {
   if (hatOffeneEntnahme(tx, geraetId)) return null;
   anlassSchreiben(tx, geraetId, "rueckkehr", k);
   return ladeGeraet(tx, geraetId, k.heute)?.staende
-    .find((f) => f.vorlage.wer === "intern" && f.vorlage.anlass === "rueckkehr" && f.stufe !== "ok")?.vorlage ?? null;
+    .find((f) => f.vorlage.anlass === "rueckkehr" && f.stufe !== "ok")?.vorlage.id ?? null;
 }
 
-/** Schließt eine ganze Entnahme; nur aus `pruefungAbschliessen` (Durchzählen). Liefert wie `zurueckWennLeer`. */
-export function ganzeSchliessen(tx: WartungSchreiber, geraetId: string, entnahmeId: string, k: Kontext): FristVorlage | null {
+/** Schließt eine ganze Entnahme; nur aus `pruefungAbschliessen` (Durchzählen); die Zählung gilt zugleich als die nach Benutzung. */
+export function ganzeSchliessen(tx: WartungSchreiber, geraetId: string, entnahmeId: string, k: Kontext): void {
   const e = tx.select().from(entnahme).where(and(eq(entnahme.id, entnahmeId), eq(entnahme.geraetId, geraetId), isNull(entnahme.zurueckAm))).get();
   if (!e?.ganz) throw new Abgelehnt("Das wurde inzwischen schon zurückgelegt. Bitte die Seite neu laden.");
   tx.update(entnahmePosition).set({ zurueck: sqlMenge }).where(eq(entnahmePosition.entnahmeId, entnahmeId)).run();
   tx.update(entnahme).set({ zurueckAm: k.jetzt, zurueckWer: k.wer }).where(eq(entnahme.id, entnahmeId)).run();
-  return zurueckWennLeer(tx, geraetId, k);
+  zurueckWennLeer(tx, geraetId, k);
 }
 
 export const SCHON_ZURUECK = "Das wurde inzwischen schon zurückgelegt. Bitte die Seite neu laden.";
 
-/** `weiter`: die Prüfart „nach Benutzung“, die nach der letzten Rückgabe fällig ist (siehe `zurueckWennLeer`). */
+/** `weiter`: das Durchzählen nach Benutzung, wenn es nach der letzten Rückgabe fällig ist (siehe `zurueckWennLeer`). */
 export function zuruecklegen(db: WartungDb, geraetId: string, r: RueckgabeEingabe, k: Kontext): { maengel: number; weiter: string | null } {
   return db.transaction((tx) => {
     const g = aktivesGeraet(tx, geraetId);
@@ -129,6 +124,6 @@ export function zuruecklegen(db: WartungDb, geraetId: string, r: RueckgabeEingab
     const alle = tx.select().from(entnahmePosition).where(eq(entnahmePosition.entnahmeId, e.id)).all();
     if (!alle.every((p) => p.fehlt || p.zurueck === p.menge)) return { maengel, weiter: null };
     tx.update(entnahme).set({ zurueckAm: k.jetzt, zurueckWer: k.wer }).where(eq(entnahme.id, e.id)).run();
-    return { maengel, weiter: zurueckWennLeer(tx, geraetId, k)?.id ?? null };
+    return { maengel, weiter: zurueckWennLeer(tx, geraetId, k) };
   });
 }

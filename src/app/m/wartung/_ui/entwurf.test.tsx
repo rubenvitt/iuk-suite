@@ -7,11 +7,10 @@ import { fillElement, mount, queryPortal, unmount, clickElement } from "@/app/m/
 const speichern = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("../_actions/verwaltung", () => ({
-  artSpeichernAction: (...a: unknown[]) => speichern(...a),
-  artLoeschenAction: vi.fn(),
+  geraetAnlegenAction: (...a: unknown[]) => speichern(...a),
 }));
 
-import { ArtenVerwaltung } from "./ArtenVerwaltung";
+import { GeraetAnlegen, NEU_ENTWURF } from "./GeraetAnlegen";
 import { GeraetFormular, type GeraetWerte } from "./GeraetFormular";
 
 /**
@@ -32,8 +31,8 @@ afterEach(async () => { await unmount(); });
 const formular = () => mount(
   <App>
     <GeraetFormular
-      entwurfSchluessel="wartung:geraet:neu" offen titel="Gerät anlegen" start={START} gruppen={[{ id: "g1", name: "IuK" }]}
-      arten={[{ id: "a1", einzahl: "Stromerzeuger" }]} orte={{ lager: [], fahrzeug: [] }} fahrzeuge={[]} laeuft={false} feldFehler={{}}
+      adresse="wartung.localtest.me" entwurfSchluessel="wartung:geraet:g1" offen titel="Gerät bearbeiten" start={START} gruppen={[{ id: "g1", name: "IuK" }]}
+      arten={[{ id: "a1", name: "Stromerzeuger", einzahl: "Stromerzeuger", ikone: "engine" }]} orte={{ lager: [], fahrzeug: [] }} fahrzeuge={[]} laeuft={false} feldFehler={{}}
       onAbbrechen={() => {}} onSpeichern={() => {}}
     />
   </App>,
@@ -50,29 +49,37 @@ describe("GeraetFormular (Modus 2)", () => {
   });
 });
 
-describe("ArtenVerwaltung (Modus 2)", () => {
-  const ansicht = () => mount(<App><ArtenVerwaltung arten={[]} katalog={[]} /></App>);
-  const oeffnen = async () => {
-    const knopf = Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.includes("Geräteart anlegen"))!;
-    await clickElement(knopf);
-  };
+describe("Gerät anlegen (Modus 2)", () => {
+  const ansicht = () => mount(
+    <App>
+      <GeraetAnlegen gruppen={[{ id: "g1", name: "IuK" }]} gewaehlt={null} arten={[]} orte={{ lager: ["Lager 1"], fahrzeug: [] }} fahrzeuge={[]} onSchliessen={() => {}} />
+    </App>,
+  );
+  const knopf = (text: string) => Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => b.textContent?.includes(text))!;
 
-  it("bloßes Öffnen legt keinen Entwurf an; Getipptes kommt nach dem Neuladen wieder; Speichern räumt ihn", async () => {
+  it("bloßes Öffnen legt keinen Entwurf an; Eingaben kommen nach dem Neuladen wieder; Anlegen räumt ihn", async () => {
     await ansicht();
-    await oeffnen();
-    expect(ladeEntwurf("wartung:art:neu")).toBeNull();
-    await fillElement(queryPortal<HTMLInputElement>("#gw-art-name"), "Stromerzeuger");
-    expect(ladeEntwurf("wartung:art:neu")).not.toBeNull();
+    expect(ladeEntwurf(NEU_ENTWURF)).toBeNull();
+    await fillElement(queryPortal<HTMLInputElement>("#gw-name"), "Drucker 1");
+    await clickElement(knopf("Drucker"));
+    await clickElement(knopf("Lager 1"));
     await unmount();
 
     await ansicht();
-    await oeffnen();
-    expect(queryPortal<HTMLInputElement>("#gw-art-name").value).toBe("Stromerzeuger");
+    expect(queryPortal<HTMLInputElement>("#gw-name").value).toBe("Drucker 1");
+    speichern.mockResolvedValue({ ok: true, id: "neu" });
+    await clickElement(knopf("Anlegen"));
+    expect(speichern).toHaveBeenCalledWith(expect.objectContaining({ name: "Drucker 1", artId: null, vorlage: "drucker", ortArt: "lager", ort: "Lager 1" }));
+    expect(ladeEntwurf(NEU_ENTWURF)).toBeNull();
+  });
 
-    speichern.mockResolvedValue({ ok: true });
-    const ok = Array.from(document.querySelectorAll<HTMLButtonElement>(".ant-modal-footer button")).find((b) => b.textContent?.includes("Speichern"))!;
-    await clickElement(ok);
-    expect(speichern).toHaveBeenCalledTimes(1);
-    expect(ladeEntwurf("wartung:art:neu")).toBeNull();
+  it("„Anlegen“ bleibt aktiv und nennt am Feld, was fehlt", async () => {
+    await ansicht();
+    await clickElement(knopf("Anlegen"));
+    const meldungen = () => Array.from(document.querySelectorAll("[role='alert']")).map((x) => x.textContent);
+    expect(meldungen()).toEqual(["Name fehlt.", "Wartungsplan oder Vorlage wählen.", "Ort fehlt."]);
+    expect(speichern).not.toHaveBeenCalled();
+    await fillElement(queryPortal<HTMLInputElement>("#gw-name"), "PC");
+    expect(meldungen()).toEqual(["Wartungsplan oder Vorlage wählen.", "Ort fehlt."]);
   });
 });

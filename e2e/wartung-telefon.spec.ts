@@ -1,11 +1,12 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { devLogin, E2E_PORT, klickeWennRuhig, oeffneMenue, warteAufGestreamteInhalte } from "./fixtures";
+import { legeGeraetAn, type NeuesGeraet } from "./helpers/wartung";
 
 /**
  * Modul wartung am Telefon (IDA-381), bei 320 px (und, wo billig, 390 px) jeweils ohne Querscrollen:
  * Betriebsstunden mit Komma, Sprung- und Korrektur-Rückfrage; Mangel ohne Anmeldung ohne Vorauswahl der
- * Einsatzfrage, danach am Steckbrief für jeden sichtbar; die Kennzahl „nicht einsatzbereit“ führt auf genau
- * diese Liste, und in der Akte steht die Markierung auf „Geräte“; Entnehmen aus der Kiste mit Zähler und
+ * Einsatzfrage, danach am Steckbrief für jeden sichtbar; die Übersicht führt das Gerät unter „Mit Mangel“, die Liste
+ * filtert darauf, und in der Akte steht die Markierung auf „Geräte“; Entnehmen aus der Kiste mit Zähler und
  * Meldung bei zu viel. Die Namen tragen eine Zufallszahl, damit Wiederholungen durchlaufen.
  */
 const HOST = "wartung.localtest.me";
@@ -15,25 +16,7 @@ async function ohneUeberlauf(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
-/** Der Admin legt ein Gerät an (Gruppe Technik bzw. I&K) und landet in der Akte; zurück kommt die ID. */
-async function legeAn(page: Page, w: { name: string; art?: string; gruppe?: "Technik" | "I&K"; stunden?: string }): Promise<string> {
-  await page.goto(url("/geraete"));
-  await warteAufGestreamteInhalte(page);
-  await klickeWennRuhig(page.getByRole("button", { name: "Gerät anlegen" }));
-  const dialog = page.getByRole("dialog", { name: "Gerät anlegen" });
-  await dialog.getByLabel(w.gruppe ?? "Technik", { exact: true }).check();
-  if (w.art) {
-    await dialog.getByLabel("Geräteart").click();
-    await klickeWennRuhig(page.locator(".ant-select-item-option", { hasText: w.art }));
-  }
-  await dialog.getByLabel("Bezeichnung").fill(w.name);
-  await dialog.getByLabel("Standort").fill("Lager E2E");
-  if (w.stunden) await dialog.getByLabel("Betriebsstunden").fill(w.stunden);
-  await klickeWennRuhig(dialog.getByRole("button", { name: "Speichern" }));
-  await page.waitForURL(/\/geraete\/[0-9a-f-]{36}$/);
-  await warteAufGestreamteInhalte(page);
-  return page.url().split("/").pop()!;
-}
+const legeAn = (page: Page, w: Omit<NeuesGeraet, "ort">) => legeGeraetAn(page, { gruppe: "Technik", ...w });
 
 async function telefon(browser: Browser, breite: number, von?: Page) {
   const kontext = await browser.newContext({
@@ -51,7 +34,7 @@ test("Betriebsstunden: Komma rundet, großer Sprung fragt nach, nur Verwaltende 
   test.setTimeout(150_000);
   const name = `Stromerzeuger Stunden ${Date.now() % 100_000}`;
   await admin(page);
-  const id = await legeAn(page, { name, art: "Stromerzeuger", stunden: "200" });
+  const id = await legeAn(page, { name, stunden: "200" });
 
   // Wer nur Zugang hat, liest am Telefon ab.
   const nutzerKontext = await browser.newContext({ viewport: { width: 320, height: 720 } });
@@ -118,7 +101,7 @@ test("Mangel ohne Anmeldung: Einsatzfrage ohne Vorauswahl, danach am Steckbrief 
   const name = `Zeltheizung Mangel ${nr}`;
   const text = `Brenner zündet nicht ${nr}`;
   await admin(page);
-  const id = await legeAn(page, { name });
+  const id = await legeAn(page, { name, plan: "Heizungen" });
 
   const { kontext: gastKontext, seite: gast } = await telefon(browser, 320);
   // Falle 10: die Route einmal anfragen, bevor der POST kommt.
@@ -170,17 +153,15 @@ test("Mangel ohne Anmeldung: Einsatzfrage ohne Vorauswahl, danach am Steckbrief 
   }
   await gastKontext.close();
 
-  // Übersicht am Telefon: die Kennzahl führt auf die gefilterte Liste, und die zeigt das Gerät.
+  // Übersicht am Telefon: das Gerät steht unter „Mit Mangel“; in der Liste zeigt es der Filter aus der Adresse.
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(url("/"));
   await warteAufGestreamteInhalte(page);
-  const kennzahl = page.getByRole("group", { name: "Lage" }).getByRole("link", { name: /nicht einsatzbereit/ });
-  await expect(kennzahl).toHaveAttribute("href", "/geraete?zustand=defekt");
+  await expect(page.getByRole("region", { name: "Mit Mangel" })).toContainText(name);
   await ohneUeberlauf(page);
-  await klickeWennRuhig(kennzahl);
-  await page.waitForURL(/\/geraete\?zustand=defekt$/);
+  await page.goto(url("/geraete?zustand=defekt"));
   await warteAufGestreamteInhalte(page);
-  await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+  await expect(page.locator(`[data-geraet="${id}"]`)).toContainText("nicht einsatzbereit");
   await ohneUeberlauf(page);
 
   // In der Akte steht die Markierung auf „Geräte“, nicht auf „Übersicht“.
@@ -197,7 +178,7 @@ test("Kiste am Telefon: Zähler mit Plus und Minus, zu viel wird beanstandet, de
   test.setTimeout(150_000);
   const name = `Funkkiste E2E ${Date.now() % 100_000}`;
   await admin(page);
-  const id = await legeAn(page, { name, gruppe: "I&K", art: "Materialkiste" });
+  const id = await legeAn(page, { name, gruppe: "I&K", plan: "Materialkisten" });
 
   const { kontext, seite: handy } = await telefon(browser, 320, page);
   await handy.goto(url(`/g/${id}/inhalt`));

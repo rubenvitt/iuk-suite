@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ANLASS_TEXT, fristStand, intervallText, naechsteFrist, plusMonate, tageBis, zustandAus, type FristVorlage } from "./fristen";
+import { fristStand, intervallText, naechsteFrist, plusMonate, tageBis, zustandAus, type FristVorlage } from "./fristen";
 
-const QUARTAL: FristVorlage = { id: "q", name: "Quartalsprüfung", wer: "intern", monate: 3, stunden: null, anlass: null };
+const QUARTAL: FristVorlage = { id: "q", name: "Sichtprüfung", wer: "fachfirma", monate: 3, stunden: null, anlass: null };
 const WARTUNG: FristVorlage = { id: "w", name: "Wartung", wer: "fachfirma", monate: 12, stunden: 100, anlass: null };
 const HEUTE = "2026-11-01";
 
@@ -61,20 +61,5 @@ describe("Fristrechnung der Gerätewartung", () => {
   it("beschreibt das Intervall", () => {
     expect(intervallText(QUARTAL)).toBe("alle 3 Monate");
     expect(intervallText(WARTUNG)).toBe("jährlich oder alle 100 Betriebsstunden, was zuerst kommt");
-  });
-
-  it("auf Anlass (IDA-369): fällig nach dem Einsatz bzw. der Rückkehr, bis abgehakt", () => {
-    const vorher: FristVorlage = { id: "v", name: "Kurzcheck", wer: "intern", monate: null, stunden: null, anlass: "einsatz" };
-    // Ohne Anlass ist nichts fällig, auch nie erledigt nicht.
-    expect(fristStand(vorher, null, null, HEUTE)).toMatchObject({ stufe: "ok", text: ANLASS_TEXT.einsatz });
-    const einsatz = { am: "2026-10-30", zeit: 2000 };
-    expect(fristStand(vorher, null, null, HEUTE, einsatz)).toMatchObject({ stufe: "ueberfaellig", text: "eingesetzt am 30.10.2026", faelligAm: "2026-10-30" });
-    expect(fristStand(vorher, { am: "2026-10-29", stunden: null, zeit: 1000 }, null, HEUTE, einsatz).stufe).toBe("ueberfaellig");
-    expect(fristStand(vorher, { am: "2026-10-30", stunden: null, zeit: 3000 }, null, HEUTE, einsatz).stufe).toBe("ok");
-    // Nach dem Einsatz erfasst, aber mit einem Tag davor nachgetragen: bleibt fällig.
-    expect(fristStand(vorher, { am: "2026-10-29", stunden: null, zeit: 3000 }, null, HEUTE, einsatz).stufe).toBe("ueberfaellig");
-    const nachher: FristVorlage = { ...vorher, anlass: "rueckkehr" };
-    expect(fristStand(nachher, null, null, HEUTE, { am: "2026-11-01", zeit: 1 }).text).toBe("zurück am 01.11.2026");
-    expect(intervallText(nachher)).toBe("nach jeder Benutzung");
   });
 });

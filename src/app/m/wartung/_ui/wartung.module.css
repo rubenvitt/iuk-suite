@@ -187,3 +187,28 @@ a.unterlage:hover { background: var(--iuk-flaeche-aktiv); }
    `.kicker` und gewinnt bei gleicher Spezifität. `kickerTinte`: „Überfällig“ in Tinte, „Bald“ gedämpft. */
 .kickerLeise { text-transform: none; letter-spacing: .01em; }
 .kickerTinte { color: inherit; }
+
+/*
+ * DIE „HALLE“ (IDA-491) AN ALLEN SEITEN AM GERÄT (IDA-520): dieselben Klassen wie oben mit anderen Werten. Die Farben
+ * sind die von `fahrzeuge/_ui/check/check.module.css`; hell und dunkel immer zusammen ändern. antd dazu: `HalleThema`.
+ */
+.halle {
+  --gw-prim: #1f5eff; --gw-tinte: #0f1216; --gw-papier: #f2f3f1; --gw-karte: #ffffff; --gw-ruhig: rgb(15 18 22 / .06); --gw-knopf-offen: #dcdfdb;
+  --iuk-gedaempft: #565d65; --iuk-linie: #dcdfdb;
+  color: var(--gw-tinte); background: var(--gw-papier); font-family: var(--font-archivo), system-ui, sans-serif;
+  /* Bis an den Rand der Hülle, damit die Karten auf Papier liegen. */
+  box-shadow: 0 0 0 100vmax var(--gw-papier); clip-path: inset(0 -100vmax -100vmax);
+}
+:global(:root[data-theme="dark"]) .halle {
+  --gw-prim: #2f6bff; --gw-tinte: #f4f5f3; --gw-papier: #0c0e11; --gw-karte: #171a1f; --gw-ruhig: rgb(255 255 255 / .08); --gw-knopf-offen: #2a2e35;
+  --iuk-gedaempft: #a3a9b1; --iuk-linie: #2a2e35;
+}
+.halle .karte { border: 0; border-radius: 24px; padding: 18px; }
+.halle .kicker { font-size: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--gw-tinte); }
+.halle .geraetName { font-family: inherit; font-size: 32px; font-weight: 740; font-stretch: 112%; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.halle .artmarke { border-radius: 16px; background: var(--gw-ruhig); }
+.halle .klein { font-size: 14px; }
+.halle .wahl label, .halle .zaehler { border-radius: 16px; }
+.halle .meldung { border-radius: 16px; padding: 14px 16px; }
+.halle .fuss { background: var(--gw-papier); border-top: 0; }
+.halle .fotoknopf { border-radius: 16px; }

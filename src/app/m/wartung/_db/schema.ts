@@ -5,13 +5,13 @@
  * - Jedes Gerät gehört genau einer `gruppe`. Deren Verwalter ordnet der Admin im Modul zu (`verwalter`, je Person
  *   der OIDC-`sub`); Modul-Admins sehen alles (`_lib/zugang.ts`). Pocket ID kennt nur `wartung-nutzer` und
  *   `wartung-admin` (IDA-337).
- * - Prüfarten (`pruefart`, IDA-368) mit Wer und Intervall stehen einmal im Katalog. Eine Geräteart (`art`) schaltet
- *   ihre üblichen zu (`art_pruefart`); ein Gerät weicht davon ab (`geraet_pruefart`: abgewählt, zusätzlich oder mit
- *   eigenem Intervall). Was am Gerät gilt, rechnet `_lib/pruefplan.ts`. Die Checkliste (`checkpunkt`) steht an der Art;
- *   ein Punkt kann auf einzelne Prüfarten beschränkt sein (`checkpunkt_pruefart`, IDA-369).
- * - Was an einem Gerät geschah, steht in `eintrag` (Prüfung, Erledigung einer Prüfart, abgelesene Stunden,
- *   gemeldeter oder behobener Mangel). Der Stand einer Prüfart am Gerät ist der jüngste Eintrag mit ihrer
- *   `pruefart_id`; er wird gelesen, nicht gespeichert (`_lib/fristen.ts`).
+ * - Eine Geräteart (`art`) IST ihr Wartungsplan (IDA-520): Schritte (`checkpunkt`), die man selbst erledigt, jeder
+ *   mit eigenem Intervall, und Prüfungen, die jemand anderes macht (`art_pruefart` auf den Katalog `pruefart`: MTK,
+ *   Elektroprüfung …). Ein Gerät weicht davon ab (`geraet_schritt`, `geraet_pruefart`) und kann eigene Schritte
+ *   haben (`checkpunkt.geraet_id`). Was gilt und wann es fällig ist, rechnet `_lib/wartungsplan.ts`.
+ * - Was an einem Gerät geschah, steht in `eintrag`. Welche Schritte ein Eintrag erledigt hat, steht in
+ *   `eintrag_schritt`; eine fremde Prüfung trägt er in `pruefart_id`. Der Stand ist der jüngste Eintrag; er wird
+ *   gelesen, nicht gespeichert.
  * - Der Zustand eines Geräts folgt aus den offenen Mängeln (`_lib/fristen.ts`, `zustandAus`), nie aus einer
  *   eigenen Spalte: ein „behoben“ ohne passenden Zustand kann es so nicht geben.
  *
@@ -20,7 +20,7 @@
  */
 export { auditOutbox } from "@/core/audit/_db/schema";
 import { sql } from "drizzle-orm";
-import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 export const gruppe = sqliteTable("gruppe", {
   id: text("id").primaryKey(),
@@ -68,19 +68,18 @@ export const art = sqliteTable("art", {
   aktualisiertAm: integer("aktualisiert_am").notNull(),
   /**
    * Materialkiste (IDA-335): jedes Gerät dieser Art hat eine eigene Inhaltsliste (`inhalt`), und die Prüfung am
-   * Gerät zählt sie durch statt der Checkliste der Art.
+   * Gerät zählt sie durch statt Schritte abzuhaken; ihr Plan hat dafür den Schritt „Durchzählen“.
    */
   kiste: integer("kiste", { mode: "boolean" }).notNull().default(false),
 });
 
 /**
- * Eine Prüfart des Katalogs (IDA-368), etwa „Elektroprüfung (DGUV V3)“: wer sie erledigt und in welchem Abstand —
- * nach Zeit, nach Betriebsstunden oder beidem, was zuerst kommt. `intern` erledigt man selbst am Gerät per QR mit
- * der Checkliste der Geräteart, die anderen trägt die Verwaltung ein.
+ * Eine Prüfung des Katalogs, die jemand anderes macht (IDA-368, IDA-520), etwa „Elektroprüfung (DGUV V3)“: wer sie
+ * erledigt und in welchem Abstand — nach Zeit, nach Betriebsstunden oder beidem, was zuerst kommt.
  *
- * Mit `anlass` (IDA-369) ist sie statt nach Frist fällig, sobald das Gerät eingesetzt wird (`einsatz`, „vor
- * Verwendung“) bzw. zurückkommt (`rueckkehr`, „nach Benutzung“), bis jemand sie abhakt. Sie hat dann kein
- * Intervall und wird immer selbst am Gerät erledigt.
+ * Bis IDA-520 standen hier auch die Prüfungen, die man selbst macht (`intern`, `anlass`). Die sind jetzt Schritte am
+ * Wartungsplan; `anlass` und der Wert `intern` bleiben ungenutzt stehen, weil SQLite einen CHECK nur mit einem
+ * Neubau der Tabelle ändert.
  */
 export const pruefart = sqliteTable("pruefart", {
   id: text("id").primaryKey(),
@@ -96,10 +95,12 @@ export const pruefart = sqliteTable("pruefart", {
   check("pruefart_intervall", sql`(anlass IS NULL AND ((monate IS NOT NULL AND monate > 0) OR (stunden IS NOT NULL AND stunden > 0))) OR (anlass IS NOT NULL AND monate IS NULL AND stunden IS NULL AND wer = 'intern')`),
 ]);
 
-/** Welche Prüfarten jedes Gerät einer Art von sich aus hat. */
+/** Welche fremden Prüfungen jedes Gerät einer Art hat; `monate`/`stunden` ersetzen zusammen das Intervall des Katalogs. */
 export const artPruefart = sqliteTable("art_pruefart", {
   artId: text("art_id").notNull().references(() => art.id, { onDelete: "cascade" }),
   pruefartId: text("pruefart_id").notNull().references(() => pruefart.id, { onDelete: "cascade" }),
+  monate: integer("monate"),
+  stunden: integer("stunden"),
 }, (t) => [
   primaryKey({ columns: [t.artId, t.pruefartId] }),
   index("art_pruefart_pruefart_idx").on(t.pruefartId),
@@ -123,6 +124,10 @@ export const geraetPruefart = sqliteTable("geraet_pruefart", {
   check("geraet_pruefart_stunden", sql`stunden IS NULL OR stunden > 0`),
 ]);
 
+/**
+ * EIN SCHRITT IM WARTUNGSPLAN (IDA-520), den man selbst am Gerät erledigt — nach Monaten und/oder Betriebsstunden,
+ * oder bei einem Anlass (`einsatz`: vor Verwendung, `rueckkehr`: nach Benutzung), nie beides.
+ */
 export const checkpunkt = sqliteTable("checkpunkt", {
   id: text("id").primaryKey(),
   artId: text("art_id").notNull().references(() => art.id, { onDelete: "cascade" }),
@@ -130,20 +135,37 @@ export const checkpunkt = sqliteTable("checkpunkt", {
   /** „So geht’s“ am Telefon. */
   hinweis: text("hinweis").notNull().default(""),
   position: integer("position").notNull().default(0),
+  monate: integer("monate"),
+  stunden: integer("stunden"),
+  anlass: text("anlass", { enum: ["einsatz", "rueckkehr"] }),
+  /**
+   * Kalendertag, seit dem der Schritt mit diesem Intervall im Plan steht. Vorher wird er nie fällig: ein neuer
+   * Schritt oder ein kürzeres Intervall macht kein Gerät rückwirkend überfällig.
+   */
+  seit: text("seit"),
+  /** Ein Schritt nur für dieses Gerät; `art_id` folgt dann der Art des Geräts. */
+  geraetId: text("geraet_id").references((): AnySQLiteColumn => geraet.id, { onDelete: "cascade" }),
+  /** Aus dem Plan genommen. Die Zeile bleibt, solange ein Eintrag auf sie zeigt, damit „Rückgängig“ die Fristen behält. */
+  aktiv: integer("aktiv", { mode: "boolean" }).notNull().default(true),
 }, (t) => [
   index("checkpunkt_art_idx").on(t.artId, t.position),
+  index("checkpunkt_geraet_idx").on(t.geraetId),
 ]);
 
-/**
- * Zu welchen Prüfarten ein Checklistenpunkt gehört (IDA-369), etwa „Konfiguration sichern“ nur zur jährlichen
- * Durchsicht. Ohne Zeile gehört er zu allen.
- */
-export const checkpunktPruefart = sqliteTable("checkpunkt_pruefart", {
+/** Wo ein Gerät von den Schritten seines Plans abweicht: `an = false` lässt einen weg, `monate`/`stunden` ersetzen zusammen den Takt. */
+export const geraetSchritt = sqliteTable("geraet_schritt", {
+  geraetId: text("geraet_id").notNull().references(() => geraet.id, { onDelete: "cascade" }),
   checkpunktId: text("checkpunkt_id").notNull().references(() => checkpunkt.id, { onDelete: "cascade" }),
-  pruefartId: text("pruefart_id").notNull().references(() => pruefart.id, { onDelete: "cascade" }),
+  an: integer("an", { mode: "boolean" }).notNull(),
+  monate: integer("monate"),
+  stunden: integer("stunden"),
+  /** Wie `checkpunkt.seit`, für den eigenen Takt. */
+  seit: text("seit"),
 }, (t) => [
-  primaryKey({ columns: [t.checkpunktId, t.pruefartId] }),
-  index("checkpunkt_pruefart_pruefart_idx").on(t.pruefartId),
+  primaryKey({ columns: [t.geraetId, t.checkpunktId] }),
+  index("geraet_schritt_checkpunkt_idx").on(t.checkpunktId),
+  check("geraet_schritt_monate", sql`monate IS NULL OR monate > 0`),
+  check("geraet_schritt_stunden", sql`stunden IS NULL OR stunden > 0`),
 ]);
 
 export const geraet = sqliteTable("geraet", {
@@ -179,10 +201,15 @@ export const geraet = sqliteTable("geraet", {
    * Fremdschlüssel: das Gerät lebt in der Datenbank des Lagerbuchs.
    */
   lagerbuchId: text("lagerbuch_id"),
+  /** Die Kurzadresse ohne QR-Code (IDA-520), `/<kurz>`: a–z, 0–9 und Bindestrich. */
+  kurz: text("kurz"),
+  /** Kalendertag, seit dem das Gerät an seinem jetzigen Wartungsplan hängt; `null`: seit es angelegt ist. */
+  planSeit: text("plan_seit"),
 }, (t) => [
   index("geraet_gruppe_idx").on(t.gruppeId),
   index("geraet_art_idx").on(t.artId),
   uniqueIndex("geraet_lagerbuch_idx").on(t.lagerbuchId),
+  uniqueIndex("geraet_kurz_idx").on(t.kurz),
   check("geraet_ort_art", sql`ort_art IN ('lager','fahrzeug')`),
   check("geraet_stunden", sql`stunden IS NULL OR stunden >= 0`),
 ]);
@@ -253,10 +280,10 @@ export const entnahmePosition = sqliteTable("entnahme_position", {
 ]);
 
 /**
- * Der Verlauf eines Geräts. `pruefung` und `erledigt` tragen eine `pruefart_id` und setzen deren Stand; `titel`
- * hält den Namen der Prüfart zum Zeitpunkt fest (sie kann später umbenannt oder entfernt werden). `einsatz` und
- * `rueckkehr` (IDA-369) machen die Prüfarten mit diesem Anlass fällig; verglichen wird `angelegt_am`.
- * `antworten` (JSON) ist der Nachweis der Checkliste: `[{ text, ok }]`.
+ * Der Verlauf eines Geräts. `pruefung` ist eine Wartung am Gerät (ihre Schritte: `eintrag_schritt`), `erledigt` eine
+ * eingetragene fremde Prüfung (`pruefart_id`); `titel` hält fest, was es war. `einsatz` und `rueckkehr` (IDA-369)
+ * machen die Schritte mit diesem Anlass fällig; verglichen wird `angelegt_am`.
+ * `antworten` (JSON) ist der Nachweis: `[{ text, ok, spaeter? }]`; `spaeter` heißt „Heute nicht“.
  */
 export const eintrag = sqliteTable("eintrag", {
   id: text("id").primaryKey(),
@@ -280,6 +307,15 @@ export const eintrag = sqliteTable("eintrag", {
   check("eintrag_typ", sql`typ IN ('pruefung','erledigt','stunden','mangel','behoben','einsatz','rueckkehr')`),
   check("eintrag_am", sql`am GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`),
   check("eintrag_ergebnis", sql`ergebnis IS NULL OR ergebnis IN ('ok','mangel','defekt')`),
+]);
+
+/** Welche Schritte ein Eintrag erledigt hat (IDA-520). Der jüngste Eintrag je Schritt ist sein Stand. */
+export const eintragSchritt = sqliteTable("eintrag_schritt", {
+  eintragId: text("eintrag_id").notNull().references(() => eintrag.id, { onDelete: "cascade" }),
+  checkpunktId: text("checkpunkt_id").notNull().references(() => checkpunkt.id, { onDelete: "cascade" }),
+}, (t) => [
+  primaryKey({ columns: [t.eintragId, t.checkpunktId] }),
+  index("eintrag_schritt_checkpunkt_idx").on(t.checkpunktId),
 ]);
 
 /**

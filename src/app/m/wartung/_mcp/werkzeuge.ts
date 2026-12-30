@@ -4,6 +4,8 @@
  * dieselben Vorgänge wie die Server Actions (`_lib/vorgaenge.ts`), gelesen über dieselben Lesepfade wie die Seiten
  * mit demselben Gruppenfilter. So kann der MCP-Server nichts, was die Person in der App nicht auch kann.
  *
+ * Mit `wartung_plan_speichern` entsteht ein ganzer Wartungsplan in einem Aufruf (IDA-520).
+ *
  * Unterlagen gehen nur dazu (`wartung_unterlage_hochladen`, von einer Adresse oder als Base64); löschen und
  * sortieren bleibt in der App. Nicht dabei: Fotos, Etiketten drucken.
  */
@@ -17,18 +19,20 @@ import { gruppenAuswahl } from "../_lib/ansicht";
 import {
   faelligeFristen, ladeArten, ladeGeraet, ladeGeraete, ladeGruppen, ladeInhalt, ladeMaengel, ladePruefarten, ladeUnterlagen, ladeVerlauf,
 } from "../_lib/daten";
-import { ART_IKONEN, artEingabe, idSchema, pruefartEingabe, NAME_MAX, NOTIZ_MAX, KURZ_MAX, SOLL_MAX, STUNDEN_MAX, PUNKT_MAX } from "../_lib/eingabe";
+import { ART_IKONEN, idSchema, pruefartEingabe, NAME_MAX, NOTIZ_MAX, KURZ_MAX, SOLL_MAX, STUNDEN_MAX, PUNKT_MAX, SCHRITTE_MAX } from "../_lib/eingabe";
 import { heute, tagInZone } from "../_lib/heute";
-import { inhaltStand } from "../_lib/schreiben";
+import { inhaltStand, neueId } from "../_lib/schreiben";
 import { ladeVonAdresse } from "../_lib/abruf";
 import { ladeAmGeraet, type AmGeraet } from "../_lib/telefon";
 import { unterwegsStand } from "../_lib/unterwegs";
 import { MB, UNTERLAGE_BASE64_MAX_BYTES, UNTERLAGE_MAX_BYTES } from "../_lib/unterlagenGrenzen";
+import { VORLAGEN } from "../_lib/vorlagen";
+import { WARTUNG_ARTEN } from "../_lib/wartungsplan";
 import type { EintragDTO, Ergebnis, GeraetZeile, GruppeDTO, MangelDTO } from "../_lib/typen";
 import {
-  anlassVermerkenVorgang, artLoeschenVorgang, artSpeichernVorgang, erledigtEintragenVorgang, geraetAendernVorgang, geraetAktivVorgang,
-  geraetAnlegenVorgang, geraetLoeschenVorgang, gruppeLoeschenVorgang, gruppeSpeichernVorgang, inhaltSpeichernVorgang, mangelBehebenVorgang,
-  mangelMeldenVorgang, pruefartLoeschenVorgang, pruefartSpeichernVorgang, pruefplanSpeichernVorgang, pruefungOhneFotosVorgang,
+  anlassVermerkenVorgang, erledigtEintragenVorgang, geraetAendernVorgang, geraetAktivVorgang,
+  geraetAnlegenVorgang, geraetLoeschenVorgang, geraetPlanSpeichernVorgang, gruppeLoeschenVorgang, gruppeSpeichernVorgang, inhaltSpeichernVorgang, mangelBehebenVorgang,
+  mangelMeldenVorgang, pruefartLoeschenVorgang, pruefartSpeichernVorgang, planLoeschenVorgang, planSpeichernVorgang, pruefungOhneFotosVorgang,
   stundenEintragenVorgang, unterlageHochladenVorgang,
 } from "../_lib/vorgaenge";
 import {
@@ -52,7 +56,7 @@ function kurz(g: GeraetZeile) {
   return {
     id: g.id, name: g.name, art: g.artEinzahl, artId: g.artId, gruppe: g.gruppeName, gruppeId: g.gruppeId,
     hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr, ortArt: g.ortArt, ort: g.ort, fach: g.fach, ausLagerbuch: g.ausLagerbuch, stunden: g.stunden,
-    materialkiste: g.kiste, aktiv: g.aktiv, zustand: g.zustand, offeneMaengel: g.offeneMaengel, fehlend: g.fehlend,
+    materialkiste: g.kiste, aktiv: g.aktiv, kurzadresse: g.kurz, zustand: g.zustand, offeneMaengel: g.offeneMaengel, fehlend: g.fehlend,
     naechsteFrist: g.naechste, unterwegs: g.unterwegs,
   };
 }
@@ -70,22 +74,16 @@ function unterwegsOhnePerson(geraetId: string) {
 }
 
 /**
- * Die Prüfungen, die man selbst am Gerät erledigt (IDA-369), je mit ihren Punkten: nach Frist, vor der Verwendung
- * (`anlass: einsatz`) oder nach der Benutzung (`anlass: rueckkehr`). `faellig` heißt: diese ist jetzt dran.
+ * Die Wartungen, die man selbst macht (IDA-520), je mit den Schritten, die mit dem nächsten Termin dran sind: nach Plan,
+ * vor der Verwendung (`einsatz`) oder nach der Benutzung (`rueckkehr`). `faellig` heißt: diese ist jetzt dran.
  */
-/** Alle Punkte der Checkliste der Art (bei einer Materialkiste die Inhaltsliste), ohne Auswahl einer Prüfung. */
-function allePunkte(am: AmGeraet | null) {
-  if (!am) return [];
-  return am.g.kiste ? am.checkliste : ladeArten(getDb()).find((a) => a.id === am.g.artId)?.checkliste ?? [];
-}
-
-function pruefungenAmGeraet(am: AmGeraet | null) {
+function wartungenAmGeraet(am: AmGeraet | null) {
   if (!am) return [];
   const tag = heute();
   return am.g.staende.filter((f) => f.vorlage.wer === "intern").map((f) => ({
-    pruefartId: f.vorlage.id, name: f.vorlage.name, anlass: f.vorlage.anlass, stand: f.text, stufe: f.stufe,
+    art: f.vorlage.id, name: f.vorlage.name, umfang: f.umfang, stand: f.text, stufe: f.stufe,
     faellig: f.stufe === "ueberfaellig" || (f.faelligAm !== null && f.faelligAm <= tag),
-    punkte: am.g.kiste ? am.checkliste.map((p) => p.id) : ladeAmGeraet(getDb(), am.g.id, tag, f.vorlage.id)?.checkliste.map((p) => p.id) ?? [],
+    schritte: am.g.kiste ? am.checkliste.map((p) => p.id) : f.schritte,
   }));
 }
 
@@ -123,7 +121,7 @@ const stunden = z.number().int().min(0).max(STUNDEN_MAX);
 
 const geraetFelder = {
   gruppe_id: idSchema.describe("Gruppe, der das Gerät gehört (aus wartung_gruppen)"),
-  art_id: idSchema.describe("Geräteart (aus wartung_arten)"),
+  plan_id: idSchema.describe("Wartungsplan (aus wartung_plaene)"),
   name: z.string().max(NAME_MAX).describe("Bezeichnung, z. B. „Stromerzeuger 1“"),
   hersteller: z.string().max(KURZ_MAX).optional(),
   typ: z.string().max(KURZ_MAX).optional(),
@@ -134,8 +132,24 @@ const geraetFelder = {
   fach: z.string().max(NAME_MAX).optional().describe("Fach auf dem Fahrzeug, z. B. „Heck links“"),
   stunden: stunden.nullable().optional().describe("Aktueller Betriebsstundenstand"),
   hinweise: z.string().max(NOTIZ_MAX).optional().describe("Hinweise für den Steckbrief am QR-Code"),
-  pruefanleitung: z.string().max(NOTIZ_MAX).optional().describe("Anleitung zum Prüfen dieses Geräts, wird bei der Prüfung angezeigt"),
+  pruefanleitung: z.string().max(NOTIZ_MAX).optional().describe("Anleitung zur Wartung dieses Geräts, steht dabei oben"),
+  kurzadresse: z.string().max(24).optional().describe("Adresse ohne QR-Code, z. B. „ap01“; beim Anlegen sonst aus dem Namen gebildet"),
 };
+
+const intervall = {
+  monate: z.number().int().min(1).max(120).nullable().optional().describe("Alle wie viele Monate; in der App üblich sind 1, 3, 6, 12 und 24"),
+  stunden: z.number().int().min(1).max(100_000).nullable().optional().describe("Alle wie viele Betriebsstunden"),
+};
+const schrittFelder = z.object({
+  id: idSchema.optional().describe("Kennung eines bestehenden Schritts; ohne sie entsteht ein neuer, und der alte verliert seinen Stand"),
+  text: z.string().max(PUNKT_MAX).describe("Was zu tun ist, kurz, z. B. „Windows-Updates“"),
+  hinweis: z.string().max(NOTIZ_MAX).optional().describe("Wie es geht, steht bei der Wartung klein darunter"),
+  ...intervall,
+  anlass: z.enum(["einsatz", "rueckkehr"]).nullable().optional().describe("Statt eines Intervalls: vor jeder Verwendung (einsatz) oder nach jeder Benutzung (rueckkehr)"),
+});
+type SchrittFelder = z.infer<typeof schrittFelder>;
+const schrittAus = (s: SchrittFelder) => ({ id: s.id ?? neueId(), text: s.text, hinweis: s.hinweis ?? "", monate: s.monate ?? null, stunden: s.stunden ?? null, anlass: s.anlass ?? null });
+const taktAus = (x: { monate?: number | null; stunden?: number | null }) => (x.monate || x.stunden ? { monate: x.monate ?? null, stunden: x.stunden ?? null } : null);
 
 export const wartungMcp: McpModul = {
   key: "wartung",
@@ -165,14 +179,14 @@ export const wartungMcp: McpModul = {
 
     server.registerTool("wartung_faellig", {
       title: "Was steht an",
-      description: "Fällige und überfällige Fristen (Prüfung, Wartung, Elektroprüfung) der sichtbaren Geräte, überfällige zuerst.",
+      description: "Fällige und überfällige Termine (eigene Wartung, Fachfirma, Elektroprüfung) der sichtbaren Geräte, überfällige zuerst.",
       inputSchema: { gruppe_id: gruppeFilter },
       annotations: LESEN,
     }, ({ gruppe_id }) => mit("zugang", ({ rechte }) => antwortJson(faelligeFristen(sichtbareGeraete(rechte, gruppe_id)))));
 
     server.registerTool("wartung_geraet", {
       title: "Gerät ansehen",
-      description: "Ein Gerät mit Checkliste (bei einer Materialkiste die Inhaltsliste, dazu was gerade unterwegs ist), Prüfanleitung, offenen Mängeln und Unterlagen. Hat es mehrere Prüfungen am Gerät (nach Frist, vor der Verwendung, nach der Benutzung), steht unter pruefungen je Prüfart, welche Punkte dazugehören; checkliste sind die Punkte der Prüfung, die wartung_pruefung_abschliessen ohne pruefart_id abschließt, alle_punkte die ganze Checkliste. Verwalter seiner Gruppe bekommen zusätzlich den Verlauf.",
+      description: "Ein Gerät mit allen Schritten seines Wartungsplans und ihrem Stand (geraet.schritte), den Prüfungen, die jemand anderes macht (geraet.plan), Anleitung, offenen Mängeln und Unterlagen. wartungen nennt je Termin (nach Plan, vor der Verwendung, nach der Benutzung) die Schritte, die dann dran sind; checkliste sind die der Wartung, die wartung_pruefung_abschliessen ohne art abschließt. Bei einer Materialkiste ist die Checkliste die Inhaltsliste, dazu was gerade unterwegs ist. Verwalter seiner Gruppe bekommen zusätzlich den Verlauf.",
       inputSchema: { geraet_id: geraetId },
       annotations: LESEN,
     }, ({ geraet_id }) => mit("zugang", ({ rechte }) => {
@@ -185,8 +199,7 @@ export const wartungMcp: McpModul = {
         return antwortJson({
           geraet: eigen,
           checkliste: eigen.kiste ? mitUnterwegs(am?.checkliste ?? []) : am?.checkliste ?? [],
-          alle_punkte: eigen.kiste ? mitUnterwegs(allePunkte(am)) : allePunkte(am),
-          pruefungen: pruefungenAmGeraet(am),
+          wartungen: wartungenAmGeraet(am),
           inhalt: eigen.kiste ? mitUnterwegs(ladeInhalt(getDb(), geraet_id)) : undefined,
           unterwegs: uw.liste,
           inhaltStand: eigen.kiste ? inhaltStand(ladeInhalt(getDb(), geraet_id)) : undefined,
@@ -200,7 +213,7 @@ export const wartungMcp: McpModul = {
       if (!am) return antwortFehler("Dieses Gerät gibt es nicht (mehr).");
       return antwortJson({
         geraet: am.g, checkliste: am.g.kiste ? mitUnterwegs(am.checkliste) : am.checkliste,
-        alle_punkte: am.g.kiste ? mitUnterwegs(allePunkte(am)) : allePunkte(am), pruefungen: pruefungenAmGeraet(am),
+        wartungen: wartungenAmGeraet(am),
         unterwegs: uw.liste, offeneMaengel: am.offen, unterlagen: am.unterlagen.map((u) => u.titel),
         inhaltStand: am.g.kiste ? inhaltStand(ladeInhalt(getDb(), geraet_id)) : undefined,
       });
@@ -215,17 +228,18 @@ export const wartungMcp: McpModul = {
       ergebnis(await stundenEintragenVorgang(z, geraet_id, { stunden: h, sendung: randomUUID() }))));
 
     server.registerTool("wartung_pruefung_abschliessen", {
-      title: "Prüfung am Gerät abschließen",
-      description: "Schließt eine Prüfung am Gerät ab (bei einer Materialkiste das Durchzählen). Vorher wartung_geraet lesen: pruefart_id wählt unter pruefungen (ohne Angabe die fällige, sonst die nach Frist); jeder ihrer Punkte braucht eine Antwort; ein Punkt mit Mangel braucht einen Text und wird ein Mangel. Ergebnis: ok (in Ordnung), mangel (einsatzbereit mit Mangel) oder defekt (nicht einsatzbereit). Ohne Fotos.",
+      title: "Wartung am Gerät abschließen",
+      description: "Schließt eine Wartung am Gerät ab (bei einer Materialkiste das Durchzählen). Vorher wartung_geraet lesen: art wählt unter wartungen (ohne Angabe die fällige, sonst die nach Plan). Mindestens ein Schritt muss erledigt sein; was fehlt oder spaeter ist, bleibt fällig. Ein Schritt mit Mangel braucht einen Text und wird ein Mangel. Bei einer Materialkiste braucht jede Position eine Antwort. Ergebnis: ok (in Ordnung), mangel (einsatzbereit mit Mangel) oder defekt (nicht einsatzbereit). Ohne Fotos.",
       inputSchema: {
         geraet_id: geraetId,
-        pruefart_id: idSchema.optional().describe("Welche Prüfung (pruefungen[].pruefartId aus wartung_geraet)"),
+        art: z.enum(["wartung", "einsatz", "rueckkehr"]).optional().describe("Welche Wartung (wartungen[].art aus wartung_geraet)"),
         antworten: z.array(z.object({
-          punkt_id: idSchema.describe("Kennung des Checklistenpunkts bzw. der Position"),
-          ok: z.boolean().describe("true = in Ordnung bzw. vollständig"),
+          punkt_id: idSchema.describe("Kennung des Schritts bzw. der Position"),
+          ok: z.boolean().describe("true = erledigt bzw. vollständig"),
           text: z.string().max(NOTIZ_MAX).optional().describe("Was los ist, Pflicht bei ok = false (außer Materialkiste)"),
+          spaeter: z.boolean().optional().describe("true = heute nicht gemacht, der Schritt bleibt fällig (dann ok = true)"),
           unterwegs: z.number().int().min(0).max(SOLL_MAX).optional().describe("bei Kisten: wie viele laut wartung_geraet gerade unterwegs sind"),
-        })).max(40),
+        })).max(SCHRITTE_MAX * 2),
         ergebnis: z.enum(["ok", "mangel", "defekt"]),
         stunden: stunden.nullable().optional().describe("Abgelesener Stand; Pflicht bei Geräten mit Betriebsstunden"),
         notiz: z.string().max(NOTIZ_MAX).optional(),
@@ -235,33 +249,36 @@ export const wartungMcp: McpModul = {
     }, (a) => mit("zugang", async (z) => {
       // Bei einer Materialkiste zählt nur, was gegen die gelesene Liste gezählt wurde: Hat sie sich seitdem geändert,
       // gilt die Zählung nicht (wie am Telefon). Menge, Wortlaut und Bemerkung kommen dann aus genau diesem Stand.
-      const am = ladeAmGeraet(getDb(), a.geraet_id, heute(), a.pruefart_id);
+      const am = ladeAmGeraet(getDb(), a.geraet_id, heute(), a.art);
       if (am?.g.kiste && a.inhalt_stand !== inhaltStand(ladeInhalt(getDb(), a.geraet_id))) {
         return antwortFehler("Die Inhaltsliste hat sich geändert. Bitte mit wartung_geraet neu lesen und neu durchzählen.");
       }
       const punkte = new Map((am?.checkliste ?? []).map((p) => [p.id, p]));
-      // Ohne pruefart_id gilt die Prüfung, die jetzt dran ist. Hat sich das seit dem Lesen geändert (ein Anlass kam
-      // dazu), passen die Antworten nicht mehr: ablehnen statt sie einer anderen Checkliste zuzuschlagen.
-      if (am && !am.g.kiste && a.antworten.some((x) => !punkte.has(x.punkt_id))) {
-        return antwortFehler(`Die Antworten passen nicht zur Prüfung „${am.pruefung?.vorlage.name ?? "am Gerät"}“. Bitte mit wartung_geraet neu lesen und pruefart_id angeben.`);
+      // Ohne `art` gilt die Wartung, die jetzt dran ist. Hat sich das seit dem Lesen geändert (ein Anlass kam dazu),
+      // passen die Antworten nicht mehr: ablehnen statt sie einer anderen Wartung zuzuschlagen.
+      if (am && !am.g.kiste) {
+        const bekannt = new Set(am.g.schritte.filter((s) => s.an).map((s) => s.id));
+        if (a.antworten.some((x) => !(a.art ? bekannt : punkte).has(x.punkt_id))) {
+          return antwortFehler(`Die Antworten passen nicht zu „${am.pruefung?.vorlage.name ?? "Wartung"}“. Bitte mit wartung_geraet neu lesen und art angeben.`);
+        }
       }
-      const pruefartId = a.pruefart_id ?? am?.pruefung?.vorlage.id;
+      const art = a.art ?? WARTUNG_ARTEN.find((x) => x === am?.pruefung?.vorlage.id);
       const antworten = a.antworten.map((x) => {
         const p = punkte.get(x.punkt_id);
         return {
-          punktId: x.punkt_id, ok: x.ok, text: x.text ?? "", ...(x.unterwegs !== undefined ? { unterwegs: x.unterwegs } : {}),
+          punktId: x.punkt_id, ok: x.ok, text: x.text ?? "", ...(x.spaeter ? { spaeter: true } : {}), ...(x.unterwegs !== undefined ? { unterwegs: x.unterwegs } : {}),
           ...(p?.soll !== undefined ? { soll: p.soll, punkt: p.text, hinweis: p.hinweis } : {}),
         };
       });
       return ergebnis(await pruefungOhneFotosVorgang(z, a.geraet_id, {
-        sendung: randomUUID(), ...(pruefartId ? { pruefartId } : {}),
+        sendung: randomUUID(), ...(art ? { art } : {}),
         stunden: a.stunden ?? null, antworten, ergebnis: a.ergebnis, notiz: a.notiz ?? "",
       }));
     }));
 
     server.registerTool("wartung_einsatz_vermerken", {
       title: "Eingesetzt oder zurück",
-      description: "Vermerkt, dass ein Gerät eingesetzt wird (anlass einsatz) oder vom Einsatz zurück ist (anlass rueckkehr). Danach ist seine Prüfung vor der Verwendung bzw. nach der Benutzung fällig, bis sie abgeschlossen ist. Steht das Gerät schon so da, ändert sich nichts. Nur für Geräte: eine Materialkiste wird in der App entnommen und zurückgelegt, das vermerkt beides selbst.",
+      description: "Vermerkt, dass ein Gerät eingesetzt wird (anlass einsatz) oder vom Einsatz zurück ist (anlass rueckkehr). Danach sind seine Schritte vor der Verwendung bzw. nach der Benutzung fällig, bis sie abgeschlossen ist. Steht das Gerät schon so da, ändert sich nichts. Nur für Geräte: eine Materialkiste wird in der App entnommen und zurückgelegt, das vermerkt beides selbst.",
       inputSchema: { geraet_id: geraetId, anlass: z.enum(["einsatz", "rueckkehr"]) },
       annotations: SCHREIBEN,
     }, ({ geraet_id, anlass }) => mit("zugang", async (z) => ergebnis(await anlassVermerkenVorgang(z, geraet_id, anlass))));
@@ -289,16 +306,23 @@ export const wartungMcp: McpModul = {
       annotations: LESEN,
     }, () => mit("verwalter", ({ rechte }) => antwortJson(ladeGruppen(getDb()).filter((g) => verwaltetGruppe(rechte, g.id)).map(gruppeOhnePersonen))));
 
-    server.registerTool("wartung_arten", {
-      title: "Gerätearten",
-      description: "Alle Gerätearten mit den Kennungen ihrer Prüfarten (siehe wartung_pruefarten) und Checkliste.",
+    server.registerTool("wartung_plaene", {
+      title: "Wartungspläne",
+      description: "Alle Wartungspläne: je Geräteart die Schritte, die man selbst macht, jeder mit eigenem Intervall, und die Prüfungen, die jemand anderes macht (Kennungen aus wartung_pruefarten), dazu die Zahl der Geräte.",
       inputSchema: {},
       annotations: LESEN,
     }, () => mit("verwalter", () => antwortJson(ladeArten(getDb()))));
 
+    server.registerTool("wartung_vorlagen", {
+      title: "Vorlagen für Wartungspläne",
+      description: "Fertige Wartungspläne als Ausgangspunkt (Computer, Laptop, Drucker, Stromerzeuger, Medizinprodukt, Feuerlöscher …). Eine Vorlage übernehmen: wartung_plan_speichern mit ihrem Inhalt, auf Wunsch angepasst, oder wartung_geraet_anlegen mit vorlage.",
+      inputSchema: {},
+      annotations: LESEN,
+    }, () => mit("verwalter", () => antwortJson(VORLAGEN)));
+
     server.registerTool("wartung_pruefarten", {
-      title: "Prüfarten",
-      description: "Der Katalog der Prüfarten (wer prüft, alle wie viele Monate oder Betriebsstunden, oder anlass: einsatz = vor jeder Verwendung, rueckkehr = nach jeder Benutzung), mit den Gerätearten, die sie zuschalten, und der Zahl der Geräte, an denen sie gilt.",
+      title: "Prüfungen durch andere",
+      description: "Der Katalog der Prüfungen, die eine Fachfirma oder Elektrofachkraft macht (MTK, Elektroprüfung …), mit Intervall, den Wartungsplänen, die sie haben, und der Zahl der Geräte, an denen sie gilt.",
       inputSchema: {},
       annotations: LESEN,
     }, () => mit("verwalter", () => antwortJson(ladePruefarten(getDb()))));
@@ -325,13 +349,13 @@ export const wartungMcp: McpModul = {
 
     server.registerTool("wartung_geraet_anlegen", {
       title: "Gerät anlegen",
-      description: "Legt ein Gerät in einer Gruppe an, die du verwaltest.",
-      inputSchema: geraetFelder,
+      description: "Legt ein Gerät in einer Gruppe an, die du verwaltest. Entweder plan_id (ein bestehender Wartungsplan) oder vorlage (Kennung aus wartung_vorlagen; daraus entsteht ein eigener Wartungsplan).",
+      inputSchema: { ...geraetFelder, plan_id: geraetFelder.plan_id.optional(), vorlage: z.string().max(40).optional().describe("Kennung einer Vorlage aus wartung_vorlagen, z. B. „drucker“") },
       annotations: SCHREIBEN,
     }, (a) => mit("verwalter", async (z) => ergebnis(await geraetAnlegenVorgang(z, {
-      gruppeId: a.gruppe_id, artId: a.art_id, name: a.name, hersteller: a.hersteller ?? "", typ: a.typ ?? "",
+      gruppeId: a.gruppe_id, artId: a.plan_id ?? null, vorlage: a.vorlage ?? null, name: a.name, hersteller: a.hersteller ?? "", typ: a.typ ?? "",
       seriennr: a.seriennr ?? "", ortArt: a.ort_art, ort: a.ort, fahrzeugId: a.fahrzeug_id ?? null, fach: a.fach ?? "",
-      stunden: a.stunden ?? null, hinweise: a.hinweise ?? "", pruefanleitung: a.pruefanleitung ?? "",
+      stunden: a.stunden ?? null, hinweise: a.hinweise ?? "", pruefanleitung: a.pruefanleitung ?? "", ...(a.kurzadresse ? { kurz: a.kurzadresse } : {}),
     }))));
 
     server.registerTool("wartung_geraet_aendern", {
@@ -345,12 +369,13 @@ export const wartungMcp: McpModul = {
       const alt = ladeGeraet(getDb(), a.geraet_id, heute());
       if (!alt) return antwortFehler("Dieses Gerät gibt es nicht mehr.");
       return ergebnis(await geraetAendernVorgang(z, a.geraet_id, {
-        gruppeId: a.gruppe_id ?? alt.gruppeId, artId: a.art_id ?? alt.artId, name: a.name ?? alt.name,
+        gruppeId: a.gruppe_id ?? alt.gruppeId, artId: a.plan_id ?? alt.artId, name: a.name ?? alt.name,
         hersteller: a.hersteller ?? alt.hersteller, typ: a.typ ?? alt.typ, seriennr: a.seriennr ?? alt.seriennr,
         ortArt: a.ort_art ?? alt.ortArt, ort: a.ort ?? alt.ort,
         fahrzeugId: a.fahrzeug_id !== undefined ? a.fahrzeug_id : a.ort_art === "lager" ? null : alt.fahrzeugId,
         fach: a.fach ?? alt.fach,
         stunden: a.stunden !== undefined ? a.stunden : alt.stunden, hinweise: a.hinweise ?? alt.hinweise, pruefanleitung: a.pruefanleitung ?? alt.pruefanleitung,
+        ...(a.kurzadresse ? { kurz: a.kurzadresse } : {}),
       }));
     }));
 
@@ -370,8 +395,8 @@ export const wartungMcp: McpModul = {
     }, ({ geraet_id }) => mit("verwalter", async (z) => ergebnis(await geraetLoeschenVorgang(z, geraet_id))));
 
     server.registerTool("wartung_erledigt_eintragen", {
-      title: "Wartung eintragen",
-      description: "Trägt eine erledigte Prüfung ein, etwa die Wartung durch die Fachfirma oder die Elektroprüfung. Die pruefart_id kommt aus dem Prüfplan in wartung_geraet und muss am Gerät gelten.",
+      title: "Prüfung durch andere eintragen",
+      description: "Trägt ein, dass eine Fachfirma oder Elektrofachkraft geprüft hat (MTK, Elektroprüfung …). Die pruefart_id kommt aus geraet.plan in wartung_geraet und muss am Gerät gelten.",
       inputSchema: {
         geraet_id: geraetId,
         pruefart_id: idSchema,
@@ -442,47 +467,75 @@ export const wartungMcp: McpModul = {
       stand,
     ))));
 
-    server.registerTool("wartung_art_speichern", {
-      title: "Geräteart speichern",
-      description: `Legt eine Geräteart an (ohne art_id) oder ersetzt eine bestehende ganz, mit Prüfarten (Kennungen aus wartung_pruefarten) und Checkliste. Bestehende Punkte mit ihrer id übergeben. Ein Punkt kann mit pruefarten auf einzelne Prüfungen am Gerät beschränkt werden (leer = gehört zu allen). Zeichen: ${ART_IKONEN.map((i) => i.name).join(", ")}.`,
-      inputSchema: { art_id: idSchema.optional(), art: artEingabe },
-      annotations: SCHREIBEN,
-    }, ({ art_id, art }) => mit("verwalter", async (z) => ergebnis(await artSpeichernVorgang(z, art_id ?? null, art))));
-
-    server.registerTool("wartung_art_loeschen", {
-      title: "Geräteart löschen",
-      description: "Löscht eine Geräteart, an der kein Gerät mehr hängt.",
-      inputSchema: { art_id: idSchema },
-      annotations: ENTFERNEN,
-    }, ({ art_id }) => mit("verwalter", async (z) => ergebnis(await artLoeschenVorgang(z, art_id))));
-
-    server.registerTool("wartung_pruefplan_speichern", {
-      title: "Prüfplan eines Geräts speichern",
-      description: "Ersetzt den Prüfplan eines Geräts deiner Gruppe: je Prüfart an oder aus und optional ein eigenes Intervall. Prüfarten der Geräteart, die fehlen, gelten wie bei der Art; weitere aus wartung_pruefarten lassen sich zuschalten.",
+    server.registerTool("wartung_plan_speichern", {
+      title: "Wartungsplan speichern",
+      description: `Legt einen Wartungsplan an (ohne plan_id) oder ersetzt einen bestehenden ganz. Schritte in der Reihenfolge, in der sie dastehen sollen, jeder mit eigenem Intervall: was in dieselben 30 Tage fällt, wird am Gerät zu einem Termin. Ändert man einen bestehenden Plan, erst wartung_plaene lesen und die Kennungen der Schritte mitgeben, sonst geht ihr Stand verloren. Neue Schritte und geänderte Intervalle zählen ab heute. Was eine Fachfirma oder Elektrofachkraft macht, steht unter pruefungen. Zeichen: ${ART_IKONEN.map((i) => i.name).join(", ")}.`,
       inputSchema: {
-        geraet_id: geraetId,
-        plan: z.array(z.object({
-          pruefart_id: idSchema,
-          an: z.boolean(),
-          eigenes: z.object({ monate: z.number().int().min(1).max(120).nullable(), stunden: stunden.nullable() }).nullable().optional()
-            .describe("Eigenes Intervall an diesem Gerät; ohne Angabe gilt das der Prüfart"),
-        })).max(40),
+        plan_id: idSchema.optional().describe("Kennung aus wartung_plaene; ohne sie entsteht ein neuer Plan"),
+        name: z.string().max(KURZ_MAX).describe("Wofür der Plan gilt, z. B. „Laptop“"),
+        zeichen: z.string().max(40).optional(),
+        betriebsstunden: z.boolean().optional().describe("Die Geräte haben einen Betriebsstundenzähler, der bei jeder Wartung abgelesen wird"),
+        materialkiste: z.boolean().optional().describe("Eine Kiste mit Inhaltsliste, die durchgezählt wird: ein Schritt „Durchzählen“ mit Monaten genügt"),
+        schritte: z.array(schrittFelder).max(SCHRITTE_MAX),
+        pruefungen: z.array(z.object({
+          pruefart_id: idSchema.optional().describe("Kennung aus wartung_pruefarten; ohne sie zählt der Name"),
+          name: z.string().max(KURZ_MAX),
+          wer: z.enum(["fachfirma", "elektrofachkraft"]),
+          ...intervall,
+        })).max(20).optional().describe("Fehlt das Feld, bleiben die Prüfungen eines bestehenden Plans, wie sie sind"),
       },
       annotations: SCHREIBEN,
-    }, ({ geraet_id, plan }) => mit("verwalter", async (z) => ergebnis(await pruefplanSpeichernVorgang(
-      z, geraet_id, plan.map((p) => ({ pruefartId: p.pruefart_id, an: p.an, eigenes: p.eigenes ?? null })),
-    ))));
+    }, (a) => mit("verwalter", async (z) => {
+      const alt = a.plan_id ? ladeArten(getDb()).find((x) => x.id === a.plan_id) : undefined;
+      if (a.plan_id && !alt) return antwortFehler("Diesen Wartungsplan gibt es nicht mehr.");
+      const katalog = ladePruefarten(getDb());
+      const bisher = (alt?.pruefungen ?? []).flatMap((p) => {
+        const k = katalog.find((x) => x.id === p.pruefartId);
+        const takt = taktAus(p) ?? k;
+        return k && takt ? [{ id: k.id, name: k.name, wer: k.wer, monate: takt.monate, stunden: takt.stunden }] : [];
+      });
+      const id = a.plan_id ?? neueId();
+      const r = await planSpeichernVorgang(z, id, {
+        name: a.name, ikone: a.zeichen ?? alt?.ikone ?? "wrench", stundenPflicht: a.betriebsstunden ?? alt?.stundenPflicht ?? false, kiste: a.materialkiste ?? alt?.kiste ?? false,
+        schritte: a.schritte.map(schrittAus),
+        pruefungen: a.pruefungen?.map((p) => ({ id: p.pruefart_id ?? neueId(), name: p.name, wer: p.wer, monate: p.monate ?? null, stunden: p.stunden ?? null })) ?? bisher,
+      }, a.plan_id ? undefined : null);
+      return ergebnis(r, { id });
+    }));
+
+    server.registerTool("wartung_plan_loeschen", {
+      title: "Wartungsplan löschen",
+      description: "Löscht einen Wartungsplan, an dem kein Gerät mehr hängt.",
+      inputSchema: { plan_id: idSchema },
+      annotations: ENTFERNEN,
+    }, ({ plan_id }) => mit("verwalter", async (z) => ergebnis(await planLoeschenVorgang(z, plan_id))));
+
+    server.registerTool("wartung_geraet_plan_speichern", {
+      title: "Abweichungen eines Geräts speichern",
+      description: "Wo ein Gerät deiner Gruppe von seinem Wartungsplan abweicht. Jeder angegebene Teil ersetzt den bisherigen ganz, ein fehlender bleibt: schritte (Schritte des Plans abwählen oder mit eigenem Intervall; was fehlt, gilt wie im Plan), eigene (Schritte nur für dieses Gerät), pruefungen (Prüfungen durch andere abwählen, zusätzlich zuschalten oder mit eigenem Intervall).",
+      inputSchema: {
+        geraet_id: geraetId,
+        schritte: z.array(z.object({ schritt_id: idSchema, an: z.boolean(), ...intervall })).max(SCHRITTE_MAX).optional(),
+        eigene: z.array(schrittFelder).max(SCHRITTE_MAX).optional(),
+        pruefungen: z.array(z.object({ pruefart_id: idSchema, an: z.boolean(), ...intervall })).max(40).optional(),
+      },
+      annotations: SCHREIBEN,
+    }, (a) => mit("verwalter", async (z) => ergebnis(await geraetPlanSpeichernVorgang(z, a.geraet_id, {
+      schritte: a.schritte?.map((s) => ({ id: s.schritt_id, an: s.an, eigenes: taktAus(s) })),
+      eigene: a.eigene?.map(schrittAus),
+      pruefungen: a.pruefungen?.map((p) => ({ id: p.pruefart_id, an: p.an, eigenes: taktAus(p) })),
+    }))));
 
     server.registerTool("wartung_pruefart_speichern", {
-      title: "Prüfart speichern",
-      description: "Legt eine Prüfart im Katalog an (ohne pruefart_id) oder ändert sie. Eine Änderung gilt an jedem Gerät ohne eigenes Intervall. Mit anlass (einsatz oder rueckkehr) ist sie statt nach Frist fällig, wenn das Gerät eingesetzt wird bzw. zurückkommt; dann ohne Monate und Stunden und wer = intern.",
+      title: "Prüfung durch andere speichern",
+      description: "Legt eine Prüfung, die eine Fachfirma oder Elektrofachkraft macht, im Katalog an (ohne pruefart_id) oder ändert sie überall dort, wo kein eigenes Intervall steht. Für einen einzelnen Wartungsplan genügt pruefungen in wartung_plan_speichern.",
       inputSchema: { pruefart_id: idSchema.optional(), pruefart: pruefartEingabe },
       annotations: SCHREIBEN,
     }, ({ pruefart_id, pruefart }) => mit("verwalter", async (z) => ergebnis(await pruefartSpeichernVorgang(z, pruefart_id ?? null, pruefart))));
 
     server.registerTool("wartung_pruefart_loeschen", {
-      title: "Prüfart löschen",
-      description: "Löscht eine Prüfart aus dem Katalog; der Verlauf bleibt.",
+      title: "Prüfung durch andere löschen",
+      description: "Löscht eine Prüfung aus dem Katalog, aus allen Wartungsplänen und Geräten; der Verlauf bleibt.",
       inputSchema: { pruefart_id: idSchema },
       annotations: ENTFERNEN,
     }, ({ pruefart_id }) => mit("verwalter", async (z) => ergebnis(await pruefartLoeschenVorgang(z, pruefart_id))));

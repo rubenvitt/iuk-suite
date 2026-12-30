@@ -41,6 +41,10 @@ const { useActionStateMock, anlegenMock, aufstockenMock, widerrufenMock } = vi.h
   widerrufenMock: vi.fn(),
 }));
 
+// Der Riegel der Seite ist hier nicht Gegenstand: `files/riegel.test.ts`.
+vi.mock("../_lib/access", () => ({ requireFilesAccess: vi.fn() }));
+vi.mock("../_lib/hostRolle", async (echt) => ({ ...(await echt<object>()), requireRolle: vi.fn() }));
+
 vi.mock("react", async (echt) => {
   const react = await echt<typeof import("react")>();
   return { ...react, useActionState: useActionStateMock };

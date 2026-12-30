@@ -1,0 +1,169 @@
+/*
+ * Die Verwaltung der Gerätewartung (IDA-520): große Kacheln statt Tabellen, der Wartungsplan als Tafel mit einer Spalte je
+ * Intervall. Blau trägt nur das Intervall, dunkler = seltener. Farben: `--iuk-*` der Suite, sonst eigene (Falle 2).
+ */
+.pult, :global(body):has(.pult) {
+  --p1: #dfe6f7; --p3: #b9cdf8; --p6: #6e95f2; --p12: #1f4fd1; --p24: #0f2a78; --p-anlass: #a9a9a4; --p-ziel: #1f5eff;
+}
+:global(:root[data-theme="dark"]) .pult, :global(:root[data-theme="dark"] body):has(.pult) {
+  --p1: #1c2233; --p3: #26376b; --p6: #3f66cc; --p12: #8fb0ff; --p24: #dbe6ff; --p-anlass: #5b5b61; --p-ziel: #6a94ff;
+}
+.pult { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; font-size: 15px; line-height: 1.45; }
+.pult h2, .pult h3 { margin: 0; }
+.pult :is(button, a):focus-visible, .wahlraster button:focus-visible, .chips button:focus-visible, .meld button:focus-visible { outline: 2px solid var(--iuk-fokus); outline-offset: 2px; }
+.leise { color: var(--iuk-gedaempft); }
+.teil { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.teil > h2 { display: flex; gap: 10px; align-items: center; font-size: 19px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.pult .suche { width: 260px; max-width: 100%; }
+
+/* Kacheln */
+.kachel {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; padding: 20px; border: 0; border-radius: 22px;
+  background: var(--iuk-karte); box-shadow: inset 0 0 0 1px var(--iuk-linie); color: inherit; font: inherit; text-align: start; text-decoration: none; transition: transform .18s cubic-bezier(.2, .9, .25, 1);
+}
+.kachel strong { font-weight: 600; overflow-wrap: anywhere; }
+.kachel:active:not(.auf) { transform: scale(.985); }
+button.kachel { cursor: pointer; }
+.flaeche { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.flaeche:hover, a.kachel:hover, button.kachel:hover { box-shadow: inset 0 0 0 1.5px var(--iuk-tinte); }
+.oben { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 32px; pointer-events: none; }
+.mitte { display: flex; justify-content: space-between; align-items: end; gap: 14px; margin-top: 14px; pointer-events: none; }
+.mitte > div { display: grid; gap: 2px; min-width: 0; }
+.gross { font-size: 22px; letter-spacing: -.02em; line-height: 1.2; }
+.warnung { color: var(--gw-gelb-text); font-weight: 500; }
+.dran { grid-template-rows: auto 1fr auto; }
+.los {
+  position: relative; display: grid; place-items: center; min-height: 52px; margin: 8px -8px -8px; border: 0; border-radius: 16px;
+  background: var(--iuk-tinte); color: var(--iuk-karte); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.los:hover { opacity: .86; }
+.ruhig { background: var(--iuk-flaeche-aktiv); color: var(--iuk-tinte); }
+.plan { grid-template-rows: auto auto 1fr auto; }
+.plan > :not(.flaeche):not(.oben) { pointer-events: none; }
+.plan > strong { margin-top: 10px; }
+.miniJahr { display: flex; align-items: end; gap: 6px; height: 82px; }
+.miniJahr .stapel { flex: 1; width: auto; }
+.rund { position: relative; pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px -8px -6px 0; border: 0; border-radius: 99px; background: none; color: var(--iuk-gedaempft); cursor: pointer; }
+.rund:hover { background: var(--iuk-flaeche-aktiv); color: var(--iuk-tinte); }
+.kleinKachel { padding: 16px 18px; gap: 4px; border-radius: 18px; }
+.auf { gap: 12px; grid-column: span 2; }
+.leer { display: flex; gap: 10px; align-items: center; justify-content: center; min-height: 76px; background: none; box-shadow: inset 0 0 0 1.5px var(--iuk-linie); color: var(--iuk-gedaempft); font-weight: 500; }
+.leer:hover { color: var(--iuk-tinte); }
+
+/* Ein Block je Schritt */
+.spalte[data-takt="1"], .stapel [data-takt="1"] { --f: var(--p1); }
+.spalte[data-takt="3"], .stapel [data-takt="3"] { --f: var(--p3); }
+.spalte[data-takt="6"], .stapel [data-takt="6"] { --f: var(--p6); }
+.spalte[data-takt="12"], .stapel [data-takt="12"] { --f: var(--p12); }
+.spalte[data-takt="24"], .stapel [data-takt="24"] { --f: var(--p24); }
+.spalte[data-takt="x"], .stapel [data-takt="x"] { --f: var(--p-anlass); }
+.stapel { display: flex; flex-direction: column; gap: 2px; flex: none; width: 38px; }
+.stapel b { height: 5px; border-radius: 2px; background: var(--f); }
+
+/* Chips und Pillen */
+.chips, .pillen { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips :is(button, a) {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 4px 16px; border: 0; border-radius: 22px; background: var(--iuk-karte);
+  box-shadow: inset 0 0 0 1px var(--iuk-linie); color: inherit; font: inherit; font-weight: 500; text-align: start; text-decoration: none; overflow-wrap: anywhere; cursor: pointer;
+}
+.chips :is(button, a):hover { box-shadow: inset 0 0 0 1.5px var(--iuk-tinte); }
+.pillen button { min-height: 44px; padding: 0 13px; border: 0; border-radius: 99px; background: var(--iuk-flaeche-aktiv); color: inherit; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.chips [aria-checked="true"], .chips [aria-pressed="true"], .pillen [aria-checked="true"] { background: var(--iuk-tinte); color: var(--iuk-karte); }
+
+/* Das Wartungsjahr */
+.tafelGanz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.jahr { display: flex; gap: 4px; overflow-x: auto; padding: 14px; border-radius: 22px; background: var(--iuk-karte); box-shadow: inset 0 0 0 1px var(--iuk-linie); }
+.jahr button { flex: 1 0 84px; display: grid; align-content: end; justify-items: center; gap: 1px; padding: 14px 8px 10px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; cursor: pointer; transition: background .15s; }
+.jahr button:hover { background: var(--iuk-flaeche-aktiv); }
+.jahr button[aria-pressed="true"] { background: var(--iuk-flaeche-aktiv); box-shadow: inset 0 0 0 2px var(--iuk-tinte); }
+.jahr .stapel { width: 100%; max-width: 120px; gap: 3px; margin-bottom: 12px; }
+.jahr .stapel b { height: 11px; border-radius: 4px; }
+.jahr strong { white-space: nowrap; }
+.jahr small { font-size: 13px; white-space: nowrap; color: var(--iuk-gedaempft); }
+
+/* Die Tafel */
+.tafel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 226px), 1fr)); gap: 14px; }
+.spalte { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; border-radius: 22px; background: color-mix(in oklab, var(--f) 20%, var(--iuk-grund)); transition: box-shadow .15s; }
+.spalte[data-ziel] { box-shadow: inset 0 0 0 2px var(--p-ziel); }
+.spalte h3 { display: flex; align-items: center; gap: 10px; padding: 8px 10px 4px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.spalte h3::before { content: ""; flex: none; width: 22px; height: 9px; border-radius: 3px; background: var(--f); }
+.spalte ul { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.karte { border-radius: 16px; background: var(--iuk-karte); transition: opacity .2s; }
+.karte[data-blass] { opacity: .28; }
+.karte[data-zug] { opacity: .35; box-shadow: inset 0 0 0 1.5px var(--p-ziel); }
+.kopf { display: flex; align-items: stretch; width: 100%; min-height: 52px; padding: 0; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start; }
+button.kopf { cursor: pointer; }
+.name { flex: 1; min-width: 0; display: grid; align-content: center; gap: 3px; padding: 12px 4px 12px 14px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; font-weight: 500; line-height: 1.3; text-align: start; overflow-wrap: anywhere; }
+button.name { cursor: pointer; }
+.name small { font-size: 13.5px; font-weight: 400; color: var(--iuk-gedaempft); white-space: pre-line; }
+.griff { flex: none; display: grid; place-items: center; width: 44px; border: 0; background: none; color: var(--iuk-gedaempft); touch-action: none; cursor: grab; opacity: .7; }
+.griff::before { content: ""; width: 10px; height: 16px; background: radial-gradient(circle, currentColor 1.4px, transparent 1.8px) 0 0/5px 5.33px; }
+.karte:hover .griff { opacity: 1; }
+.haken { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 14px 14px 14px 6px; border-radius: 99px; background: var(--iuk-tinte); color: var(--iuk-karte); }
+[data-weg] .haken { background: none; box-shadow: inset 0 0 0 1.5px var(--iuk-gedaempft); }
+[data-weg] .name { color: var(--iuk-gedaempft); text-decoration: line-through; }
+.blatt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
+.paar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.dazu { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: auto; padding: 0 12px; border-radius: 14px; color: var(--iuk-gedaempft); cursor: text; }
+.dazu:focus-within { background: var(--iuk-karte); box-shadow: inset 0 0 0 2px var(--p-ziel); color: var(--iuk-tinte); }
+.dazu input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; background: none; color: var(--iuk-tinte); font: inherit; font-size: 16px; }
+.dazu input::placeholder { color: var(--iuk-gedaempft); opacity: 1; }
+.geist { position: fixed; left: 0; top: 0; z-index: 2000; pointer-events: none; padding: 14px; border-radius: 16px; background: var(--iuk-karte); color: var(--iuk-tinte); font-weight: 600; box-shadow: 0 18px 40px -8px rgb(0 0 0 / .35), 0 0 0 2px var(--p-ziel); }
+:global(body.gw-zieht), :global(body.gw-zieht *) { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+
+/* Ein Plan */
+.planKopf { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.planTitel { flex: 1 1 220px; min-width: 0; margin: 0; font-size: inherit; }
+.planName { display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; outline: 0; background: none; color: inherit; font: inherit; font-size: 34px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
+.planName:focus-visible { box-shadow: 0 2px 0 var(--iuk-tinte); }
+.zeichen { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 16px; background: var(--iuk-flaeche-aktiv); color: inherit; cursor: pointer; }
+.zeichen:hover, .zeichen[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--iuk-tinte); }
+
+/* Auswahl in Dialogen */
+.wahlraster { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.wahlraster button {
+  display: grid; gap: 8px; align-content: space-between; justify-items: start; min-height: 88px; min-width: 0; padding: 12px; border: 0; border-radius: 16px; background: var(--iuk-flaeche-aktiv);
+  color: inherit; font: inherit; font-size: 14px; font-weight: 500; line-height: 1.25; text-align: start; overflow-wrap: anywhere; hyphens: auto; cursor: pointer;
+}
+.wahlraster button:hover { box-shadow: inset 0 0 0 1.5px var(--iuk-tinte); }
+.wahlraster [aria-checked="true"] { background: var(--iuk-tinte); color: var(--iuk-karte); }
+.neu { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding-top: 4px; }
+.neu section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.neu h3 { margin: 0; font-size: 15px; font-weight: 600; }
+
+.fehler { color: var(--gw-rot-text); }
+
+/* Akte */
+.fremd { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 0; }
+.fremd + .fremd { border-top: 1px solid var(--iuk-linie); }
+.adresse { margin: 0; font-size: 18px; letter-spacing: -.01em; overflow-wrap: anywhere; color: var(--iuk-gedaempft); }
+.adresse strong { color: var(--iuk-tinte); }
+
+/* Rückgängig */
+.meld {
+  position: fixed; left: 50%; translate: -50%; bottom: calc(24px + var(--iuk-rueckmeldung-platz, 0px)); z-index: 900; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px);
+  padding: 4px 6px 4px 20px; border-radius: 18px; background: var(--iuk-tinte); color: var(--iuk-karte); box-shadow: 0 12px 32px -8px rgb(0 0 0 / .4); animation: hoch .28s cubic-bezier(.2, .9, .25, 1);
+}
+.meld span { min-width: 0; overflow-wrap: anywhere; }
+.meld button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.meld button:hover { background: rgb(128 128 128 / .3); }
+@keyframes hoch { from { transform: translateY(20px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { .pult *, .meld { transition: none !important; animation: none !important; } }
+@media (max-width: 767px) {
+  .pult .suche { width: 100%; }
+  .auf { grid-column: auto; }
+  .tafel { grid-template-columns: minmax(0, 1fr); }
+  .jahr { padding: 8px; gap: 0; }
+  .jahr button { flex-basis: 58px; padding-inline: 3px; }
+  .jahr strong { font-size: 13px; }
+  .jahr small { font-size: 12px; }
+  .jahr .stapel b { height: 9px; }
+  .planName { font-size: 28px; }
+}
+@media (max-width: 379px) {
+  .jahr { padding-inline: 4px; }
+  .jahr button { flex-basis: 48px; padding-inline: 2px; }
+  .jahr strong, .jahr small { font-size: 11px; letter-spacing: -.02em; }
+}

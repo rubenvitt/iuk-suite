@@ -57,6 +57,9 @@ const mocks = vi.hoisted(() => ({
   etikettOrte: vi.fn(),
 }));
 
+// Der Riegel der Seite ist hier nicht Gegenstand: `lagerbuch/riegel.test.ts`.
+vi.mock("../../../_lib/zugang", () => ({ requireLagerbuchAdmin: vi.fn() }));
+
 vi.mock("../../../_actions/tokens", () => ({
   setTokenAktiv: (...args: unknown[]) => mocks.setTokenAktiv(...args),
 }));
@@ -978,9 +981,9 @@ describe("TokensSeite", () => {
     expect(zeile.zuruecksetzbar).toBe(false);
   });
 
-  it("verdrahtet Lesepfade, Seitenkopf und die Tabelle ohne inneren Verwaltungspfad", () => {
+  it("verdrahtet Lesepfade, Seitenkopf und die Tabelle ohne inneren Verwaltungspfad", async () => {
     mocks.tokenListe.mockReturnValue([ROHZEILE]);
-    const seite = TokensSeite();
+    const seite = await TokensSeite();
 
     expect(dynamic).toBe("force-dynamic");
     expect(mocks.getDb).toHaveBeenCalledOnce();

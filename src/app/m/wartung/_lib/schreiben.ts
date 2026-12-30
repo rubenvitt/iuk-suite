@@ -4,20 +4,28 @@
  *
  * Erwartbare Ablehnungen werfen `Abgelehnt` mit einem Satz für den Bildschirm; alles andere ist ein Fehler.
  */
-import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
+import type { z } from "zod";
 import type { WartungDb, WartungSchreiber } from "../_db/client";
-import { art, artPruefart, checkpunkt, checkpunktPruefart, eintrag, entnahme, geraet, geraetPruefart, gruppe, inhalt, mangel, pruefart, unterlage, verwalter } from "../_db/schema";
+import { art, artPruefart, checkpunkt, eintrag, eintragSchritt, entnahme, geraet, geraetPruefart, geraetSchritt, gruppe, inhalt, mangel, pruefart, unterlage, verwalter } from "../_db/schema";
 import { zeitFormat } from "@/core/zeit";
 import { ganzeSchliessen, SCHON_ZURUECK } from "./ausleihe";
 import { hatOffeneEntnahme, unterwegsStand } from "./unterwegs";
-import { hatVerlauf, ladeArten, ladeGeraet, ladeKatalog, ladePruefplan, pruefartenJePunkt } from "./daten";
-import { ANLASS_NAME, type Anlass, type FristVorlage } from "./fristen";
-import { geltende, pruefplan, pruefungAmGeraet, punktGilt } from "./pruefplan";
+import { hatVerlauf, ladeGeraet, ladePruefplan } from "./daten";
+import type { Anlass } from "./fristen";
+import { geltende, type Takt } from "./pruefplan";
+import { freieAdresse } from "./kurz";
+import { VORLAGEN } from "./vorlagen";
+import { umfang, wartungAmGeraet } from "./wartungsplan";
 import {
-  artIkone, UNTERLAGEN_MAX, type ArtEingabe, type ErledigtEingabe, type GeraetEingabe, type GruppeEingabe, type InhaltEingabe, type PruefartEingabe,
-  type PruefplanEingabe, type PruefungEingabe,
+  artIkone, UNTERLAGEN_MAX, type ErledigtEingabe, type GeraetEingabe, type GeraetNeuEingabe, type geraetPlanEingabe, type GruppeEingabe, type InhaltEingabe,
+  type planEingabe, type PruefartEingabe, type PruefungEingabe,
 } from "./eingabe";
+
+type Plan = z.output<typeof planEingabe>;
+type GeraetPlan = z.output<typeof geraetPlanEingabe>;
+type Schritte = Plan["schritte"];
 
 export class Abgelehnt extends Error {
   constructor(text: string, readonly feld?: string) {
@@ -73,211 +81,206 @@ export function gruppeLoeschen(db: WartungDb, id: string): void {
   });
 }
 
-// ---------------------------------------------------------------- Prüfarten (IDA-368)
+// ---------------------------------------------------------------- Wartungspläne (IDA-520)
 
-const SCHON_EINE: Record<Anlass | "frist", string> = {
-  frist: "nur eine Prüfart nach Frist wird selbst am Gerät erledigt.",
-  einsatz: `nur eine Prüfart „${ANLASS_NAME.einsatz}“.`,
-  rueckkehr: `nur eine Prüfart „${ANLASS_NAME.rueckkehr}“.`,
-};
+const PLAN_GEAENDERT = "Der Wartungsplan wurde inzwischen geändert. Bitte die Seite neu laden.";
 
 /**
- * Was für die Prüfarten gilt, die an einer Art oder einem Gerät gelten (`name` steht vorn in der Meldung): selbst
- * erledigt höchstens eine nach Frist und je Anlass eine; eine Materialkiste braucht eine (sie wird durchgezählt)
- * und hat keine Betriebsstunden, also auch kein Intervall danach; sonst braucht jede selbst erledigte Prüfung
- * mindestens einen Punkt der Checkliste, der zu ihr gehört (IDA-369).
+ * Eine Materialkiste wird durchgezählt: sie braucht einen Schritt nach Monaten (über den kommt eine ganz entnommene
+ * zurück, IDA-372) und hat weder Betriebsstunden noch „vor Verwendung“ (beim Entnehmen genügt ein kurzer Blick).
  */
-function pruefeGeltende(
-  name: string,
-  a: { name: string; kiste: boolean; checkliste: readonly { pruefarten?: readonly string[] }[] },
-  gilt: readonly FristVorlage[],
-  amGeraet: boolean,
-): void {
-  const selbst = gilt.filter((v) => v.wer === "intern");
-  const feld = amGeraet ? undefined : "pruefarten";
-  for (const wann of ["frist", "einsatz", "rueckkehr"] as const) {
-    if (selbst.filter((v) => (v.anlass ?? "frist") === wann).length > 1) throw new Abgelehnt(`${name}: ${SCHON_EINE[wann]}`, feld);
-  }
-  if (a.kiste && selbst.length === 0) throw new Abgelehnt(`${name}: eine Materialkiste braucht eine Prüfart, die selbst durchgezählt wird.`, feld);
-  if (a.kiste && gilt.some((v) => v.stunden !== null)) throw new Abgelehnt(`${name}: eine Materialkiste hat keine Betriebsstunden.`, feld);
-  // Entnehmen vermerkt `einsatz`; „vor Verwendung“ wäre an jeder Kiste unterwegs sofort überfällig (Spec 2.8, IDA-372).
-  if (a.kiste && gilt.some((v) => v.anlass === "einsatz")) {
-    throw new Abgelehnt(`${name}: eine Materialkiste hat keine Prüfung vor Verwendung – beim Entnehmen genügt ein kurzer Blick.`, feld);
-  }
-  if (a.kiste) return;
-  const ohne = selbst.find((v) => !a.checkliste.some((pk) => punktGilt(pk, v.id)));
-  if (!ohne) return;
-  if (amGeraet) throw new Abgelehnt(`${name}: für „${ohne.name}“ hat die Geräteart ${a.name} keinen Punkt in der Checkliste.`);
-  throw new Abgelehnt(`${name}: „${ohne.name}“ braucht mindestens einen Punkt in der Checkliste.`, "checkliste");
+function pruefeKiste(name: string, schritte: readonly { monate: number | null; stunden: number | null; anlass: Anlass | null }[]): void {
+  if (!schritte.some((s) => s.monate !== null)) throw new Abgelehnt(`${name}: Wie oft wird die Kiste durchgezählt?`, "schritte");
+  if (schritte.some((s) => s.stunden !== null)) throw new Abgelehnt(`${name}: Eine Materialkiste hat keine Betriebsstunden.`, "schritte");
+  if (schritte.some((s) => s.anlass === "einsatz")) throw new Abgelehnt(`${name}: Eine Materialkiste hat keine Wartung vor Verwendung.`, "schritte");
 }
+
+/** Dasselbe an jeder Kiste mit Abweichungen: was dort übrig bleibt, muss sie noch durchzählen lassen. */
+function pruefeKisten(tx: WartungSchreiber, nur: { artId?: string; geraetId?: string }, heute: string): void {
+  const l = tx.selectDistinct({ id: geraet.id }).from(geraet).innerJoin(art, eq(art.id, geraet.artId))
+    .where(and(eq(art.kiste, true), eq(geraet.aktiv, true), nur.artId ? eq(geraet.artId, nur.artId) : undefined, nur.geraetId ? eq(geraet.id, nur.geraetId) : undefined)).all();
+  for (const { id } of l) {
+    const g = ladeGeraet(tx, id, heute)!;
+    pruefeKiste(g.name, g.schritte.filter((s) => s.an));
+  }
+}
+
+const gleicherTakt = (a: Takt & { anlass?: Anlass | null }, b: Takt & { anlass?: Anlass | null }) =>
+  a.monate === b.monate && a.stunden === b.stunden && (a.anlass ?? null) === (b.anlass ?? null);
 
 /**
- * Was nach jeder Änderung an Katalog, Art oder Prüfplan stimmen muss — geprüft in derselben Transaktion, ein
- * Verstoß rollt alles zurück (`pruefeGeltende`). Am Gerät gilt dasselbe für das, was nach Abwahl und Zusatz übrig
- * bleibt — an jedem aktiven Gerät, darum prüft auch das Zurückholen eines ausgemusterten.
+ * Bringt die Schritte eines Plans (`geraetId: null`) bzw. die eigenen eines Geräts auf den Stand der Eingabe. Ein
+ * neuer Schritt und ein geändertes Intervall zählen ab heute, außer die Eingabe nennt `seit` („Rückgängig“). Ein
+ * Schritt, der schon einmal erledigt wurde, wird nur stillgelegt: zurückgeholt hat er seinen Stand noch.
  */
-function pruefeRegeln(tx: WartungSchreiber): void {
-  const katalog = ladeKatalog(tx);
-  const arten = ladeArten(tx);
-  for (const a of arten) pruefeGeltende(a.name, a, geltende(pruefplan(katalog, a.pruefarten, [])), false);
-  const artVon = new Map(arten.map((a) => [a.id, a]));
-  const abweichende = tx.selectDistinct({ id: geraet.id, name: geraet.name, artId: geraet.artId }).from(geraet)
-    .innerJoin(geraetPruefart, eq(geraetPruefart.geraetId, geraet.id)).where(eq(geraet.aktiv, true)).all();
-  const ab = abweichende.length ? tx.select().from(geraetPruefart).where(inArray(geraetPruefart.geraetId, abweichende.map((g) => g.id))).all() : [];
-  for (const g of abweichende) {
-    const a = artVon.get(g.artId)!;
-    pruefeGeltende(g.name, a, geltende(pruefplan(katalog, a.pruefarten, ab.filter((x) => x.geraetId === g.id))), true);
+function schritteSchreiben(tx: WartungSchreiber, ziel: { artId: string; geraetId: string | null }, liste: Schritte, heute: string): void {
+  const da = new Map((liste.length ? tx.select().from(checkpunkt).where(inArray(checkpunkt.id, liste.map((s) => s.id))).all() : []).map((s) => [s.id, s]));
+  liste.forEach((s, position) => {
+    const alt = da.get(s.id);
+    if (alt && (alt.geraetId !== ziel.geraetId || (!ziel.geraetId && alt.artId !== ziel.artId))) throw new Abgelehnt(UNGUELTIG);
+    const seit = s.seit !== undefined ? s.seit : alt && gleicherTakt(alt, s) ? alt.seit : heute;
+    const w = { artId: ziel.artId, text: s.text, hinweis: s.hinweis, monate: s.monate, stunden: s.stunden, anlass: s.anlass, seit, position, aktiv: true };
+    if (alt) tx.update(checkpunkt).set(w).where(eq(checkpunkt.id, s.id)).run();
+    else tx.insert(checkpunkt).values({ id: s.id, geraetId: ziel.geraetId, ...w }).run();
+  });
+  const behalten = new Set(liste.map((s) => s.id));
+  const wo = ziel.geraetId ? eq(checkpunkt.geraetId, ziel.geraetId) : and(eq(checkpunkt.artId, ziel.artId), isNull(checkpunkt.geraetId));
+  for (const { id } of tx.select({ id: checkpunkt.id }).from(checkpunkt).where(and(wo, eq(checkpunkt.aktiv, true))).all()) {
+    if (behalten.has(id)) continue;
+    const gebraucht = tx.select({ x: sql`1` }).from(eintragSchritt).where(eq(eintragSchritt.checkpunktId, id)).limit(1).get()
+      ?? tx.select({ x: sql`1` }).from(geraetSchritt).where(eq(geraetSchritt.checkpunktId, id)).limit(1).get();
+    if (gebraucht) tx.update(checkpunkt).set({ aktiv: false }).where(eq(checkpunkt.id, id)).run();
+    else tx.delete(checkpunkt).where(eq(checkpunkt.id, id)).run();
   }
-  // Eine ganz entnommene Kiste kommt über ihre Prüfung nach Frist zurück (IDA-372); die darf ihr solange nicht fehlen.
-  const ganzWeg = tx.select({ id: geraet.id, name: geraet.name, artId: geraet.artId }).from(entnahme).innerJoin(geraet, eq(geraet.id, entnahme.geraetId))
-    .where(and(eq(entnahme.ganz, true), isNull(entnahme.zurueckAm))).all();
-  for (const g of ganzWeg) {
-    if (!geltende(ladePruefplan(tx, g)).some((v) => v.wer === "intern" && !v.anlass)) {
-      throw new Abgelehnt(`Erst zurücklegen: ${g.name} ist ganz unterwegs und kommt über ihre Prüfung nach Frist zurück.`);
+}
+
+/** Wo eine Prüfung außer in diesem Plan noch gilt. */
+function andereMit(tx: WartungSchreiber, pruefartId: string, artId: string | null): string[] {
+  return [
+    ...tx.select({ name: art.name }).from(artPruefart).innerJoin(art, eq(art.id, artPruefart.artId))
+      .where(and(eq(artPruefart.pruefartId, pruefartId), artId ? ne(artPruefart.artId, artId) : undefined)).all(),
+    ...tx.select({ name: geraet.name }).from(geraetPruefart).innerJoin(geraet, eq(geraet.id, geraetPruefart.geraetId))
+      .where(and(eq(geraetPruefart.pruefartId, pruefartId), eq(geraetPruefart.an, true), artId ? ne(geraet.artId, artId) : undefined)).all(),
+  ].map((x) => x.name);
+}
+
+/** Die Prüfung im Katalog zu dieser Angabe; gibt es sie nicht, entsteht sie. */
+function pruefungImKatalog(tx: WartungSchreiber, p: Plan["pruefungen"][number], artId: string) {
+  const katalog = tx.select().from(pruefart).where(ne(pruefart.wer, "intern")).all();
+  const da = katalog.find((k) => k.id === p.id);
+  if (da) {
+    if (da.name !== p.name || da.wer !== p.wer) {
+      const andere = andereMit(tx, da.id, artId);
+      if (andere.length) throw new Abgelehnt(`„${da.name}“ gibt es auch bei ${andere[0]}. Bitte eine eigene Prüfung hinzufügen.`, "pruefungen");
+      tx.update(pruefart).set({ name: p.name, wer: p.wer }).where(eq(pruefart.id, da.id)).run();
     }
+    return da;
   }
-}
-
-export function pruefartSpeichern(db: WartungDb, id: string | null, e: PruefartEingabe): string {
-  return db.transaction((tx) => {
-    const werte = { name: e.name, wer: e.wer, monate: e.monate, stunden: e.stunden, anlass: e.anlass ?? null };
-    let pid = id;
-    if (pid) {
-      const r = tx.update(pruefart).set(werte).where(eq(pruefart.id, pid)).run();
-      if (r.changes === 0) throw new Abgelehnt("Diese Prüfart gibt es nicht mehr.");
-      // Auf Anlass gibt es kein Intervall: ein eigenes an Geräten fällt weg, eine bloße Abweichung ohne An/Aus auch.
-      if (werte.anlass) {
-        tx.update(geraetPruefart).set({ monate: null, stunden: null }).where(eq(geraetPruefart.pruefartId, pid)).run();
-        const standardArten = tx.select({ artId: artPruefart.artId }).from(artPruefart).where(eq(artPruefart.pruefartId, pid)).all().map((z) => z.artId);
-        const ueberfluessig = tx.select({ geraetId: geraetPruefart.geraetId }).from(geraetPruefart).innerJoin(geraet, eq(geraet.id, geraetPruefart.geraetId))
-          .where(and(eq(geraetPruefart.pruefartId, pid), eq(geraetPruefart.an, true), standardArten.length ? inArray(geraet.artId, standardArten) : sql`0`)).all();
-        for (const z of ueberfluessig) tx.delete(geraetPruefart).where(and(eq(geraetPruefart.geraetId, z.geraetId), eq(geraetPruefart.pruefartId, pid))).run();
-      }
-    } else {
-      pid = neueId();
-      const position = tx.select({ n: sql<number>`coalesce(max(position), -1) + 1` }).from(pruefart).get()?.n ?? 0;
-      tx.insert(pruefart).values({ id: pid, ...werte, position }).run();
-    }
-    pruefeRegeln(tx);
-    return pid;
-  });
-}
-
-/** Entfernt die Prüfart aus Katalog, Arten und Geräten; der Verlauf behält ihren Namen. */
-export function pruefartLoeschen(db: WartungDb, id: string): void {
-  db.transaction((tx) => {
-    // Ein Punkt, der nur zu dieser Prüfart gehört, gälte nach dem Löschen still für alle (IDA-369).
-    const nurHier = tx.select({ art: art.name }).from(checkpunktPruefart)
-      .innerJoin(checkpunkt, eq(checkpunkt.id, checkpunktPruefart.checkpunktId))
-      .innerJoin(art, eq(art.id, checkpunkt.artId))
-      .where(and(eq(checkpunktPruefart.pruefartId, id), sql`NOT EXISTS (SELECT 1 FROM checkpunkt_pruefart AS w
-        WHERE w.checkpunkt_id = ${checkpunktPruefart.checkpunktId} AND w.pruefart_id <> ${id})`)).all();
-    if (nurHier.length) {
-      const arten = [...new Set(nurHier.map((z) => z.art))].sort().map((n) => `„${n}“`).join(", ");
-      throw new Abgelehnt(`Erst die Punkte dieser Prüfart in der Checkliste von ${arten} entfernen oder anderen Prüfarten zuordnen.`);
-    }
-    tx.delete(pruefart).where(eq(pruefart.id, id)).run();
-    pruefeRegeln(tx);
-  });
-}
-
-/** Eine Stelle nach oben oder unten im Katalog. */
-export function pruefartVerschieben(db: WartungDb, id: string, richtung: -1 | 1): void {
-  db.transaction((tx) => {
-    const reihe = ladeKatalog(tx).map((p) => p.id);
-    const i = reihe.indexOf(id);
-    const j = i + richtung;
-    if (i < 0 || j < 0 || j >= reihe.length) return;
-    [reihe[i], reihe[j]] = [reihe[j], reihe[i]];
-    reihe.forEach((pid, position) => tx.update(pruefart).set({ position }).where(eq(pruefart.id, pid)).run());
-  });
+  const gleich = katalog.find((k) => k.name.trim().toLowerCase() === p.name.toLowerCase());
+  if (gleich) return gleich;
+  const neu = { id: p.id, name: p.name, wer: p.wer, monate: p.monate, stunden: p.stunden, anlass: null, position: katalog.reduce((n, k) => Math.max(n, k.position + 1), 0) };
+  tx.insert(pruefart).values(neu).run();
+  return neu;
 }
 
 /**
- * Ersetzt den Prüfplan eines Geräts: gespeichert wird nur, wo es von seiner Art abweicht — eine Prüfart der Art
- * abgewählt, eine zusätzlich, oder ein eigenes Intervall. Ändert die Art später ihre Prüfarten, folgt das Gerät
- * darin, ausgenommen seine Abweichungen.
+ * Speichert einen ganzen Wartungsplan. `stand` ist der, den man vor sich hatte (`ArtDTO.stand`): hat inzwischen jemand
+ * anderes gespeichert, wird abgelehnt. `null` legt einen neuen Plan unter dieser Kennung an (auch „Rückgängig“ nach dem
+ * Löschen), `undefined` prüft nicht (MCP). Liefert den neuen Stand.
  */
-export function pruefplanSpeichern(db: WartungDb, geraetId: string, liste: PruefplanEingabe): void {
+export function planSpeichern(db: WartungDb, id: string, e: Plan, stand: number | null | undefined, k: Pick<Kontext, "jetzt" | "heute">): number {
+  return db.transaction((tx) => planSchreiben(tx, id, e, stand, k));
+}
+
+function planSchreiben(tx: WartungSchreiber, id: string, e: Plan, stand: number | null | undefined, k: Pick<Kontext, "jetzt" | "heute">): number {
+  const alt = tx.select().from(art).where(eq(art.id, id)).get();
+  if (stand === null ? alt : !alt) throw new Abgelehnt(stand === null ? UNGUELTIG : "Diesen Wartungsplan gibt es nicht mehr.");
+  if (alt && stand !== undefined && alt.aktualisiertAm !== stand) throw new Abgelehnt(PLAN_GEAENDERT);
+  if (e.kiste) pruefeKiste(e.name, e.schritte);
+  const neu = Math.max(k.jetzt, (alt?.aktualisiertAm ?? 0) + 1);
+  const werte = {
+    name: e.name, einzahl: alt && alt.name === e.name ? alt.einzahl : e.name, ikone: artIkone(e.ikone),
+    stundenPflicht: e.stundenPflicht, kiste: e.kiste, aktualisiertAm: neu,
+  };
+  if (alt) {
+    // Kiste ↔ Gerät mit Material draußen: die Entnahme ließe sich danach nicht mehr zurücklegen (IDA-372).
+    if (alt.kiste !== e.kiste && tx.select({ id: entnahme.id }).from(entnahme).innerJoin(geraet, eq(geraet.id, entnahme.geraetId))
+      .where(and(eq(geraet.artId, id), isNull(entnahme.zurueckAm))).get()) {
+      throw new Abgelehnt("Erst zurücklegen: Bei einem Gerät mit diesem Plan ist noch etwas unterwegs.", "kiste");
+    }
+    tx.update(art).set(werte).where(eq(art.id, id)).run();
+  } else {
+    const position = tx.select({ n: sql<number>`coalesce(max(position), -1) + 1` }).from(art).get()?.n ?? 0;
+    tx.insert(art).values({ id, ...werte, position, angelegtAm: k.jetzt }).run();
+  }
+
+  schritteSchreiben(tx, { artId: id, geraetId: null }, e.schritte, k.heute);
+
+  const neue = new Map(e.pruefungen.map((p) => {
+    const kat = pruefungImKatalog(tx, p, id);
+    // Dasselbe Intervall wie im Katalog wird nicht festgeschrieben.
+    return [kat.id, gleicherTakt(kat, p) ? { monate: null, stunden: null } : { monate: p.monate, stunden: p.stunden }];
+  }));
+  const bisher = new Map(tx.select().from(artPruefart).where(eq(artPruefart.artId, id)).all().map((z) => [z.pruefartId, z]));
+  for (const pid of bisher.keys()) if (!neue.has(pid)) tx.delete(artPruefart).where(and(eq(artPruefart.artId, id), eq(artPruefart.pruefartId, pid))).run();
+  for (const [pruefartId, t] of neue) {
+    const b = bisher.get(pruefartId);
+    if (!b) tx.insert(artPruefart).values({ artId: id, pruefartId, ...t }).run();
+    else if (!gleicherTakt(b, t)) tx.update(artPruefart).set(t).where(and(eq(artPruefart.artId, id), eq(artPruefart.pruefartId, pruefartId))).run();
+  }
+  if (e.kiste) pruefeKisten(tx, { artId: id }, k.heute);
+  return neu;
+}
+
+/** Eine Vorlage als eigener Wartungsplan, mit frischen Kennungen. */
+export function planAusVorlage(vorlage: string): Plan {
+  const v = VORLAGEN.find((x) => x.id === vorlage);
+  if (!v) throw new Abgelehnt("Diese Vorlage gibt es nicht.");
+  return {
+    name: v.name, ikone: v.ikone, stundenPflicht: v.stundenPflicht, kiste: v.kiste,
+    schritte: v.schritte.map((s) => ({ ...s, id: neueId() })),
+    pruefungen: v.pruefungen.map((p) => ({ ...p, stunden: null, id: neueId() })),
+  };
+}
+
+export function planLoeschen(db: WartungDb, id: string): void {
+  const n = db.select({ n: sql<number>`count(*)` }).from(geraet).where(eq(geraet.artId, id)).get()?.n ?? 0;
+  if (n > 0) throw new Abgelehnt("Es gibt noch Geräte mit diesem Wartungsplan, auch ausgemusterte.");
+  db.delete(art).where(eq(art.id, id)).run();
+}
+
+/** Speichert, wo ein Gerät von seinem Wartungsplan abweicht; ein fehlender Teil der Eingabe bleibt, wie er ist. */
+export function geraetPlanSpeichern(db: WartungDb, geraetId: string, e: GeraetPlan, heute: string): void {
   db.transaction((tx) => {
-    // Auch ausgemustert: ein Plan, der nicht mehr passt, lässt sich vor dem Zurückholen richten.
     const g = tx.select().from(geraet).where(eq(geraet.id, geraetId)).get();
     if (!g) throw new Abgelehnt("Dieses Gerät gibt es nicht mehr.");
-    const katalog = new Map(ladeKatalog(tx).map((p) => [p.id, p]));
-    const standard = new Set(tx.select({ id: artPruefart.pruefartId }).from(artPruefart).where(eq(artPruefart.artId, g.artId)).all().map((z) => z.id));
-    tx.delete(geraetPruefart).where(eq(geraetPruefart.geraetId, geraetId)).run();
-    for (const z of liste) {
-      const p = katalog.get(z.pruefartId);
-      if (!p) throw new Abgelehnt("Diese Prüfart gibt es nicht mehr. Bitte neu laden.");
-      if (p.anlass && z.an && z.eigenes) throw new Abgelehnt(`„${p.name}“ ist ${ANLASS_NAME[p.anlass].toLowerCase()} fällig und hat kein Intervall.`);
-      const eigenes = z.an ? z.eigenes : null;
-      if (z.an === standard.has(z.pruefartId) && !eigenes) continue;
-      tx.insert(geraetPruefart).values({
-        geraetId, pruefartId: z.pruefartId, an: z.an, monate: eigenes?.monate ?? null, stunden: eigenes?.stunden ?? null,
-      }).run();
+    if (e.schritte) {
+      const plan = new Set(tx.select({ id: checkpunkt.id }).from(checkpunkt).where(and(eq(checkpunkt.artId, g.artId), isNull(checkpunkt.geraetId), eq(checkpunkt.aktiv, true))).all().map((s) => s.id));
+      const alt = new Map(tx.select().from(geraetSchritt).where(eq(geraetSchritt.geraetId, geraetId)).all().map((z) => [z.checkpunktId, z]));
+      for (const s of e.schritte) if (!plan.has(s.id)) throw new Abgelehnt(PLAN_GEAENDERT);
+      const neu = new Map(e.schritte.filter((s) => !s.an || s.eigenes).map((s) => [s.id, s]));
+      // Abweichungen zu Schritten, die gerade nicht im Plan stehen, bleiben liegen, bis es sie wieder gibt.
+      for (const id of alt.keys()) if (plan.has(id) && !neu.has(id)) tx.delete(geraetSchritt).where(and(eq(geraetSchritt.geraetId, geraetId), eq(geraetSchritt.checkpunktId, id))).run();
+      for (const [id, s] of neu) {
+        const t = { monate: s.eigenes?.monate ?? null, stunden: s.eigenes?.stunden ?? null };
+        const a = alt.get(id);
+        const w = { an: s.an, ...t, seit: s.eigenes ? (s.seit !== undefined ? s.seit : a && gleicherTakt(a, t) ? a.seit : heute) : null };
+        tx.insert(geraetSchritt).values({ geraetId, checkpunktId: id, ...w }).onConflictDoUpdate({ target: [geraetSchritt.geraetId, geraetSchritt.checkpunktId], set: w }).run();
+      }
     }
-    pruefeRegeln(tx);
+    if (e.eigene) schritteSchreiben(tx, { artId: g.artId, geraetId }, e.eigene, heute);
+    if (e.pruefungen) {
+      const katalog = new Set(tx.select({ id: pruefart.id }).from(pruefart).where(ne(pruefart.wer, "intern")).all().map((p) => p.id));
+      const standard = new Set(tx.select({ id: artPruefart.pruefartId }).from(artPruefart).where(eq(artPruefart.artId, g.artId)).all().map((z) => z.id));
+      tx.delete(geraetPruefart).where(eq(geraetPruefart.geraetId, geraetId)).run();
+      for (const p of e.pruefungen) {
+        if (!katalog.has(p.id)) throw new Abgelehnt("Diese Prüfung gibt es nicht mehr. Bitte neu laden.");
+        const eigenes = p.an ? p.eigenes : null;
+        if (p.an === standard.has(p.id) && !eigenes) continue;
+        tx.insert(geraetPruefart).values({ geraetId, pruefartId: p.id, an: p.an, monate: eigenes?.monate ?? null, stunden: eigenes?.stunden ?? null }).run();
+      }
+    }
+    pruefeKisten(tx, { geraetId }, heute);
   });
 }
 
-// ---------------------------------------------------------------- Gerätearten
+// ---------------------------------------------------------------- Prüfungen, die jemand anderes macht (IDA-368)
 
-/** Legt an oder ersetzt Prüfarten und Checkliste der Art; ihre Geräte folgen, ausgenommen ihre Abweichungen. */
-export function artSpeichern(db: WartungDb, id: string | null, e: ArtEingabe, jetzt: number): string {
-  return db.transaction((tx) => {
-    const artId = id ?? neueId();
-    const werte = { name: e.name, einzahl: e.einzahl, ikone: artIkone(e.ikone), stundenPflicht: e.stundenPflicht, kiste: e.kiste, aktualisiertAm: jetzt };
-    if (id) {
-      // Kiste ↔ Gerät mit Material draußen: die Entnahme ließe sich danach nicht mehr zurücklegen (IDA-372).
-      const alt = tx.select({ kiste: art.kiste }).from(art).where(eq(art.id, id)).get();
-      if (alt && alt.kiste !== e.kiste && tx.select({ id: entnahme.id }).from(entnahme).innerJoin(geraet, eq(geraet.id, entnahme.geraetId))
-        .where(and(eq(geraet.artId, id), isNull(entnahme.zurueckAm))).get()) {
-        throw new Abgelehnt("Erst zurücklegen: An einem Gerät dieser Art ist noch etwas unterwegs.", "kiste");
-      }
-      const r = tx.update(art).set(werte).where(eq(art.id, id)).run();
-      if (r.changes === 0) throw new Abgelehnt("Diese Geräteart gibt es nicht mehr.");
-    } else {
-      const position = tx.select({ n: sql<number>`coalesce(max(position), -1) + 1` }).from(art).get()?.n ?? 0;
-      tx.insert(art).values({ id: artId, ...werte, position, angelegtAm: jetzt }).run();
-    }
-
-    const bekannt = new Set(ladeKatalog(tx).map((p) => p.id));
-    if (e.pruefarten.some((p) => !bekannt.has(p))) throw new Abgelehnt("Eine der Prüfarten gibt es nicht mehr. Bitte neu laden.", "pruefarten");
-    const bisher = new Set(tx.select({ id: artPruefart.pruefartId }).from(artPruefart).where(eq(artPruefart.artId, artId)).all().map((z) => z.id));
-    const neu = new Set(e.pruefarten);
-    for (const p of bisher) if (!neu.has(p)) tx.delete(artPruefart).where(and(eq(artPruefart.artId, artId), eq(artPruefart.pruefartId, p))).run();
-    for (const p of neu) if (!bisher.has(p)) tx.insert(artPruefart).values({ artId, pruefartId: p }).run();
-
-    const punktIds = e.checkliste.map((p) => p.id).filter((x): x is string => x !== null);
-    const bestehendePunkte = new Set(tx.select({ id: checkpunkt.id }).from(checkpunkt).where(eq(checkpunkt.artId, artId)).all().map((p) => p.id));
-    tx.delete(checkpunkt).where(punktIds.length ? and(eq(checkpunkt.artId, artId), notInArray(checkpunkt.id, punktIds)) : eq(checkpunkt.artId, artId)).run();
-    // Ein Punkt gehört zu Prüfarten, die man selbst am Gerät erledigt (IDA-369); die Zuordnung wird nur geändert, wo sie sich ändert.
-    const selbst = new Set(ladeKatalog(tx).filter((p) => p.wer === "intern").map((p) => p.id));
-    const bisherZu = pruefartenJePunkt(tx);
-    e.checkliste.forEach((p, position) => {
-      const zu = p.pruefarten ?? [];
-      if (zu.some((x) => !selbst.has(x))) throw new Abgelehnt("Ein Punkt gehört zu einer Prüfart, die nicht selbst am Gerät erledigt wird. Bitte neu laden.", "checkliste");
-      const w = { text: p.text, hinweis: p.hinweis, position };
-      let pid = p.id;
-      if (pid && bestehendePunkte.has(pid)) tx.update(checkpunkt).set(w).where(eq(checkpunkt.id, pid)).run();
-      else {
-        pid = neueId();
-        tx.insert(checkpunkt).values({ id: pid, artId, ...w }).run();
-      }
-      const vorher = new Set(bisherZu.get(pid) ?? []);
-      const nachher = new Set(zu);
-      for (const x of vorher) if (!nachher.has(x)) tx.delete(checkpunktPruefart).where(and(eq(checkpunktPruefart.checkpunktId, pid), eq(checkpunktPruefart.pruefartId, x))).run();
-      for (const x of nachher) if (!vorher.has(x)) tx.insert(checkpunktPruefart).values({ checkpunktId: pid, pruefartId: x }).run();
-    });
-    pruefeRegeln(tx);
-    return artId;
-  });
+export function pruefartSpeichern(db: WartungDb, id: string | null, e: PruefartEingabe): string {
+  if (id) {
+    const r = db.update(pruefart).set(e).where(and(eq(pruefart.id, id), ne(pruefart.wer, "intern"))).run();
+    if (r.changes === 0) throw new Abgelehnt("Diese Prüfung gibt es nicht mehr.");
+    return id;
+  }
+  const neu = neueId();
+  const position = db.select({ n: sql<number>`coalesce(max(position), -1) + 1` }).from(pruefart).get()?.n ?? 0;
+  db.insert(pruefart).values({ id: neu, ...e, position }).run();
+  return neu;
 }
 
-export function artLoeschen(db: WartungDb, id: string): void {
-  const n = db.select({ n: sql<number>`count(*)` }).from(geraet).where(eq(geraet.artId, id)).get()?.n ?? 0;
-  if (n > 0) throw new Abgelehnt("Es gibt noch Geräte dieser Art, auch ausgemusterte.");
-  db.delete(art).where(eq(art.id, id)).run();
+/** Entfernt die Prüfung aus Katalog, Wartungsplänen und Geräten; der Verlauf behält ihren Namen. */
+export function pruefartLoeschen(db: WartungDb, id: string): void {
+  db.delete(pruefart).where(eq(pruefart.id, id)).run();
 }
 
 // ---------------------------------------------------------------- Geräte
@@ -285,36 +288,57 @@ export function artLoeschen(db: WartungDb, id: string): void {
 /** Im Lager gibt es kein Fach (IDA-477). */
 const mitFach = (e: GeraetEingabe): GeraetEingabe => (e.ortArt === "fahrzeug" ? e : { ...e, fach: "" });
 
-export function geraetAnlegen(db: WartungDb, e: GeraetEingabe, jetzt: number): string {
-  if (!db.select({ id: art.id }).from(art).where(eq(art.id, e.artId)).get()) throw new Abgelehnt("Diese Geräteart gibt es nicht mehr.", "artId");
-  const id = neueId();
-  db.insert(geraet).values({ id, ...mitFach(e), aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt }).run();
-  return id;
+const adresseBelegt = (db: WartungSchreiber, kurz: string, ausser?: string): boolean =>
+  !!db.select({ id: geraet.id }).from(geraet).where(and(eq(geraet.kurz, kurz), ausser ? ne(geraet.id, ausser) : undefined)).get();
+
+/** Die Kurzadresse für ein neues Gerät (IDA-520). */
+export const neueAdresse = (db: WartungSchreiber, name: string): string | null => freieAdresse(name, (k) => adresseBelegt(db, k));
+
+function pruefeAdresse(db: WartungSchreiber, kurz: string | undefined, id?: string): void {
+  if (kurz && adresseBelegt(db, kurz, id)) throw new Abgelehnt("Diese Adresse hat schon ein anderes Gerät.", "kurz");
 }
 
-export function geraetAendern(db: WartungDb, id: string, e: GeraetEingabe, jetzt: number): void {
-  if (!db.select({ id: art.id }).from(art).where(eq(art.id, e.artId)).get()) throw new Abgelehnt("Diese Geräteart gibt es nicht mehr.", "artId");
+/** Legt ein Gerät an, auf Wunsch zusammen mit dem Wartungsplan aus einer Vorlage. */
+export function geraetAnlegen(db: WartungDb, e: GeraetNeuEingabe, k: Pick<Kontext, "jetzt" | "heute">): string {
+  return db.transaction((tx) => {
+    const { vorlage, artId: gewaehlt, ...g } = e;
+    const artId = gewaehlt ?? neueId();
+    if (vorlage) planSchreiben(tx, artId, planAusVorlage(vorlage), null, k);
+    else if (!tx.select({ id: art.id }).from(art).where(eq(art.id, artId)).get()) throw new Abgelehnt("Diesen Wartungsplan gibt es nicht mehr.", "artId");
+    pruefeAdresse(tx, g.kurz);
+    const id = neueId();
+    tx.insert(geraet).values({ id, ...mitFach({ ...g, artId }), kurz: g.kurz ?? neueAdresse(tx, g.name), aktiv: true, angelegtAm: k.jetzt, aktualisiertAm: k.jetzt }).run();
+    return id;
+  });
+}
+
+export function geraetAendern(db: WartungDb, id: string, e: GeraetEingabe, k: Pick<Kontext, "jetzt" | "heute">): void {
+  if (!db.select({ id: art.id }).from(art).where(eq(art.id, e.artId)).get()) throw new Abgelehnt("Diesen Wartungsplan gibt es nicht mehr.", "artId");
   db.transaction((tx) => {
     // Eine andere Art würde eine offene Entnahme verwaisen lassen (Kiste ↔ Gerät kehrt den Rückweg um).
     const alt = tx.select({
       artId: geraet.artId, lagerbuchId: geraet.lagerbuchId, name: geraet.name, ortArt: geraet.ortArt, ort: geraet.ort, fahrzeugId: geraet.fahrzeugId, fach: geraet.fach,
     }).from(geraet).where(eq(geraet.id, id)).get();
-    if (alt && alt.artId !== e.artId && hatOffeneEntnahme(tx, id)) throw new Abgelehnt("Erst zurücklegen: Es ist noch etwas unterwegs.", "artId");
+    if (!alt) throw new Abgelehnt("Dieses Gerät gibt es nicht mehr.");
+    const andererPlan = alt.artId !== e.artId;
+    if (andererPlan && hatOffeneEntnahme(tx, id)) throw new Abgelehnt("Erst zurücklegen: Es ist noch etwas unterwegs.", "artId");
+    pruefeAdresse(tx, e.kurz, id);
     // IDA-477: aus dem Lagerbuch kommen Name, Ort und Fach von dort (`_lib/lagerbuch.ts`), auch über MCP.
-    const stamm = alt?.lagerbuchId ? { name: alt.name, ortArt: alt.ortArt, ort: alt.ort, fahrzeugId: alt.fahrzeugId, fach: alt.fach } : {};
-    const r = tx.update(geraet).set({ ...mitFach(e), ...stamm, aktualisiertAm: jetzt }).where(eq(geraet.id, id)).run();
-    if (r.changes === 0) throw new Abgelehnt("Dieses Gerät gibt es nicht mehr.");
-    // Eine andere Art bringt andere Prüfarten mit; die Abweichungen bleiben und müssen weiter zusammenpassen.
-    pruefeRegeln(tx);
+    const stamm = alt.lagerbuchId ? { name: alt.name, ortArt: alt.ortArt, ort: alt.ort, fahrzeugId: alt.fahrzeugId, fach: alt.fach } : {};
+    tx.update(geraet).set({ ...mitFach(e), ...stamm, ...(andererPlan ? { planSeit: k.heute } : {}), aktualisiertAm: k.jetzt }).where(eq(geraet.id, id)).run();
+    if (andererPlan) {
+      tx.update(checkpunkt).set({ artId: e.artId }).where(eq(checkpunkt.geraetId, id)).run();
+      pruefeKisten(tx, { geraetId: id }, k.heute);
+    }
   });
 }
 
-export function geraetAktiv(db: WartungDb, id: string, aktiv: boolean, jetzt: number): void {
+export function geraetAktiv(db: WartungDb, id: string, aktiv: boolean, k: Pick<Kontext, "jetzt" | "heute">): void {
   db.transaction((tx) => {
     if (!aktiv && hatOffeneEntnahme(tx, id)) throw new Abgelehnt("Erst zurücklegen: Es ist noch etwas unterwegs.");
-    tx.update(geraet).set({ aktiv, aktualisiertAm: jetzt }).where(eq(geraet.id, id)).run();
-    // Während es ausgemustert war, können sich Katalog und Art geändert haben: sein Prüfplan muss wieder passen.
-    if (aktiv) pruefeRegeln(tx);
+    tx.update(geraet).set({ aktiv, aktualisiertAm: k.jetzt }).where(eq(geraet.id, id)).run();
+    // Während es ausgemustert war, kann sich der Plan geändert haben.
+    if (aktiv) pruefeKisten(tx, { geraetId: id }, k.heute);
   });
 }
 
@@ -381,21 +405,6 @@ export function inhaltSpeichern(db: WartungDb, geraetId: string, liste: InhaltEi
   });
 }
 
-/**
- * Die Punkte der Prüfung am Gerät: die Punkte der Checkliste der Art, die zu dieser Prüfart gehören (IDA-369), bei
- * einer Materialkiste ihre Inhaltsliste.
- */
-function pruefpunkte(db: WartungSchreiber, g: { id: string; artId: string }, kiste: boolean, pruefartId: string) {
-  if (kiste) {
-    return db.select().from(inhalt).where(eq(inhalt.geraetId, g.id)).orderBy(inhalt.position).all()
-      .map((p) => ({ id: p.id, text: p.text, soll: p.soll as number | null, bemerkung: p.bemerkung }));
-  }
-  const zu = pruefartenJePunkt(db);
-  return db.select().from(checkpunkt).where(eq(checkpunkt.artId, g.artId)).orderBy(checkpunkt.position).all()
-    .filter((p) => punktGilt({ pruefarten: zu.get(p.id) }, pruefartId))
-    .map((p) => ({ id: p.id, text: p.text, soll: null as number | null, bemerkung: "" }));
-}
-
 // ---------------------------------------------------------------- Unterlagen (IDA-300)
 
 /** Trägt eine schon abgelegte Datei am Gerät ein, hinten an. */
@@ -431,12 +440,12 @@ export function unterlageVerschieben(db: WartungDb, id: string, richtung: -1 | 1
   });
 }
 
-/** Wartung oder Elektroprüfung, von der Verwaltung eingetragen. */
+/** Eine Prüfung, die jemand anderes gemacht hat, von der Verwaltung eingetragen. */
 export function erledigtEintragen(db: WartungDb, geraetId: string, e: ErledigtEingabe, k: Kontext): void {
   db.transaction((tx) => {
     const g = aktivesGeraet(tx, geraetId);
     const f = geltende(ladePruefplan(tx, g)).find((v) => v.id === e.pruefartId);
-    if (!f) throw new Abgelehnt("Diese Prüfart gilt für das Gerät nicht mehr.");
+    if (!f) throw new Abgelehnt("Diese Prüfung gilt für das Gerät nicht mehr.");
     if (e.am > k.heute) throw new Abgelehnt("Das Datum liegt in der Zukunft.", "am");
     if (f.stunden && e.stunden === null) throw new Abgelehnt("Für das Stundenintervall nötig.", "stunden");
     tx.insert(eintrag).values({
@@ -518,14 +527,16 @@ export function schonGesendet(
 }
 
 /**
- * Die Prüfung am Gerät. Jeder Punkt der Checkliste ist beantwortet; ein Punkt mit Mangel wird ein Mangel (mit
- * dem Foto, das die Route schon abgelegt hat). „In Ordnung“ geht nur ohne Mangel, und ein schlechteres Ergebnis
- * ohne einzelnen Punkt braucht eine Bemerkung: sie wird dann der Mangel — sonst stünde ein Gerät auf „mit
- * Mangel“, das niemand beheben kann.
+ * Die Wartung am Gerät (IDA-520). Je Schritt steht „erledigt“, „Mangel“ oder „Heute nicht“ da; erledigt ist auch ein
+ * Schritt mit Mangel, „Heute nicht“ und was fehlt, bleiben fällig. Ein Schritt mit Mangel wird ein Mangel (mit dem Foto,
+ * das die Route schon abgelegt hat). „In Ordnung“ geht nur ohne Mangel, und ein schlechteres Ergebnis ohne einzelnen
+ * Schritt braucht eine Bemerkung: sie wird dann der Mangel — sonst stünde ein Gerät auf „mit Mangel“, das niemand
+ * beheben kann.
  *
- * Bei einer Materialkiste (IDA-335) sind die Punkte ihre Inhaltsliste: „fehlt“ braucht keinen Text, denn die
+ * Eine Materialkiste (IDA-335) wird durchgezählt, Position für Position: „fehlt“ braucht keinen Text, denn die
  * Position sagt schon, was fehlt; der Mangel trägt `fehlt` und die Position und erscheint so in „Was steht an“.
- * Je Position gibt es höchstens einen offenen Fehlt-Mangel, und eine wieder vollständig gezählte behebt ihn.
+ * Je Position gibt es höchstens einen offenen Fehlt-Mangel, und eine wieder vollständig gezählte behebt ihn. Eine
+ * Zählung erledigt alle Schritte der Kiste, auch „nach Benutzung“.
  * Fotos, die so keinem neuen Mangel zugeordnet werden, nennt `ungenutzteFotos`; die Route räumt sie weg.
  */
 export function pruefungAbschliessen(
@@ -538,28 +549,33 @@ export function pruefungAbschliessen(
   return db.transaction((tx) => {
     const g = aktivesGeraet(tx, geraetId);
     const a = tx.select().from(art).where(eq(art.id, g.artId)).get()!;
-    // Die Rückgabe der ganzen Kiste zählt als Prüfung nach Frist, nie als eine auf Anlass (Abgleich mit IDA-369).
-    const staende = (ladeGeraet(tx, geraetId, k.heute)?.staende ?? []).filter((f) => !p.rueckgabe || !f.vorlage.anlass);
-    const stand = pruefungAmGeraet(staende, p.pruefartId);
-    if (!stand) throw new Abgelehnt(p.pruefartId ? "Diese Prüfung gilt für das Gerät nicht mehr." : "Für dieses Gerät gibt es keine Prüfung am Gerät.");
-    const pruefFrist = stand.vorlage;
-    const punkte = pruefpunkte(tx, g, a.kiste, pruefFrist.id);
+    const zeile = ladeGeraet(tx, geraetId, k.heute)!;
+    const stand = wartungAmGeraet(zeile.staende, p.rueckgabe ? "wartung" : p.art);
+    if (!stand) throw new Abgelehnt(p.art ? "Diese Wartung gilt für das Gerät nicht mehr." : "Für dieses Gerät gibt es nichts zu warten.");
+    // Alle Schritte dieser Wartung, auch die noch nicht fälligen: wer die Seite länger offen hatte, verliert nichts.
+    const moeglich = zeile.schritte.filter((s) => s.an && (a.kiste || s.anlass === stand.vorlage.anlass));
+    const antwort = new Map(p.antworten.map((x) => [x.punktId, x]));
+    const bekannt = new Set(moeglich.map((s) => s.id));
+    if (!a.kiste && p.antworten.some((x) => !bekannt.has(x.punktId))) throw new Abgelehnt("Der Wartungsplan hat sich geändert. Bitte die Wartung neu starten.");
+    const punkte = a.kiste
+      ? tx.select().from(inhalt).where(eq(inhalt.geraetId, g.id)).orderBy(inhalt.position).all()
+        .map((x) => ({ id: x.id, text: x.text, soll: x.soll as number | null, bemerkung: x.bemerkung }))
+      : moeglich.filter((s) => antwort.has(s.id)).map((s) => ({ id: s.id, text: s.text, soll: null as number | null, bemerkung: "" }));
     if (a.kiste && punkte.length === 0) throw new Abgelehnt("Die Kiste hat noch keine Inhaltsliste.");
     // IDA-372: unterwegs ist nichts zu zählen. Eine ganz entnommene Kiste wird nur über `rueckgabe` durchgezählt,
     // und zwar gegen den vollen Soll; sonst zählt je Position `soll − unterwegs`.
     const weg = a.kiste ? unterwegsStand(tx, geraetId) : null;
     if (p.rueckgabe && p.rueckgabe !== weg?.ganz?.id) {
       // Ein zweites Telefon, das dieselbe Kiste zurücklegt, kommt zu spät, ist aber nicht ungültig.
-      const bekannt = tx.select({ id: entnahme.id }).from(entnahme).where(and(eq(entnahme.id, p.rueckgabe), eq(entnahme.geraetId, geraetId))).get();
-      throw new Abgelehnt(bekannt ? SCHON_ZURUECK : UNGUELTIG);
+      const frueher = tx.select({ id: entnahme.id }).from(entnahme).where(and(eq(entnahme.id, p.rueckgabe), eq(entnahme.geraetId, geraetId))).get();
+      throw new Abgelehnt(frueher ? SCHON_ZURUECK : UNGUELTIG);
     }
     if (weg?.ganz && !p.rueckgabe) {
       throw new Abgelehnt(`Die Kiste ist unterwegs seit ${TAG_MONAT.format(weg.ganz.seit)} Durchzählen geht, wenn sie zurück ist.`);
     }
     const unterwegs = (id: string) => (p.rueckgabe ? 0 : weg?.jePosition.get(id) ?? 0);
-    const antwort = new Map(p.antworten.map((x) => [x.punktId, x]));
-    const meldung = a.kiste ? "Die Inhaltsliste hat sich geändert. Bitte neu durchzählen." : "Die Checkliste hat sich geändert. Bitte die Prüfung neu starten.";
-    if (punkte.some((pk) => !antwort.has(pk.id)) || (a.kiste && antwort.size !== punkte.length)) throw new Abgelehnt(meldung);
+    const meldung = "Die Inhaltsliste hat sich geändert. Bitte neu durchzählen.";
+    if (a.kiste && (antwort.size !== punkte.length || punkte.some((pk) => !antwort.has(pk.id)))) throw new Abgelehnt(meldung);
     // Gezählt wurde gegen Menge, Wortlaut und Bemerkung auf dem Bildschirm; hat sie jemand inzwischen geändert, gilt die Zählung nicht.
     const anders = (pk: (typeof punkte)[number]) => {
       const x = antwort.get(pk.id)!;
@@ -569,7 +585,10 @@ export function pruefungAbschliessen(
     if (!a.kiste && a.stundenPflicht && p.stunden === null) throw new Abgelehnt("Betriebsstunden fehlen.", "stunden");
     pruefeStunden(p.stunden, g.stunden);
 
-    const mitMangel = punkte.filter((pk) => !antwort.get(pk.id)!.ok);
+    const spaeter = (id: string) => !a.kiste && !!antwort.get(id)?.spaeter;
+    const erledigt = a.kiste ? moeglich : moeglich.filter((s) => antwort.has(s.id) && !spaeter(s.id));
+    if (erledigt.length === 0) throw new Abgelehnt("Mindestens ein Schritt muss erledigt sein.");
+    const mitMangel = punkte.filter((pk) => !spaeter(pk.id) && !antwort.get(pk.id)!.ok);
     if (!a.kiste && mitMangel.some((pk) => !antwort.get(pk.id)!.text)) throw new Abgelehnt("Bei jedem Mangel kurz beschreiben, was los ist.");
     if (mitMangel.length > 0 && p.ergebnis === "ok") throw new Abgelehnt("Mit Mangel ist das Ergebnis nicht „In Ordnung“.", "ergebnis");
     if (mitMangel.length === 0 && p.ergebnis !== "ok" && !p.notiz) {
@@ -593,13 +612,16 @@ export function pruefungAbschliessen(
     const nochOffen = mitMangel.filter((pk) => offenFehlt.has(pk.id)).map((pk) => offenFehlt.get(pk.id)!);
     const wiederDa = punkte.filter((pk) => antwort.get(pk.id)!.ok && offenFehlt.has(pk.id)).map((pk) => offenFehlt.get(pk.id)!);
 
-    const pruefung = {
-      id: p.sendung, geraetId, typ: "pruefung" as const, pruefartId: pruefFrist.id, titel: pruefFrist.name,
+    const was = !a.kiste && !stand.vorlage.anlass ? umfang(erledigt) : "";
+    tx.insert(eintrag).values({
+      id: p.sendung, geraetId, typ: "pruefung", titel: was ? `${stand.vorlage.name}: ${was}` : stand.vorlage.name,
       am: k.heute, stunden: p.stunden, wer: k.wer, notiz: p.notiz, ergebnis: p.ergebnis,
-      antworten: JSON.stringify(punkte.map((pk) => ({ text: pk.soll === null ? pk.text : `${pk.soll} × ${pk.text}`, ok: antwort.get(pk.id)!.ok }))),
+      antworten: JSON.stringify(punkte.map((pk) => ({
+        text: pk.soll === null ? pk.text : `${pk.soll} × ${pk.text}`, ok: antwort.get(pk.id)!.ok, ...(spaeter(pk.id) ? { spaeter: true } : {}),
+      }))),
       maengel: maengel.length, angelegtAm: k.jetzt,
-    };
-    tx.insert(eintrag).values(pruefung).run();
+    }).run();
+    for (const s of erledigt) tx.insert(eintragSchritt).values({ eintragId: p.sendung, checkpunktId: s.id }).run();
     if (p.stunden !== null) tx.update(geraet).set({ stunden: p.stunden, aktualisiertAm: k.jetzt }).where(eq(geraet.id, geraetId)).run();
     for (const m of maengel) {
       tx.insert(mangel).values({
@@ -625,10 +647,8 @@ export function pruefungAbschliessen(
         id: neueId(), geraetId, typ: "behoben", titel: "Wieder vollständig", am: k.heute, wer: k.wer, notiz: m.text, angelegtAm: k.jetzt,
       }).run();
     }
-    // Bei einer Kiste ist „nach Benutzung“ dasselbe Durchzählen: wird sie mit der Rückkehr fällig, erfüllt diese Zählung
-    // sie mit, als eigener Eintrag; die Mängel hängen nur am ersten (Entscheidung 08.11.2026).
-    const nachBenutzung = p.rueckgabe ? ganzeSchliessen(tx, geraetId, p.rueckgabe, k) : null;
-    if (nachBenutzung) tx.insert(eintrag).values({ ...pruefung, id: neueId(), pruefartId: nachBenutzung.id, titel: nachBenutzung.name, maengel: 0 }).run();
+    // Die Rückkehr trägt denselben Zeitpunkt wie die Zählung und gilt damit als erledigt.
+    if (p.rueckgabe) ganzeSchliessen(tx, geraetId, p.rueckgabe, k);
     const genutzt = new Set(maengel.map((m) => m.id));
     return { maengel: maengel.length, ungenutzteFotos: [...fotos.values()].filter((id) => !genutzt.has(id)) };
   });
@@ -637,7 +657,7 @@ export function pruefungAbschliessen(
 export const ANLASS_TITEL: Record<Anlass, string> = { einsatz: "Eingesetzt", rueckkehr: "Zurück vom Einsatz" };
 
 /**
- * „Wird eingesetzt“ bzw. „Zurück“ (IDA-369): danach ist die Prüfart mit diesem Anlass fällig, bis jemand sie abhakt.
+ * „Wird eingesetzt“ bzw. „Zurück“ (IDA-369): danach sind die Schritte mit diesem Anlass fällig, bis jemand sie abhakt.
  * Steht das Gerät schon so da (doppelt getippt, zwei Telefone), geschieht nichts. Eine Kiste geht stattdessen über
  * Entnehmen und Zurücklegen, die denselben Vermerk schreiben (`anlassSchreiben`); so gibt es je Kiste einen Weg.
  */

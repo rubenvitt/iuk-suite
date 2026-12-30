@@ -33,9 +33,9 @@ import { VerwaltungsRahmen } from "../_ui/VerwaltungsRahmen";
  * antwortete dann mit 404 — der Login waere eine Sackgasse, und die
  * Rollentrennung haette einen Umweg, der die Existenz des Pfades verraet.
  *
- * KEINE Server Action verlaesst sich auf dieses Layout: eine Seiten- oder
- * Layout-Pruefung erstreckt sich nicht auf die Actions darunter, jede ruft
- * `requireFilesAccess()` selbst (§2.4).
+ * KEINE Seite und KEINE Server Action verlaesst sich auf dieses Layout
+ * (IDA-505, `files/riegel.test.ts`).
+ * Jede Seite ruft beide Riegel selbst, jede Action `requireFilesAccess()` (§2.4).
  */
 export default async function FilesVerwaltungsLayout({
   children,

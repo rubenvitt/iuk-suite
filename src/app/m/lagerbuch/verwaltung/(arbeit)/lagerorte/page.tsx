@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { buchungen } from "../../../_db/schema";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { LagerorteListe, type LagerortZeile } from "./LagerorteListe";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,7 @@ export default async function LagerorteSeite({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireLagerbuchAdmin();
   return lagerorteSeitenInhalt(getDb(), einWert((await searchParams).lager));
 }
 

@@ -140,10 +140,10 @@ async function rueckkehrZiel(): Promise<string> {
 }
 
 /**
- * DER AUTH-BACKSTOP DES MODULS — eine Stelle, drei Aufrufergruppen.
+ * DER AUTH-BACKSTOP DES MODULS — eine Stelle, vier Aufrufergruppen.
  *
- * Gerufen von `(verwaltung)/layout.tsx`, vom Rollen-Verteiler `page.tsx`
- * (Zweig `verwaltung`) und von JEDER Server Action. Die dritte Gruppe ist die,
+ * Gerufen von `(verwaltung)/layout.tsx`, jeder Seite darunter (IDA-505), vom Verteiler
+ * `page.tsx` (Zweig `verwaltung`) und von JEDER Server Action. Die letzte Gruppe ist die,
  * die man vergisst: eine Seiten-Pruefung erstreckt sich NICHT auf die Actions
  * darunter (Next-Doku `data-security.md:282,329`), und in der Alt-App fehlte sie
  * in allen drei Actions (`dashboard/actions.ts` ohne einen einzigen

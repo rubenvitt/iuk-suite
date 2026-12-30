@@ -17,6 +17,7 @@ import { EinheitenZuweisung } from "./EinheitenZuweisung";
 import { FaecherEditor } from "./FaecherEditor";
 import { GrundrissEditor } from "./GrundrissEditor";
 import { FachplanAktionen } from "./FachplanAktionen";
+import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -113,6 +114,7 @@ export function fachplanInhalt(db: DB, id: string, typen: ReadonlyMap<string, st
 }
 
 export default async function FachplanSeite({ params }: { params: Promise<{ id: string }> }) {
+  await requireLagerbuchAdmin();
   const { id } = await params;
   return fachplanInhalt(getDb(), id, stammTypen());
 }

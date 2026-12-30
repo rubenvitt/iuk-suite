@@ -3,10 +3,11 @@ import { desc } from "drizzle-orm";
 
 import { getDb } from "../../_db/client";
 import { zugangslinks } from "../../_db/schema";
-import { hostFuerRolle, oeffentlicheUrl } from "../../_lib/hostRolle";
+import { hostFuerRolle, oeffentlicheUrl, requireRolle } from "../../_lib/hostRolle";
 import { entschaerfeTitel } from "../../_lib/zip";
 import { zeitpunktInZone } from "../../_lib/zeit";
 import { ZugangslinksListe, type ZugangslinkZeile } from "../../_ui/ZugangslinksListe";
+import { requireFilesAccess } from "../../_lib/access";
 
 /**
  * DIE ABGABELINK-SEITE (Spec §8.6, §10.1; Plan T39).
@@ -23,11 +24,9 @@ import { ZugangslinksListe, type ZugangslinkZeile } from "../../_ui/Zugangslinks
  *    Server und Client an der Ablaufsekunde verschieden — die Zeile stuende dann
  *    auf „gueltig", waehrend jede Abgabe abgewiesen wird.
  *
- * KEIN EIGENER ZUGRIFFSRIEGEL, und das ist entschieden: diese Seite liegt IN
- * der Route-Group `(verwaltung)`, deren Layout `requireRolle("verwaltung")` und
- * `requireFilesAccess()` als erste Anweisungen traegt. Die Wurzelseite
- * `page.tsx` ruft beides ein zweites Mal, weil sie AUSSERHALB aller Groups liegt
- * und das Group-Layout fuer sie nicht greift (§3.5) — hier greift es.
+ * EIGENER ZUGRIFFSRIEGEL, vor jeder Abfrage (IDA-505): das Layout der
+ * Route-Group `(verwaltung)` traegt denselben, ersetzt ihn hier aber nicht
+ * (`posteingang/page.tsx`).
  *
  * `select()` OHNE ARGUMENT IST IM MODUL NICHT ERLAUBT: die Spalten werden
  * aufgezaehlt, damit `token_hash` die Datenbank gar nicht erst verlaesst. Die
@@ -69,6 +68,8 @@ function byteText(bytes: number): string {
 }
 
 export default async function FilesZugangslinksSeite() {
+  requireRolle("verwaltung", await headers());
+  await requireFilesAccess();
   const kopfzeilen = await headers();
 
   /*

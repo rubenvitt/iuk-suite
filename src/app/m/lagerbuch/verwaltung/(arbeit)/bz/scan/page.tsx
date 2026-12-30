@@ -1,5 +1,6 @@
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { BzScanner } from "./BzScanner";
+import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,8 @@ export const dynamic = "force-dynamic";
  * tastaturbedienten Verwaltung. Diese Seite bleibt deshalb bewusst bei 56px
  * statt auf 44px umgestellt zu werden.
  */
-export default function BzScanSeite() {
+export default async function BzScanSeite() {
+  await requireLagerbuchAdmin();
   return (
     <>
       <SeitenKopf

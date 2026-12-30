@@ -7,6 +7,7 @@ import { verwaltungscheckDaten } from "../../../../../_lib/lesepfade/verwaltungs
 import { verwaltungDetailPfad } from "../../../../../_lib/verwaltungPfad";
 import { SeitenKopf } from "../../../../../_ui/SeitenKopf";
 import { VerwaltungsZaehlung } from "./VerwaltungsZaehlung";
+import { requireLagerbuchAdmin } from "../../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,7 @@ export default async function ZaehlenSeite({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireLagerbuchAdmin();
   const { id } = await params;
   return zaehlenInhalt(getDb(), id);
 }
