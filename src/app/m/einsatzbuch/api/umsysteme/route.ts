@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   const db = getDb();
   const r = rechnerAusToken(db, bearerAus(req));
   if (!r) {
-    auditDenied("einsatzbuch");
+    if (bearerAus(req)) auditDenied("einsatzbuch");
     return fehler(401, "geraet_ungueltig", "Das Geräte-Token gilt nicht mehr.");
   }
   kontakt(db, r.id, new Date());

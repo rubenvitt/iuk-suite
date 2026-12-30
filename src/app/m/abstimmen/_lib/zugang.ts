@@ -53,8 +53,8 @@ export function akteurAus(viewer: Viewer): Akteur {
 export async function requireAbstimmenAktion(): Promise<Akteur> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
-  if (!istAbstimmenHost(kopf)) { auditDenied("abstimmen", auditActor(viewer)); throw new Error("Forbidden"); }
   if (!viewer) throw new Error("Forbidden");
+  if (!istAbstimmenHost(kopf)) { auditDenied("abstimmen", auditActor(viewer)); throw new Error("Forbidden"); }
   if (!hatAbstimmenZugang(viewer.groups)) { auditDenied("abstimmen", auditActor(viewer)); throw new Error("Forbidden"); }
   return akteurAus(viewer);
 }

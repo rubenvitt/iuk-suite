@@ -62,7 +62,9 @@ it("keeps authorization denial and prepared delivery effective during audit writ
 });
 it("distinguishes provided, denied and failed delivery without logging ordinary missing resources", async () => {
   for (const status of [200, 401, 403, 404, 500]) await auditDelivery("files", "download", "file", { kind: "anonymous" }, () => new Response(null, { status }));
-  expect(queryAuditEvents().events.filter(e => e.action === "download").map(e => e.result).sort()).toEqual(["denied", "denied", "failure", "success"]);
+  const events = queryAuditEvents().events;
+  expect(events.filter(e => e.action === "download").map(e => e.result).sort()).toEqual(["failure", "success"]);
+  expect(events.filter(e => e.action === "access_denied").map(e => e.objectType)).toEqual(["file", "file"]);
 });
 
 

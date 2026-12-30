@@ -275,8 +275,8 @@ export async function ausleihZugangOderNull(db: DB): Promise<AusleihZugang | nul
 export async function requireAusleihZugang(db: DB): Promise<AusleihZugang> {
   const b = await befund(db);
   if (b.ok) return b.zugang;
+  if (!b.hatteCookie) redirect("/");   // kein Cookie = kein Zugangsversuch, also keine Audit-Zeile (IDA-506)
   auditDenied("radio");
-  if (!b.hatteCookie) redirect("/");
   redirect(b.grund === "gesperrt" ? "/abmelden?grund=gesperrt" : "/abmelden?grund=abgelaufen");
 }
 
@@ -303,6 +303,6 @@ export async function requireAusleihSchreibend(
   db: DB,
 ): Promise<{ ok: true; zugang: AusleihZugang } | { ok: false; grund: SperrGrund }> {
   const b = await befund(db);
-  if (!b.ok) auditDenied("radio");
+  if (!b.ok && b.hatteCookie) auditDenied("radio");
   return b.ok ? { ok: true, zugang: b.zugang } : { ok: false, grund: b.grund };
 }

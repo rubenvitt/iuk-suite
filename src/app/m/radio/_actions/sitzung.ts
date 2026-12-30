@@ -190,6 +190,6 @@ export async function beenden(): Promise<void> {
 
   // AEUSSERER Pfad — die Modulwurzel ist das Gate (Entscheidung E1). ⚠️ NICHT in einem
   // `try`/`catch`: `redirect()` arbeitet ueber einen geworfenen Sentinel.
-  auditEvent({ module: "radio", action: "sign_out", objectType: "session", result: "success", origin: "server" }, actor);
+  if (actor.kind !== "anonymous") auditEvent({ module: "radio", action: "sign_out", objectType: "session", result: "success", origin: "server" }, actor);
   redirect("/");
 }
