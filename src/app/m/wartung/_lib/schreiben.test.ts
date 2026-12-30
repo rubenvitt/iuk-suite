@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import type { DirectoryResult } from "@/core/directory";
-import { artPruefart, checkpunkt, eintrag, geraet, geraetPruefart, inhalt, mangel, pruefart, unterlage, verwalter } from "../_db/schema";
+import { artPruefart, checkpunkt, eintrag, eintragSchritt, geraet, geraetPruefart, geraetSchritt, inhalt, mangel, unterlage, verwalter } from "../_db/schema";
 import { entnehmen, zuruecklegen } from "./ausleihe";
 import { unterwegsStand } from "./unterwegs";
 import { ladeArten, ladeInhalt, ladeGeraet, ladeKatalog, ladePruefarten } from "./daten";
 import {
-  Abgelehnt, artLoeschen, artSpeichern, erledigtEintragen, geraetAktiv, geraetAnlegen, geraetLoeschen, gruppeLoeschen, gruppeSpeichern, mangelBeheben, mangelMelden,
-  neueId, pruefartLoeschen, pruefartSpeichern, pruefplanSpeichern, pruefungAbschliessen, schonGesendet, stundenEintragen,
+  Abgelehnt, erledigtEintragen, geraetAktiv, geraetAendern, geraetAnlegen, geraetLoeschen, geraetPlanSpeichern, gruppeLoeschen, gruppeSpeichern, mangelBeheben, mangelMelden,
+  neueId, planAusVorlage, planLoeschen, planSpeichern, pruefartLoeschen, pruefartSpeichern, pruefungAbschliessen, schonGesendet, stundenEintragen,
   ungepushteAusfaelle, unterlageAnlegen, inhaltSpeichern,
 } from "./schreiben";
 import { merkePerson, verwalterHinzufuegen } from "./personen";
 import { START } from "./startbestand";
+import { VORLAGEN } from "./vorlagen";
 import { testDb } from "./testDb";
 
 const OHNE_VERZEICHNIS: DirectoryResult = { status: "unconfigured", people: [] };
@@ -22,11 +23,27 @@ const K = { jetzt: Date.UTC(2026, 10, 3, 10), heute: HEUTE, wer: "Helfer A" };
 function mitStromerzeuger() {
   const db = testDb();
   const id = geraetAnlegen(db, {
-    gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Stromerzeuger 8 kVA", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
+    vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Stromerzeuger 8 kVA", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
     seriennr: "", ortArt: "fahrzeug", ort: "GW-Technik", fahrzeugId: null, fach: "", stunden: 100,
-  }, K.jetzt);
+  }, K);
   const punkte = db.select().from(checkpunkt).where(eq(checkpunkt.artId, START.art.stromerzeuger)).orderBy(checkpunkt.position).all();
   return { db, id, punkte };
+}
+
+/** Ein Plan so, wie ihn die Verwaltung wieder hinschickt. */
+function planVon(db: ReturnType<typeof testDb>, id: string) {
+  const a = ladeArten(db).find((x) => x.id === id)!;
+  const katalog = ladeKatalog(db);
+  return {
+    stand: a.stand,
+    plan: {
+      name: a.name, ikone: a.ikone, stundenPflicht: a.stundenPflicht, kiste: a.kiste, schritte: a.schritte,
+      pruefungen: a.pruefungen.map((p) => {
+        const k = katalog.find((x) => x.id === p.pruefartId)!;
+        return { id: k.id, name: k.name, wer: k.wer, monate: p.monate ?? k.monate, stunden: p.monate === null && p.stunden === null ? k.stunden : p.stunden };
+      }),
+    },
+  };
 }
 
 const alleOk = (punkte: { id: string }[]) => punkte.map((p) => ({ punktId: p.id, ok: true, text: "" }));
@@ -35,44 +52,39 @@ describe("Prüfanleitung (IDA-372)", () => {
   it("speichert die Prüfanleitung am Gerät und liest sie zurück", () => {
     const db = testDb();
     const id = geraetAnlegen(db, {
-      gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "X", hersteller: "", typ: "", hinweise: "",
+      vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "X", hersteller: "", typ: "", hinweise: "",
       seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
       pruefanleitung: "Kabel auf Knicke ansehen.\nAlles zählen.",
-    }, K.jetzt);
+    }, K);
     expect(ladeGeraet(db, id, HEUTE)!.pruefanleitung).toBe("Kabel auf Knicke ansehen.\nAlles zählen.");
   });
 });
 
 describe("Startbestand", () => {
-  it("bringt vier Arten mit Prüfarten und Checklisten mit, dazu Materialkisten, Medizingeräte und Trinkwasserschläuche", () => {
+  it("bringt Wartungspläne mit Schritten und fremden Prüfungen mit", () => {
     const arten = ladeArten(testDb());
-    expect(arten.map((a) => a.name)).toEqual([
-      "Stromerzeuger", "Heizungen", "Akkus und Powerstationen", "IT und Netzwerk", "Materialkisten", "Medizingeräte", "Trinkwasserschläuche",
+    expect(arten.map((a) => [a.name, a.schritte.length, a.pruefungen.map((p) => p.pruefartId)])).toEqual([
+      ["Stromerzeuger", 8, [START.pruefart.wartung, START.pruefart.dguv]],
+      ["Heizungen", expect.any(Number), [START.pruefart.heizsaison]],
+      ["Akkus und Powerstationen", expect.any(Number), [START.pruefart.dguv]],
+      ["IT und Netzwerk", expect.any(Number), [START.pruefart.dguv]],
+      ["Materialkisten", 1, []],
+      ["Medizingeräte", 0, [START.pruefart.mtk]],
+      ["Trinkwasserschläuche", 4, []],
     ]);
-    expect(arten.find((a) => a.id === START.art.medizin)!.pruefarten).toEqual([START.pruefart.mtk]);
-    const schlauch = arten.find((a) => a.id === START.art.trinkwasserschlauch)!;
-    expect(schlauch.pruefarten).toEqual([START.pruefart.desinfektion]);
-    expect(schlauch.checkliste).toHaveLength(4);
-    const strom = arten[0];
-    expect(strom.stundenPflicht).toBe(true);
-    expect(strom.pruefarten).toEqual([START.pruefart.quartal, START.pruefart.wartung, START.pruefart.dguv]);
-    expect(strom.checkliste).toHaveLength(8);
+    expect(arten[0].stundenPflicht).toBe(true);
+    expect(new Set(arten[0].schritte.map((s) => s.monate))).toEqual(new Set([3]));
+    expect(new Set(arten.at(-1)!.schritte.map((s) => s.monate))).toEqual(new Set([6]));
   });
 
-  it("legt gleichnamige Fristen der Arten zu einer Prüfart zusammen (IDA-368)", () => {
-    const db = testDb();
-    expect(ladeKatalog(db).map((p) => [p.id, p.name, p.wer, p.monate, p.stunden])).toEqual([
-      [START.pruefart.quartal, "Quartalsprüfung", "intern", 3, null],
+  it("im Katalog steht nur, was jemand anderes macht (IDA-520)", () => {
+    expect(ladeKatalog(testDb()).map((p) => [p.id, p.name, p.wer, p.monate, p.stunden])).toEqual([
       [START.pruefart.wartung, "Wartung", "fachfirma", 12, 100],
       [START.pruefart.dguv, "Elektroprüfung (DGUV V3)", "elektrofachkraft", 12, null],
       [START.pruefart.heizsaison, "Wartung vor der Heizsaison", "fachfirma", 12, null],
       [START.pruefart.mtk, "Messtechnische Kontrolle (MTK)", "fachfirma", 24, null],
       [START.pruefart.stk, "Sicherheitstechnische Kontrolle (STK)", "fachfirma", 24, null],
-      [START.pruefart.desinfektion, "Desinfektion", "intern", 6, null],
     ]);
-    const arten = ladeArten(db);
-    expect(arten.find((a) => a.id === START.art.it)!.pruefarten).toEqual([START.pruefart.quartal, START.pruefart.dguv]);
-    expect(arten.find((a) => a.id === START.art.kiste)!.pruefarten).toEqual([START.pruefart.quartal]);
   });
 });
 
@@ -96,16 +108,27 @@ describe("Prüfung am Gerät", () => {
     const g = ladeGeraet(db, id, HEUTE)!;
     expect(g.stunden).toBe(110);
     expect(g.zustand).toBe("ok");
-    const quartal = g.staende.find((f) => f.vorlage.id === START.pruefart.quartal)!;
-    expect(quartal.letzte).toEqual({ am: HEUTE, stunden: 110, zeit: K.jetzt });
-    expect(quartal.stufe).toBe("ok");
+    const wartung = g.staende.find((f) => f.vorlage.id === "wartung")!;
+    expect(wartung).toMatchObject({ letzte: { am: HEUTE, stunden: 110, zeit: K.jetzt }, stufe: "ok", faelligAm: "2027-02-03" });
   });
 
-  it("verlangt jeden Punkt, Stunden bei Pflicht und keinen Rückschritt", () => {
+  it("verlangt Stunden bei Pflicht und keinen Rückschritt, und mindestens ein Schritt ist erledigt", () => {
     const { db, id, punkte } = mitStromerzeuger();
-    expect(() => pruefungAbschliessen(db, id, { sendung: neueId(), stunden: 110, antworten: alleOk(punkte).slice(1), ergebnis: "ok", notiz: "" }, new Map(), K)).toThrow(Abgelehnt);
+    expect(() => pruefungAbschliessen(db, id, { sendung: neueId(), stunden: 110, antworten: alleOk(punkte).map((a) => ({ ...a, spaeter: true })), ergebnis: "ok", notiz: "" }, new Map(), K)).toThrow(/Mindestens ein Schritt/);
     expect(() => pruefungAbschliessen(db, id, { sendung: neueId(), stunden: null, antworten: alleOk(punkte), ergebnis: "ok", notiz: "" }, new Map(), K)).toThrow("Betriebsstunden fehlen.");
     expect(() => pruefungAbschliessen(db, id, { sendung: neueId(), stunden: 90, antworten: alleOk(punkte), ergebnis: "ok", notiz: "" }, new Map(), K)).toThrow(/Kleiner als der letzte Stand/);
+  });
+
+  it("„Heute nicht“ und was fehlt bleiben fällig, der Nachweis sagt es (IDA-520)", () => {
+    const { db, id, punkte } = mitStromerzeuger();
+    const sendung = neueId();
+    const antworten = alleOk(punkte).slice(1).map((a, i) => (i === 0 ? { ...a, spaeter: true } : a));
+    pruefungAbschliessen(db, id, { sendung, stunden: 110, antworten, ergebnis: "ok", notiz: "" }, new Map(), K);
+    const g = ladeGeraet(db, id, HEUTE)!;
+    expect(g.schritte.filter((s) => !s.letzte).map((s) => s.id)).toEqual([punkte[0].id, punkte[1].id]);
+    expect(db.select().from(eintragSchritt).where(eq(eintragSchritt.eintragId, sendung)).all()).toHaveLength(punkte.length - 2);
+    const nachweis = JSON.parse(db.select().from(eintrag).where(eq(eintrag.id, sendung)).get()!.antworten!) as { spaeter?: boolean }[];
+    expect(nachweis.filter((x) => x.spaeter)).toHaveLength(1);
   });
 
   it("ein Punkt mit Mangel wird ein Mangel, mit Foto-Kennung; „In Ordnung“ geht dann nicht", () => {
@@ -185,68 +208,115 @@ describe("Verwaltung", () => {
     expect(ladeGeraet(db, id, HEUTE)!.zustand).toBe("ok");
   });
 
-  it("Geräteart: Prüfarten und Punkte werden abgeglichen, bestehende Punkte behalten ihre Kennung", () => {
-    const db = testDb();
-    const vorher = ladeArten(db).find((a) => a.id === START.art.heizung)!;
-    artSpeichern(db, vorher.id, {
-      name: "Heizungen", einzahl: "Heizung", ikone: "fire", stundenPflicht: false, kiste: false,
-      pruefarten: [START.pruefart.quartal, START.pruefart.dguv],
-      checkliste: [vorher.checkliste[1], { id: null, text: "Neu", hinweis: "" }],
-    }, K.jetzt);
-    const nachher = ladeArten(db).find((a) => a.id === START.art.heizung)!;
-    expect(nachher.pruefarten).toEqual([START.pruefart.quartal, START.pruefart.dguv]);
-    expect(nachher.checkliste.map((p) => p.text)).toEqual([vorher.checkliste[1].text, "Neu"]);
-    // Die Prüfart selbst bleibt im Katalog, nur die Heizungen haben sie nicht mehr.
-    expect(db.select().from(pruefart).where(eq(pruefart.id, START.pruefart.heizsaison)).get()).toBeDefined();
+  it("Wartungsplan: Schritte behalten ihre Kennung, entfernte mit Verlauf lassen sich mit ihrem Stand zurückholen", () => {
+    const { db, id, punkte } = mitStromerzeuger();
+    pruefungAbschliessen(db, id, { sendung: neueId(), stunden: 110, antworten: alleOk(punkte), ergebnis: "ok", notiz: "" }, new Map(), K);
+    const { plan, stand } = planVon(db, START.art.stromerzeuger);
+    const neu = { id: neueId(), text: "Reservekanister erneuern", hinweis: "", monate: 12, stunden: null, anlass: null };
+    const danach = planSpeichern(db, START.art.stromerzeuger, { ...plan, schritte: [neu, ...plan.schritte.slice(1)] }, stand, { ...K, heute: "2026-12-01" });
+    let g = ladeGeraet(db, id, "2026-12-01")!;
+    expect(g.schritte.map((s) => s.id)).toEqual([neu.id, ...plan.schritte.slice(1).map((s) => s.id)]);
+    // Ein neuer Schritt zählt ab dem Tag, an dem er dazukam.
+    expect(g.schritte[0]).toMatchObject({ seit: "2026-12-01", faelligAm: "2027-12-01" });
+    planSpeichern(db, START.art.stromerzeuger, plan, danach, K);
+    g = ladeGeraet(db, id, HEUTE)!;
+    expect(g.schritte.find((s) => s.id === plan.schritte[0].id)!.letzte?.am).toBe(HEUTE);
+    expect(db.select().from(checkpunkt).where(eq(checkpunkt.id, neu.id)).get()).toBeUndefined();
   });
 
-  it("Geräteart: höchstens eine Prüfart selbst am Gerät, und sie braucht eine Checkliste", () => {
+  it("Wartungsplan: zwei Fenster überschreiben sich nicht, eine fremde Schrittkennung wird abgelehnt", () => {
     const db = testDb();
-    const zweite = pruefartSpeichern(db, null, { name: "Probelauf", wer: "intern", monate: 1, stunden: null });
-    const a = ladeArten(db).find((x) => x.id === START.art.heizung)!;
-    const basis = { name: a.name, einzahl: a.einzahl, ikone: a.ikone, stundenPflicht: false, kiste: false, checkliste: a.checkliste };
-    expect(() => artSpeichern(db, a.id, { ...basis, pruefarten: [START.pruefart.quartal, zweite] }, K.jetzt)).toThrow(/nur eine Prüfart/);
-    expect(() => artSpeichern(db, a.id, { ...basis, pruefarten: [START.pruefart.quartal], checkliste: [] }, K.jetzt)).toThrow(/mindestens einen Punkt/);
-    // Abgelehnt heißt: nichts geändert.
-    expect(ladeArten(db).find((x) => x.id === a.id)!.pruefarten).toEqual(a.pruefarten);
+    const { plan, stand } = planVon(db, START.art.heizung);
+    planSpeichern(db, START.art.heizung, { ...plan, name: "Zeltheizungen" }, stand, K);
+    expect(() => planSpeichern(db, START.art.heizung, plan, stand, K)).toThrow(/inzwischen geändert/);
+    const fremd = planVon(db, START.art.akku).plan.schritte[0];
+    expect(() => planSpeichern(db, START.art.heizung, { ...plan, schritte: [fremd] }, undefined, K)).toThrow(Abgelehnt);
+    expect(ladeArten(db).find((a) => a.id === START.art.heizung)!.name).toBe("Zeltheizungen");
   });
 
-  it("Prüfart im Katalog ändern gilt an jedem Gerät ohne eigenes Intervall (IDA-368)", () => {
+  it("jede Vorlage ergibt einen eigenen, änderbaren Plan; fremde Prüfungen landen im selben Katalog", () => {
+    const db = testDb();
+    const id = new Map(VORLAGEN.map((v) => [v.id, neueId()]));
+    for (const v of VORLAGEN) planSpeichern(db, id.get(v.id)!, planAusVorlage(v.id), null, K);
+    const arten = ladeArten(db);
+    for (const v of VORLAGEN) {
+      const a = arten.find((x) => x.id === id.get(v.id))!;
+      expect([a.schritte.length, a.pruefungen.length, a.kiste]).toEqual([v.schritte.length, v.pruefungen.length, v.kiste]);
+    }
+    // „Elektroprüfung (DGUV V3)“ gab es schon: alle Pläne zeigen auf dieselbe.
+    expect(ladeKatalog(db).filter((p) => p.name === "Elektroprüfung (DGUV V3)")).toHaveLength(1);
+  });
+
+  it("Gerät mit Vorlage anlegen: der Plan entsteht mit, die Kurzadresse kommt aus dem Namen und bleibt eindeutig", () => {
+    const db = testDb();
+    const neu = (name: string, plan: { artId: string | null; vorlage: string | null }, kurz?: string) => geraetAnlegen(db, {
+      ...plan, gruppeId: START.gruppe.iuk, name, hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
+      seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null, kurz,
+    }, K);
+    const a = ladeGeraet(db, neu("PC 01", { artId: null, vorlage: "computer" }), HEUTE)!;
+    expect(a).toMatchObject({ kurz: "pc01", artEinzahl: "Computer" });
+    expect(a.staende[0]).toMatchObject({ stufe: "ok", faelligAm: "2027-02-03" });
+    const b = ladeGeraet(db, neu("PC 01", { artId: a.artId, vorlage: null }), HEUTE)!;
+    expect(b.kurz).toBe("pc01-2");
+    expect(() => neu("PC 03", { artId: a.artId, vorlage: null }, "pc01")).toThrow(/anderes Gerät/);
+  });
+
+  it("anderer Wartungsplan: alles zählt ab dem Wechsel, nichts ist sofort überfällig", () => {
+    const { db, id } = mitStromerzeuger();
+    geraetAendern(db, id, {
+      gruppeId: START.gruppe.technik, artId: START.art.akku, name: "Powerstation", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
+      seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
+    }, { jetzt: K.jetzt, heute: "2027-11-03" });
+    expect(ladeGeraet(db, id, "2027-11-03")!.staende.find((f) => f.vorlage.id === "wartung")).toMatchObject({ faelligAm: "2028-02-03", stufe: "ok" });
+  });
+
+  it("Prüfung im Katalog ändern gilt an jedem Gerät ohne eigenes Intervall (IDA-368)", () => {
     const { db, id } = mitStromerzeuger();
     pruefartSpeichern(db, START.pruefart.dguv, { name: "Elektroprüfung (DGUV V3)", wer: "elektrofachkraft", monate: 24, stunden: null });
     expect(ladeGeraet(db, id, HEUTE)!.staende.find((f) => f.vorlage.id === START.pruefart.dguv)!.vorlage.monate).toBe(24);
-    expect(() => pruefartSpeichern(db, START.pruefart.dguv, { name: "DGUV", wer: "intern", monate: 12, stunden: null })).toThrow(/nur eine Prüfart/);
   });
 
-  it("Prüfplan am Gerät: abwählen, zusätzlich, eigenes Intervall — gespeichert wird nur die Abweichung", () => {
-    const { db, id } = mitStromerzeuger();
-    pruefplanSpeichern(db, id, [
-      { pruefartId: START.pruefart.dguv, an: false, eigenes: null },
-      { pruefartId: START.pruefart.wartung, an: true, eigenes: { monate: 24, stunden: null } },
-      { pruefartId: START.pruefart.heizsaison, an: true, eigenes: null },
-      { pruefartId: START.pruefart.quartal, an: true, eigenes: null },
-    ]);
+  it("eine geteilte Prüfung lässt sich nicht über einen einzelnen Plan umbenennen, ihr Intervall gilt dort", () => {
+    const db = testDb();
+    const { plan } = planVon(db, START.art.akku);
+    const [dguv] = plan.pruefungen;
+    expect(() => planSpeichern(db, START.art.akku, { ...plan, pruefungen: [{ ...dguv, name: "E-Check" }] }, undefined, K)).toThrow(/gibt es auch bei/);
+    planSpeichern(db, START.art.akku, { ...plan, pruefungen: [{ ...dguv, monate: 6 }] }, undefined, K);
+    const monate = (artId: string) => db.select().from(artPruefart).where(eq(artPruefart.pruefartId, dguv.id)).all().find((z) => z.artId === artId)!.monate;
+    expect([monate(START.art.akku), monate(START.art.it)]).toEqual([6, null]);
+  });
+
+  it("Abweichungen am Gerät: gespeichert wird nur, was anders ist", () => {
+    const { db, id, punkte } = mitStromerzeuger();
+    const eigener = { id: neueId(), text: "Adapter für den ELW", hinweis: "", monate: 6, stunden: null, anlass: null };
+    geraetPlanSpeichern(db, id, {
+      schritte: punkte.map((p, i) => ({ id: p.id, an: i !== 0, eigenes: i === 1 ? { monate: 1, stunden: null } : null })),
+      eigene: [eigener],
+      pruefungen: [
+        { id: START.pruefart.dguv, an: false, eigenes: null },
+        { id: START.pruefart.wartung, an: true, eigenes: { monate: 24, stunden: null } },
+        { id: START.pruefart.heizsaison, an: true, eigenes: null },
+      ],
+    }, HEUTE);
     const g = ladeGeraet(db, id, HEUTE)!;
-    expect(g.staende.map((f) => [f.vorlage.id, f.vorlage.monate, f.vorlage.stunden])).toEqual([
-      [START.pruefart.quartal, 3, null],
-      [START.pruefart.wartung, 24, null],
-      [START.pruefart.heizsaison, 12, null],
+    expect(g.schritte.map((s) => [s.an, s.monate, s.nurHier]).slice(0, 2)).toEqual([[false, 3, false], [true, 1, false]]);
+    expect(g.schritte.at(-1)).toMatchObject({ id: eigener.id, nurHier: true, an: true });
+    expect(g.staende.filter((f) => f.vorlage.wer !== "intern").map((f) => [f.vorlage.id, f.vorlage.monate, f.vorlage.stunden])).toEqual([
+      [START.pruefart.wartung, 24, null], [START.pruefart.heizsaison, 12, null],
     ]);
     expect(g.plan.find((p) => p.pruefart.id === START.pruefart.dguv)).toMatchObject({ standard: true, an: false, vorlage: null });
+    expect(db.select().from(geraetSchritt).all()).toHaveLength(2);
     expect(db.select().from(geraetPruefart).where(eq(geraetPruefart.geraetId, id)).all()).toHaveLength(3);
     expect(() => erledigtEintragen(db, id, { pruefartId: START.pruefart.dguv, am: HEUTE, stunden: null, wer: "", notiz: "" }, K)).toThrow(/gilt für das Gerät nicht/);
-    // Die Art schaltet DGUV ab und wieder an: das Gerät bleibt bei seiner Abwahl.
     expect(ladePruefarten(db).find((p) => p.id === START.pruefart.dguv)!.geraete).toBe(0);
+    // Ein eigener Schritt gehört dem Gerät, nicht dem Plan; ein fehlender Teil der Eingabe bleibt, wie er ist.
+    expect(ladeArten(db).find((a) => a.id === START.art.stromerzeuger)!.schritte).toHaveLength(punkte.length);
+    geraetPlanSpeichern(db, id, { schritte: [] }, HEUTE);
+    expect(ladeGeraet(db, id, HEUTE)!.schritte.filter((s) => !s.an || s.abweichend)).toEqual([]);
+    expect(db.select().from(geraetPruefart).all()).toHaveLength(3);
   });
 
-  it("Prüfplan am Gerät: eine zweite Prüfung selbst am Gerät wird abgelehnt", () => {
-    const { db, id } = mitStromerzeuger();
-    const zweite = pruefartSpeichern(db, null, { name: "Probelauf", wer: "intern", monate: 1, stunden: null });
-    expect(() => pruefplanSpeichern(db, id, [{ pruefartId: zweite, an: true, eigenes: null }])).toThrow(/nur eine Prüfart/);
-    expect(db.select().from(geraetPruefart).all()).toEqual([]);
-  });
-
-  it("Prüfart löschen: fällt aus Arten und Geräten, der Verlauf behält den Namen", () => {
+  it("Prüfung löschen: fällt aus Plänen und Geräten, der Verlauf behält den Namen", () => {
     const { db, id } = mitStromerzeuger();
     erledigtEintragen(db, id, { pruefartId: START.pruefart.dguv, am: HEUTE, stunden: null, wer: "Elektrofachbetrieb", notiz: "" }, K);
     pruefartLoeschen(db, START.pruefart.dguv);
@@ -270,9 +340,9 @@ describe("Verwaltung", () => {
 describe("Endgültig löschen (IDA-372)", () => {
   const kiste = (db: ReturnType<typeof testDb>, artId: string = START.art.kiste) => {
     const id = geraetAnlegen(db, {
-      gruppeId: START.gruppe.iuk, artId, name: "Kiste", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
+      vorlage: null, gruppeId: START.gruppe.iuk, artId, name: "Kiste", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
       seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
-    }, K.jetzt);
+    }, K);
     if (artId === START.art.kiste) inhaltSpeichern(db, id, [{ id: null, text: "Kabel", soll: 2, bemerkung: "" }]);
     return id;
   };
@@ -281,7 +351,7 @@ describe("Endgültig löschen (IDA-372)", () => {
     const db = testDb();
     const id = kiste(db);
     unterlageAnlegen(db, id, { id: "u-1", titel: "Plan", typ: "pdf", bytes: 10 }, K);
-    geraetAktiv(db, id, false, K.jetzt);
+    geraetAktiv(db, id, false, K);
     expect(geraetLoeschen(db, id)).toEqual({ unterlagen: [{ id: "u-1", typ: "pdf" }] });
     expect(db.select().from(geraet).where(eq(geraet.id, id)).all()).toEqual([]);
     expect(db.select().from(inhalt).where(eq(inhalt.geraetId, id)).all()).toEqual([]);
@@ -297,7 +367,7 @@ describe("Endgültig löschen (IDA-372)", () => {
   it("Akte mit Verlauf wird abgelehnt", () => {
     const { db, id } = mitStromerzeuger();
     stundenEintragen(db, id, 120, K);
-    geraetAktiv(db, id, false, K.jetzt);
+    geraetAktiv(db, id, false, K);
     expect(() => geraetLoeschen(db, id)).toThrow(/hat einen Verlauf/);
   });
 
@@ -318,34 +388,40 @@ describe("Endgültig löschen (IDA-372)", () => {
     zuruecklegen(b.db, b.id, { entnahmeId: unterwegsStand(b.db, b.id).entnahmen[0].id, positionen: [{ positionId: unterwegsStand(b.db, b.id).entnahmen[0].positionen[0].id, zurueck: 1, fehlt: false, offen: 1 }] }, K);
     b.db.delete(eintrag).where(eq(eintrag.geraetId, b.id)).run();
     b.db.delete(mangel).where(eq(mangel.geraetId, b.id)).run();
-    geraetAktiv(b.db, b.id, false, K.jetzt);
+    geraetAktiv(b.db, b.id, false, K);
     expect(() => geraetLoeschen(b.db, b.id)).toThrow(/hat einen Verlauf/);
     // Mangel
     const c = testDb();
     const cid = kiste(c);
     mangelMelden(c, cid, { id: neueId(), text: "Riss", foto: false, einsatzbereit: true }, K);
     c.delete(eintrag).where(eq(eintrag.geraetId, cid)).run();
-    geraetAktiv(c, cid, false, K.jetzt);
+    geraetAktiv(c, cid, false, K);
     expect(() => geraetLoeschen(c, cid)).toThrow(/hat einen Verlauf/);
   });
 
-  it("löscht auch die Prüfplan-Abweichungen", () => {
+  it("löscht auch die Abweichungen und eigenen Schritte", () => {
     const db = testDb();
     const id = kiste(db);
-    pruefplanSpeichern(db, id, [{ pruefartId: START.pruefart.quartal, an: true, eigenes: { monate: 6, stunden: null } }]);
-    expect(db.select().from(geraetPruefart).where(eq(geraetPruefart.geraetId, id)).all()).not.toEqual([]);
-    geraetAktiv(db, id, false, K.jetzt);
+    const [zaehlen] = ladeGeraet(db, id, HEUTE)!.schritte;
+    geraetPlanSpeichern(db, id, {
+      schritte: [{ id: zaehlen.id, an: true, eigenes: { monate: 6, stunden: null } }],
+      eigene: [{ id: neueId(), text: "Deckel schmieren", hinweis: "", monate: 12, stunden: null, anlass: null }],
+    }, HEUTE);
+    expect(db.select().from(geraetSchritt).all()).toHaveLength(1);
+    geraetAktiv(db, id, false, K);
     geraetLoeschen(db, id);
-    expect(db.select().from(geraetPruefart).where(eq(geraetPruefart.geraetId, id)).all()).toEqual([]);
+    expect(db.select().from(geraetSchritt).all()).toEqual([]);
+    expect(db.select().from(checkpunkt).where(eq(checkpunkt.geraetId, id)).all()).toEqual([]);
   });
 
-  it("danach lässt sich die Art löschen", () => {
+  it("danach lässt sich der Wartungsplan löschen", () => {
     const db = testDb();
-    const artId = artSpeichern(db, null, { name: "Leuchten", einzahl: "Leuchte", ikone: "fire", stundenPflicht: false, kiste: false, pruefarten: [], checkliste: [] }, K.jetzt);
+    const artId = neueId();
+    planSpeichern(db, artId, { name: "Leuchten", ikone: "fire", stundenPflicht: false, kiste: false, schritte: [], pruefungen: [] }, null, K);
     const id = kiste(db, artId);
-    geraetAktiv(db, id, false, K.jetzt);
-    expect(() => artLoeschen(db, artId)).toThrow(Abgelehnt);
+    geraetAktiv(db, id, false, K);
+    expect(() => planLoeschen(db, artId)).toThrow(Abgelehnt);
     geraetLoeschen(db, id);
-    expect(() => artLoeschen(db, artId)).not.toThrow();
+    expect(() => planLoeschen(db, artId)).not.toThrow();
   });
 });

@@ -6,6 +6,7 @@ import { verbrauchImZeitraum } from "../../../_lib/lesepfade/verbrauch";
 import type { VerbrauchAnzeige } from "../../../_lib/verbrauchExport";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { VerbrauchFlaeche, type OrtOption } from "./VerbrauchFlaeche";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,7 @@ export function verbrauchDaten(db: DB, roh: Roh): VerbrauchSeitenDaten {
 }
 
 export default async function VerbrauchSeite({ searchParams }: { searchParams: Promise<Roh> }) {
+  await requireLagerbuchAdmin();
   const daten = verbrauchDaten(getDb(), await searchParams);
   return (
     <>

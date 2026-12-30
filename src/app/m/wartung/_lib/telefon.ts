@@ -1,25 +1,22 @@
 /**
- * Was die Telefonseiten am Gerät lesen: das Gerät (aktiv), seine Checkliste (bei einer Materialkiste die
- * Inhaltsliste, IDA-335), offene Mängel und Unterlagen — ohne Gruppenfilter, denn prüfen darf jeder Angemeldete.
+ * Was die Telefonseiten am Gerät lesen: das Gerät (aktiv), die Schritte, die dran sind (bei einer Materialkiste ihre
+ * Inhaltsliste, IDA-335), offene Mängel und Unterlagen — ohne Gruppenfilter, denn warten darf jeder Angemeldete.
  *
- * Hat das Gerät mehrere Prüfungen am Gerät (IDA-369), steht in `pruefung` die gewählte bzw. fällige und in
- * `checkliste` nur ihre Punkte.
+ * In `pruefung` steht die gewünschte bzw. fällige Wartung (IDA-520), in `checkliste` nur, was mit diesem Termin dran ist.
  */
-import { asc, eq } from "drizzle-orm";
 import type { WartungDb } from "../_db/client";
-import { checkpunkt } from "../_db/schema";
 import { unterwegsStand, type Unterwegs } from "./unterwegs";
-import { ladeGeraet, ladeInhalt, ladeMaengel, ladeUnterlagen, pruefartenJePunkt } from "./daten";
+import { ladeGeraet, ladeInhalt, ladeMaengel, ladeUnterlagen } from "./daten";
 import type { FristStand } from "./fristen";
-import { pruefungAmGeraet, punktGilt } from "./pruefplan";
+import { jeText, wartungAmGeraet } from "./wartungsplan";
 import type { CheckpunktDTO, GeraetZeile, MangelDTO, UnterlageDTO } from "./typen";
 
 export interface AmGeraet {
   g: GeraetZeile;
-  /** Die Prüfung am Gerät, die läuft; `null`, wenn es keine gibt (oder die gewünschte hier nicht gilt). */
+  /** Die Wartung, die läuft; `null`, wenn es keine gibt (oder die gewünschte hier nicht gilt). */
   pruefung: FristStand | null;
   checkliste: CheckpunktDTO[];
-  /** Je Prüfung am Gerät die Zahl ihrer Punkte. */
+  /** Je Wartung am Gerät die Zahl ihrer Schritte. */
   punkteJe: Record<string, number>;
   /** Ohne Meldenden und Foto: das steht auch öffentlich am Steckbrief (IDA-381). Neueste zuerst. */
   offen: Pick<MangelDTO, "id" | "text" | "einsatzbereit" | "gemeldetAm">[];
@@ -28,25 +25,18 @@ export interface AmGeraet {
   unterwegs: Unterwegs;
 }
 
-export function ladeAmGeraet(db: Pick<WartungDb, "select">, id: string, heute: string, pruefartId?: string | null): AmGeraet | null {
+export function ladeAmGeraet(db: Pick<WartungDb, "select">, id: string, heute: string, art?: string | null): AmGeraet | null {
   const g = ladeGeraet(db, id, heute);
   if (!g || !g.aktiv) return null;
-  const pruefung = pruefungAmGeraet(g.staende, pruefartId);
+  const pruefung = wartungAmGeraet(g.staende, art);
+  const selbst = g.staende.filter((f) => f.vorlage.wer === "intern");
   // Eine Materialkiste zählt ihre Inhaltsliste durch (IDA-335); die Bemerkung steht, wo sonst „So geht’s“ steht.
-  const selbst = g.staende.filter((f) => f.vorlage.wer === "intern").map((f) => f.vorlage.id);
-  let checkliste: CheckpunktDTO[];
-  let punkteJe: Record<string, number>;
-  if (g.kiste) {
-    checkliste = ladeInhalt(db, id).map((p) => ({ id: p.id, text: p.text, hinweis: p.bemerkung, soll: p.soll }));
-    punkteJe = Object.fromEntries(selbst.map((pid) => [pid, checkliste.length]));
-  } else {
-    const zu = pruefartenJePunkt(db);
-    const alle = db.select({ id: checkpunkt.id, text: checkpunkt.text, hinweis: checkpunkt.hinweis }).from(checkpunkt)
-      .where(eq(checkpunkt.artId, g.artId)).orderBy(asc(checkpunkt.position)).all();
-    const gilt = (pid: string) => alle.filter((p) => punktGilt({ pruefarten: zu.get(p.id) }, pid));
-    checkliste = pruefung ? gilt(pruefung.vorlage.id) : alle;
-    punkteJe = Object.fromEntries(selbst.map((pid) => [pid, gilt(pid).length]));
-  }
+  const kiste = g.kiste ? ladeInhalt(db, id).map((p): CheckpunktDTO => ({ id: p.id, text: p.text, hinweis: p.bemerkung, soll: p.soll })) : null;
+  const checkliste = kiste ?? g.schritte.filter((s) => pruefung?.schritte.includes(s.id)).sort((a, b) => (a.monate ?? 999) - (b.monate ?? 999))
+    .map((s): CheckpunktDTO => ({
+      id: s.id, text: s.text, hinweis: s.hinweis, takt: s.anlass ? undefined : s.monate ? jeText(s.monate) : `Alle ${s.stunden} Betriebsstunden`,
+    }));
+  const punkteJe = Object.fromEntries(selbst.map((f) => [f.vorlage.id, kiste?.length ?? f.schritte.length]));
   const offen = ladeMaengel(db, { gruppen: null, geraetId: id, offen: true }).map((m) => ({
     id: m.id, text: m.text, einsatzbereit: m.einsatzbereit, gemeldetAm: m.gemeldetAm,
   }));

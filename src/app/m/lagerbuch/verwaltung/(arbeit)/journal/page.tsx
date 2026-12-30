@@ -17,6 +17,7 @@ import {
   type JournalParameterErgebnis,
   type JournalRohParameter,
 } from "./journalFilterLogik";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -144,6 +145,7 @@ export default async function JournalSeite({
 }: {
   searchParams: Promise<JournalRohParameter>;
 }) {
+  await requireLagerbuchAdmin();
   return journalInhalt(journalDaten(getDb(), await searchParams));
 }
 

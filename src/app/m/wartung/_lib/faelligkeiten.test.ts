@@ -9,14 +9,16 @@ import { START } from "./startbestand";
 import { testDb } from "./testDb";
 
 const JETZT = new Date(Date.UTC(2026, 10, 3, 10));
+/** Angelegt vor einem Jahr und nie gewartet. */
+const WANN = { jetzt: Date.UTC(2025, 10, 3, 10), heute: "2025-11-03" };
 /** Die Sichtschlüssel, wie das Portal sie aus der Sitzung bildet. */
 const technikVerwalter = sichtSchluessel({ groups: ["wartung-nutzer"], sub: "sub-technik" });
 
 function zweiGruppen() {
   const db = testDb();
   const basis = { hersteller: "", typ: "", seriennr: "", ortArt: "lager" as const, ort: "Lager", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "" };
-  const technik = geraetAnlegen(db, { ...basis, gruppeId: START.gruppe.technik, artId: START.art.heizung, name: "Zeltheizung" }, JETZT.getTime());
-  const iuk = geraetAnlegen(db, { ...basis, gruppeId: START.gruppe.iuk, artId: START.art.it, name: "Laptop" }, JETZT.getTime());
+  const technik = geraetAnlegen(db, { ...basis, vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.heizung, name: "Zeltheizung" }, WANN);
+  const iuk = geraetAnlegen(db, { ...basis, vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.it, name: "Laptop" }, WANN);
   merkePerson(db, "sub-technik", "Verwalter Technik");
   merkePerson(db, "sub-iuk", "Verwalterin I&K");
   verwalterHinzufuegen(db, START.gruppe.technik, "sub-technik", JETZT.getTime(), { status: "unconfigured", people: [] });
@@ -28,7 +30,7 @@ describe("„Was steht an“ aus der Gerätewartung", () => {
   it("jeder Eintrag ist nur für seine Gruppe und die Admins sichtbar", () => {
     const { db, technik } = zweiGruppen();
     const alle = wartungFaelligkeiten(JETZT, db);
-    // Nie geprüft: jede Frist ist überfällig.
+    // Nie gewartet: die eigene Wartung und die fremde Prüfung sind überfällig.
     expect(alle.length).toBe(4);
     const fuerTechnik = alle.filter((e) => eintragSichtbar(e, technikVerwalter));
     expect(fuerTechnik.every((e) => e.pfad === `/geraete/${technik}`)).toBe(true);
@@ -41,13 +43,13 @@ describe("„Was steht an“ aus der Gerätewartung", () => {
   it("eine Frist, die heute endet, ist „fällig“ (IDA-402)", () => {
     const { db, iuk } = zweiGruppen();
     const heute = "2026-11-03";
-    const staende = ladeGeraet(db, iuk, heute)!.staende.filter((f) => f.vorlage.monate);
+    const staende = ladeGeraet(db, iuk, heute)!.staende.filter((f) => f.vorlage.wer !== "intern");
     expect(staende.length).toBeGreaterThan(0);
     for (const f of staende) {
       erledigtEintragen(db, iuk, { pruefartId: f.vorlage.id, am: plusMonate(heute, -f.vorlage.monate!), stunden: null, wer: "Helfer A", notiz: "" },
         { jetzt: JETZT.getTime(), heute, wer: "Helfer A" });
     }
-    const fristen = wartungFaelligkeiten(JETZT, db).filter((e) => e.id.startsWith(`frist:${iuk}:`));
+    const fristen = wartungFaelligkeiten(JETZT, db).filter((e) => e.id.startsWith(`frist:${iuk}:`) && !e.id.endsWith(":wartung"));
     expect(fristen.length).toBe(staende.length);
     expect(fristen.map((e) => [e.dringlichkeit, e.zustand])).toEqual(staende.map(() => ["faellig", "heute fällig"]));
   });

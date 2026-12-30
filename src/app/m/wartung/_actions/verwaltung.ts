@@ -11,9 +11,9 @@ import { Abgelehnt, unterlageLoeschen, unterlageVerschieben } from "../_lib/schr
 import { entferneUnterlage } from "../_lib/unterlagen";
 import type { Ergebnis, PersonVorschlag } from "../_lib/typen";
 import {
-  artLoeschenVorgang, artSpeichernVorgang, ausfuehren, erledigtEintragenVorgang, geraetAendernVorgang, geraetAktivVorgang,
-  geraetAnlegenVorgang, geraetLoeschenVorgang, gruppeLoeschenVorgang, lagerbuchUebernehmenVorgang, gruppeSpeichernVorgang, inhaltSpeichernVorgang, mangelBehebenVorgang,
-  pruefartLoeschenVorgang, pruefartSpeichernVorgang, pruefartVerschiebenVorgang, pruefplanSpeichernVorgang, UNGUELTIG,
+  ausfuehren, erledigtEintragenVorgang, geraetAendernVorgang, geraetAktivVorgang,
+  geraetAnlegenVorgang, geraetLoeschenVorgang, geraetPlanSpeichernVorgang, gruppeLoeschenVorgang, lagerbuchUebernehmenVorgang, gruppeSpeichernVorgang, inhaltSpeichernVorgang, mangelBehebenVorgang,
+  planLoeschenVorgang, planSpeichernVorgang, UNGUELTIG,
   verwalterEntfernenVorgang, verwalterHinzufuegenVorgang,
 } from "../_lib/vorgaenge";
 import { requireAktion, verwaltetGruppe, type Rechte, type Stufe } from "../_lib/zugang";
@@ -62,9 +62,9 @@ export async function erledigtEintragenAction(geraetId: string, eingabe: unknown
   return schreibe("verwalter", (z) => erledigtEintragenVorgang(z, geraetId, eingabe));
 }
 
-/** Der Prüfplan eines Geräts (IDA-368): Prüfarten der Art abwählen, weitere zuschalten, eigenes Intervall. */
-export async function pruefplanSpeichernAction(geraetId: string, eingabe: unknown): Promise<Ergebnis> {
-  return schreibe("verwalter", (z) => pruefplanSpeichernVorgang(z, geraetId, eingabe));
+/** Wo ein Gerät von seinem Wartungsplan abweicht (IDA-520). */
+export async function geraetPlanSpeichernAction(geraetId: string, eingabe: unknown): Promise<Ergebnis> {
+  return schreibe("verwalter", (z) => geraetPlanSpeichernVorgang(z, geraetId, eingabe));
 }
 
 /** Die Inhaltsliste einer Materialkiste (IDA-335) — Verwalter ihrer Gruppe, auch am Telefon in der Halle. */
@@ -109,28 +109,15 @@ export async function unterlageVerschiebenAction(id: string, richtung: unknown):
   }));
 }
 
-// ---------------------------------------------------------------- Gerätearten (jeder Verwalter)
+// ---------------------------------------------------------------- Wartungspläne (jeder Verwalter, für alle Gruppen)
 
-export async function artSpeichernAction(id: string | null, eingabe: unknown): Promise<Ergebnis> {
-  return schreibe("verwalter", (z) => artSpeichernVorgang(z, id, eingabe));
+/** `stand`: der Stand, den man vor sich hatte; `null` legt den Plan unter dieser Kennung an. */
+export async function planSpeichernAction(id: string, eingabe: unknown, stand: number | null): Promise<Ergebnis> {
+  return schreibe("verwalter", (z) => planSpeichernVorgang(z, id, eingabe, stand ?? null));
 }
 
-export async function artLoeschenAction(id: string): Promise<Ergebnis> {
-  return schreibe("verwalter", (z) => artLoeschenVorgang(z, id));
-}
-
-// ---------------------------------------------------------------- Prüfarten (IDA-368), wie Gerätearten für alle Gruppen
-
-export async function pruefartSpeichernAction(id: string | null, eingabe: unknown): Promise<Ergebnis> {
-  return schreibe("verwalter", (z) => pruefartSpeichernVorgang(z, id, eingabe));
-}
-
-export async function pruefartLoeschenAction(id: string): Promise<Ergebnis> {
-  return schreibe("verwalter", (z) => pruefartLoeschenVorgang(z, id));
-}
-
-export async function pruefartVerschiebenAction(id: string, richtung: -1 | 1): Promise<Ergebnis> {
-  return schreibe("verwalter", (z) => pruefartVerschiebenVorgang(z, id, richtung));
+export async function planLoeschenAction(id: string): Promise<Ergebnis> {
+  return schreibe("verwalter", (z) => planLoeschenVorgang(z, id));
 }
 
 // ---------------------------------------------------------------- Gruppen (nur Admins)

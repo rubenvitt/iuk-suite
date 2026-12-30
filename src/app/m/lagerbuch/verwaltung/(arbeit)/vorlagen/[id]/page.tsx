@@ -12,6 +12,7 @@ import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { TemplateAktionen } from "./TemplateAktionen";
 import { TemplatePosEditor } from "./TemplatePosEditor";
 import { VerknuepfteFahrzeugeTable } from "./VerknuepfteFahrzeugeTable";
+import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -106,6 +107,7 @@ export default async function VorlageDetailSeite({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireLagerbuchAdmin();
   const { id } = await params;
   return vorlageInhalt(getDb(), id);
 }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { devLogin, E2E_PORT, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
+import { legeGeraetAn } from "./helpers/wartung";
 
 /**
  * Materialkisten im Modul wartung (IDA-335): der Admin legt eine Kiste an, erfasst am Telefon (320 px) ihre
@@ -25,19 +26,7 @@ test("Materialkiste anlegen, Inhalt am Telefon erfassen, durchzählen und Etiket
   test.setTimeout(150_000);
   const name = `I&K-Kiste E2E ${Date.now() % 100_000}`;
   await devLogin(page, { host: HOST, email: "admin@localtest.me", groups: "wartung-admin", callbackPath: "/geraete" });
-  await page.goto(url("/geraete"));
-  await warteAufGestreamteInhalte(page);
-  await klickeWennRuhig(page.getByRole("button", { name: "Gerät anlegen" }));
-  const dialog = page.getByRole("dialog", { name: "Gerät anlegen" });
-  await dialog.getByLabel("I&K").check();
-  await dialog.getByLabel("Geräteart").click();
-  await klickeWennRuhig(page.locator(".ant-select-item-option", { hasText: "Materialkiste" }));
-  await dialog.getByLabel("Bezeichnung").fill(name);
-  await dialog.getByLabel("Standort").fill("Lager I&K, Regal 1");
-  await klickeWennRuhig(dialog.getByRole("button", { name: "Speichern" }));
-  await page.waitForURL(/\/geraete\/[0-9a-f-]{36}$/);
-  const id = page.url().split("/").pop()!;
-  await warteAufGestreamteInhalte(page);
+  const id = await legeGeraetAn(page, { name, plan: "Materialkisten", gruppe: "I&K", ort: "Lager I&K, Regal 1" });
   await expect(page.getByText("Inhalt (0)")).toBeVisible();
 
   // Am Telefon in der Halle: Inhalt erfassen.
@@ -65,7 +54,7 @@ test("Materialkiste anlegen, Inhalt am Telefon erfassen, durchzählen und Etiket
 
   // Durchzählen: eine Position fehlt.
   await klickeWennRuhig(handy.getByRole("link", { name: "Durchzählen" }));
-  await handy.waitForURL(/\/pruefung$/);
+  await handy.waitForURL(/\/pruefung(\?|$)/);
   await warteAufGestreamteInhalte(handy);
   await expect(handy.getByLabel("Betriebsstunden am Zähler")).toHaveCount(0);
   const punkte = handy.locator('[data-rolle="pruefpunkt"]');

@@ -7,6 +7,9 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { openModuleDatabase } from "@/core/db";
 import { START } from "../_lib/startbestand";
 
+/** „Quartalsprüfung“, die es seit `0010_wartungsplan.sql` nicht mehr gibt. */
+const QUARTAL = "d06ab9f8-8d7d-55c8-a1ab-17e081c17795";
+
 /**
  * `0007_anlass.sql` (IDA-369) baut `pruefart` neu. Auf ihr hängen Arten, Geräte-Abweichungen und der Verlauf; der
  * Neubau darf davon nichts verlieren und nichts ins Protokoll schreiben.
@@ -53,7 +56,7 @@ describe("Migration 0007: Prüfarten auf Anlass", () => {
       .run(START.pruefart.dguv, jetzt);
     const antworten = JSON.stringify([{ text: "Sichtprüfung", ok: true }]);
     roh.prepare(`INSERT INTO eintrag (id, geraet_id, typ, pruefart_id, titel, am, stunden, wer, notiz, ergebnis, antworten, maengel, angelegt_am)
-      VALUES ('e0', 'g-it', 'pruefung', ?, 'Quartal', '2026-02-03', 12, 'Gerätewart', 'alles gut', 'mangel', ?, 1, ?)`).run(START.pruefart.quartal, antworten, jetzt);
+      VALUES ('e0', 'g-it', 'pruefung', ?, 'Quartal', '2026-02-03', 12, 'Gerätewart', 'alles gut', 'mangel', ?, 1, ?)`).run(QUARTAL, antworten, jetzt);
     const vorher = {
       eintraege: roh.prepare("SELECT * FROM eintrag ORDER BY id").all(),
       arten: roh.prepare("SELECT * FROM art_pruefart ORDER BY art_id, pruefart_id").all(),

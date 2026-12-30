@@ -1,14 +1,16 @@
 import type { WartungDb } from "../_db/client";
-import { artPruefart, checkpunkt, checkpunktPruefart, eintrag, geraet, geraetPruefart, inhalt, mangel, pruefart } from "../_db/schema";
+import { checkpunkt, eintrag, eintragSchritt, geraet, geraetPruefart, inhalt, mangel } from "../_db/schema";
 import { eq, ne } from "drizzle-orm";
 import { tagInZone } from "./heute";
-import { ANLASS_TITEL, neueId } from "./schreiben";
+import { ANLASS_NAME, type Anlass } from "./fristen";
+import { ANLASS_TITEL, neueAdresse, neueId, planAusVorlage, planSpeichern } from "./schreiben";
 import { START } from "./startbestand";
+import { umfang, type WartungArt } from "./wartungsplan";
 
 /**
- * Lokale Demodaten — bewusst NICHT am Boot. Die neun Geräte des POC (IDA-307) mit Verlauf und zwei offenen
- * Mängeln; Tage relativ zu heute, damit die Fristen immer gleich aussehen (eine überfällig, einige bald).
- * Gruppen, Arten und Checklisten bringt die Migration mit. Idempotent: gibt es schon ein Gerät (außer Kisten),
+ * Lokale Demodaten — bewusst NICHT am Boot. Zehn Geräte mit Verlauf und zwei offenen Mängeln; Tage relativ zu
+ * heute, damit die Termine immer gleich aussehen (eine Wartung überfällig, an einem Rechner Vierteljahr, Halbjahr
+ * und Jahr zusammen). Gruppen und die meisten Wartungspläne bringt die Migration mit, „Computer“ die Vorlage. Idempotent: gibt es schon ein Gerät (außer Kisten),
  * bleibt alles; die Materialkisten legt `seedKisten` getrennt an.
  */
 export async function seedLokalWartung(db: WartungDb, jetzt = Date.now()): Promise<string[]> {
@@ -18,11 +20,10 @@ export async function seedLokalWartung(db: WartungDb, jetzt = Date.now()): Promi
   }
   const tag = tagRechner(jetzt);
   const { gruppe: G, art: A, pruefart: P } = START;
-  // IDA-369: IT bekommt einen Kurzcheck vor und eine Prüfung nach dem Einsatz; „Updates eingespielt“ bleibt der Quartalsprüfung.
-  const vorher = neueId();
-  const nachher = neueId();
+  const computer = neueId();
 
-  type E = [vorTagen: number, pruefart: string | null, titel: string, wer: string, rest?: { ergebnis?: "ok" | "mangel" | "defekt"; stunden?: number; notiz?: string; maengel?: number }];
+  /** `was`: die eigene Wartung (IDA-520) oder die Kennung einer fremden Prüfung; `bis` nimmt nur Schritte bis zu diesem Abstand mit. */
+  type E = [vorTagen: number, was: WartungArt | (string & {}), titel: string, wer: string, rest?: { bis?: number; ergebnis?: "ok" | "mangel" | "defekt"; stunden?: number; notiz?: string; maengel?: number }];
   const geraete: {
     gruppe: string; art: string; name: string; hersteller: string; typ: string; seriennr: string;
     ortArt: "lager" | "fahrzeug"; ort: string; stunden: number | null; hinweise?: string; verlauf: E[];
@@ -35,84 +36,94 @@ export async function seedLokalWartung(db: WartungDb, jetzt = Date.now()): Promi
     { gruppe: G.technik, art: A.stromerzeuger, name: "Stromerzeuger 8 kVA", hersteller: "Endress", typ: "ESE 808 DBG ES DIN", seriennr: "808-19-04472",
       ortArt: "fahrzeug", ort: "GW-Technik", stunden: 425,
       hinweise: "Nur im Freien betreiben, Abgas nicht in Zelte leiten.\nVor dem Start Erdungsspieß setzen. Tankinhalt 25 l Diesel.", verlauf: [
-        [42, P.quartal, "Quartalsprüfung", "Helfer A", { ergebnis: "ok", stunden: 418 }],
-        [133, P.quartal, "Quartalsprüfung", "Helfer B", { ergebnis: "ok", stunden: 371 }],
+        [42, "wartung", "", "Helfer A", { ergebnis: "ok", stunden: 418 }],
+        [133, "wartung", "", "Helfer B", { ergebnis: "ok", stunden: 371 }],
         [232, P.wartung, "Wartung", "Fachfirma", { stunden: 340, notiz: "Öl und Zündkerze gewechselt, Luftfilter neu." }],
         [295, P.dguv, "Elektroprüfung (DGUV V3)", "Elektrofachbetrieb", { notiz: "Bestanden." }],
       ] },
     { gruppe: G.iuk, art: A.stromerzeuger, name: "Stromerzeuger 2,8 kVA", hersteller: "Honda", typ: "EU 30is", seriennr: "EAMJ-1102231",
       ortArt: "lager", ort: "Lager I&K, Regal 2", stunden: 156, verlauf: [
-        [112, P.quartal, "Quartalsprüfung", "Helfer B", { ergebnis: "ok", stunden: 151 }],
+        [112, "wartung", "", "Helfer B", { ergebnis: "ok", stunden: 151 }],
         [213, P.wartung, "Wartung", "Fachfirma", { stunden: 120 }],
         [346, P.dguv, "Elektroprüfung (DGUV V3)", "Elektrofachbetrieb"],
       ] },
     { gruppe: G.technik, art: A.stromerzeuger, name: "Stromerzeuger 5 kVA", hersteller: "Endress", typ: "ESE 506 HS-GT", seriennr: "506-21-11873",
       ortArt: "fahrzeug", ort: "Anhänger Licht", stunden: 88, verlauf: [
-        [14, P.quartal, "Quartalsprüfung", "Helfer A", { ergebnis: "mangel", stunden: 88, maengel: 1 }],
+        [14, "wartung", "", "Helfer A", { ergebnis: "mangel", stunden: 88, maengel: 1 }],
         [176, P.wartung, "Wartung", "Fachfirma", { stunden: 61 }],
         [176, P.dguv, "Elektroprüfung (DGUV V3)", "Elektrofachbetrieb"],
       ], maengel: [{ text: "Sichtprüfung: Dichtung am Tankdeckel porös, riecht nach Benzin. Läuft sonst einwandfrei.", einsatzbereit: true, vorTagen: 14 }] },
     { gruppe: G.technik, art: A.heizung, name: "Zeltheizung 1", hersteller: "Thermobile", typ: "IMA 111 (Diesel, indirekt)", seriennr: "IMA111-0457",
       ortArt: "lager", ort: "Lager Technik, Stellplatz 3", stunden: 231, verlauf: [
-        [63, P.quartal, "Quartalsprüfung", "Helfer B", { ergebnis: "ok", stunden: 229 }],
+        [63, "wartung", "", "Helfer B", { ergebnis: "ok", stunden: 229 }],
         [392, P.heizsaison, "Wartung vor der Heizsaison", "Fachfirma"],
       ] },
     { gruppe: G.technik, art: A.heizung, name: "Zeltheizung 2", hersteller: "Thermobile", typ: "IMA 111 (Diesel, indirekt)", seriennr: "IMA111-0458",
       ortArt: "lager", ort: "Lager Technik, Stellplatz 4", stunden: null, verlauf: [
-        [7, P.quartal, "Quartalsprüfung", "Helfer A", { ergebnis: "defekt", maengel: 1 }],
+        [7, "wartung", "", "Helfer A", { ergebnis: "defekt", maengel: 1 }],
         [392, P.heizsaison, "Wartung vor der Heizsaison", "Fachfirma"],
       ], maengel: [{ text: "Probelauf: Zündet nicht, Störungslampe leuchtet nach drei Versuchen. Diesel ist drin.", einsatzbereit: false, vorTagen: 7 }] },
     { gruppe: G.technik, art: A.heizung, name: "Heizlüfter 9 kW", hersteller: "Trotec", typ: "TDS 75 R", seriennr: "TDS75-22-3310",
       abweichungen: [{ pruefart: P.dguv, an: true }],
       ortArt: "fahrzeug", ort: "GW-San", stunden: null, verlauf: [
-        [30, P.quartal, "Quartalsprüfung", "Helfer B", { ergebnis: "ok" }],
+        [30, "wartung", "", "Helfer B", { ergebnis: "ok" }],
         [260, P.heizsaison, "Wartung vor der Heizsaison", "Fachfirma"],
       ] },
     { gruppe: G.iuk, art: A.akku, name: "Powerstation 1", hersteller: "EcoFlow", typ: "River 2 Pro", seriennr: "R2P-0091-2231",
       ortArt: "fahrzeug", ort: "ELW 1", stunden: null, verlauf: [
-        [85, P.quartal, "Quartalsprüfung", "Helfer C", { ergebnis: "ok" }],
+        [85, "wartung", "", "Helfer C", { ergebnis: "ok" }],
         [254, P.dguv, "Elektroprüfung (DGUV V3)", "Elektrofachbetrieb"],
       ] },
     { gruppe: G.iuk, art: A.it, name: "Einsatz-Laptop 1", hersteller: "Lenovo", typ: "ThinkPad T14", seriennr: "PF-3KX19A",
       abweichungen: [{ pruefart: P.dguv, an: true, monate: 24 }],
       anlaesse: [[3, "einsatz"], [1, "rueckkehr"]],
       ortArt: "fahrzeug", ort: "ELW 1", stunden: null, verlauf: [
-        [3, vorher, "Kurzcheck vor dem Einsatz", "Helfer C", { ergebnis: "ok" }],
-        [20, P.quartal, "Quartalsprüfung", "Helfer C", { ergebnis: "ok" }],
+        [3, "einsatz", "", "Helfer C", { ergebnis: "ok" }],
+        [20, "wartung", "", "Helfer C", { ergebnis: "ok" }],
         [610, P.dguv, "Elektroprüfung (DGUV V3)", "Elektrofachbetrieb"],
+      ] },
+    { gruppe: G.iuk, art: computer, name: "Einsatz-PC 1", hersteller: "Dell", typ: "OptiPlex Micro", seriennr: "OPX-71120",
+      ortArt: "fahrzeug", ort: "ELW 1", stunden: null, verlauf: [
+        [95, "wartung", "", "Helfer C", { ergebnis: "ok", bis: 3 }],
+        [186, "wartung", "", "Helfer C", { ergebnis: "ok", bis: 6 }],
+        [360, "wartung", "", "Helfer C", { ergebnis: "ok" }],
+        [120, P.dguv, "Elektroprüfung (DGUV V3)", "Elektrofachbetrieb"],
+      ] },
+    { gruppe: G.iuk, art: computer, name: "Einsatz-PC 2", hersteller: "Dell", typ: "OptiPlex Micro", seriennr: "OPX-71121",
+      ortArt: "fahrzeug", ort: "ELW 1", stunden: null, verlauf: [
+        [12, "wartung", "", "Helfer C", { ergebnis: "ok" }],
+        [120, P.dguv, "Elektroprüfung (DGUV V3)", "Elektrofachbetrieb"],
       ] },
   ];
 
-  const punkteJeArt = new Map<string, { text: string }[]>();
-  for (const a of Object.values(A)) {
-    punkteJeArt.set(a, db.select({ text: checkpunkt.text }).from(checkpunkt).where(eq(checkpunkt.artId, a)).orderBy(checkpunkt.position).all());
-  }
-
+  // Der Plan steht schon länger, sonst zählte jeder Schritt erst ab heute.
+  planSpeichern(db, computer, planAusVorlage("computer"), null, { jetzt, heute: tag(-400) });
   db.transaction((tx) => {
-    const position = tx.select({ id: pruefart.id }).from(pruefart).all().length;
-    tx.insert(pruefart).values([
-      { id: vorher, name: "Kurzcheck vor dem Einsatz", wer: "intern", monate: null, stunden: null, anlass: "einsatz", position },
-      { id: nachher, name: "Nach dem Einsatz", wer: "intern", monate: null, stunden: null, anlass: "rueckkehr", position: position + 1 },
-    ]).run();
-    tx.insert(artPruefart).values([{ artId: A.it, pruefartId: vorher }, { artId: A.it, pruefartId: nachher }]).run();
-    const updates = tx.select({ id: checkpunkt.id }).from(checkpunkt).where(eq(checkpunkt.text, "Updates eingespielt")).get();
-    if (updates) tx.insert(checkpunktPruefart).values({ checkpunktId: updates.id, pruefartId: P.quartal }).run();
+    // IDA-369: IT bekommt einen Kurzcheck vor und Schritte nach dem Einsatz.
+    const letzte = tx.select({ id: checkpunkt.id }).from(checkpunkt).where(eq(checkpunkt.artId, A.it)).all().length;
+    tx.insert(checkpunkt).values(([
+      ["Startet und ist geladen", "einsatz"], ["Netzteil und Tasche dabei", "einsatz"], ["Alles wieder da", "rueckkehr"], ["Akku geladen", "rueckkehr"],
+    ] as const).map(([text, anlass], i) => ({ id: neueId(), artId: A.it, text, anlass, position: letzte + i }))).run();
 
     for (const g of geraete) {
       const id = neueId();
       tx.insert(geraet).values({
         id, gruppeId: g.gruppe, artId: g.art, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr,
-        ortArt: g.ortArt, ort: g.ort, stunden: g.stunden, hinweise: g.hinweise ?? "", aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt,
+        ortArt: g.ortArt, ort: g.ort, stunden: g.stunden, hinweise: g.hinweise ?? "", kurz: neueAdresse(tx, g.name), aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt,
       }).run();
-      for (const [vor, pruefartId, titel, wer, rest = {}] of g.verlauf) {
-        const pruefung = rest.ergebnis !== undefined;
-        const punkte = (punkteJeArt.get(g.art) ?? []).filter((p) => pruefartId !== vorher || p.text !== "Updates eingespielt");
+      const plan = tx.select().from(checkpunkt).where(eq(checkpunkt.artId, g.art)).orderBy(checkpunkt.position).all();
+      for (const [vor, was, titel, wer, rest = {}] of g.verlauf) {
+        const pruefung = was === "wartung" || was === "einsatz" || was === "rueckkehr";
+        const schritte = !pruefung ? [] : plan.filter((s) => (was === "wartung" ? !s.anlass && (s.monate ?? 0) <= (rest.bis ?? Infinity) : s.anlass === was));
+        const eintragId = neueId();
         tx.insert(eintrag).values({
-          id: neueId(), geraetId: id, typ: pruefung ? "pruefung" : "erledigt", pruefartId, titel, am: tag(-vor),
+          id: eintragId, geraetId: id, typ: pruefung ? "pruefung" : "erledigt", pruefartId: pruefung ? null : was,
+          titel: !pruefung ? titel : was === "wartung" ? `Wartung: ${umfang(schritte)}` : ANLASS_NAME[was as Anlass], am: tag(-vor),
           stunden: rest.stunden ?? null, wer, notiz: rest.notiz ?? "", ergebnis: rest.ergebnis ?? null,
-          antworten: pruefung ? JSON.stringify(punkte.map((p, i) => ({ text: p.text, ok: rest.ergebnis === "ok" || i > 0 }))) : null,
+          antworten: pruefung ? JSON.stringify(schritte.map((p, i) => ({ text: p.text, ok: rest.ergebnis === "ok" || i > 0 }))) : null,
           maengel: rest.maengel ?? 0, angelegtAm: jetzt - vor * 86_400_000,
         }).run();
+        if (schritte.length) tx.insert(eintragSchritt).values(schritte.map((s) => ({ eintragId, checkpunktId: s.id }))).run();
       }
       for (const [vor, anlass] of g.anlaesse ?? []) {
         tx.insert(eintrag).values({
@@ -160,11 +171,12 @@ function seedKisten(db: WartungDb, jetzt: number): string[] {
     ] },
   ];
   db.transaction((tx) => {
+    const zaehlen = tx.select({ id: checkpunkt.id }).from(checkpunkt).where(eq(checkpunkt.artId, START.art.kiste)).all();
     for (const k of kisten) {
       const id = neueId();
       tx.insert(geraet).values({
         id, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: k.name, ortArt: k.ortArt, ort: k.ort,
-        stunden: null, aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt,
+        kurz: neueAdresse(tx, k.name), stunden: null, aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt,
       }).run();
       const inhaltIds = k.inhalt.map(([text, soll, bemerkung = ""], position) => {
         const inhaltId = neueId();
@@ -172,11 +184,13 @@ function seedKisten(db: WartungDb, jetzt: number): string[] {
         return inhaltId;
       });
       const am = jetzt - k.vorTagen * 86_400_000;
+      const eintragId = neueId();
       tx.insert(eintrag).values({
-        id: neueId(), geraetId: id, typ: "pruefung", pruefartId: START.pruefart.quartal, titel: "Quartalsprüfung", am: tag(-k.vorTagen),
+        id: eintragId, geraetId: id, typ: "pruefung", titel: "Durchzählen", am: tag(-k.vorTagen),
         wer: "Helfer C", ergebnis: k.fehlt ? "mangel" : "ok", maengel: k.fehlt ? 1 : 0, angelegtAm: am,
         antworten: JSON.stringify(k.inhalt.map(([text, soll], i) => ({ text: `${soll} × ${text}`, ok: i !== k.fehlt?.index }))),
       }).run();
+      tx.insert(eintragSchritt).values(zaehlen.map((s) => ({ eintragId, checkpunktId: s.id }))).run();
       if (k.fehlt) {
         const [text, soll] = k.inhalt[k.fehlt.index];
         tx.insert(mangel).values({

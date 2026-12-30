@@ -5,6 +5,7 @@ import { verwaltungDetailPfad } from "../../../_lib/verwaltungPfad";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { FachplanTabelle, type FachplanAnzeigeZeile } from "./FachplanTabelle";
 import { NeuFachplan } from "./NeuFachplan";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,8 @@ export function fachplaeneInhalt(db: DB): ReactNode {
   );
 }
 
-export default function FachplaeneSeite() {
+export default async function FachplaeneSeite() {
+  await requireLagerbuchAdmin();
   return fachplaeneInhalt(getDb());
 }
 

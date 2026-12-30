@@ -1,5 +1,6 @@
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { GeraetScanner } from "./GeraetScanner";
+import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,8 @@ export const dynamic = "force-dynamic";
  * 44px-Arbeitsdichte dieser sonst tastaturbedienten Verwaltung. Diese Seite
  * bleibt deshalb bewusst bei 56px statt auf 44px umgestellt zu werden.
  */
-export default function GeraetScanSeite() {
+export default async function GeraetScanSeite() {
+  await requireLagerbuchAdmin();
   return (
     <>
       <SeitenKopf

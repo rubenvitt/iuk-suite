@@ -28,6 +28,7 @@ import {
 } from "./BzLogbuchTabelle";
 import { ReferenzEditor, type BzEditorWerte } from "./ReferenzEditor";
 import { verwaltungDetailPfad } from "../../../../_lib/verwaltungPfad";
+import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -233,6 +234,7 @@ export default async function BzGeraetPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireLagerbuchAdmin();
   const { id } = await params;
   return bzGeraetInhalt(getDb(), id, new Date());
 }

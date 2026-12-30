@@ -5,12 +5,14 @@
  * `gruppen` ist überall die Liste der Gruppen, deren Geräte die aufrufende Person sehen soll — `null` heißt
  * alle (Telefonansicht, Geräteliste für Prüfende, Push vor dem Filtern je Person).
  */
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { WartungDb } from "../_db/client";
-import { art, artPruefart, checkpunkt, checkpunktPruefart, eintrag, entnahme, entnahmePosition, geraet, geraetPruefart, gruppe, inhalt, mangel, pruefart, startfrist, unterlage } from "../_db/schema";
+import { art, artPruefart, checkpunkt, eintrag, eintragSchritt, entnahme, entnahmePosition, geraet, geraetPruefart, geraetSchritt, gruppe, inhalt, mangel, pruefart, startfrist, unterlage } from "../_db/schema";
 import { ladeVerwalter } from "./personen";
 import { fristStand, naechsteFrist, vergleicheStaende, zustandAus, type Anlass, type Ereignis, type LetzteErledigung } from "./fristen";
-import { geltende, pruefplan, type Abweichung, type PlanPunkt, type PruefartZeile } from "./pruefplan";
+import { tagInZone } from "./heute";
+import { geltende, pruefplan, type Abweichung, type PlanPruefart, type PlanPunkt, type PruefartZeile } from "./pruefplan";
+import { eigeneStaende, geraetSchritte, type PlanSchritt, type SchrittAbweichung } from "./wartungsplan";
 import type { ArtDTO, BekannteOrte, EintragDTO, EntnahmeDTO, FristZeile, GeraetZeile, GruppeDTO, InhaltDTO, MangelDTO, PruefartDTO, UnterlageDTO } from "./typen";
 
 type Leser = Pick<WartungDb, "select">;
@@ -25,68 +27,82 @@ export function ladeGruppen(db: Leser): GruppeDTO[] {
     .map((g) => ({ id: g.id, name: g.name, verwalter: verwalter.get(g.id) ?? [], geraete: zahl.get(g.id) ?? 0 }));
 }
 
-/** Der Katalog der Prüfarten (IDA-368) in seiner Reihenfolge. */
+/** Der Katalog der Prüfungen, die jemand anderes macht (IDA-368), in seiner Reihenfolge. */
 export function ladeKatalog(db: Leser): PruefartZeile[] {
-  return db.select({ id: pruefart.id, name: pruefart.name, wer: pruefart.wer, monate: pruefart.monate, stunden: pruefart.stunden, position: pruefart.position, anlass: pruefart.anlass })
-    .from(pruefart).orderBy(asc(pruefart.position), asc(pruefart.name)).all();
+  return db.select({ id: pruefart.id, name: pruefart.name, wer: pruefart.wer, monate: pruefart.monate, stunden: pruefart.stunden, position: pruefart.position })
+    .from(pruefart).where(ne(pruefart.wer, "intern")).orderBy(asc(pruefart.position), asc(pruefart.name)).all() as PruefartZeile[];
 }
 
-/** Je Geräteart die Prüfarten, die ihre Geräte von sich aus haben. */
-function standardJeArt(db: Leser): Map<string, Set<string>> {
-  const ergebnis = new Map<string, Set<string>>();
-  for (const z of db.select().from(artPruefart).all()) {
-    if (!ergebnis.has(z.artId)) ergebnis.set(z.artId, new Set());
-    ergebnis.get(z.artId)!.add(z.pruefartId);
+function gruppiert<Z, W>(zeilen: readonly Z[], schluessel: (z: Z) => string, wert: (z: Z) => W): Map<string, W[]> {
+  const ergebnis = new Map<string, W[]>();
+  for (const z of zeilen) {
+    const k = schluessel(z);
+    const l = ergebnis.get(k);
+    if (l) l.push(wert(z));
+    else ergebnis.set(k, [wert(z)]);
   }
   return ergebnis;
+}
+
+/** Je Wartungsplan die fremden Prüfungen, die seine Geräte von sich aus haben. */
+export function pruefungenJeArt(db: Leser): Map<string, PlanPruefart[]> {
+  return gruppiert(db.select().from(artPruefart).all(), (z) => z.artId, (z) => ({ pruefartId: z.pruefartId, monate: z.monate, stunden: z.stunden }));
 }
 
 function abweichungenJeGeraet(db: Leser, geraetIds: readonly string[]): Map<string, Abweichung[]> {
-  const ergebnis = new Map<string, Abweichung[]>();
-  if (geraetIds.length === 0) return ergebnis;
-  for (const z of db.select().from(geraetPruefart).where(inArray(geraetPruefart.geraetId, [...geraetIds])).all()) {
-    if (!ergebnis.has(z.geraetId)) ergebnis.set(z.geraetId, []);
-    ergebnis.get(z.geraetId)!.push({ pruefartId: z.pruefartId, an: z.an, monate: z.monate, stunden: z.stunden });
-  }
-  return ergebnis;
+  if (geraetIds.length === 0) return new Map();
+  return gruppiert(db.select().from(geraetPruefart).where(inArray(geraetPruefart.geraetId, [...geraetIds])).all(),
+    (z) => z.geraetId, (z) => ({ pruefartId: z.pruefartId, an: z.an, monate: z.monate, stunden: z.stunden }));
 }
 
-/** Der Prüfplan eines Geräts: was die Art mitbringt und wo das Gerät abweicht (`_lib/pruefplan.ts`). */
+const alsSchritt = (z: typeof checkpunkt.$inferSelect): PlanSchritt =>
+  ({ id: z.id, text: z.text, hinweis: z.hinweis, monate: z.monate, stunden: z.stunden, anlass: z.anlass, seit: z.seit });
+
+/** Die Schritte der Wartungspläne (`art_id`), ohne die eigenen der Geräte. */
+export function schritteJeArt(db: Leser): Map<string, PlanSchritt[]> {
+  return gruppiert(db.select().from(checkpunkt).where(and(eq(checkpunkt.aktiv, true), isNull(checkpunkt.geraetId))).orderBy(asc(checkpunkt.position)).all(), (z) => z.artId, alsSchritt);
+}
+
+/** Die eigenen Schritte einzelner Geräte. */
+export function eigeneSchritte(db: Leser, geraetIds: readonly string[]): Map<string, PlanSchritt[]> {
+  if (geraetIds.length === 0) return new Map();
+  return gruppiert(db.select().from(checkpunkt).where(and(eq(checkpunkt.aktiv, true), inArray(checkpunkt.geraetId, [...geraetIds]))).orderBy(asc(checkpunkt.position)).all(),
+    (z) => z.geraetId!, alsSchritt);
+}
+
+export function schrittAbweichungen(db: Leser, geraetIds: readonly string[]): Map<string, SchrittAbweichung[]> {
+  if (geraetIds.length === 0) return new Map();
+  return gruppiert(db.select().from(geraetSchritt).where(inArray(geraetSchritt.geraetId, [...geraetIds])).all(),
+    (z) => z.geraetId, (z) => ({ schrittId: z.checkpunktId, an: z.an, monate: z.monate, stunden: z.stunden, seit: z.seit }));
+}
+
+/** Die fremden Prüfungen eines Geräts: was der Plan mitbringt und wo das Gerät abweicht (`_lib/pruefplan.ts`). */
 export function ladePruefplan(db: Leser, g: { id: string; artId: string }): PlanPunkt[] {
-  return pruefplan(ladeKatalog(db), standardJeArt(db).get(g.artId) ?? new Set(), abweichungenJeGeraet(db, [g.id]).get(g.id) ?? []);
+  return pruefplan(ladeKatalog(db), pruefungenJeArt(db).get(g.artId) ?? [], abweichungenJeGeraet(db, [g.id]).get(g.id) ?? []);
 }
 
-/** Der Katalog mit der Zahl der Gerätearten und aktiven Geräte, an denen jede Prüfart gilt. */
+/** Der Katalog mit den Wartungsplänen und der Zahl der aktiven Geräte, an denen jede Prüfung gilt. */
 export function ladePruefarten(db: Leser): PruefartDTO[] {
   const katalog = ladeKatalog(db);
-  const standard = standardJeArt(db);
+  const jeArt = pruefungenJeArt(db);
   const geraete = db.select({ id: geraet.id, artId: geraet.artId }).from(geraet).where(eq(geraet.aktiv, true)).all();
   const ab = abweichungenJeGeraet(db, geraete.map((g) => g.id));
   const zahl = new Map<string, number>();
   for (const g of geraete) {
-    for (const v of geltende(pruefplan(katalog, standard.get(g.artId) ?? new Set(), ab.get(g.id) ?? []))) zahl.set(v.id, (zahl.get(v.id) ?? 0) + 1);
+    for (const v of geltende(pruefplan(katalog, jeArt.get(g.artId) ?? [], ab.get(g.id) ?? []))) zahl.set(v.id, (zahl.get(v.id) ?? 0) + 1);
   }
   return katalog.map((p) => ({
     ...p,
-    arten: [...standard].filter(([, ids]) => ids.has(p.id)).map(([artId]) => artId),
+    arten: [...jeArt].filter(([, l]) => l.some((x) => x.pruefartId === p.id)).map(([artId]) => artId),
     geraete: zahl.get(p.id) ?? 0,
   }));
 }
 
-/** Je Checklistenpunkt die Prüfarten, zu denen er gehört (IDA-369) — in der Reihenfolge des Katalogs; fehlt er, gehört er zu allen. */
-export function pruefartenJePunkt(db: Leser): Map<string, string[]> {
-  const reihe = new Map(ladeKatalog(db).map((p, i) => [p.id, i]));
-  const ergebnis = new Map<string, string[]>();
-  for (const z of db.select().from(checkpunktPruefart).all()) ergebnis.set(z.checkpunktId, [...(ergebnis.get(z.checkpunktId) ?? []), z.pruefartId]);
-  for (const ids of ergebnis.values()) ids.sort((x, y) => (reihe.get(x) ?? 0) - (reihe.get(y) ?? 0));
-  return ergebnis;
-}
-
+/** Die Wartungspläne. */
 export function ladeArten(db: Leser): ArtDTO[] {
-  const standard = standardJeArt(db);
+  const jeArt = pruefungenJeArt(db);
   const reihe = new Map(ladeKatalog(db).map((p, i) => [p.id, i]));
-  const punkte = db.select().from(checkpunkt).orderBy(asc(checkpunkt.position)).all();
-  const zuordnung = pruefartenJePunkt(db);
+  const schritte = schritteJeArt(db);
   const zahl = new Map(
     db.select({ id: geraet.artId, n: sql<number>`count(*)` }).from(geraet).where(eq(geraet.aktiv, true))
       .groupBy(geraet.artId).all().map((z) => [z.id, z.n]),
@@ -98,13 +114,29 @@ export function ladeArten(db: Leser): ArtDTO[] {
     ikone: a.ikone,
     stundenPflicht: a.stundenPflicht,
     kiste: a.kiste,
-    pruefarten: [...(standard.get(a.id) ?? [])].sort((x, y) => (reihe.get(x) ?? 0) - (reihe.get(y) ?? 0)),
-    checkliste: punkte.filter((p) => p.artId === a.id).map((p) => ({ id: p.id, text: p.text, hinweis: p.hinweis, pruefarten: zuordnung.get(p.id) ?? [] })),
+    schritte: schritte.get(a.id) ?? [],
+    pruefungen: [...(jeArt.get(a.id) ?? [])].filter((p) => reihe.has(p.pruefartId)).sort((x, y) => reihe.get(x.pruefartId)! - reihe.get(y.pruefartId)!),
     geraete: zahl.get(a.id) ?? 0,
+    stand: a.aktualisiertAm,
   }));
 }
 
-/** Je Gerät und Prüfart die jüngste Erledigung (Prüfung oder eingetragen). */
+/** Je Gerät und Schritt die jüngste Erledigung (`eintrag_schritt`), wie `letzteErledigungen`. */
+function letzteSchritte(db: Leser, geraetIds: readonly string[]): Map<string, LetzteErledigung> {
+  const ergebnis = new Map<string, LetzteErledigung>();
+  if (geraetIds.length === 0) return ergebnis;
+  const zeilen = db.select({ g: eintrag.geraetId, s: eintragSchritt.checkpunktId, am: eintrag.am, stunden: eintrag.stunden, zeit: eintrag.angelegtAm })
+    .from(eintragSchritt).innerJoin(eintrag, eq(eintrag.id, eintragSchritt.eintragId))
+    .where(inArray(eintrag.geraetId, [...geraetIds]))
+    .orderBy(desc(eintrag.am), desc(eintrag.angelegtAm)).all();
+  for (const z of zeilen) {
+    const k = `${z.g}|${z.s}`;
+    if (!ergebnis.has(k)) ergebnis.set(k, { am: z.am, stunden: z.stunden, zeit: z.zeit });
+  }
+  return ergebnis;
+}
+
+/** Je Gerät und fremder Prüfung die jüngste Erledigung. */
 function letzteErledigungen(db: Leser, geraetIds: readonly string[]): Map<string, LetzteErledigung> {
   const ergebnis = new Map<string, LetzteErledigung>();
   if (geraetIds.length === 0) return ergebnis;
@@ -176,8 +208,12 @@ export function ladeGeraete(db: Leser, filter: GeraeteFilter): GeraetZeile[] {
   if (zeilen.length === 0) return [];
   const ids = zeilen.map((z) => z.g.id);
   const katalog = ladeKatalog(db);
-  const standard = standardJeArt(db);
+  const jeArt = pruefungenJeArt(db);
   const abweichungen = abweichungenJeGeraet(db, ids);
+  const planSchritte = schritteJeArt(db);
+  const eigene = eigeneSchritte(db, ids);
+  const schrittAb = schrittAbweichungen(db, ids);
+  const getan = letzteSchritte(db, ids);
   const letzte = letzteErledigungen(db, ids);
   const starts = new Map(db.select().from(startfrist).where(inArray(startfrist.geraetId, ids)).all()
     .map((z) => [`${z.geraetId}|${z.pruefartId}`, z.faelligAm]));
@@ -188,27 +224,27 @@ export function ladeGeraete(db: Leser, filter: GeraeteFilter): GeraetZeile[] {
     .where(and(inArray(mangel.geraetId, ids), isNull(mangel.behobenAm))).all();
 
   return zeilen.map(({ g, gruppeName, artEinzahl, ikone, stundenPflicht, kiste }) => {
-    const plan = pruefplan(katalog, standard.get(g.artId) ?? new Set(), abweichungen.get(g.id) ?? []);
-    const anlass = anlaesse.get(g.id);
-    const staende = geltende(plan)
-      .map((v) => fristStand(
-        v,
-        letzte.get(`${g.id}|${v.id}`) ?? null,
-        g.stunden,
-        filter.heute,
-        v.anlass ? anlass?.[v.anlass] ?? null : null,
-        starts.get(`${g.id}|${v.id}`) ?? null,
-      ));
-    const eigene = offen.filter((m) => m.g === g.id);
+    const plan = pruefplan(katalog, jeArt.get(g.artId) ?? [], abweichungen.get(g.id) ?? []);
+    const anlass = anlaesse.get(g.id) ?? null;
+    const schritte = geraetSchritte(
+      planSchritte.get(g.artId) ?? [], eigene.get(g.id) ?? [], schrittAb.get(g.id) ?? [],
+      (s) => getan.get(`${g.id}|${s}`) ?? null,
+      { start: g.planSeit ?? tagInZone(g.angelegtAm), stunden: g.stunden, heute: filter.heute, anlaesse: anlass },
+    );
+    const staende = [
+      ...eigeneStaende(schritte, kiste, filter.heute),
+      ...geltende(plan).map((v) => fristStand(v, letzte.get(`${g.id}|${v.id}`) ?? null, g.stunden, filter.heute, starts.get(`${g.id}|${v.id}`) ?? null)),
+    ];
+    const offeneHier = offen.filter((m) => m.g === g.id);
     return {
       id: g.id, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr,
       gruppeId: g.gruppeId, gruppeName, artId: g.artId, artEinzahl, ikone, stundenPflicht, kiste,
       ortArt: g.ortArt, ort: g.ort, fahrzeugId: g.fahrzeugId, fach: g.fach, ausLagerbuch: g.lagerbuchId !== null, stunden: g.stunden, hinweise: g.hinweise, pruefanleitung: g.pruefanleitung, aktiv: g.aktiv,
-      zustand: zustandAus(eigene), plan, staende, naechste: naechsteFrist(staende), offeneMaengel: eigene.length,
+      zustand: zustandAus(offeneHier), kurz: g.kurz, schritte, plan, staende, naechste: naechsteFrist(staende), offeneMaengel: offeneHier.length,
       imEinsatz: anlass?.zuletzt === "einsatz",
       // Nur Positionen, die noch auf der Liste stehen: ein Mangel zu einer entfernten Position bleibt offen,
       // lässt sich aber durch Durchzählen nicht mehr beheben.
-      fehlend: kiste ? eigene.filter((m) => m.fehlt && m.inhaltId !== null).length : 0,
+      fehlend: kiste ? offeneHier.filter((m) => m.fehlt && m.inhaltId !== null).length : 0,
       unterwegs: unterwegs.has(g.id),
     };
   });
@@ -224,7 +260,7 @@ export function ladeGeraet(db: Leser, id: string, heute: string): GeraetZeile | 
   return ladeGeraete(db, { gruppen: null, heute, ausgemustert: true, ids: [id] })[0] ?? null;
 }
 
-/** Fristen (je Gerät und Prüfart), die nicht im Plan sind — überfällig zuerst. */
+/** Fristen (je Gerät eine für die Wartung und eine je fremder Prüfung), die nicht im Plan sind — überfällig zuerst. */
 export function faelligeFristen(geraete: readonly GeraetZeile[]): FristZeile[] {
   return geraete
     .flatMap((g) => g.staende.filter((f) => f.stufe !== "ok")
@@ -236,7 +272,7 @@ function antworten(json: string | null): EintragDTO["antworten"] {
   if (!json) return null;
   try {
     const wert = JSON.parse(json) as unknown;
-    return Array.isArray(wert) ? wert.filter((a): a is { text: string; ok: boolean } => typeof a?.text === "string" && typeof a?.ok === "boolean") : null;
+    return Array.isArray(wert) ? wert.filter((a): a is { text: string; ok: boolean; spaeter?: boolean } => typeof a?.text === "string" && typeof a?.ok === "boolean") : null;
   } catch {
     return null;
   }

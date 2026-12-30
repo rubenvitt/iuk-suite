@@ -1,11 +1,12 @@
 "use client";
 
 import { ConfigProvider } from "antd";
-import { useThemeMode } from "@/core/theme/AntdProvider";
+import { useThemeMode } from "./AntdProvider";
 
 /**
- * antd in der „Halle“ (IDA-491) für Technikcheck und Mangel melden: Blau als Primäraktion, Archivo, runde Ecken.
- * Dieselben Werte wie `--fz-prim` in `check.module.css`. Bediendichte und alles Übrige erbt vom Suite-Theme.
+ * antd in der „Halle“ (IDA-491): Technikcheck und Mangel melden der Fahrzeuge, die Gerätewartung am Telefon
+ * (IDA-520). Blau als Primäraktion, Archivo, runde Ecken. Dieselben Werte wie `--fz-prim` in
+ * `fahrzeuge/_ui/check/check.module.css` und `--gw-prim` in `wartung/_ui/wartung.module.css`. Bediendichte und alles Übrige erbt vom Suite-Theme.
  */
 export function HalleThema({ children }: { children: React.ReactNode }) {
   const dunkel = useThemeMode().mode === "dark";
