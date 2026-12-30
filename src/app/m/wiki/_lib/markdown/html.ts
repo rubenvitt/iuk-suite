@@ -27,8 +27,14 @@ function inlines(teile: readonly Inline[], o: DarstellungsOptionen): string {
       case "durch": return `<del>${inlines(t.k, o)}</del>`;
       case "umbruch": return "<br>";
       case "bild": return `<img src="${maskiere(bildAdresse(t.src, o))}" alt="${maskiere(t.alt)}" loading="lazy">`;
+      case "seite": {
+        const href = o.seitenLink?.(t.ziel);
+        if (href) return `<a href="${maskiere(href)}">${inlines(t.k, o)}</a>`;
+        return o.seitenLink ? `<span class="md-fehlt">${inlines(t.k, o)}</span>` : inlines(t.k, o);
+      }
       case "link": {
         const href = linkAdresse(t.href, o);
+        if (href === null) return inlines(t.k, o);
         const extern = istExtern(href) ? ` target="_blank" rel="noopener noreferrer nofollow"` : "";
         return `<a href="${maskiere(href)}"${extern}>${inlines(t.k, o)}</a>`;
       }

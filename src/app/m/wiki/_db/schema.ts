@@ -22,6 +22,9 @@ export const bereiche = sqliteTable("bereiche", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   slug: text("slug").notNull(),
+  /** Frühere Slugs (JSON-Liste): die alten Adressen leiten auf die neue um und bleiben für andere Bereiche gesperrt.
+   *  Ohne CHECK: der baute die Tabelle neu, und ihr `DROP` löschte per Kaskade alle Seiten. */
+  alteSlugs: text("alte_slugs", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
   sortierung: integer("sortierung").notNull().default(0),
   /** Alle mit Modulzugang dürfen lesen. Neu = nein: ein Bereich beginnt bei den Admins, Gruppen kommen dazu. */
   lesenAlle: integer("lesen_alle", { mode: "boolean" }).notNull().default(false),

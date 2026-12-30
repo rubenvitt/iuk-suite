@@ -11,6 +11,7 @@ export const WIKI_E2E_INTERN = { id: "9c1d2e3f-4051-4263-9b74-8596a7b8c9da", nam
 export const WIKI_E2E_SEITEN = {
   start: { id: "a1b2c3d4-e5f6-4789-8abc-def012345678", titel: "Funkkanäle", slug: "funkkanaele" },
   unter: { id: "b2c3d4e5-f6a7-4890-9bcd-ef0123456789", titel: "Akkus laden", slug: "akkus-laden" },
+  dateien: { id: "d4e5f6a7-b8c9-4a12-9def-012345678901", titel: "Dateien", slug: "dateien" },
   intern: { id: "c3d4e5f6-a7b8-4901-8cde-f01234567890", titel: "Nur intern", slug: "nur-intern" },
 };
 /** `wk_` plus 43 Zeichen base64url (`schluessel.ts`, `MUSTER`). */

@@ -2,7 +2,7 @@
  * Markdown als React-Elemente — für Server Components der App und die Leseansicht ohne antd. Ohne `"use client"`
  * und ohne Hooks (Falle 6): eine reine Funktion des Baums aus `parse.ts`. Klassen für das CSS der Oberfläche:
  * `md` (Hülle), `md-hinweis`/`md-achtung` (Kästen, darin `md-kasten-titel`), `md-tabelle` (Scrollhülle),
- * `md-aufgaben` (Aufgabenliste, `li.an` = erledigt, `span.kasten`), `md-code` (Codeblock, `data-sprache`).
+ * `md-fehlt` (`[[Seite]]`, die es nicht gibt), `md-aufgaben` (Aufgabenliste, `li.an` = erledigt, `span.kasten`), `md-code` (Codeblock, `data-sprache`).
  */
 import { Fragment, type ReactNode } from "react";
 import { bildAdresse, linkAdresse, teileNachTreffer, ueberschriftTag, type DarstellungsOptionen } from "./optionen";
@@ -29,8 +29,14 @@ function inlines(teile: readonly Inline[], o: DarstellungsOptionen, pfad = "i"):
       case "umbruch": return <br key={k} />;
       // eslint-disable-next-line @next/next/no-img-element -- Bilder aus dem Wiki (eigene Route mit Rechteprüfung), kein Optimierer davor.
       case "bild": return <img key={k} src={bildAdresse(t.src, o)} alt={t.alt} loading="lazy" decoding="async" />;
+      case "seite": {
+        const href = o.seitenLink?.(t.ziel);
+        if (href) return <a key={k} href={href}>{inlines(t.k, o, k)}</a>;
+        return o.seitenLink ? <span key={k} className="md-fehlt">{inlines(t.k, o, k)}</span> : <Fragment key={k}>{inlines(t.k, o, k)}</Fragment>;
+      }
       case "link": {
         const href = linkAdresse(t.href, o);
+        if (href === null) return <Fragment key={k}>{inlines(t.k, o, k)}</Fragment>;
         return istExtern(href)
           ? <a key={k} href={href} target="_blank" rel="noopener noreferrer nofollow">{inlines(t.k, o, k)}</a>
           : <a key={k} href={href}>{inlines(t.k, o, k)}</a>;

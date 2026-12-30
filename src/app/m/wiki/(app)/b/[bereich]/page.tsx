@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Ruhezustand } from "@/core/ruhe";
 import { Seite } from "@/core/seite/Seite";
 import { getDb } from "../../../_db/client";
@@ -26,6 +26,7 @@ export default async function BereichSeite({ params }: { params: Promise<{ berei
     }
   })();
   if (!bereich) notFound();
+  if (bereich.slug !== slug) redirect(bereichPfad(bereich.slug)); // frühere Adresse des Bereichs
   const seiten = flach(seitenbaum(db, akteur, bereich.id));
 
   return (

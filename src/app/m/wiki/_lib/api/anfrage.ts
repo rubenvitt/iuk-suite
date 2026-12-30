@@ -15,6 +15,7 @@ import { bearerAus, schluesselPruefen } from "../schluessel";
 import { httpStatus, RevisionsKonflikt, WikiFehler, type Akteur, type SeiteDTO } from "../typen";
 import {
   bereicheLesen, bereichLesen, dateiErsetzen, dateiLesen, dateienDerSeite, dateiSpeichern, seiteAendern, seiteAnlegen, seiteLesen, seiteLoeschen, seitenbaum, suchen,
+  verweisLink,
 } from "../vorgaenge";
 import { API_BASIS, finde, type EndpunktName } from "./endpunkte";
 
@@ -124,7 +125,7 @@ const BEARBEITER: Record<EndpunktName, Bearbeiter> = {
     if (format !== null && format !== "markdown" && format !== "html") throw new WikiFehler("ungueltig", "format ist markdown oder html.", { format: "markdown oder html" });
     const { seite, pfad } = seiteLesen(u.db, akteur, werte.id, { jetzt: u.jetzt });
     return json({
-      ...apiSeite(seite, { html: format === "html" }),
+      ...apiSeite(seite, format === "html" ? { html: true, seitenLink: verweisLink(u.db, akteur, seite) } : {}),
       pfad: pfad.map((p) => ({ id: p.id, titel: p.titel, slug: p.slug })),
       dateien: dateienDerSeite(u.db, akteur, seite.id).map(apiDatei),
     }, 200, etag(seite));
