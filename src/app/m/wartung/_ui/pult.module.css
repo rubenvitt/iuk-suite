@@ -80,7 +80,7 @@ button.kachel { cursor: pointer; }
 .jahr .stapel { width: 100%; max-width: 120px; gap: 3px; margin-bottom: 12px; }
 .jahr .stapel b { height: 11px; border-radius: 4px; }
 .jahr strong { white-space: nowrap; }
-.jahr small { font-size: 13px; color: var(--iuk-gedaempft); }
+.jahr small { font-size: 13px; white-space: nowrap; color: var(--iuk-gedaempft); }
 
 /* Die Tafel */
 .tafel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 226px), 1fr)); gap: 14px; }
@@ -161,4 +161,9 @@ button.name { cursor: pointer; }
   .jahr small { font-size: 12px; }
   .jahr .stapel b { height: 9px; }
   .planName { font-size: 28px; }
+}
+@media (max-width: 379px) {
+  .jahr { padding-inline: 4px; }
+  .jahr button { flex-basis: 48px; padding-inline: 2px; }
+  .jahr strong, .jahr small { font-size: 11px; letter-spacing: -.02em; }
 }

@@ -20,7 +20,7 @@ test("Verwalter zuordnen, Gerät anlegen, prüfen, Mangel ohne Anmeldung melden 
   await devLogin(page, { host: HOST, email: technik.slice(4), groups: "wartung-nutzer", callbackPath: "/geraete" });
   await page.goto(url("/geraete"));
   await warteAufGestreamteInhalte(page);
-  await expect(page.getByRole("heading", { name: "Geräte" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Geräte", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Gerät anlegen" })).toHaveCount(0);
 
   // Der Admin ordnet ihn der Technik zu.
@@ -160,7 +160,7 @@ test("Hinweise und Unterlagen am QR-Code", async ({ page, browser }) => {
     ["Betriebsanleitung", { name: "handbuch.pdf", mimeType: "application/pdf", buffer: pdf }],
     ["Schaltbild", { name: "schaltbild.png", mimeType: "image/png", buffer: png }],
   ] as const) {
-    await klickeWennRuhig(page.getByRole("button", { name: "Hinzufügen" }));
+    await klickeWennRuhig(page.getByRole("button", { name: "Hinzufügen", exact: true }));
     const hoch = page.getByRole("dialog", { name: "Unterlage hinzufügen" });
     await hoch.locator('input[type="file"]').setInputFiles(datei);
     await hoch.getByLabel("Titel").fill(titel);
@@ -170,7 +170,7 @@ test("Hinweise und Unterlagen am QR-Code", async ({ page, browser }) => {
     await expect(page.getByRole("list", { name: "Unterlagen" }).getByText(titel)).toBeVisible();
   }
   // Ein Text mit PDF-Namen ist kein PDF.
-  await klickeWennRuhig(page.getByRole("button", { name: "Hinzufügen" }));
+  await klickeWennRuhig(page.getByRole("button", { name: "Hinzufügen", exact: true }));
   const falsch = page.getByRole("dialog", { name: "Unterlage hinzufügen" });
   await falsch.locator('input[type="file"]').setInputFiles({ name: "boese.pdf", mimeType: "application/pdf", buffer: Buffer.from("<script>alert(1)</script>") });
   await klickeWennRuhig(falsch.getByRole("button", { name: "Hochladen" }));
