@@ -125,7 +125,7 @@ export function ArtikelListe({ zeilen, artikel, onWahl, onTreffer, leerText }: {
           onChange={(e) => setQ(e.target.value)}
           data-rolle="artikel-suche"
         />
-        <button type="button" className={`${s.knopf} ${kamera ? s.knopfTinte : s.knopfGeist}`} aria-pressed={kamera} onClick={() => setKamera((k) => !k)}>
+        <button type="button" className={`${s.knopf} ${kamera ? s.knopfAktiv : s.knopfGeist}`} aria-pressed={kamera} onClick={() => setKamera((k) => !k)}>
           <Icons8Ikone name="barcode" groesse={20} /> Scannen
         </button>
       </form>

@@ -116,7 +116,6 @@ function ArtikelKopf({ art, chargen, ort, onZurueck }: { art: ArtikelDTO; charge
   return (
     <>
       <Zurueck onClick={onZurueck} />
-      <hr className={s.trenner} />
       <div className={s.titelzeile}>
         <h1 className={s.titel} style={{ margin: 0 }}>{art.name}</h1>
         <span className={s.fach}>{art.kategorie}</span>
@@ -401,7 +400,6 @@ function VorlaeufigAnlegen({ ean, onZurueck, onAngelegt }: { ean: string; onZuru
   return (
     <div className={s.lesebahn}>
       <Zurueck onClick={onZurueck} />
-      <hr className={s.trenner} />
       <div className={s.titelzeile}><h1 className={s.titel} style={{ margin: 0 }}>Neuer Artikel</h1></div>
       <div className={`${s.karte} ${s.pad} ${s.stapel}`}>
         <div><span className={s.label}>Strichcode</span><span className={s.mono}>{ean}</span></div>

@@ -585,15 +585,16 @@ hatten keinen Einstiegspunkt. Daraus die Prüffragen für jede neue Ansicht:
 - Gibt es **Leerzustände** — auch für Diagramme (ein leeres Achsenkreuz sieht kaputt aus)?
 - Zeigt die Liste, was sie zeigen soll (Status, Menge, Datum) — oder nur einen Link?
 
-## Halle (Helferweg und Fahrzeugcheck, IDA-491)
+## Halle (Wege am Telefon, IDA-491)
 
 Seit 2026-12-29 gilt für die Wege am Telefon die Designsprache **Halle**: Helferweg im Lagerbuch samt Gate,
-Scannern und Auffüllen, dazu „Technik prüfen“ und „Mangel melden“ im Modul `fahrzeuge`. Die Verwaltung bleibt
-Haarlinie. Beide werden auf einer Seite nie gemischt; ein geteilter Baustein liest Rollen und bekommt die Farben
+Scannern und Auffüllen, dazu „Technik prüfen“ und „Mangel melden“ im Modul `fahrzeuge`, seit 2026-12-30 auch die
+Verpflegung am Telefon (`/h`, IDA-499). Die Verwaltung bleibt Haarlinie. Beide werden auf einer Seite nie gemischt; ein geteilter Baustein liest Rollen und bekommt die Farben
 seines Trägers (`.rahmen` in `helfer.module.css`, `.modul` in `verwaltung.module.css`).
 
 - **Werte:** Lagerbuch als `--lb-*` in `helfer.module.css`, `.rahmen`; Fahrzeuge als `--fz-*` in
-  `check.module.css`, `.telefon`; antd dort über `HalleThema`. Hell und dunkel immer zusammen ändern.
+  `check.module.css`, `.telefon`; antd dort über `HalleThema`; Verpflegung als `--vt-*` in
+  `telefon.module.css`, `.rahmen`. Hell und dunkel immer zusammen ändern.
 - **Blau bedient:** `--lb-prim` für die Primäraktion, Auswahl und Fokus, je Bildschirm eine gefüllte Aktion.
   Gewählt, aber nicht zu drücken (Reiter, Segment, Zeile) ist `--lb-aktiv` mit `--lb-aktiv-text`.
 - **Rot bedient nie:** nur Fehler und der Schriftzug im Kopf.
