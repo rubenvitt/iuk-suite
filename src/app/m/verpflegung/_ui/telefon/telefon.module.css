@@ -137,9 +137,19 @@
 .datum { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums }
 .suchfeld { text-overflow: ellipsis }
 .label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px }
-.chips { display: flex; flex-wrap: wrap; gap: 8px }
+/* Auswahl als festes Raster statt umbrechender Pillen: drei je Zeile, der Rest geht zu zweit auf, jede Zeile ist voll. */
+.chips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px }
+.chips > * { grid-column: span 2 }
+.chips > :nth-last-child(2):nth-child(3n + 1), .chips > :nth-last-child(2):nth-child(3n + 1) ~ * { grid-column: span 3 }
+.chips > :nth-last-child(4):nth-child(3n + 1), .chips > :nth-last-child(4):nth-child(3n + 1) ~ * { grid-column: span 3 }
+/* Orte tragen lange Namen: am Telefon einer je Zeile, darüber wie sonst. */
+@media (max-width: 767px) { .chips.chipsOrte > :nth-child(n) { grid-column: span 6 } }
+@media (max-width: 374px) {
+  .chips:not(.chipsOrte) > :nth-child(n):nth-child(n) { grid-column: span 3 }
+  .chips:not(.chipsOrte) > :last-child:nth-child(odd):nth-child(n) { grid-column: span 6 }
+}
 .rahmen .wahlchip {
-  min-height: 56px; min-width: 56px; padding: 0 16px; justify-content: center; border-radius: 99px; border: 1.5px solid var(--vt-linie); background: var(--vt-karte);
+  min-height: 56px; min-width: 0; padding: 4px 8px; justify-content: center; text-align: center; overflow-wrap: anywhere; border-radius: 14px; border: 1.5px solid var(--vt-linie); background: var(--vt-karte);
   font-weight: 600; font-size: 14px; display: inline-flex; align-items: center;
 }
 .rahmen .wahlchip[aria-pressed="true"] { border-color: var(--vt-prim); background: var(--vt-aktiv); color: var(--vt-aktiv-text) }

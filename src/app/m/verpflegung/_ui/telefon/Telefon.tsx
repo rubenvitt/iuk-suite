@@ -272,7 +272,7 @@ function Einbuchen({ art, chargen, ort, orte, heute, onZurueck }: {
         {!ort && orte.length > 1 && (
           <div className={s.block}>
             <span className={s.label}>Wohin?</span>
-            <div className={s.chips}>
+            <div className={`${s.chips} ${s.chipsOrte}`}>
               {orte.map((o) => <button type="button" key={o.id} className={s.wahlchip} aria-pressed={wohin === o.id} onClick={() => setWohin(o.id)}>{o.name}</button>)}
             </div>
           </div>

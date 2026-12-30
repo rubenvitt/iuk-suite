@@ -605,6 +605,8 @@ seines Trägers (`.rahmen` in `helfer.module.css`, `.modul` in `verwaltung.modul
   Menge und Ort sind Text (Ruben, 2026-12-30).
 - **Kopfleiste** dunkel in beiden Modi (`--lb-kopf`), ebenso der Balken mit der Schlussaktion (`--lb-balken`).
 - **Flächen:** weiße Karten auf hellem Grund, Radius 18, Bedienelemente 14, die eine große Kachel 28, Pillen rund.
+- **Auswahl aus wenigen Werten** (Wofür, Warum, Einheit): festes Raster mit gleich hohen Feldern, Radius 14, jede Zeile
+  füllt die Breite. Keine umbrechenden Pillen, das wirkt ungewollt (Ruben, 2026-12-30).
   Keine farbige Kante an einer runden Karte; ein Hinweis bekommt eine getönte Fläche. Felder und Zähler haben die
   kräftigere Kontur `--lb-kontur`, Karten die leise `--lb-linie`.
 - **Schrift:** Archivo für alles, große Titel 720 bei Weite 110 %. Keine Versalien, keine Sperrung. Zahlen tabellarisch,
