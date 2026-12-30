@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type HTMLAttributes, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { loescheEntwurf } from "@/core/entwurf/ablage";
 import { useEntwurf } from "@/core/entwurf/useEntwurf";
 import { useEntwurfMeldung } from "@/core/entwurf/useEntwurfMeldung";
 import { Icons8Ikone, type Icons8Name } from "@/core/ikonen/Icons8Ikone";
@@ -464,13 +465,15 @@ const TABS: { key: Tab; titel: string; ikone: Icons8Name; kopf: string }[] = [
 
 type Ansicht = { art: "liste" } | { art: "artikel"; id: string } | { art: "unbekannt"; ean: string } | { art: "anlegen"; ean: string };
 
+const ansichtSchluessel = (tab: Tab) => `verpflegung:telefon:ansicht:${tab}`;
+
 function Reiter(p: { tab: Tab; d: TelefonDaten; ort: OrtDTO | null; onOrt: () => void }) {
   const [ansicht, setAnsicht] = useState<Ansicht>({ art: "liste" });
   /*
    * IDA-358: die offene Seite des Reiters übersteht das Neuladen — sonst stünde eine nicht gesendete Buchung auf
    * einer Artikelseite, die nach dem Neuladen niemand mehr aufbaut, und ihr erneuter Versuch käme nie.
    */
-  useEntwurf<Ansicht>({ schluessel: `verpflegung:telefon:ansicht:${p.tab}`, stand: ansicht, wiederherstellen: setAnsicht });
+  useEntwurf<Ansicht>({ schluessel: ansichtSchluessel(p.tab), stand: ansicht, wiederherstellen: setAnsicht });
   const anker = useRef<HTMLSpanElement>(null);
   // Ein Wechsel zwischen Liste und Artikelseite beginnt oben, sonst steht die neue Seite mitten im alten Scroll.
   useEffect(() => { anker.current?.closest("main")?.scrollTo(0, 0); }, [ansicht]);
@@ -597,7 +600,12 @@ export function Telefon({ d }: { d: TelefonDaten }) {
   const [ortWahl, setOrtWahl] = useState(false);
   const [schluessel, setSchluessel] = useState(0);
   const ort = d.orte.find((o) => o.id === ortId) ?? null;
-  const wechsle = (t: Tab) => { setTab(t); setSchluessel((k) => k + 1); };
+  const wechsle = (t: Tab) => {
+    // IDA-522: der aktive Reiter führt zur Liste. Ohne das Löschen stellte der Neuaufbau die offene Seite wieder her.
+    if (t === tab) loescheEntwurf(ansichtSchluessel(t));
+    setTab(t);
+    setSchluessel((k) => k + 1);
+  };
   const waehleOrt = (id: string | null) => {
     setOrtId(id);
     setOrtWahl(false);

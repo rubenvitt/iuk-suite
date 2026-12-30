@@ -85,6 +85,27 @@ describe("Telefon — Buchung (IDA-358)", () => {
     expect(ladeEntwurf(`verpflegung:ausgeben:${DOSE.id}`)).toBeNull();
   });
 
+  it("ein Tipp auf den aktiven Reiter führt zur Liste, ein Neuladen nicht (IDA-522)", async () => {
+    const aktiverReiter = () => query<HTMLButtonElement>("nav [aria-current='page']");
+    await mount(<Telefon d={D} />);
+    await clickElement(queryAll<HTMLButtonElement>("nav button").find((b) => b.textContent === "Bestand")!);
+    await clickElement(query("[data-rolle='artikel-zeile']"));
+    expect(exists("[data-rolle='bestand-zahl']")).toBe(true);
+    await unmount();
+
+    await mount(<Telefon d={D} />);
+    expect(aktiverReiter().textContent).toContain("Bestand");
+    expect(exists("[data-rolle='bestand-zahl']")).toBe(true);
+    await clickElement(aktiverReiter());
+    expect(exists("[data-rolle='bestand-zahl']")).toBe(false);
+    expect(exists("[data-rolle='artikel-zeile']")).toBe(true);
+    await unmount();
+
+    await mount(<Telefon d={D} />);
+    expect(aktiverReiter().textContent).toContain("Bestand");
+    expect(exists("[data-rolle='artikel-zeile']")).toBe(true);
+  });
+
   it("eine Ablehnung zeigt den Satz des Servers und wird nicht wiederholt", async () => {
     ausgeben.mockResolvedValue({ ok: false, fehler: "Es liegen nur 0 Dosen da." });
     await mount(<Telefon d={D} />);
