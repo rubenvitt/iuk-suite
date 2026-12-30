@@ -8,13 +8,13 @@ export const dynamic = "force-dynamic";
 
 /**
  * Die Hallentafel (IDA-299), äußerer Pfad `/halle`. Nur lesend. Gerechnet wird bei jedem Abruf neu; die
- * Seite holt sich selbst etwa jede Minute frisch (`HallenUhr`), so wechselt auch der Tag ohne Zutun.
+ * Seite holt sich selbst etwa jede Minute frisch (`HallenSchirm`), so wechselt auch der Tag ohne Zutun.
  */
 export default async function HallentafelSeite({ searchParams }: { searchParams: Promise<{ standort?: string | string[]; halle?: string | string[] }> }) {
   requireFahrzeugeHost(await headers());
   await requireFahrzeugeZugang();
   const { standort, halle } = await searchParams;
-  return <HallentafelAnsicht db={getDb()} pfad="/halle" standort={standort} halle={halle} zurueck />;
+  return <HallentafelAnsicht db={getDb()} standort={standort} halle={halle} />;
 }
 
 export const metadata = { title: "Hallentafel" };

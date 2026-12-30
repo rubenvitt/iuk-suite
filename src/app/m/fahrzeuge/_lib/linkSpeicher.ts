@@ -36,10 +36,10 @@ export function linkSpeicher(quelle: typeof hallenlink | typeof meldelink) {
     },
 
     /** Legt einen Link an und gibt den Schlüssel zurück — das einzige Mal, dass er im Klartext existiert. */
-    legeAn(db: FahrzeugeDb, bezeichnung: string, von: string, jetzt = new Date()): { id: string; schluessel: string } {
+    legeAn(db: FahrzeugeDb, bezeichnung: string, von: string, jetzt = new Date(), zusatz: { anzeige?: string[] } = {}): { id: string; schluessel: string } {
       const schluessel = randomBytes(32).toString("base64url");
       const id = nanoid();
-      db.insert(tabelle).values({ id, bezeichnung, schluesselHash: hashVon(schluessel), angelegtAm: jetzt, angelegtVon: von }).run();
+      db.insert(tabelle).values({ id, bezeichnung, schluesselHash: hashVon(schluessel), angelegtAm: jetzt, angelegtVon: von, ...zusatz }).run();
       return { id, schluessel };
     },
 

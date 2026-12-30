@@ -7,7 +7,8 @@ import { getDb } from "../_db/client";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { listeFahrzeuge, loescheFahrzeug, NichtGefunden, NochImDienst, SchonVergeben, setzeAktiv, speichereFahrzeug, type FahrzeugDTO } from "../_lib/daten";
 import { fahrzeugEingabe } from "../_lib/eingabe";
-import { legeHallenlinkAn, widerrufeHallenlink } from "../_lib/hallenlink";
+import { legeHallenlinkAn, setzeHallenlinkAnzeige, widerrufeHallenlink } from "../_lib/hallenlink";
+import { anzeigeSchema } from "../_lib/halle/regeln";
 import { legeMeldelinkAn, widerrufeMeldelink } from "../_lib/meldelink";
 import { entscheidungenSchema, wendeErstimportAn, zugeordneteSchluessel, type Erstimportergebnis } from "../_lib/erstimport/anwenden";
 import { planeErstimport } from "../_lib/erstimport/plan";
@@ -90,6 +91,18 @@ export async function hallenlinkAnlegenAction(bezeichnung: unknown): Promise<Act
     const { schluessel } = legeHallenlinkAn(getDb(), b.data, anzeigeName(viewer));
     neuLaden();
     return { ok: true, wert: { schluessel } };
+  });
+}
+
+/** Was der Bildschirm mit diesem Link zeigt (IDA-502); er übernimmt es mit dem nächsten Takt. */
+export async function hallenlinkAnzeigeAction(id: unknown, anzeige: unknown): Promise<ActionErgebnis> {
+  const viewer = await requireFahrzeugeVerwaltenAktion();
+  const a = anzeigeSchema.safeParse(anzeige);
+  if (!idSchema.safeParse(id).success || !a.success) return { ok: false, fehler: "Wähl mindestens eine Ansicht." };
+  return withAuditContext({ actor: auditActor(viewer) }, async () => {
+    if (!setzeHallenlinkAnzeige(getDb(), id as string, a.data)) return { ok: false, fehler: "Diesen Link gibt es nicht mehr." };
+    neuLaden();
+    return { ok: true };
   });
 }
 

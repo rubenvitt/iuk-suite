@@ -108,12 +108,12 @@ test("Hallenlink: die Hallentafel ohne Anmeldung, bis der Link widerrufen ist (I
   expect(adresse.startsWith(`${url("/hallentafel")}?k=`)).toBe(true);
   expect(adresse.split("?k=")[1]).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
-  // Ein Bildschirm ohne Sitzung: Tafel ohne Rückweg; ohne Schlüssel und mit falschem 404.
+  // Ein Bildschirm ohne Sitzung: Tafel ohne Knöpfe und Verweise; ohne Schlüssel und mit falschem 404.
   const halle = await browser.newPage();
   const antwort = await halle.goto(adresse);
   expect(antwort?.status()).toBe(200);
   await expect(halle.getByRole("heading", { name: "Fahrzeuge · Termine" })).toBeVisible();
-  await expect(halle.getByRole("link", { name: "zurück zur Fahrzeugtafel" })).toHaveCount(0);
+  await expect(halle.locator("main").locator("a, button")).toHaveCount(0);
   expect((await halle.goto(url("/hallentafel")))?.status()).toBe(404);
   expect((await halle.goto(`${url("/hallentafel")}?k=${"A".repeat(43)}`))?.status()).toBe(404);
   // Die übrigen Seiten bleiben hinter der Anmeldung.

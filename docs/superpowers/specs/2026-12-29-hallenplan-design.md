@@ -39,6 +39,8 @@ Grund) und „Maße fehlen“.
 ## Flächen
 
 - `/hallenplan`: ansehen mit Zugang, zuordnen und zeichnen mit Verwaltungsrecht. `&halle=` wählt unter mehreren Hallen.
-- `/halle` und `/hallentafel?k=`: ohne weitere Angabe die Termine wie bisher, mit `?standort=` der Grundriss (mit
-  mehreren Hallen `&halle=`, ohne die erste). Den
-  Wechsel zeigt die Kopfzeile, sobald es einen Grundriss gibt; bestehende Hallenlinks gelten für beides.
+- `/halle`: ohne weitere Angabe die Termine, mit `?standort=` der Grundriss (mit mehreren Hallen `&halle=`, ohne die erste).
+- `/hallentafel?k=`: was der Bildschirm zeigt, steht am Hallenlink (`hallenlink.anzeige`, eingestellt unter Fahrzeugtafel);
+  mehrere Ansichten wechseln sich ab. Links ohne Einstellung lesen weiter die Adresse wie `/halle`.
+- Auf der Tafel gibt es nichts zu bedienen und nichts zu rollen (IDA-502). Nach einem Update lädt sie selbst neu, und sie
+  wechselt ihr Bild nur gegen eines, das sie vorher geprüft hat (`HallenSchirm.tsx`).

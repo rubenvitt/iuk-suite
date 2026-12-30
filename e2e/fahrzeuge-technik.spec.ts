@@ -267,7 +267,7 @@ test("Hallenplan: Stellplatz zeichnen, Fahrzeug von Platz zu Platz ziehen, Akte 
   await warteAufGestreamteInhalte(page);
   await expect(page.locator("[data-karte='stellplatz']")).toContainText(platz);
 
-  // Die Hallentafel ohne Anmeldung: ein bestehender Link öffnet auch den Grundriss.
+  // Die Hallentafel ohne Anmeldung: was der Bildschirm zeigt, steht am Link (IDA-502), seine Adresse bleibt gleich.
   await page.goto(`${FAHRZEUGE}/tafel`);
   await warteAufGestreamteInhalte(page);
   await page.getByLabel("Neuer Link").fill(`Hallenplan ${platz}`);
@@ -277,7 +277,21 @@ test("Hallenplan: Stellplatz zeichnen, Fahrzeug von Platz zu Platz ziehen, Akte 
   const schirm = await bildschirm.newPage();
   await schirm.goto(adresse);
   await expect(schirm.getByRole("heading", { name: "Fahrzeuge · Termine" })).toBeVisible();
-  await schirm.getByRole("link", { name: "Halle Bad Bevensen" }).click();
+  await page.getByLabel(`Ansichten für Hallenplan ${platz}`).click();
+  await page.locator(".ant-select-dropdown:visible").getByTitle("Halle Bad Bevensen").click();
+  await page.locator(".ant-select-dropdown:visible").getByTitle("Termine").click();
+  await expect.poll(async () => (await schirm.goto(adresse), schirm.locator("main").getAttribute("data-ansicht"))).not.toBe("termine");
+  await schirm.setViewportSize({ width: 1920, height: 1080 });
+  await schirm.goto(adresse);
+  await expect(schirm.getByRole("heading", { name: "Fahrzeughalle Bad Bevensen" })).toBeVisible();
+  await expect(schirm.locator("main").locator("a, button")).toHaveCount(0);
+  for (const [width, height] of [[1920, 1080], [1280, 720], [1080, 1920]]) {
+    await schirm.setViewportSize({ width, height });
+    expect(await schirm.evaluate(() => [document.documentElement.scrollHeight <= innerHeight, document.documentElement.scrollWidth <= innerWidth])).toEqual([true, true]);
+    const plan = (await schirm.locator("[data-rolle='grundriss']").boundingBox())!;
+    expect(plan.y + plan.height).toBeLessThanOrEqual(height);
+    expect(plan.x + plan.width).toBeLessThanOrEqual(width);
+  }
   await expect(schirm.locator("[data-teil='platz']").filter({ hasText: platz })).toContainText("99-65-1");
   expect((await schirm.goto(`${FAHRZEUGE}/hallentafel?${HALLE}`))?.status()).toBe(404);
   await bildschirm.close();

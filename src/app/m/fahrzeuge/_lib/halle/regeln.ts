@@ -195,6 +195,10 @@ export const planEingabe = z.object({
 });
 export type PlanEingabe = z.output<typeof planEingabe>;
 
+/** Was ein Bildschirm zeigt (`hallenlink.anzeige`): die Termine oder ein Grundriss nach seiner Kennung. */
+export const TERMINE = "termine";
+export const anzeigeSchema = z.array(z.string().min(1).max(64)).min(1).max(20).refine((x) => new Set(x).size === x.length);
+
 /** Wohin ein Fahrzeug kommt; `null` = von seinem Stellplatz herunter. */
 export const stellplatzEingabe = z.object({ planId: z.string().min(1).max(64), platzId: z.string().min(1).max(64) }).nullable();
 export type StellplatzZiel = z.output<typeof stellplatzEingabe>;

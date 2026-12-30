@@ -5,6 +5,7 @@ import { ladeAkten } from "../../_lib/akte/daten";
 import { heute } from "../../_lib/akte/heute";
 import { auswerten } from "../../_lib/akte/regeln";
 import type { AkteMitStand } from "../../_lib/akte/typen";
+import { waehlbareAnsichten } from "../../_lib/halle/daten";
 import { listeHallenlinks } from "../../_lib/hallenlink";
 import { requireFahrzeugeHost } from "../../_lib/host";
 import { offeneMeldungen } from "../../_lib/technik/daten";
@@ -37,7 +38,7 @@ export default async function FahrzeugtafelSeite() {
   return (
     <Seite typ="liste">
       <Fahrzeugtafel liste={liste} />
-      {darfFahrzeugeVerwalten(viewer.groups) ? <HallenLinks liste={listeHallenlinks(getDb())} /> : null}
+      {darfFahrzeugeVerwalten(viewer.groups) ? <HallenLinks liste={listeHallenlinks(getDb())} ansichten={waehlbareAnsichten(getDb())} /> : null}
     </Seite>
   );
 }

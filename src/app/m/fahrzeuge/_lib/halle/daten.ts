@@ -13,7 +13,7 @@ import { fahrzeugTitel } from "../akte/anzeige";
 import { ladeAkte, ladeAkten } from "../akte/daten";
 import { listeFahrzeuge, NichtGefunden } from "../daten";
 import { offeneMeldungen, TechnikFehler } from "../technik/daten";
-import { leseTeile, passt, schneideZu, stelleAb, type Hallenplan, type HallenFahrzeug, type PlanEingabe, type PlanTeil, type StellplatzWahl, type StellplatzZiel } from "./regeln";
+import { hallenTitel, leseTeile, passt, schneideZu, stelleAb, TERMINE, type Hallenplan, type HallenFahrzeug, type PlanEingabe, type PlanTeil, type StellplatzWahl, type StellplatzZiel } from "./regeln";
 
 type Zeile = typeof hallenplan.$inferSelect;
 
@@ -122,4 +122,10 @@ export function setzeStellplatz(db: FahrzeugeDb, fahrzeugId: string, ziel: Stell
     raeumeAnderswo(tx, f.standort, ziel?.planId ?? "", new Set([fahrzeugId]), jetzt);
     return true;
   });
+}
+
+/** Was ein Bildschirm zeigen kann (IDA-502): die Termine und jeder Grundriss. */
+export function waehlbareAnsichten(db: FahrzeugeDb): { value: string; label: string }[] {
+  const alle = hallen(db);
+  return [{ value: TERMINE, label: "Termine" }, ...alle.map((h) => ({ value: h.id, label: hallenTitel(h, alle.filter((x) => x.standort === h.standort).length) }))];
 }

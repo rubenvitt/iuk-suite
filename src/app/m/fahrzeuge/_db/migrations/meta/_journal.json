@@ -85,6 +85,13 @@
       "when": 1798549939723,
       "tag": "0011_mehrere_hallen",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798614135667,
+      "tag": "0012_hallenlink_anzeige",
+      "breakpoints": true
     }
   ]
 }
