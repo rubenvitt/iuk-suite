@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from "react";
 import { GRUNDRISS, mitKasten, type Kasten, type Umriss } from "../_lib/domain/grundriss";
 import { fachSchluessel, laufwegFolge, type FachLage } from "../_lib/domain/laufweg";
 import s from "./lagekarte.module.css";
@@ -9,8 +8,8 @@ import s from "./lagekarte.module.css";
  * ohne gespeicherten Kasten gilt die Vorgabe aus Seite und Reihenfolge (`_lib/domain/grundriss.ts`).
  * Die Zahl im Kasten ist der Schritt im Check, die gestrichelte Linie der Weg dorthin.
  *
- * Kein "use client", kein antd, kein Icon (Fallen 1, 6, 7): Server Components binden sie direkt, die
- * Check-Insel auch — dort mit `aktuell`, `erledigt` und `onWahl`.
+ * Kein "use client", kein antd, kein Icon (Fallen 1, 6, 7): Server Components binden sie direkt. Der
+ * Check zeichnet seit IDA-529 seine eigene, bedienbare Skizze (`CheckSkizze.tsx`).
  */
 export type LagekarteFach = FachLage & { name: string; kasten?: Kasten | null };
 
@@ -59,19 +58,12 @@ export function Lagekarte({
   umriss = "lang",
   titel = "Lagekarte",
   legende = true,
-  aktuell,
-  erledigt,
-  onWahl,
 }: {
   faecher: readonly LagekarteFach[];
   umriss?: Umriss;
   titel?: string;
-  /** Die Namen zu den Zahlen darunter. Im Check steht die Fachliste daneben, dort ohne. */
+  /** Die Namen zu den Zahlen darunter. */
   legende?: boolean;
-  /** Im Check: das offene Fach und die erledigten (Name, wie er an der Einheit steht). */
-  aktuell?: string | null;
-  erledigt?: ReadonlySet<string>;
-  onWahl?: (name: string) => void;
 }) {
   const lagen = new Map(faecher.map((f) => [fachSchluessel(f.name), f]));
   const folge = faecher.map((f) => f.name).sort(laufwegFolge(lagen));
@@ -79,39 +71,25 @@ export function Lagekarte({
   const kaesten = new Map(mitKasten(faecher).map((f) => [f.name, f.kasten]));
   const mitte = (k: Kasten) => `${(k.x + k.breite / 2) * FELD},${(k.y + k.hoehe / 2) * FELD}`;
   const weg = folge.map((n) => kaesten.get(n)).filter((k): k is Kasten => !!k).map(mitte);
-  const taste = (e: KeyboardEvent, name: string) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    e.preventDefault();
-    onWahl?.(name);
-  };
 
   return (
     <figure className={s.karte} aria-label={titel} data-rolle="lagekarte">
-      <svg className={s.grundriss} viewBox={LAGEKARTE_VIEWBOX} role={onWahl ? "group" : "img"} aria-label={titel}>
+      <svg className={s.grundriss} viewBox={LAGEKARTE_VIEWBOX} role="img" aria-label={titel}>
         <UmrissZeichnung umriss={umriss} />
         {weg.length > 1 ? <polyline className={s.weg} points={weg.join(" ")} aria-hidden="true" /> : null}
         {folge.map((name) => {
           const k = kaesten.get(name);
           if (!k) return null;
           const r = kastenRechteck(k);
-          const stand = aktuell === name ? "aktuell" : erledigt?.has(name) ? "erledigt" : "offen";
+          const zahl = String(schritt.get(name));
+          const schrift = Math.min(11, r.height - 1, (r.width - 1) / (zahl.length * 0.62));
           return (
-            <g
-              key={name}
-              className={s.fach}
-              data-rolle="lagekarte-fach"
-              data-stand={stand}
-              {...(onWahl ? {
-                role: "button",
-                tabIndex: 0,
-                "aria-label": `${schritt.get(name)}. ${name}`,
-                onClick: () => onWahl(name),
-                onKeyDown: (e: KeyboardEvent) => taste(e, name),
-              } : {})}
-            >
+            <g key={name} className={s.fach} data-rolle="lagekarte-fach">
               <title>{`${schritt.get(name)}. ${name}`}</title>
               <rect {...r} rx={2} />
-              <text x={r.x + r.width / 2} y={r.y + r.height / 2 + 4} textAnchor="middle">{schritt.get(name)}</text>
+              <text x={r.x + r.width / 2} y={r.y + r.height / 2 + schrift * 0.36} style={{ fontSize: schrift }} textAnchor="middle">
+                {zahl}
+              </text>
             </g>
           );
         })}

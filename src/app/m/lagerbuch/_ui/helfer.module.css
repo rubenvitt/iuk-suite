@@ -1028,11 +1028,15 @@
  * (DRK-304: kein mitfahrendes Weiter), und er soll nicht so aussehen, als koenne
  * er mehr. Der Schatten ist der Schwebeschatten von `.abschluss`, leiser.
  */
+/*
+ * IDA-529: BÜNDIG VON KANTE ZU KANTE. Als schwebende Karte war die Leiste so breit wie die Fachköpfe,
+ * und deren Ränder schauten oben und unten hervor. Der negative Rand und `bottom` heben das Polster von
+ * `.inhalt` auf; `sticky` misst gegen dessen Innenkante.
+ */
 .zaehlStand {
-  position: sticky; bottom: 6px; z-index: 2; margin-top: 14px;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 8px 8px 8px 14px;
-  background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 18px;
-  box-shadow: 0 6px 18px rgba(12, 18, 24, .18);
+  position: sticky; bottom: -18px; z-index: 2; margin: 14px -14px -18px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 10px 14px;
+  background: var(--lb-karte); border-top: 1px solid var(--lb-linie);
 }
 .zaehlStandText { flex: 1; min-width: 0 }
 .zaehlStandText b { font-family: var(--lb-display); font-size: 16px; font-variant-numeric: tabular-nums }
@@ -1063,10 +1067,14 @@
 /* IDA-484: die Lagekarte über den Fächern, im Kartenkasten wie die Zeilen. */
 .zaehlKarte {
   background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 18px;
-  padding: 6px; margin-bottom: 12px;
+  padding: 10px; margin-bottom: 12px;
 }
-/* Am Telefon höchstens ein knappes Drittel der Höhe: gezählt wird darunter. */
-.zaehlKarte svg { max-block-size: 28svh; margin-inline: auto }
+/* Am Telefon höchstens ein knappes Viertel der Höhe: gezählt wird darunter. */
+.zaehlKarte svg { max-block-size: 24svh; margin-inline: auto }
+/* IDA-529: im Kurzcheck, wie viel heute dran ist. Eine Zeile, keine Karte. */
+.karte + .zaehlBuehne { margin-top: 12px }
+.heuteZeile { margin: 2px 2px 10px }
+.karte + .heuteZeile { margin-top: 12px }
 .fachleiste { display: contents }
 .fachleiste > .zaehlStand { order: 1 }
 .fachleisteNav { display: none }
@@ -1609,12 +1617,17 @@
    * Die Bühne trägt den Abstand zur Karte darüber, damit Fachleiste und erster Fachkopf auf
    * derselben Höhe beginnen und beide an derselben Kante kleben.
    */
+  .zaehlBuehne, .karte + .zaehlBuehne { margin-top: 20px }
   .zaehlBuehne { flex-direction: row; flex-wrap: wrap; align-items: flex-start; column-gap: 18px; margin-top: 20px }
   .zaehlSpalte { flex: 1 1 0%; order: 1 }
+  /* Der Abdeckstreifen des klebenden Fachkopfs ist hier 20px hoch und schnitte sonst die Karte an. */
+  .zaehlKarte { margin-bottom: 20px }
+  /* IDA-529: daneben steht die Fachleiste mit jedem Fach, die Tasten wären dasselbe noch einmal. */
+  .zaehlKarte [data-rolle="lagekarte-tasten"] { display: none }
   .zaehlSpalte .fachraster { grid-template-columns: minmax(0, 1fr) }
   .zaehlSpalte > .fachraster > :first-child > .fachKopf { margin-top: 0 }
   .fachleisteNav { display: block; flex: 0 0 192px; position: sticky; top: 0; z-index: 1 }
-  .fachleiste > .zaehlStand { order: 2; flex: 1 0 100% }
+  .fachleiste > .zaehlStand { order: 2; flex: 1 0 100%; margin: 14px 0 0; bottom: 6px; border: 1px solid var(--lb-linie); border-radius: 18px }
 
   /*
    * DIE ZÄHLZEILE IST EINZEILIG (Entscheidung 05.12.2026): Kreis, Name, Verfallsknopf und Stepper

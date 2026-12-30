@@ -43,7 +43,8 @@ import {
 } from "../_lib/domain/lagerplatz";
 import { kastenAblauf, monatText, monatVon } from "../_lib/domain/kastenAblauf";
 import { istErsteHilfeKasten } from "../_lib/domain/fahrzeugpruefung";
-import { Lagekarte, type LagekarteFach } from "./Lagekarte";
+import { CheckSkizze } from "./CheckSkizze";
+import type { LagekarteFach } from "./Lagekarte";
 import type { Umriss } from "../_lib/domain/grundriss";
 import { fachSchluessel } from "../_lib/domain/laufweg";
 import s from "./helfer.module.css";
@@ -179,6 +180,11 @@ function NachfuellHinweis({ rest }: { rest: HolWeg["rest"] }) {
 
 function mehrzahl(n: number, eins: string, viele: string): string {
   return `${n} ${n === 1 ? eins : viele}`;
+}
+
+/** „1 läuft bald ab“ · „3 laufen bald ab“. */
+function ablaufText(n: number): string {
+  return `${n} ${n === 1 ? "läuft" : "laufen"} bald ab`;
 }
 
 const PHASE_LABEL: Record<Phase, string> = {
@@ -1434,7 +1440,7 @@ export function CheckFlow({
               </HelferChip>
             )}
             {ergebnis.verfallAuffaellig > 0 && (
-              <HelferChip ton="gelb">{ergebnis.verfallAuffaellig} laufen bald ab</HelferChip>
+              <HelferChip ton="gelb">{ablaufText(ergebnis.verfallAuffaellig)}</HelferChip>
             )}
             {ergebnis.plombenOffen > 0 && (
               <HelferChip ton="gelb">{mehrzahl(ergebnis.plombenOffen, "Plombe", "Plomben")} offen</HelferChip>
@@ -2099,21 +2105,17 @@ export function CheckFlow({
       <>
         {schrittKopf("")}
         {/* IDA-452: die Anleitung steht nur beim ersten Check der Einheit; danach kostete sie jedes Mal Zählzeilen. */}
-        {(letzterCheckText === null || art === "kurz") && (
-          <div className={`${s.karte} ${s.kartePad}`}>
-            {letzterCheckText === null && (
-              <div className={s.zeileName} data-rolle="zaehl-anleitung">
-                Zähl Fach für Fach, was wirklich {inDerEinheit(fahrzeug.einheitenart)} liegt. Danach
-                siehst du, was fehlt – das holst du aus dem {lager.name} und legst es{" "}
-                {inDieEinheit(fahrzeug.einheitenart)}: gleich, oder gesammelt über „Holen“.
-              </div>
-            )}
-            {art === "kurz" && (
-              <p className={s.fussnote} data-rolle="stichprobe-hinweis">
-                <b>Heute {soll.length + bzImCheck.length + ablesen.length} von {sollAlle.length + bz.length + ablesen.length} Positionen</b>
-              </p>
-            )}
+        {letzterCheckText === null && (
+          <div className={`${s.karte} ${s.kartePad} ${s.zeileName}`} data-rolle="zaehl-anleitung">
+            Zähl Fach für Fach, was wirklich {inDerEinheit(fahrzeug.einheitenart)} liegt. Danach
+            siehst du, was fehlt – das holst du aus dem {lager.name} und legst es{" "}
+            {inDieEinheit(fahrzeug.einheitenart)}: gleich, oder gesammelt über „Holen“.
           </div>
+        )}
+        {art === "kurz" && (
+          <p className={`${s.fussnote} ${s.heuteZeile}`} data-rolle="stichprobe-hinweis">
+            <b>Heute {soll.length + bzImCheck.length + ablesen.length} von {sollAlle.length + bz.length + ablesen.length} Positionen</b>
+          </p>
         )}
 
         {/*
@@ -2159,12 +2161,12 @@ export function CheckFlow({
             <div className={s.zaehlStand} data-rolle="zaehl-stand">
               <div className={s.zaehlStandText} data-rolle="zaehl-summe">
                 <b>
-                  Noch {faecherOffen.length} von {mehrzahl(faecher.length, "Fach", "Fächern")} offen
+                  {faecherOffen.length} von {mehrzahl(faecher.length, "Fach", "Fächern")} offen
                 </b>
                 <div className={s.zaehlStandSpur} aria-hidden="true">
                   <div style={{ width: `${(erledigtAnzahl / faecher.length) * 100}%` }} />
                 </div>
-                {ablaufend > 0 && <div className={s.zaehlStandNotiz}>{ablaufend} laufen bald ab</div>}
+                {ablaufend > 0 && <div className={s.zaehlStandNotiz}>{ablaufText(ablaufend)}</div>}
               </div>
               {/* IDA-458: jederzeit zur Holliste — mit allem, was bis jetzt fehlt. */}
               <div className={s.zaehlStandKnoepfe}>
@@ -2183,22 +2185,21 @@ export function CheckFlow({
         </div>
         <div className={s.zaehlSpalte}>
         {/*
-          IDA-484 — DIE LAGEKARTE ÜBER DEN FÄCHERN: das offene Fach ist umrandet, erledigte sind grün,
-          ein Tipp auf ein Fach öffnet es. Die Namen des Plans werden auf die Labels der Einheit
+          IDA-484, IDA-529 — DIE SKIZZE ÜBER DEN FÄCHERN: das offene Fach ist markiert, erledigte sind
+          grün, ein Tipp öffnet das Fach. Die Namen des Plans werden auf die Labels der Einheit
           abgebildet (`fachSchluessel`), damit offen und erledigt zum Zählschritt passen.
         */}
         {grundriss && grundriss.faecher.length > 0 ? (() => {
           const label = new Map(nachFach.map(({ fach }) => [fachSchluessel(fach), fach]));
-          const karte = grundriss.faecher.map((f) => ({ ...f, name: label.get(fachSchluessel(f.name)) ?? f.name }));
           return (
             <div className={s.zaehlKarte} data-rolle="check-lagekarte">
-              <Lagekarte
-                faecher={karte}
+              <CheckSkizze
+                faecher={grundriss.faecher.map((f) => ({ ...f, name: label.get(fachSchluessel(f.name)) ?? f.name }))}
                 umriss={grundriss.umriss}
-                legende={false}
+                dran={new Set(faecher)}
                 aktuell={aktivesFach}
-                erledigt={new Set(nachFach.filter(({ fach }) => fachErledigt(fach)).map(({ fach }) => fach))}
-                onWahl={(fach) => { if (label.has(fachSchluessel(fach))) oeffne(fach); }}
+                erledigt={new Set(faecher.filter(fachErledigt))}
+                onWahl={oeffne}
               />
             </div>
           );
@@ -2775,7 +2776,7 @@ export function CheckFlow({
               {boxSumme > 0 && <div>{boxSumme} in die Box gelegt</div>}
               <div>
                 {ablaufend > 0
-                  ? `${ablaufend} laufen bald ab`
+                  ? ablaufText(ablaufend)
                   : istLetzter
                     ? "Bestätigen schließt den Check ab"
                     : `Danach: ${PHASE_LABEL[naechste]}`}

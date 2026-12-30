@@ -578,7 +578,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
     await plus(0);
     expect(exists("[data-rolle='abschlussleiste']")).toBe(false);
     expect(queryAll("[data-rolle='zaehl-summe']")).toHaveLength(1);
-    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("Noch 2 von 2 Fächern offen");
+    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("2 von 2 Fächern offen");
     expect(query("[data-rolle='naechste-offene']").textContent).toBe("Weiterzählen");
     // Im offenen Fach ist alles gezaehlt: „Weiterzählen" fuehrt an seinen Knopf.
     await click("[data-rolle='naechste-offene']");
@@ -587,7 +587,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
     // Alles erledigt: der Stand geht, die Weiter-Leiste kommt — nie beide.
     await click(FACH_GEZAEHLT);
     await click(FACH_FERTIG);
-    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("Noch 1 von 2 Fächern offen");
+    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("1 von 2 Fächern offen");
     await minus(0);
     await click(FACH_GEZAEHLT);
     await click(FACH_FERTIG);
@@ -765,7 +765,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
     );
     const stand = () => query("[data-rolle='zaehl-stand']");
     expect(stand().querySelector(WEITER)).toBeNull();
-    expect(stand().textContent).toContain("Noch 2 von 2 Fächern offen");
+    expect(stand().textContent).toContain("2 von 2 Fächern offen");
     const koepfe = () => queryAll("[data-rolle='fach-kopf']").map((k) => k.textContent);
     expect(koepfe()).toEqual(["Fach 10 von 2", "Fach 20 von 1"]);
 
@@ -778,7 +778,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
     await click(FACH_FERTIG);
     // IDA-458: fertig, aber nichts aufgefuellt — der Kopf sagt, was noch fehlt.
     expect(koepfe()).toEqual(["Fach 18 fehlen noch", "Fach 20 von 1"]);
-    expect(stand().textContent).toContain("Noch 1 von 2 Fächern offen");
+    expect(stand().textContent).toContain("1 von 2 Fächern offen");
   });
 
   it("„Weiterzählen\" springt in Anzeigereihenfolge und setzt den Fokus ins Feld (IDA-233)", async () => {
@@ -1129,7 +1129,7 @@ describe("CheckFlow — der Zaehlschritt", () => {
         letzterCheckText={null}
       />,
     );
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 laufen bald ab");
+    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 läuft bald ab");
   });
 
   it("das Zaehlen verraet das Soll nicht — die Luecke steht erst nach „Fach gezählt\" (IDA-219, IDA-442)", async () => {
@@ -3560,7 +3560,7 @@ describe("CheckFlow — das Verfallsfeld leeren (DRK-306, AK4)", () => {
       />,
     );
     await verfallAufklappen();
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 laufen bald ab");
+    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 läuft bald ab");
     await click(LEEREN);
     expect(query("[data-rolle='zaehl-summe']").textContent).not.toContain("laufen ab");
   });

@@ -81,7 +81,7 @@ describe("Vollcheck — BZ-Geräte im Fach", () => {
     await flow();
     const koepfe = queryAll("[data-rolle='fach-kopf']").map((k) => k.textContent ?? "");
     expect(koepfe[koepfe.length - 1]).toContain("Ohne Fach");
-    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("Noch 3 von 3 Fächern offen");
+    expect(query("[data-rolle='zaehl-stand']").textContent).toContain("3 von 3 Fächern offen");
     await fachOeffnen("Medizinkoffer");
     expect(queryAll("[data-rolle='bz-zeile']")).toHaveLength(1);
     expect(fachVon("BZ-Gerät Koffer")).toContain("Medizinkoffer");

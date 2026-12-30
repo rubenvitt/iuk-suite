@@ -9,7 +9,7 @@ import type { Seite } from "./laufweg";
  *
  * Ein Fach ohne gespeicherten Kasten bekommt die VORGABE aus Seite und Reihenfolge (`vorgabeKaesten`):
  * links oben von vorn nach hinten, rechts unten ebenso, Heck links, innen in der Mitte, tragbar unter
- * dem Fahrzeug. So sieht ein Plan, den noch niemand gezogen hat, aus wie vorher.
+ * dem Fahrzeug.
  *
  * Kein "use client", kein Import aus dem Schema: Server, Check-Insel und Editor lesen dieselben
  * Funktionen (vgl. Kopf von `laufweg.ts`).
@@ -53,15 +53,19 @@ export function kastenAusSpalten(f: { x: number | null; y: number | null; breite
 
 type Platz = { name: string; seite: Seite; reihenfolge: number };
 
-/** Verteilt `n` Kästen gleich breit über `[von, bis)`; ab dem ersten von `vorn` (rechts) aus. */
+/** Verteilt `n` Plätze lückenlos über `[von, bis)`, der erste bei `von`; mindestens ein Feld lang. */
 function reihe(n: number, von: number, bis: number): { start: number; laenge: number }[] {
-  const laenge = Math.max(1, Math.floor((bis - von) / Math.max(1, n)));
-  return Array.from({ length: n }, (_, i) => ({ start: von + i * laenge, laenge }));
+  const weite = bis - von;
+  if (n > weite) return Array.from({ length: n }, (_, i) => ({ start: von + i, laenge: 1 }));
+  const kante = (i: number) => von + Math.round((i * weite) / n);
+  return Array.from({ length: n }, (_, i) => ({ start: kante(i), laenge: kante(i + 1) - kante(i) }));
 }
 
 /**
- * Die Vorgabe je Fach (Schlüssel: Name) aus Seite und Reihenfolge, wie die Karte vor IDA-484 lag.
- * Gezählt wird je Seite in der gespeicherten Reihenfolge; „1. Fach“ links oder rechts ist das vorderste.
+ * Die Vorgabe je Fach (Schlüssel: Name) aus Seite und Reihenfolge. Gezählt wird je Seite in der
+ * gespeicherten Reihenfolge; „1. Fach“ links oder rechts ist das vorderste. Was eine Seite nicht
+ * braucht, bekommt der Innenraum (IDA-529): ohne Heck reicht er bis hinten, ohne linke Fächer bis
+ * zur Wand.
  */
 export function vorgabeKaesten(faecher: readonly Platz[]): Map<string, Kasten> {
   const je = new Map<Seite, Platz[]>();
@@ -69,33 +73,42 @@ export function vorgabeKaesten(faecher: readonly Platz[]): Map<string, Kasten> {
   for (const liste of je.values()) liste.sort((a, b) => a.reihenfolge - b.reihenfolge || a.name.localeCompare(b.name, "de", { numeric: true }));
   const out = new Map<string, Kasten>();
   const setze = (f: Platz, k: Kasten) => out.set(f.name, kastenKlemmen(k));
+  const links = je.get("links") ?? [];
+  const rechts = je.get("rechts") ?? [];
+  const heck = je.get("heck") ?? [];
+  const innen = je.get("innen") ?? [];
+  const tragbar = je.get("tragbar") ?? [];
 
-  for (const seite of ["links", "rechts"] as const) {
-    const liste = je.get(seite) ?? [];
-    const plaetze = reihe(liste.length, 3, 22);
+  const hinten = heck.length > 0 ? 6 : 3;
+  for (const [liste, y] of [[links, 2], [rechts, 9]] as const) {
     // Von vorn (rechts) nach hinten: das erste Fach bekommt den rechtesten Platz.
+    const plaetze = reihe(liste.length, hinten, 22);
     liste.forEach((f, i) => {
       const p = plaetze[liste.length - 1 - i];
-      setze(f, { x: p.start, y: seite === "links" ? 2 : 10, breite: p.laenge, hoehe: 2 });
+      setze(f, { x: p.start, y, breite: p.laenge, hoehe: 3 });
     });
   }
-  const heck = je.get("heck") ?? [];
-  reihe(heck.length, 4, 10).forEach((p, i) => setze(heck[i], { x: 3, y: p.start, breite: 3, hoehe: p.laenge }));
+  reihe(heck.length, 2, 12).forEach((p, i) => setze(heck[i], { x: 3, y: p.start, breite: 3, hoehe: p.laenge }));
 
-  const innen = je.get("innen") ?? [];
-  const spalten = Math.min(innen.length, 5);
-  const zeilen = Math.ceil(innen.length / Math.max(1, spalten));
-  const sp = reihe(spalten, 7, 22);
-  const ze = reihe(zeilen, 4, 10);
+  const oben = links.length > 0 ? 5 : 2;
+  const unten = rechts.length > 0 ? 9 : 12;
+  const zeilen = Math.min(Math.ceil(innen.length / 5), Math.floor((unten - oben) / 3));
+  const spalten = Math.ceil(innen.length / Math.max(1, zeilen));
+  const ze = reihe(zeilen, oben, unten);
   innen.forEach((f, i) => {
-    const s = sp[i % spalten];
-    const z = ze[Math.floor(i / spalten)];
-    setze(f, { x: s.start, y: z.start, breite: s.laenge, hoehe: z.laenge });
+    const zeile = Math.floor(i / spalten);
+    // Auch die letzte, kürzere Zeile füllt die Breite.
+    const s = reihe(Math.min(spalten, innen.length - zeile * spalten), hinten, 22)[i % spalten];
+    setze(f, { x: s.start, y: ze[zeile].start, breite: s.laenge, hoehe: ze[zeile].laenge });
   });
 
-  const tragbar = je.get("tragbar") ?? [];
-  const tb = Math.min(5, Math.max(1, Math.floor(GRUNDRISS.spalten / Math.max(1, tragbar.length))));
-  tragbar.forEach((f, i) => setze(f, { x: i * tb, y: 13, breite: tb, hoehe: 2 }));
+  // Unter dem Fahrzeug: bis sechs nebeneinander, mehr in zwei oder drei flachen Reihen.
+  const reihen = Math.min(3, Math.ceil(tragbar.length / 6));
+  const jeReihe = Math.ceil(tragbar.length / Math.max(1, reihen));
+  const tb = Math.min(5, Math.max(1, Math.floor(GRUNDRISS.spalten / Math.max(1, jeReihe))));
+  tragbar.forEach((f, i) => setze(f, {
+    x: (i % jeReihe) * tb, y: 13 + Math.floor(i / jeReihe), breite: tb, hoehe: reihen > 1 ? 1 : 2,
+  }));
   return out;
 }
 
