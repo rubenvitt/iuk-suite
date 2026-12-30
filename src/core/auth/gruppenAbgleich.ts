@@ -70,7 +70,7 @@ export type AbgleichOptionen = {
 const standardTransport: GruppenTransport = (url, init) => fetch(url, init);
 
 function zugang(env: EnvLike): { basis: string; apiKey: string } | null {
-  const basis = (env.POCKET_ID_API_URL ?? env.POCKET_ID_ISSUER ?? "").trim().replace(/\/+$/, "");
+  const basis = (env.POCKET_ID_API_URL?.trim() || env.POCKET_ID_ISSUER || "").trim().replace(/\/+$/, "");
   const apiKey = (env.POCKET_ID_API_KEY ?? "").trim();
   return basis === "" || apiKey === "" ? null : { basis, apiKey };
 }
@@ -138,11 +138,13 @@ export async function aktuelleGruppen(sub: unknown, optionen: AbgleichOptionen =
   }
 
   const ergebnis = abfragen(sub, z.basis, z.apiKey, transport, zeitgrenzeMs);
-  gedaechtnis.set(sub, { art: "laufend", ergebnis, seitMs: jetztMs });
+  const eigener: Eintrag = { art: "laufend", ergebnis, seitMs: jetztMs };
+  gedaechtnis.set(sub, eigener);
   const gruppen = await ergebnis;
-  // Nur übernehmen, wenn niemand den Eintrag inzwischen vergessen hat — sonst
-  // überschriebe ein Abruf von VOR der Änderung den frischen Stand.
-  if (gedaechtnis.get(sub)?.art === "laufend") {
+  // Nur übernehmen, wenn noch der EIGENE Eintrag steht — sonst überschriebe ein
+  // Abruf von VOR der Änderung den frischen Stand oder verdrängte einen jüngeren
+  // Abruf, der noch läuft (IDA-516).
+  if (gedaechtnis.get(sub) === eigener) {
     gedaechtnis.set(sub, gruppen ? { art: "ok", gruppen, seitMs: jetzt() } : { art: "fehler", seitMs: jetzt() });
   }
   return gruppen;

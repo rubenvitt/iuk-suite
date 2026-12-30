@@ -184,7 +184,8 @@ export function ProfilAnsicht({
         cancelText="Abbrechen"
         okButtonProps={{ danger: true, "data-testid": "alle-abmelden-ja" }}
       >
-        Alle bestehenden Sitzungen werden sofort ungültig. Das lässt sich nicht rückgängig machen.
+        Alle Sitzungen in Bereitstand und die Verbindungen zu KI-Assistenten enden sofort. Danach brauchst du überall
+        wieder deinen Passkey. Andere Dienste mit deinem Pocket-ID-Konto bleiben angemeldet.
       </Modal>
     </Space>
   );

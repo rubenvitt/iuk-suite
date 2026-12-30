@@ -93,7 +93,7 @@ export async function pocketIdGruppen(
   env: EnvLike = process.env,
   transport: PocketIdTransport = (url, init) => fetch(url, init),
 ): Promise<{ status: GruppenQuelle; gruppen: GruppenOption[] }> {
-  const basis = (env.POCKET_ID_API_URL ?? env.POCKET_ID_ISSUER ?? "").trim().replace(/\/+$/, "");
+  const basis = (env.POCKET_ID_API_URL?.trim() || env.POCKET_ID_ISSUER || "").trim().replace(/\/+$/, "");
   const apiKey = (env.POCKET_ID_API_KEY ?? "").trim();
   if (basis === "" || apiKey === "") return { status: "unconfigured", gruppen: [] };
 

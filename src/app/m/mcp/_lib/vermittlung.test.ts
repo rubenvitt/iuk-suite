@@ -70,6 +70,14 @@ describe("Vermittlung an Pocket ID", () => {
     expect(z.searchParams.get("state")).not.toBe("client-state");
   });
 
+  it("Verbinden verlangt immer den Passkey, `none` bleibt stehen (IDA-516)", () => {
+    const prompt = (p?: string) => ort(starte(CHATGPT, p ? { prompt: p } : {})).searchParams.get("prompt");
+    expect(prompt()).toBe("login");
+    expect(prompt("consent")).toBe("consent login");
+    expect(prompt("login")).toBe("login");
+    expect(prompt("none")).toBe("none");
+  });
+
   it("leitet nie an einen fremden Rückweg und verlangt PKCE", () => {
     expect(starte("https://boese.test/cb")).toMatchObject({ art: "fehler", status: 400 });
     expect(anmeldungStarten(new URLSearchParams({ client_id: "fremd", redirect_uri: CHATGPT }), U)).toMatchObject({ art: "fehler" });

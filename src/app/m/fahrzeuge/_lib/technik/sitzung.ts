@@ -52,6 +52,8 @@ export interface Uebergang {
   umfang?: Umfang;
   /** Die Lagerbuch-Einheit, von der es herging — für den Weg zurück; `null` = unbekannt. */
   einheit?: string | null;
+  /** Die Lagerbuch-Karte, mit der es herüberging: gesperrt beendet sie die Sitzung. `null` = Lagerbuch-Konto. */
+  karte?: string | null;
 }
 
 export const UMFAENGE = ["check", "melden"] as const;
@@ -62,7 +64,7 @@ const einheitAus = (e: unknown): string | null => (typeof e === "string" && ID_M
 /** Stellt das Übergangs-Token aus. Nur `_lib/bereitstellung.ts` gibt das an andere Module weiter. */
 export async function stelleUebergangAus(u: Uebergang, jetzt = Date.now()): Promise<string> {
   if (!ID_MUSTER.test(u.stammId)) throw new Error("Ungültige Fahrzeugkennung.");
-  return new SignJWT({ s: u.stammId, q: u.quelle.trim().slice(0, QUELLE_MAX), w: u.umfang ?? "check", ...(u.einheit ? { e: u.einheit } : {}) })
+  return new SignJWT({ s: u.stammId, q: u.quelle.trim().slice(0, QUELLE_MAX), w: u.umfang ?? "check", ...(u.einheit ? { e: u.einheit } : {}), ...(u.karte ? { k: u.karte } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setAudience(ZWECK_UEBERGANG)
     .setIssuedAt(Math.floor(jetzt / 1000))
@@ -77,20 +79,20 @@ export async function pruefeUebergang(wert: string | null | undefined, jetzt = D
     const { payload } = await jwtVerify(wert, schluessel(technikGeheimnis("uebergang")), {
       algorithms: ["HS256"], audience: ZWECK_UEBERGANG, currentDate: new Date(jetzt),
     });
-    const { s, q, w, e } = payload as { s?: unknown; q?: unknown; w?: unknown; e?: unknown };
+    const { s, q, w, e, k } = payload as { s?: unknown; q?: unknown; w?: unknown; e?: unknown; k?: unknown };
     if (typeof s !== "string" || !ID_MUSTER.test(s)) return null;
-    return { stammId: s, quelle: typeof q === "string" ? q.slice(0, QUELLE_MAX) : "", umfang: umfangAus(w), einheit: einheitAus(e) };
+    return { stammId: s, quelle: typeof q === "string" ? q.slice(0, QUELLE_MAX) : "", umfang: umfangAus(w), einheit: einheitAus(e), karte: typeof k === "string" && k !== "" ? k : null };
   } catch {
     return null;
   }
 }
 
 /*
- * Die Sitzung trägt in `tokenId` Fahrzeug, Herkunft, Umfang und Einheit:
- * `<stammId>:<Herkunft, URI-kodiert>:<Umfang>:<Einheit oder leer>`. Kein Teil enthält einen Doppelpunkt. Eine
- * Sitzung ohne die letzten beiden Teile stammt aus der Zeit vor dem Umfang und gilt als `check`.
+ * Die Sitzung trägt in `tokenId` Fahrzeug, Herkunft, Umfang, Einheit und Karte:
+ * `<stammId>:<Herkunft, URI-kodiert>:<Umfang>:<Einheit oder leer>:<Karte, URI-kodiert, oder leer>`. Kein Teil enthält einen Doppelpunkt. Eine
+ * Sitzung ohne die letzten Teile stammt aus der Zeit davor und gilt als `check` ohne Karte, höchstens zwei Stunden.
  */
-const alsTokenId = (u: Uebergang) => [u.stammId, encodeURIComponent(u.quelle), u.umfang ?? "check", u.einheit ?? ""].join(":");
+const alsTokenId = (u: Uebergang) => [u.stammId, encodeURIComponent(u.quelle), u.umfang ?? "check", u.einheit ?? "", encodeURIComponent(u.karte ?? "")].join(":");
 
 export async function stelleSitzungAus(u: Uebergang): Promise<string> {
   return stelleHelferSitzungAus(technikGeheimnis("sitzung"), alsTokenId(u), SITZUNG_SEKUNDEN);
@@ -107,11 +109,13 @@ export async function leseSitzung(wert: string | null | undefined): Promise<Tech
   try { geheimnis = technikGeheimnis("sitzung"); } catch { return null; }
   const s = await pruefeHelferSitzung(geheimnis, wert);
   if (!s) return null;
-  const [stammId, roheQuelle = "", umfang, einheit] = s.tokenId.split(":");
+  const [stammId, roheQuelle = "", umfang, einheit, roheKarte = ""] = s.tokenId.split(":");
   if (!ID_MUSTER.test(stammId)) return null;
+  let karte: string | null;
+  try { karte = decodeURIComponent(roheKarte) || null; } catch { return null; }
   let quelle = "";
   try { quelle = decodeURIComponent(roheQuelle); } catch { quelle = ""; }
-  return { stammId, quelle: quelle.slice(0, QUELLE_MAX), umfang: umfangAus(umfang), einheit: einheitAus(einheit), laeuftAb: s.laeuftAb };
+  return { stammId, quelle: quelle.slice(0, QUELLE_MAX), umfang: umfangAus(umfang), einheit: einheitAus(einheit), karte, laeuftAb: s.laeuftAb };
 }
 
 export const sitzungCookieAttribute = (sekunden = SITZUNG_SEKUNDEN) => helferCookieAttribute(sekunden);

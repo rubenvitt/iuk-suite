@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { rmSync } from "node:fs";
 import { migrateAllModules } from "@/core/bootstrap";
-import { istWiderrufen, widerrufeAlleSitzungen } from "@/core/konto/widerruf";
+import { istMcpWiderrufen, mcpAngemeldetSeit, vermerkeMcpAnmeldung } from "@/core/konto/mcpAnmeldung";
+import { istTotesRefreshToken, istWiderrufen, vermerkeTotesRefreshToken, widerrufeAlleSitzungen } from "@/core/konto/widerruf";
 
 const TEST_DATA_DIR = "./.data/konto-widerruf-test";
 
@@ -68,5 +69,34 @@ describe("Widerrufs-Epoche", () => {
     widerrufeAlleSitzungen("sub-jetzt");
     expect(istWiderrufen("sub-jetzt", vorher - 1)).toBe(true);
     expect(istWiderrufen("sub-jetzt", vorher + 60)).toBe(false);
+  });
+});
+
+describe("Abgelehnte Refresh-Tokens (IDA-516)", () => {
+  it("merkt sich genau das abgelehnte Token, 31 Tage lang", () => {
+    vermerkeTotesRefreshToken("rt-tot", new Date(1_000));
+    expect(istTotesRefreshToken("rt-tot")).toBe(true);
+    expect(istTotesRefreshToken("rt-anderes")).toBe(false);
+    expect(istTotesRefreshToken(undefined)).toBe(false);
+    vermerkeTotesRefreshToken("rt-spaeter", new Date(1_000 + 32 * 86_400_000));
+    expect(istTotesRefreshToken("rt-tot")).toBe(false);
+    expect(istTotesRefreshToken("rt-spaeter")).toBe(true);
+  });
+});
+
+describe("MCP-Tokens und die Epoche (IDA-516)", () => {
+  it("ohne Epoche gilt jedes Token, und es wird nichts vermerkt", () => {
+    vermerkeMcpAnmeldung("mcp-ohne", ["t-ohne"], 1_000);
+    expect(mcpAngemeldetSeit("t-ohne")).toBeUndefined();
+    expect(istMcpWiderrufen("mcp-ohne", "t-ohne")).toBe(false);
+  });
+
+  it("mit Epoche gilt nur, was danach vermittelt wurde — und nur bis zur nächsten Epoche", () => {
+    widerrufeAlleSitzungen("mcp-mit", 5_000);
+    expect(istMcpWiderrufen("mcp-mit", "t-vorher")).toBe(true);
+    vermerkeMcpAnmeldung("mcp-mit", ["t-danach"], 5_001);
+    expect(istMcpWiderrufen("mcp-mit", "t-danach")).toBe(false);
+    widerrufeAlleSitzungen("mcp-mit", 9_000);
+    expect(istMcpWiderrufen("mcp-mit", "t-danach")).toBe(true);
   });
 });
