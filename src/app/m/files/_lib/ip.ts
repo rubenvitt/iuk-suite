@@ -31,17 +31,17 @@ const IPV6_PRAEFIX_GRUPPEN = 3;
  * erkennen ihn. Auf dem APEX heisst das: die Auditspalten `client_ip_unbestaetigt`
  * (`src/app/m/files/_db/zaehler.ts:139`, `u/[token]/upload/route.ts`, `eroeffne`) werden
  * flaechendeckend leer, wo vorher (ueber `x-forwarded-for`) das Netz stand —
- * sichtbar als „—" (`shares/[id]/page.tsx`, Log-Tabelle). Auf MODUL-HOSTS (`qr`,
- * `feedback`, `files`, `lagerbuch`, `aufgaben`) ist die Lage schlimmer als
- * leer: `roh` ist dort NICHT `"unknown"`, sondern die Egress-IP dieses
- * Servers (Befund 4 des Berichts oben) — `ipKuerzen` erkennt sie als
- * gueltige Adresse und kuerzt sie ganz normal. Die Spalte fuellt sich mit
- * einem einzigen, fuer ALLE Zeilen identischen Netz, das aussieht wie ein
- * echter Client — der Betreiber kann „drei Downloads aus demselben Netz"
- * (Zweck der Spalte, s. o.) nicht mehr von „drei Downloads durch denselben
- * Modul-Host" unterscheiden. Weder der Bauplan der Umstellung noch dieser
- * Nachtrag beheben das — Abhilfe ist der Self-Hop-Check,
- * `.superpowers/sdd/VORARBEIT-selfhop.md`, nur beschrieben, nicht gebaut.
+ * sichtbar als „—" (`shares/[id]/page.tsx`, Log-Tabelle).
+ *
+ * AUF MODUL-HOSTS stand bis zum Umbau von `src/proxy.ts`
+ * (`rewriteZielAufAnfrageOrigin`) in jeder Zeile dasselbe Netz: `roh` war dort
+ * die Egress-IP dieses Servers (Befund 4 des Berichts oben), und `ipKuerzen`
+ * kuerzte sie wie eine echte Adresse. Seitdem kommt auch dort die Adresse des
+ * Clients an, gemessen am 2026-12-30 (IDA-524, Nachtrag in
+ * `docs/superpowers/berichte/2026-08-22-proxy-rewrite-abnahme.md`).
+ * Zeilen aus der Zeit VOR dem Umbau behalten das Servernetz: „drei Downloads
+ * aus demselben Netz" (Zweck der Spalte, s. o.) ist fuer sie keine Aussage.
+ * Ein Rueckfall zeigte sich genau hier: wieder ein Netz fuer alle neuen Zeilen.
  */
 export function ipKuerzen(roh: string | null): string | null {
   const adresse = liesAdresse(roh);

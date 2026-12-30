@@ -10,12 +10,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
  * NICHT die Brute-Force-Abwehr. Die Abwehr sind die beiden modulweiten Zaehler in
  * `gateSchranke.ts`, WEIL IHR SCHLUESSEL DER EINZIGE IST, DEN NIEMAND ROTIEREN KANN."
  *
- * ⬜ A-L12 — OB `cf-connecting-ip` AUF EINEM MODUL-HOST HEUTE DIE CLIENT-ADRESSE TRAEGT,
- * IST UNBESTIMMT. Der Befund vom 2026-08-22 sagt nein: dort bekommt jede Anfrage die
- * Egress-Adresse dieses Servers als Absenderschluessel (`clientIpAus`, „AUF MODUL-HOSTS").
- * Der Umbau dagegen ist gebaut (`src/core/routing.ts:59-61`). Die Abnahme am Server steht
- * aus (`docs/superpowers/berichte/2026-08-22-proxy-rewrite-abnahme.md:29-32` — P1 und P6
- * offen). ⛔ Diese Datei setzt KEINE der beiden Antworten voraus, und sie muss es nicht:
+ * A-L12 — `cf-connecting-ip` TRAEGT AUF EINEM MODUL-HOST DIE CLIENT-ADRESSE, gemessen am
+ * 2026-12-30 (IDA-524, Nachtrag in
+ * `docs/superpowers/berichte/2026-08-22-proxy-rewrite-abnahme.md`). Am 2026-08-22 war es
+ * noch die Egress-Adresse dieses Servers (`clientIpAus`, „AUF MODUL-HOSTS"); behoben hat es
+ * `src/proxy.ts`.
+ * ⛔ Diese Datei setzt KEINE der beiden Antworten voraus, und sie muss es nicht:
  * die Abwehr sind so oder so die zwei modulweiten Zaehler, deren Schluessel
  * Modulkonstanten sind.
  *
@@ -106,8 +106,8 @@ describe("radio-Gate-Schranke: der Absender-Eimer", () => {
 
   it("sperrt einen ANDEREN Absender dabei nicht mit", async () => {
     /*
-     * Die Trennung ist der ganze Zweck des Absender-Eimers. ⚠️ Ob sie im Betrieb auf
-     * einem Modul-Host WIRKT, ist ⬜ A-L12 und unbestimmt (Kopfkommentar oben) — dieser
+     * Die Trennung ist der ganze Zweck des Absender-Eimers. Dass sie im Betrieb auf
+     * einem Modul-Host auch WIRKT, ist gemessen (A-L12, Kopfkommentar oben) — dieser
      * Fall sichert die FUNKTION zu, nicht die Wirkung im Betrieb.
      *
      * ⛔ ER MISST DEN EIMER, NICHT DIE SPERRMAP — und das ist der Unterschied, an dem die

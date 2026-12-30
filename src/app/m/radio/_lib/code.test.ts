@@ -11,15 +11,15 @@ import { CODE_ALPHABET, erzeugeCode, normalisiereCode, istCodeForm } from "./cod
  * „Wer den Coderaum aus 3.2.1 verkuerzt, macht sie [die CWE-348-Umstellung] zur ECHTEN
  * Voraussetzung — dann gilt Rechnung A, und dann ist die Umstellung blockierend."
  *
- * ⚠️ UND OB RECHNUNG A HEUTE GILT, IST UNBESTIMMT — ⬜ A-L12, und diese Datei setzt
- * KEINE der beiden Antworten voraus (Vorabscan-Fund F5,
+ * RECHNUNG A GILT HEUTE (A-L12, beantwortet am 2026-12-30, IDA-524), aber diese Datei setzt
+ * das NICHT voraus (Vorabscan-Fund F5,
  * `.superpowers/sdd/planteil3/VORABSCAN-A.md:218-228`; Auflage aus
- * `.superpowers/sdd/planteil3/briefs/KOPF.md:211-217`). Der Befund vom 2026-08-22 sagt
- * nein: auf einem Modul-Host bekommt jede Anfrage denselben Absenderschluessel
- * (`src/core/ratelimit.ts`, `clientIpAus`, „AUF MODUL-HOSTS"). Der Umbau dagegen ist gebaut
- * (`src/core/routing.ts:59-61`). Die Abnahme am Server steht aus
- * (`docs/superpowers/berichte/2026-08-22-proxy-rewrite-abnahme.md:29-32` — P1 und P6
- * offen).
+ * `.superpowers/sdd/planteil3/briefs/KOPF.md:211-217`). Am 2026-08-22 bekam auf einem
+ * Modul-Host noch jede Anfrage denselben Absenderschluessel; seit dem Umbau von
+ * `src/proxy.ts` hat jeder Client seinen eigenen
+ * (`src/core/ratelimit.ts`, `clientIpAus`, „AUF MODUL-HOSTS"; gemessen im Nachtrag von
+ * `docs/superpowers/berichte/2026-08-22-proxy-rewrite-abnahme.md`). Ob das so bleibt,
+ * sieht kein Test hier.
  *
  * ⛔ GENAU DESHALB TRAEGT DER CODERAUM DIE LAST: er ist die Mauer, die Schranke ist nur
  * die Notbremse. Wer diese Zahl senkt, senkt die einzige Massnahme, die nicht an A-L12

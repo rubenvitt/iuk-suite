@@ -10,7 +10,7 @@ import { loeseToken, zaehleAbruf, type TokenTreffer } from "./freigaben";
  *
  * - KEINE FEHLVERSUCHS-SPERRE MEHR (Abnahme kommplan): ein Token hat 256 Bit, Raten ist aussichtslos — eine Sperre
  *   schützte nichts, kostete aber Verfügbarkeit. Sie sperrte auch gültige Links (sonst wäre sie ein Orakel), und ihr
- *   Schlüssel `cf-connecting-ip` ist auf Modul-Hosts nicht sicher die Client-Adresse (`core/ratelimit`, Selbst-Hop):
+ *   Schlüssel `cf-connecting-ip` ist hinter einem gemeinsamen Anschluss für alle derselbe (`core/ratelimit`):
  *   dreißig falsche Aufrufe von irgendwem hätten jeden Link für alle auf 404 gesetzt. Ein Fehlversuch kostet eine
  *   Abfrage über den Index auf `token` und dasselbe 404 wie jeder andere.
  * - Abrufe: ein UPDATE je Abruf, dieselbe Adresse und derselbe Link zählen binnen 60 s nur einmal.

@@ -16,10 +16,10 @@ import { RateLimiter } from "@/core/ratelimit";
  *
  * ⛔ DAS BUDGET SPERRT NIEMANDEN AUS, und das ist Absicht, keine Nachsicht. Die Antwort bleibt
  * dieselbe wie ohne Budget (401 für einen unbekannten, 200 für einen gültigen Code). Grund
- * ist die Adresse selbst: auf einem Modul-Host kann `cf-connecting-ip` für ALLE Anfragen
- * dieselbe Egress-Adresse des Servers sein (Befund in `clientIpAus`, `core/ratelimit.ts`) —
- * dann wäre ein sperrender Absender-Zähler eine modulweite Sperre, die dreißig Fremdversuche
- * gegen jeden Teilnehmer schalten. Dasselbe gilt für einen gemeinsamen Vereins-Uplink. Ein
+ * ist die Adresse selbst: hinter einem gemeinsamen Vereins-Uplink ist sie für alle dieselbe —
+ * dann wäre ein sperrender Absender-Zähler eine Sperre, die dreißig Fremdversuche gegen jeden
+ * Teilnehmer dort schalten. (Dass sie auf einem Modul-Host für ALLE dieselbe war, ist seit dem
+ * Umbau von `src/proxy.ts` behoben, siehe `clientIpAus` in `core/ratelimit.ts`.) Ein
  * Sperren NUR ungültiger Codes wiederum verriete, was die Sperre schützen soll (429 = falsch,
  * 200 = richtig). Der Absender-Zähler begrenzt also, wie viele Code-Einträge EIN Absender
  * erzeugt und verdrängt — nicht, ob er sich anmelden darf.

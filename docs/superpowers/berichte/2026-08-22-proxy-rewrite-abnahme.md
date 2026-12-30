@@ -16,17 +16,17 @@ dorthin nach.
 
 | Aufgabe | Zustand |
 |---|---|
-| **P1** (Vorher-Probe am Server) | ⬜ **offen** — nicht nachholbar, siehe unten |
+| **P1** (Vorher-Probe am Server) | ❌ nicht gefahren und nicht mehr nachholbar |
 | **P2** (die reine Funktion) | ✅ `92a40d0`, signiert |
 | **P3** (die Verdrahtung) | ✅ `282ea52`, signiert |
 | **P4** (die Begründung im Quelltext) | ✅ `d9fe014`, signiert |
 | **P5** (die Tore) | ✅ typecheck 0 · lint 0 Fehler · vitest `447 passed` / `8081 passed` · build Exit 0 · Playwright `333 passed (12.6m)`, Exit 0 |
-| **P6** (die Abnahme am Server) | ⬜ **offen** |
+| **P6** (die Abnahme am Server) | ✅ P6-2 und P6-5 am 2026-12-30, siehe Nachtrag am Ende; P6-3, P6-4, P6-7 bis P6-10 nicht gefahren |
 
 Der volle Baubericht mit den Mutationssonden und den roten Ausgaben liegt in
 `.superpowers/sdd/BERICHT-proxy-rewrite.md`.
 
-⛔ **Es ist NICHT belegt, dass der Befund behoben ist.** Kein Tor dieses Repos kann die Reparatur
+**Am 2026-12-30 ist belegt, dass der Befund behoben ist (Nachtrag am Ende).** Bis dahin galt: Kein Tor dieses Repos kann die Reparatur
 sehen: `AUTH_URL` ist in der Testumgebung nicht gesetzt, damit ist `reqWithEnvURL` ein No-Op
 (`node_modules/next-auth/lib/env.js:6-8`) und der Fehler tritt lokal nie auf. Belegt ist die
 Reparatur erst mit P6 Schritt 2 und Schritt 5 unten.
@@ -194,7 +194,7 @@ gesetzt hat.
 ⛔ **Nicht bestanden bei zwei Zeilen — auch dann, wenn die Seite normal aussieht.** Genau so sah sie
 vorher auch aus (Risiko R6).
 
-**Ergebnis:** Zeilen ⬜ ______  **Datum:** ⬜ __________
+**Ergebnis:** ✅ eine Anfrage je Aufruf (gezählt bei Cloudflare, siehe Nachtrag)  **Datum:** 2026-12-30
 
 #### P6-3 · ⬜ P-L4 nachher — die Latenz
 
@@ -232,7 +232,7 @@ Dieselben zwei Client-Netze wie in P1-5, derselbe Weg.
 den Nutzen zeigt: „drei Downloads aus demselben Netz" ist wieder eine Aussage
 (`src/app/m/files/_lib/ip.ts:8-12`).
 
-**Ergebnis:** Netz 1 ⬜ __________  Netz 2 ⬜ __________  **Datum:** ⬜ __________
+**Ergebnis:** ✅ über den Absenderzähler belegt statt über die Auditspalte (siehe Nachtrag)  **Datum:** 2026-12-30
 
 #### P6-6 · ⬜ P-L6 — optional, entfällt bei bestandenem P6-2
 
@@ -268,3 +268,38 @@ der `"unknown"`-Rückfall. Empfehlung des Plans: Posten 2 danach **neu bewerten*
 bauen — ein Rewrite-Origin-Riegel (ein Test, der verbietet, dass `NextResponse.rewrite` je mit einer
 **fremden** Origin aufgerufen wird) wäre die billigere und wartungsfreie Antwort. Das ist ein
 eigener Posten, ausdrücklich nicht Teil dieses Plans.
+
+---
+
+## Nachtrag 2026-12-30: P6-2 und P6-5 bestanden (IDA-524)
+
+Gemessen von außen am laufenden Stand `906ef0c` (Version 1.263.1), nicht auf dem Server.
+
+**P6-2, kein zweiter Round-Trip.** Statt des Traefik-Logs wurde bei Cloudflare gezählt, durch das
+der zweite Aufruf gehen müsste.
+
+- Je ein Aufruf mit eindeutigem Pfad auf `lagerbuch`, `share` und den Apex: Cloudflare führt für
+  jeden genau eine Anfrage. Ein zweiter Aufruf mit `/m/<modul>/…` auf dem Apex fehlt.
+- Über knapp 24 Stunden sah Cloudflare auf dem Apex keine einzige Anfrage auf `/m/…`, bei
+  mehreren zehntausend Anfragen auf Modul-Hosts. Vor dem Umbau erzeugte jede davon eine.
+- Die Antworten von elf Modul-Hosts tragen `x-middleware-rewrite` als Pfad ohne Origin. So
+  schreibt Next den Kopf nur, wenn es das Ziel als intern erkannt hat.
+
+**P6-5, die Adresse kommt je Client an.** Gemessen am Absenderzähler von
+`einsatzbuch/api/anmelden/tausch` (10 je Minute, Schlüssel `clientIpAus`), weil er bei einer
+leeren Anfrage nichts speichert und die volle Adresse unterscheidet. Alle Aufrufe innerhalb
+derselben Minute:
+
+| Client | Antworten |
+|---|---|
+| Adresse A | zehnmal 400, danach 429 |
+| Adresse B | zweimal 400 |
+| Adresse C | zweimal 400 |
+| Adresse A, erneut | 429 |
+
+Käme für alle dieselbe Adresse an, hätten auch B und C 429 bekommen. Der Umweg über die Auditspalte
+einer Freigabe ist damit nicht gefahren worden: sie liest denselben Wert (`clientIpAus`), und A, B
+und C lagen im selben /24, wären dort also gekürzt gleich.
+
+**Was das trägt:** die Absendergrenzen der öffentlichen Formulare (z. B. Bar-Anfrage, 6 je Stunde)
+zählen je Besucher, nicht für alle zusammen.

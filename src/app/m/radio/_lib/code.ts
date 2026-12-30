@@ -17,12 +17,12 @@
  * blockierend. Die zwei Entscheidungen haengen aneinander und duerfen nicht getrennt
  * geaendert werden."
  *
- * ⚠️ OB RECHNUNG A HEUTE GILT, IST UNBESTIMMT — ⬜ A-L12. Der Befund vom 2026-08-22 sagt
- * nein: auf einem Modul-Host bekommt jede Anfrage denselben Absenderschluessel
- * (`src/core/ratelimit.ts`, `clientIpAus`, „AUF MODUL-HOSTS"). Der Umbau dagegen ist gebaut
- * (`src/core/routing.ts:59-61`). Die Abnahme am Server steht aus
- * (`docs/superpowers/berichte/2026-08-22-proxy-rewrite-abnahme.md:29-32` — P1 und P6
- * offen). ⛔ Diese Datei setzt KEINE der beiden Antworten voraus. Sie muss es auch nicht:
+ * RECHNUNG A GILT HEUTE (A-L12, beantwortet am 2026-12-30, IDA-524): auf einem Modul-Host
+ * kommt die Adresse des Clients an, jeder Absender hat seinen eigenen Schluessel. Am
+ * 2026-08-22 war das noch nicht so (`src/core/ratelimit.ts`, `clientIpAus`, „AUF
+ * MODUL-HOSTS"); behoben hat es `src/proxy.ts`, gemessen steht es im Nachtrag von
+ * `docs/superpowers/berichte/2026-08-22-proxy-rewrite-abnahme.md`.
+ * ⛔ Diese Datei setzt das trotzdem NICHT voraus. Sie muss es auch nicht:
  * der Coderaum ist die Mauer, die Schranke ist nur die Notbremse. Rechnung B
  * (Spec:2964-2969) rechnet bei 28 Zeichen 2,2 × 10^28 Jahre OHNE jede Schranke bei 10^6
  * Versuchen je Sekunde.
