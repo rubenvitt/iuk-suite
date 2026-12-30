@@ -16,8 +16,8 @@ import type { Bearbeiter } from "./speichern";
  *   hat keinen anderen Verwalter).
  * - EINLADEN gibt einer Person das Bearbeiten eines GETEILTEN Plans. Ein privater Plan hat keine Eingeladenen: privat
  *   heißt „nur ich". Einladen dürfen Eigentümer und Modul-Admins (verwalten).
- * - GESPEICHERT WIRD DIE KENNUNG (`sub`), der Name nur zum Anzeigen. Die Kennung muss das Modul oder das
- *   Personenverzeichnis kennen — eine frei getippte würde nie greifen. Wer das Modul nie geöffnet hat und nicht im
+ * - GESPEICHERT WIRD DIE KENNUNG (`sub`), der Name nur zum Anzeigen. Die Kennung muss das Modul oder, bei
+ *   Modul-Admins, das Personenverzeichnis kennen (IDA-513) — eine frei getippte würde nie greifen. Wer das Modul nie geöffnet hat und nicht im
  *   Verzeichnis steht, ist nicht einladbar; Modulzugang braucht er ohnehin, sonst nützt ihm die Einladung nichts.
  */
 export interface Mitglied { nutzer: string; name: string; eingeladenAm: number }
@@ -53,7 +53,7 @@ export function merkePerson(db: KommplanDb, nutzer: string | null, name: string 
 }
 
 /**
- * Die Vorschläge der Einladungs-Suche: Verzeichnis (falls eingerichtet) und bekannte Personen, nach Kennung vereint,
+ * Die Vorschläge der Einladungs-Suche: Verzeichnis (nur für Modul-Admins gefüllt) und bekannte Personen, nach Kennung vereint,
  * ohne Eigentümer und schon Eingeladene. Vorne, wessen Name mit dem Begriff beginnt (Vorbild `core/directory`).
  */
 export function vorschlaege(db: KommplanDb, planId: string, begriff: string, verzeichnis: DirectoryResult): PersonVorschlag[] {

@@ -703,7 +703,7 @@
   },
   "src/app/m/kommplan/_actions/teilen.ts#suchePersonenAction": {
     "kind": "excluded",
-    "reason": "Liest Vorschläge für die Einladung (bekannte Personen und Personenverzeichnis, höchstens 20); schreibt nichts."
+    "reason": "Liest Vorschläge für die Einladung (bekannte Personen, für Modul-Admins auch das Personenverzeichnis, höchstens 20); schreibt nichts."
   },
   "src/app/m/kommplan/_actions/teilen.ts#teileInOrganisationAction": {
     "kind": "context",
