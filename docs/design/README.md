@@ -594,7 +594,7 @@ hatten keinen Einstiegspunkt. Daraus die Prüffragen für jede neue Ansicht:
 
 Seit 2026-12-29 gilt für die Wege am Telefon die Designsprache **Halle**: Helferweg im Lagerbuch samt Gate,
 Scannern und Auffüllen, dazu „Technik prüfen“ und „Mangel melden“ im Modul `fahrzeuge`, seit 2026-12-30 auch die
-Verpflegung am Telefon (`/h`, IDA-499). Die Verwaltung bleibt Haarlinie. Beide werden auf einer Seite nie gemischt; ein geteilter Baustein liest Rollen und bekommt die Farben
+Verpflegung am Telefon (`/h`, IDA-499). Die Verwaltung bleibt Haarlinie, auch auf Dauer (Ruben, 2026-12-30, IDA-528). Beide werden auf einer Seite nie gemischt; ein geteilter Baustein liest Rollen und bekommt die Farben
 seines Trägers (`.rahmen` in `helfer.module.css`, `.modul` in `verwaltung.module.css`).
 
 - **Werte:** Lagerbuch als `--lb-*` in `helfer.module.css`, `.rahmen`; Fahrzeuge als `--fz-*` in
