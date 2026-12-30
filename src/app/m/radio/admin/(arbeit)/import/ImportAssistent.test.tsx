@@ -514,19 +514,25 @@ describe("radio-Import: die vier Schritte", () => {
     ]);
   });
 
-  it("ein unlesbarer Dateischritt meldet den Text des Bestands und bleibt im Dateischritt", async () => {
+  it("ein abgelehnter Dateischritt zeigt den Satz des Handlers und bleibt im Dateischritt", async () => {
     /*
-     * ⛔ 1:1 `ImportWizard.tsx:101` (`onError: () => message.error('Datei konnte nicht
-     * gelesen werden')`). ⚠️ DER SERVER ANTWORTET MIT EINEM ANDEREN TEXT — „Leere oder
-     * ungültige Datei" (`import.ts:28`, in der Suite `LESE_FEHLER`) —, und der Bestand
-     * verwirft ihn hier ebenso: `onError` kennt den Rumpf nicht. Beide Texte sind gemessen,
-     * keiner ist erfunden.
+     * IDA-507: der Bestand verwarf den Satz (`ImportWizard.tsx:101`, `onError`). Seit der Handler
+     * Gruende kennt, gegen die man etwas tun kann, steht seiner da.
      */
-    hochladeAntwort = { ok: false, fehler: "Leere oder ungültige Datei" };
+    hochladeAntwort = { ok: false, fehler: "Die Datei ist größer als 5 MB." };
     await mount(<ImportAssistent />);
     await legeDateiAb();
 
-    expect(schritt(), "eine unlesbare Datei fuehrt in die Zuordnung").toBe("upload");
+    expect(schritt(), "eine abgelehnte Datei fuehrt in die Zuordnung").toBe("upload");
+    expect(text("radio-import-fehler")).toBe("Die Datei ist größer als 5 MB.");
+  });
+
+  it("eine Antwort ohne lesbaren Rumpf meldet den Text des Bestands", async () => {
+    hochladeAntwort = null;
+    await mount(<ImportAssistent />);
+    await legeDateiAb();
+
+    expect(schritt()).toBe("upload");
     expect(text("radio-import-fehler")).toBe("Datei konnte nicht gelesen werden");
   });
 

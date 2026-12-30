@@ -213,6 +213,18 @@ describe("POST /admin/import/hochladen — der Riegel, alles IN der Route (B11)"
     expect(await (await POST(anfrage(form(CSV)))).json()).toEqual({ ok: false, fehler: "Schadsoftware" });
   });
 
+  it("IDA-507 — über 5 MB: eine Meldung, ohne Scan und ohne Einlesen", async () => {
+    av.pruefeUpload.mockClear();
+    const zuGross = { ok: false, fehler: "Die Datei ist größer als 5 MB." };
+    // Knapp darüber: der Kopf lässt Platz für den Formularrahmen, gezählt wird die Datei selbst.
+    expect(await (await POST(anfrage(form("x".repeat(5 * 1024 * 1024 + 1))))).json()).toEqual(zuGross);
+    // Weit darüber: schon der Kopf genügt, der Rumpf wird nicht gelesen.
+    const gemeldet = anfrage(form(CSV), { ...RADIO_HOST, "content-length": String(50 * 1024 * 1024) });
+    expect(await (await POST(gemeldet)).json()).toEqual(zuGross);
+    expect(gemeldet.bodyUsed).toBe(false);
+    expect(av.pruefeUpload).not.toHaveBeenCalled();
+  });
+
   it("eine Excel-Mappe liefert dieselbe Form — erkannt am Inhalt, nicht am Namen", async () => {
     /*
      * ⛔ DRK-389: der Assistent liest auch `.xlsx`. Die Mappe ist hier die ECHTE Exportmappe

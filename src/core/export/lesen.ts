@@ -32,10 +32,40 @@ export function istMappe(bytes: Uint8Array): boolean {
 export type EingeleseneMappe = { spalten: string[]; zeilen: string[][] };
 
 /**
- * ⛔ OBERGRENZE JE ENTPACKTEM EINTRAG. Eine Mappe ist ein ZIP, und ein ZIP kann aus wenigen
- * Kilobyte Gigabyte machen. Eine Liste mit zehntausend Zeilen bleibt weit darunter.
+ * GRENZEN GEGEN PRAEPARIERTE MAPPEN (IDA-507). Gelesen wird synchron im einen Node-Prozess der Suite, und ein
+ * Speicherabbruch in V8 ist keine Ausnahme, die ein `catch` faengt. Deshalb zaehlt der Leser mit, waehrend er liest.
+ *
+ * ⛔ EINE SPALTENGRENZE ALLEIN REICHT NICHT: jede Zelle darf auf dieselbe gemeinsame Zeichenkette zeigen. Die Groesse
+ * des Ergebnisses begrenzen erst `zellen` und `zeichen`.
  */
-const HOECHSTENS_ENTPACKT = 32 * 1024 * 1024;
+export const MAPPEN_GRENZEN = {
+  /** Alle gelesenen Teile einer Mappe zusammen, entpackt. */
+  entpackt: 24 * 1024 * 1024,
+  /** Zeilen mit Inhalt, die Kopfzeile zaehlt nicht mit. */
+  zeilen: 20_000,
+  spalten: 256,
+  /** Zellen im Ergebnis samt aufgefuellter Luecken. */
+  zellen: 1_000_000,
+  /** Mehr fasst eine Zelle in Excel nicht. */
+  zeichenJeZelle: 32_767,
+  /** Alle Zellen im Ergebnis zusammen. */
+  zeichen: 10_000_000,
+  geteilteTexte: 500_000,
+  /** Excel erlaubt 65.490 Zellstile; dieselbe Grenze gilt fuer eigene Zahlformate. */
+  stile: 65_536,
+  beziehungen: 10_000,
+} as const;
+
+/** Dateigroesse eines Uploads, den dieser Leser bekommt; die Routen pruefen sie vor dem Virenscan. */
+export const IMPORT_HOECHSTENS_BYTES = 5 * 1024 * 1024;
+export const IMPORT_ZU_GROSS = "Die Datei ist größer als 5 MB.";
+
+/** Die Mappe ist lesbar, sprengt aber eine Grenze; `message` ist der Satz fuer die Oberflaeche. */
+export class MappeZuGross extends Error {}
+
+function hoechstens(wert: number, grenze: number, was: string): void {
+  if (wert > grenze) throw new MappeZuGross(`Die Excel-Datei hat mehr als ${grenze.toLocaleString("de-DE")} ${was}.`);
+}
 
 type Eintrag = { verfahren: number; ab: number; gepackt: number };
 
@@ -47,8 +77,10 @@ type Eintrag = { verfahren: number; ab: number; gepackt: number };
 function verzeichnis(bytes: Uint8Array): Map<string, Eintrag> {
   const sicht = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let ende = bytes.byteLength - 22;
-  while (ende >= 0 && sicht.getUint32(ende, true) !== 0x06054b50) ende -= 1;
-  if (ende < 0) throw new Error("kein zentrales Verzeichnis");
+  // Dahinter steht hoechstens noch ein Kommentar von 65.535 Bytes.
+  const fruehestens = Math.max(0, ende - 0xffff);
+  while (ende >= fruehestens && sicht.getUint32(ende, true) !== 0x06054b50) ende -= 1;
+  if (ende < fruehestens) throw new Error("kein zentrales Verzeichnis");
 
   const anzahl = sicht.getUint16(ende + 10, true);
   let stelle = sicht.getUint32(ende + 16, true);
@@ -73,16 +105,101 @@ function verzeichnis(bytes: Uint8Array): Map<string, Eintrag> {
   return eintraege;
 }
 
-/** Ein Eintrag als Text; `undefined`, wenn es ihn nicht gibt. */
-function eintragText(bytes: Uint8Array, eintraege: Map<string, Eintrag>, pfad: string): string | undefined {
-  const eintrag = eintraege.get(pfad);
-  if (eintrag === undefined) return undefined;
-  const roh = bytes.subarray(eintrag.ab, eintrag.ab + eintrag.gepackt);
-  if (eintrag.verfahren === 0) return new TextDecoder().decode(roh);
-  if (eintrag.verfahren === 8) {
-    return new TextDecoder().decode(inflateRawSync(roh, { maxOutputLength: HOECHSTENS_ENTPACKT }));
+/** Liest Eintraege als Text (`undefined`, wenn es einen nicht gibt); alle zusammen teilen sich EIN Budget. */
+function eintragLeser(bytes: Uint8Array): (pfad: string) => string | undefined {
+  const eintraege = verzeichnis(bytes);
+  let rest: number = MAPPEN_GRENZEN.entpackt;
+  const zuGross = () => new MappeZuGross("Die Excel-Datei ist entpackt zu groß.");
+  return (pfad) => {
+    const eintrag = eintraege.get(pfad);
+    if (eintrag === undefined) return undefined;
+    if (eintrag.verfahren !== 0 && eintrag.verfahren !== 8) {
+      throw new Error(`Packverfahren ${eintrag.verfahren} wird nicht gelesen`);
+    }
+    let roh = bytes.subarray(eintrag.ab, eintrag.ab + eintrag.gepackt);
+    if (eintrag.verfahren === 8) {
+      try {
+        roh = inflateRawSync(roh, { maxOutputLength: Math.max(1, rest) });
+      } catch (fehler) {
+        throw (fehler as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE" ? zuGross() : fehler;
+      }
+    }
+    if (roh.byteLength > rest) throw zuGross();
+    rest -= roh.byteLength;
+    return new TextDecoder().decode(roh);
+  };
+}
+
+/**
+ * Geht die Tags eines Teils der Reihe nach durch, vorwaerts und ohne Ruecksprung.
+ *
+ * ⛔ KEIN MUSTER WIE `<row>([\s\S]*?)</row>` UEBER DEN GANZEN TEXT (IDA-507): fehlt das schliessende Tag, sucht der
+ * Ausdruck es ab JEDEM oeffnenden bis zum Ende, und wenige Kilobyte gepackt halten den Prozess minutenlang fest. Hier
+ * wird jedes Zeichen hoechstens einmal gelesen; ein fehlendes schliessendes Tag ist ein Fehler.
+ */
+class TagLeser {
+  /** Name ohne Namensraumpraefix. */
+  name = "";
+  schliesst = false;
+  /** `<c/>` */
+  leer = false;
+  attribute = "";
+  /** Stelle des `<`. */
+  von = 0;
+  /** Stelle hinter dem `>`. */
+  bis = 0;
+
+  constructor(readonly xml: string) {}
+
+  weiter(): boolean {
+    for (;;) {
+      this.von = this.xml.indexOf("<", this.bis);
+      if (this.von < 0) return false;
+      const zweites = this.xml[this.von + 1];
+      if (zweites === "!" || zweites === "?") {
+        const ende = this.xml.startsWith("<!--", this.von) ? "-->" : this.xml.startsWith("<![CDATA[", this.von) ? "]]>" : ">";
+        this.bis = this.hinter(ende, this.von + 2);
+        continue;
+      }
+      this.bis = this.hinter(">", this.von + 1);
+      this.schliesst = zweites === "/";
+      this.leer = !this.schliesst && this.xml[this.bis - 2] === "/";
+      const ab = this.von + (this.schliesst ? 2 : 1);
+      const ende = this.bis - (this.leer ? 2 : 1);
+      let n = ab;
+      while (n < ende && this.xml.charCodeAt(n) > 32) n += 1;
+      const name = this.xml.slice(ab, n);
+      this.name = name.slice(name.indexOf(":") + 1);
+      this.attribute = this.xml.slice(n, ende);
+      return true;
+    }
   }
-  throw new Error(`Packverfahren ${eintrag.verfahren} wird nicht gelesen`);
+
+  /** Steht der Leser auf dem oeffnenden Tag `<name>`? */
+  oeffnet(name: string): boolean {
+    return !this.schliesst && this.name === name;
+  }
+
+  /** Das naechste Tag innerhalb von `<name>`; `false` am schliessenden Tag. Wirft, wenn es fehlt. */
+  weiterBis(name: string): boolean {
+    if (!this.weiter()) throw new Error(`</${name}> fehlt`);
+    return !(this.schliesst && this.name === name);
+  }
+
+  /** Der rohe Text bis zum schliessenden Tag des gerade geoeffneten Elements. */
+  rumpf(): string {
+    if (this.leer) return "";
+    const name = this.name;
+    const ab = this.bis;
+    while (this.weiterBis(name));
+    return this.xml.slice(ab, this.von);
+  }
+
+  private hinter(zeichen: string, ab: number): number {
+    const stelle = this.xml.indexOf(zeichen, ab);
+    if (stelle < 0) throw new Error("Tag ohne Ende");
+    return stelle + zeichen.length;
+  }
 }
 
 /**
@@ -120,29 +237,61 @@ function entschaerfe(text: string): string {
     .replace(/_x([0-9a-f]{4})_/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
 }
 
+const IN_EINER_ZELLE = "Zeichen in einer Zelle";
+
 /**
- * Der Text eines Zeichenkettenelements (`<si>` oder `<is>`): alle `<t>` hintereinander.
+ * `entschaerfe` fuer Zelltext. Die Laenge steht VOR dem Aufloesen fest: Millionen Entitaeten in einer Zelle kosteten
+ * sonst fast ein Gigabyte. Zehn Zeichen je Zeichen reichen fuer jede Maskierung, die Excel schreibt.
+ */
+function zellenText(roh: string): string {
+  if (roh.length > MAPPEN_GRENZEN.zeichenJeZelle * 10) hoechstens(roh.length, MAPPEN_GRENZEN.zeichenJeZelle, IN_EINER_ZELLE);
+  return entschaerfe(roh);
+}
+
+/**
+ * Der Text des gerade geoeffneten Zeichenkettenelements (`<si>` oder `<is>`): alle `<t>` hintereinander.
  *
- * ⛔ `<rPh>` FAELLT VORHER HERAUS — es traegt die phonetische Lesung japanischer Zellen und
+ * ⛔ `<rPh>` FAELLT HERAUS — es traegt die phonetische Lesung japanischer Zellen und
  * enthaelt selbst `<t>`-Elemente. Mitgelesen stuende die Lesung verdoppelt im Wert.
  */
-function zeichenkettenText(xml: string): string {
-  const ohneLesung = xml.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, "");
+function zeichenkettenText(leser: TagLeser): string {
+  if (leser.leer) return "";
+  const huelle = leser.name;
   let text = "";
-  for (const t of ohneLesung.matchAll(/<(?:\w+:)?t(?:\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?t>)/g)) {
-    text += entschaerfe(t[1] ?? "");
+  while (leser.weiterBis(huelle)) {
+    if (leser.schliesst) continue;
+    if (leser.name === "rPh") leser.rumpf();
+    else if (leser.name === "t") {
+      text += zellenText(leser.rumpf());
+      hoechstens(text.length, MAPPEN_GRENZEN.zeichenJeZelle, IN_EINER_ZELLE);
+    }
   }
   return text;
+}
+
+/** Die gemeinsamen Zeichenketten in ihrer Reihenfolge; `<si/>` ist eine leere und zaehlt mit. */
+function geteilteTexte(xml: string | undefined): string[] {
+  const texte: string[] = [];
+  const leser = new TagLeser(xml ?? "");
+  while (leser.weiter()) {
+    if (leser.schliesst || leser.name !== "si") continue;
+    hoechstens(texte.length + 1, MAPPEN_GRENZEN.geteilteTexte, "verschiedene Texte");
+    texte.push(zeichenkettenText(leser));
+  }
+  return texte;
 }
 
 /** Die Beziehungen einer `.rels`-Datei: Id → { Typ, Ziel }. */
 function beziehungen(xml: string | undefined): Map<string, { typ: string; ziel: string }> {
   const ergebnis = new Map<string, { typ: string; ziel: string }>();
-  for (const b of (xml ?? "").matchAll(/<(?:\w+:)?Relationship\b([^>]*)>/g)) {
-    const id = attribut(b[1], "Id");
-    const ziel = attribut(b[1], "Target");
+  const leser = new TagLeser(xml ?? "");
+  while (leser.weiter()) {
+    if (leser.schliesst || leser.name !== "Relationship") continue;
+    const id = attribut(leser.attribute, "Id");
+    const ziel = attribut(leser.attribute, "Target");
     if (id !== undefined && ziel !== undefined) {
-      ergebnis.set(id, { typ: attribut(b[1], "Type") ?? "", ziel });
+      ergebnis.set(id, { typ: attribut(leser.attribute, "Type") ?? "", ziel });
+      hoechstens(ergebnis.size, MAPPEN_GRENZEN.beziehungen, "Teile");
     }
   }
   return ergebnis;
@@ -176,6 +325,7 @@ const DATUMSFORMATE = new Set([14, 15, 16, 17, 22, 27, 28, 29, 30, 31, 32, 33, 3
  * Datum; ein `m` ohne `h`/`s` daneben ist der Monat, nicht die Minute.
  */
 function istDatumsformat(code: string): boolean {
+  if (code.length > 1000) return false; // Excel erlaubt 255 Zeichen; die Ausdruecke unten sind nicht linear.
   const platzhalter = code
     .replace(/"[^"]*"/g, "")
     .replace(/\[[^\]]*\]/g, "")
@@ -187,19 +337,26 @@ function istDatumsformat(code: string): boolean {
 
 /** Fuer jeden Zellstil (`s="N"`): zeigt er ein Datum? */
 function datumsstile(xml: string | undefined): boolean[] {
-  if (xml === undefined) return [];
-  const eigene = new Map<number, string>();
-  for (const f of xml.matchAll(/<(?:\w+:)?numFmt\b([^>]*)>/g)) {
-    const id = attribut(f[1], "numFmtId");
-    const code = attribut(f[1], "formatCode");
-    if (id !== undefined && code !== undefined) eigene.set(Number(id), code);
+  const eigene = new Map<number, boolean>();
+  const stile: boolean[] = [];
+  const leser = new TagLeser(xml ?? "");
+  let inZellstilen = false;
+  while (leser.weiter()) {
+    if (leser.name === "cellXfs") inZellstilen = !leser.schliesst && !leser.leer;
+    if (leser.schliesst) continue;
+    if (leser.name === "numFmt") {
+      const id = attribut(leser.attribute, "numFmtId");
+      const code = attribut(leser.attribute, "formatCode");
+      // Je Format EINMAL entschieden, nicht je Zellstil.
+      if (id !== undefined && code !== undefined) eigene.set(Number(id), istDatumsformat(code));
+      hoechstens(eigene.size, MAPPEN_GRENZEN.stile, "Zahlenformate");
+    } else if (leser.name === "xf" && inZellstilen) {
+      const id = Number(attribut(leser.attribute, "numFmtId") ?? "0");
+      stile.push(eigene.get(id) ?? DATUMSFORMATE.has(id));
+      hoechstens(stile.length, MAPPEN_GRENZEN.stile, "Zellformate");
+    }
   }
-  const zellstile = /<(?:\w+:)?cellXfs\b[^>]*>([\s\S]*?)<\/(?:\w+:)?cellXfs>/.exec(xml)?.[1] ?? "";
-  return [...zellstile.matchAll(/<(?:\w+:)?xf\b([^>]*)>/g)].map((xf) => {
-    const id = Number(attribut(xf[1], "numFmtId") ?? "0");
-    const code = eigene.get(id);
-    return code === undefined ? DATUMSFORMATE.has(id) : istDatumsformat(code);
-  });
+  return stile;
 }
 
 /**
@@ -220,8 +377,9 @@ function tagAusSeriennummer(zahl: number, basis1904: boolean): string | null {
   return new Date(Date.UTC(1899, 11, 30) + tage * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** `A` → 0, `B` → 1, … `AA` → 26. */
+/** `A1` → 0, `B1` → 1, … `AA1` → 26. Excel endet bei `XFD1048576`; ein laengerer Bezug ist keiner. */
 function spaltenIndex(bezug: string): number {
+  if (!/^[A-Z]{1,3}\d{1,7}$/i.test(bezug)) throw new Error("ungueltiger Zellbezug");
   let n = 0;
   for (const zeichen of bezug.replace(/\d+$/, "").toUpperCase()) n = n * 26 + (zeichen.charCodeAt(0) - 64);
   return n - 1;
@@ -244,12 +402,14 @@ function spaltenIndex(bezug: string): number {
  * leer; eine Zahl mit Datumsformat wird der Kalendertag, jede andere Zahl ihre kuerzeste
  * Dezimalschreibung (`6.0999999999999996` → `6.1`).
  *
- * Wirft bei einer kaputten Mappe; der Aufrufer macht daraus die Meldung (`lesEinDatei` in radio,
+ * Eine LEERE Zelle hinter `MAPPEN_GRENZEN.spalten` zaehlt nicht: wer in Excel eine ganze Zeile formatiert, bekommt
+ * leere Zellen bis `XFD`. Erst ein Wert dort ist eine zu breite Tabelle.
+ *
+ * Wirft `MappeZuGross` mit einem Satz fuer die Oberflaeche, wenn eine Grenze reisst, sonst `Error` bei einer kaputten Mappe; der Aufrufer macht daraus die Meldung (`lesEinDatei` in radio,
  * `liesHelferMappe` im Helferverzeichnis).
  */
 export function lesEinMappe(bytes: Uint8Array): EingeleseneMappe | null {
-  const eintraege = verzeichnis(bytes);
-  const lies = (pfad: string) => eintragText(bytes, eintraege, pfad);
+  const lies = eintragLeser(bytes);
 
   // Der Weg zur Arbeitsmappe steht in `_rels/.rels`; `xl/workbook.xml` ist nur die Gewohnheit.
   const wurzel = [...beziehungen(lies("_rels/.rels")).values()].find((b) => b.typ.endsWith("/officeDocument"));
@@ -265,56 +425,83 @@ export function lesEinMappe(bytes: Uint8Array): EingeleseneMappe | null {
     return b === undefined ? undefined : lies(aufloesen(mappenOrdner, b.ziel));
   };
 
-  const basis1904 = /<(?:\w+:)?workbookPr\b[^>]*\sdate1904\s*=\s*["'](?:1|true)["']/.test(mappenXml);
-  const erstesBlatt = /<(?:\w+:)?sheet\b([^>]*)>/.exec(mappenXml);
-  const blattId = erstesBlatt === null ? undefined : attribut(erstesBlatt[1], "(?:\\w+:)?id");
+  let basis1904 = false;
+  let blattId: string | undefined;
+  const mappenLeser = new TagLeser(mappenXml);
+  while (mappenLeser.weiter()) {
+    if (mappenLeser.schliesst) continue;
+    if (mappenLeser.name === "workbookPr") {
+      basis1904 = ["1", "true"].includes(attribut(mappenLeser.attribute, "date1904") ?? "");
+    } else if (mappenLeser.name === "sheet") {
+      blattId = attribut(mappenLeser.attribute, "(?:\\w+:)?id");
+      break; // `workbookPr` steht im Schema vor den Blaettern.
+    }
+  }
   const blattZiel = blattId === undefined ? undefined : verweise.get(blattId)?.ziel;
   const blattXml = lies(blattZiel === undefined ? "xl/worksheets/sheet1.xml" : aufloesen(mappenOrdner, blattZiel));
   if (blattXml === undefined) throw new Error("kein Blatt");
 
-  // `<si/>` ist eine leere Zeichenkette und zaehlt mit — ueberlesen verschoebe es jeden Index dahinter.
-  const geteilt = [
-    ...(nachTyp("/sharedStrings") ?? "").matchAll(/<(?:\w+:)?si\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g),
-  ].map((si) => zeichenkettenText(si[1] ?? ""));
+  const geteilt = geteilteTexte(nachTyp("/sharedStrings"));
   const datum = datumsstile(nachTyp("/styles"));
 
   const saetze: string[][] = [];
-  for (const zeile of blattXml.matchAll(/<(?:\w+:)?row\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
+  let zellenGesamt = 0;
+  let zeichenGesamt = 0;
+  const leser = new TagLeser(blattXml);
+  while (leser.weiter()) {
+    if (leser.leer || !leser.oeffnet("row")) continue;
     const zellen: string[] = [];
-    for (const zelle of (zeile[1] ?? "").matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
-      const attribute = zelle[1];
-      const rumpf = zelle[2] ?? "";
-      const bezug = attribut(attribute, "r");
-      const index = bezug === undefined ? zellen.length : spaltenIndex(bezug);
-      while (zellen.length < index) zellen.push("");
-
-      const typ = attribut(attribute, "t") ?? "n";
-      const roh = /<(?:\w+:)?v\b[^>]*>([\s\S]*?)<\/(?:\w+:)?v>/.exec(rumpf)?.[1];
-      let wert = "";
-      if (typ === "inlineStr") {
-        wert = zeichenkettenText(/<(?:\w+:)?is\b[^>]*>([\s\S]*?)<\/(?:\w+:)?is>/.exec(rumpf)?.[1] ?? "");
-      } else if (roh === undefined || typ === "e") {
-        wert = "";
-      } else if (typ === "s") {
-        wert = geteilt[Number(roh)] ?? "";
-      } else if (typ === "str") {
-        wert = entschaerfe(roh);
-      } else if (typ === "b") {
-        wert = roh.trim() === "1" ? "true" : "false";
-      } else if (typ === "d") {
-        wert = entschaerfe(roh).slice(0, 10);
-      } else {
-        const zahl = Number(roh);
-        const stil = Number(attribut(attribute, "s") ?? "0");
-        wert = Number.isFinite(zahl)
-          ? ((datum[stil] ? tagAusSeriennummer(zahl, basis1904) : null) ?? String(zahl))
-          : entschaerfe(roh);
+    let breite = 0;
+    let naechste = 0;
+    while (leser.weiterBis("row")) {
+      if (!leser.oeffnet("c")) continue;
+      const bezug = attribut(leser.attribute, "r");
+      const index = bezug === undefined ? naechste : spaltenIndex(bezug);
+      naechste = Math.max(naechste, index + 1);
+      const wert = zellwert(leser, geteilt, datum, basis1904).trim();
+      if (index < MAPPEN_GRENZEN.spalten) breite = Math.max(breite, index + 1);
+      if (wert === "") {
+        if (index < zellen.length) zellen[index] = "";
+        continue;
       }
-      zellen[index] = wert.trim();
+      hoechstens(index + 1, MAPPEN_GRENZEN.spalten, "Spalten");
+      hoechstens(wert.length, MAPPEN_GRENZEN.zeichenJeZelle, IN_EINER_ZELLE);
+      zeichenGesamt += wert.length;
+      hoechstens(zeichenGesamt, MAPPEN_GRENZEN.zeichen, "Zeichen Text");
+      while (zellen.length < index) zellen.push("");
+      zellen[index] = wert;
     }
-    if (zellen.some((zelle) => zelle !== "")) saetze.push(zellen);
+    if (!zellen.some((zelle) => zelle !== "")) continue;
+    while (zellen.length < breite) zellen.push("");
+    zellenGesamt += zellen.length;
+    hoechstens(zellenGesamt, MAPPEN_GRENZEN.zellen, "Zellen");
+    hoechstens(saetze.length, MAPPEN_GRENZEN.zeilen, "Zeilen");
+    saetze.push(zellen);
   }
 
   const [spalten, ...zeilen] = saetze;
   return spalten === undefined ? null : { spalten, zeilen };
+}
+
+/** Der Wert der gerade geoeffneten Zelle; danach steht der Leser hinter `</c>`. */
+function zellwert(leser: TagLeser, geteilt: string[], datum: boolean[], basis1904: boolean): string {
+  if (leser.leer) return "";
+  const typ = attribut(leser.attribute, "t") ?? "n";
+  const stil = Number(attribut(leser.attribute, "s") ?? "0");
+  let roh: string | undefined;
+  let eingebettet: string | undefined;
+  while (leser.weiterBis("c")) {
+    if (leser.schliesst || leser.leer) continue;
+    if (leser.name === "v") roh ??= leser.rumpf();
+    else if (leser.name === "is") eingebettet ??= zeichenkettenText(leser);
+  }
+  if (typ === "inlineStr") return eingebettet ?? "";
+  if (roh === undefined || typ === "e") return "";
+  if (typ === "s") return geteilt[Number(roh)] ?? "";
+  if (typ === "str") return zellenText(roh);
+  if (typ === "b") return roh.trim() === "1" ? "true" : "false";
+  if (typ === "d") return zellenText(roh).slice(0, 10);
+  const zahl = Number(roh);
+  if (!Number.isFinite(zahl)) return zellenText(roh);
+  return (datum[stil] ? tagAusSeriennummer(zahl, basis1904) : null) ?? String(zahl);
 }

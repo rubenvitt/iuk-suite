@@ -1,4 +1,5 @@
 import { pruefeUpload } from "@/core/av/upload";
+import { IMPORT_HOECHSTENS_BYTES, IMPORT_ZU_GROSS } from "@/core/export/lesen";
 import { auditDenied, auditActor } from "@/core/audit/server";
 // src/app/m/radio/admin/(arbeit)/import/hochladen/route.ts
 import { radioHostOderNull } from "../../../../_lib/host";
@@ -101,6 +102,11 @@ export async function POST(request: Request) {
     return new Response(null, { status: 404 });
   }
 
+  // IDA-507: dieselbe Obergrenze wie im Helferverzeichnis; der Kopf spart das Puffern, gezaehlt wird unten.
+  if (Number(request.headers.get("content-length") ?? "0") > IMPORT_HOECHSTENS_BYTES + 64 * 1024) {
+    return antwort({ ok: false, fehler: IMPORT_ZU_GROSS });
+  }
+
   /*
    * ⛔ `catch(() => null)` UM `formData()`: ein Rumpf, den undici nicht als Multipart lesen
    * kann, wirft — und ein unbehandelter Wurf waere hier ein 500 auf eine Eingabe, die eine
@@ -111,6 +117,10 @@ export async function POST(request: Request) {
   const datei = felder?.get(DATEIFELD);
   if (!(datei instanceof File)) {
     return antwort({ ok: false, fehler: LESE_FEHLER });
+  }
+
+  if (datei.size > IMPORT_HOECHSTENS_BYTES) {
+    return antwort({ ok: false, fehler: IMPORT_ZU_GROSS });
   }
 
   // Erst der Virenscan, dann der Leser: auch eine Datei, die nirgends abgelegt wird, geht durch ClamAV (IDA-494).
