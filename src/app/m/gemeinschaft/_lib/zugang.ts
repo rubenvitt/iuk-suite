@@ -36,8 +36,8 @@ export async function requireLeitung(): Promise<Viewer> {
 export async function requireLeitungAktion(): Promise<Viewer> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istGemeinschaftHost(kopf)) { auditDenied("gemeinschaft", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   if (!istLeitung(viewer.groups)) { auditDenied("gemeinschaft", auditActor(viewer)); throw new Error("Forbidden"); }
   return viewer;
 }

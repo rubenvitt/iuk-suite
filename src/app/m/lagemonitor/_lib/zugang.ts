@@ -36,8 +36,8 @@ export async function requireLagemonitorVerwaltung(): Promise<Viewer> {
 export async function requireLagemonitorAktion(): Promise<Viewer> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istLagemonitorHost(kopf)) { auditDenied("lagemonitor", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   if (!darfLagemonitorVerwalten(viewer.groups)) { auditDenied("lagemonitor", auditActor(viewer)); throw new Error("Forbidden"); }
   return viewer;
 }

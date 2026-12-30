@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { imHintergrund } from "@/core/telemetrie/spur";
 import { moduleDbPath, openModuleDatabase } from "@/core/db";
 import { AUDIT_SOURCES } from "./catalog";
-import { auditCutoff, purgeAuditEvents } from "./retention";
+import { auditCutoff, kappeAnonymeAblehnungen, purgeAuditEvents } from "./retention";
 import { AUDIT_COLUMNS, insertAuditRow, withAuditDatabase, type AuditRow } from "./storage";
 
 export type AuditTransferResult = { transferred: number; expired: number; pending: number; failures: string[] };
@@ -53,6 +53,7 @@ export function startAuditBackgroundWork(): void {
       const result = transferAuditEvents();
       if (result.failures.length) console.error("[audit] Übernahme fehlgeschlagen; Ausgangsereignisse bleiben erhalten.");
       purgeAuditEvents();
+      kappeAnonymeAblehnungen();
     } catch { console.error("[audit] Wartung fehlgeschlagen."); }
   };
   root.__suiteAuditTimer = setInterval(() => imHintergrund("audit uebernahme", work), 30_000);

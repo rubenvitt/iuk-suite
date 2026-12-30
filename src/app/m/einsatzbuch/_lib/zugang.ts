@@ -53,8 +53,8 @@ export async function requireEinsatzbuchZugang() {
 export async function requireEinsatzbuchAktion(): Promise<Viewer> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istEinsatzbuchHost(kopf)) { auditDenied("einsatzbuch", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   if (!hatEinsatzbuchZugang(viewer.groups)) { auditDenied("einsatzbuch", auditActor(viewer)); throw new Error("Forbidden"); }
   return viewer;
 }

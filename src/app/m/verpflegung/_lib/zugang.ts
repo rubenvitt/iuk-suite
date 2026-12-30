@@ -85,8 +85,8 @@ export type Stufe = "zugang" | "admin";
 export async function requireAktion(stufe: Stufe): Promise<{ viewer: Viewer; rechte: Rechte }> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istVerpflegungHost(kopf)) { auditDenied("verpflegung", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   if (!hatVerpflegungZugang(viewer.groups)) { auditDenied("verpflegung", auditActor(viewer)); throw new Error("Forbidden"); }
   const rechte = { admin: istVerpflegungAdmin(viewer.groups) };
   if (stufe === "admin" && !rechte.admin) { auditDenied("verpflegung", auditActor(viewer)); throw new Error("Forbidden"); }

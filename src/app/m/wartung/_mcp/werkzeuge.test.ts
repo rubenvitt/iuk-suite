@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { appendFile, mkdtemp, open, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -31,7 +31,8 @@ import { geraetAktiv, geraetAnlegen, inhaltSpeichern, neueId } from "../_lib/sch
 import { merkePerson, verwalterHinzufuegen } from "../_lib/personen";
 import { START } from "../_lib/startbestand";
 import { testDb } from "../_lib/testDb";
-import { stundenEintragenVorgang } from "../_lib/vorgaenge";
+import { beginneEingang, haengeAn } from "../_lib/eingang";
+import { stundenEintragenVorgang, unterlageHochladenVorgang } from "../_lib/vorgaenge";
 import { wartungMcp } from "./werkzeuge";
 
 const OHNE_VERZEICHNIS: DirectoryResult = { status: "unconfigured", people: [] };
@@ -379,6 +380,38 @@ describe("Unterlagen über den MCP-Server", () => {
     expect(av.pruefeUpload).toHaveBeenLastCalledWith({ pfad: expect.stringContaining(join("unterlagen", "eingang")) }, "wartung", { timeoutMs: expect.any(Number) });
     expect(t.db.select().from(unterlage).all()).toEqual([]);
     expect((await readdir(join(dir, "wartung", "unterlagen"), { withFileTypes: true, recursive: true })).filter((e) => e.isFile())).toEqual([]);
+  });
+
+  it("IDA-517 — in Stücken: was während des Scans noch an die Teildatei gehängt wird, kommt nicht in die Ablage", async () => {
+    const z = {
+      viewer: { ...VERWALTER, id: VERWALTER.sub } as unknown as import("../_lib/zugang").Viewer,
+      rechte: { admin: false, gruppen: [START.gruppe.technik] },
+    };
+    const besitz = { geraetId: stromerzeuger, sub: VERWALTER.sub };
+    const pdf = Buffer.from(PDF, "base64");
+    const eingang = (await beginneEingang(besitz, pdf.byteLength))!;
+    await haengeAn(eingang, besitz, 0, pdf.subarray(0, 6));
+    await haengeAn(eingang, besitz, 6, pdf.subarray(6));
+    const ablage = join(dir, "wartung", "unterlagen");
+    const teil = join(ablage, "eingang", `${eingang}.teil`);
+    // Beide Wege eines verspäteten Anhängens: ein schon offener Deskriptor und der Name der Teildatei.
+    const offen = await open(teil, "a");
+    let geprueft: Buffer | undefined;
+    av.pruefeUpload.mockImplementationOnce(async (quelle) => {
+      geprueft = await readFile((quelle as { pfad: string }).pfad);
+      await offen.appendFile("UNGEPRUEFT");
+      await appendFile(teil, "UNGEPRUEFT");
+      return null;
+    });
+    try {
+      const r = await unterlageHochladenVorgang(z, stromerzeuger, "Handbuch", { eingang });
+      if (!r.ok) throw new Error(r.fehler);
+      const abgelegt = await readFile(join(ablage, `${r.id}.pdf`));
+      expect(abgelegt.equals(pdf)).toBe(true);
+      expect(abgelegt.equals(geprueft!)).toBe(true);
+    } finally {
+      await offen.close();
+    }
   });
 
   it("nur für die eigene Gruppe, nur PDF oder Bild, genau eine Quelle, keine Adresse im eigenen Netz", async () => {

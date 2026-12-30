@@ -47,8 +47,8 @@ export async function requireVeranstaltungenZugang(): Promise<Viewer> {
 export async function requireVeranstaltungenAktion(admin = false): Promise<Viewer> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istVeranstaltungenHost(kopf)) { auditDenied("veranstaltungen", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   const darf = admin ? darfVeranstaltungLoeschen(viewer.groups) : hatVeranstaltungenZugang(viewer.groups);
   if (!darf) { auditDenied("veranstaltungen", auditActor(viewer)); throw new Error("Forbidden"); }
   return viewer;
