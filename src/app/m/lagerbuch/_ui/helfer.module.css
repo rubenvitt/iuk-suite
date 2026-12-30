@@ -1073,8 +1073,10 @@
   background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 18px;
   padding: 10px; margin-bottom: 12px;
 }
-/* Am Telefon höchstens ein knappes Viertel der Höhe: gezählt wird darunter. */
-.zaehlKarte svg { max-block-size: 24svh; margin-inline: auto }
+.zaehlKarte:empty { display: none }
+.zaehlKarte + .fachraster > :first-child > .fachKopf { margin-top: 2px }
+/* Am Telefon flach: gezählt wird darunter, das erste Fach soll ohne Scrollen zu sehen sein (IDA-529). */
+.zaehlKarte svg { max-block-size: 120px; margin-inline: auto }
 /* IDA-529: im Kurzcheck, wie viel heute dran ist. Eine Zeile, keine Karte. */
 .karte + .zaehlBuehne { margin-top: 12px }
 .heuteZeile { margin: 2px 2px 10px }
@@ -1626,8 +1628,7 @@
   .zaehlSpalte { flex: 1 1 0%; order: 1 }
   /* Der Abdeckstreifen des klebenden Fachkopfs ist hier 20px hoch und schnitte sonst die Karte an. */
   .zaehlKarte { margin-bottom: 20px }
-  /* IDA-529: daneben steht die Fachleiste mit jedem Fach, die Tasten wären dasselbe noch einmal. */
-  .zaehlKarte [data-rolle="lagekarte-tasten"] { display: none }
+  .zaehlKarte svg { max-block-size: 24svh }
   .zaehlSpalte .fachraster { grid-template-columns: minmax(0, 1fr) }
   .zaehlSpalte > .fachraster > :first-child > .fachKopf { margin-top: 0 }
   .fachleisteNav { display: block; flex: 0 0 192px; position: sticky; top: 0; z-index: 1 }

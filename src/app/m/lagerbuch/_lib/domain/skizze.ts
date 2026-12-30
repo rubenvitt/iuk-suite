@@ -2,24 +2,19 @@ import { GRUNDRISS, mitKasten, type Kasten, type Umriss } from "./grundriss";
 import type { FachLage } from "./laufweg";
 
 /**
- * IDA-529 — DIE SKIZZE IM CHECK: welches Fach in der Zeichnung steht und welches als Taste darunter.
+ * IDA-529 — DIE SKIZZE IM CHECK: welches Fach in der Zeichnung steht und welches dort bedient.
  *
- * Am Telefon ist ein Rasterfeld rund 12 px breit. Ein Plan mit 20 Fächern hatte damit Kästen, deren
- * Zahlen übereinander lagen und die niemand traf. Regel: ein Kasten bedient nur, wenn seine
- * Beschriftung lesbar hineinpasst und er groß genug ist. Sonst bekommt sein Fach eine Taste.
- *
- * Nummerierte Fächer am Fahrzeug und alles neben dem Fahrzeug bleiben dabei je zusammen: eine Reihe,
- * in der 4 bis 9 in der Zeichnung stehen und ab 10 darunter, wäre schwerer zu lesen als jede für
- * sich. Ein Fach mit Namen („Fahrerraum“) wandert am Fahrzeug allein.
+ * Am Telefon ist ein Rasterfeld rund 11 px breit. Ein Kasten bedient nur, wenn seine Beschriftung
+ * lesbar hineinpasst und er groß genug ist. Alle anderen Fächer öffnet die Fachliste direkt unter der
+ * Skizze; eigene Tasten dafür schoben das erste Fach um vier Zeilen nach unten. Was neben dem
+ * Fahrzeug liegt (Rucksack, Koffer), steht nur in der Liste: an der Zeichnung wäre nichts zu finden.
  *
  * Kein "use client" (vgl. `grundriss.ts`).
  */
 export type SkizzenFach = FachLage & { name: string; kasten?: Kasten | null };
-export type SkizzenKasten = { name: string; kasten: Kasten; text: string | null; schrift: number };
+export type SkizzenKasten = { name: string; kasten: Kasten; text: string | null; schrift: number; bedient: boolean };
 export type Skizze = {
   kaesten: SkizzenKasten[];
-  /** Zeilen aus Tasten, jede füllt die Breite. */
-  tasten: { name: string; text: string }[][];
   ausschnitt: { x: number; y: number; breite: number; hoehe: number };
 };
 
@@ -55,17 +50,7 @@ const beruehrt = (k: Kasten, f: { x: number; y: number; breite: number; hoehe: n
   k.x * FELD < f.x + f.breite && (k.x + k.breite) * FELD > f.x
   && k.y * FELD < f.y + f.hoehe && (k.y + k.hoehe) * FELD > f.y;
 
-/** Gleichmäßige Zeilen: 13 Tasten werden 5, 4, 4. */
-function zeilen<T>(liste: readonly T[], jeZeile: number): T[][] {
-  const n = Math.ceil(liste.length / jeZeile);
-  return Array.from({ length: n }, (_, i) =>
-    liste.slice(Math.ceil((i * liste.length) / n), Math.ceil(((i + 1) * liste.length) / n)));
-}
-
-/**
- * `faecher` kommt in Laufweg-Folge, so stehen auch die Tasten. `dran`: die Fächer dieses Checks; was
- * im Kurzcheck nicht gezogen ist, bleibt am Fahrzeug als leiser Kasten stehen und bekommt keine Taste.
- */
+/** `dran`: die Fächer dieses Checks; was im Kurzcheck nicht gezogen ist, bleibt als leiser Kasten stehen. */
 export function skizzeFuer(faecher: readonly SkizzenFach[], umriss: Umriss, dran: ReadonlySet<string>): Skizze {
   const fahrzeug = umriss === "ohne" ? null : FAHRZEUG[umriss];
   const beschriftet = mitKasten(faecher).map((f) => {
@@ -75,24 +60,15 @@ export function skizzeFuer(faecher: readonly SkizzenFach[], umriss: Umriss, dran
   // Zweimal „Heck“ sagt nicht, welches gemeint ist.
   const haeufig = new Map<string, number>();
   for (const f of beschriftet) if (f.text) haeufig.set(f.text, (haeufig.get(f.text) ?? 0) + 1);
-  const alle = beschriftet.map((f) => {
+  const kaesten = beschriftet.filter((f) => fahrzeug === null || beruehrt(f.kasten, fahrzeug)).map((f) => {
+    const { breite, hoehe } = f.kasten;
     const text = f.text !== null && haeufig.get(f.text) === 1 ? f.text : null;
     return {
       ...f, text,
       schrift: text === null ? 0 : schriftFuer(text, f.kasten),
-      nummer: NUMMER.test(f.name.trim()),
-      bedienbar: text !== null && Math.min(f.kasten.breite, f.kasten.hoehe) >= 2 && f.kasten.breite * f.kasten.hoehe >= 9,
-      am: fahrzeug === null || beruehrt(f.kasten, fahrzeug),
+      bedient: dran.has(f.name) && text !== null && Math.min(breite, hoehe) >= 2 && breite * hoehe >= 9,
     };
   });
-  const reicht = (gruppe: typeof alle) => gruppe.every((f) => f.bedienbar || !dran.has(f.name));
-  const nummernReichen = reicht(alle.filter((f) => f.am && f.nummer));
-  const nebenReicht = reicht(alle.filter((f) => !f.am));
-
-  const kaesten = alle.filter((f) => f.am || (nebenReicht && dran.has(f.name)));
-  const mitTaste = alle.filter((f) => dran.has(f.name) && !(f.am ? f.bedienbar && (nummernReichen || !f.nummer) : nebenReicht));
-  const tasten = mitTaste.map((f) => ({ name: f.name, text: fachTexte(f.name)[0] }));
-  const laengster = Math.max(0, ...tasten.map((t) => t.text.length));
 
   const flaechen = [
     ...(fahrzeug ? [fahrzeug] : []),
@@ -101,8 +77,7 @@ export function skizzeFuer(faecher: readonly SkizzenFach[], umriss: Umriss, dran
   const x = Math.min(...flaechen.map((f) => f.x), GRUNDRISS.spalten * FELD);
   const y = Math.min(...flaechen.map((f) => f.y), GRUNDRISS.zeilen * FELD);
   return {
-    kaesten: kaesten.map(({ name, kasten, text, schrift }) => ({ name, kasten, text, schrift })),
-    tasten: zeilen(tasten, laengster <= 3 ? 6 : laengster <= 8 ? 3 : 2),
+    kaesten,
     ausschnitt: {
       x: x - 2, y: y - 2,
       breite: Math.max(0, ...flaechen.map((f) => f.x + f.breite)) - x + 4,

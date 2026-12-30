@@ -13,46 +13,39 @@ describe("Skizze im Check (IDA-529)", () => {
     ...Array.from({ length: 17 }, (_, i) => fach(`Fach ${i + 4}`, "tragbar", i + 1)),
   ];
 
-  it("gibt vielen Fächern neben dem Fahrzeug Tasten in vollen Zeilen statt winziger Kästen", () => {
+  const bedient = (f: SkizzenFach[], umriss: Parameters<typeof skizzeFuer>[1], dran = alle(f)) =>
+    skizzeFuer(f, umriss, dran).kaesten.filter((k) => k.bedient).map((k) => k.name);
+
+  it("zeichnet nur, was am Fahrzeug liegt; siebzehn tragbare Fächer bleiben der Liste", () => {
     const k = skizzeFuer(viele, "lang", alle(viele));
     expect(k.kaesten.map((f) => f.text)).toEqual(["1", "2", "3"]);
-    expect(k.tasten.map((z) => z.length)).toEqual([6, 6, 5]);
-    expect(k.tasten.flat().map((t) => t.text)).toEqual(Array.from({ length: 17 }, (_, i) => String(i + 4)));
+    expect(bedient(viele, "lang")).toEqual(["Fach 1", "Fach 2", "Fach 3"]);
+    // Neben dem Fahrzeug steht nichts, also ist der Ausschnitt nur so hoch wie das Fahrzeug.
+    expect(k.ausschnitt.hoehe).toBe(114);
   });
 
-  it("gilt auch für gespeicherte Kästen, die zu klein sind", () => {
-    const gespeichert = viele.map((f, i) => (i < 3 ? f : { ...f, kasten: { x: i - 3, y: 13, breite: 1, hoehe: 2 } }));
-    const k = skizzeFuer(gespeichert, "lang", alle(gespeichert));
-    expect(k.kaesten).toHaveLength(3);
-    expect(k.tasten.flat()).toHaveLength(17);
+  it("bedient im Kurzcheck nur die gezogenen Fächer, am Fahrzeug bleibt jedes stehen", () => {
+    const dran = new Set(["Fach 2", "Fach 13"]);
+    expect(skizzeFuer(viele, "lang", dran).kaesten.map((f) => f.name)).toEqual(["Fach 1", "Fach 2", "Fach 3"]);
+    expect(bedient(viele, "lang", dran)).toEqual(["Fach 2"]);
   });
 
-  it("gibt im Kurzcheck nur den gezogenen Fächern eine Taste, am Fahrzeug bleibt jedes stehen", () => {
-    const k = skizzeFuer(viele, "lang", new Set(["Fach 2", "Fach 13"]));
-    expect(k.kaesten.map((f) => f.name)).toEqual(["Fach 1", "Fach 2", "Fach 3"]);
-    expect(k.tasten.flat().map((t) => t.name)).toEqual(["Fach 13"]);
-  });
-
-  it("zeichnet wenige Fächer ohne Tasten", () => {
+  it("beschriftet wenige Fächer mit Zahl oder kurzem Namen", () => {
     const f = [fach("Fach 1 – Verbandmaterial", "links", 1), fach("Fach 2", "rechts", 1), fach("Heck – Geräte", "heck", 1)];
-    const k = skizzeFuer(f, "lang", alle(f));
-    expect(k.tasten).toEqual([]);
-    expect(k.kaesten.map((x) => x.text)).toEqual(["1", "2", "Heck"]);
+    expect(skizzeFuer(f, "lang", alle(f)).kaesten.map((x) => x.text)).toEqual(["1", "2", "Heck"]);
+    expect(bedient(f, "lang")).toHaveLength(3);
   });
 
-  it("zeichnet zu kleine Fächer am Fahrzeug weiter, bedient sie aber über Tasten", () => {
+  it("zeichnet zu kleine Fächer am Fahrzeug, bedient sie aber nicht", () => {
     const f = Array.from({ length: 12 }, (_, i) =>
       fach(`Fach ${i + 1}`, "innen", i + 1, { x: 4 + i, y: 4, breite: 1, hoehe: 3 }));
-    const k = skizzeFuer(f, "lang", alle(f));
-    expect(k.kaesten).toHaveLength(12);
-    expect(k.tasten.flat()).toHaveLength(12);
+    expect(skizzeFuer(f, "lang", alle(f)).kaesten).toHaveLength(12);
+    expect(bedient(f, "lang")).toEqual([]);
   });
 
-  it("jedes Fach im Check ist genau einmal bedienbar, auch mit gleicher Kurzform", () => {
-    const f = [fach("Heck – Geräte", "heck", 1), fach("Heck – Trage", "heck", 2), fach("Notfallrucksack", "tragbar", 1)];
-    const k = skizzeFuer(f, "kurz", alle(f));
-    expect(k.kaesten.every((x) => x.text === null)).toBe(true);
-    expect(k.tasten.flat().map((t) => t.name).sort()).toEqual(["Heck – Geräte", "Heck – Trage", "Notfallrucksack"]);
+  it("beschriftet zwei Fächer mit gleicher Kurzform nicht", () => {
+    const f = [fach("Heck – Geräte", "heck", 1), fach("Heck – Trage", "heck", 2)];
+    expect(skizzeFuer(f, "kurz", alle(f)).kaesten.map((x) => x.text)).toEqual([null, null]);
   });
 
   it("kommt ohne Umriss aus", () => {
