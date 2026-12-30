@@ -4,6 +4,7 @@ import { Button } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { getDb } from "../../../_db/client";
 import { ladeEinsatz } from "../../../_lib/daten";
+import { standName } from "../../../_lib/fristen";
 import { mangelKurz } from "../../../_lib/telefon";
 import { einsatzText, mitAnlassKnopf, seitText, unterwegsText } from "../../../_lib/unterwegsText";
 import { loginZiel, verwaltetGruppe } from "../../../_lib/zugang";
@@ -17,13 +18,13 @@ export const dynamic = "force-dynamic";
 /**
  * Der Steckbrief am Gerät — das, was der QR-Code öffnet. Ohne Modulzugang (auch ohne Anmeldung) Kopf, Hinweise,
  * Unterlagen, bei einer Materialkiste ihr Inhalt, die offenen Mängel und „Mangel melden“ (IDA-300, IDA-335); Fristen
- * und Prüfung erst mit Zugang (IDA-337). Die offenen Mängel standen bis IDA-381 auch erst mit Zugang da; dann meldete
+ * und Wartung erst mit Zugang (IDA-337). Die offenen Mängel standen bis IDA-381 auch erst mit Zugang da; dann meldete
  * der Nächste am Gerät denselben Mangel noch einmal. Jetzt stehen sie für jeden als Kurztext mit Tag, ohne Namen und
  * Foto der meldenden Person.
  */
 export default async function Steckbrief({ params }: { params: Promise<{ id: string }> }) {
   const { g, pruefung, checkliste, punkteJe, offen, unterlagen, unterwegs, rechte, viewer, zugang } = await geraetOeffentlich(params);
-  // Die fällige Prüfung zuerst und hervorgehoben, die anderen darunter (IDA-369); ohne Punkte geht keine.
+  // Die fällige Wartung zuerst und hervorgehoben, die anderen darunter (IDA-520); ohne Schritte geht keine.
   const pruefungen = g.staende.filter((f) => f.vorlage.wer === "intern" && (punkteJe[f.vorlage.id] ?? 0) > 0)
     .sort((a, b) => Number(b.vorlage.id === pruefung?.vorlage.id) - Number(a.vorlage.id === pruefung?.vorlage.id));
   const mitAnlass = mitAnlassKnopf(g);
@@ -74,7 +75,7 @@ export default async function Steckbrief({ params }: { params: Promise<{ id: str
         <span className={s.artmarke}><ArtZeichen ikone={g.ikone} groesse={28} /></span>
         <div style={{ minWidth: 0 }}>
           <h1 className={s.geraetName} style={{ margin: 0 }}>{g.name}</h1>
-          <div className={s.neben}>{[g.hersteller, g.typ].filter(Boolean).join(" ")}{g.hersteller || g.typ ? " · " : ""}{g.gruppeName}</div>
+          <div className={s.neben}>{[g.hersteller, g.typ].filter(Boolean).join(" ")}{g.hersteller || g.typ ? ", " : ""}{g.gruppeName}</div>
         </div>
       </div>
       <div className={s.reihe} style={{ marginTop: 12 }}>
@@ -172,11 +173,11 @@ export default async function Steckbrief({ params }: { params: Promise<{ id: str
         return (
           <section key={f.vorlage.id} className={s.karte} aria-label={f.vorlage.name}>
             <Kicker className={s.karteTitel}>{f.vorlage.name}</Kicker>
-            <div className={s.quer}><span>{f.text}</span><FristChip f={f} /></div>
-            <div className={s.neben} style={{ margin: "4px 0 12px" }}>{n} {g.kiste ? (n === 1 ? "Position" : "Positionen") : n === 1 ? "Punkt" : "Punkte"}</div>
+            <div className={s.quer}><span>{f.umfang || f.text}</span><FristChip f={f} /></div>
+            <div className={s.neben} style={{ margin: "4px 0 12px" }}>{n} {g.kiste ? (n === 1 ? "Position" : "Positionen") : n === 1 ? "Schritt" : "Schritte"}{f.umfang ? `, ${f.text}` : ""}</div>
             <Button type={i === 0 ? "primary" : "default"} block href={pruefungen.length > 1 ? `/g/${g.id}/pruefung?art=${f.vorlage.id}` : `/g/${g.id}/pruefung`}
               icon={<Icons8Ikone name="checklist" groesse={20} />}>
-              {g.kiste ? "Durchzählen" : "Prüfung starten"}
+              {g.kiste ? "Durchzählen" : f.vorlage.anlass ? `${f.vorlage.name} prüfen` : "Wartung starten"}
             </Button>
           </section>
         );
@@ -199,7 +200,7 @@ export default async function Steckbrief({ params }: { params: Promise<{ id: str
         <ul className={s.zeilen}>
           {g.staende.map((f) => (
             <li key={f.vorlage.id} className={`${s.zeile} ${s.quer}`}>
-              <span>{f.vorlage.name}<div className={`${s.neben} ${s.klein}`}>{f.text}</div></span>
+              <span>{standName(f)}<div className={`${s.neben} ${s.klein}`}>{f.text}</div></span>
               <FristChip f={f} />
             </li>
           ))}

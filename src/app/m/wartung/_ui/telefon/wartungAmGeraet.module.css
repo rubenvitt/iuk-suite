@@ -1,0 +1,53 @@
+/*
+ * Die Wartung am Gerät (IDA-520) in der „Halle“: der Schritt selbst ist die Schaltfläche. Farben kommen von `.halle` in
+ * `wartung.module.css`; nie `--ant-*` (Falle 2), kein Selektor gegen eine `.ant-*`-Klasse (Falle 20).
+ */
+.seite { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; font-size: 17px; color: var(--gw-tinte); }
+.held { display: grid; gap: 4px; padding: 26px; border-radius: 32px; background: var(--gw-prim); color: #fff; margin-top: -14px; }
+.held h1 { margin: 0; font-size: clamp(34px, 11vw, 52px); font-weight: 740; font-stretch: 115%; line-height: 1.02; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.bloecke { display: flex; gap: 5px; margin-top: 22px; }
+.bloecke i { flex: 1; height: 14px; border-radius: 5px; background: rgb(255 255 255 / .28); transition: background .25s, transform .25s; }
+.bloecke i[data-a="ja"] { background: #fff; }
+.bloecke i[data-a="mangel"] { background: #ffc45c; }
+.bloecke i[data-a="spaeter"] { background: rgb(255 255 255 / .55); transform: scaleY(.4); }
+.fertig { justify-items: center; text-align: center; gap: 14px; padding: 56px 24px; margin-top: 12px; }
+.fertig h1 { font-size: clamp(28px, 9vw, 36px); }
+.fertig p { margin: 0; }
+.fertig ul { list-style: none; margin: 0; padding: 0; }
+.fertig li { padding: 3px 0; font-size: 18px; overflow-wrap: anywhere; }
+.anleitung { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--iuk-gedaempft); }
+.takt { display: grid; gap: 10px; }
+.takt h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.aufgabe { display: grid; gap: 2px; padding: 8px; border-radius: 24px; background: var(--gw-karte); transition: background .2s; scroll-margin-block: 90px 130px; }
+.aufgabe[data-a="ja"] { background: var(--gw-ok-flaeche); }
+.aufgabe[data-a="mangel"] { background: var(--gw-gelb-flaeche); }
+.ab { display: flex; gap: 14px; align-items: center; min-height: 64px; padding: 10px; border: 0; border-radius: 18px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.was { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.was strong { font-size: 19px; font-weight: 650; line-height: 1.25; }
+.so { color: var(--iuk-gedaempft); font-size: 16px; line-height: 1.35; white-space: pre-line; }
+.kreis { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; box-shadow: inset 0 0 0 2.5px var(--iuk-gedaempft); transition: background .2s; }
+.aufgabe[data-a] .kreis { box-shadow: none; color: #fff; }
+.aufgabe[data-a="ja"] .kreis { background: #17693a; }
+.aufgabe[data-a="mangel"] .kreis { background: #8a4d00; }
+.aufgabe[data-a="spaeter"] .kreis { background: #62626b; }
+.sonst { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 6px 72px; }
+.sonst button, .zwei button { min-height: 48px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--gw-ruhig); color: inherit; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.sonst [aria-pressed="true"] { background: var(--gw-tinte); color: var(--gw-papier); }
+.mangel { display: grid; gap: 8px; justify-items: start; padding: 4px 8px 8px; }
+.mangel > :first-child { width: 100%; }
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; scroll-margin-block: 90px 130px; }
+.zwei button { min-height: 60px; border-radius: 20px; background: var(--gw-karte); font-size: 18px; }
+.zwei [aria-checked="true"] { background: var(--gw-tinte); color: var(--gw-papier); }
+.zwei [aria-checked="true"][data-ton="rot"] { background: var(--gw-rot-flaeche); color: var(--gw-rot-text); box-shadow: inset 0 0 0 2px var(--gw-rot-text); }
+.feld { padding: 14px; border-radius: 24px; background: var(--gw-karte); }
+.leiste { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 8px; padding: 28px 0 calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--gw-papier) 28%); }
+.leiste > :empty { display: none; }
+.fehler { color: var(--gw-rot-text); font-weight: 600; }
+.rueckfrage { font-weight: 600; }
+.gross { display: grid; place-items: center; width: 100%; min-height: 64px; padding: 6px 16px; border: 0; border-radius: 22px; background: var(--gw-prim); color: #fff; font: inherit; font-size: 19px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+.gross[data-offen] { background: var(--gw-knopf-offen); color: var(--gw-tinte); }
+.gross:disabled { opacity: .7; cursor: default; }
+.seite :is(button, a):focus-visible { outline: 2px solid var(--gw-prim); outline-offset: 2px; }
+.held :is(button, a):focus-visible { outline-color: #fff; }
+@media (max-width: 380px) { .sonst { padding-inline-start: 10px; } }
+@media (prefers-reduced-motion: reduce) { .seite * { transition: none !important; } }

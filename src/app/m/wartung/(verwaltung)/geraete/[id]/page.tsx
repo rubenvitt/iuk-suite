@@ -43,8 +43,9 @@ export default async function AktenSeite({ params }: { params: Promise<{ id: str
       unterwegsText={g.kiste ? unterwegsText(unterwegsStand(db, id), true) : einsatz && einsatzText(einsatz, true)}
       darfLoeschen={darfEndgueltigLoeschen(db, id)}
       qr={await qrSvg(qrZiel(linkBasisAus(kopf), id))}
+      adresse={linkBasisAus(kopf).replace(/^https?:\/\//, "")}
       heute={tag}
-      arten={ladeArten(db).map((a) => ({ id: a.id, einzahl: a.einzahl }))}
+      arten={ladeArten(db).map((a) => ({ id: a.id, name: a.name, einzahl: a.einzahl, ikone: a.ikone }))}
       gruppen={ladeGruppen(db).filter((x) => verwaltetGruppe(rechte, x.id)).map((x) => ({ id: x.id, name: x.name }))}
       orte={bekannteOrte(db)}
       fahrzeuge={fahrzeugWahl(bereitgestellteFahrzeuge().fahrzeuge)}

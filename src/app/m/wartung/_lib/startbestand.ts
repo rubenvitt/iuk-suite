@@ -1,6 +1,6 @@
 /**
  * Die festen Kennungen aus `_db/migrations/0001_startbestand.sql` (UUIDv5). Demodaten und Tests finden über sie
- * die Gruppen, Arten und Prüfarten, die jede Datenbank des Moduls von Anfang an hat.
+ * die Gruppen, Wartungspläne und Prüfungen, die jede Datenbank des Moduls von Anfang an hat.
  */
 export const START = {
   gruppe: {
@@ -21,17 +21,15 @@ export const START = {
     trinkwasserschlauch: "5d1c0b7e-6f0a-4a43-9c1e-2b8f3a7d4e05",
   },
   /**
-   * Der Katalog nach `0006_pruefarten.sql` (IDA-368): gleichnamige Fristen der Arten wurden eine Prüfart und
-   * behielten die ID der ersten (Stromerzeuger vor Heizung vor Akku vor IT).
+   * Was jemand anderes macht (`0006_pruefarten.sql`, IDA-368). Was man selbst macht, wurde mit
+   * `0010_wartungsplan.sql` (IDA-520) zu Schritten an den Wartungsplänen.
    */
   pruefart: {
-    quartal: "d06ab9f8-8d7d-55c8-a1ab-17e081c17795",
     wartung: "0a60d30a-b5c2-5b6e-82bb-57fd37fbb1ab",
     dguv: "0b3bc63a-20c9-5da6-9e87-d6127573b178",
     heizsaison: "8a2acc24-6dda-5c16-a7f5-4d24504cf700",
     /** `0009_lagerbuch.sql` (IDA-477): ihre Frist geht zurück ins Lagerbuch (`mtk_faellig`). */
     mtk: "5d1c0b7e-6f0a-4a43-9c1e-2b8f3a7d4e03",
     stk: "5d1c0b7e-6f0a-4a43-9c1e-2b8f3a7d4e04",
-    desinfektion: "5d1c0b7e-6f0a-4a43-9c1e-2b8f3a7d4e06",
   },
 } as const;

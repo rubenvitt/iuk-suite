@@ -1,10 +1,10 @@
 /**
- * DIE PRÜFUNG AM GERÄT ABSCHLIESSEN (IDA-312) — POST, multipart: `daten` (JSON nach `pruefungEingabe`) und je
- * Punkt mit Mangel höchstens ein Foto `foto:<punktId>`. Eine Route statt einer Server Action, weil Fotos
- * mitkommen. Prüfen darf jeder Angemeldete; ein Route Handler hat kein Layout, also riegelt er selbst.
+ * DIE WARTUNG AM GERÄT ABSCHLIESSEN (IDA-312, IDA-520) — POST, multipart: `daten` (JSON nach `pruefungEingabe`) und je
+ * Schritt mit Mangel höchstens ein Foto `foto:<punktId>`. Eine Route statt einer Server Action, weil Fotos
+ * mitkommen. Warten darf jeder Angemeldete; ein Route Handler hat kein Layout, also riegelt er selbst.
  *
- * Erst werden die Fotos auf Viren geprüft, neu gerechnet und abgelegt, dann steht der Eintrag. Fotos gibt es nur zu Punkten der
- * Checkliste dieses Geräts; scheitert das Schreiben, gehen die abgelegten Bilder wieder weg.
+ * Erst werden die Fotos auf Viren geprüft, neu gerechnet und abgelegt, dann steht der Eintrag. Fotos gibt es nur zu Schritten bzw.
+ * Positionen dieses Geräts; scheitert das Schreiben, gehen die abgelegten Bilder wieder weg.
  */
 import { auditActor, withAuditContext } from "@/core/audit/server";
 import { pruefeFoto } from "@/core/av/upload";
@@ -28,7 +28,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   try {
     ({ viewer } = await requireAktion("zugang"));
   } catch {
-    return antwort(401, { ok: false, fehler: "Die Anmeldung ist abgelaufen. Bitte den QR-Code noch einmal scannen." });
+    return antwort(401, { ok: false, fehler: "Die Anmeldung ist abgelaufen. Bitte das Gerät noch einmal öffnen." });
   }
   const { id } = await params;
   if (!idSchema.safeParse(id).success) return new Response(null, { status: 404 });
@@ -36,7 +36,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<Response> => {
     const formular = await formularGelesen(req);
     if (formular === "zu_gross") return antwort(413, { ok: false, fehler: "Die Fotos sind zu groß." });
-    if (formular === null) return antwort(400, { ok: false, fehler: "Die Prüfung kam nicht vollständig an. Bitte noch einmal senden." });
+    if (formular === null) return antwort(400, { ok: false, fehler: "Die Wartung kam nicht vollständig an. Bitte noch einmal senden." });
 
     let roh: unknown;
     try {
@@ -45,16 +45,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       roh = null;
     }
     const p = pruefungEingabe.safeParse(roh);
-    if (!p.success) return antwort(400, { ok: false, fehler: "Die Prüfung kam nicht vollständig an. Bitte noch einmal senden." });
+    if (!p.success) return antwort(400, { ok: false, fehler: "Die Wartung kam nicht vollständig an. Bitte noch einmal senden." });
 
     const db = getDb();
     const schon = schonGesendet(db, "pruefung", p.data.sendung, id);
-    if (schon === "fremd") return antwort(400, { ok: false, fehler: "Die Prüfung kam nicht vollständig an. Bitte noch einmal senden." });
+    if (schon === "fremd") return antwort(400, { ok: false, fehler: "Die Wartung kam nicht vollständig an. Bitte noch einmal senden." });
     if (schon) return antwort(200, { ok: true, maengel: schon.maengel });
-    const amGeraet = ladeAmGeraet(db, id, heute(), p.data.pruefartId);
+    const amGeraet = ladeAmGeraet(db, id, heute());
     if (!amGeraet) return antwort(400, { ok: false, fehler: "Dieses Gerät gibt es nicht mehr." });
-    const punkte = new Set(amGeraet.checkliste.map((pk) => pk.id));
-    const mitMangel = new Set(p.data.antworten.filter((a) => !a.ok && punkte.has(a.punktId)).map((a) => a.punktId));
+    const punkte = new Set((amGeraet.g.kiste ? amGeraet.checkliste : amGeraet.g.schritte.filter((s) => s.an)).map((x) => x.id));
+    const mitMangel = new Set(p.data.antworten.filter((a) => !a.ok && !a.spaeter && punkte.has(a.punktId)).map((a) => a.punktId));
 
     const fotos = new Map<string, string>();
     let r: ReturnType<typeof pruefungAbschliessen>;
@@ -85,6 +85,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     // Gespeichert ist gespeichert: das Aufräumen ungenutzter Fotos darf die Fotos der neuen Mängel nicht treffen.
     await entferneFotos(r.ungenutzteFotos).catch(() => undefined);
-    return antwort(200, { ok: true, maengel: r.maengel });
+    const naechste = ladeAmGeraet(db, id, heute())?.g.staende.find((f) => f.vorlage.id === "wartung");
+    return antwort(200, { ok: true, maengel: r.maengel, ...(naechste?.faelligAm ? { naechsterAm: naechste.faelligAm } : {}) });
   });
 }

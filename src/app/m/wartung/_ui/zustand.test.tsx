@@ -23,12 +23,12 @@ afterEach(async () => {
 
 function geraet(id: string, name: string, stufe: Stufe | null, zustand: Zustand): GeraetZeile {
   const naechste = stufe
-    ? ({ vorlage: { id: "v", name: "Wartung", wer: "intern", monate: 12, stunden: null, anlass: null }, letzte: null, faelligAm: null, faelligBeiStunden: null, reststunden: null, stufe, text: "" } satisfies FristStand)
+    ? ({ vorlage: { id: "wartung", name: "Wartung", wer: "intern", monate: null, stunden: null, anlass: null }, letzte: null, faelligAm: null, faelligBeiStunden: null, reststunden: null, stufe, text: "", schritte: ["s"], umfang: "Jahr" } satisfies FristStand)
     : null;
   return {
     id, name, hersteller: "", typ: "", seriennr: "", gruppeId: "g1", gruppeName: "IuK", artId: "a1", artEinzahl: "Stromerzeuger",
     ikone: "", stundenPflicht: false, kiste: false, ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null, hinweise: "",
-    pruefanleitung: "", aktiv: true, zustand, plan: [], staende: naechste ? [naechste] : [], naechste, offeneMaengel: 0, fehlend: 0,
+    pruefanleitung: "", aktiv: true, zustand, plan: [], staende: naechste ? [naechste] : [], naechste, offeneMaengel: zustand === "ok" ? 0 : 1, fehlend: 0, schritte: [], kurz: null, unterwegs: false, imEinsatz: false,
   } as unknown as GeraetZeile;
 }
 
@@ -41,20 +41,20 @@ const ZEILEN = [
 const liste = (filter: { frist: "ueberfaellig" | "bald" | null; zustand: Zustand | null }) => mount(
   <App>
     <GeraeteListe
-      zeilen={ZEILEN} arten={[{ id: "a1", name: "Stromerzeuger", einzahl: "Stromerzeuger" }]} gruppen={[]}
+      zeilen={ZEILEN} arten={[{ id: "a1", name: "Stromerzeuger", einzahl: "Stromerzeuger", ikone: "engine" }]} gruppen={[]}
       orte={{ lager: [], fahrzeug: [] }} fahrzeuge={[]} verwalter gruppenWahl={[]} gewaehlt={null} filter={filter}
     />
   </App>,
 );
 
-const namen = () => [...new Set(Array.from(document.querySelectorAll("[data-row-key]")).map((z) => z.getAttribute("data-row-key")))];
-const chip = (gruppe: string, wert: string) => document.querySelector<HTMLElement>(`[role="radiogroup"][aria-label="${gruppe}"] [data-wert="${wert}"]`)!;
+const namen = () => Array.from(document.querySelectorAll("[data-geraet]")).map((z) => z.getAttribute("data-geraet"));
+const chip = (wert: string) => document.querySelector<HTMLElement>(`[role="radiogroup"][aria-label="Zustand und Frist"] [data-wert="${wert}"]`)!;
 
 describe("Geräteliste mit Filter aus der Adresse (IDA-381)", () => {
   it("`?frist=ueberfaellig` zeigt genau die Geräte mit überfälliger Frist", async () => {
     await liste({ frist: "ueberfaellig", zustand: null });
     expect(namen()).toEqual(["a"]);
-    expect(chip("Frist", "ueberfaellig").getAttribute("aria-checked")).toBe("true");
+    expect(chip("ueberfaellig").getAttribute("aria-checked")).toBe("true");
   });
 
   it("`?zustand=defekt` zeigt genau die nicht einsatzbereiten", async () => {
@@ -66,19 +66,20 @@ describe("Geräteliste mit Filter aus der Adresse (IDA-381)", () => {
     window.history.replaceState(null, "", "/geraete?gruppe=g1&frist=bald");
     await liste({ frist: "bald", zustand: null });
     expect(namen()).toEqual(["b"]);
-    await clickElement(chip("Frist", "alle"));
+    await clickElement(chip("alle"));
     expect(namen().sort()).toEqual(["a", "b", "c"]);
     expect(window.location.search).toBe("?gruppe=g1");
-    await clickElement(chip("Zustand", "mangel"));
+    await clickElement(chip("mangel"));
     expect(namen()).toEqual(["b"]);
     expect(window.location.search).toBe("?gruppe=g1&zustand=mangel");
   });
 
-  it("der Zustand heißt in der Liste wie überall", async () => {
+  it("sagt an der Kachel, was fehlt, und bietet nur Filter an, die etwas treffen", async () => {
     await liste({ frist: null, zustand: null });
-    const text = document.body.textContent ?? "";
-    for (const z of ["ok", "mangel", "defekt"] as const) expect(text).toContain(ZUSTAND_TEXT[z]);
-    expect(text).not.toContain("Mit Mangel");
+    expect(document.querySelector("[data-geraet='c']")?.textContent).toContain("1 Mangel offen, nicht einsatzbereit");
+    expect(document.querySelector("[data-geraet='b']")?.textContent).not.toContain("nicht einsatzbereit");
+    expect(chip("defekt").textContent).toContain(ZUSTAND_TEXT.defekt);
+    expect(document.querySelector("[data-wert='unterwegs']")).toBeNull();
   });
 });
 

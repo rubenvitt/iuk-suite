@@ -75,7 +75,7 @@ describe("Mangel am Gerät: Einsatzfrage", () => {
 
 describe("Entnehmen am Gerät: Zähler", () => {
   const ansicht = () => mount(
-    <App><EntnehmenAmGeraet geraetId={G} geraetName="Kiste" positionen={[{ id: P, text: "Patchkabel", soll: 6, frei: 6 }]} etwasUnterwegs={false} ganzMoeglich /></App>,
+    <App><EntnehmenAmGeraet geraetId={G} geraetName="Kiste" positionen={[{ id: P, text: "Patchkabel", soll: 6, frei: 6 }]} etwasUnterwegs={false} /></App>,
   );
   const mitnehmen = () => query<HTMLButtonElement>("button.ant-btn-primary");
 

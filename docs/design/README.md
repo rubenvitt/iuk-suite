@@ -530,8 +530,8 @@ tut das von selbst (`scrollToFirstError` in `core/formular/vorgaben.ts`); ein Fo
 setzt den Fokus selbst auf das erste fehlerhafte Feld. Wo ein Knopf wirklich gesperrt sein muss
 (etwa während der Speicherung oder bis eine Prüfliste durch ist), steht der Grund **sichtbar daneben**,
 nie nur im `title` oder Tooltip. Vorbild: Fahrzeuge („Typ fehlt“ am Feld nach dem Absenden), und
-für den gesperrten Fall die Prüfung am Gerät in der Gerätewartung („Noch 5 Punkte offen.“ in der
-Fußzeile).
+für den gesperrten Fall die Wartung am Gerät in der Gerätewartung (der Knopf selbst sagt „Noch 5 Schritte“
+und springt beim Antippen dorthin).
 
 **2. Pflichtfelder tragen das Pflichtzeichen, und nur sie.** antd setzt das `*` selbst aus der Regel
 `required` — Zeichen und Prüfung kommen aus derselben Quelle und können nicht auseinanderlaufen. Kein
@@ -559,10 +559,10 @@ was danach anders ist („Es fällt aus Listen und Fristen, der Verlauf bleibt.�
 billig ist, ist es der Rückfrage vorzuziehen — eine Rückfrage vor jedem Schritt wird weggeklickt.
 Zerstörende Knöpfe stehen nicht direkt neben harmlosen und nicht als roter Knopf in jeder
 Tabellenzeile (Falle 3). Vorbilder: Kommunikationspläne für „Rückgängig“ („Stelle gelöscht“ mit
-Knopf im Hinweis), Gerätewartung „Ausmustern“ für die Rückfrage mit Folge, Lagerbuch für den
+Knopf im Hinweis), Wartungsplan der Gerätewartung (speichert beim Tun, `_ui/Rueckgaengig.tsx`), dort „Akte endgültig löschen“ für die Rückfrage mit Folge, Lagerbuch für den
 schweren Fall (Artikel löschen erst nach Abtippen des Namens). Einen gemeinsamen Rückgängig-Baustein
-gibt es noch nicht: der Verlauf der Kommunikationspläne gehört zu ihrem Editor. Das zweite Modul, das
-eine Rückgängig-Meldung baut, hebt sie nach `core` (Regel oben).
+gibt es noch nicht: der Verlauf der Kommunikationspläne gehört zu ihrem Editor, die Meldung der
+Gerätewartung zu ihrem Layout. Wer die nächste baut, hebt die der Gerätewartung nach `core` (Regel oben).
 
 ## Was eine Oberfläche zeigen muss, damit sie benutzbar ist
 
@@ -593,7 +593,7 @@ Haarlinie. Beide werden auf einer Seite nie gemischt; ein geteilter Baustein lie
 seines Trägers (`.rahmen` in `helfer.module.css`, `.modul` in `verwaltung.module.css`).
 
 - **Werte:** Lagerbuch als `--lb-*` in `helfer.module.css`, `.rahmen`; Fahrzeuge als `--fz-*` in
-  `check.module.css`, `.telefon`; antd dort über `HalleThema`. Hell und dunkel immer zusammen ändern.
+  `check.module.css`, `.telefon`; antd dort über `HalleThema` (`core/theme/HalleThema.tsx`); die Gerätewartung am Gerät trägt dieselben Werte in `_ui/wartung.module.css`, `.halle`. Hell und dunkel immer zusammen ändern.
 - **Blau bedient:** `--lb-prim` für die Primäraktion, Auswahl und Fokus, je Bildschirm eine gefüllte Aktion.
   Gewählt, aber nicht zu drücken (Reiter, Segment, Zeile) ist `--lb-aktiv` mit `--lb-aktiv-text`.
 - **Rot bedient nie:** nur Fehler und der Schriftzug im Kopf.
