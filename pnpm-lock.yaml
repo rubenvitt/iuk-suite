@@ -19,11 +19,11 @@ importers:
         specifier: ^1.3.0
         version: 1.3.0(@ant-design/cssinjs@2.1.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(antd@6.7.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(next@16.4.6(patch_hash=494d042809a8d7d9cbfa264ab7555cb822301e9c7d290a02d4b93991ae56fd03)(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@einsatzzeichen/core':
-        specifier: 7.0.0
-        version: 7.0.0
+        specifier: 7.7.0
+        version: 7.7.0
       '@einsatzzeichen/schema':
-        specifier: 7.0.0
-        version: 7.0.0
+        specifier: 7.7.0
+        version: 7.7.0
       '@lucasmarkes/hairline':
         specifier: ^0.5.1
         version: 0.5.1(react@19.3.1)
@@ -118,8 +118,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
       recharts:
-        specifier: ^3.11.2
-        version: 3.11.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)
+        specifier: ^3.11.3
+        version: 3.11.3(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)
       sharp:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@26.6.12)
@@ -131,8 +131,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@einsatzzeichen/conformance':
-        specifier: 7.0.0
-        version: 7.0.0
+        specifier: 7.7.0
+        version: 7.7.0
       '@eslint/eslintrc':
         specifier: ^3.3.7
         version: 3.3.7
@@ -393,14 +393,14 @@ packages:
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
 
-  '@einsatzzeichen/conformance@7.0.0':
-    resolution: {integrity: sha512-xieeA5GHaz0RJzyn7hMFg3NaFyd7718766mzoiw9IS07AfpFoKKl/Qeo6rIwd1RhCZRcfbHjBng43oX/qYYwdQ==}
+  '@einsatzzeichen/conformance@7.7.0':
+    resolution: {integrity: sha512-0ucfq22tye0n/XY9C7BzCbmGxdjCO0LtT0ckdqkWwKie5FhC28+dTzQVSgQhyKm6xO7bZcowkvUZhtC+NuM0YA==}
 
-  '@einsatzzeichen/core@7.0.0':
-    resolution: {integrity: sha512-MHdkjwYGzlwuCOuVBGGLAoJeIgmt0XXNnGox7BejR+1cU1EA3dWF6t/vphDQRg6k5InnpG/vAN/bKRcJhNckwg==}
+  '@einsatzzeichen/core@7.7.0':
+    resolution: {integrity: sha512-FWzYeJ/f5fHpU8UJh40Pungd7KAFuZN8bz+bTHGv0JlFREfobuqXCaFIOAnEwrou9CKTbmDLcLcw4p/1p7LY1Q==}
 
-  '@einsatzzeichen/schema@7.0.0':
-    resolution: {integrity: sha512-wmFMGYEXgavbIG+oMOqvix3BfP7ojmCRUuYnesXGttMKTrA6j3YAKevmYeHaDNonJ1ggs/3YMmD47w4ipq6omA==}
+  '@einsatzzeichen/schema@7.7.0':
+    resolution: {integrity: sha512-bvLTI/iFHO2aBuAAidi/NgHxr23FURWvSonvjpp3Im5FuXaFk2o7IK1fudolY8Sq2Fi/OpYt0klwlmTARXP1UQ==}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -4217,8 +4217,8 @@ packages:
     resolution: {integrity: sha512-AhNB2KgKeVJr16nK9LLZbJNWnYoT23ZrumNKFDebHBdkC8KHSqWo871JAUhoWC/RtjEVdqNMFpM6qrwRbaUqpw==}
     engines: {node: '>=18'}
 
-  recharts@3.11.2:
-    resolution: {integrity: sha512-Shr5Cj5YoZWwxQozz1kLjXeKeupyxOP+VgOkbeEiY5SXM+HI3hruH4VIRH4ShGNS/GNKuuZxKEfvxiVcVrX/Jw==}
+  recharts@3.11.3:
+    resolution: {integrity: sha512-W/ofl60Bw7Catpq1RkAHqHTbYCddYj4zDno/ay4HOy4vYd3rvD+RmwFifNbs3XaU5s8Exbv2w5iLERBeCCrLeQ==}
     engines: {node: '>=18'}
     peerDependencies:
       '@types/react': '*'
@@ -5042,16 +5042,16 @@ snapshots:
 
   '@drizzle-team/brocli@0.10.2': {}
 
-  '@einsatzzeichen/conformance@7.0.0':
+  '@einsatzzeichen/conformance@7.7.0':
     dependencies:
-      '@einsatzzeichen/core': 7.0.0
-      '@einsatzzeichen/schema': 7.0.0
+      '@einsatzzeichen/core': 7.7.0
+      '@einsatzzeichen/schema': 7.7.0
 
-  '@einsatzzeichen/core@7.0.0':
+  '@einsatzzeichen/core@7.7.0':
     dependencies:
-      '@einsatzzeichen/schema': 7.0.0
+      '@einsatzzeichen/schema': 7.7.0
 
-  '@einsatzzeichen/schema@7.0.0': {}
+  '@einsatzzeichen/schema@7.7.0': {}
 
   '@emnapi/runtime@1.11.3':
     dependencies:
@@ -8679,7 +8679,7 @@ snapshots:
     dependencies:
       minimatch: 10.2.6
 
-  recharts@3.11.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1):
+  recharts@3.11.3(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1):
     dependencies:
       '@reduxjs/toolkit': 2.15.0(@types/react@19.3.4)(react-redux@9.3.1(@types/react@19.3.4)(react@19.3.1)(redux@5.0.1))(react@19.3.1)
       decimal.js-light: 2.5.1

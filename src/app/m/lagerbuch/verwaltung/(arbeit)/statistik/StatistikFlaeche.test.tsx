@@ -14,17 +14,19 @@ const { StatistikFlaeche } = await import("./StatistikFlaeche");
 
 /**
  * jsdom misst 0×0, und `ResponsiveContainer` zeichnet dann nichts. Derselbe
- * Rect-Stub wie in `core/charts/charts.test.tsx`.
+ * Größen-Stub wie in `core/charts/charts.test.tsx`.
  */
-let original: typeof Element.prototype.getBoundingClientRect;
+const groesse = { clientWidth: 800, clientHeight: 280 };
+
 beforeAll(() => {
-  original = Element.prototype.getBoundingClientRect;
-  Element.prototype.getBoundingClientRect = function (): DOMRect {
-    return { width: 800, height: 280, top: 0, left: 0, right: 800, bottom: 280, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
-  };
+  for (const [name, wert] of Object.entries(groesse)) {
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => wert });
+  }
 });
+
 afterAll(() => {
-  Element.prototype.getBoundingClientRect = original;
+  // Der eigene Eintrag verdeckt nur den von `Element.prototype`.
+  for (const name of Object.keys(groesse)) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
 });
 afterEach(async () => {
   await unmount();
