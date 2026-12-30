@@ -83,6 +83,28 @@ describe("liesHelferMappe", () => {
     expect(liesHelferMappe(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]))).toEqual({ ok: false, fehler: expect.stringContaining("lässt sich nicht lesen") });
   });
 
+  it("die Kurzform ist die letzte Klammer am Ende; ohne sie bleibt der Eintrag der Name", () => {
+    const g = ordneMappeZu({
+      spalten: ["Vorname", "Nachname", "Qualifikationen"],
+      zeilen: [["Jana", "Albers", "Helfer (alt) ( SH ) ; (RS); Fahrer (C1; A) B; X (a(b)); Y ()"]],
+    });
+    expect(g.ok && g.personen[0].qualifikationen.map((q) => [q.name, q.kurz])).toEqual([
+      ["Helfer (alt)", "SH"], ["RS", "RS"], ["Fahrer (C1", ""], ["A) B", ""], ["X (a(b))", ""], ["Y", ""],
+    ]);
+  });
+
+  it("IDA-507 — sehr lange Leerzeichenfolgen kosten keine Zeit", () => {
+    const leer = " ".repeat(30_000);
+    const zeilen = Array.from({ length: 200 }, () => ["Jana", "Albers", `x${leer}x`]);
+    const start = performance.now();
+    const lang = ordneMappeZu({ spalten: ["Vorname", "Nachname", "Qualifikationen"], zeilen });
+    // Eine Zelle, die Excel gar nicht fassen könnte, wird nicht erst zerlegt.
+    const zuLang = ordneMappeZu({ spalten: ["Vorname", "Nachname", "Qualifikationen"], zeilen: [["Jana", "Albers", `x${" ".repeat(5_000_000)}x`]] });
+    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(lang.ok && lang.unlesbar).toBe(200);
+    expect(zuLang.ok && zuLang.unlesbar).toBe(1);
+  });
+
   it("eine doppelte Spalte wird nur einmal gelesen", () => {
     const g = ordneMappeZu({ spalten: ["Vorname", "Nachname", "Vorname"], zeilen: [["Jana", "Albers", "Anders"]] });
     expect(g.ok && [g.personen[0].vorname, g.ignorierteSpalten]).toEqual(["Jana", ["Vorname"]]);

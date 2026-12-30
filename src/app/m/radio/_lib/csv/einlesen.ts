@@ -288,7 +288,7 @@ export function lesEinCsv(bytes: Uint8Array, erzwungen?: Trennzeichen): LeseErge
   };
 }
 
-import { istMappe, lesEinMappe, type EingeleseneMappe } from "./mappe";
+import { istMappe, lesEinMappe, MappeZuGross, type EingeleseneMappe } from "./mappe";
 
 /** Das Ergebnis von `lesEinDatei`: nur, was beide Formate gemeinsam haben. */
 export type DateiErgebnis = { ok: true; daten: EingeleseneMappe } | { ok: false; fehler: string };
@@ -309,7 +309,7 @@ export function lesEinDatei(bytes: Uint8Array): DateiErgebnis {
   try {
     const mappe = lesEinMappe(bytes);
     return mappe === null ? { ok: false, fehler: LESE_FEHLER } : { ok: true, daten: mappe };
-  } catch {
-    return { ok: false, fehler: LESE_FEHLER };
+  } catch (fehler) {
+    return { ok: false, fehler: fehler instanceof MappeZuGross ? fehler.message : LESE_FEHLER };
   }
 }

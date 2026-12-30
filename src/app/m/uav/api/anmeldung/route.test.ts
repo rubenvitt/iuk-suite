@@ -205,7 +205,7 @@ describe("POST /api/anmeldung — Audit-Obergrenze für Ablehnungen (DRK-447)", 
 
   it("viele Fehlversuche von wechselnden Adressen: höchstens das Budget plus eine Markierung", async () => {
     const { POST } = await import("./route");
-    const { ANMELDUNG_AUDIT_ABLEHNUNGEN_PRO_MIN: budget } = await import("../../_lib/anmeldeSchranke");
+    const { AUDIT_ABLEHNUNGEN_ANONYM_PRO_STUNDE: budget } = await import("@/core/audit/drossel");
     for (let i = 0; i < budget * 5; i++) {
       expect((await POST(post(`ZZZZ${String(i).padStart(4, "0")}`, undefined, `198.51.100.${i % 250}`))).status).toBe(401);
     }
@@ -217,7 +217,7 @@ describe("POST /api/anmeldung — Audit-Obergrenze für Ablehnungen (DRK-447)", 
 
   it("formatfalsche Codes zählen genauso gegen die Obergrenze", async () => {
     const { POST } = await import("./route");
-    const { ANMELDUNG_AUDIT_ABLEHNUNGEN_PRO_MIN: budget } = await import("../../_lib/anmeldeSchranke");
+    const { AUDIT_ABLEHNUNGEN_ANONYM_PRO_STUNDE: budget } = await import("@/core/audit/drossel");
     for (let i = 0; i < budget * 3; i++) await POST(post(`!${i}`, undefined, `203.0.113.${i}`));
     const z = await auditZeilen();
     expect(z.einzeln.length + z.gedrosselt.length).toBe(budget + 1);
@@ -225,7 +225,7 @@ describe("POST /api/anmeldung — Audit-Obergrenze für Ablehnungen (DRK-447)", 
 
   it("über der Obergrenze meldet sich ein gültiger Code weiter an und wird protokolliert", async () => {
     const { POST } = await import("./route");
-    const { ANMELDUNG_AUDIT_ABLEHNUNGEN_PRO_MIN: budget } = await import("../../_lib/anmeldeSchranke");
+    const { AUDIT_ABLEHNUNGEN_ANONYM_PRO_STUNDE: budget } = await import("@/core/audit/drossel");
     for (let i = 0; i < budget * 2; i++) await POST(post(`ZZZZ${String(i).padStart(4, "0")}`, undefined, `192.0.2.${i}`));
     for (let i = 0; i < 3; i++) expect((await POST(post(process.env.__TEST_CODE!, undefined, "192.0.2.200"))).status).toBe(200);
     const z = await auditZeilen();
