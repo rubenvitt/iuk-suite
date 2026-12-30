@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { App } from "antd";
+import { RueckgaengigRahmen } from "@/core/rueckgaengig/Rueckgaengig";
 import { clickElement, fillElement, mount, query, queryAll, queryPortal, unmount } from "@/app/m/qr/_lib/test-dom";
 import type { AnfrageDTO, SperrzeitDTO } from "../../_lib/vermietungTypen";
 import { zeitpunkt } from "../../_lib/zeit";
@@ -42,7 +43,7 @@ const tabellenText = () => queryAll("table").map((t) => t.textContent).join(" ")
 
 describe("Anfragenliste", () => {
   it("filtert offen/zugesagt/abgelehnt/alle und zeigt Überschneidungen", async () => {
-    await mount(<App><Anfragenliste anfragen={ANFRAGEN} sperren={SPERREN} startId={null} /></App>);
+    await mount(<App><RueckgaengigRahmen><Anfragenliste anfragen={ANFRAGEN} sperren={SPERREN} startId={null} /></RueckgaengigRahmen></App>);
     expect(query('[role=radio][aria-checked=true]').textContent).toBe("Offen 2");
     expect(tabellenText()).toContain("Vereinstreffen");
     expect(tabellenText()).not.toContain("40. Geburtstag");
@@ -53,7 +54,7 @@ describe("Anfragenliste", () => {
   });
 
   it("`?id=` öffnet den Eintrag im Flyin und stellt den passenden Filter ein", async () => {
-    await mount(<App><Anfragenliste anfragen={ANFRAGEN} sperren={SPERREN} startId="a1" /></App>);
+    await mount(<App><RueckgaengigRahmen><Anfragenliste anfragen={ANFRAGEN} sperren={SPERREN} startId="a1" /></RueckgaengigRahmen></App>);
     expect(tabellenText()).toContain("40. Geburtstag");
     const details = queryPortal('[data-testid="eintrag-details"]');
     expect(details.textContent).toContain("Lena Kraus");
@@ -67,7 +68,7 @@ describe("Anfragenliste", () => {
 
   it("Zusagen bei harter Überschneidung: der Satz des Servers kommt als Hinweis", async () => {
     aktion.zusagen.mockResolvedValue({ ok: false, fehler: "Zusagen geht nicht: der Zeitraum ist schon belegt (40. Geburtstag)." });
-    await mount(<App><Anfragenliste anfragen={ANFRAGEN} sperren={SPERREN} startId={null} /></App>);
+    await mount(<App><RueckgaengigRahmen><Anfragenliste anfragen={ANFRAGEN} sperren={SPERREN} startId={null} /></RueckgaengigRahmen></App>);
     const zeile = queryAll("tr").find((r) => r.textContent?.includes("Vereinstreffen"))!;
     await clickElement(knopfIn(zeile, "Zusagen")!);
     // IDA-387: bei einer Überschneidung erst die Rückfrage mit Zeitraum und dem, was sich überschneidet.
@@ -83,15 +84,15 @@ describe("Anfragenliste", () => {
     expect(aktion.refresh).not.toHaveBeenCalled();
   });
 
-  it("IDA-387: ohne Überschneidung sofort zugesagt; „Rückgängig“ im Toast stellt still zurück", async () => {
+  it("IDA-387: ohne Überschneidung sofort zugesagt; „Rückgängig“ stellt still zurück", async () => {
     aktion.zusagen.mockResolvedValue({ ok: true, wert: { weitereOffene: 0 } });
     aktion.rueckgaengig.mockResolvedValue({ ok: true });
-    await mount(<App><Anfragenliste anfragen={ANFRAGEN} sperren={SPERREN} startId={null} /></App>);
+    await mount(<App><RueckgaengigRahmen><Anfragenliste anfragen={ANFRAGEN} sperren={SPERREN} startId={null} /></RueckgaengigRahmen></App>);
     const zeile = queryAll("tr").find((r) => r.textContent?.includes("Kaffeetrinken"))!;
     await clickElement(knopfIn(zeile, "Zusagen")!);
     await act(async () => {});
     expect(aktion.zusagen).toHaveBeenCalledWith("a3");
-    const rueck = Array.from(document.querySelectorAll<HTMLButtonElement>(".ant-message button")).find((b) => b.textContent === "Rückgängig")!;
+    const rueck = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-rolle="rueckgaengig"] button')).find((b) => b.textContent === "Rückgängig")!;
     expect(rueck).toBeTruthy();
     await clickElement(rueck);
     await act(async () => {});
@@ -102,7 +103,7 @@ describe("Anfragenliste", () => {
 
   it("Ablehnen braucht eine Begründung von mindestens 5 Zeichen", async () => {
     aktion.ablehnen.mockResolvedValue({ ok: true });
-    await mount(<App><Anfragenliste anfragen={ANFRAGEN} sperren={SPERREN} startId={null} /></App>);
+    await mount(<App><RueckgaengigRahmen><Anfragenliste anfragen={ANFRAGEN} sperren={SPERREN} startId={null} /></RueckgaengigRahmen></App>);
     const zeile = queryAll("tr").find((r) => r.textContent?.includes("Kaffeetrinken"))!;
     await clickElement(zeile.querySelector<HTMLButtonElement>('button[aria-label="Aktionen für Kaffeetrinken"]')!);
     await clickElement(Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((e) => e.textContent === "Ablehnen")!);
@@ -119,14 +120,14 @@ describe("Anfragenliste", () => {
 
 describe("Sperrzeitenliste", () => {
   it("abgeleitete Event-Sperre verlinkt aufs Event und ist nicht löschbar", async () => {
-    await mount(<App><Sperrzeitenliste anfragen={ANFRAGEN} sperren={SPERREN} heute="2026-11-01" /></App>);
+    await mount(<App><RueckgaengigRahmen><Sperrzeitenliste anfragen={ANFRAGEN} sperren={SPERREN} heute="2026-11-01" /></RueckgaengigRahmen></App>);
     const zeile = queryAll("tr").find((r) => r.textContent?.includes("Event: Glühweinabend"))!;
     expect(knopfIn(zeile, "Zum Event")?.getAttribute("href")).toBe("/events/v1");
     expect(knopfIn(zeile, "Löschen")).toBeUndefined();
   });
 
   it("zeigt beim Anlegen getroffene Anfragen; über einer Zusage geht Eintragen nicht", async () => {
-    await mount(<App><Sperrzeitenliste anfragen={ANFRAGEN} sperren={SPERREN} heute="2026-11-07" /></App>);
+    await mount(<App><RueckgaengigRahmen><Sperrzeitenliste anfragen={ANFRAGEN} sperren={SPERREN} heute="2026-11-07" /></RueckgaengigRahmen></App>);
     await clickElement(knopfIn(document, "Sperrzeit eintragen")!);
     await fillElement(queryPortal<HTMLInputElement>('.ant-modal input[placeholder^="Zum Beispiel"]'), "Wartung");
     const konflikt = queryPortal('[data-testid="sperre-konflikt"]');
@@ -139,7 +140,7 @@ describe("Sperrzeitenliste", () => {
 
 describe("Belegungsansicht", () => {
   it("zeigt angefragt, zugesagt und gesperrt im Monat, Absagen nicht; ein Eintrag öffnet das Flyin", async () => {
-    await mount(<App><Belegungsansicht anfragen={ANFRAGEN} sperren={SPERREN} heute="2026-11-07" barLink={BAR} /></App>);
+    await mount(<App><RueckgaengigRahmen><Belegungsansicht anfragen={ANFRAGEN} sperren={SPERREN} heute="2026-11-07" barLink={BAR} /></RueckgaengigRahmen></App>);
     const zelle = (t: string) => document.querySelector<HTMLElement>(`[data-tag="${t}"]`)!;
     expect(zelle("2026-11-07").textContent).toContain("18:00 40. Geburtstag");
     expect(zelle("2026-11-07").textContent).toContain("20:00 Vereinstreffen");
@@ -159,7 +160,7 @@ describe("Bar-Link in der Belegung", () => {
   it("öffnet die Anfrageseite, kopiert ihren Link und führt zum QR-Plakat", async () => {
     const schreiben = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText: schreiben }, configurable: true });
-    await mount(<App><Belegungsansicht anfragen={[]} sperren={[]} heute="2026-11-07" barLink={BAR} /></App>);
+    await mount(<App><RueckgaengigRahmen><Belegungsansicht anfragen={[]} sperren={[]} heute="2026-11-07" barLink={BAR} /></RueckgaengigRahmen></App>);
     const kopf = document.querySelector<HTMLElement>('[data-testid="seitenkopf-aktionen"]')!;
     const seite = knopfIn(kopf, "Anfrageseite")!;
     expect(seite.getAttribute("href")).toBe(BAR);

@@ -2,6 +2,7 @@
 import { act } from "react";
 import { App } from "antd";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RueckgaengigRahmen } from "@/core/rueckgaengig/Rueckgaengig";
 import { clickElement, fillElement, mount, query, queryAll, queryPortal, rerender, unmount } from "@/app/m/qr/_lib/test-dom";
 import { umfrageSignatur } from "../../_lib/umfrage/eingabe";
 import { STRUKTUR_GESPERRT } from "../../_lib/umfrage/oberflaeche";
@@ -43,7 +44,7 @@ const FRAGEN: Frage[] = [
 type Over = { fragen?: Frage[]; antworten?: number; status?: "entwurf" | "offen" | "geschlossen"; id?: string; titel?: string; einleitung?: string };
 function baukasten(over: Over = {}) {
   return (
-    <App>
+    <App><RueckgaengigRahmen>
       <Baukasten
         umfrage={{
           id: over.id ?? "u1",
@@ -59,7 +60,7 @@ function baukasten(over: Over = {}) {
         antworten={over.antworten ?? 0}
         link={`http://abstimmen.localtest.me/u/${"G".repeat(24)}`}
       />
-    </App>
+    </RueckgaengigRahmen></App>
   );
 }
 
@@ -283,7 +284,7 @@ describe("Baukasten", () => {
     expect(document.activeElement).toBe(titelFeld(0));
   });
 
-  it("„Rückgängig“ nach dem Löschen holt nur die gelöschte Karte zurück — Änderungen in den 6 s bleiben", async () => {
+  it("„Rückgängig“ nach dem Löschen holt nur die gelöschte Karte zurück — Änderungen seither bleiben", async () => {
     const drei: Frage[] = [...FRAGEN, { id: "f3", art: "janein", titel: "Kommst du wieder?", pflicht: false }];
     await mount(baukasten({ fragen: drei }));
     await clickElement(karten()[1].querySelector<HTMLButtonElement>("[data-rolle='frage-loeschen']")!);

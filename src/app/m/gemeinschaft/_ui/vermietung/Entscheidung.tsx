@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { App, Button, Input, Modal } from "antd";
+import { App, Input, Modal } from "antd";
+import { useRueckgaengig } from "@/core/rueckgaengig/Rueckgaengig";
 import { anfrageAblehnenAction, anfrageZusagenAction, zusageRueckgaengigAction, zusageZuruecknehmenAction } from "../../_actions/vermietung";
 import type { Eintrag } from "../../_lib/belegung";
 import type { AnfrageDTO } from "../../_lib/vermietungTypen";
@@ -27,13 +28,16 @@ export type Entscheidung = {
  *
  * IDA-387: Ein Klick auf „Zusagen“ wirkte sofort, auch bei einer Überschneidung, und der einzige Rückweg war die
  * Rücknahme mit Begründung, die die Person als Absage sieht. Deshalb fragt eine Zusage mit Überschneidung vorher
- * nach (Zeitraum und was sich überschneidet), und jede Zusage bietet im Toast „Rückgängig“ an: zurück auf
+ * nach (Zeitraum und was sich überschneidet), und jede Zusage bietet „Rückgängig“ an: zurück auf
  * „angefragt“, ohne Absage (`macheZusageRueckgaengig`, nur kurz danach und ohne Dokument).
  */
+/** Je Anfrage eine Meldung: Zusage, Rücknahme und Absage lösen einander ab. */
+const meldung = (a: AnfrageDTO) => `zusage-${a.id}`;
 const NICHT_GEKLAPPT = "Das hat gerade nicht geklappt. Prüf bitte die Verbindung und versuch es noch einmal.";
 
 export function useEntscheidung(): Entscheidung {
   const { message, modal } = App.useApp();
+  const { melde, schliesse } = useRueckgaengig();
   const router = useRouter();
   const [offen, setOffen] = useState<Begruenden | null>(null);
   const [grund, setGrund] = useState("");
@@ -65,18 +69,13 @@ export function useEntscheidung(): Entscheidung {
     }
     if (!r.ok) { modal.info({ title: "Zusagen geht nicht", content: r.fehler, okText: "Verstanden" }); return; }
     const n = r.wert.weitereOffene;
-    const key = `zusage-${a.id}`;
-    message.open({
-      key, type: "success", duration: 12,
-      content: (
-        <span>
-          {n
-            ? `Zugesagt. ${n === 1 ? "Eine weitere Anfrage" : `${n} weitere Anfragen`} im selben Zeitraum ${n === 1 ? "wartet" : "warten"} noch auf deine Absage.`
-            : "Zugesagt. Die Person sieht es auf ihrer Statusseite."}
-          {" "}<Button type="link" style={{ paddingInline: 4, height: "auto" }} onClick={() => { message.destroy(key); void rueckgaengig(a); }}>Rückgängig</Button>
-        </span>
-      ),
-    });
+    melde(
+      n
+        ? `Zugesagt. ${n === 1 ? "Eine weitere Anfrage" : `${n} weitere Anfragen`} im selben Zeitraum ${n === 1 ? "wartet" : "warten"} noch auf deine Absage.`
+        : "Zugesagt. Die Person sieht es auf ihrer Statusseite.",
+      () => void rueckgaengig(a),
+      { schluessel: meldung(a) },
+    );
     router.refresh();
   }
 
@@ -89,7 +88,7 @@ export function useEntscheidung(): Entscheidung {
       return;
     }
     if (!r.ok) { modal.info({ title: "Rückgängig geht nicht", content: r.fehler, okText: "Verstanden" }); return; }
-    message.success("Zusage rückgängig. Die Anfrage ist wieder offen.");
+    melde("Zusage rückgängig. Die Anfrage ist wieder offen.", undefined, { schluessel: meldung(a) });
     router.refresh();
   }
 
@@ -106,6 +105,7 @@ export function useEntscheidung(): Entscheidung {
       const r = offen.art === "ablehnen" ? await anfrageAblehnenAction(offen.a.id, grund) : await zusageZuruecknehmenAction(offen.a.id, grund);
       if (!r.ok) { setFehler(r.feldFehler?.begruendung ?? r.fehler); return; }
       message.success(offen.art === "ablehnen" ? "Abgelehnt. Die Person sieht die Begründung auf ihrer Statusseite." : "Zusage zurückgenommen. Die Person sieht die Begründung auf ihrer Statusseite.");
+      schliesse(meldung(offen.a));
       setOffen(null);
       router.refresh();
     } catch {

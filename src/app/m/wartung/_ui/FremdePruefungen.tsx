@@ -8,7 +8,7 @@ import { WER_TEXT, type FristStand } from "../_lib/fristen";
 import type { PlanPunkt, PruefartZeile } from "../_lib/pruefplan";
 import type { GeraetZeile } from "../_lib/typen";
 import { oft } from "../_lib/wartungsplan";
-import { useRueckgaengig } from "./Rueckgaengig";
+import { useRueckgaengig } from "@/core/rueckgaengig/Rueckgaengig";
 import { Pillen } from "./Tafel";
 import { Chip, datum, STUFE_FARBE, stundenText } from "./teile";
 import { useAktion } from "./useAktion";
@@ -26,7 +26,7 @@ export function FremdePruefungen({ g, staende, katalog, onEintragen, laeuft }: {
   laeuft: boolean;
 }) {
   const { message } = App.useApp();
-  const sag = useRueckgaengig();
+  const { melde } = useRueckgaengig();
   const aktion = useAktion();
   const [offen, setOffen] = useState<string | null>(null);
   const [neu, setNeu] = useState(false);
@@ -37,7 +37,7 @@ export function FremdePruefungen({ g, staende, katalog, onEintragen, laeuft }: {
   const speichere = (l: Punkt[], was: string) => {
     const alt = jetzt;
     aktion.fuehreAus(() => geraetPlanSpeichernAction(g.id, { pruefungen: l }), null, () => {
-      sag(was, async () => {
+      melde(was, async () => {
         const r = await geraetPlanSpeichernAction(g.id, { pruefungen: alt }).catch(() => null);
         if (!r?.ok) message.error(r?.fehler ?? "Das Zurücknehmen ging nicht durch.");
       });

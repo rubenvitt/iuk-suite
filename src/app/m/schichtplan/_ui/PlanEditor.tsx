@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { App, Button, Drawer, Popconfirm, Tabs } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
+import { useRueckgaengig } from "@/core/rueckgaengig/Rueckgaengig";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { flyinBreite } from "@/core/theme/flyin";
 import {
@@ -46,6 +47,7 @@ export function PlanEditor({ start, stamm, fahrzeuge, veranstaltungen = [], darf
   start: PlanungDTO; stamm: PlanHelfer[]; fahrzeuge: FahrzeugWahl[]; veranstaltungen?: VeranstaltungWahl[]; darfLoeschen: boolean; jetzt: number;
 }) {
   const { message } = App.useApp();
+  const { melde, schliesse } = useRueckgaengig();
   const router = useRouter();
   useTokensAmBody();
   const suche = useSearchParams();
@@ -107,21 +109,12 @@ export function PlanEditor({ start, stamm, fahrzeuge, veranstaltungen = [], darf
   const fassung = (gegenstand: string) => fassungen.current.get(gegenstand) ?? 0;
   function beruehre(gegenstand: string) {
     fassungen.current.set(gegenstand, fassung(gegenstand) + 1);
-    message.destroy(meldung(gegenstand));
+    schliesse(meldung(gegenstand));
   }
   /** Zeigt die Meldung nur, wenn seit `stand` nichts mehr an `gegenstand` geändert wurde. */
   function meldeMitRueckgaengig(gegenstand: string, stand: number, text: string, zurueck: () => void) {
     if (fassung(gegenstand) !== stand) return;
-    const key = meldung(gegenstand);
-    void message.open({
-      key, type: "success", duration: 8,
-      content: (
-        <span className={s.meldung}>
-          {text}
-          <Button type="link" style={{ paddingInline: 4, height: "auto" }} onClick={() => { message.destroy(key); zurueck(); }}>Rückgängig</Button>
-        </span>
-      ),
-    });
+    melde(text, zurueck, { schluessel: meldung(gegenstand) });
   }
 
   const aktionen = {

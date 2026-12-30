@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { App, Button, Dropdown, Tooltip, type MenuProps } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
+import { useRueckgaengig } from "@/core/rueckgaengig/Rueckgaengig";
 import { seiteLoeschenAction, seiteWiederherstellenAction } from "../_actions/wiki";
 import { fassungen } from "../_lib/anzeige";
 import { bearbeitenPfad, neuPfad } from "../_lib/appPfade";
@@ -32,6 +33,7 @@ export interface SeitenKopfProps {
 export function SeitenKopf({ seite, bereich, pfad, meta, revisionen }: SeitenKopfProps) {
   const router = useRouter();
   const { message } = App.useApp();
+  const { melde } = useRueckgaengig();
   const { daten, oeffneFlyin } = useWiki();
   const [verlauf, setVerlauf] = useState(false);
   const [verschieben, setVerschieben] = useState(false);
@@ -44,29 +46,12 @@ export function SeitenKopf({ seite, bereich, pfad, meta, revisionen }: SeitenKop
         message.error(r.fehler);
         return;
       }
-      const schluessel = `wiki-papierkorb-${seite.id}`;
       router.push(bereichPfad(bereich.slug));
-      void message.open({
-        key: schluessel,
-        type: "info",
-        duration: 6,
-        content: (
-          <span>
-            {r.wert > 1 ? `${r.wert} Seiten im Papierkorb.` : "Im Papierkorb."}{" "}
-            <Button
-              type="link"
-              onClick={async () => {
-                message.destroy(schluessel);
-                const zurueck = await seiteWiederherstellenAction(seite.id);
-                if (zurueck.ok) router.push(zurueck.wert.pfad);
-                else message.error(zurueck.fehler);
-              }}
-            >
-              Rückgängig
-            </Button>
-          </span>
-        ),
-      });
+      melde(r.wert > 1 ? `${r.wert} Seiten im Papierkorb.` : "Im Papierkorb.", async () => {
+        const zurueck = await seiteWiederherstellenAction(seite.id);
+        if (zurueck.ok) router.push(zurueck.wert.pfad);
+        else message.error(zurueck.fehler);
+      }, { schluessel: `wiki-papierkorb-${seite.id}` });
     });
   }
 

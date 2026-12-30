@@ -10,7 +10,7 @@
 }
 .pult { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; font-size: 15px; line-height: 1.45; }
 .pult h2, .pult h3 { margin: 0; }
-.pult :is(button, a):focus-visible, .wahlraster button:focus-visible, .chips button:focus-visible, .meld button:focus-visible { outline: 2px solid var(--iuk-fokus); outline-offset: 2px; }
+.pult :is(button, a):focus-visible, .wahlraster button:focus-visible, .chips button:focus-visible { outline: 2px solid var(--iuk-fokus); outline-offset: 2px; }
 .leise { color: var(--iuk-gedaempft); }
 .teil { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .teil > h2 { display: flex; gap: 10px; align-items: center; font-size: 19px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
@@ -140,17 +140,7 @@ button.name { cursor: pointer; }
 .adresse { margin: 0; font-size: 18px; letter-spacing: -.01em; overflow-wrap: anywhere; color: var(--iuk-gedaempft); }
 .adresse strong { color: var(--iuk-tinte); }
 
-/* Rückgängig */
-.meld {
-  position: fixed; left: 50%; translate: -50%; bottom: calc(24px + var(--iuk-rueckmeldung-platz, 0px)); z-index: 900; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px);
-  padding: 4px 6px 4px 20px; border-radius: 18px; background: var(--iuk-tinte); color: var(--iuk-karte); box-shadow: 0 12px 32px -8px rgb(0 0 0 / .4); animation: hoch .28s cubic-bezier(.2, .9, .25, 1);
-}
-.meld span { min-width: 0; overflow-wrap: anywhere; }
-.meld button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
-.meld button:hover { background: rgb(128 128 128 / .3); }
-@keyframes hoch { from { transform: translateY(20px); opacity: 0; } }
-
-@media (prefers-reduced-motion: reduce) { .pult *, .meld { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pult * { transition: none !important; animation: none !important; } }
 @media (max-width: 767px) {
   .pult .suche { width: 100%; }
   .auf { grid-column: auto; }

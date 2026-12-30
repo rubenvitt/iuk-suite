@@ -107,7 +107,7 @@ test("IDA-387: Überschneidung fragt vorher nach; „Rückgängig“ stellt die 
   await expect(frage).toContainText(`Zweite e2e ${zufall}`);
   await klickeWennRuhig(leitung.locator(".ant-modal").getByRole("button", { name: "Zusagen" }));
   await expect(leitung.getByText(/^Zugesagt\./)).toBeVisible();
-  await klickeWennRuhig(leitung.locator(".ant-message").getByRole("button", { name: "Rückgängig" }));
+  await klickeWennRuhig(leitung.locator('[data-rolle="rueckgaengig"]').getByRole("button", { name: "Rückgängig" }));
   await expect(leitung.getByText("Zusage rückgängig. Die Anfrage ist wieder offen.")).toBeVisible();
 
   await oeffne(page, status);

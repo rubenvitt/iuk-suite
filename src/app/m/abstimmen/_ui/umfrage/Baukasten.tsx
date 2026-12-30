@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, App, Button, ConfigProvider, Input, Segmented, type ThemeConfig } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
+import { useRueckgaengig } from "@/core/rueckgaengig/Rueckgaengig";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { Statuschip } from "@/core/status/Statuschip";
 import { zeitFormat } from "@/core/zeit";
@@ -163,6 +164,7 @@ function vorbereiten(e: Entwurf, gespeicherterStatus: UmfrageStatus, basis: Frag
  */
 export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfrage; antworten: number; link: string }) {
   const { message, modal } = App.useApp();
+  const { melde, schliesse } = useRueckgaengig();
   const router = useRouter();
   const [entwurf, setEntwurf] = useState<Entwurf>(() => ({
     titel: umfrage.titel,
@@ -180,6 +182,12 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
   /** Wohin der Fokus nach dem nächsten Rendern geht (neue, verschobene, nachrückende Karte); `frageId: null` = die Seite. */
   const fokus = useRef<{ frageId: string | null; rolle: string } | null>(null);
   const titelFeld = useRef<HTMLInputElement>(null);
+  /** Die eigenen Meldungen: „Rückgängig“ ändert nur den Stand hier, nach dem Verlassen liefe es ins Leere. */
+  const meldungen = useRef(new Set<string>());
+  useEffect(() => {
+    const eigene = meldungen.current;
+    return () => { for (const m of eigene) schliesse(m); };
+  }, [schliesse]);
   /** Der zuletzt angekommene Fragenstand: gegen ihn hält `speicherbarOffen` Leeres zurück. */
   const [basis, setBasis] = useState<Frage[]>(umfrage.fragen);
   /** Ein Stand aus der Sitzung, der beim letzten Besuch nicht ankam. Solange er angeboten wird, merkt sich nichts Neues. */
@@ -320,25 +328,15 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
 
   /**
    * Umkehrbares wirkt sofort und bietet „Rückgängig“ (README, Formulare 4); danach steht der Fokus in `fokusDanach`.
-   * `zurueck` rechnet auf dem Stand beim KLICK, nicht beim Anbieten — was in den 6 s dazukam, bleibt.
+   * `zurueck` rechnet auf dem Stand beim KLICK, nicht beim Anbieten — was seither dazukam, bleibt.
    */
   function mitRueckgaengig(text: string, zurueck: (alt: Frage[]) => Frage[], fokusDanach?: string) {
     const schluessel = `rueckgaengig-${randomId()}`;
-    void message.open({
-      key: schluessel,
-      type: "info",
-      duration: 6,
-      content: (
-        <span>
-          {text}{" "}
-          <Button type="link" onClick={() => {
-            if (fokusDanach) fokus.current = { frageId: fokusDanach, rolle: "frage-titel" };
-            setzeFragen(zurueck);
-            message.destroy(schluessel);
-          }}>Rückgängig</Button>
-        </span>
-      ),
-    });
+    meldungen.current.add(schluessel);
+    melde(text, () => {
+      if (fokusDanach) fokus.current = { frageId: fokusDanach, rolle: "frage-titel" };
+      setzeFragen(zurueck);
+    }, { schluessel });
   }
 
   function strukturVerwerfen() {
@@ -621,7 +619,7 @@ export function Baukasten({ umfrage, antworten, link }: { umfrage: BaukastenUmfr
                 const nachbar = fragen[i + 1] ?? fragen[i - 1];
                 fokus.current = nachbar ? { frageId: nachbar.id, rolle: "frage-titel" } : { frageId: null, rolle: "frage-hinzufuegen" };
                 setze({ fragen: entferne(fragen, i) });
-                // Nur die gelöschte Frage kommt zurück, an ihre Stelle — Änderungen an anderen in den 6 s bleiben.
+                // Nur die gelöschte Frage kommt zurück, an ihre Stelle — Änderungen an anderen seither bleiben.
                 mitRueckgaengig(`${nummern[i] === null ? "Zwischenüberschrift" : `Frage ${nummern[i]}`} gelöscht.`, (alt) =>
                   alt.some((x) => x.id === f.id) ? alt : [...alt.slice(0, i), f, ...alt.slice(i)], f.id);
               }}

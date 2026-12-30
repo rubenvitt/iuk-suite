@@ -72,6 +72,22 @@ test.describe("Wiki am Desktop", () => {
     await expect(page.getByTestId("wiki-vergleich")).toContainText("Funkraum");
   });
 
+  // IDA-521: die gemeinsame Meldung hängt am Wurzel-Layout und übersteht den Wechsel auf die Bereichsseite.
+  test("Papierkorb: „Rückgängig“ steht nach dem Seitenwechsel noch da und holt die Seite zurück", async ({ page }) => {
+    const nr = Date.now();
+    await anmelden(page, "wiki-papierkorb");
+    await bereichAnlegen(page, `Korb ${nr}`);
+    await seiteSchreiben(page, `Weg damit ${nr}`, "Inhalt");
+    await klickeWennRuhig(page.getByRole("button", { name: `Aktionen für Weg damit ${nr}` }));
+    await klickeWennRuhig(page.getByRole("menuitem", { name: "In den Papierkorb" }));
+    await expect(page.getByRole("heading", { level: 1, name: `Korb ${nr}` })).toBeVisible();
+    const meldung = page.locator('[data-rolle="rueckgaengig"]');
+    await expect(meldung).toContainText("Im Papierkorb.");
+    await klickeWennRuhig(meldung.getByRole("button", { name: "Rückgängig" }));
+    await expect(page.getByRole("heading", { level: 1, name: `Weg damit ${nr}` })).toBeVisible();
+    await expect(meldung).toHaveCount(0);
+  });
+
   test("Suchpalette findet eine Seite über Strg+K", async ({ page }) => {
     const nr = Date.now();
     await anmelden(page, "wiki-suchen");

@@ -30,7 +30,7 @@ import { MangelEintrag } from "./MangelEintrag";
 import { UnterlagenKarte } from "./UnterlagenKarte";
 import { Chip, datum, OrtText, STUFE_FARBE, stundenText, ZUSTAND_FARBE, ZustandChip } from "./teile";
 import { useAktion } from "./useAktion";
-import { useRueckgaengig } from "./Rueckgaengig";
+import { useRueckgaengig } from "@/core/rueckgaengig/Rueckgaengig";
 import p from "./pult.module.css";
 import s from "./wartung.module.css";
 
@@ -67,7 +67,7 @@ export function GeraetAkte({
   const [eintragen, setEintragen] = useState<FristStand | null>(null);
   const [erledigt, setErledigt] = useState<Erledigt>({ am: heute, stunden: g.stunden, wer: "", notiz: "" });
   const [aendern, setAendern] = useState(false);
-  const sag = useRueckgaengig();
+  const { melde } = useRueckgaengig();
   const selbst = g.staende.filter((f) => f.vorlage.wer === "intern");
   // „Wird eingesetzt“ / „Zurück“ nur, wo ein Schritt darauf wartet (IDA-369), und nie an einer Kiste.
   const mitAnlass = g.aktiv && mitAnlassKnopf(g);
@@ -86,7 +86,7 @@ export function GeraetAkte({
     setErledigt({ am: heute, stunden: g.stunden, wer: "", notiz: "" });
     setEintragen(f);
   };
-  const aktiv = (an: boolean) => fuehreAus(() => geraetAktivAction(g.id, an), null, () => sag(an ? `${g.name} zurückgeholt` : `${g.name} ausgemustert`, () => aktiv(!an)));
+  const aktiv = (an: boolean) => fuehreAus(() => geraetAktivAction(g.id, an), null, () => melde(an ? `${g.name} zurückgeholt` : `${g.name} ausgemustert`, () => aktiv(!an)));
   const fehler = (feld: string) => (feldFehler[feld] ? { validateStatus: "error" as const, help: feldFehler[feld] } : {});
 
   return (

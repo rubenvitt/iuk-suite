@@ -6,7 +6,7 @@ import { geraetPlanSpeichernAction } from "../_actions/verwaltung";
 import type { GeraetPlanEingabe } from "../_lib/eingabe";
 import type { GeraetZeile } from "../_lib/typen";
 import { oft, schrittFaellig, vorschau, type GeraetSchritt, type PlanSchritt } from "../_lib/wartungsplan";
-import { useRueckgaengig } from "./Rueckgaengig";
+import { useRueckgaengig } from "@/core/rueckgaengig/Rueckgaengig";
 import { Tafel } from "./Tafel";
 import { useSpeicher } from "./useSpeicher";
 
@@ -24,7 +24,7 @@ export function geraetPlanAus(schritte: readonly GeraetSchritt[]): GeraetPlanEin
 /** Der Wartungsplan am Gerät (IDA-520): Schritte abwählen und eigene ergänzen; darüber die Termine der nächsten zwölf Monate. */
 export function GeraetPlan({ g, heute }: { g: GeraetZeile; heute: string }) {
   const { message } = App.useApp();
-  const sag = useRueckgaengig();
+  const { melde } = useRueckgaengig();
   const [schritte, setSchritte] = useState(g.schritte);
   const jetzt = useRef(schritte);
   const zuletzt = useRef(schritte);
@@ -48,7 +48,7 @@ export function GeraetPlan({ g, heute }: { g: GeraetZeile; heute: string }) {
     jetzt.current = neu;
     setSchritte(neu);
     speicher.plane(neu, ms);
-    if (was) sag(was, () => aendere(alt));
+    if (was) melde(was, () => aendere(alt));
   };
 
   const setzeListe = (l: PlanSchritt[], was?: string) => {

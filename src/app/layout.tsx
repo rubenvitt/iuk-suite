@@ -4,6 +4,7 @@ import { Archivo, Barlow, Barlow_Condensed, Geist, Geist_Mono, IBM_Plex_Mono } f
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { Providers } from "@/components/providers";
 import { AntdProvider } from "@/core/theme/AntdProvider";
+import { RueckgaengigRahmen } from "@/core/rueckgaengig/Rueckgaengig";
 import { zeitzone } from "@/core/zeit";
 import { wartungshinweisText } from "@/core/wartungshinweis";
 import { WartungshinweisLeiste } from "@/core/wartungshinweis/WartungshinweisLeiste";
@@ -184,7 +185,7 @@ export default async function RootLayout({
               initialPreference={preference}
               cookieDomain={cookieDomain}
             >
-              {children}
+              <RueckgaengigRahmen>{children}</RueckgaengigRahmen>
               <WartungshinweisLeiste text={wartungshinweisText()} />
             </AntdProvider>
           </Providers>
