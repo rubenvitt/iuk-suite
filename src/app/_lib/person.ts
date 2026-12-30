@@ -20,6 +20,9 @@ import { auth } from "@/core/auth";
  */
 export const KARTEN_COOKIES = ["helfer_session", "radio_ausleihe", "verpflegung_helfer", "fahrzeuge_technik"] as const;
 
+/** Name des Sitzungscookies von Auth.js, mit und ohne `__Secure-` davor. */
+const SITZUNG_COOKIE = "authjs.session-token";
+
 const marke = (art: "k" | "h", kennung: string) =>
   `${art}-${createHash("sha256").update(`iuk-entwurf:${art}:${kennung}`).digest("hex").slice(0, 16)}`;
 
@@ -34,9 +37,13 @@ function karte(wert: string): string | null {
 }
 
 export async function personMarkeAusAnfrage(): Promise<string> {
-  const konto = (await auth())?.user?.id;
-  if (konto) return marke("k", konto);
   const keks = await cookies();
+  // Ohne Sitzungscookie (Auth.js, auch gestückelt `.0/.1`) kein `auth()`: es hielte das Wurzel-Layout jeder öffentlichen
+  // Seite auf, und Next stückelte die Antwort dann je nach Zeitpunkt anders (`e2e/kommplan-teilen.spec.ts`, 404).
+  if (keks.getAll().some((k) => k.name.includes(SITZUNG_COOKIE))) {
+    const konto = (await auth())?.user?.id;
+    if (konto) return marke("k", konto);
+  }
   for (const name of KARTEN_COOKIES) {
     const wert = keks.get(name)?.value;
     const id = wert ? karte(wert) : null;

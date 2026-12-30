@@ -1,10 +1,17 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const stand = vi.hoisted(() => ({ konto: null as string | null, kekse: {} as Record<string, string> }));
-vi.mock("@/core/auth", () => ({ auth: async () => (stand.konto ? { user: { id: stand.konto } } : null) }));
+const stand = vi.hoisted(() => ({ konto: null as string | null, kekse: {} as Record<string, string>, sitzung: "" }));
+const auth = vi.hoisted(() => vi.fn());
+vi.mock("@/core/auth", () => ({ auth }));
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: (n: string) => (stand.kekse[n] ? { value: stand.kekse[n] } : undefined) }),
+  cookies: async () => {
+    const alle: Record<string, string> = { ...stand.kekse, ...(stand.konto ? { [stand.sitzung]: "x" } : {}) };
+    return {
+      get: (n: string) => (alle[n] ? { name: n, value: alle[n] } : undefined),
+      getAll: () => Object.entries(alle).map(([name, value]) => ({ name, value })),
+    };
+  },
 }));
 
 import { stelleHelferSitzungAus } from "@/core/helferlink/sitzung";
@@ -14,6 +21,8 @@ import { KARTEN_COOKIES, personMarkeAusAnfrage } from "./person";
 beforeEach(() => {
   stand.konto = null;
   stand.kekse = {};
+  stand.sitzung = "authjs.session-token";
+  auth.mockReset().mockImplementation(async () => (stand.konto ? { user: { id: stand.konto } } : null));
 });
 
 describe("Marke der Person (IDA-509)", () => {
@@ -49,6 +58,16 @@ describe("Marke der Person (IDA-509)", () => {
     expect(await personMarkeAusAnfrage()).toBe("");
     stand.konto = "sub-a";
     expect(await personMarkeAusAnfrage()).toMatch(/^k-/);
+  });
+
+  it("erkennt die Sitzung auch gestückelt und mit `__Secure-`; ohne Sitzungscookie fragt sie `auth()` nicht", async () => {
+    stand.konto = "sub-a";
+    for (stand.sitzung of ["__Secure-authjs.session-token", "__Secure-authjs.session-token.0", "authjs.session-token.0"])
+      expect(await personMarkeAusAnfrage()).toMatch(/^k-/);
+    stand.konto = null;
+    auth.mockClear();
+    expect(await personMarkeAusAnfrage()).toBe("");
+    expect(auth).not.toHaveBeenCalled();
   });
 
   it("die Route antwortet mit derselben Marke, nie aus dem Zwischenspeicher", async () => {
