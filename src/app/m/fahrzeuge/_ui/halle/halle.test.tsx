@@ -161,6 +161,24 @@ describe("Zeichnen", () => {
     ]);
   });
 
+  it("ein Tor bekommt einen Namen, eine Tür dreht sich in ihrer Wand", async () => {
+    const brett = await oeffne();
+    await clickElement(queryPortal("[data-werkzeug='tor']"));
+    await zeiger(brett, "pointerdown", 900, 960);
+    await zeiger(brett, "pointerup", 900, 960);
+    await fillElement(queryPortal<HTMLInputElement>("#hp-name"), "Ausfahrt Nord");
+    expect(queryPortal("[data-rolle='plan-editor'] [data-teil='tor']").textContent).toBe("Ausfahrt Nord");
+    const tuer = imEditor("d1");
+    await zeiger(tuer, "pointerdown", 250, 100);
+    await zeiger(tuer, "pointerup", 250, 100);
+    await clickElement(knopf("Drehen"));
+    await clickElement(knopf("Drehen"));
+    expect(tuer.querySelector("[data-seite]")!.getAttribute("data-seite")).toBe("n");
+    await speichere();
+    expect(gesendet().teile.find((t) => t.art === "tor")).toMatchObject({ name: "Ausfahrt Nord" });
+    expect(gesendet().teile.find((t) => t.id === "d1")).toMatchObject({ x: 200, y: 85, breite: 100, laenge: 30, drehung: 2 });
+  });
+
   it("die Startvorlage legt eine Halle mit Plätzen und Toren an", async () => {
     await seite([]);
     expect(document.body.textContent).toContain("Für Uelzen gibt es noch keinen Grundriss.");

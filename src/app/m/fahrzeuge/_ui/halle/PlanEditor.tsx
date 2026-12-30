@@ -9,11 +9,11 @@ import { randomId } from "@/core/zufallsId";
 import { hallenplanSpeichernAction } from "../../_actions/technik";
 import { cmAlsMeter } from "../../_lib/akte/anzeige";
 import {
-  auswahlgruppen, HOEHE_MAX, inZeichenfolge, istOeffnung, NAME_MAX, RASTER, schneideZu, stelleAb, TEIL_MAX, TEIL_MIN, TEIL_WORT, TEILE_MAX,
+  auswahlgruppen, grenzen, HOEHE_MAX, inZeichenfolge, istOeffnung, NAME_MAX, RASTER, stelleAb, TEIL_MAX, TEIL_MIN, TEIL_WORT, TEILE_MAX,
   type Hallenplan, type HallenFahrzeug, type PlanTeil, type TeilArt,
 } from "../../_lib/halle/regeln";
 import {
-  aufWand, drehe, dupliziere, fangeGriff, fangeOrt, fangePunkt, GRIFFE, hatWand, inhaltVon, mitte, neuesTeil, oeffnungsLaenge, START, zieheWand, zwischenEcken,
+  aufWand, drehe, dreheTuer, dupliziere, fangeGriff, fangeOrt, fangePunkt, GRIFFE, hatWand, inhaltVon, mitte, neuesTeil, oeffnungsLaenge, START, zieheWand, zwischenEcken,
   type Griff, type Hilfslinie, type Punkt, type Rechteck,
 } from "../../_lib/halle/zeichnen";
 import { useAktion } from "../akte/useAktion";
@@ -42,11 +42,7 @@ type Zug =
 /** Was während einer Geste zu sehen ist; erst das Loslassen macht daraus einen Schritt. */
 interface Entwurf { teile: PlanTeil[]; linien: Hilfslinie[]; id: string }
 
-const huelle = (teile: readonly PlanTeil[]): Rechteck => {
-  const f = schneideZu(teile);
-  return teile.length === 0 ? { x: 0, y: 0, breite: 2000, laenge: 1400 }
-    : { x: Math.min(...teile.map((t) => t.x)) - 60, y: Math.min(...teile.map((t) => t.y)) - 60, breite: f.breite, laenge: f.laenge };
-};
+const huelle = (teile: readonly PlanTeil[]): Rechteck => (teile.length === 0 ? { x: 0, y: 0, breite: 2000, laenge: 1400 } : grenzen(teile));
 const gleich = (a: Rechteck, b: Rechteck) => a.x === b.x && a.y === b.y && a.breite === b.breite && a.laenge === b.laenge;
 const inFeld = (e: KeyboardEvent) => (e.target as Element).closest("input, textarea, [role='combobox']") !== null;
 
@@ -102,8 +98,9 @@ export function PlanEditor({ plan, fahrzeuge, schliessen }: { plan: Hallenplan; 
     setze([...teile, neu]);
     setWahl(neu.id);
   };
-  /** Um die Mitte; ein Tor sucht sich danach wieder eine Wand, darum dreht es sich nur ohne. */
-  const wende = (t: PlanTeil) => setze(teile.map((x) => (x.id === t.id ? drehe(x) : x)));
+  /** Um die Mitte; eine Tür schlägt anders auf, ein Tor oder Fenster in einer Wand dreht sich nicht. */
+  const drehbar = (t: PlanTeil) => t.art === "tuer" || !istOeffnung(t.art) || !hatWand(teile);
+  const wende = (t: PlanTeil) => setze(teile.map((x) => (x.id !== t.id ? x : x.art === "tuer" && hatWand(teile) ? dreheTuer(x) : drehe(x))));
 
   /** Zeigerstelle in Zentimetern. */
   const punkt = (e: { clientX: number; clientY: number }): Punkt => {
@@ -315,7 +312,7 @@ export function PlanEditor({ plan, fahrzeuge, schliessen }: { plan: Hallenplan; 
             {aktiv ? (
               <section className={s.gruppe} aria-label={TEIL_WORT[aktiv.art]} data-rolle="eigenschaften" data-art={aktiv.art} key={aktiv.id}>
                 <h2>{TEIL_WORT[aktiv.art]}</h2>
-                {istOeffnung(aktiv.art) || aktiv.art === "saeule" ? null : (
+                {(istOeffnung(aktiv.art) && aktiv.art !== "tor") || aktiv.art === "saeule" ? null : (
                   <div className={s.feld}>
                     <label htmlFor="hp-name">Name</label>
                     <Input id="hp-name" maxLength={NAME_MAX} value={aktiv.name} onChange={(e) => patch(aktiv.id, { name: e.target.value }, "name")} />
@@ -345,7 +342,7 @@ export function PlanEditor({ plan, fahrzeuge, schliessen }: { plan: Hallenplan; 
                 )}
                 <div className={s.knoepfe}>
                   <Button disabled={voll} icon={<Icons8Ikone name="copy" />} onClick={() => kopiere(aktiv)}>Duplizieren</Button>
-                  {istOeffnung(aktiv.art) && hatWand(teile) ? null : <Button onClick={() => wende(aktiv)}>Drehen</Button>}
+                  {drehbar(aktiv) ? <Button onClick={() => wende(aktiv)}>Drehen</Button> : null}
                   <Button icon={<Icons8Ikone name="trash" />} onClick={() => entferne(aktiv.id)}>Entfernen</Button>
                 </div>
               </section>

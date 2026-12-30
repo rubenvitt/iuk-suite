@@ -27,7 +27,7 @@ oder in der Fahrzeugakte. Wer dort stand, steht danach ohne Stellplatz da.
 
 Auf dem ganzen Schirm (`PlanEditor.tsx`), die Rechnungen stehen in `_lib/halle/zeichnen.ts`. Werkzeug wählen, dann aufziehen
 oder antippen. Kanten rasten an Kanten und Mitten ein (Hilfslinie), sonst auf 10 cm. Tor, Tür und Fenster setzen sich auf die
-nächste Wand und ziehen mit ihr um; eine Halle nimmt ihren Inhalt mit. Jede Geste ist ein Schritt zum Zurücknehmen. Eine
+nächste Wand und ziehen mit ihr um; der Name eines Tors steht am Tor, „Drehen“ schaltet eine Tür durch ihre vier Stellungen; eine Halle nimmt ihren Inhalt mit. Jede Geste ist ein Schritt zum Zurücknehmen. Eine
 neue Halle beginnt mit der Startvorlage.
 
 ## Passt das Fahrzeug?

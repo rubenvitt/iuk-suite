@@ -28,6 +28,8 @@ export interface PlanTeil {
   hoehe: number | null;
   /** `stammfahrzeug.id`, nur am Stellplatz. */
   fahrzeugId: string | null;
+  /** Nur an der Tür, 0 bis 3: Anschlag und Aufschlag gegenüber dem Üblichen (`tuerStellung` in `zeichnen.ts`). */
+  drehung?: number;
 }
 
 export interface Flaeche {
@@ -74,14 +76,21 @@ export const aufRaster = (cm: number): number => Math.round(cm / RASTER) * RASTE
 /** Tor, Tür und Fenster: sie sitzen auf einer Wand. */
 export const istOeffnung = (art: TeilArt): boolean => art === "tor" || art === "tuer" || art === "fenster";
 
+/** Was die Teile zusammen einnehmen, mit Luft darum. Eine Tür, die nach draußen aufschlägt, braucht dort Platz. */
+export function grenzen(teile: readonly PlanTeil[]): Flaeche & { x: number; y: number } {
+  const kaesten = teile.map((t) => {
+    const [quer, hoch] = !((t.drehung ?? 0) & 2) ? [0, 0] : t.breite >= t.laenge ? [0, t.breite] : [t.laenge, 0];
+    return { x1: t.x - quer, y1: t.y - hoch, x2: t.x + t.breite + quer, y2: t.y + t.laenge + hoch };
+  });
+  const [x, y] = [Math.min(...kaesten.map((k) => k.x1)) - PLAN_RAND, Math.min(...kaesten.map((k) => k.y1)) - PLAN_RAND];
+  return { x, y, breite: Math.max(...kaesten.map((k) => k.x2)) + PLAN_RAND - x, laenge: Math.max(...kaesten.map((k) => k.y2)) + PLAN_RAND - y };
+}
+
 /** Die Fläche folgt den Teilen: alles rückt an den Ursprung, mit etwas Luft darum. Niemand stellt sie ein. */
 export function schneideZu(teile: readonly PlanTeil[]): Flaeche & { teile: PlanTeil[] } {
   if (teile.length === 0) return { breite: 0, laenge: 0, teile: [] };
-  const [x, y] = [Math.min(...teile.map((t) => t.x)) - PLAN_RAND, Math.min(...teile.map((t) => t.y)) - PLAN_RAND];
-  return {
-    breite: Math.max(...teile.map((t) => t.x + t.breite)) + PLAN_RAND - x, laenge: Math.max(...teile.map((t) => t.y + t.laenge)) + PLAN_RAND - y,
-    teile: teile.map((t) => ({ ...t, x: t.x - x, y: t.y - y })),
-  };
+  const { x, y, breite, laenge } = grenzen(teile);
+  return { breite, laenge, teile: teile.map((t) => ({ ...t, x: t.x - x, y: t.y - y })) };
 }
 
 export const inZeichenfolge = (teile: readonly PlanTeil[]): PlanTeil[] =>
@@ -161,6 +170,7 @@ const teilEingabe = z.object({
   x: cm(-FLAECHE_MAX, FLAECHE_MAX), y: cm(-FLAECHE_MAX, FLAECHE_MAX), breite: cm(TEIL_MIN, TEIL_MAX), laenge: cm(TEIL_MIN, TEIL_MAX),
   hoehe: cm(TEIL_MIN, HOEHE_MAX).nullable(),
   fahrzeugId: z.string().min(1).max(64).nullable(),
+  drehung: z.number().int().min(0).max(3).optional(),
 });
 
 const teileEingabe = z.array(teilEingabe).max(TEILE_MAX, `Ein Grundriss hat höchstens ${TEILE_MAX} Teile.`).superRefine((teile, ctx) => {
@@ -169,8 +179,9 @@ const teileEingabe = z.array(teilEingabe).max(TEILE_MAX, `Ein Grundriss hat höc
   if (doppelt(teile.flatMap((t) => t.fahrzeugId ?? []))) ctx.addIssue({ code: "custom", message: "Ein Fahrzeug steht auf zwei Stellplätzen." });
   const f = schneideZu(teile);
   if (Math.max(f.breite, f.laenge) > FLAECHE_MAX) ctx.addIssue({ code: "custom", message: "Der Grundriss ist zu groß. Rück die Teile näher zusammen." });
-  // Höhe und Fahrzeug gibt es nur am Stellplatz.
-}).transform((teile) => teile.map((t): PlanTeil => (t.art === "platz" ? t : { ...t, hoehe: null, fahrzeugId: null })));
+  // Höhe und Fahrzeug gibt es nur am Stellplatz, die Drehung nur an der Tür.
+}).transform((teile) => teile.map(({ drehung, ...t }): PlanTeil =>
+  (t.art === "platz" ? t : { ...t, hoehe: null, fahrzeugId: null, ...(t.art === "tuer" && drehung ? { drehung } : {}) })));
 
 /** Die Spalte `teile`; `null` = von Hand geändert und unlesbar. */
 export const leseTeile = (roh: unknown): PlanTeil[] | null => teileEingabe.safeParse(roh).data ?? null;

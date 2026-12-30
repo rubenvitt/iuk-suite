@@ -24,7 +24,15 @@
 }
 .halle { background: var(--boden); padding: 6px 8px; }
 .raum { background: var(--raum); padding: 8px; }
-.tor { background: var(--tor); border-radius: 2px; }
+.tor { container-type: size; overflow: visible; background: var(--tor); border-radius: 2px; }
+/* Der Name ist höher als das Tor und ragt über die Wand; länger als das Tor wird er nie. */
+.torName {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-inline-size: 100%; box-sizing: border-box; padding-inline: 5px;
+  border: 1px solid var(--tor); border-radius: 4px; background: var(--iuk-karte); font-size: 11px; line-height: 1.35;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+}
+.torName[data-hoch] { writing-mode: vertical-rl; }
+@container (max-width: 32px) and (max-height: 32px) { .torName { display: none; } }
 .fenster { background: linear-gradient(var(--glas), var(--glas)) padding-box, var(--wand) border-box; border: 2px solid transparent; }
 .saeule { background: var(--wand); border-radius: 2px; }
 .einrichtung { background: var(--regal); border: 1px solid var(--ton); border-radius: 3px; padding: 3px 6px; }
@@ -37,6 +45,8 @@
 .schwung[data-seite="o"], .schwung[data-seite="w"] { top: 0; height: 100%; border-top-width: 3px; }
 .schwung[data-seite="o"] { left: 50%; border-left: 0; border-end-end-radius: 100%; }
 .schwung[data-seite="w"] { right: 50%; border-right: 0; border-end-start-radius: 100%; }
+.schwung[data-ende] { transform: scaleX(-1); }
+.schwung[data-ende]:is([data-seite="o"], [data-seite="w"]) { transform: scaleY(-1); }
 .platz { container-type: size; border: 1px dashed var(--ton); border-radius: 8px; padding: 8px; background: var(--iuk-grund); }
 .platz[data-belegt="ja"] { border: 2px solid var(--ton); }
 .platz[data-einsatz="einsatzbereit"] { --ton: #1e7a3c; }
@@ -67,7 +77,7 @@ a.fahrzeug:hover { text-decoration: underline; }
 /* Hallentafel: größer, für den Bildschirm in der Halle. */
 .gross { --kopf: 230px; }
 .gross .teil { font-size: 16px; }
-.gross .name { font-size: 15px; }
+.gross .name, .gross .torName { font-size: 15px; }
 .gross .fahrzeug { font-size: 22px; font-family: var(--font-display); }
 .gross .chip { font-size: 16px; }
 @container (max-width: 160px) { .gross .chip { font-size: 12px; padding-inline: 6px; } .gross .fahrzeug { font-size: 18px; } }

@@ -310,9 +310,20 @@ test("Hallenplan: Stellplatz zeichnen, Fahrzeug von Platz zu Platz ziehen, Akte 
   await warteAufGestreamteInhalte(page);
   await klickeWennRuhig(page.getByRole("button", { name: "Weitere Halle" }));
   await klickeWennRuhig(editor.getByRole("button", { name: "Übernehmen" }));
+  // Ein Tor bekommt einen Namen, eine Tür dreht sich in ihrer Wand (IDA-501); beides steht danach im Plan.
+  await editor.locator("[data-teil='tor']").first().click();
+  await page.locator("#hp-name").fill("Ausfahrt Nord");
+  await editor.locator("[data-werkzeug='tuer']").click();
+  const neueHalle = (await editor.locator("[data-teil='halle']").boundingBox())!;
+  await page.mouse.click(neueHalle.x + neueHalle.width / 2, neueHalle.y);
+  await expect(editor.locator("[data-seite='s']")).toHaveCount(1);
+  for (let i = 0; i < 3; i++) await editor.getByRole("button", { name: "Drehen" }).click();
+  await expect(editor.locator("[data-seite='n'][data-ende='anderes']")).toHaveCount(1);
   await klickeWennRuhig(editor.getByRole("button", { name: "Speichern", exact: true }));
   await expect(page.getByRole("radio", { name: "Halle 2" })).toBeChecked();
   await expect(page.locator("[data-teil='tor']")).toHaveCount(4);
+  await expect(page.locator("[data-teil='tor']").filter({ hasText: "Ausfahrt Nord" })).toBeVisible();
+  await expect(page.locator("[data-seite='n'][data-ende='anderes']")).toHaveCount(1);
   await klickeWennRuhig(page.getByRole("button", { name: "Grundriss bearbeiten" }));
   await klickeWennRuhig(editor.getByRole("button", { name: "Halle löschen" }));
   await page.getByRole("dialog", { name: "Halle 2 löschen?" }).getByRole("button", { name: "Löschen" }).click();
