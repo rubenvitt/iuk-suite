@@ -329,6 +329,9 @@ describe("Hallentafel ohne Login (fahrzeuge/hallentafel, IDA-409)", () => {
   it("auf dem Fahrzeuge-Host geht /hallentafel ohne Sitzung zur Seite, die den Schlüssel prüft", () => {
     expect(decideRoute({ host, pathname: "/hallentafel", groups: null, search: "?k=x" })).toEqual({ action: "rewrite", target: "/m/fahrzeuge/hallentafel", moduleKey: "fahrzeuge" });
   });
+  it("ihr Service Worker geht mit durch, sonst käme beim Anmelden des Workers die Loginseite (IDA-503)", () => {
+    expect(decideRoute({ host, pathname: "/hallentafel/sw.js", groups: null })).toEqual({ action: "rewrite", target: "/m/fahrzeuge/hallentafel/sw.js", moduleKey: "fahrzeuge" });
+  });
   it.each(["/", "/halle", "/tafel", "/hallentafel/x", "/m/fahrzeuge/tafel"])("%s bleibt hinter dem Login", (pathname) => {
     expect(decideRoute({ host, pathname, groups: null }).action).toBe("login");
   });

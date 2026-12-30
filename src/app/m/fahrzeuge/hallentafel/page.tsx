@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "../_db/client";
 import { oeffneHallenlink } from "../_lib/hallenlink";
 import { requireFahrzeugeHost } from "../_lib/host";
+import { HallenMerker } from "../_ui/akte/HallenMerker";
 import { HallentafelAnsicht } from "../_ui/halle/HallentafelAnsicht";
 
 export const dynamic = "force-dynamic";
@@ -25,5 +26,10 @@ export default async function HallentafelOhneAnmeldung({ searchParams }: { searc
   const { k, standort, halle } = await searchParams;
   const link = oeffneHallenlink(getDb(), k);
   if (!link) notFound();
-  return <HallentafelAnsicht db={getDb()} anzeige={link.anzeige} standort={standort} halle={halle} />;
+  return (
+    <>
+      <HallenMerker />
+      <HallentafelAnsicht db={getDb()} anzeige={link.anzeige} standort={standort} halle={halle} />
+    </>
+  );
 }

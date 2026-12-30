@@ -1154,6 +1154,10 @@
   "src/app/m/fahrzeuge/technik/senden/route.ts#POST": { "kind": "context", "via": "POST" },
   "src/app/m/fahrzeuge/technik/sperren/route.ts#POST": { "kind": "context", "via": "POST" },
   "src/app/m/fahrzeuge/melden/senden/route.ts#POST": { "kind": "context", "via": "POST" },
+  "src/app/m/fahrzeuge/hallentafel/sw.js/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Technical generated asset, not a business export."
+  },
   "src/app/m/fahrzeuge/technik/foto/route.ts#GET": {
     "kind": "excluded",
     "reason": "IDA-490: liefert ein Foto einer Meldung — der Verwaltung jedes, der Sitzung am Fahrzeug nur die der offenen Meldungen dieses Fahrzeugs; liest nur, kein fachlicher Export."
