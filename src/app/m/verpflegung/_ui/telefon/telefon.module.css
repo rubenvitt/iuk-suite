@@ -82,7 +82,6 @@
 .zeilehaupt { flex: 1; min-width: 0 }
 .name { font-weight: 600; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere }
 .meta { display: flex; align-items: center; gap: 7px; margin-top: 5px; flex-wrap: wrap; font-size: 13px; color: var(--vt-stahl) }
-/* Höchstens ein Etikett je Zeile, und es steht rechts (Abschnitt „Halle“, `docs/design/README.md`). */
 .metaWeit { justify-content: space-between }
 .mono { font-family: var(--vt-mono); font-size: 13px }
 .mhd { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums }
@@ -93,11 +92,9 @@
 .zeile.gewaehlt { background: var(--vt-aktiv) }
 .zeile.aus { opacity: .6 }
 
-.chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 2.5px 9px; font-size: 12px; font-weight: 600; white-space: nowrap }
-.chip.ok { color: var(--vt-ampel-ok-text); background: var(--vt-ampel-ok-flaeche) }
-.chip.gelb { color: var(--vt-ampel-gelb-text); background: var(--vt-ampel-gelb-flaeche) }
-.chip.rot { color: var(--vt-ampel-rot-text); background: var(--vt-ampel-rot-flaeche) }
-.chip.grau { color: var(--vt-ampel-grau-text); background: var(--vt-ampel-grau-flaeche) }
+/* Listen tragen keine Etiketten: Farbe nur, wo etwas über dem Datum ist (Abschnitt „Halle“, `docs/design/README.md`). */
+.warnText { color: var(--vt-ampel-rot-text); font-weight: 600 }
+.baldText { color: var(--vt-tinte); font-weight: 600 }
 .hinweis { display: block; white-space: normal; border-radius: 14px; padding: 9px 12px; font-size: 13px; line-height: 1.4; margin-top: 10px; font-weight: 600 }
 .hinweis.gelb { color: var(--vt-ampel-gelb-text); background: var(--vt-ampel-gelb-flaeche) }
 .hinweis.ok { color: var(--vt-ampel-ok-text); background: var(--vt-ampel-ok-flaeche) }

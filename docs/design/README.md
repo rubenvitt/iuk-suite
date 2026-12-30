@@ -600,8 +600,9 @@ seines Trägers (`.rahmen` in `helfer.module.css`, `.modul` in `verwaltung.modul
   Gewählt, aber nicht zu drücken (Reiter, Segment, Zeile) ist `--lb-aktiv` mit `--lb-aktiv-text`.
 - **Rot bedient nie:** nur Fehler und der Schriftzug im Kopf.
 - **Zustände** tragen die Ampelpalette (`_lib/ampel.ts`), dieselbe wie in der Verwaltung, und immer ein Wort dazu.
-- **Wenig Etiketten:** je Zeile oder Karte höchstens ein farbiges, das Dringendste, rechts am Rand. Was in Ordnung
-  ist, bekommt keins. Kategorie, Menge und Ort sind ruhiger Text, kein Etikett (Ruben, 2026-12-30).
+- **Listen ohne Etiketten:** je Zeile höchstens ein Hinweis, der dringendste, als Text rechts am Rand. Farbe nur, wo
+  etwas überschritten oder gesperrt ist; was in wenigen Tagen fällig wird, ist kräftig, alles andere ohne Hinweis. Kategorie,
+  Menge und Ort sind Text (Ruben, 2026-12-30).
 - **Kopfleiste** dunkel in beiden Modi (`--lb-kopf`), ebenso der Balken mit der Schlussaktion (`--lb-balken`).
 - **Flächen:** weiße Karten auf hellem Grund, Radius 18, Bedienelemente 14, die eine große Kachel 28, Pillen rund.
   Keine farbige Kante an einer runden Karte; ein Hinweis bekommt eine getönte Fläche. Felder und Zähler haben die

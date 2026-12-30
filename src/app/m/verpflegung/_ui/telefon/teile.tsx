@@ -10,10 +10,10 @@ import s from "./telefon.module.css";
 
 /** Bausteine der Telefonansicht. Ohne antd (öffentliche Ansichtsklasse). */
 
-/** Restzeit einer Charge: farbig nur, wenn etwas zu tun ist. Was in Ordnung ist, bleibt Text. */
+/** Restzeit einer Charge als Text, kein Etikett: rot nur über dem Datum, kräftig kurz davor, sonst ruhig. */
 export function Ampel({ status }: { status: MhdStatus }) {
-  const text = status.gesperrt ? "gesperrt" : restKurz(status.tage);
-  return status.ampel === "ok" ? <span>{text}</span> : <span className={`${s.chip} ${s[status.ampel]}`}>{text}</span>;
+  const ton = status.gesperrt || status.abgelaufen ? s.warnText : status.ampel === "rot" ? s.baldText : undefined;
+  return <span className={ton}>{status.gesperrt ? "gesperrt" : restKurz(status.tage)}</span>;
 }
 
 export function Menge({ menge, einheit }: { menge: number; einheit: string }) {
@@ -81,11 +81,11 @@ export function bestandText(bestand: number, z: Zustand, einheit: string): strin
   return `${zahlText(runde(bestand - z.gesperrt))} von ${zahlText(bestand)} ausgebbar`;
 }
 
-/** Das EINE Etikett eines Artikels, das Dringendste zuerst: gesperrt, abgelaufen, läuft bald ab. Sonst keins. */
-export function DringendChip({ zustand, ampel }: { zustand: Zustand; ampel: MhdStatus | null }) {
-  if (zustand.gesperrt > 0) return <span className={`${s.chip} ${s.rot}`} data-rolle="gesperrt">{zahlText(zustand.gesperrt)} gesperrt</span>;
-  if (zustand.abgelaufen > 0) return <span className={`${s.chip} ${s.rot}`} data-rolle="abgelaufen">{zahlText(zustand.abgelaufen)} abgelaufen</span>;
-  return ampel && ampel.ampel !== "ok" ? <Ampel status={ampel} /> : null;
+/** Der EINE Hinweis zu einem Artikel, das Dringendste zuerst: gesperrt, abgelaufen, läuft in wenigen Tagen ab. Sonst keiner. */
+export function Dringend({ zustand, ampel }: { zustand: Zustand; ampel: MhdStatus | null }) {
+  if (zustand.gesperrt > 0) return <span className={s.warnText} data-rolle="gesperrt">{zahlText(zustand.gesperrt)} gesperrt</span>;
+  if (zustand.abgelaufen > 0) return <span className={s.warnText} data-rolle="abgelaufen">{zahlText(zustand.abgelaufen)} abgelaufen</span>;
+  return ampel?.ampel === "rot" ? <Ampel status={ampel} /> : null;
 }
 
 const falte = (x: string) => x.toLocaleLowerCase("de").normalize("NFD").replace(/\p{M}/gu, "");
@@ -142,7 +142,7 @@ export function ArtikelListe({ zeilen, artikel, onWahl, onTreffer, leerText }: {
               <div className={s.name}>{z.artikel.name}</div>
               <div className={`${s.meta} ${s.metaWeit}`}>
                 <span data-rolle="bestand">{bestandText(z.bestand, z.zustand, z.artikel.einheit)}</span>
-                <DringendChip zustand={z.zustand} ampel={z.ampel} />
+                <Dringend zustand={z.zustand} ampel={z.ampel} />
               </div>
             </div>
             <Icons8Ikone name="chevron-right" groesse={18} />

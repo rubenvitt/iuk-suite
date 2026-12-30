@@ -16,7 +16,7 @@ import {
 import { zustandAus } from "../../_lib/bestand";
 import type { ArtikelDTO, ChargeSicht, Ergebnis, OrtDTO } from "../../_lib/typen";
 import { Kamera } from "./Kamera";
-import { Ampel, ArtikelListe, Fehler, Menge, Stepper, Zurueck, DringendChip, type ListenZeile, type Treffer } from "./teile";
+import { Ampel, ArtikelListe, Fehler, Menge, Stepper, Zurueck, Dringend, type ListenZeile, type Treffer } from "./teile";
 import s from "./telefon.module.css";
 
 /**
@@ -124,7 +124,7 @@ function ArtikelKopf({ art, chargen, ort, onZurueck }: { art: ArtikelDTO; charge
         <div className={s.kartentitel} style={{ padding: 0 }}>{ort ? `Bestand ${ort.kurz}` : "Bestand"}</div>
         <div className={s.unterzeile} style={{ marginTop: 2 }}>
           <div className={s.bestandszahl} data-rolle="bestand-zahl">{zahlText(summe)}<small>{einheitText(summe, art.einheit)}</small></div>
-          <DringendChip zustand={zustand} ampel={naechste?.status ?? null} />
+          <Dringend zustand={zustand} ampel={naechste?.status ?? null} />
         </div>
         {(naechste || art.ean) && (
           <div className={`${s.meta} ${s.metaWeit}`}>
@@ -568,19 +568,19 @@ function OrtWahl({ orte, ortId, onWahl, onZu }: { orte: OrtDTO[]; ortId: string 
         />
         <Fehler text={fehler} />
         <div className={`${s.karte} ${s.block}`}>
-          <button type="button" className={s.zeile} onClick={() => onWahl(null)}>
+          <button type="button" aria-pressed={ortId === null} className={s.zeile} onClick={() => onWahl(null)}>
             <Icons8Ikone name="marker" groesse={20} />
             <div className={s.zeilehaupt}><div className={s.name}>Alle Orte</div></div>
-            {ortId === null && <span className={`${s.chip} ${s.grau}`}>gewählt</span>}
+            {ortId === null && <Icons8Ikone name="checkmark" groesse={20} />}
           </button>
           {orte.map((o) => (
-            <button type="button" key={o.id} className={s.zeile} onClick={() => onWahl(o.id)}>
+            <button type="button" key={o.id} aria-pressed={o.id === ortId} className={s.zeile} onClick={() => onWahl(o.id)}>
               <Icons8Ikone name="marker" groesse={20} />
               <div className={s.zeilehaupt}>
                 <div className={s.name}>{o.name}</div>
                 <div className={s.meta}>{o.kurz}</div>
               </div>
-              {o.id === ortId && <span className={`${s.chip} ${s.grau}`}>gewählt</span>}
+              {o.id === ortId && <Icons8Ikone name="checkmark" groesse={20} />}
             </button>
           ))}
         </div>
