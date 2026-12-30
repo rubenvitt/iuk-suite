@@ -8,7 +8,7 @@ import { RateLimiter, clientIpAus } from "@/core/ratelimit";
 import { getDb } from "../../_db/client";
 import type { EhrlichAntwortweg, EhrlichStatus } from "../../_db/schema";
 import { viewerFromSession } from "../viewer";
-import { normiereAbholcode } from "./abholcode";
+import { istAlterAbholcode, normiereAbholcode } from "./abholcode";
 import {
   erneuereKastenSecret, gibAntwortFrei, holeAbholung, istKastenSecret, legeMitteilungAn, legeNotizAn,
   loescheMitteilung, schreibeZurueck, setzeRueckfrage, setzeStatus, tagVon, type Abholung,
@@ -33,6 +33,14 @@ import { istEhrlichLeser } from "./zugang";
 
 /** Falsches Secret oder falscher Code: 10 Fehlversuche je Minute und IP. */
 const fehlversuche = new RateLimiter({ windowMs: 60_000, max: 10 });
+/**
+ * Fehlversuche mit einem Abholcode der alten, ratbaren Form: 60 je Stunde für das GANZE Modul (IDA-512). Der
+ * Schlüssel ist eine Konstante; wer die Adresse wechselt, gewinnt nichts. Ein neuer Code (80 bit) läuft nie
+ * dagegen, sonst könnte jeder das Abholen für alle sperren.
+ */
+const ALTE_CODES_JE_STUNDE = 60;
+const alteCodes = new RateLimiter({ windowMs: 3_600_000, max: ALTE_CODES_JE_STUNDE });
+const ALTE_CODES = "alte-codes";
 /** Echte Einwürfe: 20 je Stunde und IP — genug für ein Vereins-WLAN hinter einer NAT-Adresse. */
 const einwuerfe = new RateLimiter({ windowMs: 3_600_000, max: 20 });
 
@@ -92,15 +100,25 @@ async function einwerfen(fd: FormData, ip: string): Promise<EinwurfErgebnis> {
 
 export type AbholErgebnis =
   | { ok: true; code: string; abholung: Abholung; gesendet?: boolean }
-  | { ok: false; fehler: "leer" | "unbekannt" | "ratelimit"; code: string };
+  | { ok: false; fehler: "leer" | "unbekannt" | "ratelimit" | "pause"; code: string };
+
+/** Der einzige Weg vom Code zur Mitteilung — mit beiden Bremsen, VOR der Suche gefragt. */
+function sucheAbholung(code: string, ip: string): Abholung | "unbekannt" | "ratelimit" | "pause" {
+  if (fehlversuche.istGesperrt(ip)) return "ratelimit";
+  const alt = istAlterAbholcode(code);
+  if (alt && alteCodes.istGesperrt(ALTE_CODES)) return "pause";
+  const abholung = holeAbholung(getDb(), code);
+  if (abholung) return abholung;
+  if (alt) alteCodes.check(ALTE_CODES);
+  return fehlversuche.check(ip) ? "unbekannt" : "ratelimit";
+}
 
 export async function abholenAktion(_vorher: AbholErgebnis | null, fd: FormData): Promise<AbholErgebnis> {
   const code = normiereAbholcode(feld(fd, "code", 64));
   if (code === "") return { ok: false, fehler: "leer", code };
   const ip = clientIpAus(await headers());
-  if (fehlversuche.istGesperrt(ip)) return { ok: false, fehler: "ratelimit", code };
-  const abholung = holeAbholung(getDb(), code);
-  if (!abholung) return fehlversuche.check(ip) ? { ok: false, fehler: "unbekannt", code } : { ok: false, fehler: "ratelimit", code };
+  const abholung = sucheAbholung(code, ip);
+  if (typeof abholung === "string") return { ok: false, fehler: abholung, code };
   return { ok: true, code, abholung };
 }
 
@@ -109,10 +127,9 @@ export async function zurueckschreibenAktion(_vorher: AbholErgebnis | null, fd: 
     const db = getDb();
     const code = normiereAbholcode(feld(fd, "code", 64));
     const ip = clientIpAus(await headers());
-    if (fehlversuche.istGesperrt(ip)) return { ok: false, fehler: "ratelimit", code };
     const text = feld(fd, "text", TEXT_MAX);
-    const vorher = holeAbholung(db, code);
-    if (!vorher) return fehlversuche.check(ip) ? { ok: false, fehler: "unbekannt", code } : { ok: false, fehler: "ratelimit", code };
+    const vorher = sucheAbholung(code, ip);
+    if (typeof vorher === "string") return { ok: false, fehler: vorher, code };
     if (text === "" || !einwuerfe.check(ip)) return { ok: true, code, abholung: vorher };
     const gesendet = schreibeZurueck(db, code, text, tagVon(Date.now()));
     revalidatePath(PFAD);

@@ -1,6 +1,7 @@
 import { RateLimiter } from "@/core/ratelimit";
 import { grenzen } from "./grenzen";
 import { istLangerCode, normalisiereCode } from "./code";
+import { meldeStundensperre } from "./gateAlarm";
 
 /**
  * DIE GATE-SCHRANKE — zwei Gruppen zu drei Zaehlern, und sie zaehlen NUR Fehlversuche.
@@ -35,7 +36,7 @@ const g = grenzen();
  * Anfragen je Sekunde liegt der erste Treffer bei rund elf Minuten. Die Sperre
  * MUSS also vor der Codesuche stehen. Früher traf sie dort aber JEDEN: 31
  * Fehlversuche aus sieben Absendern sperrten eine Minute lang auch richtige
- * Codes, 301 in der Stunde eine ganze Stunde. Jetzt füllt ein Unbekannter nur
+ * Codes, mehr als das Stundenbudget eine ganze Stunde. Jetzt füllt ein Unbekannter nur
  * die Eimer der Unbekannten; ein Gerät, das schon einmal mit richtigem Code
  * hereinkam, zählt in Eimer, die er nicht erreicht.
  *
@@ -64,7 +65,7 @@ const g = grenzen();
  * LAGERBUCH_GATE_VERSUCHE_PRO_ABSENDER_PRO_MIN (§10.3). Der Absender-Eimer ist
  * die Bequemlichkeitsgrenze, NICHT die Abwehr (`absender.ts`). Die Minute (30,
  * LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_MIN) ist die Burst-Kappe gegen Rotation,
- * die Stunde (300 = 5/min × 60, LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE) der
+ * die Stunde (60, Regel in `grenzen.ts`, LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE) der
  * tragende Zähler. Beide Gruppen lesen dieselben drei Zahlen.
  */
 const proAbsender = new RateLimiter({ windowMs: 60_000, max: g.gateProAbsenderProMin });
@@ -158,7 +159,11 @@ export function gateGesperrt(absender: string, anfrage: GateAnfrage = {}): numbe
 function bucheKette(jetzt: number, stufen: [string, RateLimiter, number][]): void {
   for (const [schluessel, zaehler, sperrMs] of stufen) {
     if (restMs(schluessel, jetzt) > 0) return;
-    if (!zaehler.check(schluessel)) { gesperrtBis.set(schluessel, jetzt + sperrMs); return; }
+    if (!zaehler.check(schluessel)) {
+      gesperrtBis.set(schluessel, jetzt + sperrMs);
+      if (schluessel === MODULWEIT_STD || schluessel === BEKANNT_STD) meldeStundensperre(jetzt);
+      return;
+    }
   }
 }
 

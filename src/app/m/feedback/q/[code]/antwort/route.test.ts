@@ -159,7 +159,13 @@ describe("POST q/[code]/antwort", () => {
     const body = { frageIndex: 0, gewaehlt: [1] };
     for (let i = 0; i < PROBE_JE_MINUTE; i++)
       expect((await antwort("ZZZZZZ", body, undefined, "10.3.0.1")).status).toBe(404);
-    expect((await antwort("ZZZZZZ", body, undefined, "10.3.0.1")).status).toBe(429);
+    const falsch = await antwort("ZZZZZZ", body, undefined, "10.3.0.1");
+    expect(falsch.status).toBe(429);
+    // IDA-512: ein gültiger Code bekommt dieselbe Antwort; wer teilnimmt, antwortet weiter.
+    const { r, cookie } = laufendeFrage();
+    const richtig = await antwort(r.beitrittCode, body, undefined, "10.3.0.1");
+    expect([richtig.status, await richtig.text()]).toEqual([429, await falsch.text()]);
+    expect((await antwort(r.beitrittCode, body, cookie, "10.3.0.1")).status).toBe(200);
     expect((await antwort("ZZZZZZ", body, undefined, "10.3.0.2")).status).toBe(404);
   });
 });

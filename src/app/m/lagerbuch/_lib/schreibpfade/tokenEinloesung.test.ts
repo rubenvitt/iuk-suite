@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { decodeJwt } from "jose";
 import { readFileSync, existsSync } from "node:fs";
@@ -58,6 +58,9 @@ let t: TestDb;
 let altesGeheimnis: string | undefined;
 
 beforeEach(() => {
+  // Vor `KURZE_CODES_BIS`: danach lehnte `redeemToken` die 6-stelligen Codes unten ab.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
   altesGeheimnis = process.env.LAGERBUCH_HELFER_SITZUNG_SECRET;
   process.env.LAGERBUCH_HELFER_SITZUNG_SECRET = GEHEIM;
   t = migrierteTestDb("lagerbuch-sp-tokeneinloesung-");
@@ -89,6 +92,7 @@ afterEach(() => {
   // 11; ohne die Korrektur scheitert schon `pnpm typecheck`, und das temporaere
   // Datenbankverzeichnis bliebe liegen.
   t.schliessen();
+  vi.useRealTimers();
   if (altesGeheimnis === undefined) delete process.env.LAGERBUCH_HELFER_SITZUNG_SECRET;
   else process.env.LAGERBUCH_HELFER_SITZUNG_SECRET = altesGeheimnis;
 });
@@ -288,7 +292,7 @@ describe("Bauform", () => {
     expect(redeemToken.length).toBe(2);
 
     const q = ohneKommentare(readFileSync(QUELLE, "utf8"));
-    expect(q).toMatch(/redeemToken\(\s*code: string,\s*db: DB\s*\)/);
+    expect(q).toMatch(/redeemToken\(\s*code: string,\s*db: DB\s*,/);
     expect(q).not.toMatch(/getDb\(\)/);
   });
 
@@ -308,5 +312,22 @@ describe("Bauform", () => {
     // Drei Aufrufer, alle serverseitig. Gelesen wird ohne Kommentare — die Datei
     // benennt die Eigenschaft in ihrem eigenen Kopf (Regel 1, K-3).
     expect(ohneKommentare(readFileSync(QUELLE, "utf8"))).not.toMatch(/"use client"/);
+  });
+});
+
+describe("redeemToken — kurze Codes haben ein Enddatum (IDA-512)", () => {
+  const LANG = "7K3M-Q9XD-2RTP-4W8N-HV6B-C1ZF-J50E";
+
+  it("gilt bis zum Ende des Stichtags in der Suite-Zone, danach wie ein unbekannter Code", async () => {
+    expect((await redeemToken("482-137", t.db, new Date("2027-01-31T22:59:59Z"))).ok).toBe(true);
+    t.db.update(tokens).set({ lastUsedAt: null }).where(eq(tokens.id, "tk-aktiv")).run();
+    expect(await redeemToken("482-137", t.db, new Date("2027-01-31T23:00:00Z"))).toEqual({ ok: false });
+    expect(zeile("tk-aktiv")?.lastUsedAt).toBeNull();
+  });
+
+  it("ein langer Code gilt danach weiter", async () => {
+    t.db.insert(tokens).values({ id: "tk-lang", code: LANG, label: "RTW 2", aktiv: true, zielTyp: null, zielId: null,
+      createdAt: ANGELEGT, createdBy: "oidc-sub-anna", lastUsedAt: null }).run();
+    expect((await redeemToken(LANG, t.db, new Date("2030-01-01T00:00:00Z"))).ok).toBe(true);
   });
 });

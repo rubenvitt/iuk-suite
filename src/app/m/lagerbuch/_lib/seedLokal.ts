@@ -165,10 +165,10 @@ const CHECK_KTW = "chk-ktw1-offen";
 
 /** ⚠️ FESTE CODES, damit lokale QR-Links und Lesezeichen stabil bleiben. Sie
  *  stehen so im Rueckgabeprotokoll. */
-const CODE_HELFER = "100-100";
-const CODE_RTW = "200-200";
-const CODE_ARTIKEL = "300-300";
-const CODE_GESPERRT = "900-900";
+const CODE_HELFER = "1000-1000-1000-1000-1000-1000-1000";
+const CODE_RTW = "2000-2000-2000-2000-2000-2000-2000";
+const CODE_ARTIKEL = "3000-3000-3000-3000-3000-3000-3000";
+const CODE_GESPERRT = "9000-9000-9000-9000-9000-9000-9000";
 /*
  * DIE ORTSCODES — DRK-406. Feste Werte, wie alle Seed-Codes: sie stehen im
  * Protokoll und auf laminierten Karten.
@@ -185,13 +185,13 @@ const CODE_GESPERRT = "900-900";
  * Ortsetiketten oeffnet, sieht dort den Satz „ein neuer Zugangs-Code ist
  * entstanden" und danach die Karte damit.
  */
-const CODE_ORT_HANDLAGER = "110-110";
-const CODE_ORT_RTW = "220-220";
-const CODE_ORT_KTW = "330-330";
-const CODE_ORT_MTW = "440-440";
-const CODE_ORT_TASCHE = "550-550";
+const CODE_ORT_HANDLAGER = "1100-1100-1100-1100-1100-1100-1100";
+const CODE_ORT_RTW = "2200-2200-2200-2200-2200-2200-2200";
+const CODE_ORT_KTW = "3300-3300-3300-3300-3300-3300-3300";
+const CODE_ORT_MTW = "4400-4400-4400-4400-4400-4400-4400";
+const CODE_ORT_TASCHE = "5500-5500-5500-5500-5500-5500-5500";
 /** Ein Schrank im Handlager (IDA-295): fuehrt auf die Artikel, die dort liegen. */
-const CODE_ORT_SCHRANK = "660-660";
+const CODE_ORT_SCHRANK = "6600-6600-6600-6600-6600-6600-6600";
 
 const A = {
   kompresse: "art-kompresse-10x10",

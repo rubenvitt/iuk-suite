@@ -33,9 +33,9 @@ const QR_PROBE = "BEISPIEL - kein echter Lagerbuch-Code";
  * Das Ortsetikett von Schrank 1 in den Demodaten (`_lib/seedLokal.ts`, `CODE_ORT_SCHRANK`). Helfer
  * scannen nur Ortsetiketten, keine Artikel-Etiketten (IDA-295): die Anleitung fängt am Schrank an.
  */
-const CODE_SCHRANK = "660-660";
+const CODE_SCHRANK = "6600-6600-6600-6600-6600-6600-6600";
 /** Das Ortsetikett von RTW 1 (`CODE_ORT_RTW`): Box und Check für genau dieses Fahrzeug. */
-const CODE_RTW = "220-220";
+const CODE_RTW = "2200-2200-2200-2200-2200-2200-2200";
 
 /**
  * Ein Muster, das wie ein QR-Code aussieht, sich aber nicht scannen lässt: ein ausgedrucktes Blatt

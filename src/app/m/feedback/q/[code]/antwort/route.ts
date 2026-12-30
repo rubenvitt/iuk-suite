@@ -1,17 +1,15 @@
 // EINE ANTWORT (Handy). Maßgeblich ist die Serverzeit: nach Ablauf von `zeit_s` oder nach der
 // Auflösung ist die Frage zu (409 `geschlossen`, Review Focus 4).
 import { withAuditContext } from "@/core/audit/server";
-import { clientIpAus } from "@/core/ratelimit";
 import { getDb } from "@/app/m/feedback/_db/client";
 import {
   antworte,
-  offeneRundePerCode,
   teilnahmePerToken,
 } from "@/app/m/feedback/_db/quiz";
 import { tokenHash } from "@/app/m/feedback/_lib/quiz/codes";
-import { antwortGrenze, probeGrenze } from "@/app/m/feedback/_lib/quiz/grenzen";
+import { sucheRunde } from "@/app/m/feedback/_lib/quiz/codeSuche";
+import { antwortGrenze } from "@/app/m/feedback/_lib/quiz/grenzen";
 import {
-  CODE_MAX,
   cookieWert,
   fehler,
   istObjekt,
@@ -66,14 +64,10 @@ export async function POST(
     const db = getDb();
     const jetzt = new Date();
     holeAutoEndeNach(db, jetzt);
-    const runde =
-      code.length <= CODE_MAX ? offeneRundePerCode(db, code) : undefined;
-    if (!runde) {
-      // Ein Fehlgriff zählt gegen die Adresse (`probeGrenze`, kein Code-Orakel).
-      return probeGrenze.check(clientIpAus(req.headers))
-        ? fehler(404, "unbekannt")
-        : fehler(429, "zu_viele");
-    }
+    // Ein Fehlgriff zählt gegen die Adresse; gesperrt ist es 429 auch für einen gültigen Code.
+    const suche = sucheRunde(db, code, req.headers, (name) => cookieWert(req, name) ?? undefined);
+    if (!suche.runde) return suche.gesperrt ? fehler(429, "zu_viele") : fehler(404, "unbekannt");
+    const runde = suche.runde;
     const token = cookieWert(req, quizCookie(runde.id));
     if (!token) return fehler(401, "keine_teilnahme");
     if (!antwortGrenze.check(tokenHash(token))) return fehler(429, "zu_viele");
