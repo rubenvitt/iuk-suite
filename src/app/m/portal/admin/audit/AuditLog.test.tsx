@@ -170,3 +170,30 @@ it("baut die Karte aus den Spalten: Aktion als Titel, Ergebnis daneben, Details 
  // Und die Tabelle daneben bleibt eine Zeile — kein zweites Protokoll.
  expect(document.querySelectorAll('[data-rolle="breitansicht"] tbody tr[data-row-key]')).toHaveLength(1);
 });
+
+/** IDA-519: Den Anzeigenamen kann jedes Konto selbst wählen. Die Liste muss ohne Details zeigen, wer es war. */
+const ID_A="1a2b3c4d-0000-4000-8000-00000000000a", ID_B="5e6f7a8b-0000-4000-8000-00000000000b";
+async function actorCells(actors:AuditEvent["actor"][],names?:Record<string,string>) {
+ const events=actors.map((actor,i)=>({...event,id:`00000000-0000-0000-0000-0000000000${10+i}`,actor}));
+ await mount(<AuditLog view={{state:"ready",page:{events},names,filtered:false,pending:0,transferFailed:false}} search={{}}/>);
+ return Array.from(document.querySelectorAll('[data-rolle="breitansicht"] tbody tr[data-row-key]')).map(tr=>tr.querySelectorAll("td")[3].textContent);
+}
+it("tells two accounts with the same name apart",async()=>{
+ expect(await actorCells([{kind:"user",id:ID_A,name:"Gleicher Name"},{kind:"user",id:ID_B,name:"Gleicher Name"}])).toEqual(["Gleicher NamePerson 1a2b3c4d","Gleicher NamePerson 5e6f7a8b"]);
+});
+it.each(["System","Anonym","Gemeinsamer Zugang"])("marks an account calling itself %s as a person",async name=>{
+ expect(await actorCells([{kind:"user",id:ID_A,name}])).toEqual([`${name}Person 1a2b3c4d`]);
+});
+it("shows the real non-persons without a person mark",async()=>{
+ expect(await actorCells([{kind:"system"},{kind:"anonymous"},{kind:"access",id:"radio:code:7",name:"Gemeinsamer Zugangscode"}])).toEqual(["System","Anonym","Gemeinsamer ZugangZugang radio:code:7"]);
+});
+it("keeps deleted or unresolved accounts readable, with or without a stored name",async()=>{
+ expect(await actorCells([{kind:"user",id:ID_A,name:"Gespeichert"},{kind:"user",id:ID_B},{kind:"user",id:`uav:participant:${ID_A}`}],{})).toEqual(["GespeichertPerson 1a2b3c4d","Ohne NamenPerson 5e6f7a8b","Ohne NamenPerson uav:participant:1a2b3c4d"]);
+});
+it("prefers the current directory name and keeps the stored one in the details",async()=>{
+ expect(await actorCells([{kind:"user",id:ID_A,name:"System"}],{[ID_A]:"Heutiger Name"})).toEqual(["Heutiger NamePerson 1a2b3c4d"]);
+ await clickElement(document.querySelector('button[aria-label^="Details:"]')!);
+ const text=document.querySelector('[role="dialog"]')!.textContent!;
+ expect(text).toContain("Name beim EintragSystem");
+ expect(text).toContain(`Konto-Kennung${ID_A}`);
+});

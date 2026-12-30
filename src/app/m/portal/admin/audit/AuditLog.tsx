@@ -7,10 +7,16 @@ import type { AuditCursor, AuditEvent } from "@/core/audit/types";
 import { SPACE } from "@/core/theme/tokens";
 import { SCHRIFT } from "@/core/theme/schrift";
 import { zeitzone } from "@/core/zeit";
-import { ACTION_LABELS, MODULE_LABELS, RESULT_LABELS, actorLabel, auditTime, objectLabel } from "./labels";
+import { ACTION_LABELS, MODULE_LABELS, RESULT_LABELS, actorLabel, auditTime, objectLabel, shortActorId, type AuditNames } from "./labels";
 import { FILTER_KEYS, parseAuditFilters, type AuditSearch, AuditFilterError } from "./filters";
 import type { AuditView } from "./read";
 import css from "./audit.module.css";
+
+/** `bdi`: Ein Name mit Schreibrichtungszeichen darf die Kennung daneben nicht umordnen. */
+function Actor({ event, names }: { event: AuditEvent; names?: AuditNames }) {
+  const { label, kindLabel, id } = actorLabel(event, names);
+  return <span className={css.break}><bdi>{label}</bdi>{id && <><br/><span style={SCHRIFT.neben}>{kindLabel} <span style={SCHRIFT.mono}>{shortActorId(id)}</span></span></>}</span>;
+}
 
 export function AuditLog({ view, search }: { view: AuditView; search: AuditSearch }) {
   const router = useRouter(); const pathname = usePathname();
@@ -116,7 +122,7 @@ export function AuditLog({ view, search }: { view: AuditView; search: AuditSearc
           {title:"Zeit",key:"time",width:190,render:(_,event)=><time dateTime={new Date(event.occurredAt).toISOString()} style={SCHRIFT.mono}>{auditTime(event.occurredAt)}</time>},
           {title:"Modul",width:130,dataIndex:"module",render:(module:string)=>MODULE_LABELS[module] ?? module},
           {title:"Aktion / Objekt",width:200,key:"action",render:(_,event)=><>{ACTION_LABELS[event.action]}<br/><span style={SCHRIFT.neben}>{objectLabel(event.objectType)}</span>{event.origin==="browser"&&<div><Tag>Vom Browser gemeldet</Tag></div>}</>},
-          {title:"Person / Zugang",width:200,key:"actor",render:(_,event)=><span className={css.break}>{actorLabel(event)}</span>},
+          {title:"Person / Zugang",width:200,key:"actor",render:(_,event)=><Actor event={event} names={ready.names}/>},
           {title:"Ergebnis",width:120,dataIndex:"result",render:(result:AuditEvent["result"])=><Tag>{RESULT_LABELS[result]}</Tag>},
           {title:"Details",width:120,key:"details",render:(_,event)=><Button onClick={()=>setDetails(event)} aria-label={`Details: ${objectLabel(event.objectType)}`}>Details</Button>},
         ]} />
@@ -133,8 +139,9 @@ export function AuditLog({ view, search }: { view: AuditView; search: AuditSearc
           <dt>Modul</dt><dd>{MODULE_LABELS[details.module] ?? details.module}</dd>
           <dt>Aktion</dt><dd>{ACTION_LABELS[details.action]}</dd>
           <dt>Objekt</dt><dd>{objectLabel(details.objectType)}</dd>
-          <dt>Person / Zugang</dt><dd>{actorLabel(details)}</dd>
-          {"id" in details.actor && <><dt>Personen-ID</dt><dd style={SCHRIFT.mono}>{details.actor.id}</dd></>}
+          <dt>Person / Zugang</dt><dd><Actor event={details} names={ready?.names}/></dd>
+          {details.actor.kind==="user" && details.actor.name && details.actor.name.trim()!==actorLabel(details,ready?.names).label && <><dt>Name beim Eintrag</dt><dd><bdi>{details.actor.name}</bdi></dd></>}
+          {"id" in details.actor && <><dt>{details.actor.kind==="user" ? "Konto-Kennung" : "Zugangskennung"}</dt><dd style={SCHRIFT.mono}>{details.actor.id}</dd></>}
           <dt>Ergebnis</dt><dd>{RESULT_LABELS[details.result]}</dd>
           <dt>Herkunft</dt><dd>{details.origin==="browser" ? "Vom Browser gemeldet" : details.origin==="database" ? "Gespeicherte Änderung" : "Vom Server erfasst"}</dd>
           <dt>Ereignis-ID</dt><dd style={SCHRIFT.mono}>{details.id}</dd>
