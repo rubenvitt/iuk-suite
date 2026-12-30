@@ -59,6 +59,7 @@ import fahrzeugeReifengroesse from "@/app/m/portal/_lib/neuigkeiten/notizen/fahr
 import fahrzeugeFahrzeuglisteAlsExcel from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-28-fahrzeugliste-als-excel";
 import fahrzeugeFuhrparkcheck from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-29-fuhrparkcheck";
 import fahrzeugeHallenplan from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-29-hallenplan";
+import fahrzeugeHallentafelEinstellen from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-30-hallentafel-einstellen";
 import fahrzeugeToreUndTueren from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-30-tore-und-tueren";
 import fahrzeugeStellplaetze from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-29-stellplaetze-ziehen";
 import fahrzeugeWerkstatt from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2026-12-29-werkstatt";
@@ -304,6 +305,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   fahrzeugeMangelMelden,
   fahrzeugeMeldungenUndEinsatzbereitschaft,
   fahrzeugeTechnischerCheck,
+  fahrzeugeHallentafelEinstellen,
   fahrzeugeToreUndTueren,
   schichtenImVorausPlanen,
   planungZuVeranstaltungUndEinsatz,

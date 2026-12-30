@@ -164,6 +164,8 @@ export const reifensatz = sqliteTable("reifensatz", {
  * Ein Link für einen Bildschirm in der Fahrzeughalle (IDA-409): wer ihn öffnet, sieht die Hallentafel ohne
  * Anmeldung, bis der Link widerrufen ist (Vorbild `lagemonitor_link`). Gespeichert wird nur der SHA-256 des
  * Schlüssels. `zuletztGesehenAm` setzt jeder Abruf der Tafel, etwa minütlich — deshalb ohne Audit.
+ * `anzeige` ist, was der Bildschirm zeigt (IDA-502): „termine“ und Kennungen aus `hallenplan`, mehrere im Wechsel;
+ * `null` an Links von vorher, dort entscheidet weiter die Adresse.
  */
 export const hallenlink = sqliteTable("hallenlink", {
   id: text("id").primaryKey(),
@@ -172,6 +174,7 @@ export const hallenlink = sqliteTable("hallenlink", {
   angelegtAm: integer("angelegt_am", { mode: "timestamp" }).notNull(),
   angelegtVon: text("angelegt_von").notNull(),
   zuletztGesehenAm: integer("zuletzt_gesehen_am", { mode: "timestamp" }),
+  anzeige: text("anzeige", { mode: "json" }),
 }, (t) => [uniqueIndex("hallenlink_schluessel_idx").on(t.schluesselHash)]);
 
 /**

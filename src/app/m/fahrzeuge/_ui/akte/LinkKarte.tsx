@@ -28,14 +28,16 @@ export interface LinkKartenTexte {
  * Den Link gibt es nach dem Anlegen genau einmal; gebaut wird er hier im Browser, auf dem Host des Moduls. `pfad` ist
  * der äußere Pfad, den `core/routing.ts` (`ABRUF_OHNE_LOGIN`) ohne Anmeldung durchlässt.
  */
-export function LinkKarte({ liste, pfad, texte, anlegenAction, widerrufenAction, zusatz }: {
-  liste: LinkDTO[];
+export function LinkKarte<L extends LinkDTO>({ liste, pfad, texte, anlegenAction, widerrufenAction, zusatz, jeLink }: {
+  liste: L[];
   pfad: string;
   texte: LinkKartenTexte;
   anlegenAction: (bezeichnung: string) => Promise<ActionErgebnis<{ schluessel: string }>>;
   widerrufenAction: (id: string) => Promise<ActionErgebnis>;
   /** Zum neuen Link, etwa ein QR-Code. */
   zusatz?: (link: { bezeichnung: string; adresse: string }) => ReactNode;
+  /** Eine Einstellung unter jedem Link. */
+  jeLink?: (link: L) => ReactNode;
 }) {
   const { message } = App.useApp();
   const [bezeichnung, setBezeichnung] = useState("");
@@ -101,11 +103,12 @@ export function LinkKarte({ liste, pfad, texte, anlegenAction, widerrufenAction,
           <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: SPACE.md }} aria-label={texte.liste}>
             {liste.map((l) => (
               <li key={l.id} style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
-                <div>
+                <div style={{ flex: "1 1 260px", minWidth: 0 }}>
                   <strong>{l.bezeichnung}</strong>
                   <div className={`${s.neben} ${s.klein}`}>
                     angelegt {zeit(l.angelegtAm)} von {l.angelegtVon} · {l.zuletztGesehenAm ? `zuletzt abgerufen ${zeit(l.zuletztGesehenAm)}` : "noch nie abgerufen"}
                   </div>
+                  {jeLink?.(l)}
                 </div>
                 <Popconfirm
                   title={`Link „${l.bezeichnung}“ widerrufen?`}

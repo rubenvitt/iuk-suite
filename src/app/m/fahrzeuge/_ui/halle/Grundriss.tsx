@@ -90,7 +90,7 @@ export function Grundriss({ plan, fahrzeuge, ohne }: { plan: Hallenplan; fahrzeu
   const je = new Map(fahrzeuge.map((f) => [f.id, f]));
   return (
     <>
-      <div className={s.rahmen}>
+      <div className={`${s.rahmen} ${s.aufSchirm}`}>
         <div className={`${s.flaeche} ${s.gross}`} style={flaecheStil(plan)} data-rolle="grundriss">
           <Waende plan={plan} />
           {inZeichenfolge(plan.teile).map((t) => {

@@ -1,9 +1,11 @@
 "use client";
 
-import { Children, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 /** So lange steht eine Seite der Hallentafel, bevor die nächste kommt. */
 export const SEITE_MS = 15_000;
+/** Wie lange die Tafel für alle ihre Seiten braucht; `HallenSchirm` wechselt die Ansicht erst danach. */
+export const SeitenDauer = createContext<(ms: number) => void>(() => {});
 /** Platz, den der Seitenzähler unter den Zeilen braucht, sobald die Tafel blättert. */
 export const ZAEHLER_PX = 48;
 
@@ -33,12 +35,9 @@ function messen(koerper: HTMLTableSectionElement): number[] {
   const abstand = tabelle ? Number.parseFloat(getComputedStyle(tabelle).borderSpacing.split(" ").at(-1) ?? "") || 0 : 0;
   const hoehen = Array.from(koerper.rows, (zeile) => zeile.getBoundingClientRect().height + abstand);
   const box = koerper.getBoundingClientRect();
-  // Was unter dem Körper noch stehen muss: alles bis zum Ende des letzten Elements der Fläche samt ihrem Rand.
+  // Unter der Tabelle steht nur noch der Rand der Fläche.
   const flaeche = koerper.closest("main");
-  const letztes = flaeche?.lastElementChild;
-  const unten = flaeche && letztes
-    ? Math.max(0, letztes.getBoundingClientRect().bottom - box.bottom) + (Number.parseFloat(getComputedStyle(flaeche).paddingBottom) || 0)
-    : 0;
+  const unten = flaeche ? Number.parseFloat(getComputedStyle(flaeche).paddingBottom) || 0 : 0;
   return seitenAufteilen(hoehen, window.innerHeight - (box.top + window.scrollY) - unten);
 }
 
@@ -86,6 +85,11 @@ export function HallenSeiten({ children, className }: { children: ReactNode; cla
     const t = setInterval(() => setSeite((s) => (Math.min(s, seiten - 1) + 1) % seiten), SEITE_MS);
     return () => clearInterval(t);
   }, [seiten]);
+
+  // Während des Messens nichts melden, sonst finge der Wechsel mit jedem Takt von vorn an.
+  const melde = useContext(SeitenDauer);
+  const gemessen = anfaenge !== null;
+  useEffect(() => { if (gemessen) melde(seiten * SEITE_MS); }, [gemessen, seiten, melde]);
 
   const sichtbar = anfaenge === null ? zeilen : zeilen.slice(anfaenge[aktuell], anfaenge[aktuell + 1] ?? zeilen.length);
   return (

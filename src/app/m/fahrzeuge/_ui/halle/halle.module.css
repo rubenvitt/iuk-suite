@@ -76,6 +76,11 @@ a.fahrzeug:hover { text-decoration: underline; }
 
 /* Hallentafel: größer, für den Bildschirm in der Halle. */
 .gross { --kopf: 230px; }
+/* Auf dem Bildschirm ist der ganze Plan zu sehen, so groß es geht; was darunter steht, zieht ihm Platz ab (IDA-502). */
+@media (min-width: 900px) {
+  .aufSchirm { container-type: size; flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; }
+  .aufSchirm .flaeche { width: min(100cqw, 100cqh * var(--ratio)); }
+}
 .gross .teil { font-size: 16px; }
 .gross .name, .gross .torName { font-size: 15px; }
 .gross .fahrzeug { font-size: 22px; font-family: var(--font-display); }
@@ -88,9 +93,6 @@ a.fahrzeug:hover { text-decoration: underline; }
 .ohnePlatz h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--iuk-gedaempft); }
 .ohnePlatz { font-size: 20px; }
 .leer { margin: 24px 0; color: var(--iuk-gedaempft); }
-.ansichten { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: 24px; margin-inline-end: auto; }
-.ansichten a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--iuk-linie); border-radius: 8px; font-size: 18px; color: var(--iuk-gedaempft); text-decoration: none; }
-.ansichten a[aria-current="page"] { border-color: var(--iuk-tinte); color: var(--iuk-tinte); font-weight: 600; }
 
 .hallenwahl { margin: 0 0 16px; overflow-x: auto; }
 

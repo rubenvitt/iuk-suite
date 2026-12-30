@@ -10,8 +10,8 @@ const aktion = vi.hoisted(() => ({ hallenplanSpeichernAction: vi.fn(), stellplat
 vi.mock("../../_actions/technik", () => aktion);
 
 import type { Hallenplan, HallenFahrzeug, PlanTeil } from "../../_lib/halle/regeln";
+import { Grundriss } from "./Grundriss";
 import { HallenplanSeite } from "./HallenplanSeite";
-import { HallenplanTafel } from "./HallenplanTafel";
 import { beginnVerlauf, verlauf } from "./planVerlauf";
 
 const teil = (id: string, art: PlanTeil["art"], name: string, rest: Partial<PlanTeil> = {}): PlanTeil =>
@@ -94,8 +94,8 @@ describe("Ansicht", () => {
   });
 
   it("die Hallentafel zeigt denselben Plan ohne Verweise und ohne Maßhinweise", async () => {
-    await mount(<HallenplanTafel plan={PLAN} titel="Fahrzeughalle Uelzen" fahrzeuge={FAHRZEUGE} ohne={[FAHRZEUGE[1]]} ansichten={[{ titel: "Termine", href: "/hallentafel?k=x", aktiv: false }, { titel: "Halle Uelzen", href: "/hallentafel?k=x&standort=Uelzen", aktiv: true }]} />);
-    expect(queryAll("a").map((a) => a.textContent)).toEqual(["Termine", "Halle Uelzen"]);
+    await mount(<Grundriss plan={PLAN} fahrzeuge={FAHRZEUGE} ohne={[FAHRZEUGE[1]]} />);
+    expect(queryAll("a, button")).toEqual([]);
     expect(query("[data-einsatz='nicht_einsatzbereit']").textContent).toContain("Springt nicht an");
     expect(query("[data-rolle='ohne-platz']").textContent).toContain("ELW 1außer Dienst");
     expect(exists("[data-rolle='passt-nicht']")).toBe(false);

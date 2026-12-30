@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getDb } from "../_db/client";
-import { hallenlinkGueltig } from "../_lib/hallenlink";
+import { oeffneHallenlink } from "../_lib/hallenlink";
 import { requireFahrzeugeHost } from "../_lib/host";
 import { HallentafelAnsicht } from "../_ui/halle/HallentafelAnsicht";
 
@@ -23,6 +23,7 @@ export const metadata: Metadata = {
 export default async function HallentafelOhneAnmeldung({ searchParams }: { searchParams: Promise<{ k?: string | string[]; standort?: string | string[]; halle?: string | string[] }> }) {
   requireFahrzeugeHost(await headers());
   const { k, standort, halle } = await searchParams;
-  if (!hallenlinkGueltig(getDb(), k)) notFound();
-  return <HallentafelAnsicht db={getDb()} pfad="/hallentafel" schluessel={String(k)} standort={standort} halle={halle} />;
+  const link = oeffneHallenlink(getDb(), k);
+  if (!link) notFound();
+  return <HallentafelAnsicht db={getDb()} anzeige={link.anzeige} standort={standort} halle={halle} />;
 }
