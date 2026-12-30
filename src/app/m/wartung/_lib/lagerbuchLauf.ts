@@ -5,10 +5,12 @@
  * Seite der Wartung aufhalten. Im Audit-Log steht „System“.
  */
 import { withAuditContext } from "@/core/audit/server";
+import { starteMangelfotoTakt } from "@/core/mangelfotos/frist";
 import { imHintergrund } from "@/core/telemetrie/spur";
 import { bereitgestellteFahrzeuge } from "@/app/m/fahrzeuge/_lib/bereitstellung";
 import { bereitgestellteGeraete, mtkAusWartung } from "@/app/m/lagerbuch/_lib/bereitstellung";
 import { getDb } from "../_db/client";
+import { loescheAbgelaufeneFotos } from "./fotoFrist";
 import { tagInZone } from "./heute";
 import { abgleichen, mtkFuerLagerbuch, type Abgleichsergebnis } from "./lagerbuch";
 
@@ -42,6 +44,7 @@ export function lagerbuchAbgleichenWennFaellig(jetzt = Date.now()): void {
 export function starteWartungHintergrund(): void {
   if (gestartet) return;
   gestartet = true;
+  starteMangelfotoTakt("wartung", (grenze) => loescheAbgelaufeneFotos(getDb(), grenze)); // IDA-525
   const erst = setTimeout(() => {
     imHintergrund("wartung lagerbuch", () => lagerbuchAbgleichen());
     setInterval(() => imHintergrund("wartung lagerbuch", () => lagerbuchAbgleichen()), TAKT_MS).unref?.();

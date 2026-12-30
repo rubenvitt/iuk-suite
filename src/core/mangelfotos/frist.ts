@@ -1,5 +1,5 @@
 /**
- * DIE LÖSCHFRIST FÜR MÄNGELFOTOS (IDA-523) — gemeinsam für `lagerbuch` und `fahrzeuge`: wann ein Foto weg darf und
+ * DIE LÖSCHFRIST FÜR MÄNGELFOTOS (IDA-523, IDA-525) — gemeinsam für `lagerbuch`, `fahrzeuge` und `wartung`: wann ein Foto weg darf und
  * wie oft nachgesehen wird. Was ein erledigter Mangel ist und wo seine Fotos liegen, weiß nur das Modul selbst.
  *
  * ⚠️ OHNE `MANGELFOTOS_LOESCHEN_NACH_MONATEN` WIRD NICHTS GELÖSCHT, ebenso bei einem unlesbaren Wert: ein gelöschtes

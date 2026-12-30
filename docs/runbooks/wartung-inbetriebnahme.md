@@ -39,6 +39,8 @@ Boot-Pfad an (`MODULE_MIGRATIONS`), mit Startbestand: Gruppen Technik und I&K (n
 vier Wartungsplänen (Tabelle `art`, Schritte in `checkpunkt`). Mängelfotos liegen unter `DATA_DIR/wartung/maengel/`,
 Unterlagen am Gerät (IDA-300) unter `DATA_DIR/wartung/unterlagen/`; `scripts/backup.sh` sichert die
 `wartung.db` und seit IDA-336 beide Verzeichnisse (`wartung/maengel/`, `wartung/unterlagen/` im Tarball).
+`MANGELFOTOS_LOESCHEN_NACH_MONATEN` löscht Fotos behobener Mängel nach so vielen Monaten; ohne den Wert bleiben
+sie liegen (Einzelheiten: `fahrzeuge-inbetriebnahme.md`, „Löschfrist für Mängelfotos“).
 
 ## 3. Erste Schritte nach dem Deploy
 
