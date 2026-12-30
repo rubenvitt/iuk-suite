@@ -47,8 +47,8 @@ export async function requireFahrzeugeZugang(): Promise<Viewer> {
 export async function requireFahrzeugeVerwaltenAktion(): Promise<Viewer> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istFahrzeugeHost(kopf)) { auditDenied("fahrzeuge", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   if (!darfFahrzeugeVerwalten(viewer.groups)) { auditDenied("fahrzeuge", auditActor(viewer)); throw new Error("Forbidden"); }
   return viewer;
 }
@@ -60,8 +60,8 @@ export async function requireFahrzeugeVerwaltenAktion(): Promise<Viewer> {
 export async function requireFahrzeugeZugangAktion(): Promise<Viewer> {
   const kopf = await headers();
   const viewer = (await auth())?.user;
+  if (!viewer) throw new Error("Forbidden");
   if (!istFahrzeugeHost(kopf)) { auditDenied("fahrzeuge", auditActor(viewer)); throw new Error("Forbidden"); }
-  if (!viewer) { throw new Error("Forbidden"); }
   if (!hatFahrzeugeZugang(viewer.groups)) { auditDenied("fahrzeuge", auditActor(viewer)); throw new Error("Forbidden"); }
   return viewer;
 }

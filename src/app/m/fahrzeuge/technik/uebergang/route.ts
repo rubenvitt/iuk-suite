@@ -24,7 +24,7 @@ export async function GET(req: Request): Promise<Response> {
   const uebergang = await pruefeUebergang(q.get("u"));
   const ziel = q.get("ziel") === "melden" || uebergang?.umfang === "melden" ? "/melden" : "/technik";
   if (!uebergang || !fahrzeugDa(getDb(), uebergang.stammId)) {
-    auditDenied("fahrzeuge");
+    if (q.get("u")) auditDenied("fahrzeuge");
     return antwort(ziel);
   }
   const antw = antwort(ziel);

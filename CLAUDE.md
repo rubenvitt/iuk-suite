@@ -128,6 +128,9 @@ Modul-Metadaten (Auth, Gruppen, Hosts) stehen in `src/core/registry.ts`, je Modu
   Component — Pocket ID rotiert ohne Gnadenfrist, ein verlorenes Refresh-Token kostet die Sitzung.
 - Jeder Upload geht durch ClamAV, bevor die Suite ihn speichert oder einliest, auch über API und MCP:
   `pruefeUpload`/`pruefeFoto` aus `core/av/upload.ts` (fail-closed). `core/av/uploadWaechter.test.ts` riegelt ab.
+- Abgelehnte Zugriffe nur über `auditDenied` protokollieren (dort liegt die Obergrenze je Modul bzw. Person,
+  `core/audit/drossel.ts`), und ohne Sitzung, Cookie oder Token gar nicht. Ein öffentlicher Weg schreibt nie
+  über `auditEvent` eine Zeile für Unbekannte.
 - `src/proxy.ts` **ist** die Middleware (Next.js 16). Wer die Auth-Config zwischen Objekt- und
   Funktionsform umstellt, passt `proxy.ts` mit an (sonst HTTP 500 überall) und fährt Playwright.
 

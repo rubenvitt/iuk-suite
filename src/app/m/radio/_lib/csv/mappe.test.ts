@@ -1,6 +1,6 @@
 // src/app/m/radio/_lib/csv/mappe.test.ts
 import { describe, expect, it } from "vitest";
-import { deflateRawSync } from "node:zlib";
+import { packeZip } from "@/core/export/test-mappe";
 import { LESE_FEHLER, lesEinDatei } from "./einlesen";
 import { istMappe, lesEinMappe } from "./mappe";
 
@@ -12,54 +12,7 @@ import { istMappe, lesEinMappe } from "./mappe";
  * Luecken, ohne Namensraumpraefix. Wer die Exportmappe in Excel oeffnet, ein Datum eintippt und
  * speichert, schickt etwas anderes zurueck. Diese Datei baut solche Mappen von Hand, damit jeder
  * Zweig des Lesers eine Fixture hat, die nur er richtig liest.
- *
- * Das ZIP hier ist minimal (keine Pruefsumme, der Leser prueft keine), aber gueltig im Aufbau:
- * lokale Koepfe, zentrales Verzeichnis, Endsatz.
  */
-
-type Dateien = Record<string, string>;
-
-/** Baut ein ZIP; `packen` entscheidet zwischen Verfahren 8 (deflate) und 0 (gespeichert). */
-function zip(dateien: Dateien, packen = true): Uint8Array {
-  const lokal: Buffer[] = [];
-  const zentral: Buffer[] = [];
-  let versatz = 0;
-  for (const [name, inhalt] of Object.entries(dateien)) {
-    const roh = Buffer.from(inhalt, "utf8");
-    const daten = packen ? deflateRawSync(roh) : roh;
-    const namenBytes = Buffer.from(name, "utf8");
-
-    const kopf = Buffer.alloc(30);
-    kopf.writeUInt32LE(0x04034b50, 0);
-    kopf.writeUInt16LE(20, 4);
-    kopf.writeUInt16LE(packen ? 8 : 0, 8);
-    kopf.writeUInt32LE(daten.length, 18);
-    kopf.writeUInt32LE(roh.length, 22);
-    kopf.writeUInt16LE(namenBytes.length, 26);
-    lokal.push(kopf, namenBytes, daten);
-
-    const eintrag = Buffer.alloc(46);
-    eintrag.writeUInt32LE(0x02014b50, 0);
-    eintrag.writeUInt16LE(20, 4);
-    eintrag.writeUInt16LE(20, 6);
-    eintrag.writeUInt16LE(packen ? 8 : 0, 10);
-    eintrag.writeUInt32LE(daten.length, 20);
-    eintrag.writeUInt32LE(roh.length, 24);
-    eintrag.writeUInt16LE(namenBytes.length, 28);
-    eintrag.writeUInt32LE(versatz, 42);
-    zentral.push(eintrag, namenBytes);
-
-    versatz += kopf.length + namenBytes.length + daten.length;
-  }
-  const verzeichnis = Buffer.concat(zentral);
-  const ende = Buffer.alloc(22);
-  ende.writeUInt32LE(0x06054b50, 0);
-  ende.writeUInt16LE(Object.keys(dateien).length, 8);
-  ende.writeUInt16LE(Object.keys(dateien).length, 10);
-  ende.writeUInt32LE(verzeichnis.length, 12);
-  ende.writeUInt32LE(versatz, 16);
-  return new Uint8Array(Buffer.concat([...lokal, verzeichnis, ende]));
-}
 
 const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
 const NS_R = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -71,7 +24,7 @@ const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships
  * Leser, der den Namen raet statt der Beziehung zu folgen, liest also sichtbar das Falsche.
  */
 function excelMappe(blattXml: string, zusatz: { workbookPr?: string; packen?: boolean } = {}): Uint8Array {
-  return zip(
+  return packeZip(
     {
       "[Content_Types].xml": "<Types/>",
       "_rels/.rels": `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
@@ -229,6 +182,6 @@ describe("radio-mappe: was keine Mappe ist oder keine lesbare", () => {
      */
     const aufgeblasen = blatt(" ".repeat(33 * 1024 * 1024));
     const ergebnis = lesEinDatei(excelMappe(aufgeblasen));
-    expect(ergebnis.ok ? "" : ergebnis.fehler).toBe(LESE_FEHLER);
+    expect(ergebnis.ok ? "" : ergebnis.fehler).toBe("Die Excel-Datei ist entpackt zu groß.");
   });
 });

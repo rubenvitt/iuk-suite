@@ -36,7 +36,24 @@ Die Gruppenliste liegt ungetrackt unter `.betrieb-lokal/pocketid-gruppen.md`.
 nicht den **falschen** Wert, und für dieses Modul gibt es bewusst keine Suite-Admin-Rückfallebene.
 Ein falscher Wert ist ein stummes 404 für alle vier Personen.
 
-### D6 — Der direkte Weg bleibt offen
+### D6 — Der direkte Weg bleibt offen (abgelöst am 30.12.2026: er ist zu)
+
+> **Nachtrag 30.12.2026 (IDA-510).** Seit dem Umzug auf iuk-server führt kein Weg mehr an Cloudflare vorbei.
+> Belegt aus der Konfiguration im Repo `iuk-server`, nicht am laufenden Server gemessen:
+>
+> - Die NixOS-Firewall lässt von außen nur SSH zu (`modules/base.nix`, `allowedTCPPorts`).
+> - Der Tunnel ist der einzige Weg herein, Traefik lauscht nur an `127.0.0.1:8100` (`stacks/proxy/compose.yaml`).
+>   Auch über Tailscale ist der Port damit nicht erreichbar.
+> - Die Suite veröffentlicht keinen Port (`compose.yaml`, Dienst `suite`).
+>
+> Übrig bleiben Prozesse auf dem Server selbst und Container im Docker-Netz `proxy`; wer dort Code ausführt,
+> kann den Kopf noch setzen. Das ist hingenommen. **Wer Traefik an eine andere Adresse bindet oder der Suite
+> einen Port gibt, öffnet D6 wieder.**
+>
+> Unabhängig davon zählt IPv6 jetzt je /56, und ein Wert, der keine IP-Adresse ist, bekommt keinen eigenen
+> Schlüssel (`clientIpAus`, `src/core/ratelimit.ts`). Die beiden modulweiten Zähler bleiben die tragende
+> Abwehr: viele echte Adressen kann ein Angreifer weiterhin haben. Der Rest des Abschnitts ist der Stand
+> vom 04.08.2026.
 
 **Entschieden: an der Infrastruktur wird nichts geändert.**
 
@@ -133,7 +150,8 @@ Keine Entscheidungen mehr — Handgriffe. Sie gehören ins Cutover-Runbook.
 - [ ] `backups/` aus dem Volume `lagerbuch_data` wegsichern, **vor** dem Abbau (D1)
 - [ ] Cutover-Anschreiben: Codes nur noch sperrbar (D11) · Lesezeichen-Symbol wird das der Suite
       (D12) · ggf. „Kärtchen neu scannen" (D4)
-- [ ] Restlücke aus D6 in die Cutover-Übergabe schreiben, nicht in eine Fußnote
+- [x] Restlücke aus D6 in die Cutover-Übergabe schreiben, nicht in eine Fußnote (entfallen, D6 ist seit dem
+      Umzug auf iuk-server zu; Nachtrag oben)
 - [ ] Import in `tokens`: Spalten immer namentlich nennen, nie `SELECT *` — Alt-Schema und
       regeneriertes Schema tragen ab Position 4 eine andere Spaltenreihenfolge (B1, b6b5a96); die
       still gefährlichste Variante ist ohnehin keine `SELECT *`, sondern eine von Hand geschriebene,
