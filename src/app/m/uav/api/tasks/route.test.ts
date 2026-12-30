@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { rmSync } from "node:fs";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 
 /*
  * DER KATALOG IST OHNE ANMELDUNG LESBAR — und das ist der Prüfgegenstand.
@@ -20,7 +20,7 @@ beforeEach(async () => {
   process.env.DATA_DIR = DIR;
   process.env.SUITE_HOST_UAV = "uav-training.iuk-ue.de";
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("uav");
   const { getDb } = await import("../../_db/client");
   const q = await import("../../_lib/queries");
   q.taskAnlegen(getDb(), {

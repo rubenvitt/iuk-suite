@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 
 const DIR = "./.data/einsatzbuch-api-quantensicher-test";
 const HOST = "einsatzbuch.localtest.me";
@@ -13,7 +13,7 @@ beforeEach(() => {
   delete process.env.SUITE_HOST_EINSATZBUCH;
   delete process.env.EINSATZBUCH_SCHLUESSEL_KEK;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("einsatzbuch");
 });
 
 const req = (bearer?: string, host = HOST) =>

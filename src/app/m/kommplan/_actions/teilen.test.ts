@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rmSync } from "node:fs";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 
 const DIR = "./.data/kommplan-actions-teilen-test";
 let nutzer: { id: string; name: string; groups: string[] } | null = null;
@@ -12,7 +12,7 @@ beforeEach(() => {
   rmSync(DIR, { recursive: true, force: true });
   process.env.DATA_DIR = DIR;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("kommplan");
   nutzer = null;
   verzeichnis.search.mockReset().mockResolvedValue({ status: "unconfigured", people: [] });
   verzeichnis.list.mockReset().mockResolvedValue({ status: "unconfigured", people: [] });

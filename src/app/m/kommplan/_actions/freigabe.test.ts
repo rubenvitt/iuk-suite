@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rmSync } from "node:fs";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 
 const DIR = "./.data/kommplan-actions-freigabe-test";
 let gruppen: string[] | null = null;
@@ -10,7 +10,7 @@ beforeEach(async () => {
   rmSync(DIR, { recursive: true, force: true });
   process.env.DATA_DIR = DIR;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("kommplan");
   const { seedLokalKommplan } = await import("../_lib/seedLokal");
   await seedLokalKommplan((await import("../_db/client")).getDb());
   gruppen = null;

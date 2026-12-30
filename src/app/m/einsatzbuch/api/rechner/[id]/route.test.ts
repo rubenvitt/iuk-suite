@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 
 const DIR = "./.data/einsatzbuch-api-rechner-id-test";
 const HOST = "einsatzbuch.localtest.me";
@@ -13,7 +13,7 @@ beforeEach(() => {
   process.env.DATA_DIR = DIR;
   delete process.env.SUITE_HOST_EINSATZBUCH;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("einsatzbuch");
 });
 
 function req(o: { bearer?: string; host?: string } = {}) {

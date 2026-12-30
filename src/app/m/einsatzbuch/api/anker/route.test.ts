@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 
 /** `after()` gibt es nur in einer Anfrage von Next; hier läuft der Rückruf sofort und wird gemerkt. */
 const nachher: Promise<unknown>[] = [];
@@ -22,7 +22,7 @@ beforeEach(() => {
   process.env.DATA_DIR = DIR;
   delete process.env.SUITE_HOST_EINSATZBUCH;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("einsatzbuch");
 });
 
 function req(o: { body?: unknown; bearer?: string; host?: string } = {}) {

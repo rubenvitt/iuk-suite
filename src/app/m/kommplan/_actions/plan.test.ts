@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 
 const DIR = "./.data/kommplan-actions-plan-test";
 let gruppen: string[] | null = null;
@@ -11,7 +11,7 @@ beforeEach(() => {
   rmSync(DIR, { recursive: true, force: true });
   process.env.DATA_DIR = DIR;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("kommplan");
   gruppen = null;
 });
 

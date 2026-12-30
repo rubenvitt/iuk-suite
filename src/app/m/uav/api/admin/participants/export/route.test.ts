@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { rmSync } from "node:fs";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 import { blattnamen, mappenBytes, zeichenketten } from "@/core/export/test-mappe";
 
 const DIR = "./.data/uav-admin-participants-export-test";
@@ -11,7 +11,7 @@ beforeEach(() => {
   rmSync(DIR, { recursive: true, force: true });
   process.env.DATA_DIR = DIR; process.env.SUITE_HOST_UAV = "uav-training.iuk-ue.de";
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("uav");
   gruppen = null;
 });
 

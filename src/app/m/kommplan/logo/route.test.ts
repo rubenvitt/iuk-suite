@@ -3,7 +3,7 @@ import { rmSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import { queryAuditEvents } from "@/core/audit/storage";
 import type { AvErgebnis } from "@/core/av/scanner";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 import { LOGO_FEHLER } from "../_lib/logo/logoTyp";
 
 const DIR = "./.data/kommplan-logo-route-test";
@@ -18,7 +18,7 @@ beforeEach(() => {
   rmSync(DIR, { recursive: true, force: true });
   process.env.DATA_DIR = DIR;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("kommplan");
   gruppen = ["kommplan-admin"]; befund = { art: "clean" }; scans = 0;
 });
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { rmSync } from "node:fs";
-import { migrateAllModules } from "@/core/bootstrap";
+import { migriereModule } from "@/core/test-datenbank";
 
 const DIR = "./.data/uav-sync-test";
 vi.mock("@/core/auth", () => ({ auth: async () => null }));
@@ -12,7 +12,7 @@ beforeEach(async () => {
   rmSync(DIR, { recursive: true, force: true });
   process.env.DATA_DIR = DIR; process.env.SUITE_HOST_UAV = HOST;
   delete (globalThis as { __suiteDb?: unknown }).__suiteDb;
-  migrateAllModules();
+  migriereModule("uav");
   const { getDb } = await import("../../_db/client");
   const q = await import("../../_lib/queries");
   q.teilnehmerAnlegen(getDb(), "Ada", null);
