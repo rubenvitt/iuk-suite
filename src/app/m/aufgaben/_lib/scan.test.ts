@@ -377,7 +377,16 @@ it("audit separates a started scan worker from the triggering request actor", as
   const task = legeAufgabeFuer(person.id);
   const datei = legeDatei(task, "offen");
   t.sqlite.exec("DELETE FROM audit_outbox");
-  withAuditContext({ actor: { kind: "user", id: person.sub } }, () => starteAufgabenScanArbeiter(t.db));
+  // Der Arbeiter liest seine Konfiguration aus der Umgebung. Ohne Vorgabe fragte er den echten DNS nach
+  // `clamav`, und dessen Antwort kann länger dauern, als `waitFor` wartet.
+  const [port] = await freiePorts(1);
+  vi.stubEnv("AUFGABEN_AV_HOST", "127.0.0.1");
+  vi.stubEnv("AUFGABEN_AV_PORT", String(port));
+  try {
+    withAuditContext({ actor: { kind: "user", id: person.sub } }, () => starteAufgabenScanArbeiter(t.db));
+  } finally {
+    vi.unstubAllEnvs();
+  }
   await vi.waitFor(() => {
     const rows = t.sqlite.prepare("SELECT actor FROM audit_outbox WHERE object_type = 'dateien'").all() as { actor: string }[];
     expect(rows.length).toBeGreaterThan(0);
