@@ -510,6 +510,16 @@ neueren Merges. Vorher war genau dieser Fall bei jeder Freigabe eines älteren L
 **roter** Abbruch (gemessen am 2026-08-28, Lauf 33179101270) — ein Fehlerbild ohne
 Fehler, sichtbar als „nur der jeweils neueste Lauf wird grün".
 
+**Mehrere Merges kurz nacheinander** (IDA-526): Die `deploy`-Jobs warten alle in einer
+Schlange (`queue: max`), keiner verdrängt den anderen. Maßgeblich ist allein `:latest`, nicht
+der Kopf von `main`: ausgerollt wird der neueste Stand, für den es ein Image gibt. Ist die CI
+des neuesten Merges rot oder ändert er nur die Desktop-App, geht der davor live. Ein
+Zwischenstand kann dabei kurz live sein, bis der nächste Lauf fertig ist.
+
+Ist der Job **`rollout-fehlt`** rot, wurde ein `deploy` abgebrochen oder übersprungen, obwohl
+das Image da ist: am selben Lauf `deploy` neu starten. Was live ist, zeigt `revision` unter
+`https://iuk-ue.de/api/health/portal`.
+
 Bricht der Job dagegen **rot** ab, war genau dieser Beweis nicht möglich. Ist Y neuer
 als X, ist der `merge`-Job dieses Laufs nicht durchgelaufen (oder hat die Manifest-Liste
 nicht getaggt) — dann dort ins Protokoll schauen, nicht auf den Server. Trägt das Tag
