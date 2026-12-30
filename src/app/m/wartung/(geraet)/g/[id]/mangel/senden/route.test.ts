@@ -10,7 +10,10 @@ const h = vi.hoisted(() => ({
   turnstile: vi.fn<(token: string, aktion: string) => Promise<boolean>>(async () => true),
   schon: vi.fn<() => boolean | "fremd">(() => false),
   melden: vi.fn(),
-  bremse: vi.fn(() => true),
+  gesperrt: vi.fn(() => false),
+  gebucht: vi.fn(),
+  fotoErlaubt: vi.fn(() => true),
+  geraet: vi.fn(),
 }));
 
 vi.mock("@/core/auth", () => ({ auth: async () => (h.viewer ? { user: h.viewer } : null) }));
@@ -19,12 +22,12 @@ vi.mock("@/core/turnstile/server", () => ({ pruefeTurnstile: h.turnstile }));
 vi.mock("../../../../../_db/client", () => ({ getDb: () => ({}) }));
 vi.mock("../../../../../_lib/host", () => ({ hostAbweisung: () => null }));
 vi.mock("../../../../../_lib/heute", () => ({ heute: () => "2026-11-10" }));
-vi.mock("../../../../../_lib/bremse", () => ({ meldungOhneAnmeldungErlaubt: h.bremse }));
+vi.mock("../../../../../_lib/bremse", () => ({ meldungGesperrt: h.gesperrt, meldungGebucht: h.gebucht, fotoVersuchErlaubt: h.fotoErlaubt }));
 vi.mock("../../../../../_lib/zugang", () => ({
   hatWartungZugang: (g: string[]) => g.includes("wartung"), anzeigename: () => "Mitglied",
 }));
 vi.mock("../../../../../_lib/schreiben", () => ({
-  Abgelehnt: class extends Error {}, schonGesendet: h.schon, mangelMelden: h.melden,
+  Abgelehnt: class extends Error {}, schonGesendet: h.schon, mangelMelden: h.melden, aktivesGeraet: h.geraet,
 }));
 
 import { POST } from "./route";
@@ -44,10 +47,10 @@ function senden(token?: string, foto?: Blob): Promise<Response> {
 
 beforeEach(() => {
   h.viewer = null;
-  for (const f of [h.turnstile, h.schon, h.melden, h.bremse]) f.mockClear();
+  for (const f of [h.turnstile, h.schon, h.melden, h.gesperrt, h.gebucht, h.fotoErlaubt, h.geraet]) f.mockClear();
   h.turnstile.mockResolvedValue(true);
   h.schon.mockReturnValue(false);
-  h.bremse.mockReturnValue(true);
+  h.gesperrt.mockReturnValue(false);
 });
 
 describe("Mangel melden mit Turnstile (IDA-341)", () => {
@@ -64,7 +67,8 @@ describe("Mangel melden mit Turnstile (IDA-341)", () => {
     expect(r.status).toBe(400);
     expect(await r.json()).toEqual({ ok: false, fehler: expect.stringContaining("automatische Einsendungen") });
     expect(h.turnstile).toHaveBeenCalledWith("", "wartung_mangel");
-    expect(h.bremse).not.toHaveBeenCalled();
+    expect(h.gesperrt).not.toHaveBeenCalled();
+    expect(h.gebucht).not.toHaveBeenCalled();
     expect(h.melden).not.toHaveBeenCalled();
   });
 
@@ -93,6 +97,7 @@ describe("Virenscan des Fotos (IDA-494)", () => {
       expect(r.status).toBe(status);
       expect(await r.json()).toEqual({ ok: false, fehler: "Satz", feld: "foto" });
     }
+    expect(h.gebucht).not.toHaveBeenCalled();
     expect(h.melden).not.toHaveBeenCalled();
   });
 });

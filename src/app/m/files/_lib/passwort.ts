@@ -17,6 +17,7 @@
  * und ein Wert aus einem Client-Modul käme dort als Client-Referenz statt als
  * Wert an (Falle 6 in `docs/design/README.md`).
  */
+import { verify } from "@node-rs/bcrypt";
 import bcrypt from "bcryptjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookiesSicher } from "@/core/lokalHttp";
@@ -87,16 +88,23 @@ export function cookieName(shareId: string): string {
  * Prüft ein Passwort gegen einen gespeicherten Hash.
  *
  * `hash` darf `null` sein, weil `shares.password_hash` nullable ist und die
- * Aufrufer die Spalte bekommen, wie sie ist. `bcrypt.compareSync("x", null)`
- * **wirft** („Illegal arguments: string, object"); auf einer öffentlichen
- * Byte-Route wäre das HTTP 500 statt der spezifizierten 401. Ein Share ohne
- * Passwort ist hier kein Freibrief, sondern eine Ablehnung: „hat kein Passwort"
- * beantwortet nicht die Frage „ist dieses Passwort richtig".
+ * Aufrufer die Spalte bekommen, wie sie ist; `verify("x", null)` lehnt mit einem
+ * `TypeError` ab, und auf einer öffentlichen Route wäre das HTTP 500 statt der
+ * spezifizierten 401. Ein Share ohne Passwort ist hier kein Freibrief, sondern
+ * eine Ablehnung: „hat kein Passwort" beantwortet nicht die Frage „ist dieses
+ * Passwort richtig".
+ *
+ * NATIV UND IM THREAD-POOL (IDA-514, F15), nicht mit `bcryptjs`: das rechnet auch
+ * in seiner asynchronen Form im Event-Loop. Gemessen am 2026-12-30 mit cost 12:
+ * `bcryptjs` 258 ms je Prüfung, in denen die ganze Suite steht; `@node-rs/bcrypt`
+ * 196 ms neben dem Event-Loop (längste Lücke bei acht parallelen Prüfungen: 9 ms).
+ * Dass beide dieselben Hashes lesen, hält `abhaengigkeiten.test.ts` fest. Wie viele
+ * zugleich laufen, begrenzt `pruefPlatz.ts`.
  */
-export function bcryptVerify(passwort: string, hash: string | null | undefined): boolean {
+export async function bcryptVerify(passwort: string, hash: string | null | undefined): Promise<boolean> {
   if (!hash || !passwort) return false;
   try {
-    return bcrypt.compareSync(passwort, hash);
+    return await verify(passwort, hash);
   } catch {
     // Unrat in der Spalte (abgeschnitten, fremdes Format) ist eine Ablehnung,
     // kein Absturz — sonst entscheidet eine kaputte Zeile über den Statuscode.

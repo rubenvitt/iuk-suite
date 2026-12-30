@@ -432,6 +432,24 @@ describe("erfundene Freigabe-IDs", () => {
 });
 
 // ---------------------------------------------------------------------------
+// 4c. Viele Absender zugleich: begrenzte Zahl gleichzeitiger Prüfungen (IDA-514).
+// ---------------------------------------------------------------------------
+
+describe("verteilte Versuche an einer Freigabe", () => {
+  it("rechnen höchstens elf auf einmal, der Rest bekommt 429; eine andere Freigabe öffnet weiter", async () => {
+    // Zwanzig Absender, keiner auch nur in der Nähe seines eigenen Zählers.
+    const flut = Array.from({ length: 20 }, (_, i) => rufe(SHARE_A, { password: FALSCHES_PASSWORT }, { ip: `203.0.${i}.7` }));
+    const andere = rufe(SHARE_B, { password: PASSWORT }, { ip: "198.51.100.1" });
+    const status = (await Promise.all(flut)).map((a) => a.status);
+    expect(status.filter((s) => s === 401)).toHaveLength(11);
+    expect(status.filter((s) => s === 429)).toHaveLength(9);
+    expect((await andere).status).toBe(200);
+    // Danach ist nichts ausgesperrt.
+    expect((await rufe(SHARE_A, { password: PASSWORT }, { ip: "203.0.99.7" })).status).toBe(200);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // 5. Share-Bindung des Cookies.
 // ---------------------------------------------------------------------------
 

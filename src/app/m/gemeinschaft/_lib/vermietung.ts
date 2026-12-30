@@ -117,9 +117,9 @@ export function zeichnenErlaubt(db: GemeinschaftSchreiber, art: Dokumentart): bo
   return db.select({ z: vertragsvorlage.zeichnen }).from(vertragsvorlage).where(and(eq(vertragsvorlage.raum, RAUM), eq(vertragsvorlage.art, art))).get()?.z ?? true;
 }
 
-/** Wie viele Anfragen seit `ab` eingegangen sind — das Mengenbudget gegen Massenabsenden liegt in der Datenbank. */
-export function anfragenSeit(db: GemeinschaftSchreiber, ab: number): number {
-  return db.select({ n: count() }).from(anfrage).where(gt(anfrage.eingegangenAm, ab)).get()?.n ?? 0;
+/** Wie viele Anfragen ohne Anmeldung seit `ab` eingegangen sind — das Mengenbudget gegen Massenabsenden liegt in der Datenbank. */
+export function anfragenOhneAnmeldungSeit(db: GemeinschaftSchreiber, ab: number): number {
+  return db.select({ n: count() }).from(anfrage).where(and(gt(anfrage.eingegangenAm, ab), eq(anfrage.mitglied, false))).get()?.n ?? 0;
 }
 
 /* ---------------- Öffentlich schreiben ---------------- */

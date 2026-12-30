@@ -4,7 +4,8 @@
  * Handler riegelt selbst: Host, Herkunft, Zugriff (Konto, Meldelink in `?k=`, Sitzung dieses Fahrzeugs), Größe.
  *
  * Über den Meldelink zusätzlich Turnstile (wenn eingerichtet), danach die Notbremse — in dieser Reihenfolge, damit
- * Sendungen ohne gültiges Token sie nicht für echte leeren. Eine schon angelegte Sendung kommt ohne neue Prüfung
+ * Sendungen ohne gültiges Token sie nicht für echte leeren. Gebucht wird erst die angenommene Meldung (IDA-514):
+ * falscher Punkt, fehlender Text oder ein abgelehntes Foto verbrauchen nichts. Eine schon angelegte Sendung kommt ohne neue Prüfung
  * durch: ihr Token ist bei Cloudflare verbraucht. Die Kartensitzung hat ihre eigene Notbremse (IDA-508).
  */
 import { withAuditContext } from "@/core/audit/server";
@@ -12,7 +13,7 @@ import { TURNSTILE_ABGELEHNT, TURNSTILE_AKTIONEN, TURNSTILE_FELD } from "@/core/
 import { pruefeTurnstile } from "@/core/turnstile/server";
 import { getDb } from "../../_db/client";
 import { NichtGefunden } from "../../_lib/daten";
-import { linkMeldungErlaubt, sitzungsMeldungErlaubt, ZU_VIELE_MELDUNGEN } from "../../_lib/technik/bremse";
+import { linkFotosErlaubt, linkMeldungGebucht, linkMeldungGesperrt, sitzungsMeldungErlaubt, ZU_VIELE_MELDUNGEN } from "../../_lib/technik/bremse";
 import { vorabKennungen } from "../../_lib/technik/check";
 import { TechnikFehler } from "../../_lib/technik/daten";
 import { direktVorhanden, meldeFahrzeuge, speichereDirektmeldung } from "../../_lib/technik/direkt";
@@ -59,9 +60,7 @@ export async function POST(req: Request): Promise<Response> {
       if (!meldeFahrzeuge(db).some((f) => f.id === eingabe.stammId)) return antwort(404, { ok: false, fehler: "Dieses Fahrzeug gibt es nicht mehr." });
       const token = formular.get(TURNSTILE_FELD);
       if (!(await pruefeTurnstile(typeof token === "string" ? token : "", TURNSTILE_AKTIONEN.fahrzeug))) return antwort(400, { ok: false, fehler: TURNSTILE_ABGELEHNT });
-      if (!linkMeldungErlaubt(eingabe.stammId)) {
-        return antwort(429, { ok: false, fehler: ZU_VIELE_MELDUNGEN });
-      }
+      if (linkMeldungGesperrt(zugriff.link.id, eingabe.stammId)) return antwort(429, { ok: false, fehler: ZU_VIELE_MELDUNGEN });
     }
     if (zugriff.art === "sitzung" && !sitzungsMeldungErlaubt(zugriff.sitzung)) return antwort(429, { ok: false, fehler: ZU_VIELE_MELDUNGEN });
 
@@ -69,13 +68,20 @@ export async function POST(req: Request): Promise<Response> {
     const vorab = vorabKennungen({ punkte: [], frei: alle });
     const ziele = new Map<string, FotoZiel>();
     for (const m of alle) if (m.fotos > 0) ziele.set(m.schluessel, { ...vorab.get(m.schluessel)!, anzahl: m.fotos });
+    if (zugriff.art === "link" && ziele.size > 0 && !linkFotosErlaubt(zugriff.link.id)) return antwort(429, { ok: false, fehler: ZU_VIELE_MELDUNGEN });
     const fotos = await nimmFotos(formular, ziele);
     if (!fotos.ok) return antwort(fotos.status, { ok: false, fehler: fotos.fehler, feld: `mangel.${fotos.schluessel}` });
     const anzahl = gezaehlt(fotos.abgelegt);
     for (const m of alle) m.fotos = anzahl.get(vorab.get(m.schluessel)!.id) ?? 0;
 
     try {
+      // Noch einmal: während der Virenscans können andere Meldungen das Budget verbraucht haben.
+      if (zugriff.art === "link" && linkMeldungGesperrt(zugriff.link.id, eingabe.stammId)) {
+        await entferneFotos(fotos.abgelegt);
+        return antwort(429, { ok: false, fehler: ZU_VIELE_MELDUNGEN });
+      }
       const r = speichereDirektmeldung(db, eingabe, new Map([...vorab].map(([k, v]) => [k, v.id])));
+      if (zugriff.art === "link" && !r.schon) linkMeldungGebucht(zugriff.link.id, eingabe.stammId);
       if (r.schon) await entferneFotos(fotos.abgelegt);
       return antwort(200, { ok: true });
     } catch (f) {
