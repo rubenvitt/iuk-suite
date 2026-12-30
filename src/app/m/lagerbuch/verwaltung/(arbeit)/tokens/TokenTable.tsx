@@ -23,7 +23,7 @@ import { SPACE } from "@/core/theme/tokens";
 import type { Einheitenart } from "../../../_lib/konstanten";
 import { setzeOrtCodeZurueck } from "../../../_actions/ortCodes";
 import { setTokenAktiv } from "../../../_actions/tokens";
-import { istLangerCode } from "../../../_lib/code";
+import { istLangerCode, kurzerCodeHinweis } from "../../../_lib/code";
 import { falte } from "../../../_lib/suche";
 import { SCHRIFT } from "../../../_lib/schrift";
 import { Chip } from "../../../_ui/Chip";
@@ -330,7 +330,7 @@ export function TokenTable({ zeilen }: { zeilen: TokenAnzeigeZeile[] }) {
       sorter: nachText<TokenAnzeigeZeile>((zeile) => zeile.code),
       /*
        * ⚠️ „ALTE FORM" STEHT NUR AN AKTIVEN CODES — DRK-442. Ein gesperrter
-       * 6-stelliger Code ist erledigt; ein aktiver gilt noch, aber hinter der
+       * 6-stelliger Code ist erledigt; ein aktiver gilt bis zum Stichtag, hinter der
        * Sperre, die ein Angreifer für neue Geräte auslösen kann. Die Zeile sagt,
        * was zu tun ist, nicht nur, was ist.
        */
@@ -346,7 +346,8 @@ export function TokenTable({ zeilen }: { zeilen: TokenAnzeigeZeile[] }) {
             <div style={{ ...SCHRIFT.neben, maxWidth: "24ch" }} data-testid="lb-token-alte-form">
               {/* IDA-379 — „kurzer Code" statt „alte Form": die Zeile nennt, was
                   man sieht (6 statt 28 Zeichen), nicht eine Versionsgeschichte. */}
-              {zeile.zuruecksetzbar ? "kurzer Code — neu erzeugen und Karte neu drucken" : "kurzer Code"}
+              {kurzerCodeHinweis(code, new Date())}
+              {zeile.zuruecksetzbar ? " — neu erzeugen und Karte neu drucken" : ""}
             </div>
           ) : null}
         </div>

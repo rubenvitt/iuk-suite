@@ -7,16 +7,18 @@ import { describe, expect, it } from "vitest";
  * (`_db/quiz.ts`) holen das Auto-Ende nicht selbst nach — sonst liefe je SSE-Verbindung und POST
  * eine zweite Schreibtransaktion, und ihre Enden würden nicht gemeldet. Das tut der Aufrufer mit
  * `holeAutoEndeNach` (`_lib/quiz/stand.ts`). Diese Datei hält fest, dass jede Datei, die eine der
- * beiden aufruft, vorher `holeAutoEndeNach` aufruft.
+ * beiden aufruft, vorher `holeAutoEndeNach` aufruft. `sucheRunde` (`_lib/quiz/codeSuche.ts`) reicht
+ * `offeneRundePerCode` nur weiter: sie selbst ist ausgenommen, ihre Aufrufer sind es nicht.
  */
 const WURZEL = "src/app/m/feedback";
-const LESER = /\b(offeneRundePerCode|starteOderHoleRunde)\(/;
+const LESER = /\b(offeneRundePerCode|starteOderHoleRunde|sucheRunde)\(/;
+const AUSGENOMMEN = [join("_db", "quiz.ts"), join("quiz", "codeSuche.ts")];
 
 function quellen(verzeichnis: string, treffer: string[] = []): string[] {
   for (const eintrag of readdirSync(verzeichnis)) {
     const pfad = join(verzeichnis, eintrag);
     if (statSync(pfad).isDirectory()) quellen(pfad, treffer);
-    else if (/\.tsx?$/.test(eintrag) && !/\.test\.tsx?$/.test(eintrag) && !pfad.endsWith(join("_db", "quiz.ts")))
+    else if (/\.tsx?$/.test(eintrag) && !/\.test\.tsx?$/.test(eintrag) && !AUSGENOMMEN.some((a) => pfad.endsWith(a)))
       treffer.push(pfad);
   }
   return treffer;

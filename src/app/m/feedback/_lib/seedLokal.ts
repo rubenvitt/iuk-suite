@@ -22,6 +22,7 @@ import type { QuizFrage } from "@/app/m/feedback/_lib/quiz/fragen";
 import { eq } from "drizzle-orm";
 import { STANDARD_QUESTIONS } from "@/app/m/feedback/_lib/questions";
 import { buildToken } from "@/app/m/feedback/_lib/token";
+import { ZUGANG_ALPHABET } from "@/core/helferlink/code";
 import {
   computeClosesAt,
   DEFAULT_CLOSE_AFTER_HOURS,
@@ -535,7 +536,7 @@ export function lokaleHerkunft(): string {
 }
 
 /** Der Demo-Abholcode — fest, damit man lokal „Antwort abholen" ohne Suche ausprobieren kann. */
-export const EHRLICH_DEMO_CODE = "LINDE-3307-OTTER";
+export const EHRLICH_DEMO_CODE = "DEM0-C0DE-DEM0-C0DE";
 
 /**
  * „Ehrlich gesagt" (IDA-314): fünf Mitteilungen wie im POC, nur erfundene Namen. Gate ist eine leere Tabelle —
@@ -550,10 +551,10 @@ function seedEhrlichGesagt(db: BetterSQLite3Database<typeof schema>, jetzt: Date
   const erledigt = legeMitteilungAn(db, { ...ohne, thema: "Dienstabend", text: "Die Dienstabende fangen fast nie pünktlich an. Wer pünktlich ist, wartet oft 20 Minuten.", antwortweg: "keine" }, tag(24));
   legeNotizAn(db, erledigt.id, "Erika Mustermann", "Mit der Gruppenleitung besprochen, Beginn ab November mit kurzer Ansage.", tag(20));
   setzeStatus(db, erledigt.id, "erledigt", tag(20));
-  // Der Demo-Code: fester Zufall, damit „LINDE-3307-OTTER" herauskommt (Wort 16, Zahl 2307, Wort 21).
-  const folge = [16, 2307, 21];
+  // Der Demo-Code: fester Zufall, damit `EHRLICH_DEMO_CODE` herauskommt.
+  const folge = [...EHRLICH_DEMO_CODE.replaceAll("-", "")].map((z) => ZUGANG_ALPHABET.indexOf(z));
   let i = 0;
-  const beantwortet = legeMitteilungAn(db, { ...ohne, thema: "Einsatz & Dienst", text: "Die Dienstplanung für den Weihnachtsmarkt kam sehr kurzfristig. Mit Kindern ist das kaum zu schaffen. Könnte man die Liste früher rausgeben?", antwortweg: "code" }, tag(9), () => folge[i++ % 3]);
+  const beantwortet = legeMitteilungAn(db, { ...ohne, thema: "Einsatz & Dienst", text: "Die Dienstplanung für den Weihnachtsmarkt kam sehr kurzfristig. Mit Kindern ist das kaum zu schaffen. Könnte man die Liste früher rausgeben?", antwortweg: "code" }, tag(9), () => folge[i++ % folge.length]);
   gibAntwortFrei(db, beantwortet.id, "Max Mustermann", "Danke für den Hinweis. Wir sprechen das beim nächsten Leitungstreffen an. Wie viel Vorlauf bräuchtest du?", tag(7));
   setzeRueckfrage(db, beantwortet.id, true);
   legeMitteilungAn(db, { ...ohne, thema: null, text: "Ich fand die Übung am Samstag richtig gut organisiert. Danke an alle, die das vorbereitet haben!", antwortweg: "keine" }, tag(6));

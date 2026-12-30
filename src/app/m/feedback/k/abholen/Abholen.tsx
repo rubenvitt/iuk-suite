@@ -12,6 +12,7 @@ const FEHLER: Record<Exclude<AbholErgebnis, { ok: true }>["fehler"], string> = {
   leer: "Gib zuerst deinen Abholcode ein.",
   unbekannt: "Zu diesem Code gibt es nichts. Prüf die Schreibweise.",
   ratelimit: "Zu viele Versuche. Warte eine Minute.",
+  pause: "Zu viele Versuche. Versuch es in einer Stunde noch einmal.",
 };
 
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
@@ -66,7 +67,6 @@ export function Abholen({ schrift }: { schrift: string }) {
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          placeholder="WORT-0000-WORT"
         />
         <button className={s.knopf} type="submit" style={{ marginTop: 16 }} disabled={holt} aria-busy={holt}>
           {holt ? "Wird gesucht…" : "Antwort ansehen"}

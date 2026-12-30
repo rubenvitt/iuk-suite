@@ -2,6 +2,7 @@ import { withAuditContext } from "@/core/audit/server";
 import { eq } from "drizzle-orm";
 import type { DB } from "../../_db/client";
 import { tokens } from "../../_db/schema";
+import { istKurzerCode, kurzeCodesGelten } from "../code";
 import { createHelferSitzung, type HelferPayload } from "../helferSitzung";
 import { istLagerSchrank } from "../lesepfade/orte";
 
@@ -84,9 +85,11 @@ export type Einloesung = EinloesungTreffer | { ok: false };
  * DER NICHT-TREFFER IST EINE EINZIGE FORM. „unbekannt" und „gesperrt" sind von
  * aussen NICHT unterscheidbar — ein Rueckgabewert, der sie traennte, waere ein
  * Orakel darueber, welche der 10^6 Ziffernfolgen je vergeben waren. Das Gate
- * zeigt fuer beide denselben Satz (§3.9, `grund=code`).
+ * zeigt fuer beide denselben Satz (§3.9, `grund=code`). Dasselbe gilt fuer einen
+ * kurzen Code nach `KURZE_CODES_BIS` (IDA-512), auch wenn seine Zeile noch aktiv ist.
  */
-export async function redeemToken(code: string, db: DB): Promise<Einloesung> {
+export async function redeemToken(code: string, db: DB, jetzt: Date = new Date()): Promise<Einloesung> {
+  if (istKurzerCode(code) && !kurzeCodesGelten(jetzt)) return { ok: false };
   const t = db.select().from(tokens).where(eq(tokens.code, code)).get();
   if (!t || !t.aktiv) return { ok: false };
   return withAuditContext({ actor: { kind: "anonymous" } }, async (): Promise<Einloesung> => {

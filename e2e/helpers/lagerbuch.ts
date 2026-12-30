@@ -56,10 +56,10 @@ export const LAGERBUCH_PORT = E2E_PORT;
  * ungebundenes Kaertchen waehlt weiter frei" in derselben Zeile verschwunden,
  * die sie beweisen soll.
  */
-export const E2E_TOKEN_HELFER = "111-111";
-export const E2E_TOKEN_CHECK = "222-222";
-export const E2E_TOKEN_GERAETE = "333-333";
-export const E2E_TOKEN_FAHRZEUG = "444-444";
+export const E2E_TOKEN_HELFER = "1111-1111-1111-1111-1111-1111-1111";
+export const E2E_TOKEN_CHECK = "2222-2222-2222-2222-2222-2222-2222";
+export const E2E_TOKEN_GERAETE = "3333-3333-3333-3333-3333-3333-3333";
+export const E2E_TOKEN_FAHRZEUG = "4444-4444-4444-4444-4444-4444-4444";
 
 /**
  * Das Fahrzeug, an dem `E2E_TOKEN_FAHRZEUG` haengt — dasselbe, das
@@ -79,7 +79,7 @@ export const E2E_FAHRZEUG_ANDERES_ID = "e2e-geraete-fahrzeug";
  * `E2E_TECHNIK_FAHRZEUG_ID` aus `helpers/fahrzeuge.ts`), und eine Karte an genau dieser Einheit. Nur
  * `e2e/fahrzeuge-technik.spec.ts` benutzt sie: der Technische Check sperrt das Fahrzeug.
  */
-export const E2E_TOKEN_TECHNIK = "555-555";
+export const E2E_TOKEN_TECHNIK = "5555-5555-5555-5555-5555-5555-5555";
 export const E2E_TECHNIK_EINHEIT_ID = "e2e-technik-einheit";
 export const E2E_TECHNIK_EINHEIT_NAME = "E2E Technik KTW";
 
@@ -122,7 +122,7 @@ export const LAGERBUCH_ENV: Record<string, string> = {
   // ≥ ABSENDER — der Absendertest darf die Gesamtbremse nicht ausloesen und damit
   // die Ursache verwischen.
   LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_MIN: "30",
-  LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE: "300",
+  LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE: "60",
 };
 
 /** Absolute Per-Host-URL (§12.6, Punkt 3): `baseURL` zeigt auf den PORTAL-Host,

@@ -146,7 +146,7 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   color: var(--tinte);
-  word-break: break-all;
+  word-break: normal; /* 16 Zeichen: Umbruch an den Bindestrichen, nicht mitten in der Gruppe */
 }
 
 

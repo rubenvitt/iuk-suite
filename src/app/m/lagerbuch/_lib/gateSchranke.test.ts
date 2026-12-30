@@ -333,11 +333,81 @@ describe("die Env-Zahlen wirken", () => {
     expect(s.gateGesperrt("cf:1.2.3.4")).not.toBeNull();
   });
 
-  it("faellt ohne Umgebung auf 5 / 30 / 300", async () => {
+  it("faellt ohne Umgebung auf 5 / 30 / 60", async () => {
     const s = await frisch();
     for (let i = 0; i < 5; i++) s.gateFehlversuchBuchen("cf:1.2.3.4");
     expect(s.gateGesperrt("cf:1.2.3.4")).toBeNull();
     s.gateFehlversuchBuchen("cf:1.2.3.4");
     expect(s.gateGesperrt("cf:1.2.3.4")).not.toBeNull();
+    // 12 Absender zu je 5 Fehlversuchen über zwei Minuten: 60 gebucht, noch offen.
+    vi.advanceTimersByTime(3_600_001);
+    for (let i = 0; i < 60; i++) {
+      if (i === 30) vi.advanceTimersByTime(60_001);
+      s.gateFehlversuchBuchen(`cf:10.0.${i}.1`);
+    }
+    vi.advanceTimersByTime(60_001);
+    expect(s.gateGesperrt("cf:neu")).toBeNull();
+    s.gateFehlversuchBuchen("cf:10.1.0.1");
+    expect(s.gateGesperrt("cf:neu")).toBe(3600);
+  });
+});
+
+describe("IDA-512 — die Stundensperre loest einen Alarm aus", () => {
+  const ENG = {
+    LAGERBUCH_GATE_VERSUCHE_PRO_ABSENDER_PRO_MIN: "3",
+    LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_MIN: "3",
+    LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE: "3",
+  };
+  const FRUEH = new Date("2026-08-01T00:00:00Z");
+  let log: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(async () => {
+    (await import("./gateAlarm"))._gateAlarmZuruecksetzen();
+    log = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => log.mockRestore());
+
+  /** Vier Fehlversuche über zwei Minutenfenster: nur die Stunde ist danach voll. */
+  function stundeFuellen(s: Schranke, anfrage: { merkmal?: string } = {}) {
+    for (let i = 0; i < 4; i++) {
+      if (i === 2) vi.advanceTimersByTime(60_001);
+      s.gateFehlversuchBuchen(`cf:10.0.0.${i}`, anfrage);
+    }
+  }
+
+  it.each([["Unbekannte", {}], ["bekannte Geraete", { merkmal: "m1" }]])("fuer %s, im Log und als Push", async (_, anfrage) => {
+    const s = await frisch(ENG);
+    stundeFuellen(s, anfrage);
+    expect(log).toHaveBeenCalledTimes(1);
+    // Eine ZWEITE Instanz des Moduls (nach `resetModules`) sieht denselben Alarm: so buendelt es Next.
+    vi.resetModules();
+    const { offenerGateAlarm, vermerkeGateAlarm } = await import("./gateAlarm");
+    const alarm = offenerGateAlarm(FRUEH);
+    expect(alarm).not.toBeNull();
+    expect(JSON.stringify(alarm) + JSON.stringify(log.mock.calls)).not.toMatch(/10\.0\.0|m1/);
+    vermerkeGateAlarm([alarm!.id]);
+    expect(offenerGateAlarm(FRUEH)).toBeNull();
+  });
+
+  it("die Minutensperre allein loest keinen aus", async () => {
+    const s = await frisch({ ...ENG, LAGERBUCH_GATE_FEHLVERSUCHE_GESAMT_PRO_STUNDE: "60" });
+    for (let i = 0; i < 9; i++) s.gateFehlversuchBuchen(`cf:10.0.0.${i}`);
+    expect(s.gateGesperrt("cf:neu")).toBe(60);
+    expect(log).not.toHaveBeenCalled();
+    expect((await import("./gateAlarm")).offenerGateAlarm(FRUEH)).toBeNull();
+  });
+
+  it("schickt hoechstens einen Push je 12 Stunden, schreibt aber jede Sperre ins Log", async () => {
+    const s = await frisch(ENG);
+    const { offenerGateAlarm, vermerkeGateAlarm } = await import("./gateAlarm");
+    stundeFuellen(s);
+    vermerkeGateAlarm([offenerGateAlarm(FRUEH)!.id]);
+    vi.advanceTimersByTime(2 * 3_600_000);
+    stundeFuellen(s);
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(offenerGateAlarm(FRUEH)).toBeNull();
+    vi.advanceTimersByTime(12 * 3_600_000);
+    stundeFuellen(s);
+    expect(offenerGateAlarm(FRUEH)).not.toBeNull();
   });
 });

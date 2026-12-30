@@ -219,6 +219,7 @@ import lagerbuchEigenerFachplan from "@/app/m/portal/_lib/neuigkeiten/notizen/la
 import lagerbuchGeraeteImFach from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-geraete-im-fach";
 import lagerbuchLagekarteZeichnen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-lagekarte-zeichnen";
 import lagerbuchZaehlzettelErfassen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-28-zaehlzettel-erfassen";
+import lagerbuchKurzeCodesEnden from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-30-kurze-codes-enden";
 import lagerbuchFahrzeugTechnischPruefen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-29-fahrzeug-technisch-pruefen";
 import lagerbuchGeraeteFristen from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-09-geraete-fristen";
 import lagerbuchPackungUndStueck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2026-12-07-packung-und-stueck";
@@ -480,6 +481,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   lagerbuchGeraeteImFach,
   lagerbuchLagekarteZeichnen,
   lagerbuchZaehlzettelErfassen,
+  lagerbuchKurzeCodesEnden,
   lagerbuchFahrzeugTechnischPruefen,
   kontrolleStornieren,
   ruecklaufVomFahrzeug,

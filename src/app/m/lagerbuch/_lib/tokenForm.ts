@@ -37,12 +37,15 @@
 // `normalisiereCode` O auf 0 und I/L auf 1 zurueck. 32 Zeichen teilen 256, die
 // Ziehung ist damit ohne Verzerrung.
 //
-// ⚠️ DIE ALTE FORM (6 Ziffern, `NNN-NNN`, 10^6) BLEIBT GUELTIG, bis ihre Karte
-// neu gedruckt ist (Betreiberentscheidung 24.09.2026) — aber nur hinter der
-// Sperre. Erzeugt wird sie nie mehr; erkannt wird sie in `code.ts`.
+// ⚠️ DIE ALTE FORM (6 Ziffern, `NNN-NNN`, 10^6) GILT NUR NOCH BIS
+// `KURZE_CODES_BIS` (IDA-512) und bis dahin nur hinter der Sperre. Erzeugt wird
+// sie nie mehr; erkannt wird sie in `code.ts`.
 // Die Form selbst steht seit IDA-316 in `core/helferlink/code.ts`: die Helfer-Links des
 // Verpflegungslagers tragen dieselbe. Die Namen hier bleiben, damit kein Leser umzieht.
 export { ZUGANG_ALPHABET as TOKEN_ALPHABET, ZUGANG_ZEICHEN as TOKEN_ZEICHEN, ZUGANG_GRUPPE as TOKEN_GRUPPE } from "@/core/helferlink/code";
+
+/** Der letzte Tag, an dem ein kurzer Code (`NNN-NNN`) noch gilt, als Kalendertag der Suite-Zone. */
+export const KURZE_CODES_BIS = "2027-01-31";
 
 /**
  * DAS EINGABEFELD FUER EINEN CODE — am Gate (`_ui/Gate.tsx`) und bei der
