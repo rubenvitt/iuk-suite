@@ -4,7 +4,10 @@ import { join } from "node:path";
 
 /**
  * DIE BAUFORM DES ZUGANGSSCHUTZES (IDA-505). lagerbuch steht mit `requiresAuth: false` in der Registry, der
- * Proxy schützt also nichts. Der Riegel ist die erste Anweisung jeder Seite UND jedes Layouts der Verwaltung.
+ * Proxy schützt also nichts, und ein Riegel nur im Layout genügt nicht: meldet eine RSC-Anfrage die Layouts im
+ * `Next-Router-State-Tree` als vorhanden, rendert Next allein das Seitensegment. Deshalb ist der Riegel die
+ * erste Anweisung jeder Seite UND jedes Layouts der Verwaltung. Die Wirkung misst
+ * `e2e/verwaltungsriegel.spec.ts`.
  */
 const WURZEL = "src/app/m/lagerbuch/verwaltung";
 const dateien = readdirSync(WURZEL, { recursive: true, encoding: "utf8" })

@@ -121,6 +121,10 @@ Modul-Metadaten (Auth, Gruppen, Hosts) stehen in `src/core/registry.ts`, je Modu
 - `requiresAuth`/`requiredGroups` gaten nur den Modulzugang. Objekt-Zugehörigkeit **innerhalb** eines
   Moduls wird serverseitig aus der Datenbank aufgelöst, nie aus einem URL-Parameter (IDOR). Vorbild:
   `assertGroupAccess` in `feedback`.
+- **Ein Riegel im Layout schützt die Seite darunter nicht.** Meldet eine RSC-Anfrage das Layout im
+  `Next-Router-State-Tree` als vorhanden, rendert Next nur das Seitensegment (IDA-505, gemessen). In einem Modul
+  mit `requiresAuth: false` ist der Riegel deshalb die erste Anweisung jeder Seite **und** jedes Layouts;
+  `<modul>/riegel.test.ts` prüft die Bauform, `e2e/verwaltungsriegel.spec.ts` die Wirkung.
 - Modul-Admin ist `isModuleAdmin` aus `core/groups`, **nicht** `session.user.isAdmin` (suiteweit).
 - Gruppen im JWT gleicht `core/auth/gruppenAbgleich.ts` je Person höchstens minütlich mit Pocket ID ab
   (Rechte-Seite der Suite: sofort); ohne `POCKET_ID_API_KEY` gilt der Token-Refresh (Takt ≈ 1 Stunde).
