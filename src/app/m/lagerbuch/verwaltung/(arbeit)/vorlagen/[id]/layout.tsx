@@ -8,7 +8,7 @@ import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
  * `loading.tsx` kaeme das `notFound()` der Seite als HTTP 200 an (Falle 23,
  * `CLAUDE.md`); ein Layout rendert oberhalb der Grenze. Warum genau diese
  * Pruefung und nur sie: `_lib/lesepfade/vorhanden.ts`. Der Riegel
- * davor gehoert dazu: jede Flaeche prueft selbst (IDA-505).
+ * davor gehoert dazu: das `(arbeit)`-Layout laeuft nicht immer mit (IDA-505).
  */
 export default async function VorlageVorhanden({
   children,

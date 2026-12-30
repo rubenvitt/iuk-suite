@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   scannerProps: null as ScannerProps | null,
 }));
 
-// Der Riegel der Seite ist hier nicht Gegenstand: `lagerbuch/riegel.test.ts`.
+// Der Riegel der Seite ist hier nicht Gegenstand: `lagerbuch/riegel.test.ts`, `e2e/verwaltungsriegel.spec.ts`.
 vi.mock("../../../../_lib/zugang", () => ({ requireLagerbuchAdmin: vi.fn() }));
 
 vi.mock("../../../../_ui/BarcodeScanner", () => ({

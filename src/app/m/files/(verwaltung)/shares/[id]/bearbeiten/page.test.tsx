@@ -7,7 +7,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { renderToReadableStream } from "react-dom/server";
 import type { ReactElement } from "react";
 
-// Der Riegel der Seite ist hier nicht Gegenstand: `files/riegel.test.ts`.
+// Der Riegel der Seite ist hier nicht Gegenstand: `files/riegel.test.ts`, `e2e/verwaltungsriegel.spec.ts`.
 vi.mock("../../../../_lib/access", () => ({ requireFilesAccess: vi.fn() }));
 vi.mock("../../../../_lib/hostRolle", async (echt) => ({ ...(await echt<object>()), requireRolle: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));

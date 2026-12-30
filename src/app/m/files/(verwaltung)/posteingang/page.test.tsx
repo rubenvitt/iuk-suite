@@ -51,7 +51,7 @@ import type { PosteingangTabelleProps } from "../../_ui/PosteingangTabelle";
 
 const { useActionStateMock } = vi.hoisted(() => ({ useActionStateMock: vi.fn() }));
 
-// Der Riegel der Seite ist hier nicht Gegenstand: `files/riegel.test.ts`.
+// Der Riegel der Seite ist hier nicht Gegenstand: `files/riegel.test.ts`, `e2e/verwaltungsriegel.spec.ts`.
 vi.mock("../../_lib/access", () => ({ requireFilesAccess: vi.fn() }));
 vi.mock("../../_lib/hostRolle", async (echt) => ({ ...(await echt<object>()), requireRolle: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
