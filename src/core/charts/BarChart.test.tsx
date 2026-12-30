@@ -5,38 +5,26 @@ import { createRoot, type Root } from "react-dom/client";
 import { BarChart } from "./BarChart";
 
 /**
- * jsdom kennt kein Layout — jedes Element liefert `getBoundingClientRect()`
- * mit 0×0 zurück. Recharts' `ResponsiveContainer` misst darüber seine
- * tatsächliche Größe und würde bei 0×0 eine Layout-Warnung (`console.warn`,
- * "The width(0) and height(0) of chart should be greater than 0…") auslösen —
- * ein Umgebungsartefakt, kein Fehler im Wrapper. Ein fester Rect-Stub gibt
+ * jsdom kennt kein Layout — `clientWidth`/`clientHeight` sind dort immer 0
+ * (daran misst Recharts seit 3.11.3, vorher an `getBoundingClientRect()`).
+ * Recharts' `ResponsiveContainer` misst daran seine tatsächliche Größe
+ * und würde bei 0×0 eine Layout-Warnung (`console.warn`, "The width(0) and height(0) of chart should be greater than 0…") auslösen —
+ * ein Umgebungsartefakt, kein Fehler im Wrapper. Ein fester Größen-Stub gibt
  * dem Container eine plausible Größe (analog zu den matchMedia/ResizeObserver-
  * Stubs in vitest.setup.ts) und hält die Testausgabe pristine, ohne echte
  * Warnungen zu unterdrücken.
  */
-let originalGetBoundingClientRect: typeof Element.prototype.getBoundingClientRect;
+const groesse = { clientWidth: 800, clientHeight: 280 };
 
 beforeAll(() => {
-  originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
-  Element.prototype.getBoundingClientRect = function (): DOMRect {
-    return {
-      width: 800,
-      height: 280,
-      top: 0,
-      left: 0,
-      right: 800,
-      bottom: 280,
-      x: 0,
-      y: 0,
-      toJSON() {
-        return {};
-      },
-    } as DOMRect;
-  };
+  for (const [name, wert] of Object.entries(groesse)) {
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => wert });
+  }
 });
 
 afterAll(() => {
-  Element.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+  // Der eigene Eintrag verdeckt nur den von `Element.prototype`.
+  for (const name of Object.keys(groesse)) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
 });
 
 describe("BarChart", () => {
