@@ -1,7 +1,8 @@
 /**
  * JEDER UPLOAD GEHT DURCH CLAMAV, BEVOR DIE SUITE IHN SPEICHERT ODER EINLIEST (IDA-494).
  *
- * Synchron im Hochladen, ohne Warteschlange: clamd liest eine Wegwerfdatei per `zSCAN` (`scanner.ts`), die im
+ * Synchron im Hochladen, prozessweit nur wenige zugleich (`scanPlatz.ts`, IDA-508).
+ * clamd liest eine Wegwerfdatei per `zSCAN` (`scanner.ts`), die im
  * `finally` wieder verschwindet. Fail-closed: nur `clean` gibt frei. Geprüft werden immer die Bytes, die ankamen,
  * auch wenn `sharp` ein Foto danach neu schreibt: der Scan steht VOR dem Dekoder.
  *
@@ -16,6 +17,8 @@
 import { randomUUID } from "node:crypto";
 import { chmod, copyFile, mkdir, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { hatBildkopf } from "./bildkopf";
+import { gibScanPlatzFrei, nimmScanPlatz, SCAN_WARTEN_MAX_MS } from "./scanPlatz";
 import { scanne, type AvErgebnis, type AvKonfig } from "./scanner";
 
 // 90 s: ein PDF von 8 MB braucht auf dem Server schon um die 20 s, und Cloudflare wartet höchstens 100 s auf die Antwort.
@@ -53,6 +56,13 @@ export async function scanneUpload(quelle: UploadQuelle, modul: UploadModul, kon
   const ordner = uploadScanWurzel(modul);
   const pfad = join(ordner, randomUUID()); // nie aus dem Dateinamen: der ist Eingabe, kein Pfad
   let r: AvErgebnis;
+  // Erst der Platz, dann die Wegwerfdatei: wer wartet, belegt kein Scan-Volume. Die Wartezeit geht von der Zeitgrenze ab.
+  const start = Date.now();
+  if (!(await nimmScanPlatz(Math.min(SCAN_WARTEN_MAX_MS, konfig.timeoutMs)))) {
+    console.error(`[${modul}][upload-scan] Prüfung nicht möglich: zu viele Prüfungen gleichzeitig`);
+    return { art: "error", grund: "zu viele Prüfungen gleichzeitig" };
+  }
+  const gewartet = Date.now() - start;
   try {
     await mkdir(ordner, { recursive: true, mode: 0o750 });
     if (quelle instanceof Uint8Array) await writeFile(pfad, quelle, { mode: 0o640, flag: "wx" });
@@ -60,11 +70,12 @@ export async function scanneUpload(quelle: UploadQuelle, modul: UploadModul, kon
       await copyFile(quelle.pfad, pfad);
       await chmod(pfad, 0o640); // clamd liest über die gemeinsame Gruppe
     }
-    r = await scanne(pfad, konfig);
+    r = await scanne(pfad, gewartet > 0 ? { ...konfig, timeoutMs: Math.max(1, konfig.timeoutMs - gewartet) } : konfig);
   } catch (fehler) {
     r = { art: "error", grund: fehler instanceof Error ? fehler.message : String(fehler) };
   } finally {
     await unlink(pfad).catch(() => {});
+    gibScanPlatzFrei();
   }
   // Ins Log, sonst erführe der Betrieb weder von einem Fund noch von einem dauerhaft fehlenden Scanner.
   if (r.art === "infected") console.error(`[${modul}][upload-scan] Fund: ${r.signatur}`);
@@ -73,8 +84,8 @@ export async function scanneUpload(quelle: UploadQuelle, modul: UploadModul, kon
 }
 
 export interface UploadAblehnung {
-  grund: "fund" | "scanner";
-  status: 422 | 503;
+  grund: "fund" | "scanner" | "format";
+  status: 400 | 422 | 503;
   fehler: string;
 }
 
@@ -109,7 +120,11 @@ export async function pruefeUpload(quelle: UploadQuelle, modul: UploadModul, opt
   return ablehnung(await scanneUpload(quelle, modul, { ...konfig, timeoutMs: optionen.timeoutMs ?? konfig.timeoutMs }), false);
 }
 
-/** Wie `pruefeUpload`, für ein Foto an einer Meldung: die geht auch ohne Foto, und der Satz sagt das. */
+/**
+ * Wie `pruefeUpload`, für ein Foto an einer Meldung: die geht auch ohne Foto, und der Satz sagt das. Was nicht wie ein
+ * Bild beginnt, wird ohne Scan abgelehnt; null Bytes ebenso.
+ */
 export async function pruefeFoto(bytes: Uint8Array, modul: UploadModul): Promise<UploadAblehnung | null> {
+  if (!hatBildkopf(bytes)) return { grund: "format", status: 400, fehler: "Ein Foto ließ sich nicht lesen. Bitte ein anderes wählen." };
   return ablehnung(await scanneUpload(bytes, modul), true);
 }

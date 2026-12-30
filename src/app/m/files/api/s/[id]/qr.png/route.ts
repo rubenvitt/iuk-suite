@@ -1,4 +1,5 @@
 import { qrPng } from "@/core/qr";
+import { requireFilesAccess } from "../../../../_lib/access";
 import { oeffentlicheUrl, rolleOderNull } from "../../../../_lib/hostRolle";
 
 /**
@@ -16,10 +17,10 @@ import { oeffentlicheUrl, rolleOderNull } from "../../../../_lib/hostRolle";
  * statt Version 3 mit 29×29), der INHALT bleibt gleich — Bestandsdrucke bleiben
  * gueltig.
  *
- * `qrPng` WIRFT bei Ueberlaenge (`assertQrCapacity` ist nicht exportiert, die
- * Pruefung sitzt darin). Das wird hier NICHT abgefangen: eine Share-URL ist rund
- * 40 Zeichen lang gegen eine Grenze von 1273 Byte, der Wurf waere also die
- * richtige Antwort auf einen Programmierfehler und nicht auf eine Eingabe.
+ * NUR FUER ANGEMELDETE MIT ZUGANG (IDA-508): das Bild brauchen allein die Dialoge
+ * der Verwaltung. Oeffentlich war die Route ein Weg, ohne Konto beliebig grosse
+ * Bilder auf dem Event-Loop kodieren zu lassen. Die ID muss die Form haben, die das
+ * Modul vergibt; damit ist auch der Wurf von `qrPng` bei Ueberlaenge unerreichbar.
  *
  * DIESE ROUTE FRAGT DIE DATENBANK NICHT. Ein QR fuer eine nicht (mehr)
  * existierende Freigabe ist kein Schaden — die Freigabeseite selbst antwortet
@@ -29,15 +30,14 @@ import { oeffentlicheUrl, rolleOderNull } from "../../../../_lib/hostRolle";
 
 /** Vorgabe wie in `feedback`: die 200px-Vorschau und der Handy-Scan brauchen nicht mehr. */
 const BREITE_VORGABE = 512;
+const ID_MUSTER = /^[A-Za-z0-9_-]{10}$/; // nanoid(10), wie `_lib/storage.ts`
 /** Obergrenze fuer Sonderfaelle; der Aushang selbst fragt 1024 an. */
 const BREITE_MAX = 2048;
 
 /**
  * `?w=` GEKLEMMT, nicht durchgereicht — 1:1 die Bauform aus
- * `feedback/f/[slugSecret]/qr.png/route.ts:26-31`. Diese Route ist OEFFENTLICH,
- * `qrPng` gibt `width` direkt an den Kodierer, und `cache-control: public`
- * schluesselt auf die GANZE URL: ein ungepruefetes `?w=100000` waere
- * Rechenlast- UND Cache-Verstaerkung mit einer Zeichenfolge als Eintrittskarte.
+ * `feedback/f/[slugSecret]/qr.png/route.ts:26-31`: ein ungeprueftes `?w=100000`
+ * waere Rechenlast, die eine einzige Sitzung beliebig oft ausloesen kann.
  * Unsinn (leer, 0, negativ, Text) faellt auf die Vorgabe zurueck statt einen
  * Fehler zu erzeugen — ein 400 auf einem gedruckten Code waere die schlechtere
  * Antwort.
@@ -65,7 +65,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     return new Response("Not found", { status: 404 });
   }
 
+  await requireFilesAccess();
+
   const { id } = await params;
+  if (!ID_MUSTER.test(id)) return new Response("Not found", { status: 404 });
   /*
    * `oeffentlicheUrl` wirft, wenn die Rolle keinen Host hat. Hier unerreichbar:
    * ohne `SUITE_HOST_FILES` liefert `rolleOderNull` fuer JEDEN Host `null` und
@@ -76,6 +79,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const png = await qrPng(nutzlast, { width: breiteAus(req.url) });
 
   return new Response(Buffer.from(png), {
-    headers: { "content-type": "image/png", "cache-control": "public, max-age=3600" },
+    headers: { "content-type": "image/png", "cache-control": "private, no-store" },
   });
 }

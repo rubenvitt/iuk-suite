@@ -5,6 +5,7 @@
  */
 import { notFound } from "next/navigation";
 import { auditActor, auditDenied } from "@/core/audit/server";
+import { resolveProto } from "@/core/hostform";
 import { resolveHost } from "@/core/routing";
 import { getDb } from "../../_db/client";
 import { akteurAus, darfVerwalten, type Viewer } from "../zugang";
@@ -26,6 +27,6 @@ export function verwaltbareWahlOder404(viewer: Viewer, id: string): WahlDaten {
  * Rewrite die interne Adresse trägt (Vorbild `feedback/_ui/Teilnahme.tsx`).
  */
 export function linkBasisAus(headers: Headers): string {
-  const proto = headers.get("x-forwarded-proto")?.split(",")[0].trim() || "http";
+  const proto = resolveProto(headers);
   return `${proto}://${resolveHost(headers)}`;
 }

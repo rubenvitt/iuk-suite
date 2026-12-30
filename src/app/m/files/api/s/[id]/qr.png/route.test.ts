@@ -46,6 +46,10 @@ vi.mock("@/core/qr", async (echtImportieren) => {
   return { ...echt, qrPng: qrPngSpion };
 });
 
+/** Der Riegel selbst gehoert `_lib/access.test.ts`; hier zaehlt, DASS und WANN er steht (IDA-508). */
+const { riegel } = vi.hoisted(() => ({ riegel: vi.fn(async () => {}) }));
+vi.mock("../../../../_lib/access", () => ({ requireFilesAccess: riegel }));
+
 const VERWALTUNG = "files.localtest.me";
 const INBOX = "drop.localtest.me";
 /** nanoid(10) ueber das `urlAlphabet` — die Form, die `_lib/storage.ts` erzwingt. */
@@ -65,21 +69,22 @@ function zweiHosts(): void {
  */
 beforeEach(() => {
   qrPngSpion.mockClear();
+  riegel.mockClear();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function ruf(kopf: Record<string, string>, abfrage = ""): Promise<Response> {
+async function ruf(kopf: Record<string, string>, abfrage = "", id = SHARE_ID): Promise<Response> {
   const { GET } = await import("./route");
   // `req.url` traegt bewusst die INTERNE Adresse: genau die Lage nach dem
   // Host-Rewrite der Middleware (`core/routing.ts`). Der oeffentliche Host steht
   // nur in den Kopfzeilen.
   return GET(
-    new Request(`http://localhost:3000/m/files/api/s/${SHARE_ID}/qr.png${abfrage}`, {
+    new Request(`http://localhost:3000/m/files/api/s/${encodeURIComponent(id)}/qr.png${abfrage}`, {
       headers: kopf,
     }),
-    { params: Promise.resolve({ id: SHARE_ID }) },
+    { params: Promise.resolve({ id }) },
   );
 }
 
@@ -181,12 +186,30 @@ describe("GET /api/s/[id]/qr.png — die Antwort", () => {
     expect(breite).toBe(hoehe);
   });
 
-  it("darf oeffentlich zwischengespeichert werden — die Route ist selbst oeffentlich", async () => {
+  it("wird nicht zwischengespeichert — sie steht hinter der Anmeldung (IDA-508)", async () => {
     zweiHosts();
 
     const antwort = await ruf({ host: VERWALTUNG });
 
-    expect(antwort.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(antwort.headers.get("cache-control")).toBe("private, no-store");
+  });
+});
+
+describe("GET /api/s/[id]/qr.png — nur fuer Angemeldete (IDA-508)", () => {
+  it("kodiert ohne Zugang nichts", async () => {
+    zweiHosts();
+    riegel.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+
+    await expect(ruf({ host: VERWALTUNG })).rejects.toThrow("NEXT_REDIRECT");
+
+    expect(qrPngSpion).not.toHaveBeenCalled();
+  });
+
+  it.each(["x", "a".repeat(1250), "aB3_x9-Qz1/", "aB3_x9-Qzü"])("eine ID, die das Modul nie vergibt, ist ein 404 (%#)", async (id) => {
+    zweiHosts();
+
+    expect((await ruf({ host: VERWALTUNG }, "", id)).status).toBe(404);
+    expect(qrPngSpion).not.toHaveBeenCalled();
   });
 });
 
