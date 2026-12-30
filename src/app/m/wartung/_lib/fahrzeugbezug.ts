@@ -30,7 +30,7 @@ export function fahrzeugWahl(fahrzeuge: BereitgestelltesFahrzeug[]): FahrzeugWah
  * Dienst (`bisher` ist der gespeicherte Verweis — der bleibt bearbeitbar); ein Freitext, der genau einem
  * Fahrzeug gleicht, bekommt dessen Verweis.
  */
-export function mitFahrzeugbezug(e: GeraetEingabe, fahrzeuge: BereitgestelltesFahrzeug[], bisher: string | null = null): GeraetEingabe {
+export function mitFahrzeugbezug<E extends Pick<GeraetEingabe, "ortArt" | "ort" | "fahrzeugId">>(e: E, fahrzeuge: BereitgestelltesFahrzeug[], bisher: string | null = null): E {
   if (e.ortArt !== "fahrzeug") return { ...e, fahrzeugId: null };
   if (e.fahrzeugId) {
     const f = fahrzeuge.find((x) => x.id === e.fahrzeugId);

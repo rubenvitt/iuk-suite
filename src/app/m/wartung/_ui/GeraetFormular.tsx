@@ -1,17 +1,20 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { AutoComplete, Form, Input, InputNumber, Modal, Radio, Select } from "antd";
+import { useState } from "react";
+import { Form, Input, InputNumber, Modal } from "antd";
 import { EntwurfHinweis } from "@/core/entwurf/EntwurfHinweis";
 import { useEntwurf } from "@/core/entwurf/useEntwurf";
 import { KURZ_MAX, NAME_MAX, NOTIZ_MAX, type GeraetEingabe } from "../_lib/eingabe";
-import { passt, wahlZuName, type FahrzeugWahl } from "../_lib/fahrzeugsuche";
+import type { FahrzeugWahl } from "../_lib/fahrzeugsuche";
+import { KURZ_ADRESSE_MAX } from "../_lib/kurz";
 import type { BekannteOrte } from "../_lib/typen";
+import { Chipwahl, OrtWahl, PlanWahl, type ArtAuswahl } from "./auswahl";
+import { OrtText } from "./teile";
 
 export type GeraetWerte = GeraetEingabe;
 
 /**
- * Anlegen und Ändern eines Geräts. Die Gruppe wählt nur, wer mehr als eine verwaltet; die Action prüft sie
+ * Die Angaben eines Geräts ändern; angelegt wird es in `GeraetAnlegen`. Die Gruppe wählt nur, wer mehr als eine verwaltet; die Action prüft sie
  * trotzdem gegen die Datenbank. Der Aufrufer rendert es nur, solange es offen ist: so beginnt jedes Öffnen
  * mit `start`.
  *
@@ -20,15 +23,15 @@ export type GeraetWerte = GeraetEingabe;
  * löscht der Aufrufer den Entwurf (`loescheEntwurf`).
  */
 export function GeraetFormular({
-  entwurfSchluessel, offen, titel, start, gruppen, arten, orte, fahrzeuge, laeuft, feldFehler, onAbbrechen, onSpeichern, ausLagerbuch = false,
+  entwurfSchluessel, offen, titel, start, gruppen, arten, orte, fahrzeuge, laeuft, feldFehler, onAbbrechen, onSpeichern, ausLagerbuch = false, adresse,
 }: {
-  /** `wartung:geraet:neu` bzw. `wartung:geraet:<id>`. */
+  /** `wartung:geraet:<id>:<Fingerabdruck>`. */
   entwurfSchluessel: string;
   offen: boolean;
   titel: string;
   start: GeraetWerte;
   gruppen: { id: string; name: string }[];
-  arten: { id: string; einzahl: string }[];
+  arten: ArtAuswahl[];
   orte: BekannteOrte;
   /** Die Fahrzeuge der Fahrzeugverwaltung (IDA-342); ein anderer Name im Feld bleibt Freitext. */
   fahrzeuge: FahrzeugWahl[];
@@ -38,25 +41,19 @@ export function GeraetFormular({
   onSpeichern: (w: GeraetWerte) => void;
   /** Aus dem Lagerbuch (IDA-477): Bezeichnung, Ort und Fach kommen von dort und sind hier gesperrt. */
   ausLagerbuch?: boolean;
+  /** Host der Kurzadresse. */
+  adresse: string;
 }) {
   const [w, setW] = useState<GeraetWerte>(start);
   const entwurf = useEntwurf<GeraetWerte>({ schluessel: entwurfSchluessel, stand: w, wiederherstellen: setW });
   const setze = (teil: Partial<GeraetWerte>) => setW((alt) => ({ ...alt, ...teil }));
-  const verknuepft = w.ortArt === "fahrzeug" ? fahrzeuge.find((f) => f.id === w.fahrzeugId) ?? null : null;
-  // Ein Vorschlag trägt die ID des Fahrzeugs als Wert (gleiche Namen, IDA-342); ein unveränderter Name behält
-  // seinen Verweis, auch wenn das Fahrzeug nicht mehr zur Wahl steht (der Server prüft ihn).
-  const setzeOrt = (eingabe: string, ortArt = w.ortArt) => setW((alt) => {
-    const wahl = eingabe.startsWith(VORSCHLAG) ? fahrzeuge.find((f) => VORSCHLAG + f.id === eingabe) : undefined;
-    const ort = wahl ? wahl.name : eingabe;
-    const fahrzeugId = wahl ? wahl.id : ort.trim() === alt.ort.trim() ? alt.fahrzeugId : wahlZuName(fahrzeuge, ort)?.id ?? null;
-    return { ...alt, ort, ortArt, fahrzeugId };
-  });
   const fehler = (feld: string) => (feldFehler[feld] ? { validateStatus: "error" as const, help: feldFehler[feld] } : {});
 
   return (
     <Modal
       open={offen}
       title={titel}
+      width={640}
       okText="Speichern"
       cancelText="Abbrechen"
       confirmLoading={laeuft}
@@ -69,12 +66,9 @@ export function GeraetFormular({
         <EntwurfHinweis entwurf={entwurf} />
         {gruppen.length > 1 && (
           <Form.Item label="Gruppe" {...fehler("gruppeId")}>
-            <Radio.Group value={w.gruppeId} onChange={(e) => setze({ gruppeId: e.target.value })} options={gruppen.map((g) => ({ value: g.id, label: g.name }))} />
+            <Chipwahl name="Gruppe" optionen={gruppen} wert={w.gruppeId} onChange={(gruppeId) => setze({ gruppeId })} />
           </Form.Item>
         )}
-        <Form.Item label="Geräteart" htmlFor="gw-art" {...fehler("artId")}>
-          <Select id="gw-art" value={w.artId || undefined} onChange={(v) => setze({ artId: v })} options={arten.map((a) => ({ value: a.id, label: a.einzahl }))} />
-        </Form.Item>
         <Form.Item label="Bezeichnung" htmlFor="gw-name" {...fehler("name")}>
           <Input id="gw-name" autoFocus={!ausLagerbuch} disabled={ausLagerbuch} value={w.name} maxLength={NAME_MAX} onChange={(e) => setze({ name: e.target.value })} />
         </Form.Item>
@@ -87,71 +81,31 @@ export function GeraetFormular({
         <Form.Item label="Seriennummer" htmlFor="gw-seriennr" {...fehler("seriennr")}>
           <Input id="gw-seriennr" value={w.seriennr} maxLength={KURZ_MAX} onChange={(e) => setze({ seriennr: e.target.value })} />
         </Form.Item>
-        <Form.Item label="Steht auf">
-          <Radio.Group
-            disabled={ausLagerbuch}
-            value={w.ortArt}
-            onChange={(e) => setzeOrt(w.ort, e.target.value)}
-            options={[{ value: "lager", label: "Lager" }, { value: "fahrzeug", label: "Fahrzeug" }]}
-          />
-        </Form.Item>
-        <Form.Item
-          label={w.ortArt === "fahrzeug" ? "Fahrzeug" : "Standort"}
-          htmlFor="gw-ort"
-          extra={verknuepft ? [verknuepft.funkrufname, verknuepft.kennzeichen].filter(Boolean).join(" · ") : undefined}
-          {...fehler("ort")}
-        >
-          <AutoComplete
-            id="gw-ort"
-            disabled={ausLagerbuch}
-            value={w.ort}
-            onChange={(v: string) => setzeOrt(v)}
-            options={ortOptionen(w.ortArt === "fahrzeug" ? fahrzeuge : [], orte[w.ortArt], w.ort)}
-            maxLength={NAME_MAX}
-          />
+        <Form.Item label="Wo steht es?" {...fehler("ort")}>
+          {ausLagerbuch ? <OrtText ortArt={w.ortArt} ort={w.ort} />
+            : <OrtWahl key={entwurf.wiederhergestellt ? "entwurf" : "start"} wert={{ ortArt: w.ortArt, ort: w.ort, fahrzeugId: w.fahrzeugId }} onChange={setze} orte={orte} fahrzeuge={fahrzeuge} />}
         </Form.Item>
         {w.ortArt === "fahrzeug" && (
           <Form.Item label="Fach" htmlFor="gw-fach" {...fehler("fach")}>
             <Input id="gw-fach" disabled={ausLagerbuch} value={w.fach} maxLength={NAME_MAX} onChange={(e) => setze({ fach: e.target.value })} />
           </Form.Item>
         )}
+        <Form.Item label="Wartungsplan" {...fehler("artId")}>
+          <PlanWahl arten={arten} wert={w.artId} onChange={(artId) => setze({ artId })} />
+        </Form.Item>
+        <Form.Item label="Kurzadresse" htmlFor="gw-kurz" {...fehler("kurz")}>
+          <Input id="gw-kurz" prefix={`${adresse}/`} value={w.kurz ?? ""} maxLength={KURZ_ADRESSE_MAX} autoCapitalize="none" onChange={(e) => setze({ kurz: e.target.value.trim().toLowerCase() || undefined })} />
+        </Form.Item>
         <Form.Item label="Betriebsstunden" htmlFor="gw-stunden" {...fehler("stunden")}>
           <InputNumber id="gw-stunden" value={w.stunden ?? undefined} min={0} precision={0} suffix="h" style={{ width: "100%" }} onChange={(v) => setze({ stunden: v ?? null })} />
         </Form.Item>
         <Form.Item label="Hinweise am Gerät" htmlFor="gw-hinweise" {...fehler("hinweise")}>
           <Input.TextArea id="gw-hinweise" rows={3} maxLength={NOTIZ_MAX} showCount value={w.hinweise} onChange={(e) => setze({ hinweise: e.target.value })} />
         </Form.Item>
-        <Form.Item label="Prüfanleitung" htmlFor="gw-pruefanleitung" extra="Wie man diese Kiste bzw. dieses Gerät durchgeht. Steht bei jeder Prüfung am Gerät und beim Zurücklegen." {...fehler("pruefanleitung")}>
+        <Form.Item label="Anleitung zur Wartung" htmlFor="gw-pruefanleitung" {...fehler("pruefanleitung")}>
           <Input.TextArea id="gw-pruefanleitung" rows={3} maxLength={NOTIZ_MAX} showCount value={w.pruefanleitung} onChange={(e) => setze({ pruefanleitung: e.target.value })} />
         </Form.Item>
       </Form>
     </Modal>
   );
-}
-
-const zeile = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
-
-/** Erst die passenden Fahrzeuge der Fahrzeugverwaltung, dann Namen, die schon vorkommen. */
-interface OrtOption { key: string; value: string; label?: ReactNode }
-
-/** Wert eines Fahrzeug-Vorschlags; das Feld zeigt danach den Namen. */
-const VORSCHLAG = "fahrzeug:";
-
-function ortOptionen(fahrzeuge: FahrzeugWahl[], bisher: string[], eingabe: string): OrtOption[] {
-  const treffer = fahrzeuge.filter((f) => passt(f, eingabe));
-  const namen = new Set(fahrzeuge.map((f) => f.name));
-  const q = eingabe.trim().toLowerCase();
-  return [
-    ...treffer.map((f) => ({
-      key: f.id,
-      value: VORSCHLAG + f.id,
-      label: (
-        <div>
-          <div style={zeile}>{f.name}</div>
-          <div style={{ ...zeile, fontSize: "0.85em", opacity: 0.7 }}>{[f.funkrufname, f.kennzeichen].filter(Boolean).join(" · ")}</div>
-        </div>
-      ),
-    })),
-    ...bisher.filter((o) => !namen.has(o) && o.toLowerCase().includes(q)).map((o) => ({ key: `frei:${o}`, value: o })),
-  ];
 }

@@ -21,7 +21,7 @@ import { personSchluessel, type Faelligkeit, type Sofortmeldung } from "@/core/f
 import { getDb, type WartungDb } from "../_db/client";
 import { verwalter } from "../_db/schema";
 import { ladeGeraete } from "./daten";
-import type { Wer } from "./fristen";
+import { standName, type Wer } from "./fristen";
 import { tagInZone } from "./heute";
 import { ungepushteAusfaelle, vermerkeGepusht } from "./schreiben";
 import { hatWartungZugang } from "./zugang";
@@ -84,7 +84,7 @@ export function wartungFaelligkeiten(jetzt: Date, db: Leser = getDb()): Faelligk
   const fristen = geraete.flatMap((g) => g.staende.filter((f) => f.stufe !== "ok").map((f): WartungFaelligkeit => ({
     id: `frist:${g.id}:${f.vorlage.id}`,
     art: ART_JE_WER[f.vorlage.wer],
-    titel: `${f.vorlage.name} · ${g.name}`,
+    titel: `${standName(f)} · ${g.name}`,
     wo: g.ort,
     zustand: f.text,
     dringlichkeit: f.stufe === "ueberfaellig" ? "ueberfaellig" : f.faelligAm === heute ? "faellig" : "bald",

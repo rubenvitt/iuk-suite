@@ -1,89 +1,70 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Card } from "antd";
-import { Kennzahl, Kennzahlen } from "@/core/kennzahl/Kennzahl";
+import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { getDb } from "../_db/client";
 import { gruppenAuswahl } from "../_lib/ansicht";
-import { faelligeFristen, ladeGeraete, ladeGruppen, ladeMaengel } from "../_lib/daten";
+import { faelligeFristen, ladeGeraete, ladeGruppen } from "../_lib/daten";
 import { STUFE_TEXT, WER_TEXT } from "../_lib/fristen";
-import { geraeteHref, passtGeraet, zahlwort } from "../_lib/geraeteFilter";
+import { zahlwort } from "../_lib/geraeteFilter";
 import { heute } from "../_lib/heute";
+import type { GeraetZeile } from "../_lib/typen";
 import { istVerwalter, requireZugang } from "../_lib/zugang";
+import { GeraetKachel, nachOrt, selbstDran } from "../_ui/bausteine";
 import { GruppenFilter } from "../_ui/GruppenFilter";
-import { Kicker, ZustandChip } from "../_ui/teile";
-import s from "../_ui/wartung.module.css";
+import { Chip, STUFE_FARBE } from "../_ui/teile";
+import p from "../_ui/pult.module.css";
 
 export const dynamic = "force-dynamic";
 
-/** Eine Kennzahl, die zu ihrer Liste führt; bei null kein Befund (kein Punkt). */
-function Kpi({ zahl, text, farbe, href }: { zahl: number; text: string; farbe: "rot" | "gelb"; href: string }) {
-  return <Kennzahl wert={zahl} label={text} ton={zahl === 0 ? undefined : farbe === "rot" ? "fehler" : "warnung"} href={href} />;
-}
+const kachel = (g: GeraetZeile) => <GeraetKachel key={g.id} g={g} href={`/geraete/${g.id}`} von="uebersicht" />;
 
-/** Übersicht der Verwalter: was fällig ist und was nicht einsatzbereit ist. Wer nichts verwaltet, prüft. */
+/**
+ * Übersicht der Verwalter (IDA-520): was man selbst warten muss, je Ort; dann was jemand anderes macht; dann, was nicht
+ * in Ordnung ist. Wer nichts verwaltet, kommt zu den Geräten.
+ */
 export default async function Uebersicht({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { rechte } = await requireZugang();
   if (!istVerwalter(rechte)) redirect("/geraete");
   const db = getDb();
   const auswahl = gruppenAuswahl(rechte, ladeGruppen(db), (await searchParams).gruppe);
   const geraete = ladeGeraete(db, { gruppen: auswahl.gruppen, heute: heute() });
-  const faellig = faelligeFristen(geraete);
-  const nichtOk = geraete.filter((g) => g.zustand !== "ok");
-  const offen = ladeMaengel(db, { gruppen: auswahl.gruppen, offen: true }).length;
-  const gruppe = auswahl.gewaehlt;
-  // IDA-381: jede Kennzahl zählt mit dem Prädikat, mit dem ihre Liste filtert — und zählt Geräte, weil die
-  // Liste Geräte zeigt (ein Gerät mit zwei überfälligen Fristen ist eine Zeile).
-  const anzahl = (f: Parameters<typeof passtGeraet>[1]) => geraete.filter((g) => passtGeraet(g, f)).length;
-  const ueber = anzahl({ frist: "ueberfaellig", zustand: null });
-  const bald = anzahl({ frist: "bald", zustand: null });
-  const defekt = anzahl({ frist: null, zustand: "defekt" });
+  const dran = geraete.filter((g) => selbstDran(g));
+  const fremd = faelligeFristen(geraete).filter(({ frist }) => frist.vorlage.wer !== "intern");
+  const maengel = geraete.filter((g) => g.zustand !== "ok" && !dran.includes(g));
 
   return (
-    <>
-      <Seitenkopf titel="Übersicht" aktionen={<GruppenFilter wahl={auswahl.wahl} gewaehlt={auswahl.gewaehlt} />} />
-      <Kennzahlen aria-label="Lage">
-        <Kpi zahl={ueber} text={`${zahlwort(ueber, "Gerät", "Geräte")} mit überfälliger Frist`} farbe="rot" href={geraeteHref({ gruppe, frist: "ueberfaellig" })} />
-        <Kpi zahl={bald} text={`${zahlwort(bald, "Gerät", "Geräte")} bald fällig`} farbe="gelb" href={geraeteHref({ gruppe, frist: "bald" })} />
-        <Kpi zahl={defekt} text={`${zahlwort(defekt, "Gerät", "Geräte")} nicht einsatzbereit`} farbe="rot" href={geraeteHref({ gruppe, zustand: "defekt" })} />
-        <Kpi zahl={offen} text={zahlwort(offen, "Mangel offen", "Mängel offen")} farbe="gelb" href={gruppe ? `/maengel?gruppe=${gruppe}` : "/maengel"} />
-      </Kennzahlen>
-      <Card title="Was steht an">
-        {faellig.length === 0 ? (
-          <p className={s.neben} style={{ margin: 0 }}>Alles im Plan.</p>
-        ) : (
-          <ul className={s.zeilen} aria-label="Fällige Fristen">
-            {faellig.map(({ geraet: g, frist: f }) => (
-              <li key={g.id + f.vorlage.id}>
-                <Link href={`/geraete/${g.id}`} className={s.zeile}>
-                  {/* Wie „Was steht an“ im Portal (IDA-381): ohne Versalien, die Dringlichkeit als Wort. */}
-                  <Kicker leise className={f.stufe === "ueberfaellig" ? s.kickerTinte : undefined}>
-                    {STUFE_TEXT[f.stufe]} · {f.vorlage.name} · {g.gruppeName}
-                  </Kicker>
-                  <div><strong>{g.name}</strong> <span className={s.neben}>· {g.ort}</span></div>
-                  <div className={s.neben}>{f.text}{f.vorlage.wer !== "intern" ? ` · ${WER_TEXT[f.vorlage.wer]}` : ""}</div>
-                </Link>
-              </li>
+    <div className={p.pult}>
+      <Seitenkopf
+        titel={dran.length ? `${dran.length} ${zahlwort(dran.length, "Gerät ist", "Geräte sind")} dran` : geraete.length ? "Alles gewartet" : "Übersicht"}
+        aktionen={<GruppenFilter wahl={auswahl.wahl} gewaehlt={auswahl.gewaehlt} />}
+      />
+      {nachOrt(dran).map((o) => (
+        <section key={`${o.ortArt} ${o.ort}`} className={p.teil} aria-label={o.ort}>
+          <h2><Icons8Ikone name={o.ortArt === "fahrzeug" ? "truck" : "warehouse"} groesse={20} /> {o.ort}</h2>
+          <div className={p.gitter}>{o.geraete.map(kachel)}</div>
+        </section>
+      ))}
+      {fremd.length > 0 && (
+        <section className={p.teil} aria-label="Termin vereinbaren">
+          <h2><Icons8Ikone name="phone" groesse={20} /> Termin vereinbaren</h2>
+          <div className={p.gitter}>
+            {fremd.map(({ geraet: g, frist: f }) => (
+              <Link key={g.id + f.vorlage.id} href={`/geraete/${g.id}`} className={`${p.kachel} ${p.kleinKachel}`}>
+                <span><Chip farbe={STUFE_FARBE[f.stufe]}>{f.stufe === "ueberfaellig" && !f.faelligAm ? STUFE_TEXT.ueberfaellig : f.text}</Chip></span>
+                <strong>{f.vorlage.name}</strong>
+                <span className={p.leise}>{g.name}, {WER_TEXT[f.vorlage.wer]}</span>
+              </Link>
             ))}
-          </ul>
-        )}
-      </Card>
-      <Card title="Nicht einsatzbereit oder mit Mangel">
-        {nichtOk.length === 0 ? (
-          <p className={s.neben} style={{ margin: 0 }}>Alle Geräte einsatzbereit.</p>
-        ) : (
-          <ul className={s.zeilen} aria-label="Nicht einsatzbereit oder mit Mangel">
-            {nichtOk.map((g) => (
-              <li key={g.id}>
-                <Link href={`/geraete/${g.id}`} className={`${s.zeile} ${s.quer}`}>
-                  <span><strong>{g.name}</strong> <span className={s.neben}>· {g.ort}</span></span>
-                  <ZustandChip z={g.zustand} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-    </>
+          </div>
+        </section>
+      )}
+      {maengel.length > 0 && (
+        <section className={p.teil} aria-label="Mit Mangel">
+          <h2><Icons8Ikone name="warning" groesse={20} /> Mit Mangel</h2>
+          <div className={p.gitter}>{maengel.map(kachel)}</div>
+        </section>
+      )}
+    </div>
   );
 }

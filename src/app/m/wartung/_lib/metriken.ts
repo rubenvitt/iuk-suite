@@ -1,7 +1,7 @@
 /**
  * FACHLICHE KENNZAHLEN DER GERÄTEWARTUNG für Grafana (IDA-483, Vertrag `core/metriken`). Kein "use client".
  *
- * Labels sind Geräteart, Prüfart und feste Wörter — nie Gerätename, Seriennummer, `wer`, Notiz oder
+ * Labels sind Wartungsplan, Prüfung („Wartung“ ohne ihre Takte) und feste Wörter — nie Gerätename, Seriennummer, `wer`, Notiz oder
  * Mangeltext. Die Fristen selbst gibt „Was steht an" heraus (`faelligkeiten.ts`); das Portal zählt sie.
  */
 import { zaehle, type Messreihe } from "@/core/metriken";
@@ -47,7 +47,7 @@ export function wartungMetriken(db: WartungDb = getDb()): Messreihe[] {
       typ: "counter",
       werte: zaehle(pruefungen, (e) => ({
         art: artVon.get(e.geraetId) ?? "unbekannt",
-        pruefart: (e.pruefartId && pruefartName.get(e.pruefartId)) || e.titel,
+        pruefart: (e.pruefartId && pruefartName.get(e.pruefartId)) || e.titel.split(":")[0],
         ergebnis: e.ergebnis ?? "ohne",
       })),
     },
