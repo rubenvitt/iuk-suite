@@ -85,6 +85,27 @@ describe("Telefon — Buchung (IDA-358)", () => {
     expect(ladeEntwurf(`verpflegung:ausgeben:${DOSE.id}`)).toBeNull();
   });
 
+  it("ein Tipp auf den aktiven Reiter führt zur Liste, ein Neuladen nicht (IDA-522)", async () => {
+    const aktiverReiter = () => query<HTMLButtonElement>("nav [aria-current='page']");
+    await mount(<Telefon d={D} />);
+    await clickElement(queryAll<HTMLButtonElement>("nav button").find((b) => b.textContent === "Bestand")!);
+    await clickElement(query("[data-rolle='artikel-zeile']"));
+    expect(exists("[data-rolle='bestand-zahl']")).toBe(true);
+    await unmount();
+
+    await mount(<Telefon d={D} />);
+    expect(aktiverReiter().textContent).toContain("Bestand");
+    expect(exists("[data-rolle='bestand-zahl']")).toBe(true);
+    await clickElement(aktiverReiter());
+    expect(exists("[data-rolle='bestand-zahl']")).toBe(false);
+    expect(exists("[data-rolle='artikel-zeile']")).toBe(true);
+    await unmount();
+
+    await mount(<Telefon d={D} />);
+    expect(aktiverReiter().textContent).toContain("Bestand");
+    expect(exists("[data-rolle='artikel-zeile']")).toBe(true);
+  });
+
   it("eine Ablehnung zeigt den Satz des Servers und wird nicht wiederholt", async () => {
     ausgeben.mockResolvedValue({ ok: false, fehler: "Es liegen nur 0 Dosen da." });
     await mount(<Telefon d={D} />);
@@ -110,8 +131,22 @@ describe("Telefon — Helferliste und Knöpfe (IDA-382)", () => {
   it("nennt bei gemischtem Bestand, wie viel ausgebbar und wie viel gesperrt ist", async () => {
     await mount(<Telefon d={gemischt} />);
     const zeile = query("[data-rolle='artikel-zeile']");
-    expect(zeile.querySelector("[data-rolle='bestand']")!.textContent).toBe("8 von 10 Dosen ausgebbar");
+    expect(zeile.querySelector("[data-rolle='bestand']")!.textContent).toBe("8 von 10 ausgebbar");
     expect(zeile.querySelector("[data-rolle='gesperrt']")!.textContent).toBe("2 gesperrt");
+  });
+
+  it("zeigt je Artikel höchstens einen Hinweis, den dringendsten, und nie als Etikett", async () => {
+    const alt = { ...D.chargen[0], id: "ch-mhd", menge: 4, status: { ampel: "rot" as const, tage: -3, abgelaufen: true, gesperrt: false } };
+    const bald = { ...D.chargen[0], id: "ch-bald", status: { ampel: "rot" as const, tage: 5, abgelaufen: false, gesperrt: false } };
+    const spaeter = { ...D.chargen[0], id: "ch-spaeter", status: { ampel: "gelb" as const, tage: 20, abgelaufen: false, gesperrt: false } };
+    const gut = { ...D.chargen[0], id: "ch-gut", status: { ampel: "ok" as const, tage: 400, abgelaufen: false, gesperrt: false } };
+    const hinweis = () => [...query("[data-rolle='artikel-zeile'] [data-rolle='bestand']").parentElement!.children].slice(1).map((c) => c.textContent);
+    for (const [chargen, soll] of [[[alt, bald], ["4 abgelaufen"]], [[bald, gut], ["in 5 Tagen"]], [[spaeter], []], [[gut], []]] as const) {
+      await mount(<Telefon d={{ ...D, chargen: [...chargen] }} />);
+      expect(hinweis()).toEqual(soll);
+      expect(exists("[data-rolle='artikel-zeile'] [class*='chip']")).toBe(false);
+      await unmount();
+    }
   });
 
   it("der gesperrte Einbuchen-Knopf sagt, was fehlt", async () => {

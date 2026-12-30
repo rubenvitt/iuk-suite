@@ -24,7 +24,7 @@ export interface RueckmeldungEingabe {
   titel: string;
   text: string;
   modulKey: string;
-  /** `location.href` beim Absenden; Query und Fragment schneidet die Vorlage ab. */
+  /** `location.href` beim Absenden; nach Zunder geht nur das Muster (`seitenmuster`). */
   seite: string;
   browser: string;
   /** `innerWidth×innerHeight`, z. B. `1280×800`. */
@@ -36,6 +36,21 @@ export interface RueckmeldungEingabe {
 export type RueckmeldungErgebnis = { ok: true; kennung: string } | { ok: false; grund: string };
 
 type Pruefung = { ok: true; eingabe: RueckmeldungEingabe } | { ok: false; grund: string };
+
+/**
+ * Zeilenumbrüche jeder Schreibweise werden `\n`, übrige Steuerzeichen (außer Tab)
+ * und Zeichen, die die Leserichtung umdrehen, fallen weg. Verbinder in Emojis bleiben.
+ */
+export function ohneSteuerzeichen(wert: string): string {
+  return wert
+    .replace(/\r\n|[\r\v\f\u0085\u2028\u2029]/g, "\n")
+    .replace(/[^\P{Cc}\n\t]|[\u202A-\u202E\u2066-\u2069]/gu, "");
+}
+
+/** Dasselbe für Titel und Namen: alles in einer Zeile. */
+export function einzeilig(wert: string): string {
+  return ohneSteuerzeichen(wert).replace(/\s+/g, " ").trim();
+}
 
 const text = (wert: unknown): string => (typeof wert === "string" ? wert : "");
 
@@ -59,7 +74,7 @@ export function pruefeEingabe(roh: unknown): Pruefung {
   const r = (roh ?? {}) as Record<string, unknown>;
   const id = text(r.id);
   const art = text(r.art);
-  const titel = text(r.titel).trim();
+  const titel = einzeilig(text(r.titel));
   const inhalt = text(r.text).trim();
   const seite = text(r.seite).trim();
 

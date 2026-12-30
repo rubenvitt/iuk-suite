@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { App, Button, Input, Popconfirm, Segmented, Tooltip } from "antd";
@@ -8,11 +8,14 @@ import { ladeEntwurf, loescheEntwurf, speichereEntwurf } from "@/core/entwurf/ab
 import { Icons8Ikone, type Icons8Name } from "@/core/ikonen/Icons8Ikone";
 import { usePalettenKuerzel } from "@/core/shell/Befehlspalette";
 import { seiteAendernAction, seiteAnlegenAction } from "../_actions/wiki";
-import { DATEI_MAX_BYTES } from "../_lib/dateiGrenzen";
+import { DATEI_MAX_BYTES, ERLAUBTE_TYPEN } from "../_lib/dateiGrenzen";
 import { INHALT_MAX, NOTIZ_MAX, TITEL_MAX } from "../_lib/eingabe";
 import { MarkdownInhalt } from "../_lib/markdown/react";
-import { bereichPfad, seitePfad } from "../_lib/pfade";
+import { platzhalterId, setzeDateien } from "../_lib/neueDateien";
+import { bereichPfad, dateiPfad, seitePfad } from "../_lib/pfade";
 import type { DateiDTO } from "../_lib/typen";
+import { verweisAufloeser, verweisSchnipsel, type Verweisziel } from "../_lib/verweise";
+import { SeitenWahl } from "./SeitenWahl";
 import s from "./wiki.module.css";
 
 type Modus = "schreiben" | "beides" | "vorschau";
@@ -60,7 +63,14 @@ export interface EditorProps {
   /** Fehlt bei einer neuen Seite. */
   seite?: { id: string; titel: string; slug: string; inhalt: string; revision: number };
   eltern?: { id: string; titel: string } | null;
+  /** Seiten, auf die `[[Titel]]` zeigen kann. */
+  ziele?: readonly Verweisziel[];
 }
+
+const KEINE_ZIELE: readonly Verweisziel[] = [];
+
+/** Eine Datei für eine Seite, die es noch nicht gibt: im Text steht `/dateien/<id>`, die Vorschau zeigt `url`. */
+interface NeueDatei { id: string; datei: File; url: string }
 
 function uhrzeit(): string {
   return new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -73,10 +83,11 @@ function uhrzeit(): string {
  * Server gespeichert hat. Speichern geht nur auf der Fassung, die gelesen wurde — ist die Seite inzwischen weiter,
  * kommt die Meldung, und der Entwurf bleibt.
  *
- * Bilder und PDFs (an einer bestehenden Seite) gehen über die Route `/seiten/<id>/dateien` hoch und landen als
- * Markdown an der Schreibmarke; auch per Einfügen aus der Zwischenablage.
+ * Bilder und PDFs gehen über die Route `/seiten/<id>/dateien` hoch und landen als Markdown an der Schreibmarke; auch
+ * per Einfügen aus der Zwischenablage. An einer neuen Seite bleiben sie bis zum Speichern im Browser
+ * (`_lib/neueDateien.ts`) und gehen hoch, sobald es die Seite gibt.
  */
-export function Editor({ bereich, seite, eltern }: EditorProps) {
+export function Editor({ bereich, seite, eltern, ziele = KEINE_ZIELE }: EditorProps) {
   const router = useRouter();
   const { message } = App.useApp();
   const kuerzel = usePalettenKuerzel().replace("K", "S");
@@ -92,9 +103,24 @@ export function Editor({ bereich, seite, eltern }: EditorProps) {
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, starte] = useTransition();
   const [laedtHoch, setLaedtHoch] = useState(false);
+  const [neue, setNeue] = useState<NeueDatei[]>([]);
+  const [seitenWahl, setSeitenWahl] = useState(false);
   const feld = useRef<HTMLTextAreaElement>(null);
   const datei = useRef<HTMLInputElement>(null);
   const geladen = useRef(false);
+
+  const loese = useMemo(() => verweisAufloeser(ziele), [ziele]);
+
+  // Der Text für alles, was nach einem `await` einfügt.
+  const textRef = useRef(text);
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
+  const neueRef = useRef(neue);
+  useEffect(() => {
+    neueRef.current = neue;
+  }, [neue]);
+  useEffect(() => () => neueRef.current.forEach((d) => URL.revokeObjectURL(d.url)), []);
 
   const geaendert = titel !== anfang.titel || text !== anfang.text;
 
@@ -106,9 +132,12 @@ export function Editor({ bereich, seite, eltern }: EditorProps) {
     if (!e || (e.stand.titel === anfang.titel && e.stand.text === anfang.text)) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Speicher außerhalb von React, einmal je Aufbau (wie `core/entwurf/useEntwurf`)
     setTitel(e.stand.titel);
-    setText(e.stand.text);
+    // Dateien einer neuen Seite überleben das Neuladen nicht: ihre Platzhalter fallen weg.
+    const sauber = setzeDateien(e.stand.text);
+    setText(sauber);
+    if (sauber !== e.stand.text) message.warning("Bilder und PDFs aus dem Entwurf bitte noch einmal hochladen.");
     setWiederhergestellt({ veraltet: e.stand.basis !== anfang.basis });
-  }, [schluessel, anfang.titel, anfang.text, anfang.basis]);
+  }, [schluessel, anfang.titel, anfang.text, anfang.basis, message]);
 
   // Nach einer Pause auf dem Gerät sichern; ohne Änderung gibt es nichts zu sichern.
   useEffect(() => {
@@ -124,6 +153,40 @@ export function Editor({ bereich, seite, eltern }: EditorProps) {
     return () => clearTimeout(t);
   }, [titel, text, geaendert, schluessel, anfang.basis]);
 
+  /** Lädt eine Datei an eine Seite; scheitert es, steht der Grund in einer Meldung. */
+  async function ladeHoch(seiteId: string, f: File): Promise<DateiDTO | null> {
+    try {
+      const form = new FormData();
+      form.append("datei", f, f.name);
+      const antwort = await fetch(`/seiten/${seiteId}/dateien`, { method: "POST", body: form });
+      const r = (await antwort.json().catch(() => null)) as { ok: boolean; datei?: DateiDTO; fehler?: string } | null;
+      if (antwort.ok && r?.ok && r.datei) return r.datei;
+      message.error(`„${f.name}“: ${r?.fehler ?? "Hochladen ging nicht. Bitte noch einmal."}`);
+    } catch {
+      message.error(`„${f.name}“: Hochladen ging nicht. Bitte noch einmal.`);
+    }
+    return null;
+  }
+
+  /** Die Dateien einer eben angelegten Seite hochladen und in ihren Text setzen. `false`, wenn etwas fehlt. */
+  async function dateienNachtragen(seiteId: string, offen: readonly NeueDatei[]): Promise<boolean> {
+    const pfade = new Map<string, string>();
+    for (const d of offen) {
+      const da = await ladeHoch(seiteId, d.datei);
+      if (da) pfade.set(d.id, da.pfad);
+    }
+    if (pfade.size === 0) return false;
+    const inhalt = setzeDateien(text, pfade);
+    const r = await seiteAendernAction(seiteId, { revision: 1, inhalt, notiz: "Dateien hinzugefügt" });
+    if (!r.ok) {
+      // Der Text mit den Dateien liegt als Entwurf bereit, der Editor der Seite holt ihn zurück.
+      speichereEntwurf<Stand>(`wiki:seite:${seiteId}`, { stand: { titel: titel.trim(), text: inhalt, basis: 1 }, geaendert: Date.now(), pfad: location.pathname, sendung: null });
+      message.error(r.fehler);
+      return false;
+    }
+    return pfade.size === offen.length;
+  }
+
   function speichern() {
     if (laeuft) return;
     if (!titel.trim()) {
@@ -135,12 +198,17 @@ export function Editor({ bereich, seite, eltern }: EditorProps) {
     starte(async () => {
       const r = seite
         ? await seiteAendernAction(seite.id, { revision: seite.revision, titel, inhalt: text, notiz })
-        : await seiteAnlegenAction({ bereichId: bereich.id, elternId: eltern?.id ?? null, titel, inhalt: text, notiz });
+        : await seiteAnlegenAction({ bereichId: bereich.id, elternId: eltern?.id ?? null, titel, inhalt: setzeDateien(text), notiz });
       if (!r.ok) {
         setFehler(r.felder ? Object.values(r.felder)[0] ?? r.fehler : r.fehler);
         return;
       }
       loescheEntwurf(schluessel);
+      const offen = neue.filter((d) => text.includes(d.id));
+      if ("id" in r.wert && offen.length > 0 && !(await dateienNachtragen(r.wert.id, offen))) {
+        router.push(`${r.wert.pfad}/bearbeiten`); // die Seite steht; was fehlt, hat die Meldung genannt
+        return;
+      }
       message.success("Gespeichert");
       router.push(r.wert.pfad);
     });
@@ -164,9 +232,11 @@ export function Editor({ bereich, seite, eltern }: EditorProps) {
 
   function setzeEin(w: Pick<Werkzeug, "vor" | "nach" | "zeile">) {
     const el = feld.current;
-    const a = el?.selectionStart ?? text.length;
-    const b = el?.selectionEnd ?? text.length;
-    const neu = einfuegen(text, a, b, w);
+    const stand = textRef.current;
+    const a = el?.selectionStart ?? stand.length;
+    const b = el?.selectionEnd ?? stand.length;
+    const neu = einfuegen(stand, a, b, w);
+    textRef.current = neu.text;
     setText(neu.text);
     requestAnimationFrame(() => {
       if (!el) return;
@@ -176,29 +246,32 @@ export function Editor({ bereich, seite, eltern }: EditorProps) {
   }
 
   async function hochladen(dateien: File[]) {
-    if (!seite || dateien.length === 0) return;
-    setLaedtHoch(true);
-    try {
-      for (const f of dateien) {
-        if (f.size > DATEI_MAX_BYTES) {
-          message.error(`„${f.name}“ ist zu groß (höchstens 8 MB).`);
-          continue;
-        }
-        const form = new FormData();
-        form.append("datei", f, f.name);
-        const antwort = await fetch(`/seiten/${seite.id}/dateien`, { method: "POST", body: form });
-        const r = (await antwort.json().catch(() => null)) as { ok: boolean; datei?: DateiDTO; fehler?: string } | null;
-        if (!antwort.ok || !r?.ok || !r.datei) {
-          message.error(r?.fehler ?? "Hochladen ging nicht. Bitte noch einmal.");
-          continue;
-        }
-        setzeEin({ vor: `${dateiSchnipsel(r.datei)}\n`, zeile: true });
-      }
-    } catch {
-      message.error("Hochladen ging nicht. Bitte noch einmal.");
-    } finally {
-      setLaedtHoch(false);
+    const passend = dateien.filter((f) => {
+      if (f.size > DATEI_MAX_BYTES) message.error(`„${f.name}“ ist zu groß (höchstens 8 MB).`);
+      else if (!(ERLAUBTE_TYPEN as readonly string[]).includes(f.type)) message.error(`„${f.name}“: nur PNG, JPEG, WebP, GIF oder PDF.`);
+      else return true;
+      return false;
+    });
+    if (passend.length === 0) return;
+    if (!seite) {
+      const dazu = passend.map((datei) => ({ id: platzhalterId(), datei, url: URL.createObjectURL(datei) }));
+      setNeue((n) => [...n, ...dazu]);
+      const schnipsel = dazu.map((d) => dateiSchnipsel({ art: d.datei.type === "application/pdf" ? "anhang" : "bild", name: d.datei.name, pfad: dateiPfad(d.id) }));
+      setzeEin({ vor: `${schnipsel.join("\n")}\n`, zeile: true });
+      return;
     }
+    setLaedtHoch(true);
+    for (const f of passend) {
+      const d = await ladeHoch(seite.id, f);
+      if (d) setzeEin({ vor: `${dateiSchnipsel(d)}\n`, zeile: true });
+    }
+    setLaedtHoch(false);
+  }
+
+  function seiteVerlinken(z: Verweisziel) {
+    const el = feld.current;
+    const auswahl = el ? textRef.current.slice(el.selectionStart, el.selectionEnd) : "";
+    setzeEin(verweisSchnipsel(z, auswahl, loese));
   }
 
   const zurueck = seite ? seitePfad(bereich.slug, seite.slug) : bereichPfad(bereich.slug);
@@ -241,26 +314,23 @@ export function Editor({ bereich, seite, eltern }: EditorProps) {
               <Button type="text" aria-label={w.label} icon={<Icons8Ikone name={w.ikone} groesse={17} />} onClick={() => setzeEin(w)} />
             </Tooltip>
           ))}
-          {seite ? (
-            <Tooltip title="Bild oder PDF hochladen">
-              <Button
-                type="text"
-                aria-label="Bild oder PDF hochladen"
-                loading={laedtHoch}
-                icon={<Icons8Ikone name="image" groesse={17} />}
-                onClick={() => datei.current?.click()}
-              />
-            </Tooltip>
-          ) : (
-            <Tooltip title="Bild">
-              <Button type="text" aria-label="Bild" icon={<Icons8Ikone name="image" groesse={17} />} onClick={() => setzeEin({ vor: "![Bild](", nach: ")" })} />
-            </Tooltip>
-          )}
+          <Tooltip title="Seite verlinken">
+            <Button type="text" aria-label="Seite verlinken" icon={<Icons8Ikone name="document" groesse={17} />} onClick={() => setSeitenWahl(true)} />
+          </Tooltip>
+          <Tooltip title="Bild oder PDF hochladen">
+            <Button
+              type="text"
+              aria-label="Bild oder PDF hochladen"
+              loading={laedtHoch}
+              icon={<Icons8Ikone name="image" groesse={17} />}
+              onClick={() => datei.current?.click()}
+            />
+          </Tooltip>
           <input
             ref={datei}
             type="file"
             className={s.dateiEingang}
-            accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+            accept={ERLAUBTE_TYPEN.join(",")}
             multiple
             tabIndex={-1}
             aria-hidden
@@ -271,7 +341,14 @@ export function Editor({ bereich, seite, eltern }: EditorProps) {
             }}
           />
         </div>
+        <Button
+          className={s.modusKnopf}
+          icon={<Icons8Ikone name={modus === "vorschau" ? "pencil" : "eye"} groesse={17} />}
+          aria-label={modus === "vorschau" ? "Text schreiben" : "Vorschau zeigen"}
+          onClick={() => setModus(modus === "vorschau" ? "schreiben" : "vorschau")}
+        />
         <Segmented
+          className={s.modusWahl}
           value={modus}
           onChange={(v) => setModus(v as Modus)}
           options={[
@@ -292,7 +369,7 @@ export function Editor({ bereich, seite, eltern }: EditorProps) {
             onChange={(e) => setText(e.target.value)}
             onPaste={(e) => {
               const bilder = Array.from(e.clipboardData.files ?? []);
-              if (!seite || bilder.length === 0) return;
+              if (bilder.length === 0) return;
               e.preventDefault();
               void hochladen(bilder);
             }}
@@ -303,10 +380,11 @@ export function Editor({ bereich, seite, eltern }: EditorProps) {
         {modus !== "schreiben" && (
           <div className={s.vorschau} aria-label="Vorschau">
             <h1 className={s.vorschauTitel}>{titel || "Ohne Titel"}</h1>
-            <MarkdownInhalt text={text} />
+            <MarkdownInhalt text={text} seitenLink={loese} dateiUrl={(id) => neue.find((d) => d.id === id)?.url ?? dateiPfad(id)} />
           </div>
         )}
       </div>
+      <SeitenWahl offen={seitenWahl} zu={() => setSeitenWahl(false)} ziele={ziele} ohne={seite && seitePfad(bereich.slug, seite.slug)} waehle={seiteVerlinken} />
       {fehler && <div className={s.fehlerzeile} role="alert">{fehler}</div>}
       <div className={s.speicherleiste}>
         {status && (

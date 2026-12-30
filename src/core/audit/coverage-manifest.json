@@ -47,6 +47,10 @@
     "kind": "excluded",
     "reason": "Provider redirect only; actual local logout is observed in the Auth.js signOut hook."
   },
+  "src/app/api/auth/person/route.ts#GET": {
+    "kind": "excluded",
+    "reason": "Read-only lookup of an opaque owner marker for local drafts; no business data, mutation or export."
+  },
   "src/app/api/health/[modul]/route.ts#GET": {
     "kind": "excluded",
     "reason": "Read-only lookup, health, discovery or legacy redirect; no business mutation or export."
@@ -699,7 +703,7 @@
   },
   "src/app/m/kommplan/_actions/teilen.ts#suchePersonenAction": {
     "kind": "excluded",
-    "reason": "Liest Vorschläge für die Einladung (bekannte Personen und Personenverzeichnis, höchstens 20); schreibt nichts."
+    "reason": "Liest Vorschläge für die Einladung (bekannte Personen, für Modul-Admins auch das Personenverzeichnis, höchstens 20); schreibt nichts."
   },
   "src/app/m/kommplan/_actions/teilen.ts#teileInOrganisationAction": {
     "kind": "context",
@@ -1827,6 +1831,8 @@
   "src/app/m/wiki/_actions/wiki.ts#seiteVerschiebenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
   "src/app/m/wiki/_actions/wiki.ts#seiteLoeschenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
   "src/app/m/wiki/_actions/wiki.ts#seiteWiederherstellenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#seiteEndgueltigLoeschenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
+  "src/app/m/wiki/_actions/wiki.ts#dateiLoeschenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
   "src/app/m/wiki/_actions/wiki.ts#bereichAnlegenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
   "src/app/m/wiki/_actions/wiki.ts#bereichAendernAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },
   "src/app/m/wiki/_actions/wiki.ts#bereicheSortierenAction": { "kind": "context", "via": "fuehreAus", "reason": "Läuft über fuehreAus: Riegel, dann der Vorgang im Audit-Kontext der Person." },

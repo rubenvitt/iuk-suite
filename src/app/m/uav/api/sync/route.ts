@@ -6,7 +6,7 @@ import { getDb } from "../../_db/client";
 import { auditOutbox } from "../../_db/schema";
 import { hostAbweisung } from "../../_lib/hostRiegel";
 import { angegebenZuGross, begrenztesJson } from "../../_lib/begrenztesJson";
-import { identitaetAus } from "../../_lib/identitaet";
+import { identitaetAus, sidAusCookieHeader } from "../../_lib/identitaet";
 import { FremdeDurchfuehrung, sync } from "../../_lib/queries";
 import { syncSchema } from "../../_lib/syncSchema";
 
@@ -25,7 +25,12 @@ export async function POST(req: Request) {
   if (angegebenZuGross(req, SYNC_MAX_BODY_BYTES)) return fehler(413, "body_too_large", "Sync-Body ist zu groß");
   const db = getDb();
   const identitaet = await identitaetAus(req, db);
-  if (identitaet.kind !== "participant") { auditDenied("uav", identitaet.kind === "admin" ? auditActor(identitaet) : { kind: "anonymous" }); return fehler(401, "unauthorized", "Nur für Teilnehmer"); }
+  if (identitaet.kind !== "participant") {
+    // Ohne Teilnehmer-Cookie hat niemand einen Zugang versucht: keine Audit-Zeile (IDA-506).
+    if (identitaet.kind === "admin") auditDenied("uav", auditActor(identitaet));
+    else if (sidAusCookieHeader(req.headers.get("cookie"))) auditDenied("uav");
+    return fehler(401, "unauthorized", "Nur für Teilnehmer");
+  }
   if (!syncRequests.check(identitaet.id)) return fehler(429, "rate_limit", "Zu viele Sync-Anfragen");
   const body = await begrenztesJson(req, SYNC_MAX_BODY_BYTES, "Sync-Body ist zu groß");
   if (!body.ok) return body.response;

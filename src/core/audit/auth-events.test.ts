@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 vi.mock("@/core/auth/refresh", () => ({ tokenAuffrischen: async (token: unknown) => token }));
-vi.mock("@/core/konto/widerruf", () => ({ istWiderrufen: () => false }));
+vi.mock("@/core/konto/widerruf", () => ({ istWiderrufen: () => false, istTotesRefreshToken: () => false, vermerkeTotesRefreshToken: () => {}, widerrufenAb: () => null }));
 import { authConfig } from "@/core/auth/config";
 import { queryAuditEvents } from "./storage";
 let dir: string;

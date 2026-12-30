@@ -602,8 +602,12 @@ stehen an genau einer Stelle (`_lib/rechte.ts`):
   inzwischen kennen, still den Plan wegzunehmen; dafür gibt es Archivieren.
 - **Veröffentlichen über einen Link** (§8.2) geht auch für einen privaten Plan; ausstellen darf, wer verwaltet.
 - **Einladen** gibt einer Person das Bearbeiten eines geteilten Plans. Gespeichert wird die Kennung; einladbar ist,
-  wen das Modul (`kommplan_person`) oder das Personenverzeichnis (`core/directory`) kennt. Die Suche liefert ab zwei
-  Zeichen höchstens zwanzig Treffer und fragt das Verzeichnis erst nach der Rechteprüfung.
+  wen das Modul kennt (`kommplan_person`, also wer es einmal geöffnet hat). Nur Modul-Admins finden darüber hinaus
+  Personen aus dem Personenverzeichnis (`core/directory`) samt E-Mail-Adresse. Die Suche liefert ab zwei Zeichen
+  höchstens zwanzig Treffer, erst nach der Rechteprüfung und höchstens 60-mal je Minute und Person.
+  Entschieden am 30.12.2026 (IDA-513, Variante B): einen Plan verwaltet jede Person mit Zugang, sobald sie einen
+  anlegt, deshalb öffnet das nicht das Verzeichnis der ganzen Organisation. Verworfen: Suche nur für Modul-Admins
+  (Variante A), weil Eigentümer dann nicht mehr selbst einladen könnten.
 - Bibliothek und Einstellungen bleiben den Modul-Admins; aus der Bibliothek in einen Plan kopieren darf jeder, der
   ihn bearbeitet, „In die Bibliothek übernehmen" nur der Admin.
 

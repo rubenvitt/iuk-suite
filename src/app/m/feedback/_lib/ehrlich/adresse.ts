@@ -1,4 +1,5 @@
 import { EINSTIEGSHOSTS, einstiegFuerHost, einstiegsHostAusEnv } from "@/core/registry";
+import { resolveProto } from "@/core/hostform";
 import { resolveHost } from "@/core/routing";
 
 type EnvLike = Record<string, string | undefined>;
@@ -30,6 +31,6 @@ export function einwurfUrlAus(headers: Headers, secret: string, env: EnvLike = p
   const oeffentlich = oeffentlicherEinwurfHost(env);
   if (oeffentlich) return `https://${oeffentlich}/`;
   const host = resolveHost(headers);
-  const proto = headers.get("x-forwarded-proto")?.split(",")[0].trim() || "http";
+  const proto = resolveProto(headers);
   return `${proto}://${host}/k/${secret}`;
 }

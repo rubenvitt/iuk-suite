@@ -83,6 +83,22 @@ describe("Markdown: Darstellung", () => {
     expect(react("# A", { ebeneVersatz: 0 })).toContain(`<h1 id="a">`);
   });
 
+  it("die benutzten Ebenen rücken lückenlos nach oben, auch in Kästen", () => {
+    expect(react("## A\n\n### B")).toContain(`<h2 id="a">A</h2><h3 id="b">B</h3>`);
+    expect(markdownAlsHtml("# A\n\n### B\n\n> [!hinweis]\n> ### C")).toMatch(/<h2 id="a">.*<h3 id="b">.*<h3 id="c">/);
+    expect(gliederung("### Nur tief")).toEqual([{ stufe: 1, titel: "Nur tief", id: "nur-tief" }]);
+  });
+
+  it("[[Titel]] und [[Titel|Text]] in beiden Darstellungen; unbekannt bleibt Text, ohne Auflösung auch", () => {
+    const o = { seitenLink: (z: string) => (z === "Akkus" ? `/b/funk/akkus?"x` : null) };
+    for (const html of [react("[[Akkus]] [[Akkus|**so**]] [[Weg]]", o), markdownAlsHtml("[[Akkus]] [[Akkus|**so**]] [[Weg]]", o)]) {
+      expect(html).toContain(`<a href="/b/funk/akkus?&quot;x">Akkus</a> <a href="/b/funk/akkus?&quot;x">**so**</a> <span class="md-fehlt">Weg</span>`);
+    }
+    expect(react("[[Akkus]] `[[Akkus]]` \\[[x]] [[]]")).toBe(`<div class="md"><p>Akkus <code>[[Akkus]]</code> [[x]] [[]]</p></div>`);
+    expect(react("| a |\n| --- |\n| [[Akkus\\|Laden]] |", o)).toContain(">Laden</a>");
+    expect(gliederung("# Zu [[Akkus|Laden]]")[0].titel).toBe("Zu Laden");
+  });
+
   it("Gliederung: Überschriften der obersten Ebene mit denselben Ankern", () => {
     expect(gliederung("# Ü1\n\n> ## im Zitat\n\n## Rückfall & Ablauf\n\n### Wechsel")).toEqual([
       { stufe: 1, titel: "Ü1", id: "ue1" },

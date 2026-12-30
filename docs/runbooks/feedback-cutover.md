@@ -71,7 +71,7 @@ können arbeiten. Drei Wege, alle zulässig, sie ergänzen sich (Vereinigungsmen
    Der Vergleich ist **exakt und Groß-/Kleinschreibung beachtend**. Wichtig: Das Attribut darf in
    Pocket ID **nicht durch die Nutzer selbst editierbar** sein — sonst vergibt sich jeder seine
    Gruppenleitung. Dieser Weg skaliert besser, wenn eine Person mehrere Gruppen führt, und er kommt
-   ohne API-Key aus.
+   ohne API-Key aus. Für Name und E-Mail gilt dasselbe: `pocket-id-vorgaben.md`.
 3. **Rückfall ohne Personenverzeichnis:** Ist kein `POCKET_ID_API_KEY` hinterlegt oder ist Pocket ID
    nicht erreichbar, zeigt die Zuordnung wieder das schlichte Feld „Kennung oder E-Mail". Es löst nur
    auf, wer das Modul schon einmal betreten hat. Für den Cutover-Tag heißt das: entweder Weg 1

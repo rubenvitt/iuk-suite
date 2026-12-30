@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { App } from "antd";
 import { Zeilenaktionen } from "@/core/tabelle";
-import { seiteWiederherstellenAction } from "../_actions/wiki";
+import { seiteEndgueltigLoeschenAction, seiteWiederherstellenAction } from "../_actions/wiki";
 import s from "./wiki.module.css";
 
 /** Die gelöschten Seiten je Bereich; „Wiederherstellen“ holt die Seite mit allem zurück, was mit ihr gelöscht wurde. */
-export function Papierkorb({ bereiche }: { bereiche: { id: string; name: string; seiten: { id: string; titel: string; geloescht: string }[] }[] }) {
+export function Papierkorb({ bereiche, admin }: { admin: boolean; bereiche: { id: string; name: string; seiten: { id: string; titel: string; geloescht: string }[] }[] }) {
   const router = useRouter();
   const { message } = App.useApp();
   const [laeuft, setLaeuft] = useState<string | null>(null);
@@ -25,6 +25,14 @@ export function Papierkorb({ bereiche }: { bereiche: { id: string; name: string;
     router.push(r.wert.pfad);
   }
 
+  async function weg(id: string) {
+    setLaeuft(id);
+    const r = await seiteEndgueltigLoeschenAction(id);
+    setLaeuft(null);
+    if (!r.ok) message.error(r.fehler);
+    else message.success(r.wert === 1 ? "Endgültig gelöscht" : `${r.wert} Seiten endgültig gelöscht`);
+  }
+
   return (
     <>
       {bereiche.map((b) => (
@@ -39,7 +47,15 @@ export function Papierkorb({ bereiche }: { bereiche: { id: string; name: string;
                 </span>
                 <Zeilenaktionen
                   name={p.titel}
-                  aktionen={[]}
+                  aktionen={[{
+                    key: "weg",
+                    label: "Endgültig löschen",
+                    ikone: "trash",
+                    danger: true,
+                    sichtbar: admin,
+                    bestaetigen: { titel: `„${p.titel}“ endgültig löschen?`, text: "Mitgelöschte Unterseiten, alle Fassungen und Dateien sind danach weg.", ok: "Endgültig löschen" },
+                    onClick: () => weg(p.id),
+                  }]}
                   haupt={{ key: "zurueck", label: "Wiederherstellen", ikone: "undo", onClick: () => zurueck(p.id) }}
                   laeuft={laeuft === p.id}
                 />

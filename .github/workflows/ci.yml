@@ -713,10 +713,16 @@ jobs:
           # nach `public/` durch — der Host-Header spielt hier keine Rolle.
           curl -fsS -H "Host: iuk-ue.de" \
             http://127.0.0.1:3000/m/uav/illustrations/1-1.webp -o /tmp/smoke.webp || bild=abruf-fehlgeschlagen
+          # `@node-rs/bcrypt` (IDA-514) ist nativ und liegt je Architektur und libc in einem eigenen Paket. Fehlt es im
+          # Image, scheitert erst diese Route beim Laden mit 500, und keine Freigabe mit Passwort ginge mehr auf. Geladen
+          # antwortet sie auf dem fremden Host mit ihrer eigenen 404.
+          passwort="$(curl -sS -X POST -H "Host: iuk-ue.de" http://127.0.0.1:3000/m/files/api/s/smoke/verify || true)"
           docker logs smoke | tail -30
           docker stop smoke
           test "${ok:-0}" = "1"
           test "${bild:-ok}" = "ok"
+          echo "$passwort" | head -c 300
+          test "$passwort" = '{"fehler":"Nicht gefunden."}'
           head -c 64 /tmp/smoke.webp | od -c | head -4
           test "$(head -c 4 /tmp/smoke.webp)" = "RIFF"
           test "$(tail -c +9 /tmp/smoke.webp | head -c 4)" = "WEBP"

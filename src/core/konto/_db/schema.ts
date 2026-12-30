@@ -22,4 +22,27 @@ export const sitzungWiderruf = sqliteTable("sitzung_widerruf", {
   aktualisiertAm: integer("aktualisiert_am", { mode: "timestamp_ms" }).notNull(),
 });
 
+/**
+ * TOTE REFRESH-TOKENS (IDA-516) — was Pocket ID mit `invalid_grant` abgelehnt hat. Das geloeschte Cookie erreicht
+ * nur einen kooperierenden Browser; ein aufgehobenes truege die alten Gruppen sonst auf jedem Weg weiter, der nicht
+ * selbst auffrischt. Je Token und nicht je Person: die uebrigen Geraete der Person leben weiter.
+ */
+export const totesRefreshToken = sqliteTable("totes_refresh_token", {
+  // SHA-256 des Tokens, nie das Token selbst.
+  hash: text("hash").primaryKey(),
+  gestorbenAm: integer("gestorben_am", { mode: "timestamp_ms" }).notNull(),
+});
+
+/**
+ * MCP-TOKENS NACH EINEM WIDERRUF (IDA-516) — nur fuer Personen MIT Epoche: jedes Zugriffs- und Refresh-Token, das
+ * ueber `/token` des MCP-Hosts lief, mit dem Zeitpunkt der Anmeldung dahinter (`core/konto/mcpAnmeldung.ts`).
+ */
+export const mcpAnmeldung = sqliteTable("mcp_anmeldung", {
+  hash: text("hash").primaryKey(),
+  sub: text("sub").notNull(),
+  // Unix-SEKUNDEN wie `widerrufenAb`.
+  angemeldetSeit: integer("angemeldet_seit").notNull(),
+  laeuftAb: integer("laeuft_ab", { mode: "timestamp_ms" }).notNull(),
+});
+
 export type SitzungWiderrufRow = typeof sitzungWiderruf.$inferSelect;

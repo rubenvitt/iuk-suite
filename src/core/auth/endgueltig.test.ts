@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import { encode } from "next-auth/jwt";
 
@@ -10,15 +10,21 @@ import { encode } from "next-auth/jwt";
  * `tokenAuffrischen` einen `invalid_grant` in genau die Form bringt, die der
  * Callback verwirft — geraten beide auseinander, waeren beide Dateien gruen und
  * die Luecke wieder offen. Hier laufen deshalb `authConfig`, `tokenAuffrischen`
- * und Auth.js' eigene Sitzungsaktion zusammen; nur das Netz (`fetch`) und der
- * Widerrufsspeicher (SQLite) sind ersetzt.
+ * und Auth.js' eigene Sitzungsaktion zusammen, seit IDA-516 auch der echte
+ * Widerrufsspeicher (SQLite); nur das Netz (`fetch`) ist ersetzt.
  */
 
-vi.mock("@/core/konto/widerruf", () => ({ istWiderrufen: () => false }));
+// Der RSC-Weg von `auth()`: die Kopfzeilen kommen aus `next/headers`, nicht aus einer Anfrage.
+const rsc = vi.hoisted(() => ({ cookie: "" }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ cookie: rsc.cookie, host: "localhost:3000", "x-forwarded-proto": "http" }) }));
 // Das Audit schreibt in eine Datenbank; fuer diese Kette ist es Beiwerk.
 vi.mock("@/core/audit/server", () => ({ auditEvent: () => {}, auditActor: () => ({}) }));
 
-import { handlers } from "@/core/auth";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { auth, handlers } from "@/core/auth";
+import { migrateAllModules } from "@/core/bootstrap";
 import { isModuleAdmin } from "@/core/groups";
 import { getModule } from "@/core/registry";
 
@@ -76,6 +82,17 @@ async function sitzungAbrufen(cookie: string) {
   return { koerper, setCookie: antwort.headers.getSetCookie() };
 }
 
+beforeAll(() => {
+  process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "endgueltig-"));
+  migrateAllModules();
+});
+
+/** `auth()` wie aus einer Server Component, Server Action oder einem Route Handler — am Proxy vorbei. */
+async function ohneProxy(cookie: string) {
+  rsc.cookie = `${COOKIE}=${cookie}`;
+  return auth();
+}
+
 beforeEach(() => {
   vi.stubEnv("AUTH_SECRET", SECRET);
   vi.stubEnv("POCKET_ID_ISSUER", ISSUER);
@@ -128,5 +145,37 @@ describe("endgueltiger Refresh-Fehler — echte Kette", () => {
     const { koerper } = await sitzungAbrufen(await altesCookie());
     expect(koerper?.user?.groups).toEqual(["nur-lesen"]);
     expect(isModuleAdmin(getModule("uav"), koerper?.user?.groups ?? null)).toBe(false);
+  });
+
+  it("F10: nach invalid_grant hat das alte Cookie auch außerhalb des Proxys keine Sitzung mehr — auch nicht nach dem Nachhall", async () => {
+    idp({ status: 400, koerper: { error: "invalid_grant" } });
+    const alt = await altesCookie();
+    expect(getModule("uav")?.requiresAuth).toBe(false);
+    expect((await ohneProxy(alt))?.user.groups).toEqual(["uav-admin"]);
+    await sitzungAbrufen(alt);
+    expect(await ohneProxy(alt)).toBeNull();
+    vi.useFakeTimers({ now: Date.now() + 10 * 60_000, toFake: ["Date"] });
+    try {
+      expect(isModuleAdmin(getModule("uav"), (await ohneProxy(alt))?.user.groups ?? null)).toBe(false);
+      expect(await ohneProxy(alt)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("F10: das Ende einer Sitzung trifft kein anderes Gerät derselben Person", async () => {
+    const [tot, lebt] = [await altesCookie(), await altesCookie({ expiresAt: Math.floor(Date.now() / 1000) + 600 })];
+    idp({ status: 400, koerper: { error: "invalid_grant" } });
+    await sitzungAbrufen(tot);
+    expect(await ohneProxy(tot)).toBeNull();
+    expect((await ohneProxy(lebt))?.user.id).toBe("pocket-sub-1");
+  });
+
+  it("F10: frischt der Proxy in derselben Anfrage auf, sieht die Seite dahinter mit dem alten Cookie die neuen Gruppen", async () => {
+    const nutzlast = Buffer.from(JSON.stringify({ sub: "pocket-sub-1", groups: ["nur-lesen"] })).toString("base64url");
+    idp({ status: 200, koerper: { access_token: "at", refresh_token: "rt-frisch", expires_in: 3_600, id_token: `x.${nutzlast}.y` } });
+    const alt = await altesCookie();
+    await sitzungAbrufen(alt);
+    expect((await ohneProxy(alt))?.user.groups).toEqual(["nur-lesen"]);
   });
 });

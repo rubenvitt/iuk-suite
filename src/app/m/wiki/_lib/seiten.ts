@@ -27,18 +27,30 @@ export function ladeBereich(db: WikiDb, id: string): BereichZeile | null {
   return db.select().from(bereiche).where(eq(bereiche.id, id)).get() ?? null;
 }
 
+/** `/o/<token>/dateien/…` gehört den Dateien der Leseansicht; keine Seite soll so heißen. */
+const RESERVIERTE_SEITEN_SLUGS = ["dateien"];
+
 /** Der erste freie Slug `basis`, `basis-2`, `basis-3` … im Bereich (Papierkorb zählt mit, `ohne` nicht). */
 export function freierSeitenSlug(db: WikiDb, bereichId: string, titel: string, ohne?: string): string {
   const basis = slugAus(titel) || "seite";
-  const belegt = new Set(db.select({ slug: seiten.slug }).from(seiten)
-    .where(ohne ? and(eq(seiten.bereichId, bereichId), ne(seiten.id, ohne)) : eq(seiten.bereichId, bereichId)).all().map((z) => z.slug));
+  const belegt = new Set(RESERVIERTE_SEITEN_SLUGS.concat(db.select({ slug: seiten.slug }).from(seiten)
+    .where(ohne ? and(eq(seiten.bereichId, bereichId), ne(seiten.id, ohne)) : eq(seiten.bereichId, bereichId)).all().map((z) => z.slug)));
   return freiAus(basis, belegt);
 }
 
 export function freierBereichSlug(db: WikiDb, wunsch: string, ohne?: string): string {
-  const basis = slugAus(wunsch) || "bereich";
-  const belegt = new Set(db.select({ slug: bereiche.slug, id: bereiche.id }).from(bereiche).all().filter((b) => b.id !== ohne).map((b) => b.slug));
-  return freiAus(basis, belegt);
+  return freiAus(slugAus(wunsch) || "bereich", belegteBereichSlugs(db, ohne));
+}
+
+/** Slugs, die ein Bereich hat oder hatte (ohne den Bereich `ohne`). */
+export function belegteBereichSlugs(db: WikiDb, ohne?: string): Set<string> {
+  return new Set(db.select().from(bereiche).all().filter((b) => b.id !== ohne).flatMap((b) => [b.slug, ...b.alteSlugs]));
+}
+
+/** Der Bereich zu einem Slug, auch zu einem früheren (dann weicht `slug` der Zeile vom gesuchten ab). */
+export function bereichNachSlug(db: WikiDb, slug: string): BereichZeile | null {
+  return db.select().from(bereiche).where(eq(bereiche.slug, slug)).get()
+    ?? db.select().from(bereiche).all().find((b) => b.alteSlugs.includes(slug)) ?? null;
 }
 
 function freiAus(basis: string, belegt: Set<string>): string {

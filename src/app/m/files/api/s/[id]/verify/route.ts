@@ -4,6 +4,7 @@ import { RateLimiter, clientIpAus } from "@/core/ratelimit";
 import { ladeVerifikationsdaten } from "../../../../_db/queries";
 import { bcryptVerify, erzeugeShareCookie } from "../../../../_lib/passwort";
 import { rolleOderNull } from "../../../../_lib/hostRolle";
+import { mitPruefplatz } from "../../../../_lib/pruefPlatz";
 
 /**
  * `POST /api/s/<id>/verify` — der EINE Setzweg des Entsperr-Cookies (Spec §7.4).
@@ -55,11 +56,21 @@ const FENSTER_MS = 10 * 60 * 1000;
 const versuche = new RateLimiter({ windowMs: FENSTER_MS, max: VERSUCHE_JE_FENSTER });
 
 /**
+ * Derselbe Zähler für IDs, hinter denen keine passwortgeschützte Freigabe steht, in einem EIGENEN Speicher
+ * (IDA-510, CWE-410). Die ID im Schlüssel wählt der Aufrufer; in einem gemeinsamen Speicher belegte er mit
+ * erfundenen IDs alle Plätze, sperrte damit echte Freigaben oder verdrängte deren halb volle Zähler.
+ * Gezählt wird trotzdem, und mit denselben Zahlen: bekäme eine unbekannte ID nie 429, verriete genau das,
+ * welche Freigaben es gibt (Zusage 2).
+ */
+const versucheOhneFreigabe = new RateLimiter({ windowMs: FENSTER_MS, max: VERSUCHE_JE_FENSTER });
+
+/**
  * EIN Rumpf für jede Ablehnung. Die drei Fälle aus Zusage 2 unterscheiden sich
  * damit weder im Status noch im Text — ein eigener Text je Fall wäre dasselbe
  * Orakel in Prosa.
  */
 const ABLEHNUNG = { fehler: "Passwort falsch." } as const;
+const ZU_VIELE = { fehler: "Zu viele Versuche. Bitte später erneut." } as const;
 
 export async function POST(
   req: Request,
@@ -75,15 +86,15 @@ export async function POST(
 
   const { id } = await ctx.params;
 
-  // Vor dem Rumpf und vor jeder Datenbankzeile: was hier durchkommt, darf
-  // rechnen. Der Schlüssel trägt beides — ohne die Share-ID sperrte ein
-  // Angreifer alle anderen Shares desselben Netzes mit, ohne die Adresse
-  // sperrte er sie für alle Welt.
-  if (!versuche.check(`${id}|${clientIpAus(req.headers)}`)) {
-    return NextResponse.json(
-      { fehler: "Zu viele Versuche. Bitte später erneut." },
-      { status: 429 },
-    );
+  // Vor dem Rumpf und vor bcrypt: was hier durchkommt, darf rechnen. Davor
+  // steht nur eine Suche über den Primärschlüssel, sie entscheidet, in welchem
+  // Speicher gezählt wird. Der Schlüssel trägt beides — ohne die Share-ID
+  // sperrte ein Angreifer alle anderen Shares desselben Netzes mit, ohne die
+  // Adresse sperrte er sie für alle Welt.
+  const daten = await ladeVerifikationsdaten(id);
+  const zaehler = daten?.passwortHash ? versuche : versucheOhneFreigabe;
+  if (!zaehler.check(`${id}|${clientIpAus(req.headers)}`)) {
+    return NextResponse.json(ZU_VIELE, { status: 429 });
   }
 
   const passwort = await passwortAus(req);
@@ -92,8 +103,13 @@ export async function POST(
   // Auflösung endet in derselben Ablehnung wie ein falsches Passwort. Der
   // Unterschied, der bleibt, ist die Laufzeit (ohne Zeile kein bcrypt-Vergleich)
   // — und gegen das Ausmessen dieses Unterschieds steht die Notbremse oben.
-  const daten = await ladeVerifikationsdaten(id);
-  if (daten === null || !bcryptVerify(passwort, daten.passwortHash)) {
+  // Gerechnet wird nur mit einem Prüfplatz (IDA-514): der Zähler oben hält einen
+  // Absender auf, viele zusammen hält erst die begrenzte Zahl gleichzeitiger
+  // Prüfungen auf. Ohne Passwort im Rumpf oder am Share gibt es nichts zu rechnen.
+  const hash = daten?.passwortHash;
+  const stimmt = hash && passwort ? await mitPruefplatz(id, () => bcryptVerify(passwort, hash)) : false;
+  if (stimmt === null) return NextResponse.json(ZU_VIELE, { status: 429, headers: { "retry-after": "10" } });
+  if (daten === null || !stimmt) {
     if (daten !== null) auditDenied("files");
     return NextResponse.json(ABLEHNUNG, { status: 401 });
   }

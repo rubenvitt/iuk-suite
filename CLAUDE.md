@@ -20,7 +20,7 @@ umbaust. Die Nummern sind stabil; der Code verweist darauf („Falle 6, `CLAUDE.
 2. **`--ant-*`-Variablen sind nicht global** — sie hängen an antds Scope-Klasse. Eigenes Markup sieht
    sie nicht, still. Eigene Variablen verwenden.
 3. **Rot ist Fehler und Marke, nie Primäraktion** (seit IDA-347 ist `colorPrimary` Tinte; bis dahin war es
-   `colorError`; Helferweg und Fahrzeugcheck: Blau, Abschnitt „Halle“ in `docs/design/README.md`). Wo Rot fachlich etwas bedeutet, nie Rot auf eine Datenfläche.
+   `colorError`; Helferweg, Fahrzeugcheck und Verpflegung am Telefon: Blau, Abschnitt „Halle“ in `docs/design/README.md`). Wo Rot fachlich etwas bedeutet, nie Rot auf eine Datenfläche.
 4. **Kein `size` auf Bedienelementen** (`large` = 72px). Die Bediendichten stehen in
    `core/theme/theme.ts`: `FullShell` 44 (`ARBEITSDICHTE`, auch Telefon und Seitenleiste); `MinimalShell`
    und ohne Shell 56/72; `SCHREIBTISCHDICHTE` 32/40 nur in `radio`s Verwaltung, deren Update-Modus 56/72.
@@ -121,6 +121,10 @@ Modul-Metadaten (Auth, Gruppen, Hosts) stehen in `src/core/registry.ts`, je Modu
 - `requiresAuth`/`requiredGroups` gaten nur den Modulzugang. Objekt-Zugehörigkeit **innerhalb** eines
   Moduls wird serverseitig aus der Datenbank aufgelöst, nie aus einem URL-Parameter (IDOR). Vorbild:
   `assertGroupAccess` in `feedback`.
+- **Ein Riegel im Layout schützt die Seite darunter nicht.** Meldet eine RSC-Anfrage das Layout im
+  `Next-Router-State-Tree` als vorhanden, rendert Next nur das Seitensegment (IDA-505, gemessen). In einem Modul
+  mit `requiresAuth: false` ist der Riegel deshalb die erste Anweisung jeder Seite **und** jedes Layouts;
+  `<modul>/riegel.test.ts` prüft die Bauform, `e2e/verwaltungsriegel.spec.ts` die Wirkung.
 - Modul-Admin ist `isModuleAdmin` aus `core/groups`, **nicht** `session.user.isAdmin` (suiteweit).
 - Gruppen im JWT gleicht `core/auth/gruppenAbgleich.ts` je Person höchstens minütlich mit Pocket ID ab
   (Rechte-Seite der Suite: sofort); ohne `POCKET_ID_API_KEY` gilt der Token-Refresh (Takt ≈ 1 Stunde).
@@ -128,6 +132,9 @@ Modul-Metadaten (Auth, Gruppen, Hosts) stehen in `src/core/registry.ts`, je Modu
   Component — Pocket ID rotiert ohne Gnadenfrist, ein verlorenes Refresh-Token kostet die Sitzung.
 - Jeder Upload geht durch ClamAV, bevor die Suite ihn speichert oder einliest, auch über API und MCP:
   `pruefeUpload`/`pruefeFoto` aus `core/av/upload.ts` (fail-closed). `core/av/uploadWaechter.test.ts` riegelt ab.
+- Abgelehnte Zugriffe nur über `auditDenied` protokollieren (dort liegt die Obergrenze je Modul bzw. Person,
+  `core/audit/drossel.ts`), und ohne Sitzung, Cookie oder Token gar nicht. Ein öffentlicher Weg schreibt nie
+  über `auditEvent` eine Zeile für Unbekannte.
 - `src/proxy.ts` **ist** die Middleware (Next.js 16). Wer die Auth-Config zwischen Objekt- und
   Funktionsform umstellt, passt `proxy.ts` mit an (sonst HTTP 500 überall) und fährt Playwright.
 

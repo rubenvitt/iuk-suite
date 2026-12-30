@@ -54,6 +54,18 @@ describe("Organisation im Flyin „Teilen“", () => {
     expect(aktion.weg).toHaveBeenCalledWith({ planId: "p1", nutzer: "u-bodo" });
     expect(mitglieder).toHaveBeenCalledWith([]);
   });
+  it("zu viele Suchen: der Hinweis steht statt „Niemand gefunden“", async () => {
+    aktion.suche.mockResolvedValue(null);
+    await mount(<Organisation planId="p1" sichtbarkeit="organisation" mitglieder={[]} onSichtbarkeit={sichtbarkeit} onMitglieder={mitglieder} />);
+    const feld = query<HTMLInputElement>('[data-sichtbarkeit="organisation"] input');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(feld, "ca");
+      feld.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await abwarten(250);
+    expect(document.body.textContent).toContain("Zu viele Suchen.");
+    expect(document.body.textContent).not.toContain("Niemand gefunden");
+  });
   it("im Flyin „Teilen“ steht genau EIN role=status — die Meldungen des Abschnitts gehen dorthin", async () => {
     aktion.teilen.mockResolvedValue({ ok: true, mitglieder: [] });
     await mount(<Teilen planId="p1" basis="http://kommplan.localtest.me:3000" freigaben={[]} onFreigaben={() => {}}

@@ -1,6 +1,6 @@
 /** Token (`/token`): weiter an Pocket ID, mit dem eigenen Rückweg (`_lib/vermittlung.ts`). */
 import { headers } from "next/headers";
-import { tokenAnfrage, umfeldFuer } from "../_lib/vermittlung";
+import { antwortErlaubt, tokenAnfrage, umfeldFuer } from "../_lib/vermittlung";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +23,9 @@ export async function POST(req: Request): Promise<Response> {
   }).catch(() => null);
   const rumpf = await r?.text().catch(() => null);
   if (!r || rumpf == null) return Response.json({ error: "temporarily_unavailable" }, { status: 503, headers: KOPF });
+  if (r.ok && !antwortErlaubt(t.formular, rumpf)) {
+    return Response.json({ error: "invalid_grant", error_description: "Bitte neu verbinden." }, { status: 400, headers: KOPF });
+  }
   return new Response(rumpf, {
     status: r.status,
     headers: { ...KOPF, "content-type": r.headers.get("content-type") ?? "application/json" },

@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrateAllModules } from "@/core/bootstrap";
 import { setzeAktiveZeitzone, STANDARD_ZEITZONE } from "@/core/zeit";
 
+/** Steht für die Anfrage an Suchlage; was davor erlaubt ist, prüft `_lib/suchlageAbruf.test.ts`. */
+const suchlage = vi.hoisted(() => vi.fn<(url: string, anfrage: { method?: string; headers: Record<string, string> }) => Promise<Response>>());
+vi.mock("../../_lib/suchlageAbruf", async (original) => ({
+  ...(await original<typeof import("../../_lib/suchlageAbruf")>()),
+  rufeSuchlage: suchlage,
+}));
+
 const DIR = "./.data/einsatzbuch-api-umsysteme-test";
 const HOST = "einsatzbuch.localtest.me";
 const TOKEN = "b".repeat(64);
@@ -19,7 +26,7 @@ beforeEach(() => {
   setzeAktiveZeitzone(STANDARD_ZEITZONE);
 });
 afterEach(() => {
-  vi.unstubAllGlobals();
+  suchlage.mockReset();
   setzeAktiveZeitzone(STANDARD_ZEITZONE);
 });
 
@@ -56,7 +63,7 @@ describe("GET /api/umsysteme", () => {
   it("ohne Verbindung zu Suchlage eine leere Liste, ohne Anfrage dorthin", async () => {
     const { geraeteToken } = await einRechner();
     const abruf = vi.fn();
-    vi.stubGlobal("fetch", abruf);
+    suchlage.mockImplementation(abruf);
     const { GET } = await import("./route");
     const res = await GET(req(geraeteToken));
     expect(res.status).toBe(200);
@@ -70,7 +77,7 @@ describe("GET /api/umsysteme", () => {
     const { umsystemeAntwort } = await import("../../_lib/anbindung/vertrag");
     verbindeSuchlage(db, LINK, "Verwaltung", new Date());
     const abruf = vi.fn(async () => Response.json(SUCHLAGE));
-    vi.stubGlobal("fetch", abruf);
+    suchlage.mockImplementation(abruf);
     const { GET } = await import("./route");
     const res = await GET(req(geraeteToken));
     expect(res.status).toBe(200);
@@ -92,11 +99,11 @@ describe("GET /api/umsysteme", () => {
     const { verbindeSuchlage } = await import("../../_lib/umsysteme");
     verbindeSuchlage(db, LINK, "Verwaltung", new Date());
     const { GET } = await import("./route");
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 401 })));
+    suchlage.mockImplementation(vi.fn(async () => new Response(null, { status: 401 })));
     let res = await GET(req(geraeteToken));
     expect([res.status, (await res.json()).error.code]).toEqual([502, "umsystem_abgelehnt"]);
     for (const antwort of [() => Promise.reject(new Error("weg")), async () => new Response("<html>", { status: 502 }), async () => Response.json({ api_version: 2 })]) {
-      vi.stubGlobal("fetch", vi.fn(antwort));
+      suchlage.mockImplementation(vi.fn(antwort));
       res = await GET(req(geraeteToken));
       expect([res.status, (await res.json()).error.code]).toEqual([503, "umsystem_nicht_erreichbar"]);
     }
@@ -115,7 +122,7 @@ describe("GET /api/umsysteme", () => {
       url.endsWith("/17/verknuepfung") ? new Response(null, { status: 204 })
         : url.endsWith("/9/verknuepfung") ? new Response(null, { status: 404 })
           : Response.json(SUCHLAGE));
-    vi.stubGlobal("fetch", abruf);
+    suchlage.mockImplementation(abruf);
     const { GET } = await import("./route");
     const res = await GET(req(geraeteToken));
     expect((await res.json()).einsaetze.map((e: { id: string }) => e.id)).toEqual(["18"]);
@@ -133,7 +140,7 @@ describe("GET /api/umsysteme", () => {
     const { umsystemVerknuepfung } = await import("../../_db/schema");
     verbindeSuchlage(db, LINK, "Verwaltung", new Date());
     db.insert(umsystemVerknuepfung).values({ system: "suchlage", einsatzId: "17", rechnerId: "r1", block: 3, gemeldetAm: new Date() }).run();
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/verknuepfung") ? new Response(null, { status: 503 }) : Response.json(SUCHLAGE)));
+    suchlage.mockImplementation(vi.fn(async (url: string) => url.endsWith("/verknuepfung") ? new Response(null, { status: 503 }) : Response.json(SUCHLAGE)));
     const { GET } = await import("./route");
     expect((await (await GET(req(geraeteToken))).json()).einsaetze.map((e: { id: string }) => e.id)).toEqual(["18"]);
     expect(db.select().from(umsystemVerknuepfung).get()?.weitergegebenAm).toBeNull();
@@ -146,10 +153,10 @@ describe("GET /api/umsysteme", () => {
     verbindeSuchlage(db, LINK, "Verwaltung", new Date());
     db.insert(umsystemVerknuepfung).values({ system: "suchlage", einsatzId: "17", rechnerId: "r1", block: 3, gemeldetAm: new Date() }).run();
     const { GET } = await import("./route");
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/verknuepfung") ? new Response(null, { status: 403 }) : Response.json(SUCHLAGE)));
+    suchlage.mockImplementation(vi.fn(async (url: string) => url.endsWith("/verknuepfung") ? new Response(null, { status: 403 }) : Response.json(SUCHLAGE)));
     await GET(req(geraeteToken));
     expect(leseSuchlage(db)?.sperreAbgelehnt).toBe(true);
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/verknuepfung") ? new Response(null, { status: 204 }) : Response.json(SUCHLAGE)));
+    suchlage.mockImplementation(vi.fn(async (url: string) => url.endsWith("/verknuepfung") ? new Response(null, { status: 204 }) : Response.json(SUCHLAGE)));
     await GET(req(geraeteToken));
     expect(leseSuchlage(db)?.sperreAbgelehnt).toBe(false);
     expect(db.select().from(umsystemVerknuepfung).get()?.weitergegebenAm).not.toBeNull();

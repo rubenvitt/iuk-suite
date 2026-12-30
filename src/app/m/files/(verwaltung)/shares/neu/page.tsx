@@ -25,7 +25,7 @@ import { requireFilesAccess } from "../../../_lib/access";
  *    Client-Referenz statt einer Zahl (`docs/design/README.md:87-103`).
  *
  * EIGENER ZUGRIFFSRIEGEL (IDA-505): `(verwaltung)/layout.tsx` traegt denselben,
- * ersetzt ihn hier aber nicht
+ * laeuft bei einer reinen Seitensegment-Anfrage aber nicht mit
  * (`posteingang/page.tsx`). `anlegenAction` ruft `requireFilesAccess()`
  * ebenso selbst (§2.4): eine Seitenpruefung erstreckt sich nicht auf die
  * Actions darunter.

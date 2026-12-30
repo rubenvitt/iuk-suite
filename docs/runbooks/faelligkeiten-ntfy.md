@@ -84,8 +84,9 @@ heißt Container oder Netz.
   Log kommt das einmal je Woche.
 * Wer was bekommt, fragt der Takt bei Pocket ID (`POCKET_ID_API_KEY`, derselbe wie für die Rechte im
   Portal): wem das Modulrecht entzogen wurde oder wer gesperrt ist, bekommt nichts mehr. Antwortet Pocket
-  ID nicht, geht in diesem Schritt an niemanden etwas. Ohne Key (lokal) gilt der Gruppenstand vom
-  letzten Besuch der Seite.
+  ID nicht, geht in diesem Schritt an niemanden etwas. Ohne Key startet der Takt nicht (eine Warnung im
+  Log beim Start); nur lokal und im e2e gilt dann der Gruppenstand vom letzten Besuch der Seite.
+* Wer kein Modul mehr verwaltet, aber noch ein Abo hat, sieht auf der Seite nur noch „Mitteilungen beenden“.
 * Ist für eine Person nichts fällig, das sie ausgewählt hat, geht an sie nichts raus.
 * `ntfy_data` hält Benutzer und den Nachrichtenspeicher (7 Tage). Es muss nicht ins Backup: Benutzer und
   Rechte entstehen bei jedem Start neu aus der `.env`, die Themen stehen in `portal.db`.

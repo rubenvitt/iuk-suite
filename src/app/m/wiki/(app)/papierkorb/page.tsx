@@ -3,6 +3,7 @@ import { Seite } from "@/core/seite/Seite";
 import { getDb } from "../../_db/client";
 import { wann } from "../../_lib/anzeige";
 import { PAPIERKORB_PFAD } from "../../_lib/appPfade";
+import { istAdmin } from "../../_lib/rechte";
 import { bereicheLesen, papierkorb } from "../../_lib/vorgaenge";
 import { requireWikiZugang } from "../../_lib/zugang";
 import { Papierkorb } from "../../_ui/Papierkorb";
@@ -26,7 +27,7 @@ export default async function PapierkorbSeite() {
       <div className={s.kopfzeile}>
         <h1 className={s.titel}>Papierkorb</h1>
       </div>
-      {bereiche.length === 0 ? <Ruhezustand figur="erledigt" titel="Der Papierkorb ist leer" /> : <Papierkorb bereiche={bereiche} />}
+      {bereiche.length === 0 ? <Ruhezustand figur="erledigt" titel="Der Papierkorb ist leer" /> : <Papierkorb bereiche={bereiche} admin={istAdmin(akteur)} />}
     </Seite>
   );
 }

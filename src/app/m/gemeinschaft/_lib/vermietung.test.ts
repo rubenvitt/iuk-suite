@@ -4,7 +4,7 @@ import { anfrage, vorhaben } from "../_db/schema";
 import { neueId } from "./kennung";
 import { testDb, type TestDb } from "./testDb";
 import {
-  Abgelehnt, anfrageNachCode, anfragenSeit, entferneVertrag, ladeAnfragen, ladeBelegendeEintraege, ladeSperrzeiten, ladeVertragsdatei,
+  Abgelehnt, anfrageNachCode, anfragenOhneAnmeldungSeit, entferneVertrag, ladeAnfragen, ladeBelegendeEintraege, ladeSperrzeiten, ladeVertragsdatei,
   legeAnfrageAn, legeSperrzeitAn, legeVertragAb, lehneAb, macheZusageRueckgaengig, ZUSAGE_RUECKGAENGIG_MS, loescheFaelligeTestanfragen, loescheSperrzeit, NichtGefunden, nimmZusageZurueck, sageZu, setzeVertrag, zieheZurueck,
 } from "./vermietung";
 import type { AnfrageWert } from "./vermietungEingabe";
@@ -82,7 +82,8 @@ describe("Anfrage stellen", () => {
     const db = testDb();
     legeAnfrageAn(db, wert("2026-11-07", "18:00", "2026-11-07", "23:00"), false, JETZT - 7_200_000);
     legeAnfrageAn(db, wert("2026-11-08", "18:00", "2026-11-08", "23:00"), false, JETZT);
-    expect(anfragenSeit(db, JETZT - 3_600_000)).toBe(1);
+    legeAnfrageAn(db, wert("2026-11-09", "18:00", "2026-11-09", "23:00"), true, JETZT);
+    expect(anfragenOhneAnmeldungSeit(db, JETZT - 3_600_000)).toBe(1);
   });
 });
 

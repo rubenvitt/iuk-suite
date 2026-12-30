@@ -8,7 +8,7 @@ Lagerbuch.
 
 | Wer | Wie | Was |
 | --- | --- | --- |
-| jeder, auch ohne Anmeldung | QR-Code am Gerät (`/g/<id>`) | Mangel mit Foto melden, Name freiwillig; gebremst je Gerät (5 in 10 Minuten) und insgesamt (60 je Stunde) |
+| jeder, auch ohne Anmeldung | QR-Code am Gerät (`/g/<id>`) | Mangel mit Foto melden, Name freiwillig; gebremst je Gerät (5 in 10 Minuten) und insgesamt (60 je Stunde, danach noch 2 je Gerät und Stunde) |
 | Zugang | Pocket-ID-Gruppe `wartung-nutzer` (`SUITE_ACCESS_GROUP_WARTUNG`) | dazu Wartung am Gerät, Betriebsstunden, Geräteliste |
 | Verwalter einer Gruppe | vom Admin unter **Gruppen** zugeordnet (Tabelle `verwalter`, je Person der OIDC-`sub`) | Geräte der Gruppe pflegen, Wartung/Elektroprüfung eintragen, Mängel beheben, Etiketten drucken; Wartungspläne (gemeinsam für alle Gruppen) |
 | Admin | `wartung-admin` (`SUITE_ADMIN_GROUP_WARTUNG`; der Suite-Admin zählt mit) | alles, dazu **Gruppen** anlegen und Verwalter zuordnen |

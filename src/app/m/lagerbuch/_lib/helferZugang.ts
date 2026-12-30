@@ -363,8 +363,8 @@ export async function requireHelferSitzung(db: DB): Promise<HelferZugang> {
   const konto = await kontoZugangOderNull(db);
   if (konto) return konto;
 
+  if (!b.hatteCookie) redirect("/");   // kein Cookie = kein Zugangsversuch, also keine Audit-Zeile (IDA-506)
   auditDenied("lagerbuch");
-  if (!b.hatteCookie) redirect("/");
   /*
    * ⚠️ `kaertchen` IST HIER BEWIESEN, NICHT GERATEN (DRK-305). Diese Zeile ist nur
    * erreichbar, wenn `hatteCookie` wahr ist — es lag also ein Kaertchen-Cookie
@@ -418,7 +418,7 @@ export async function requireHelferSchreibend(
   const konto = await kontoBefund(db);
   if (konto.ok) return { ok: true, zugang: konto.zugang };
 
-  auditDenied("lagerbuch");
+  if (b.hatteCookie) auditDenied("lagerbuch");
   /*
    * ⚠️ `nochAngemeldet` FAEHRT NEBEN DEM GRUND MIT (Review-Befund P2 zu PR #169)
    * — es ueberlaedt `SperrGrund` NICHT. Die beiden Inseln lesen weiterhin nur

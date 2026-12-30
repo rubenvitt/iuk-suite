@@ -276,18 +276,28 @@ export async function tokenAuffrischen(token: JWT, optionen: AuffrischOptionen):
   if (typeof token.expiresAt !== "number") return token;
   if (jetztMs / 1000 <= token.expiresAt) return token;
 
+  // Ohne Refresh-Token ist nach dem Ablauf nichts mehr zu retten — auf JEDEM Weg,
+  // nicht nur auf dem schreibenden (IDA-516).
+  const alterToken = typeof token.refreshToken === "string" ? token.refreshToken : null;
+  if (!alterToken) return { ...token, error: "RefreshTokenError" };
+
   // VOR dem Netz, nie danach: ein Austausch, dessen Ergebnis weggeworfen wird,
-  // verbrennt die Rotation und toetet die Sitzung.
-  if (!darfSchreiben) return token;
+  // verbrennt die Rotation und toetet die Sitzung. Was der Proxy fuer DIESE
+  // Anfrage schon erfahren hat, gilt aber auch hier: das Cookie der Anfrage ist
+  // noch das alte, die frischen Gruppen stehen nur im Gedaechtnis (IDA-516).
+  if (!darfSchreiben) {
+    const nachhall = gedaechtnis.get(alterToken);
+    if (!nachhall || jetztMs - nachhall.seitMs >= NACHHALL_MS) return token;
+    const bekannt = await nachhall.ergebnis;
+    if (bekannt.art === "erfolg") return { ...token, ...bekannt.felder };
+    return bekannt.art === "endgueltig" ? { ...token, error: "RefreshTokenError" } : token;
+  }
 
   if (typeof token.refreshFailedAt === "number" && jetztMs - token.refreshFailedAt < BACKOFF_MS) {
     // NICHT nachstempeln — sonst schoebe jeder Request das Fenster vor sich her
     // und der Backoff liefe nie ab.
     return token;
   }
-
-  const alterToken = typeof token.refreshToken === "string" ? token.refreshToken : null;
-  if (!alterToken) return { ...token, error: "RefreshTokenError" };
 
   const ergebnis = await geteilterAustausch(
     alterToken,

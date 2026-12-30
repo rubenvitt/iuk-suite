@@ -51,7 +51,7 @@ import { requireFilesAccess } from "../../../_lib/access";
  *    Inline-SVG und stehen mit der Tabelle in der Client-Insel.
  *
  * EIGENER ZUGRIFFSRIEGEL, vor jeder Abfrage (IDA-505): `(verwaltung)/layout.tsx`
- * trägt denselben, ersetzt ihn hier aber nicht
+ * trägt denselben, läuft bei einer reinen Seitensegment-Anfrage aber nicht mit
  * (`posteingang/page.tsx`). Jede Server Action ruft `requireFilesAccess()`
  * ebenso selbst (§2.4).
  *

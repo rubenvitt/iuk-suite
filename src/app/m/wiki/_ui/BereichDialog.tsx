@@ -5,19 +5,22 @@ import { useRouter } from "next/navigation";
 import { App, Button, Form, Input, Modal } from "antd";
 import { flyinBreite } from "@/core/theme/flyin";
 import { bereichAendernAction, bereichAnlegenAction } from "../_actions/wiki";
-import { NAME_MAX } from "../_lib/eingabe";
+import { NAME_MAX, SLUG_MAX } from "../_lib/eingabe";
+import { anker } from "../_lib/markdown/anker";
 import { bereichPfad } from "../_lib/pfade";
 import s from "./wiki.module.css";
 
 /**
- * Bereich anlegen (ohne `bereich`) oder umbenennen (mit). Nur für Modul-Admins erreichbar; die Action prüft es noch
+ * Bereich anlegen (ohne `bereich`) oder umbenennen (mit), dort auch die Adresse; die bisherige leitet dann um. Nur für Modul-Admins erreichbar; die Action prüft es noch
  * einmal. Nach dem Anlegen geht es in den neuen Bereich.
  */
-export function BereichDialog({ offen, zu, bereich }: { offen: boolean; zu: () => void; bereich?: { id: string; name: string } }) {
+export function BereichDialog({ offen, zu, bereich }: { offen: boolean; zu: () => void; bereich?: { id: string; name: string; slug: string } }) {
   const router = useRouter();
   const { message } = App.useApp();
   const [name, setName] = useState(bereich?.name ?? "");
+  const [adresse, setAdresse] = useState(bereich?.slug ?? "");
   const [fehler, setFehler] = useState<string | null>(null);
+  const [adressFehler, setAdressFehler] = useState<string | null>(null);
   const [laeuft, starte] = useTransition();
 
   function absenden() {
@@ -25,10 +28,19 @@ export function BereichDialog({ offen, zu, bereich }: { offen: boolean; zu: () =
       setFehler("Bitte einen Namen eingeben.");
       return;
     }
+    const slug = anker(adresse);
+    if (bereich && !slug) {
+      setAdressFehler("Bitte eine Adresse eingeben.");
+      return;
+    }
     starte(async () => {
       if (bereich) {
-        const r = await bereichAendernAction(bereich.id, { name });
-        if (!r.ok) return setFehler(r.felder?.name ?? r.fehler);
+        const r = await bereichAendernAction(bereich.id, { name, ...(slug !== bereich.slug ? { slug } : {}) });
+        if (!r.ok) {
+          if (r.felder?.slug) setAdressFehler(r.felder.slug);
+          else setFehler(r.felder?.name ?? r.fehler);
+          return;
+        }
         message.success("Gespeichert");
         zu();
         return;
@@ -67,6 +79,24 @@ export function BereichDialog({ offen, zu, bereich }: { offen: boolean; zu: () =
             }}
           />
         </Form.Item>
+        {bereich && (
+          <Form.Item label="Adresse" required validateStatus={adressFehler ? "error" : undefined} help={adressFehler ?? undefined} htmlFor="wiki-bereich-adresse">
+            <Input
+              id="wiki-bereich-adresse"
+              prefix="/b/"
+              value={adresse}
+              maxLength={SLUG_MAX}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(e) => {
+                setAdresse(e.target.value);
+                setAdressFehler(null);
+              }}
+              onBlur={() => setAdresse((a) => anker(a))}
+            />
+          </Form.Item>
+        )}
       </Form>
     </Modal>
   );

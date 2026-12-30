@@ -5,7 +5,7 @@ import { baumAus } from "./seiten";
 import { testDb } from "./testDb";
 import { RevisionsKonflikt, type Akteur } from "./typen";
 import {
-  bereichAnlegen, bereichLoeschen, papierkorb, revisionenLesen, revisionLesen, revisionWiederherstellen, seiteAendern, seiteAnlegen, seiteLesen,
+  bereichAendern, bereichAnlegen, bereichLesen, bereichLoeschen, papierkorb, revisionenLesen, revisionLesen, revisionWiederherstellen, seiteAendern, seiteAnlegen, seiteLesen,
   seiteLoeschen, seiteNachSlug, seitenLesen, seiteVerschieben, seiteWiederherstellen,
 } from "./vorgaenge";
 
@@ -15,7 +15,29 @@ function aufbau() {
   return { db, funk };
 }
 
+describe("Adresse eines Bereichs", () => {
+  it("die frühere findet ihn weiter, auch nach mehreren Wechseln; andere Bereiche bekommen sie nicht", () => {
+    const { db, funk } = aufbau();
+    const s = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Kanäle" });
+    bereichAendern(db, ADMIN, funk.id, { slug: "funk" });
+    bereichAendern(db, ADMIN, funk.id, { slug: "sprechfunk" });
+    expect(bereichLesen(db, NUTZER, "funk-und-kommunikation")).toMatchObject({ id: funk.id, slug: "sprechfunk" });
+    expect(seiteNachSlug(db, NUTZER, "funk", s.slug)).toMatchObject({ seite: { id: s.id }, bereich: { slug: "sprechfunk" } });
+    const andere = bereichAnlegen(db, ADMIN, { name: "Funk" });
+    expect(andere.slug).toBe("funk-2");
+    expect(() => bereichAendern(db, ADMIN, andere.id, { slug: "funk" })).toThrow(expect.objectContaining({ code: "ungueltig", felder: { slug: expect.any(String) } }));
+    expect(bereichAendern(db, ADMIN, funk.id, { slug: "funk" }).slug).toBe("funk"); // zurück geht immer
+    expect(bereichLesen(db, NUTZER, "sprechfunk").slug).toBe("funk");
+    expect(() => bereichLesen(db, NUTZER, "funk-2")).toThrow(expect.objectContaining({ code: "nicht_gefunden" }));
+  });
+});
+
 describe("Seiten anlegen", () => {
+  it("der Slug `dateien` bleibt für die Dateien der Leseansicht frei", () => {
+    const { db, funk } = aufbau();
+    expect(seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Dateien" }).slug).toBe("dateien-2");
+  });
+
   it("Fassung 1, Slug aus dem Titel, eindeutig im Bereich; wer gespeichert hat, steht nur in der App-Sicht", () => {
     const { db, funk } = aufbau();
     const a = seiteAnlegen(db, IUK, { bereichId: funk.id, titel: "Funkkanäle & Rufnamen", inhalt: "# Hallo" });

@@ -4,7 +4,7 @@
  * `<b>` bleibt der Text „<b>“. Adressen gehen durch `url.ts`.
  *
  * Unterstützt: Überschriften `#`–`###` (tiefere zählen als `###`) mit eindeutigen Ankern, Absätze, **fett**,
- * *kursiv*, ~~durchgestrichen~~, `Code`, Links, Bilder, `<https://…>` und nackte `https://…`, Listen (auch
+ * *kursiv*, ~~durchgestrichen~~, `Code`, Links, Links auf Seiten `[[Titel]]`/`[[Titel|Text]]`, Bilder, `<https://…>` und nackte `https://…`, Listen (auch
  * verschachtelt und nummeriert), Aufgaben `- [ ]`/`- [x]`, Tabellen mit Ausrichtung, Codeblöcke (``` und ~~~),
  * Hinweis-Kästen `> [!hinweis]`/`> [!achtung]`, Zitate, Trennlinien, harte Umbrüche (zwei Leerzeichen oder `\` am
  * Zeilenende).
@@ -20,6 +20,8 @@ export type Inline =
   | { t: "fett" | "kursiv" | "durch"; k: Inline[] }
   | { t: "code"; v: string }
   | { t: "link"; href: string; k: Inline[] }
+  /** `[[ziel]]` oder `[[ziel|Text]]`: welche Seite das ist, weiß erst die Darstellung (`seitenLink`). */
+  | { t: "seite"; ziel: string; k: Inline[] }
   | { t: "bild"; src: string; alt: string }
   | { t: "umbruch" };
 
@@ -221,6 +223,8 @@ function inlineMitUmbruch(zeilen: string[], tiefe: number): Inline[] {
 const SATZZEICHEN = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
 const NACKT = /^https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"]/;
 
+const SEITE = /^\[\[([^[\]|\n]{1,200})(?:\|([^[\]\n]{0,200}))?\]\]/;
+
 /** Inline-Teile eines Textes. `tiefe` deckelt die Verschachtelung (fett in kursiv in Link …). */
 export function inline(text: string, tiefe = 0): Inline[] {
   const raus: Inline[] = [];
@@ -253,6 +257,16 @@ export function inline(text: string, tiefe = 0): Inline[] {
         continue;
       }
       puffer += zaun; i += n; continue;
+    }
+
+    if (c === "[" && text[i + 1] === "[") {
+      const m = SEITE.exec(text.slice(i, i + 500));
+      if (m && m[1].trim() && text[i + m[0].length] !== "(") {
+        flush();
+        raus.push({ t: "seite", ziel: m[1].trim(), k: [{ t: "text", v: (m[2] ?? "").trim() || m[1].trim() }] });
+        i += m[0].length;
+        continue;
+      }
     }
 
     if (tiefe < TIEFE_MAX && (c === "[" || (c === "!" && text[i + 1] === "["))) {
@@ -354,8 +368,25 @@ export function klartext(teile: readonly Inline[]): string {
   }).join("");
 }
 
-/** Der ganze Text als Blockbaum. */
+/** Alle Überschriften, auch in Zitaten, Kästen und Listen. */
+function ueberschriften(liste: readonly Block[]): Extract<Block, { t: "ueberschrift" }>[] {
+  return liste.flatMap((b) => {
+    if (b.t === "ueberschrift") return [b];
+    if (b.t === "zitat" || b.t === "hinweis") return ueberschriften(b.k);
+    return b.t === "liste" ? b.punkte.flatMap((p) => ueberschriften(p.unter)) : [];
+  });
+}
+
+/**
+ * Der ganze Text als Blockbaum. Die benutzten Überschriften-Ebenen rücken lückenlos nach oben: beginnt eine Seite mit
+ * `##`, ist das ihre erste Ebene. So folgt auf den Seitentitel nie eine Überschrift zwei Stufen tiefer, gleich ob
+ * jemand mit `#` oder mit `##` schreibt.
+ */
 export function parseMarkdown(text: string): Block[] {
   const zeilen = text.replace(/\r\n?/g, "\n").replace(/^\t+/gm, (t) => "    ".repeat(t.length)).split("\n");
-  return bloecke(zeilen, { ids: new Map() }, 0);
+  const baum = bloecke(zeilen, { ids: new Map() }, 0);
+  const alle = ueberschriften(baum);
+  const ebenen = [...new Set(alle.map((u) => u.ebene))].sort();
+  for (const u of alle) u.ebene = (ebenen.indexOf(u.ebene) + 1) as 1 | 2 | 3;
+  return baum;
 }

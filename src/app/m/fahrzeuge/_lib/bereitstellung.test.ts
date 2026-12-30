@@ -45,9 +45,9 @@ describe("IDA-490 — der Übergang in den Technischen Check", () => {
     const f = speichereFahrzeug(db, null, fahrzeugEingabe.parse(RTW));
     const token = await technikUebergang(f.id, "Lagerbuch: Karte RTW", db);
     expect(token).toEqual(expect.any(String));
-    expect(await pruefeUebergang(token!)).toEqual({ stammId: f.id, quelle: "Lagerbuch: Karte RTW", umfang: "check", einheit: null });
-    const nurMelden = await technikUebergang(f.id, "Karte", db, { umfang: "melden", einheit: "rtw" });
-    expect(await pruefeUebergang(nurMelden!)).toEqual({ stammId: f.id, quelle: "Karte", umfang: "melden", einheit: "rtw" });
+    expect(await pruefeUebergang(token!)).toEqual({ stammId: f.id, quelle: "Lagerbuch: Karte RTW", umfang: "check", einheit: null, karte: null });
+    const nurMelden = await technikUebergang(f.id, "Karte", db, { umfang: "melden", einheit: "rtw", karte: "tk1" });
+    expect(await pruefeUebergang(nurMelden!)).toEqual({ stammId: f.id, quelle: "Karte", umfang: "melden", einheit: "rtw", karte: "tk1" });
     expect(technikUebergangPfad("t", "melden")).toBe("/technik/uebergang?u=t&ziel=melden");
     expect(technikUebergangPfad(token!)).toBe(`/technik/uebergang?u=${encodeURIComponent(token!)}`);
   });

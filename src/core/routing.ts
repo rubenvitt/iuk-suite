@@ -7,6 +7,7 @@ import {
   VERTRAULICHE_ANSICHTEN,
   VERTRAULICHE_STROEME,
 } from "@/core/registry";
+import { istHostMitPort } from "@/core/hostform";
 
 export type RouteDecision =
   | { action: "next" }
@@ -40,12 +41,16 @@ const PASSTHROUGH = ["/api/auth", "/api/health", "/login", "/_next", "/favicon.i
  * `requiresAuth`/`canAccess` gegen die Gruppen aus der Session — ein gefälschter
  * Header führt auf einem geschützten Modul weiter zu `login`/`forbidden`.
  * Normalisierung (Port abschneiden, Kleinschreibung) bleibt in `moduleForHost`.
+ *
+ * Ein Wert, der kein Host mit höchstens einem numerischen Port ist, zählt als nicht
+ * gesetzt (IDA-508): sonst landete der Rest als „Port“ in erzeugten Links.
  */
 export function resolveHost(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-host");
   const first = forwarded?.split(",")[0].trim();
-  if (first) return first;
-  return headers.get("host") ?? "";
+  if (first && istHostMitPort(first)) return first;
+  const host = headers.get("host") ?? "";
+  return istHostMitPort(host) ? host : "";
 }
 
 /**

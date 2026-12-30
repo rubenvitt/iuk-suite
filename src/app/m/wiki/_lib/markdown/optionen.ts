@@ -12,6 +12,13 @@ export interface DarstellungsOptionen {
    * darf — in der Leseansicht `freigabeDateiPfad(token, id)`. Ohne: der Pfad bleibt.
    */
   dateiUrl?: (dateiId: string) => string;
+  /**
+   * Bildet interne Links ab (alles außer Dateien): die Adresse, unter der dieser Leser das Ziel erreicht, oder `null`,
+   * wenn es für ihn keins ist; dann bleibt der Linktext als Text stehen. Ohne: der Link bleibt.
+   */
+  linkZiel?: (href: string) => string | null;
+  /** Die Adresse der Seite hinter `[[ziel]]`, `null` = gibt es (hier) nicht. Ohne: der Text ohne Link. */
+  seitenLink?: (ziel: string) => string | null;
   /** Hebt diesen Begriff (Suche) in Textteilen hervor (`<mark>`), ohne Groß-/Kleinschreibung. */
   hervorheben?: string;
 }
@@ -21,9 +28,11 @@ export function bildAdresse(src: string, o: DarstellungsOptionen): string {
   return id && o.dateiUrl ? o.dateiUrl(id) : src;
 }
 
-export function linkAdresse(href: string, o: DarstellungsOptionen): string {
+/** `null` = kein Link, nur der Text. */
+export function linkAdresse(href: string, o: DarstellungsOptionen): string | null {
   const id = dateiIdAusPfad(href);
-  return id && o.dateiUrl ? o.dateiUrl(id) : href;
+  if (id && o.dateiUrl) return o.dateiUrl(id);
+  return o.linkZiel ? o.linkZiel(href) : href;
 }
 
 export function ueberschriftTag(ebene: 1 | 2 | 3, o: DarstellungsOptionen): "h1" | "h2" | "h3" | "h4" | "h5" | "h6" {

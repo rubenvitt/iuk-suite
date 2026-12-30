@@ -15,6 +15,13 @@
       "when": 1788681537845,
       "tag": "0001_audit_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798645407373,
+      "tag": "0002_widerruf_ueberall",
+      "breakpoints": true
     }
   ]
 }

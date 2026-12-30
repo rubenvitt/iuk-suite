@@ -22,7 +22,7 @@ import { blatt, type ExportSpalte as MappenSpalte, type FertigesBlatt } from "@/
 import type { Geraet } from "../../_db/schema";
 import { EXPORT_SPALTEN, formatiereZelle, type ExportFeld } from "./spalten";
 
-export { istMappe, lesEinMappe, type EingeleseneMappe } from "@/core/export/lesen";
+export { istMappe, lesEinMappe, MappeZuGross, type EingeleseneMappe } from "@/core/export/lesen";
 
 /** Der Name des einen Blattes der Exportmappe. */
 export const EXPORT_BLATTNAME = "Funkgeräte";

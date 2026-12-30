@@ -1297,13 +1297,13 @@ Die Festlegung steht in §2.1 (a); §3.8.2 stützt sich darauf.
 **Der Preis, ausgeschrieben.** Ein Riegel im Layout greift später als einer vor dem Rendern, und
 zwar in drei getrennten Hinsichten:
 
-1. **Layout und Seite werden nicht garantiert nacheinander ausgewertet.** Der Layout-Riegel
-   verhindert zuverlässig die *Antwort*, aber nicht, dass die Datenzugriffe der Seite darunter
-   bereits begonnen haben. Deshalb gilt für dieses Modul dieselbe Zwei-Linien-Regel wie in
-   `feedback`: der Layout-Riegel ist die erste Linie, und **jede Seite, die eine Kennung aus der URL
-   auflöst, prüft die Zugehörigkeit selbst gegen die Datenbank** (`requireFeedbackAccess.ts:20-23`
-   nennt die Aufteilung, `m/feedback/(admin)/layout.tsx:25-26` bestätigt sie). Keine Seite unter
-   `/verwaltung` darf eine Nebenwirkung im Rendern haben.
+1. **Das Layout läuft nicht immer mit.** *Berichtigt am 2026-12-30 (IDA-505):* Hier stand, der
+   Layout-Riegel verhindere zuverlässig die *Antwort*. Das stimmt nicht: meldet eine RSC-Anfrage die
+   Layouts im `Next-Router-State-Tree` als vorhanden, rendert Next allein das Seitensegment. Gemessen
+   am gebauten Stand lieferten so 29 Verwaltungsseiten ihre Daten ohne Anmeldung aus. Deshalb ruft
+   **jede Seite und jedes Layout unter `/verwaltung` `requireLagerbuchAdmin()` als erste Anweisung**
+   (`lagerbuch/riegel.test.ts`, `e2e/verwaltungsriegel.spec.ts`). Keine Seite unter `/verwaltung`
+   darf eine Nebenwirkung im Rendern haben.
 2. **Route Handler haben kein Layout.** Das ist die Verankerung, die man vergisst
    (`m/files/_lib/hostRolle.ts:19-25` schreibt es aus). Bei lagerbuch trifft es `/t/<code>` — den
    einzigen Weg in die Helfer-Sitzung und die einzige Tür mit bleibender Datenwirkung.

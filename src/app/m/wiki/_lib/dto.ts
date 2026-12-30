@@ -29,10 +29,10 @@ export function apiSeitenbaum(knoten: readonly SeitenKnoten[]): ApiSeitenKnoten[
 }
 
 /** Die Seite als Markdown; mit `html: true` zusätzlich gerendert (dieselbe sichere Darstellung wie die App). */
-export function apiSeite(s: SeiteDTO, optionen: { html?: boolean } = {}): ApiSeite {
+export function apiSeite(s: SeiteDTO, optionen: { html?: boolean; seitenLink?: (ziel: string) => string | null } = {}): ApiSeite {
   return {
     ...apiSeiteKurz(s), revision: s.revision, angelegt_am: iso(s.angelegtAm)!, markdown: s.inhalt,
-    ...(optionen.html ? { html: markdownAlsHtml(s.inhalt) } : {}),
+    ...(optionen.html ? { html: markdownAlsHtml(s.inhalt, { seitenLink: optionen.seitenLink }) } : {}),
   };
 }
 
