@@ -149,9 +149,12 @@ Neue Datei `core/rueckmeldung/senden.ts` mit `"use server"`. Ablauf:
 
 Die Action wird im Client direkt importiert, nie als Prop gereicht (Falle 9).
 
-Bewusst **kein Audit-Ereignis**: das Audit-Protokoll kennt nur feste Aktionsarten, und eine neue
-hieße Katalog, Beschriftungen und Abdeckungsliste mit umzubauen. Wer was gemeldet hat, steht in der
-Zunder-Aufgabe.
+**Audit-Ereignis (seit IDA-511):** jeder Einwurf schreibt `portal` / `create` / `rueckmeldung` mit der
+Person (`sub`) und der `external_id`, auch ein gescheiterter (`failure`), weil die Aufgabe nach einer
+Zeitüberschreitung trotzdem angelegt sein kann. Das Log speichert Kennungen nur als SHA-256. Von der
+Aufgabe zum Eintrag: die Kennung aus der Zeile „Eingang" hashen (`printf %s <id> | sha256sum`) und das
+Audit-Log mit `?module=portal&objectType=rueckmeldung&objectRefHash=<hash>` öffnen. Es gilt die
+Aufbewahrung des Audit-Logs (Vorgabe 90 Tage).
 
 ### 5.3 Oberfläche
 
@@ -195,26 +198,37 @@ aus dem der Link heute einen neuen Tab öffnet).
 ### 5.4 Vorlage der Aufgabe in Zunder
 
 `type`: wird **nicht** geschickt. Zunder kennt `bug`/`feature` nur in Dev-Projekten, `IDAE` ist ein Standardprojekt (jede Idee und jeder Fehler kam bis 21.10.2026 als `400` zurück). Die Art steht als `**Art:**` im Kontextblock; den Typ setzt die Triage.
-`title`: der Titel aus dem Formular, unverändert.
+`title`: der Titel aus dem Formular, auf eine Zeile gebracht.
 `description`:
 
 ```markdown
-<Text aus dem Formular>
-
----
-
 **Gemeldet von:** Max Mustermann
 **Modul:** Lagerbuch (`lagerbuch`) · **Seite:** `/m/lagerbuch/inventur`
 **Version:** 1.42.0 (`a1b2c3d`) · **Zeit:** 12.10.2026, 18:04
 **Browser:** Firefox 141 · 1280×800 · Dunkel
 **Eingang:** iuk-suite, Rückmeldung `tz4a98xxat96iws9zmbrgj3a`
+
+---
+
+> <Text aus dem Formular, jede Zeile als Zitat>
 ```
 
-`links`: die Seite, von der aus gemeldet wurde (volle URL ohne Query-String).
+`links`: die Seite, von der aus gemeldet wurde (volle URL ohne Query-String). Der Link fehlt, wenn der
+Pfad eine Kennung trägt oder der Host kein Modul der Suite ist.
 
 Regeln für den Kontext:
 
-- **Seite ohne Query-String.** Parameter können Kennungen oder Freigabe-Schlüssel tragen.
+- **Der Block des Servers steht vor dem Freitext, der Freitext ist ein Zitat** (IDA-511). Ein offener
+  Codeblock oder HTML-Kommentar endet mit dem Zitat und erreicht den Block nicht; Zeichen für Fettdruck,
+  Code, HTML, Bilder und Links mit eigenem Text sind maskiert. Der Anzeigename ist maskiert und
+  einzeilig, vom Browser steht nur die erkannte Form „Firefox 141 · Linux" da, sonst „unbekannt".
+- **Seite nur als Muster**, ohne Query und Fragment: `/shares/[id]` statt `/shares/V1StGXR8_Z`. Auch der
+  Pfad kann ein Schlüssel sein: die ID einer Dateifreigabe öffnet unter `/s/<id>` den Download ohne
+  Anmeldung, die Geräte-UUID der Wartung unter `/g/<uuid>` das Geräteprofil. Im Klartext bleiben nur die
+  festen Wörter aus `seitenwoerter.ts`.
+- **Dateifreigaben behalten ihre ID als öffentlichen Schlüssel** (Entscheidung IDA-511): sie verlässt
+  die Suite über die Rückmeldung nicht mehr, und Audit-Log und Telemetrie speichern sie nicht im
+  Klartext. Ein eigenes Token bräuchte eine Migration, die jeden verschickten Link weiter bedient.
 - **Zeit** über `zeitFormat()` aus `core/zeit`, nie mit festem `timeZone`.
 - **Version** aus `laufendeVersion()`/`laufendeRevision()` (`core/version.ts`), serverseitig, nicht
   aus dem Browser.
