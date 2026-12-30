@@ -5,7 +5,8 @@ import { FOTO_MAX_BYTES } from "./fotos";
 
 export const KOPF = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } as const;
 
-export type SendeAntwort = { ok: true; maengel?: number } | { ok: false; fehler: string; feld?: string };
+/** `naechsterAm`: der nächste Termin nach einer Wartung (IDA-520), Kalendertag. */
+export type SendeAntwort = { ok: true; maengel?: number; naechsterAm?: string } | { ok: false; fehler: string; feld?: string };
 
 export function antwort(status: number, koerper: SendeAntwort): Response {
   return new Response(JSON.stringify(koerper), { status, headers: KOPF });

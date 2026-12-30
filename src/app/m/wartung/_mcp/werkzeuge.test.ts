@@ -24,7 +24,7 @@ vi.mock("@/core/audit/server", async (orig) => ({
 import { bauServer } from "@/app/m/mcp/_lib/server";
 import type { McpPerson } from "@/app/m/mcp/_lib/token";
 import { eq } from "drizzle-orm";
-import { eintrag, geraet, mangel, unterlage, verwalter } from "../_db/schema";
+import { art, eintrag, geraet, mangel, unterlage, verwalter } from "../_db/schema";
 import { entnehmen } from "../_lib/ausleihe";
 import { ladeInhalt } from "../_lib/daten";
 import { geraetAktiv, geraetAnlegen, inhaltSpeichern, neueId } from "../_lib/schreiben";
@@ -56,6 +56,7 @@ async function verbinde(p: McpPerson) {
 const text = (r: CallToolResult) => (r.content[0] as { text: string }).text;
 const json = <T = unknown>(r: CallToolResult) => JSON.parse(text(r)) as T;
 
+const ANFANG = { jetzt: 1, heute: "1970-01-01" };
 let stromerzeuger: string;
 let akkuIuk: string;
 
@@ -65,8 +66,8 @@ beforeEach(() => {
   merkePerson(t.db, "sub-technik", "Verwalter Technik");
   verwalterHinzufuegen(t.db, START.gruppe.technik, "sub-technik", 1, OHNE_VERZEICHNIS);
   const basis = { hersteller: "", typ: "", seriennr: "", hinweise: "", pruefanleitung: "", ortArt: "lager" as const, ort: "Halle", fahrzeugId: null, fach: "" };
-  stromerzeuger = geraetAnlegen(t.db, { ...basis, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Stromerzeuger 8 kVA", stunden: 100 }, 1);
-  akkuIuk = geraetAnlegen(t.db, { ...basis, gruppeId: START.gruppe.iuk, artId: START.art.stromerzeuger, name: "Stromerzeuger I&K", stunden: 5 }, 1);
+  stromerzeuger = geraetAnlegen(t.db, { ...basis, vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Stromerzeuger 8 kVA", stunden: 100 }, ANFANG);
+  akkuIuk = geraetAnlegen(t.db, { ...basis, vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.stromerzeuger, name: "Stromerzeuger I&K", stunden: 5 }, ANFANG);
 });
 
 describe("Gerätewartung im MCP-Server: Werkzeuge je Stufe", () => {
@@ -133,7 +134,7 @@ describe("dieselben Grenzen wie in der App", () => {
 
   it("ein Verwalter legt nur in seiner Gruppe an und ändert nur dort", async () => {
     const { rufe } = await verbinde(VERWALTER);
-    const neu = { art_id: START.art.stromerzeuger, name: "Heizung", ort_art: "lager", ort: "Halle" };
+    const neu = { plan_id: START.art.stromerzeuger, name: "Heizung", ort_art: "lager", ort: "Halle" };
     const fremd = await rufe("wartung_geraet_anlegen", { ...neu, gruppe_id: START.gruppe.iuk });
     expect(fremd.isError).toBe(true);
     expect(text(fremd)).toContain("Diese Gruppe verwaltest du nicht.");
@@ -178,8 +179,8 @@ describe("dieselben Grenzen wie in der App", () => {
   it("eine Materialkiste: ein veralteter Stand der Inhaltsliste wird abgelehnt, beim Pflegen wie beim Durchzählen", async () => {
     const kiste = geraetAnlegen(t.db, {
       hersteller: "", typ: "", seriennr: "", hinweise: "", pruefanleitung: "", ortArt: "lager", ort: "Halle", fahrzeugId: null, fach: "", stunden: null,
-      gruppeId: START.gruppe.technik, artId: START.art.kiste, name: "Kiste Beleuchtung",
-    }, 1);
+      gruppeId: START.gruppe.technik, artId: START.art.kiste, name: "Kiste Beleuchtung", vorlage: null,
+    }, ANFANG);
     inhaltSpeichern(t.db, kiste, [{ id: null, text: "Kabeltrommel", soll: 2, bemerkung: "" }]);
     const { rufe } = await verbinde(VERWALTER);
     const gelesen = json<{ inhaltStand: string; checkliste: { id: string }[] }>(await rufe("wartung_geraet", { geraet_id: kiste }));
@@ -199,18 +200,20 @@ describe("dieselben Grenzen wie in der App", () => {
     })).isError).toBeFalsy();
   });
 
-  it("Prüfplan (IDA-368): eine abgewählte Prüfart lässt sich nicht mehr eintragen, eine zugeschaltete schon", async () => {
+  it("Abweichungen (IDA-368): eine abgewählte Prüfung lässt sich nicht mehr eintragen, eine zugeschaltete schon", async () => {
     const { rufe } = await verbinde(VERWALTER);
-    const plan = [
+    const pruefungen = [
       { pruefart_id: START.pruefart.dguv, an: false },
-      { pruefart_id: START.pruefart.heizsaison, an: true, eigenes: { monate: 6, stunden: null } },
+      { pruefart_id: START.pruefart.heizsaison, an: true, monate: 6 },
     ];
-    expect((await rufe("wartung_pruefplan_speichern", { geraet_id: akkuIuk, plan })).isError).toBe(true);
-    expect((await rufe("wartung_pruefplan_speichern", { geraet_id: stromerzeuger, plan })).isError).toBeFalsy();
-    const g = json<{ geraet: { plan: { pruefart: { id: string }; an: boolean; eigenes: unknown }[] } }>(
+    expect((await rufe("wartung_geraet_plan_speichern", { geraet_id: akkuIuk, pruefungen })).isError).toBe(true);
+    expect((await rufe("wartung_geraet_plan_speichern", { geraet_id: stromerzeuger, pruefungen })).isError).toBeFalsy();
+    const g = json<{ geraet: { schritte: { an: boolean }[]; plan: { pruefart: { id: string }; an: boolean; eigenes: unknown }[] } }>(
       await rufe("wartung_geraet", { geraet_id: stromerzeuger }));
     expect(g.geraet.plan.find((p) => p.pruefart.id === START.pruefart.dguv)?.an).toBe(false);
     expect(g.geraet.plan.find((p) => p.pruefart.id === START.pruefart.heizsaison)?.eigenes).toEqual({ monate: 6, stunden: null });
+    // Die Schritte waren nicht angegeben und bleiben.
+    expect(g.geraet.schritte.every((s) => s.an)).toBe(true);
     const eintragen = (pruefart_id: string) => rufe("wartung_erledigt_eintragen", { geraet_id: stromerzeuger, pruefart_id, am: "2026-11-01" });
     expect(text(await eintragen(START.pruefart.dguv))).toContain("gilt für das Gerät nicht mehr");
     expect((await eintragen(START.pruefart.heizsaison)).isError).toBeFalsy();
@@ -218,48 +221,85 @@ describe("dieselben Grenzen wie in der App", () => {
     expect(json<{ id: string }[]>(await rufe("wartung_pruefarten")).map((p) => p.id)).toContain(START.pruefart.dguv);
   });
 
-  it("vor dem Einsatz (IDA-369): eingesetzt vermerken, dann ist der Kurzcheck dran, mit seinen Punkten", async () => {
+  type PlanJson = { id: string; name: string; schritte: { id: string; text: string; hinweis: string; monate: number | null; stunden: number | null; anlass: "einsatz" | null }[]; pruefungen: { pruefartId: string }[]; geraete: number };
+
+  it("ein ganzer Wartungsplan in einem Aufruf (IDA-520), danach ein Gerät dazu", async () => {
     const { rufe } = await verbinde(VERWALTER);
-    const neu = json<{ id: string }>(await rufe("wartung_pruefart_speichern", {
-      pruefart: { name: "Kurzcheck", wer: "intern", monate: null, stunden: null, anlass: "einsatz" },
+    const neu = json<{ id: string }>(await rufe("wartung_plan_speichern", {
+      name: "Einsatzrechner", zeichen: "computer",
+      schritte: [{ text: "Windows-Updates", monate: 3 }, { text: "Virenschutz", hinweis: "Schutz aktiv?", monate: 6 }, { text: "Konten", monate: 12 }],
+      pruefungen: [{ name: "Elektroprüfung (DGUV V3)", wer: "elektrofachkraft", monate: 24 }],
     }));
-    const arten = json<{ id: string; name: string; einzahl: string; ikone: string; stundenPflicht: boolean; kiste: boolean; pruefarten: string[]; checkliste: { id: string; text: string; hinweis: string; pruefarten: string[] }[] }[]>(await rufe("wartung_arten"));
-    const a = arten.find((x) => x.id === START.art.stromerzeuger)!;
-    const [erster, ...rest] = a.checkliste;
-    const art = {
-      name: a.name, einzahl: a.einzahl, ikone: a.ikone, stundenPflicht: a.stundenPflicht, kiste: a.kiste,
-      pruefarten: [...a.pruefarten, neu.id],
-      checkliste: [erster, ...rest.map((p) => ({ ...p, pruefarten: [START.pruefart.quartal] }))],
-    };
-    expect((await rufe("wartung_art_speichern", { art_id: a.id, art })).isError).toBeFalsy();
+    const geraetId = json<{ id: string }>(await rufe("wartung_geraet_anlegen", {
+      gruppe_id: START.gruppe.technik, plan_id: neu.id, name: "PC 1", ort_art: "lager", ort: "Halle",
+    })).id;
+    const g = json<{ geraet: { kurz: string }; wartungen: { art: string; schritte: string[] }[] }>(await rufe("wartung_geraet", { geraet_id: geraetId }));
+    expect(g.geraet.kurz).toBe("pc1");
+    expect(g.wartungen).toMatchObject([{ art: "wartung", faellig: false, umfang: "Vierteljahr" }]);
+
+    // Ändern: mit Kennungen bleiben die Schritte dieselben, ohne `pruefungen` bleiben die fremden Prüfungen.
+    const plan = async () => json<PlanJson[]>(await rufe("wartung_plaene")).find((x) => x.id === neu.id)!;
+    const vorher = await plan();
+    expect(vorher.pruefungen).toMatchObject([{ pruefartId: START.pruefart.dguv, monate: 24 }]);
+    const [erster, ...rest] = vorher.schritte;
+    expect((await rufe("wartung_plan_speichern", {
+      plan_id: neu.id, name: "Einsatzrechner", schritte: [...rest, { id: erster.id, text: "Updates", monate: 1 }].map(({ id, text: x, monate }) => ({ id, text: x, monate })),
+    })).isError).toBeFalsy();
+    const danach = await plan();
+    expect(danach.schritte.map((s) => [s.id, s.text, s.monate])).toEqual([...rest.map((s) => [s.id, s.text, s.monate]), [erster.id, "Updates", 1]]);
+    expect(danach.pruefungen).toEqual(vorher.pruefungen);
+
+    expect(text(await rufe("wartung_plan_loeschen", { plan_id: neu.id }))).toContain("Es gibt noch Geräte");
+    expect(text(await rufe("wartung_plan_speichern", { plan_id: neueId(), name: "x", schritte: [] }))).toContain("gibt es nicht mehr");
+    expect((await rufe("wartung_plan_speichern", { name: "Ohne Intervall", schritte: [{ text: "Sichtprüfung" }] })).isError).toBe(true);
+    expect((await verbinde(NUTZER)).namen.filter((n) => /plan|vorlage/.test(n))).toEqual([]);
+  });
+
+  it("aus einer Vorlage: das Gerät bringt seinen eigenen Wartungsplan mit", async () => {
+    const { rufe } = await verbinde(VERWALTER);
+    const vorlagen = json<{ id: string; name: string; schritte: unknown[] }[]>(await rufe("wartung_vorlagen"));
+    const drucker = vorlagen.find((v) => v.id === "drucker")!;
+    const vor = t.db.select().from(art).all().length;
+    expect((await rufe("wartung_geraet_anlegen", {
+      gruppe_id: START.gruppe.technik, vorlage: "drucker", name: "Drucker 1", ort_art: "lager", ort: "Halle", kurzadresse: "druck",
+    })).isError).toBeFalsy();
+    expect(t.db.select().from(art).all()).toHaveLength(vor + 1);
+    const plan = json<PlanJson[]>(await rufe("wartung_plaene")).find((x) => x.name === drucker.name)!;
+    expect([plan.schritte.length, plan.geraete]).toEqual([drucker.schritte.length, 1]);
+    expect(t.db.select().from(geraet).where(eq(geraet.name, "Drucker 1")).get()!.kurz).toBe("druck");
+  });
+
+  it("vor dem Einsatz (IDA-369): eingesetzt vermerken, dann sind seine Schritte dran", async () => {
+    const { rufe } = await verbinde(VERWALTER);
+    const a = json<PlanJson[]>(await rufe("wartung_plaene")).find((x) => x.id === START.art.stromerzeuger)!;
+    const kurz = neueId();
+    expect((await rufe("wartung_plan_speichern", {
+      plan_id: a.id, name: a.name, schritte: [...a.schritte.map(({ id, text: x, hinweis, monate }) => ({ id, text: x, hinweis, monate })), { id: kurz, text: "Öl und Kraftstoff", anlass: "einsatz" }],
+    })).isError).toBeFalsy();
 
     const { rufe: nutzer } = await verbinde(NUTZER);
     expect((await nutzer("wartung_einsatz_vermerken", { geraet_id: stromerzeuger, anlass: "einsatz" })).isError).toBeFalsy();
-    const g = json<{ checkliste: { id: string }[]; alle_punkte: { id: string }[]; pruefungen: { pruefartId: string; faellig: boolean; punkte: string[] }[] }>(
-      await nutzer("wartung_geraet", { geraet_id: stromerzeuger }));
-    // Ohne pruefart_id gilt die fällige Prüfung: checkliste sind genau ihre Punkte.
-    expect(g.checkliste.map((p) => p.id)).toEqual([erster.id]);
-    expect(g.alle_punkte).toHaveLength(a.checkliste.length);
-    const kurz = g.pruefungen.find((p) => p.pruefartId === neu.id)!;
-    expect(kurz).toMatchObject({ faellig: true, punkte: [erster.id] });
-    expect(g.pruefungen.find((p) => p.pruefartId === START.pruefart.quartal)!.punkte).toHaveLength(a.checkliste.length);
-    // Antworten auf die ganze Liste passen nicht zur fälligen Prüfung vor der Verwendung: abgelehnt, nichts gespeichert.
-    const falsch = await nutzer("wartung_pruefung_abschliessen", {
-      geraet_id: stromerzeuger, ergebnis: "ok", stunden: 110, antworten: a.checkliste.map((p) => ({ punkt_id: p.id, ok: true })),
-    });
-    expect(falsch.isError).toBe(true);
-    expect(JSON.stringify(falsch.content)).toMatch(/pruefart_id angeben/);
+    type G = { checkliste: { id: string }[]; wartungen: { art: string; faellig: boolean; schritte: string[] }[] };
+    const lese = async () => json<G>(await nutzer("wartung_geraet", { geraet_id: stromerzeuger }));
+    const g = await lese();
+    // Ohne `art` gilt die fällige auf Anlass: checkliste sind genau ihre Schritte.
+    expect(g.checkliste.map((p) => p.id)).toEqual([kurz]);
+    expect(g.wartungen.find((w) => w.art === "einsatz")).toMatchObject({ faellig: true, schritte: [kurz] });
+    expect(g.wartungen.find((w) => w.art === "wartung")!.schritte).toHaveLength(a.schritte.length);
+    // Antworten auf die Wartung nach Plan passen nicht dazu: abgelehnt, nichts gespeichert.
+    const antworten = a.schritte.map((p) => ({ punkt_id: p.id, ok: true }));
+    const falsch = await nutzer("wartung_pruefung_abschliessen", { geraet_id: stromerzeuger, ergebnis: "ok", stunden: 110, antworten });
+    expect(text(falsch)).toMatch(/art angeben/);
     expect((await nutzer("wartung_pruefung_abschliessen", {
-      geraet_id: stromerzeuger, ergebnis: "ok", stunden: 110, antworten: [{ punkt_id: erster.id, ok: true }],
+      geraet_id: stromerzeuger, ergebnis: "ok", stunden: 110, antworten: [{ punkt_id: kurz, ok: true }],
     })).isError).toBeFalsy();
-    expect(t.db.select({ p: eintrag.pruefartId }).from(eintrag).where(eq(eintrag.typ, "pruefung")).all()).toEqual([{ p: neu.id }]);
-    const danach = json<{ pruefungen: { pruefartId: string; faellig: boolean }[] }>(await nutzer("wartung_geraet", { geraet_id: stromerzeuger }));
-    expect(danach.pruefungen.find((p) => p.pruefartId === neu.id)!.faellig).toBe(false);
+    expect((await lese()).wartungen.find((w) => w.art === "einsatz")!.faellig).toBe(false);
 
-    // Punkte nur des Quartals gälten nach dessen Löschen still für alle: abgelehnt.
-    const weg = await rufe("wartung_pruefart_loeschen", { pruefart_id: START.pruefart.quartal });
-    expect(weg.isError).toBe(true);
-    expect(JSON.stringify(weg.content)).toMatch(/Erst die Punkte dieser Prüfart/);
+    // Nach Plan, einen Schritt heute nicht: der bleibt fällig.
+    expect((await nutzer("wartung_pruefung_abschliessen", {
+      geraet_id: stromerzeuger, art: "wartung", ergebnis: "ok", stunden: 111, antworten: antworten.map((x, i) => (i ? x : { ...x, spaeter: true })),
+    })).isError).toBeFalsy();
+    expect((await lese()).wartungen.find((w) => w.art === "wartung")).toMatchObject({ faellig: true, schritte: [a.schritte[0].id] });
   });
 });
 
@@ -267,7 +307,7 @@ describe("Ausleihe, Prüfanleitung und Löschen (IDA-372)", () => {
   const basis = { hersteller: "", typ: "", seriennr: "", hinweise: "", pruefanleitung: "", ortArt: "lager" as const, ort: "Halle", fahrzeugId: null, fach: "", stunden: null };
 
   it("wartung_geraet liefert unterwegs ohne Namen", async () => {
-    const kiste = geraetAnlegen(t.db, { ...basis, gruppeId: START.gruppe.technik, artId: START.art.kiste, name: "Kiste Kabel" }, 1);
+    const kiste = geraetAnlegen(t.db, { ...basis, vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.kiste, name: "Kiste Kabel" }, ANFANG);
     inhaltSpeichern(t.db, kiste, [{ id: null, text: "Kabeltrommel", soll: 4, bemerkung: "" }]);
     const pos = ladeInhalt(t.db, kiste)[0].id;
     entnehmen(t.db, kiste, { sendung: neueId(), ganz: false, zweck: "Übung Nord", positionen: [{ inhaltId: pos, menge: 2 }] },
@@ -275,10 +315,9 @@ describe("Ausleihe, Prüfanleitung und Löschen (IDA-372)", () => {
     for (const p of [NUTZER, VERWALTER]) {
       const { rufe } = await verbinde(p);
       const r = await rufe("wartung_geraet", { geraet_id: kiste });
-      const a = json<{ unterwegs: { ganz: boolean; seit: string; zweck: string; positionen: { inhalt_id: string; text: string; offen: number }[] }[]; checkliste: { unterwegs: number }[]; alle_punkte: { unterwegs: number }[] }>(r);
+      const a = json<{ unterwegs: { ganz: boolean; seit: string; zweck: string; positionen: { inhalt_id: string; text: string; offen: number }[] }[]; checkliste: { unterwegs: number }[]; }>(r);
       expect(a.unterwegs).toEqual([{ ganz: false, seit: "2026-11-08", zweck: "Übung Nord", positionen: [{ inhalt_id: pos, text: "Kabeltrommel", offen: 2 }] }]);
       expect(a.checkliste[0].unterwegs).toBe(2);
-      expect(a.alle_punkte[0].unterwegs).toBe(2);
       for (const verboten of ["Helfer A", "sub-helfer"]) expect(text(r)).not.toContain(verboten);
       expect(json<{ id: string; unterwegs: boolean }[]>(await rufe("wartung_geraete")).find((g) => g.id === kiste)?.unterwegs).toBe(true);
     }
@@ -290,13 +329,13 @@ describe("Ausleihe, Prüfanleitung und Löschen (IDA-372)", () => {
     await rufe("wartung_geraet_aendern", { geraet_id: stromerzeuger, ort: "GW" });
     expect(t.db.select().from(geraet).where(eq(geraet.id, stromerzeuger)).get()?.pruefanleitung).toBe("Erst Öl prüfen");
     expect(json<{ geraet: { pruefanleitung: string } }>(await rufe("wartung_geraet", { geraet_id: stromerzeuger })).geraet.pruefanleitung).toBe("Erst Öl prüfen");
-    await rufe("wartung_geraet_anlegen", { gruppe_id: START.gruppe.technik, art_id: START.art.stromerzeuger, name: "Neu", ort_art: "lager", ort: "H", pruefanleitung: "Hinweis" });
+    await rufe("wartung_geraet_anlegen", { gruppe_id: START.gruppe.technik, plan_id: START.art.stromerzeuger, name: "Neu", ort_art: "lager", ort: "H", pruefanleitung: "Hinweis" });
     expect(t.db.select().from(geraet).where(eq(geraet.name, "Neu")).get()?.pruefanleitung).toBe("Hinweis");
   });
 
   it("wartung_geraet_loeschen löscht eine unbenutzte ausgemusterte Akte", async () => {
     const { rufe } = await verbinde(VERWALTER);
-    geraetAktiv(t.db, stromerzeuger, false, 1);
+    geraetAktiv(t.db, stromerzeuger, false, ANFANG);
     expect((await rufe("wartung_geraet_loeschen", { geraet_id: stromerzeuger })).isError).toBeFalsy();
     expect(t.db.select().from(geraet).where(eq(geraet.id, stromerzeuger)).all()).toEqual([]);
     expect((await verbinde(NUTZER)).namen).not.toContain("wartung_geraet_loeschen");
@@ -305,7 +344,7 @@ describe("Ausleihe, Prüfanleitung und Löschen (IDA-372)", () => {
   it("wartung_geraet_loeschen lehnt eine Akte mit Verlauf ab", async () => {
     const { rufe } = await verbinde(VERWALTER);
     await rufe("wartung_stunden_eintragen", { geraet_id: stromerzeuger, stunden: 120 });
-    geraetAktiv(t.db, stromerzeuger, false, 1);
+    geraetAktiv(t.db, stromerzeuger, false, ANFANG);
     expect((await rufe("wartung_geraet_loeschen", { geraet_id: stromerzeuger })).isError).toBe(true);
     expect(t.db.select().from(geraet).where(eq(geraet.id, stromerzeuger)).all().length).toBe(1);
   });

@@ -13,7 +13,7 @@ describe("Menümarkierung der Gerätewartung", () => {
     ["/m/wartung/geraete/abc123", "geraete", false],
     ["/maengel", "maengel", true],
     ["/etiketten/kisten", "etiketten", false],
-    ["/pruefarten", "pruefarten", true],
+    ["/plaene/abc123", "plaene", false],
   ])("%s → %s", (pfad, schluessel, genau) => {
     expect(aktiverEintrag(pfad, VERWALTER)).toEqual({ schluessel, genau });
   });

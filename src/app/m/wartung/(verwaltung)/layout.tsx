@@ -1,6 +1,7 @@
 import { Shell } from "@/core/shell/Shell";
 import { wartungNav } from "../_lib/nav";
 import { requireZugang } from "../_lib/zugang";
+import { RueckgaengigRahmen } from "../_ui/Rueckgaengig";
 import s from "../_ui/wartung.module.css";
 
 /**
@@ -11,7 +12,7 @@ export default async function WartungVerwaltungLayout({ children }: { children: 
   const { rechte } = await requireZugang();
   return (
     <Shell variant="full" moduleKey="wartung" nav={wartungNav(rechte)}>
-      <div className={s.modul}>{children}</div>
+      <div className={s.modul}><RueckgaengigRahmen>{children}</RueckgaengigRahmen></div>
     </Shell>
   );
 }

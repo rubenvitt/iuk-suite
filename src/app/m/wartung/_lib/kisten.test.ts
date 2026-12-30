@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
-import { eintrag, inhalt, mangel } from "../_db/schema";
+import { eintrag, eintragSchritt, inhalt, mangel } from "../_db/schema";
 import { entnehmen } from "./ausleihe";
 import { unterwegsStand } from "./unterwegs";
 import { ladeArten, ladeGeraet, ladeInhalt } from "./daten";
-import { artEingabe, inhaltEingabe } from "./eingabe";
+import { inhaltEingabe } from "./eingabe";
 import { wartungFaelligkeiten } from "./faelligkeiten";
 import {
-  Abgelehnt, artSpeichern, geraetAktiv, geraetAnlegen, inhaltSpeichern, inhaltStand, neueId, pruefartLoeschen, pruefartSpeichern,
-  pruefplanSpeichern, pruefungAbschliessen, ungepushteAusfaelle,
+  Abgelehnt, geraetAktiv, geraetAnlegen, geraetPlanSpeichern, inhaltSpeichern, inhaltStand, neueId, planSpeichern,
+  pruefungAbschliessen, ungepushteAusfaelle,
 } from "./schreiben";
 import { START } from "./startbestand";
 import { ladeAmGeraet } from "./telefon";
@@ -20,7 +20,7 @@ const basis = { hersteller: "", typ: "", seriennr: "", ortArt: "lager" as const,
 
 function mitKiste() {
   const db = testDb();
-  const id = geraetAnlegen(db, { ...basis, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "I&K-Kiste 1" }, K.jetzt);
+  const id = geraetAnlegen(db, { ...basis, vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "I&K-Kiste 1" }, K);
   inhaltSpeichern(db, id, [
     { id: null, text: "HDMI-Kabel 2 m", soll: 3, bemerkung: "" },
     { id: null, text: "USB-C-Hub", soll: 2, bemerkung: "im Beutel" },
@@ -40,10 +40,10 @@ const offen = (db: ReturnType<typeof testDb>, id: string) =>
   db.select().from(mangel).where(and(eq(mangel.geraetId, id), isNull(mangel.behobenAm))).all();
 
 describe("Materialkisten (IDA-335)", () => {
-  it("die Migration bringt die Art „Materialkisten“ mit Quartalsprüfung und ohne Checkliste", () => {
+  it("die Migration bringt den Plan „Materialkisten“ mit, durchgezählt wird jedes Vierteljahr", () => {
     const a = ladeArten(testDb()).find((x) => x.id === START.art.kiste)!;
-    expect(a).toMatchObject({ name: "Materialkisten", einzahl: "Materialkiste", kiste: true, checkliste: [] });
-    expect(a.pruefarten).toEqual([START.pruefart.quartal]);
+    expect(a).toMatchObject({ name: "Materialkisten", einzahl: "Materialkiste", kiste: true, pruefungen: [] });
+    expect(a.schritte.map((s) => [s.text, s.monate])).toEqual([["Durchzählen", 3]]);
   });
 
   it("Inhaltsliste: bestehende Positionen behalten ihre Kennung, Reihenfolge wie übergeben", () => {
@@ -60,7 +60,7 @@ describe("Materialkisten (IDA-335)", () => {
 
   it("Inhaltsliste nur an einer Materialkiste, Menge mindestens 1", () => {
     const db = testDb();
-    const heizung = geraetAnlegen(db, { ...basis, gruppeId: START.gruppe.technik, artId: START.art.heizung, name: "Zeltheizung" }, K.jetzt);
+    const heizung = geraetAnlegen(db, { ...basis, vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.heizung, name: "Zeltheizung" }, K);
     expect(() => inhaltSpeichern(db, heizung, [{ id: null, text: "Kabel", soll: 1, bemerkung: "" }])).toThrow(/Nur eine Materialkiste/);
     expect(inhaltEingabe.safeParse([{ id: null, text: "Kabel", soll: 0, bemerkung: "" }]).success).toBe(false);
     expect(inhaltEingabe.safeParse([{ id: null, text: " ", soll: 1, bemerkung: "" }]).success).toBe(false);
@@ -87,7 +87,7 @@ describe("Materialkisten (IDA-335)", () => {
     expect(m).toHaveLength(1);
     expect(m[0]).toMatchObject({ text: "Fehlt: USB-C-Hub (Soll 2)", fehlt: true, inhaltId: liste[1].id, einsatzbereit: true });
     const e = db.select().from(eintrag).where(eq(eintrag.id, sendung)).get()!;
-    expect(e.pruefartId).toBe(START.pruefart.quartal);
+    expect(e.titel).toBe("Durchzählen");
     expect(JSON.parse(e.antworten!)).toEqual([{ text: "3 × HDMI-Kabel 2 m", ok: true }, { text: "2 × USB-C-Hub", ok: false }]);
     const g = ladeGeraet(db, id, HEUTE)!;
     expect(g).toMatchObject({ zustand: "mangel", fehlend: 1 });
@@ -101,7 +101,7 @@ describe("Materialkisten (IDA-335)", () => {
     zaehle(db, id, liste, { 0: "nur 2 da" });
     expect(db.select().from(mangel).where(eq(mangel.geraetId, id)).get()!.text).toBe("Fehlt: HDMI-Kabel 2 m (Soll 3) – nur 2 da");
 
-    const leer = geraetAnlegen(db, { ...basis, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "Leere Kiste" }, K.jetzt);
+    const leer = geraetAnlegen(db, { ...basis, vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "Leere Kiste" }, K);
     expect(() => pruefungAbschliessen(db, leer, { sendung: neueId(), stunden: null, ergebnis: "ok", notiz: "", antworten: [] }, new Map(), K))
       .toThrow(Abgelehnt);
   });
@@ -114,7 +114,7 @@ describe("Materialkisten (IDA-335)", () => {
     const f = wartungFaelligkeiten(jetzt, db).filter((x) => x.art === "Kiste unvollständig");
     expect(f).toHaveLength(1);
     expect(f[0]).toMatchObject({ titel: "I&K-Kiste 1", zustand: "2 Positionen fehlen", dringlichkeit: "bald", pfad: `/geraete/${id}` });
-    // Gerade durchgezählt: die Quartalsprüfung selbst steht nicht an.
+    // Gerade durchgezählt: das Durchzählen selbst steht nicht an.
     expect(wartungFaelligkeiten(jetzt, db).some((x) => x.id.startsWith(`frist:${id}`))).toBe(false);
   });
 
@@ -203,46 +203,37 @@ describe("Materialkisten (IDA-335)", () => {
     expect(offen(db, id).filter((m) => m.inhaltId === liste[0].id)).toHaveLength(1);
   });
 
-  it("eine Materialkiste hat keine Betriebsstunden-Pflicht", () => {
-    const art = { name: "Kisten", einzahl: "Kiste", ikone: "package", kiste: true, checkliste: [], pruefarten: [START.pruefart.quartal] };
-    expect(artEingabe.safeParse({ ...art, stundenPflicht: false }).success).toBe(true);
-    expect(artEingabe.safeParse({ ...art, stundenPflicht: true }).success).toBe(false);
-  });
-
-  it("eine Materialkiste braucht eine Prüfart, die selbst durchgezählt wird", () => {
+  it("der Plan einer Materialkiste braucht ein Intervall nach Monaten und kennt weder Betriebsstunden noch „vor Verwendung“", () => {
     const db = testDb();
-    const art = { name: "Kisten", einzahl: "Kiste", ikone: "package", kiste: true, checkliste: [], stundenPflicht: false };
-    expect(() => artSpeichern(db, null, { ...art, pruefarten: [START.pruefart.heizsaison] }, K.jetzt)).toThrow(/selbst durchgezählt/);
-    expect(artSpeichern(db, null, { ...art, pruefarten: [START.pruefart.quartal] }, K.jetzt)).toBeTruthy();
+    const schritt = { id: neueId(), text: "Durchzählen", hinweis: "", monate: 3, stunden: null, anlass: null };
+    const speichern = (...schritte: (Omit<typeof schritt, "monate" | "stunden" | "anlass"> & { monate: number | null; stunden: number | null; anlass: "einsatz" | "rueckkehr" | null })[]) =>
+      planSpeichern(db, neueId(), { name: "Kisten", ikone: "package", kiste: true, stundenPflicht: false, pruefungen: [], schritte }, null, K);
+    expect(() => speichern()).toThrow(/Wie oft/);
+    expect(() => speichern({ ...schritt, monate: null, anlass: "rueckkehr" })).toThrow(/Wie oft/);
+    expect(() => speichern({ ...schritt, stunden: 50 })).toThrow(/keine Betriebsstunden/);
+    expect(() => speichern(schritt, { ...schritt, id: neueId(), monate: null, anlass: "einsatz" })).toThrow(/vor Verwendung/);
+    speichern(schritt, { ...schritt, id: neueId(), monate: null, anlass: "rueckkehr" });
   });
 
-  it("auch am Gerät lässt sich die Prüfart, die eine Kiste durchzählt, nicht abwählen", () => {
+  it("auch am Gerät lässt sich das Durchzählen nicht abwählen, aber seltener machen", () => {
     const { db, id } = mitKiste();
-    expect(() => pruefplanSpeichern(db, id, [{ pruefartId: START.pruefart.quartal, an: false, eigenes: null }])).toThrow(/selbst durchgezählt/);
-    pruefplanSpeichern(db, id, [{ pruefartId: START.pruefart.quartal, an: true, eigenes: { monate: 6, stunden: null } }]);
+    const [zaehlen] = ladeGeraet(db, id, HEUTE)!.schritte;
+    expect(() => geraetPlanSpeichern(db, id, { schritte: [{ id: zaehlen.id, an: false, eigenes: null }] }, HEUTE)).toThrow(/Wie oft/);
+    expect(() => geraetPlanSpeichern(db, id, { schritte: [{ id: zaehlen.id, an: true, eigenes: { monate: null, stunden: 100 } }] }, HEUTE)).toThrow(/Wie oft/);
+    geraetPlanSpeichern(db, id, { schritte: [{ id: zaehlen.id, an: true, eigenes: { monate: 6, stunden: null } }] }, HEUTE);
+    expect(ladeGeraet(db, id, HEUTE)!.staende[0].faelligAm).toBe("2027-05-03");
   });
 
-  it("eine Materialkiste hat auch über den Katalog oder am Gerät kein Intervall nach Betriebsstunden", () => {
+  it("Zurückholen prüft den Plan der Kiste", () => {
     const { db, id } = mitKiste();
-    expect(() => pruefplanSpeichern(db, id, [{ pruefartId: START.pruefart.quartal, an: true, eigenes: { monate: null, stunden: 100 } }]))
-      .toThrow(/keine Betriebsstunden/);
-    expect(() => pruefartSpeichern(db, START.pruefart.quartal, { name: "Quartalsprüfung", wer: "intern", monate: 3, stunden: 50 }))
-      .toThrow(/keine Betriebsstunden/);
-  });
-
-  it("Zurückholen prüft den Prüfplan; ausgemustert lässt er sich vorher richten", () => {
-    const { db, id } = mitKiste();
-    const zaehlen = pruefartSpeichern(db, null, { name: "Monatlich zählen", wer: "intern", monate: 1, stunden: null });
-    pruefplanSpeichern(db, id, [
-      { pruefartId: START.pruefart.quartal, an: false, eigenes: null },
-      { pruefartId: zaehlen, an: true, eigenes: null },
-    ]);
-    geraetAktiv(db, id, false, K.jetzt);
-    pruefartLoeschen(db, zaehlen);
-    expect(() => geraetAktiv(db, id, true, K.jetzt)).toThrow(/selbst durchgezählt/);
+    const [zaehlen] = ladeGeraet(db, id, HEUTE)!.schritte;
+    geraetAktiv(db, id, false, K);
+    // Ausgemustert wird nicht geprüft, sonst ließe sich nichts richten.
+    geraetPlanSpeichern(db, id, { schritte: [{ id: zaehlen.id, an: false, eigenes: null }] }, HEUTE);
+    expect(() => geraetAktiv(db, id, true, K)).toThrow(/Wie oft/);
     expect(ladeGeraet(db, id, HEUTE)?.aktiv).toBe(false);
-    pruefplanSpeichern(db, id, []);
-    geraetAktiv(db, id, true, K.jetzt);
+    geraetPlanSpeichern(db, id, { schritte: [] }, HEUTE);
+    geraetAktiv(db, id, true, K);
     expect(ladeGeraet(db, id, HEUTE)?.aktiv).toBe(true);
   });
 
@@ -302,8 +293,8 @@ describe("Durchzählen mit Unterwegs (IDA-372)", () => {
     sende(db, id, mit(liste, {}), ent);
     expect(unterwegsStand(db, id).ganz).toBeNull();
     const e = db.select().from(eintrag).where(and(eq(eintrag.geraetId, id), eq(eintrag.typ, "pruefung"))).get()!;
-    expect(e.pruefartId).toBe(START.pruefart.quartal);
     expect(e.am).toBe(HEUTE);
+    expect(db.select().from(eintragSchritt).where(eq(eintragSchritt.eintragId, e.id)).all()).toHaveLength(1);
   });
 
   it("Rückgabe mit fremder ID wird abgelehnt", () => {

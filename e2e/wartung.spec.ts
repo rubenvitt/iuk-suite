@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { devLogin, E2E_PORT, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
+import { hakeAlleAb, legeGeraetAn, oeffneAnlegen } from "./helpers/wartung";
 
 /**
  * Modul wartung (IDA-312, IDA-337): der Admin ordnet der Technik einen Verwalter zu, der legt einen
@@ -19,7 +20,7 @@ test("Verwalter zuordnen, Gerät anlegen, prüfen, Mangel ohne Anmeldung melden 
   await devLogin(page, { host: HOST, email: technik.slice(4), groups: "wartung-nutzer", callbackPath: "/geraete" });
   await page.goto(url("/geraete"));
   await warteAufGestreamteInhalte(page);
-  await expect(page.getByRole("heading", { name: "Geräte" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Geräte", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Gerät anlegen" })).toHaveCount(0);
 
   // Der Admin ordnet ihn der Technik zu.
@@ -45,50 +46,36 @@ test("Verwalter zuordnen, Gerät anlegen, prüfen, Mangel ohne Anmeldung melden 
   await expect(gruppe.locator(`[data-verwalter-person="${technik}"]`)).toBeVisible();
   await adminKontext.close();
 
-  await page.reload();
-  await warteAufGestreamteInhalte(page);
-  await klickeWennRuhig(page.getByRole("button", { name: "Gerät anlegen" }));
-  const dialog = page.getByRole("dialog", { name: "Gerät anlegen" });
-  await dialog.getByLabel("Bezeichnung").fill(name);
-  await dialog.getByLabel("Standort").fill("Lager Technik");
-  await dialog.getByLabel("Betriebsstunden").fill("100");
-  await klickeWennRuhig(dialog.getByRole("button", { name: "Speichern" }));
-  await page.waitForURL(/\/geraete\/[0-9a-f-]{36}$/);
-  const id = page.url().split("/").pop()!;
-  await warteAufGestreamteInhalte(page);
+  const id = await legeGeraetAn(page, { name, ort: "Lager Technik", stunden: "100" });
   await expect(page.getByRole("heading", { name })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Prüfungen" })).toContainText("noch nie erledigt");
+  // IDA-520: ein frisches Gerät ist nicht sofort überfällig.
+  const wartung = page.getByRole("group", { name: "Wartung", exact: true });
+  await expect(wartung).toContainText("Noch nie erledigt");
+  await expect(wartung).not.toContainText("überfällig");
 
-  // IDA-368: am Gerät eine Prüfart der Art abwählen.
-  await expect(page.getByRole("list", { name: "Prüfungen" })).toContainText("Elektroprüfung (DGUV V3)");
-  await klickeWennRuhig(page.getByRole("button", { name: "Anpassen" }));
-  const plan = page.getByRole("dialog", { name: "Prüfungen anpassen" });
-  await plan.getByRole("switch", { name: "Elektroprüfung (DGUV V3) an diesem Gerät" }).click();
+  // IDA-368: eine Prüfung, die jemand anderes macht, gilt an diesem Gerät nicht.
+  const dguv = page.locator("[data-pruefung]").filter({ hasText: "Elektroprüfung (DGUV V3)" });
+  await klickeWennRuhig(dguv.getByRole("button", { name: "Elektroprüfung (DGUV V3) anpassen" }));
   const gespeichert = page.waitForResponse((r) => r.request().method() === "POST" && r.status() === 200);
-  await klickeWennRuhig(plan.getByRole("button", { name: "Speichern" }));
+  await klickeWennRuhig(dguv.getByRole("button", { name: "Gilt hier nicht" }));
   await gespeichert;
-  await expect(page.getByText("Abgewählt: Elektroprüfung (DGUV V3)")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Prüfungen" })).not.toContainText("Elektroprüfung (DGUV V3)");
+  await expect(dguv.getByRole("button", { name: "Gilt hier doch" })).toBeVisible();
 
-  // Am Gerät: Prüfung mit allen Punkten in Ordnung.
+  // Am Gerät: jeden Schritt antippen.
   const handyKontext = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await page.context().storageState() });
   const handy = await handyKontext.newPage();
   await handy.goto(url(`/g/${id}`));
   await warteAufGestreamteInhalte(handy);
   await expect(handy.getByRole("heading", { name })).toBeVisible();
-  await klickeWennRuhig(handy.getByRole("link", { name: "Prüfung starten" }));
-  await handy.waitForURL(/\/pruefung$/);
+  await klickeWennRuhig(handy.getByRole("link", { name: "Wartung starten" }));
+  await handy.waitForURL(/\/pruefung(\?|$)/);
   await warteAufGestreamteInhalte(handy);
   await handy.getByLabel("Betriebsstunden am Zähler").fill("104");
-  const anzahl = await handy.locator('[data-rolle="pruefpunkt"]').count();
-  expect(anzahl).toBe(8);
-  for (let i = 0; i < anzahl; i++) {
-    await handy.locator('[data-rolle="pruefpunkt"]').nth(i).getByText("In Ordnung").click();
-  }
+  expect(await hakeAlleAb(handy)).toBe(8);
   const senden = handy.waitForResponse((r) => r.url().endsWith(`/g/${id}/pruefung/senden`));
-  await klickeWennRuhig(handy.getByRole("button", { name: "Prüfung abschließen" }));
+  await klickeWennRuhig(handy.getByRole("button", { name: "Abschließen" }));
   expect((await senden).status()).toBe(200);
-  await expect(handy.locator('[data-rolle="pruefung-fertig"]')).toContainText("Prüfung gespeichert");
+  await expect(handy.locator('[data-rolle="pruefung-fertig"]')).toContainText("Nächster Termin");
   expect(await handy.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await handyKontext.close();
 
@@ -98,7 +85,7 @@ test("Verwalter zuordnen, Gerät anlegen, prüfen, Mangel ohne Anmeldung melden 
   await gast.goto(url(`/g/${id}`));
   await warteAufGestreamteInhalte(gast);
   await expect(gast.getByRole("heading", { name })).toBeVisible();
-  await expect(gast.getByRole("link", { name: "Prüfung starten" })).toHaveCount(0);
+  await expect(gast.getByRole("link", { name: "Wartung starten" })).toHaveCount(0);
   await klickeWennRuhig(gast.getByRole("link", { name: "Mangel melden" }));
   await gast.waitForURL(/\/mangel$/);
   await warteAufGestreamteInhalte(gast);
@@ -155,18 +142,11 @@ test("Hinweise und Unterlagen am QR-Code", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const name = `Zeltheizung E2E ${Date.now() % 100_000}`;
   await devLogin(page, { host: HOST, email: "admin@localtest.me", groups: "wartung-admin", callbackPath: "/geraete" });
-  await page.goto(url("/geraete"));
-  await warteAufGestreamteInhalte(page);
-  await klickeWennRuhig(page.getByRole("button", { name: "Gerät anlegen" }));
-  const dialog = page.getByRole("dialog", { name: "Gerät anlegen" });
-  await dialog.getByText("Technik", { exact: true }).click();
-  await dialog.getByLabel("Bezeichnung").fill(name);
-  await dialog.getByLabel("Standort").fill("Lager Technik");
+  const id = await legeGeraetAn(page, { name, plan: "Heizungen", gruppe: "Technik", ort: "Lager Technik" });
+  await klickeWennRuhig(page.getByRole("button", { name: "Bearbeiten", exact: true }).first());
+  const dialog = page.getByRole("dialog", { name: "Gerät bearbeiten" });
   await dialog.getByLabel("Hinweise am Gerät").fill("Nur im Freien betreiben.\nAbgasschlauch nie ins Zelt legen.");
   await klickeWennRuhig(dialog.getByRole("button", { name: "Speichern" }));
-  await page.waitForURL(/\/geraete\/[0-9a-f-]{36}$/);
-  const id = page.url().split("/").pop()!;
-  await warteAufGestreamteInhalte(page);
   await expect(page.getByText("Abgasschlauch nie ins Zelt legen.")).toBeVisible();
 
   const pdf = Buffer.concat([
@@ -180,7 +160,7 @@ test("Hinweise und Unterlagen am QR-Code", async ({ page, browser }) => {
     ["Betriebsanleitung", { name: "handbuch.pdf", mimeType: "application/pdf", buffer: pdf }],
     ["Schaltbild", { name: "schaltbild.png", mimeType: "image/png", buffer: png }],
   ] as const) {
-    await klickeWennRuhig(page.getByRole("button", { name: "Hinzufügen" }));
+    await klickeWennRuhig(page.getByRole("button", { name: "Hinzufügen", exact: true }));
     const hoch = page.getByRole("dialog", { name: "Unterlage hinzufügen" });
     await hoch.locator('input[type="file"]').setInputFiles(datei);
     await hoch.getByLabel("Titel").fill(titel);
@@ -190,7 +170,7 @@ test("Hinweise und Unterlagen am QR-Code", async ({ page, browser }) => {
     await expect(page.getByRole("list", { name: "Unterlagen" }).getByText(titel)).toBeVisible();
   }
   // Ein Text mit PDF-Namen ist kein PDF.
-  await klickeWennRuhig(page.getByRole("button", { name: "Hinzufügen" }));
+  await klickeWennRuhig(page.getByRole("button", { name: "Hinzufügen", exact: true }));
   const falsch = page.getByRole("dialog", { name: "Unterlage hinzufügen" });
   await falsch.locator('input[type="file"]').setInputFiles({ name: "boese.pdf", mimeType: "application/pdf", buffer: Buffer.from("<script>alert(1)</script>") });
   await klickeWennRuhig(falsch.getByRole("button", { name: "Hochladen" }));
@@ -241,7 +221,7 @@ test("Hinweise und Unterlagen am QR-Code", async ({ page, browser }) => {
 });
 
 /**
- * IDA-342: Steht ein Gerät auf einem Fahrzeug, schlägt das Feld die Fahrzeuge der Fahrzeugverwaltung vor,
+ * IDA-342: Steht ein Gerät auf einem Fahrzeug, bietet der Dialog die Fahrzeuge der Fahrzeugverwaltung an,
  * auffindbar per Funkrufname; gespeichert wird der Name nach deren Regel. Am Telefon (320 px) ohne Querscrollen.
  */
 test("Fahrzeug aus der Fahrzeugverwaltung per Funkrufname wählen", async ({ page, browser }) => {
@@ -266,99 +246,115 @@ test("Fahrzeug aus der Fahrzeugverwaltung per Funkrufname wählen", async ({ pag
 
   await page.setViewportSize({ width: 320, height: 720 });
   await devLogin(page, { host: HOST, email: "admin@localtest.me", groups: "wartung-admin", callbackPath: "/geraete" });
-  await page.goto(url("/geraete"));
-  await warteAufGestreamteInhalte(page);
-  await klickeWennRuhig(page.getByRole("button", { name: "Gerät anlegen" }));
-  const dialog = page.getByRole("dialog", { name: "Gerät anlegen" });
-  await dialog.getByText("Technik", { exact: true }).click();
-  await dialog.getByLabel("Bezeichnung").fill(`Lichtmast E2E ${nr}`);
-  await dialog.getByText("Fahrzeug", { exact: true }).click();
-  await dialog.locator("#gw-ort").fill(`wartungstest ${kenner.replaceAll("-", "/")}`);
-  const option = page.locator(".ant-select-item-option").filter({ hasText: `Rotkreuz Wartungstest ${kenner}` });
-  await expect(option).toHaveCount(1);
+  const dialog = await oeffneAnlegen(page, { name: `Lichtmast E2E ${nr}`, gruppe: "Technik" });
+  // Das Suchfeld gibt es erst ab vielen Orten; der Chip steht in jedem Fall da.
+  const suche = dialog.getByLabel("Ort suchen");
+  if (await suche.count()) await suche.fill(`wartungstest ${kenner.replaceAll("-", "/")}`);
+  const ort = dialog.getByRole("radiogroup", { name: "Wo steht es?" }).getByRole("radio", { name: `GW-Technik ${kenner}` });
+  await expect(ort).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await option.click();
-  await expect(dialog.locator("#gw-ort")).toHaveValue(`GW-Technik ${kenner}`);
-  await klickeWennRuhig(dialog.getByRole("button", { name: "Speichern" }));
+  await ort.click();
+  await expect(ort).toHaveAttribute("aria-checked", "true");
+  await klickeWennRuhig(dialog.getByRole("button", { name: "Anlegen" }));
   await page.waitForURL(/\/geraete\/[0-9a-f-]{36}$/);
   await warteAufGestreamteInhalte(page);
   await expect(page.getByText(`GW-Technik ${kenner}`).first()).toBeVisible();
 });
 
 /**
- * IDA-369: eine Prüfart „Vor Verwendung“ anlegen, an einem Gerät zuschalten, in der Akte „Wird eingesetzt“
- * tippen: am Telefon steht der Kurzcheck vorn, wird abgehakt, und die Akte zeigt danach „Zurück“.
+ * IDA-369, IDA-520: am Gerät einen eigenen Schritt „Vor Verwendung“ anlegen und in der Akte „Wird eingesetzt“ tippen:
+ * am Telefon steht dieser Termin für sich und wird abgehakt, die Wartung nach Plan bleibt unberührt.
  */
-test("Prüfung vor dem Einsatz: eingesetzt vermerken, am Gerät abhaken", async ({ page, browser }) => {
+test("Vor Verwendung: Schritt nur an diesem Gerät, eingesetzt vermerken, am Gerät abhaken", async ({ page, browser }) => {
   test.setTimeout(150_000);
   const nr = Date.now() % 100_000;
-  const kurz = `Kurzcheck E2E ${nr}`;
-  await devLogin(page, { host: HOST, email: "admin@localtest.me", groups: "wartung-admin", callbackPath: "/pruefarten" });
-  await page.goto(url("/pruefarten"));
-  await warteAufGestreamteInhalte(page);
-  await klickeWennRuhig(page.getByRole("button", { name: "Prüfart anlegen" }));
-  const pa = page.getByRole("dialog", { name: "Prüfart anlegen" });
-  await pa.getByLabel("Name").fill(kurz);
-  await pa.getByLabel("Fällig").click();
-  await page.locator(".ant-select-item-option").filter({ hasText: "Vor Verwendung" }).click();
-  await expect(pa.getByLabel("Alle … Monate")).toHaveCount(0);
-  await klickeWennRuhig(pa.getByRole("button", { name: "Speichern" }));
-  await expect(page.getByRole("row", { name: new RegExp(kurz) })).toContainText("vor jeder Verwendung");
-
-  await page.goto(url("/geraete"));
-  await warteAufGestreamteInhalte(page);
-  await klickeWennRuhig(page.getByRole("button", { name: "Gerät anlegen" }));
-  const dialog = page.getByRole("dialog", { name: "Gerät anlegen" });
-  await dialog.getByText("Technik", { exact: true }).click();
-  await dialog.getByLabel("Bezeichnung").fill(`Stromerzeuger Einsatz ${nr}`);
-  await dialog.getByLabel("Standort").fill("Lager Technik");
-  await dialog.getByLabel("Betriebsstunden").fill("10");
-  await klickeWennRuhig(dialog.getByRole("button", { name: "Speichern" }));
-  await page.waitForURL(/\/geraete\/[0-9a-f-]{36}$/);
-  const id = page.url().split("/").pop()!;
-  await warteAufGestreamteInhalte(page);
+  await devLogin(page, { host: HOST, email: "admin@localtest.me", groups: "wartung-admin", callbackPath: "/geraete" });
+  const id = await legeGeraetAn(page, { name: `Stromerzeuger Einsatz ${nr}`, gruppe: "Technik", ort: "Lager Technik", stunden: "10" });
   await expect(page.getByRole("button", { name: "Wird eingesetzt" })).toHaveCount(0);
 
-  await klickeWennRuhig(page.getByRole("button", { name: "Anpassen" }));
-  const plan = page.getByRole("dialog", { name: "Prüfungen anpassen" });
-  await plan.getByLabel("Prüfart hinzufügen").click();
-  await page.locator(".ant-select-item-option").filter({ hasText: kurz }).click();
+  await klickeWennRuhig(page.getByRole("group", { name: "Weitere Spalten" }).getByRole("button", { name: "Vor Verwendung" }));
+  const feld = page.getByRole("region", { name: "Vor Verwendung" }).getByRole("textbox");
+  await feld.fill(`Ölstand ${nr}`);
   const gespeichert = page.waitForResponse((r) => r.request().method() === "POST" && r.status() === 200);
-  await klickeWennRuhig(plan.getByRole("button", { name: "Speichern" }));
+  await feld.press("Enter");
   await gespeichert;
-  const pruefungen = page.getByRole("list", { name: "Prüfungen" });
-  await expect(pruefungen).toContainText(kurz);
 
+  const einsetzen = page.getByRole("button", { name: "Wird eingesetzt" });
+  await expect(einsetzen).toBeVisible();
   const eingesetzt = page.waitForResponse((r) => r.request().method() === "POST" && r.status() === 200);
-  await klickeWennRuhig(page.getByRole("button", { name: "Wird eingesetzt" }));
+  await klickeWennRuhig(einsetzen);
   await eingesetzt;
   await expect(page.getByRole("button", { name: "Zurück", exact: true })).toBeVisible();
-  await expect(pruefungen).toContainText("eingesetzt am");
+  await expect(page.locator('[data-stand="einsatz"]')).toContainText("eingesetzt am");
 
-  // Am Gerät steht der Kurzcheck vorn; abgehakt ist er wieder im Plan.
   const handyKontext = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await page.context().storageState() });
   const handy = await handyKontext.newPage();
   await handy.goto(url(`/g/${id}`));
   await warteAufGestreamteInhalte(handy);
-  await expect(handy.getByRole("link", { name: "Prüfung starten" })).toHaveCount(2);
-  await expect(handy.getByRole("region", { name: kurz })).toBeVisible();
-  await klickeWennRuhig(handy.getByRole("region", { name: kurz }).getByRole("link", { name: "Prüfung starten" }));
-  await handy.waitForURL(/\/pruefung\?art=/);
+  await klickeWennRuhig(handy.getByRole("link", { name: "Vor Verwendung prüfen" }));
+  await handy.waitForURL(/\/pruefung\?art=einsatz/);
   await warteAufGestreamteInhalte(handy);
-  await expect(handy.getByRole("heading", { name: kurz })).toBeVisible();
   await handy.getByLabel("Betriebsstunden am Zähler").fill("12");
-  const anzahl = await handy.locator('[data-rolle="pruefpunkt"]').count();
-  for (let i = 0; i < anzahl; i++) {
-    await handy.locator('[data-rolle="pruefpunkt"]').nth(i).getByText("In Ordnung").click();
-  }
+  expect(await hakeAlleAb(handy)).toBe(1);
   const senden = handy.waitForResponse((r) => r.url().endsWith(`/g/${id}/pruefung/senden`));
-  await klickeWennRuhig(handy.getByRole("button", { name: "Prüfung abschließen" }));
+  await klickeWennRuhig(handy.getByRole("button", { name: "Abschließen" }));
   expect((await senden).status()).toBe(200);
-  await expect(handy.locator('[data-rolle="pruefung-fertig"]')).toContainText("Prüfung gespeichert");
+  await expect(handy.locator('[data-rolle="pruefung-fertig"]')).toBeVisible();
   await handyKontext.close();
 
   await page.reload();
   await warteAufGestreamteInhalte(page);
-  await expect(pruefungen).toContainText("vor jeder Verwendung");
-  await expect(page.getByRole("list", { name: "Verlauf" })).toContainText(kurz);
+  await expect(page.locator('[data-stand="einsatz"]')).not.toContainText("eingesetzt am");
+  await expect(page.locator('[data-stand="wartung"]')).toContainText("Noch nie erledigt");
+  await expect(page.getByRole("list", { name: "Verlauf" })).toContainText("Vor Verwendung");
+});
+
+/**
+ * IDA-520: aus der Vorlage „Laptop“ wird ein eigener Wartungsplan; ein Schritt wird ins Jahr gezogen, „Rückgängig“ holt
+ * ihn zurück, und alles steht nach dem Neuladen noch da. Das Gerät dazu öffnet sich ohne QR-Code über seine Kurzadresse.
+ */
+test("Wartungsplan aus einer Vorlage: ziehen, zurücknehmen, Gerät über die Kurzadresse öffnen", async ({ page }) => {
+  test.setTimeout(150_000);
+  const nr = Date.now() % 100_000;
+  const planName = `Laptop E2E ${nr}`;
+  await devLogin(page, { host: HOST, email: "admin@localtest.me", groups: "wartung-admin", callbackPath: "/plaene" });
+  await page.goto(url("/plaene"));
+  await warteAufGestreamteInhalte(page);
+  await klickeWennRuhig(page.locator('[data-vorlage="laptop"]'));
+  await page.waitForURL(/\/plaene\/[0-9a-f-]{36}$/);
+  await warteAufGestreamteInhalte(page);
+
+  const post = () => page.waitForResponse((r) => r.request().method() === "POST" && r.status() === 200);
+  let da = post();
+  await page.getByLabel("Name", { exact: true }).fill(planName);
+  await da;
+
+  const spalte = (n: string) => page.getByRole("region", { name: n, exact: true });
+  const karte = page.locator("[data-karte]").filter({ hasText: "Windows-Updates" });
+  await expect(spalte("Jedes Vierteljahr").locator(karte)).toHaveCount(1);
+  const von = (await karte.boundingBox())!;
+  const nach = (await spalte("Jedes Jahr").boundingBox())!;
+  da = post();
+  await page.mouse.move(von.x + 30, von.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(von.x + 60, von.y + 30, { steps: 4 });
+  await page.mouse.move(nach.x + nach.width / 2, nach.y + 80, { steps: 12 });
+  await page.mouse.up();
+  await da;
+  await expect(spalte("Jedes Jahr").locator(karte)).toHaveCount(1);
+  da = post();
+  await klickeWennRuhig(page.getByRole("button", { name: "Rückgängig" }));
+  await da;
+  await expect(spalte("Jedes Vierteljahr").locator(karte)).toHaveCount(1);
+  await page.reload();
+  await warteAufGestreamteInhalte(page);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(planName);
+  await expect(spalte("Jedes Vierteljahr").locator(karte)).toHaveCount(1);
+
+  const id = await legeGeraetAn(page, { name: `PC ${nr}`, plan: planName, gruppe: "I&K" });
+  await expect(page.locator('[data-rolle="kurzadresse"]')).toContainText(`pc${nr}`);
+  await page.goto(url(`/pc${nr}`));
+  await page.waitForURL(new RegExp(`/g/${id}$`));
+  await warteAufGestreamteInhalte(page);
+  await expect(page.getByRole("heading", { name: `PC ${nr}` })).toBeVisible();
 });

@@ -12,7 +12,7 @@ import { beginneEingang, EINGANG_VERFALL_MS, eingangAusBytes, haengeAn, raeumeEi
 import { UNTERLAGE_MAX_BYTES, UNTERLAGE_STUECK_BYTES } from "./unterlagenGrenzen";
 import { readdir, stat, utimes } from "node:fs/promises";
 
-const K = { jetzt: Date.UTC(2026, 10, 4, 8), wer: "Verwalter Technik" };
+const K = { jetzt: Date.UTC(2026, 10, 4, 8), heute: "2026-11-04", wer: "Verwalter Technik" };
 const BASIS = {
   gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Stromerzeuger 8 kVA", hersteller: "", typ: "",
   seriennr: "", ortArt: "lager" as const, ort: "Lager", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "",
@@ -20,14 +20,14 @@ const BASIS = {
 
 function mitGeraet() {
   const db = testDb();
-  return { db, id: geraetAnlegen(db, BASIS, K.jetzt) };
+  return { db, id: geraetAnlegen(db, { ...BASIS, vorlage: null }, K) };
 }
 
 describe("Hinweise am Gerät", () => {
   it("stehen am Gerät und lassen sich ändern", () => {
     const { db, id } = mitGeraet();
     expect(ladeGeraet(db, id, "2026-11-04")!.hinweise).toBe("");
-    geraetAendern(db, id, { ...BASIS, hinweise: "Nur im Freien betreiben." }, K.jetzt);
+    geraetAendern(db, id, { ...BASIS, hinweise: "Nur im Freien betreiben." }, K);
     expect(ladeGeraet(db, id, "2026-11-04")!.hinweise).toBe("Nur im Freien betreiben.");
   });
 });
@@ -53,9 +53,9 @@ describe("Unterlagen am Gerät", () => {
     const { db, id } = mitGeraet();
     for (let i = 0; i < UNTERLAGEN_MAX; i++) unterlageAnlegen(db, id, { id: neueId(), titel: `Blatt ${i}`, typ: "bild", bytes: 1 }, K);
     expect(() => unterlageAnlegen(db, id, { id: neueId(), titel: "zu viel", typ: "bild", bytes: 1 }, K)).toThrow(Abgelehnt);
-    geraetAktiv(db, id, false, K.jetzt);
+    geraetAktiv(db, id, false, K);
     const { db: db2, id: id2 } = mitGeraet();
-    geraetAktiv(db2, id2, false, K.jetzt);
+    geraetAktiv(db2, id2, false, K);
     expect(() => unterlageAnlegen(db2, id2, { id: neueId(), titel: "Handbuch", typ: "pdf", bytes: 1 }, K)).toThrow(Abgelehnt);
   });
 });

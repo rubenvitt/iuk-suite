@@ -16,7 +16,7 @@ export function useAktion() {
   const [laeuft, starte] = useTransition();
   const [feldFehler, setFeldFehler] = useState<Record<string, string>>({});
   const sperre = useRef(false);
-  const fuehreAus = (aktion: () => Promise<Ergebnis>, erfolg: string, danach?: (r: Extract<Ergebnis, { ok: true }>) => void) => {
+  const fuehreAus = (aktion: () => Promise<Ergebnis>, erfolg: string | null, danach?: (r: Extract<Ergebnis, { ok: true }>) => void) => {
     if (sperre.current) return;
     sperre.current = true;
     starte(async () => {
@@ -24,7 +24,7 @@ export function useAktion() {
         const r = await aktion();
         if (r.ok) {
           setFeldFehler({});
-          message.success(erfolg);
+          if (erfolg) message.success(erfolg);
           danach?.(r);
         } else {
           setFeldFehler(r.feldFehler ?? {});

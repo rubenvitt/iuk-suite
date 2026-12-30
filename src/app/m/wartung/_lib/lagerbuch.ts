@@ -6,7 +6,7 @@
  *   jemand sie in der Wartung übernimmt (`uebernehmen`).
  * - Name, Ort, Fahrzeug und Fach kommen bei jedem Abgleich aus dem Lagerbuch; mustert das Lagerbuch aus, mustert
  *   die Wartung mit aus. Zurück holt der Abgleich nie: wer eine Akte in der Wartung ausmustert, behält sie so.
- * - Art, Gruppe, Prüfplan und Verlauf gehören der Wartung und bleiben.
+ * - Wartungsplan, Gruppe und Verlauf gehören der Wartung und bleiben.
  * - Das MTK-Datum, das ein Gerät mitbringt, wird seine erste Frist (`startfrist`), keine erfundene Prüfung. Danach
  *   führt die Wartung die Frist und spiegelt sie zurück (`mtkFuerLagerbuch` → `lagerbuch/_lib/bereitstellung.ts`).
  *
@@ -21,7 +21,7 @@ import type { WartungDb } from "../_db/client";
 import { art, geraet, gruppe, startfrist } from "../_db/schema";
 import { ladeGeraete } from "./daten";
 import { geltende } from "./pruefplan";
-import { Abgelehnt, neueId } from "./schreiben";
+import { Abgelehnt, neueAdresse, neueId } from "./schreiben";
 import { START } from "./startbestand";
 
 /** Was eine Akte aus dem Lagerbuch übernimmt. */
@@ -110,8 +110,9 @@ function anlegen(
   jetzt: number,
 ): string {
   const id = neueId();
+  const stamm = stammfelder(g, fahrzeuge);
   tx.insert(geraet).values({
-    id, gruppeId: ziel.gruppeId, artId: ziel.artId, lagerbuchId: g.id, ...stammfelder(g, fahrzeuge),
+    id, gruppeId: ziel.gruppeId, artId: ziel.artId, lagerbuchId: g.id, ...stamm, kurz: neueAdresse(tx, stamm.name),
     aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt,
   }).run();
   if (g.mtkFaellig) tx.insert(startfrist).values({ geraetId: id, pruefartId: START.pruefart.mtk, faelligAm: g.mtkFaellig }).onConflictDoNothing().run();
@@ -161,7 +162,7 @@ export function uebernehmen(
   fahrzeuge: readonly BereitgestelltesFahrzeug[],
   jetzt: number,
 ): string[] {
-  if (!db.select({ id: art.id }).from(art).where(eq(art.id, ziel.artId)).get()) throw new Abgelehnt("Diese Geräteart gibt es nicht mehr.", "artId");
+  if (!db.select({ id: art.id }).from(art).where(eq(art.id, ziel.artId)).get()) throw new Abgelehnt("Diesen Wartungsplan gibt es nicht mehr.", "artId");
   if (!db.select({ id: gruppe.id }).from(gruppe).where(eq(gruppe.id, ziel.gruppeId)).get()) throw new Abgelehnt("Diese Gruppe gibt es nicht mehr.", "gruppeId");
   return db.transaction((tx) => {
     const frei = new Map(uebernehmbare(tx, lagerbuch, fahrzeuge).map((g) => [g.id, g]));

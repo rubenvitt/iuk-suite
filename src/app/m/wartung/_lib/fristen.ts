@@ -2,10 +2,10 @@
  * DIE FRISTRECHNUNG DER GERÄTEWARTUNG (IDA-312) — rein, ohne Datenbank und ohne Uhr: `heute` kommt als
  * Kalendertag `JJJJ-MM-TT` in der Suite-Zone herein (`_lib/heute.ts`).
  *
- * Eine Frist ist fällig nach Zeit (`monate` ab der letzten Erledigung), nach Betriebsstunden (`stunden` ab dem
- * Stand bei der letzten Erledigung) oder nach beidem — was zuerst kommt. Nie erledigt heißt überfällig. Eine
- * Prüfart auf Anlass (IDA-369) ist fällig, sobald das Gerät nach ihrer letzten Erledigung eingesetzt wurde bzw.
- * zurückkam, und bleibt es, bis jemand sie abhakt.
+ * Eine fremde Prüfung (MTK, Elektroprüfung …) ist fällig nach Zeit (`monate` ab der letzten Erledigung), nach
+ * Betriebsstunden (`stunden` ab dem Stand bei der letzten Erledigung) oder nach beidem — was zuerst kommt. Nie erledigt
+ * heißt überfällig. Was man selbst macht, rechnet `wartungsplan.ts` je Schritt und gibt es als `FristStand` heraus:
+ * alle Listen kennen so nur eine Form.
  *
  * Verwaltung, Telefon, „Was steht an“ und der Push lesen ALLE diese Rechnung; eine zweite liefe auseinander.
  * Kein `"use client"` (Falle 6).
@@ -14,7 +14,7 @@
 export type Wer = "intern" | "fachfirma" | "elektrofachkraft";
 export type Zustand = "ok" | "mangel" | "defekt";
 export type Stufe = "ueberfaellig" | "bald" | "ok";
-/** Wann eine Prüfart auf Anlass fällig wird (IDA-369): wenn das Gerät eingesetzt wird bzw. zurückkommt. */
+/** Wann ein Schritt auf Anlass fällig wird (IDA-369): wenn das Gerät eingesetzt wird bzw. zurückkommt. */
 export type Anlass = "einsatz" | "rueckkehr";
 
 export interface FristVorlage {
@@ -49,7 +49,14 @@ export interface FristStand {
   reststunden: number | null;
   stufe: Stufe;
   text: string;
+  /** Die eigenen Schritte, die mit diesem Termin dran sind (IDA-520); leer bei einer fremden Prüfung. */
+  schritte: string[];
+  /** Was der Termin umfasst: „Vierteljahr und Halbjahr“; leer, wenn der Name schon alles sagt. */
+  umfang: string;
 }
+
+/** Wie der Termin heißt: „Wartung (Vierteljahr und Halbjahr)“ bzw. der Name der Prüfung. */
+export const standName = (f: Pick<FristStand, "vorlage" | "umfang">): string => (f.umfang ? `${f.vorlage.name} (${f.umfang})` : f.vorlage.name);
 
 /** Vorwarnung: so viele Tage vor der Frist steht sie auf „bald“. */
 export const BALD_TAGE = 30;
@@ -78,6 +85,9 @@ export function datum(isoTag: string): string {
   return `${t}.${m}.${j}`;
 }
 
+/** Kalendertag plus Tage. */
+export const plusTage = (isoTag: string, n: number): string => new Date(Date.parse(`${isoTag}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
 const tage = (n: number) => (n === 1 ? "1 Tag" : `${n} Tagen`);
 
 export function fristStand(
@@ -85,19 +95,9 @@ export function fristStand(
   letzte: LetzteErledigung | null,
   stundenJetzt: number | null,
   heute: string,
-  ereignis: Ereignis | null = null,
   /** Die erste Frist ohne Erledigung (IDA-477, `startfrist`): gilt nur, solange `letzte` fehlt. */
   start: string | null = null,
 ): FristStand {
-  if (vorlage.anlass) {
-    // Nachgetragen mit einem Tag vor dem Ereignis zählt nicht, auch wenn es danach erfasst wurde.
-    const faellig = !!ereignis && (!letzte || letzte.am < ereignis.am || letzte.zeit < ereignis.zeit);
-    return {
-      vorlage, letzte, faelligAm: faellig ? ereignis.am : null, faelligBeiStunden: null, reststunden: null,
-      stufe: faellig ? "ueberfaellig" : "ok",
-      text: faellig ? `${vorlage.anlass === "einsatz" ? "eingesetzt" : "zurück"} am ${datum(ereignis.am)}` : ANLASS_TEXT[vorlage.anlass],
-    };
-  }
   const faelligAm = letzte && vorlage.monate ? plusMonate(letzte.am, vorlage.monate) : letzte ? null : start;
   const faelligBeiStunden = vorlage.stunden && letzte && letzte.stunden != null ? letzte.stunden + vorlage.stunden : null;
   const restTage = faelligAm ? tageBis(faelligAm, heute) : null;
@@ -107,18 +107,21 @@ export function fristStand(
   if ((!letzte && !start) || (restTage != null && restTage < 0) || (reststunden != null && reststunden <= 0)) stufe = "ueberfaellig";
   else if ((restTage != null && restTage <= BALD_TAGE) || (reststunden != null && reststunden <= BALD_STUNDEN)) stufe = "bald";
 
-  let text: string;
-  if (!letzte && !faelligAm) text = "noch nie erledigt";
-  else if (reststunden != null && reststunden <= 0) text = reststunden === 0 ? "Stundenintervall erreicht" : `${-reststunden} h über dem Intervall`;
-  else if (restTage != null && restTage < 0) text = `seit ${tage(-restTage)} überfällig`;
-  else if (reststunden != null && reststunden <= BALD_STUNDEN) text = `noch ${reststunden} Betriebsstunden`;
-  else if (restTage != null && restTage <= BALD_TAGE) text = restTage === 0 ? "heute fällig" : `fällig in ${tage(restTage)}`;
-  else if (faelligAm && reststunden != null) text = `fällig ${datum(faelligAm)} oder in ${reststunden} h`;
-  else if (faelligAm) text = `fällig ${datum(faelligAm)}`;
-  else if (reststunden != null) text = `fällig in ${reststunden} h`;
-  else text = "ohne Frist";
+  const text = !letzte && !faelligAm ? "noch nie erledigt" : fristText(faelligAm, reststunden, heute);
+  return { vorlage, letzte, faelligAm, faelligBeiStunden, reststunden, stufe, text, schritte: [], umfang: "" };
+}
 
-  return { vorlage, letzte, faelligAm, faelligBeiStunden, reststunden, stufe, text };
+/** Wann etwas dran ist, als kurzer Satz. */
+export function fristText(faelligAm: string | null, reststunden: number | null, heute: string): string {
+  const restTage = faelligAm ? tageBis(faelligAm, heute) : null;
+  if (reststunden != null && reststunden <= 0) return reststunden === 0 ? "Stundenintervall erreicht" : `${-reststunden} h über dem Intervall`;
+  if (restTage != null && restTage < 0) return `seit ${tage(-restTage)} überfällig`;
+  if (reststunden != null && reststunden <= BALD_STUNDEN) return `noch ${reststunden} Betriebsstunden`;
+  if (restTage != null && restTage <= BALD_TAGE) return restTage === 0 ? "heute fällig" : `fällig in ${tage(restTage)}`;
+  if (faelligAm && reststunden != null) return `fällig ${datum(faelligAm)} oder in ${reststunden} h`;
+  if (faelligAm) return `fällig ${datum(faelligAm)}`;
+  if (reststunden != null) return `fällig in ${reststunden} h`;
+  return "ohne Frist";
 }
 
 /** Überfällig vor bald vor im Plan, innerhalb dessen das frühere Datum zuerst. */
@@ -149,7 +152,7 @@ export function intervallText(v: Pick<FristVorlage, "monate" | "stunden"> & { an
 }
 
 export const WER_TEXT: Record<Wer, string> = {
-  intern: "selbst, per QR am Gerät",
+  intern: "selbst am Gerät",
   fachfirma: "Fachfirma",
   elektrofachkraft: "Elektrofachkraft",
 };
