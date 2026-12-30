@@ -1030,13 +1030,17 @@
  */
 /*
  * IDA-529: BÜNDIG VON KANTE ZU KANTE. Als schwebende Karte war die Leiste so breit wie die Fachköpfe,
- * und deren Ränder schauten oben und unten hervor. Der negative Rand und `bottom` heben das Polster von
- * `.inhalt` auf; `sticky` misst gegen dessen Innenkante.
+ * und deren Ränder schauten oben und unten hervor. Unten hebt der negative Rand das Polster von
+ * `.inhalt` auf (`sticky` misst gegen dessen Innenkante), seitlich malt der Schatten darüber: ein
+ * negativer Rand zählte dort als waagerechter Überlauf (`e2e/lagerbuch-mobil.spec.ts`).
  */
 .zaehlStand {
-  position: sticky; bottom: -18px; z-index: 2; margin: 14px -14px -18px;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 10px 14px;
-  background: var(--lb-karte); border-top: 1px solid var(--lb-linie);
+  position: sticky; bottom: -18px; z-index: 2; margin: 14px 0 -18px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 10px 0;
+  background: var(--lb-karte);
+  box-shadow:
+    -14px 0 0 var(--lb-karte), 14px 0 0 var(--lb-karte),
+    -14px -1px 0 var(--lb-linie), 14px -1px 0 var(--lb-linie), 0 -1px 0 var(--lb-linie);
 }
 .zaehlStandText { flex: 1; min-width: 0 }
 .zaehlStandText b { font-family: var(--lb-display); font-size: 16px; font-variant-numeric: tabular-nums }
@@ -1627,7 +1631,7 @@
   .zaehlSpalte .fachraster { grid-template-columns: minmax(0, 1fr) }
   .zaehlSpalte > .fachraster > :first-child > .fachKopf { margin-top: 0 }
   .fachleisteNav { display: block; flex: 0 0 192px; position: sticky; top: 0; z-index: 1 }
-  .fachleiste > .zaehlStand { order: 2; flex: 1 0 100%; margin: 14px 0 0; bottom: 6px; border: 1px solid var(--lb-linie); border-radius: 18px }
+  .fachleiste > .zaehlStand { order: 2; flex: 1 0 100%; margin: 14px 0 0; bottom: 6px; padding: 8px 8px 8px 14px; box-shadow: 0 6px 18px rgba(12, 18, 24, .18); border: 1px solid var(--lb-linie); border-radius: 18px }
 
   /*
    * DIE ZÄHLZEILE IST EINZEILIG (Entscheidung 05.12.2026): Kreis, Name, Verfallsknopf und Stepper

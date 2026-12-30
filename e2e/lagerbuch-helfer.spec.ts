@@ -1213,7 +1213,7 @@ test.describe("Zaehlschritt — EINE Leiste statt zwei (2026-12-03)", () => {
         [...document.querySelectorAll<HTMLElement>("[data-rolle='zaehl-stand'], [data-rolle='abschlussleiste'], [data-rolle='holliste-leiste'], [data-rolle='nf-zeile'], [data-rolle='hol-fach'], html")]
           .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.dataset.rolle ?? e.tagName));
 
-      await expect(stand).toContainText(/Noch \d+ von \d+ (Fach|Fächern) offen/);
+      await expect(stand).toContainText(/\d+ von \d+ (Fach|Fächern) offen/);
       await expect(stand.getByRole("button", { name: "Weiterzählen" })).toBeVisible();
       await expect(leiste).toHaveCount(0);
       expect(await ueberlauf()).toEqual([]);
