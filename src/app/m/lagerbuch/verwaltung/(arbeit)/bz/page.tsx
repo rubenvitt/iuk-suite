@@ -11,6 +11,7 @@ import { Kennzahlen } from "@/core/kennzahl/Kennzahl";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { BzListe } from "./BzListe";
 import { bzAnzeigeZeilen } from "./bzAnzeige";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,8 @@ export function bzSeitenInhalt(db: DB, jetzt: Date): ReactNode {
   );
 }
 
-export default function BzSeite() {
+export default async function BzSeite() {
+  await requireLagerbuchAdmin();
   return bzSeitenInhalt(getDb(), new Date());
 }
 

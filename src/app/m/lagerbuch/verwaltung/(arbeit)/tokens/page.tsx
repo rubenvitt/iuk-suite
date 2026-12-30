@@ -6,6 +6,7 @@ import { tokenListe, type TokenZeile } from "../../../_lib/lesepfade/tokens";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { TokenTable, type TokenAnzeigeZeile } from "./TokenTable";
 import { zeitzone } from "@/core/zeit";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -98,7 +99,8 @@ export function tokenAnzeigeZeilen(
  * hier machte aus einem Blick in die Liste einen Schreibvorgang, und der Zähler
  * „so viele sind neu entstanden" hätte dann zwei Orte, an denen er auftaucht.
  */
-export default function TokensSeite() {
+export default async function TokensSeite() {
+  await requireLagerbuchAdmin();
   const db = getDb();
   const kartenOrte = new Set(etikettOrte(db).map((o) => o.id));
   const zeilen = tokenAnzeigeZeilen(tokenListe(db), kartenOrte);

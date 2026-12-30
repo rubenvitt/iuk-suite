@@ -3,6 +3,7 @@ import { statistikDaten } from "../../../_lib/lesepfade/statistik";
 import { zeitraumAus } from "../../../_lib/statistik/zeitraum";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { StatistikFlaeche } from "./StatistikFlaeche";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export default async function StatistikSeite({
 }: {
   searchParams: Promise<{ monate?: string | string[] }>;
 }) {
+  await requireLagerbuchAdmin();
   const zeitraum = zeitraumAus((await searchParams).monate);
   return (
     <>

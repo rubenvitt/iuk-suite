@@ -215,8 +215,8 @@ export function verwaltungsZiel(headers: Headers): string {
 }
 
 /**
- * DER AUTH-BACKSTOP DES MODULS — eine Stelle, zwei Aufrufergruppen: die beiden
- * Verwaltungs-Layouts und JEDE Verwaltungs-Action.
+ * DER AUTH-BACKSTOP DES MODULS — eine Stelle, drei Aufrufergruppen: die Verwaltungs-
+ * Layouts, JEDE Verwaltungs-Seite (IDA-505, `riegel.test.ts`) und JEDE Verwaltungs-Action.
  *
  * ⚠️ DIE HOST-ZEILE STEHT HIER ZUSAETZLICH, NICHT ERSATZWEISE. Die Layouts rufen
  * `requireLagerbuchHost` ohnehin (§2.6), aber diese Funktion wird auch aus SERVER

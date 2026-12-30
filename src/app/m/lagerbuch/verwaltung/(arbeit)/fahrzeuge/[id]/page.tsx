@@ -52,6 +52,7 @@ import { lagenAlsListe } from "../../../../_lib/domain/laufweg";
 import { stammTypen } from "../../../../_lib/stammTypen";
 import { wartungsgeraeteJeFach, type WartungsFachGruppe } from "../../../../_lib/wartungsgeraete";
 import { Lagekarte } from "../../../../_ui/Lagekarte";
+import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -658,6 +659,7 @@ export default async function FahrzeugBlatt({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireLagerbuchAdmin();
   const { id } = await params;
   const db = getDb();
   const stammId = db.select({ stammId: lagerorte.stammId }).from(lagerorte).where(eq(lagerorte.id, id)).get()?.stammId ?? null;

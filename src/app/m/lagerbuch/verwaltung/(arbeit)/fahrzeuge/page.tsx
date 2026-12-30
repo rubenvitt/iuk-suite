@@ -14,6 +14,7 @@ import {
   FahrzeugeListe,
   type FahrzeugAnzeigeZeile,
 } from "./FahrzeugeListe";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -98,7 +99,8 @@ export function fahrzeugeSeitenInhalt(db: DB, jetzt: Date, auswahl: StammAuswahl
   );
 }
 
-export default function FahrzeugeSeite() {
+export default async function FahrzeugeSeite() {
+  await requireLagerbuchAdmin();
   const db = getDb();
   return fahrzeugeSeitenInhalt(db, new Date(), stammAuswahl(db));
 }

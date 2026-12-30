@@ -5,6 +5,7 @@ import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { NeuTemplate } from "./NeuTemplate";
 import { TemplateTable, type TemplateAnzeigeZeile } from "./TemplateTable";
 import { verwaltungDetailPfad } from "../../../_lib/verwaltungPfad";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,8 @@ export function vorlagenInhalt(db: DB): ReactNode {
   );
 }
 
-export default function VorlagenSeite() {
+export default async function VorlagenSeite() {
+  await requireLagerbuchAdmin();
   return vorlagenInhalt(getDb());
 }
 

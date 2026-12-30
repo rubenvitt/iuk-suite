@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
@@ -5,6 +6,8 @@ import { ladeShareDetail } from "../../../../_db/queries";
 import { grenzen } from "../../../../_lib/grenzen";
 import { zeitpunktInZone } from "../../../../_lib/zeit";
 import { BearbeitenFormular } from "./BearbeitenFormular";
+import { requireFilesAccess } from "../../../../_lib/access";
+import { requireRolle } from "../../../../_lib/hostRolle";
 
 /**
  * `/shares/<id>/bearbeiten` — DIE SEITE, DIE EINE FREIGABE AENDERT
@@ -31,10 +34,10 @@ import { BearbeitenFormular } from "./BearbeitenFormular";
  * keine Drizzle-Zeile, und insbesondere kein `password_hash`: `ladeShareDetail`
  * holt ihn gar nicht erst, `hatPasswort` entsteht in SQLite (`_db/queries.ts`).
  *
- * KEIN ZWEITER RIEGEL HIER. Host-Rolle und Zugriff stehen in
- * `(verwaltung)/layout.tsx`, und `bearbeitenAction` ruft `requireFilesAccess()`
- * ausserdem selbst — eine Layout-Pruefung erstreckt sich nicht auf die Actions
- * darunter (§2.4). Eine dritte Fassung hier waere eine dritte Wahrheit.
+ * EIGENER ZUGRIFFSRIEGEL, vor jeder Abfrage (IDA-505): `(verwaltung)/layout.tsx`
+ * traegt denselben, ersetzt ihn hier aber nicht
+ * (`posteingang/page.tsx`). `bearbeitenAction` ruft `requireFilesAccess()`
+ * ebenso selbst (§2.4).
  */
 
 /**
@@ -75,6 +78,8 @@ export default async function ShareBearbeitenSeite({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  requireRolle("verwaltung", await headers());
+  await requireFilesAccess();
   const { id } = await params;
   const share = await ladeShareDetail(id);
   // `ladeShareDetail` liefert `null` statt zu werfen — `notFound()` gehoert in

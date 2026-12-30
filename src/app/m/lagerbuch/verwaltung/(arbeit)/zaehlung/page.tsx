@@ -2,6 +2,7 @@ import { getDb } from "../../../_db/client";
 import { zaehlzettelDaten } from "../../../_lib/lesepfade/zaehlzettel";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { ZaehlzettelErfassung } from "./ZaehlzettelErfassung";
+import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function ZaehlungSeite({
 }: {
   searchParams: Promise<{ einheit?: string | string[] }>;
 }) {
+  await requireLagerbuchAdmin();
   const { einheit } = await searchParams;
   return (
     <>
