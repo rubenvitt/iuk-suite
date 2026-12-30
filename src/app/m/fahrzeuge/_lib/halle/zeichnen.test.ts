@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { planEingabe, type PlanTeil } from "./regeln";
-import { aufschlag, aufWand, ausVorlage, drehe, dupliziere, fangeGriff, fangeOrt, fangePunkt, inhaltVon, neuesTeil, plaetzeHoechstens, zieheWand, zwischenEcken } from "./zeichnen";
+import { leseTeile, planEingabe, schneideZu, type PlanTeil } from "./regeln";
+import { aufschlag, aufWand, ausVorlage, drehe, dreheTuer, dupliziere, fangeGriff, fangeOrt, fangePunkt, inhaltVon, neuesTeil, plaetzeHoechstens, tuerStellung, zieheWand, zwischenEcken } from "./zeichnen";
 
 const teil = (id: string, art: PlanTeil["art"], x: number, y: number, breite: number, laenge: number, name = ""): PlanTeil => ({ id, art, name, x, y, breite, laenge, hoehe: null, fahrzeugId: null });
 const HALLE = teil("h", "halle", 0, 0, 1000, 800);
@@ -39,6 +39,17 @@ describe("Tore, Türen, Fenster", () => {
     expect(aufschlag({ x: 985, y: 300, breite: 30, laenge: 100 }, [HALLE, LAGER])).toBe("o");
     expect(aufschlag({ x: 985, y: 300, breite: 30, laenge: 100 }, [HALLE])).toBe("w");
     expect(aufschlag({ x: 300, y: 785, breite: 100, laenge: 30 }, [HALLE])).toBe("n");
+  });
+  it("eine Tür hat vier Stellungen; nach draußen reicht die Fläche für ihren Bogen", () => {
+    let t = teil("d", "tuer", 300, 785, 100, 30);
+    const reihe = [0, 1, 2, 3, 4].map(() => { const st = tuerStellung(t, [HALLE]); t = dreheTuer(t); return `${st.seite}${st.anderesEnde ? "'" : ""}`; });
+    expect(reihe).toEqual(["n", "n'", "s", "s'", "n"]);
+    expect(schneideZu([HALLE, teil("d", "tuer", 300, 785, 100, 30)]).laenge).toBe(935);
+    expect(schneideZu([HALLE, { ...teil("d", "tuer", 300, 785, 100, 30), drehung: 2 }]).laenge).toBe(1035);
+  });
+  it("gespeichert wird die Drehung nur an der Tür, ältere Pläne haben keine", () => {
+    const gelesen = leseTeile([{ ...teil("d", "tuer", 300, 785, 100, 30), drehung: 3 }, { ...teil("t", "tor", 0, 785, 100, 30), drehung: 3 }, teil("d2", "tuer", 500, 785, 100, 30)]);
+    expect(gelesen?.map((x) => x.drehung)).toEqual([3, undefined, undefined]);
   });
   it("ziehen mit der Wand mit, die anderen bleiben", () => {
     const unten = teil("t", "tor", 100, 785, 400, 30);

@@ -7,7 +7,7 @@ import { Fragment, type CSSProperties } from "react";
 import Link from "next/link";
 import { Statuschip } from "@/core/status/Statuschip";
 import { inZeichenfolge, passt, TEIL_WORT, type Flaeche, type Hallenplan, type HallenFahrzeug, type PlanTeil } from "../../_lib/halle/regeln";
-import { aufschlag } from "../../_lib/halle/zeichnen";
+import { tuerStellung } from "../../_lib/halle/zeichnen";
 import { ANZEIGE_WORT, einsatzAnzeige } from "../../_lib/technik/typen";
 import { EinsatzChip, MeldungsPunkte } from "../technik/teile";
 import s from "./halle.module.css";
@@ -59,12 +59,16 @@ function Titel({ text }: { text: string }) {
   return text.split(" ").map((wort, i) => <Fragment key={i}>{i > 0 ? " " : null}{/^[\d-]+$/.test(wort) ? <span className={s.ganz}>{wort}</span> : wort}</Fragment>);
 }
 
-/** Was auf einem Teil steht. Tore, Türen, Fenster und Säulen tragen keine Schrift, dafür sind sie zu schmal. */
+/** Was auf einem Teil steht. Türen, Fenster und Säulen tragen keine Schrift, dafür sind sie zu schmal; am Tor läuft sie mit. */
 export function TeilInhalt({ t, f, teile, verlinkt = false, hinweise = false, mitMeldungen = false }: {
   t: PlanTeil; f: HallenFahrzeug | undefined; teile: readonly PlanTeil[]; verlinkt?: boolean; hinweise?: boolean; mitMeldungen?: boolean;
 }) {
-  if (t.art === "tuer") return <span className={s.schwung} data-seite={aufschlag(t, teile)} />;
-  if (t.art === "tor" || t.art === "fenster" || t.art === "saeule") return null;
+  if (t.art === "tuer") {
+    const { seite, anderesEnde } = tuerStellung(t, teile);
+    return <span className={s.schwung} data-seite={seite} data-ende={anderesEnde ? "anderes" : undefined} />;
+  }
+  if (t.art === "tor") return t.name ? <span className={s.torName} data-hoch={t.laenge > t.breite ? "ja" : undefined}>{t.name}</span> : null;
+  if ( t.art === "fenster" || t.art === "saeule") return null;
   const warnungen = hinweise ? platzHinweise(t, f) : [];
   return (
     <>

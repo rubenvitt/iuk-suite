@@ -147,6 +147,15 @@ export function aufschlag(t: Rechteck, teile: readonly PlanTeil[]): "n" | "o" | 
   return seiten[0][0];
 }
 
+const GEGENUEBER = { n: "s", s: "n", o: "w", w: "o" } as const;
+/** Wohin die Tür aufschlägt und an welchem Ende sie angeschlagen ist; sonst links, an senkrechten Wänden oben. */
+export function tuerStellung(t: PlanTeil, teile: readonly PlanTeil[]): { seite: "n" | "o" | "s" | "w"; anderesEnde: boolean } {
+  const [seite, d] = [aufschlag(t, teile), t.drehung ?? 0];
+  return { seite: d & 2 ? GEGENUEBER[seite] : seite, anderesEnde: (d & 1) === 1 };
+}
+/** Die nächste der vier Stellungen; nach der vierten wieder die erste. Die Tür bleibt in ihrer Wand. */
+export const dreheTuer = (t: PlanTeil): PlanTeil => ({ ...t, drehung: ((t.drehung ?? 0) + 1) % 4 });
+
 /** Was in einer Halle oder einem Raum steht (samt Toren und Türen in der Wand) und beim Schieben mitkommt. */
 export function inhaltVon(t: PlanTeil, teile: readonly PlanTeil[]): string[] {
   if (!hatWaende(t)) return [];
