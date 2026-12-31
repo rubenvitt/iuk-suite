@@ -23,7 +23,7 @@ import { moduleDbPath } from "@/core/db";
 import { getModule, prodHostsFor } from "@/core/registry";
 import { getDb, type DB } from "../_db/client";
 import { devices, loans } from "../_db/schema";
-import { altTokenFehler } from "./altToken";
+import { altTokenAbgelaufen, altTokenFehler } from "./altToken";
 import { grenzenFehler } from "./grenzen";
 import { imHintergrund } from "@/core/telemetrie/spur";
 type EnvLike = Record<string, string | undefined>;
@@ -404,6 +404,10 @@ export async function radioBootFehler(env: EnvLike = process.env): Promise<strin
         `ist und die importierten Leihen und Geraete nicht sichtbar sein werden.`,
     );
   }
+
+  // Die abgelaufene Alt-QR-Bruecke warnt nur: ein Datum darf die Suite nicht am Start hindern.
+  const abgelaufen = altTokenAbgelaufen(env);
+  if (abgelaufen !== null) console.warn(`[radio] ${abgelaufen}`);
 
   return fehler;
 }

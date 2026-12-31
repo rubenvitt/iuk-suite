@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { altTokenFehler, altTokenZiel } from "./altToken";
+import { altTokenAbgelaufen, altTokenFehler, altTokenZiel } from "./altToken";
 
 const TOKEN = "radio-inventar-2025-secure-token";
 const B64 = Buffer.from(TOKEN).toString("base64");
@@ -67,7 +67,12 @@ describe("altTokenFehler — die Boot-Meldungen", () => {
     expect(altTokenFehler({ ...env, RADIO_ALT_TOKEN_CODE: "abc" })).toHaveLength(1);
   });
 
-  it("meldet ein Ablaufdatum in der Vergangenheit", () => {
-    expect(altTokenFehler({ ...env, RADIO_ALT_TOKEN_BIS: "2020-01-01" }, jetzt)).toHaveLength(1);
+  it("ein abgelaufenes Datum warnt, bricht den Start aber nicht ab", () => {
+    const alt = { ...env, RADIO_ALT_TOKEN_BIS: "2020-01-01" };
+    expect(altTokenFehler(alt)).toEqual([]);
+    expect(altTokenAbgelaufen(alt, jetzt)).toMatch(/RADIO_ALT_TOKEN_BIS=2020-01-01/);
+    expect(altTokenAbgelaufen(env, new Date("2026-12-31T00:00:00Z"))).not.toBeNull();
+    expect(altTokenAbgelaufen(env, jetzt)).toBeNull();
+    expect(altTokenAbgelaufen({ RADIO_ALT_TOKEN_BIS: "2020-01-01" }, jetzt)).toBeNull();
   });
 });

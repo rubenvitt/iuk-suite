@@ -246,6 +246,18 @@ describe("Planteil 5 / G2 — radioBootFehler, historieMonate, historieMonateFeh
       expect(vi.mocked(console.info)).not.toHaveBeenCalled();
     });
 
+    it("eine abgelaufene Alt-QR-Bruecke warnt, die Liste bleibt leer", async () => {
+      await expect(
+        radioBootFehler({
+          ...OK,
+          RADIO_ALT_TOKEN: "alter-token",
+          RADIO_ALT_TOKEN_CODE: "1000-1000-1000-1000-1000-1000-1000",
+          RADIO_ALT_TOKEN_BIS: "2020-01-01",
+        }),
+      ).resolves.toEqual([]);
+      expect(warnText()).toContain("RADIO_ALT_TOKEN_BIS=2020-01-01");
+    });
+
     it("mit Prod-Host und vollstaendiger Umgebung ist die Liste leer", async () => {
       await expect(radioBootFehler(OK)).resolves.toEqual([]);
       expect(warnText()).toBe("");
