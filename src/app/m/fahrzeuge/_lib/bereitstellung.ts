@@ -80,7 +80,7 @@ export function zuordnungenFuer(quelle: Fahrzeugquelle, db: FahrzeugeDb = getDb(
  * öffnet dort eine Sitzung für genau dieses Fahrzeug. `null`, wenn es das Fahrzeug nicht (mehr) gibt.
  */
 export async function technikUebergang(
-  stammId: string, quelle: string, db: FahrzeugeDb = getDb(), mehr: { umfang?: "check" | "melden"; einheit?: string; karte?: string } = {},
+  stammId: string, quelle: string, db: FahrzeugeDb = getDb(), mehr: { umfang?: "check" | "melden"; einheit?: string; karte?: string; bis?: number } = {},
 ): Promise<string | null> {
   if (!fahrzeugDa(db, stammId)) return null;
   return stelleUebergangAus({ stammId, quelle, ...mehr });

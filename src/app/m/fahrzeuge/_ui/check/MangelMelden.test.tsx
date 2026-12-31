@@ -24,7 +24,6 @@ const KONTEXT: MeldeKontext = {
 const fetchMock = vi.fn();
 beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
-  window.scrollTo = () => {};
   localStorage.clear();
   vergissFluechtig();
   fetchMock.mockReset().mockResolvedValue({ status: 200, json: async () => ({ ok: true }) });
@@ -33,32 +32,48 @@ beforeEach(() => {
 afterEach(async () => { await unmount(); vi.unstubAllGlobals(); });
 
 const zeige = (meldelink: string | null = null) => mount(
-  <App><MangelMelden kontext={KONTEXT} name="" fahrzeuge={null} meldelink={meldelink} turnstile={null} ausruestung="https://lager.example/helfer/mangel?ort=x" zurueck={null} /></App>,
+  <App><MangelMelden kontext={KONTEXT} name="" fahrzeuge={null} meldelink={meldelink} turnstile={null} ausruestung="https://lager.example/helfer/mangel?ort=x" andererOrt={null} zurueck={null} /></App>,
 );
 const wahl = (punkt: string, wort: string) => clickElement(queryAll(`[data-rolle='mangel'][data-punkt='${punkt}'] [role='radio']`).find((b) => b.textContent === wort)!);
 
 describe("MangelMelden", () => {
-  it("ohne Punkt ist der Knopf aus, mit zwei nennt er die Zahl", async () => {
+  it("ohne Punkt gibt es keinen Knopf, mit zwei nennt er die Zahl", async () => {
     await zeige();
-    expect(query<HTMLButtonElement>("[data-rolle='weiter']").disabled).toBe(true);
+    expect(exists("[data-rolle='weiter']")).toBe(false);
     expect(query("[data-rolle='zu-ausruestung']").getAttribute("href")).toContain("ort=x");
-    await click("button[data-punkt='bremslicht']");
-    await click("button[data-punkt='blinker']");
+    await click("input[data-punkt='bremslicht']");
+    await click("input[data-punkt='blinker']");
     expect(query("[data-rolle='weiter']").textContent).toBe("2 Punkte melden");
-    await click("button[data-punkt='blinker']");
+    await click("input[data-punkt='blinker']");
     expect(query("[data-rolle='weiter']").textContent).toBe("1 Punkt melden");
+  });
+
+  it("fragt nur, was zum Punkt passt: das Bremslicht geht ohne Text, mit angetippten Stellen", async () => {
+    await zeige();
+    await click("input[data-punkt='bremslicht']");
+    await click("[data-rolle='weiter']");
+    const knoepfe = queryAll("[data-rolle='mangel'] [role='group'] button");
+    expect(knoepfe.map((b) => b.textContent)).toEqual(["Links", "Mitte", "Rechts"]);
+    await clickElement(knoepfe[2]);
+    await clickElement(queryAll("[data-rolle='mangel'] [role='group'] button")[0]);
+    await wahl("bremslicht", "Ja");
+    await fill("#melden-name", "Erika Beispiel");
+    await click("[data-rolle='senden']");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const daten = JSON.parse(String((fetchMock.mock.calls[0][1].body as FormData).get("daten")));
+    expect(daten.eintraege[0].mangel).toMatchObject({ beschreibung: "Bremslicht defekt", schadensstelle: "Links, Rechts", einschaetzung: "einsatzbereit" });
   });
 
   it("ein neuer Mangel und eine Ergänzung gehen zusammen an die Route, der Schlüssel des Links reist mit", async () => {
     await zeige("geheim");
-    await click("button[data-punkt='bremslicht']");
-    await click("button[data-punkt='blinker']");
+    await click("input[data-punkt='bremslicht']");
+    await click("input[data-punkt='blinker']");
     await click("[data-rolle='weiter']");
     // Zum Bremslicht ist nichts bekannt: keine Frage nach „Ergänzen“.
     expect(queryAll("[data-punkt='bremslicht'] [role='radio']").map((b) => b.textContent)).toEqual(["Ja", "Unklar", "Nein"]);
     await fill("[data-punkt='bremslicht'] [data-rolle='beschreibung']", "Geht nicht");
     await click("[data-rolle='senden']");
-    expect(query("[data-rolle='fehler-fuss']").textContent).toBe("Wähl, ob das Fahrzeug fahren kann.");
+    expect(query("[data-rolle='fehler-fuss']").textContent).toBe("Es fehlt eine Antwort: „Kann das Fahrzeug fahren?“");
     await wahl("bremslicht", "Unklar");
     await wahl("blinker", "Ergänzen");
     await fill("[data-punkt='blinker'] [data-rolle='beschreibung']", "Rechts auch");

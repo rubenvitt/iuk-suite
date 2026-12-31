@@ -1155,6 +1155,10 @@
     "kind": "explicit-only",
     "reason": "IDA-490: löst das Übergangs-Token aus dem Lagerbuch ein und setzt die Sitzung für genau ein Fahrzeug; Anmeldung und Abweisung stehen ausdrücklich im Audit."
   },
+  "src/app/m/fahrzeuge/technik/abmelden/route.ts#POST": {
+    "kind": "excluded",
+    "reason": "IDA-534: räumt nur das Sitzungs-Cookie und leitet zum Abmelden des Lagerbuchs, das den Vorgang ausdrücklich ins Audit schreibt."
+  },
   "src/app/m/fahrzeuge/technik/senden/route.ts#POST": { "kind": "context", "via": "POST" },
   "src/app/m/fahrzeuge/technik/sperren/route.ts#POST": { "kind": "context", "via": "POST" },
   "src/app/m/fahrzeuge/melden/senden/route.ts#POST": { "kind": "context", "via": "POST" },

@@ -66,8 +66,18 @@ export function HelferRahmen({
   mangelOrt,
   titel,
   ueberbestand = false,
+  basis = "",
+  ausstieg,
   children,
 }: {
+  /**
+   * IDA-534: die Adresse des Lagerbuchs, wenn der Rahmen auf einem anderen Host steht. „Mangel melden“ und „Technik
+   * prüfen“ am Fahrzeug liegen in der Fahrzeugverwaltung und tragen denselben Kopf und dieselben Reiter
+   * (`fahrzeuge/_ui/check/CheckRahmen.tsx`). Hier leer: relative Wege.
+   */
+  basis?: string;
+  /** Der Ausstieg auf dem fremden Host; `beenden` räumt nur das Cookie des Lagerbuchs. */
+  ausstieg?: React.ReactNode;
   /**
    * IDA-444: die Erinnerung an Überbestand, den dieses Gerät sich gemerkt hat („Auf RTW 1 liegen
    * seit gestern …"). Nur auf den Startseiten — Entnahme, Wahl der Einheit, Box —, nicht in einem
@@ -170,7 +180,7 @@ export function HelferRahmen({
           </div>
         </div>
 
-        {laeuftAb === null ? (
+        {ausstieg ?? (laeuftAb === null ? (
           /*
            * DER KONTO-WEG — DRK-305. KEIN `beenden`: die Action löscht das
            * Kärtchen-Cookie, und hier gibt es keins. Sie liefe ins Leere und
@@ -181,7 +191,7 @@ export function HelferRahmen({
            * Host, aber außerhalb dieses Rahmens — ein Dokumentwechsel ist hier
            * das Richtige und liefert nebenbei frische Daten.
            */
-          <Link className={s.beenden} href="/verwaltung">
+          <Link className={s.beenden} href={`${basis}/verwaltung`}>
             <Ikone name="pfeil-rechts" groesse={14} />
             Zur Verwaltung
           </Link>
@@ -197,7 +207,7 @@ export function HelferRahmen({
             darum eine Client-Insel (`AbmeldenKnopf`), das Formular bleibt.
           */
           <AbmeldenKnopf />
-        )}
+        ))}
       </header>
 
       <main className={s.inhalt}>
@@ -222,7 +232,7 @@ export function HelferRahmen({
       <nav className={s.tableiste} aria-label="Helfer-Bereiche" data-testid="lb-tableiste">
         {darf(reichweite, "entnahme") && (
           <Link
-            href="/helfer"
+            href={`${basis}/helfer`}
             className={s.tab}
             aria-current={aktiv === "entnahme" ? "page" : undefined}
           >
@@ -241,7 +251,7 @@ export function HelferRahmen({
         */}
         {darf(reichweite, "box") && (
           <Link
-            href="/helfer/box"
+            href={`${basis}/helfer/box`}
             className={s.tab}
             aria-current={aktiv === "box" ? "page" : undefined}
           >
@@ -257,7 +267,7 @@ export function HelferRahmen({
         )}
         {darf(reichweite, "check") && (
           <Link
-            href="/helfer/check"
+            href={`${basis}/helfer/check`}
             className={s.tab}
             aria-current={aktiv === "check" ? "page" : undefined}
           >
@@ -278,7 +288,7 @@ export function HelferRahmen({
           steht, sieht den kaputten Schrank genauso wie jemand am Fahrzeug. Darum keine `darf`-Probe.
         */}
         <Link
-          href={mangelOrt ? `/helfer/mangel?ort=${encodeURIComponent(mangelOrt)}` : "/helfer/mangel"}
+          href={`${basis}/helfer/mangel${mangelOrt ? `?ort=${encodeURIComponent(mangelOrt)}` : ""}`}
           className={s.tab}
           aria-current={aktiv === "mangel" ? "page" : undefined}
           data-rolle="tab-mangel"

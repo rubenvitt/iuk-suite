@@ -28,10 +28,12 @@ vi.mock("@/app/m/fahrzeuge/_lib/bereitstellung", () => ({
 import { GET } from "./route";
 
 let t: TestDb;
+const ENDE = new Date(Date.now() + 3_600_000);
+const BIS = Math.floor(ENDE.getTime() / 1000);
 const TOKEN = (bindung: string | null, reichweite: readonly string[] = VOLLE_REICHWEITE) => ({
   ok: true,
   zugang: {
-    herkunft: "token", tokenId: "tk1", code: "482-137", label: "Karte RTW", laeuftAb: new Date(Date.now() + 3_600_000),
+    herkunft: "token", tokenId: "tk1", code: "482-137", label: "Karte RTW", laeuftAb: ENDE,
     fahrzeugBindung: bindung, reichweite,
   },
 });
@@ -58,12 +60,12 @@ describe("GET /helfer/fahrzeug/technik", () => {
     const r = await GET(anfrage("rtw"));
     expect(r.status).toBe(303);
     expect(r.headers.get("Location")).toBe("https://fahrzeuge.example.org/technik/uebergang?u=tok");
-    expect(uebergang).toHaveBeenCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "rtw", karte: "tk1" });
+    expect(uebergang).toHaveBeenCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "rtw", karte: "tk1", bis: BIS });
   });
 
   it("eine Tasche mit dem Kennzeichen eines Fahrzeugs führt zu diesem Fahrzeug (IDA-493)", async () => {
     await GET(anfrage("kdow-tasche"));
-    expect(uebergang).toHaveBeenCalledWith("stamm-kdow", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "kdow-tasche", karte: "tk1" });
+    expect(uebergang).toHaveBeenCalledWith("stamm-kdow", "Lagerbuch: Karte RTW", { umfang: "check", einheit: "kdow-tasche", karte: "tk1", bis: BIS });
   });
 
   it("eine Anmeldung darf jede verknüpfte Einheit", async () => {
@@ -96,7 +98,7 @@ describe("GET /helfer/fahrzeug/technik", () => {
     const melden = () => GET(anfrage("rtw", undefined, "&ziel=melden"));
     riegel.mockResolvedValue(TOKEN(null, ["box"]));
     expect((await melden()).headers.get("Location")).toBe("https://fahrzeuge.example.org/technik/uebergang?u=tok&ziel=melden");
-    expect(uebergang).toHaveBeenLastCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "melden", einheit: "rtw", karte: "tk1" });
+    expect(uebergang).toHaveBeenLastCalledWith("stamm-rtw", "Lagerbuch: Karte RTW", { umfang: "melden", einheit: "rtw", karte: "tk1", bis: BIS });
     uebergang.mockClear();
     riegel.mockResolvedValue(TOKEN("lose"));
     expect((await melden()).headers.get("Location")).toBe("/helfer/mangel?ort=rtw");

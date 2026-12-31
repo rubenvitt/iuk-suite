@@ -140,6 +140,15 @@ describe("HelferRahmen — die Aktivmarkierung kommt als PROP (Falle 63)", () =>
       .toEqual(["/helfer", "/helfer/box", "/helfer/check", "/helfer/mangel"]);
   });
 
+  it("auf dem Host der Fahrzeugverwaltung führen Reiter und Ausstieg zurück ins Lagerbuch (IDA-534)", async () => {
+    await mount(
+      <HelferRahmen aktiv="mangel" basis="https://lager.example.org" reichweite={VOLLE_REICHWEITE} sitzungsetikett="X" laeuftAb={null}><p /></HelferRahmen>,
+    );
+    const ziele = queryAll<HTMLAnchorElement>("a").map((a) => a.getAttribute("href"));
+    expect(ziele).toContain("https://lager.example.org/verwaltung");
+    expect(ziele.filter((z) => !z?.startsWith("https://lager.example.org/"))).toEqual([]);
+  });
+
   it("die CSS-Klasse folgt aus `aria-current`, nicht umgekehrt (§7.8.2 Punkt 4)", async () => {
     // Damit prueft der E2E dieselbe Sache, die die Bildschirmleserin hoert.
     //

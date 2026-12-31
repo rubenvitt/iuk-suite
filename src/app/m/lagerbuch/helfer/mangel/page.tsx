@@ -21,10 +21,10 @@ import { darfFahrzeugMelden, hatTechnikCheck, technikEinheit, technikPfad } from
 import { sitzungsEtikett } from "../../_lib/zugangHerkunft";
 import { HelferRahmen } from "../../_ui/HelferRahmen";
 import { LeerZustand } from "../../_ui/LeerZustand";
+import { WoranSegment } from "../../_ui/MangelBausteine";
 import { MangelFormular } from "../../_ui/MangelFormular";
 import { Ikone } from "../../_ui/ikonen";
 import s from "../../_ui/helfer.module.css";
-import m from "../../_ui/mangel.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +65,7 @@ export default async function MangelSeite({
     return (
       <HelferRahmen aktiv="mangel" {...rahmen}>
         <div className={s.lesebahn}>
-          <div className={s.schirmKopf}>Mangel melden — wo?</div>
+          <h1 className={s.schirmKopf}>Mangel melden — wo?</h1>
           <div className={s.karte} data-rolle="mangel-ortswahl">
             {orte.map((o) => (
               <Link key={o.id} className={`${s.zeile} ${s.zeileWahl}`} href={`/helfer/mangel?ort=${encodeURIComponent(o.id)}`}>
@@ -85,13 +85,7 @@ export default async function MangelSeite({
 
   return (
     <HelferRahmen aktiv="mangel" {...rahmen} mangelOrt={ort.id}>
-      {amFahrzeug && (
-        <nav className={m.segment} aria-label="Woran?">
-          {/* Ein einfacher Link: das Ziel leitet auf einen anderen Host um (Falle 25). */}
-          <a href={technikPfad(ort.id, "melden")} data-rolle="zu-fahrzeug">Fahrzeug</a>
-          <span aria-current="page">Ausrüstung</span>
-        </nav>
-      )}
+      {amFahrzeug && <WoranSegment aktiv="ausruestung" fahrzeug={technikPfad(ort.id, "melden")} />}
       <MangelFormular
         key={ort.id}
         ortId={ort.id}

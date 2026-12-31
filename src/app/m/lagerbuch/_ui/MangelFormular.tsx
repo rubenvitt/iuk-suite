@@ -20,6 +20,7 @@ import { useEntwurf } from "@/core/entwurf/useEntwurf";
 import { SendeStatus } from "./SendeStatus";
 import Link from "next/link";
 import { Ikone } from "./ikonen";
+import { MangelOrt, PunktKarte } from "./MangelBausteine";
 import { BESCHREIBUNG_MAX, NAME_MAX, type MeldeAntwort } from "../_lib/maengel/meldung";
 import s from "./helfer.module.css";
 import m from "./mangel.module.css";
@@ -171,36 +172,12 @@ export function MangelFormular({
 
   return (
     <form className={s.lesebahn} onSubmit={senden} noValidate data-rolle="mangel-formular">
-      <div className={s.schirmKopf}>Mangel melden</div>
-      <div className={s.karte}>
-        <div className={s.zeile} style={{ justifyContent: "space-between" }}>
-          <div className={s.zeileHaupt}>
-            <div className={s.fussnote}>Ort</div>
-            <div className={s.zeileName} data-rolle="mangel-ort">{ortAnzeige}</div>
-          </div>
-          {andererOrt && (
-            <Link className={`${s.knopf} ${s.knopfGeist}`} href={andererOrt} data-rolle="mangel-anderer-ort">
-              Ändern
-            </Link>
-          )}
-        </div>
-      </div>
-
-      <fieldset className={`${s.karte} ${m.abschnitt}`} style={{ padding: 0, margin: "14px 0 0" }}>
-        <legend className={m.versteckt}>Was ist los?</legend>
-        <div className={s.karteTitel} aria-hidden="true">Was ist los?</div>
-        {punkte.map((punkt) => (
-          <label key={punkt} className={`${s.zeile} ${s.zeileWahl}`}>
-            <input
-              type="checkbox"
-              className={s.wahlKnopf}
-              checked={gewaehlt.includes(punkt)}
-              onChange={() => umschalten(punkt)}
-            />
-            <span className={s.zeileHaupt}>{punkt}</span>
-          </label>
-        ))}
-      </fieldset>
+      <h1 className={s.schirmKopf}>Mangel melden</h1>
+      <MangelOrt ort={ortAnzeige} aendern={andererOrt} />
+      <PunktKarte
+        titel="Was ist los?" punkte={punkte.map((p) => ({ schluessel: p, titel: p }))}
+        gewaehlt={(p) => gewaehlt.includes(p)} umschalten={umschalten}
+      />
 
       <div className={`${s.karte} ${m.abschnitt}`}>
         <label className={s.karteTitel} htmlFor="mangel-beschreibung" style={{ display: "block" }}>Beschreibung</label>

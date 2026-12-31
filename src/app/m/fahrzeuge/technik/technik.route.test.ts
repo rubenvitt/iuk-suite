@@ -24,10 +24,11 @@ const { speichereFahrzeug } = await import("../_lib/daten");
 const { fahrzeugEingabe } = await import("../_lib/eingabe");
 const { ladeCheckKontext, sperreMitMeldung } = await import("../_lib/technik/check");
 const { technikUebergang } = await import("../_lib/bereitstellung");
-const { TECHNIK_COOKIE } = await import("../_lib/technik/sitzung");
+const { leseSitzung, stelleSitzungAus, TECHNIK_COOKIE } = await import("../_lib/technik/sitzung");
 const uebergang = await import("./uebergang/route");
 const senden = await import("./senden/route");
 const foto = await import("./foto/route");
+const abmelden = await import("./abmelden/route");
 
 const HOST = "fahrzeuge.localtest.me:3000";
 
@@ -178,5 +179,24 @@ describe("Fotos", () => {
     expect(r.status).toBe(404);
     const ohne = await foto.GET(new Request(`http://${HOST}/m/fahrzeuge/technik/foto?m=${id}&n=0`, { headers: { host: HOST } }));
     expect(ohne.status).toBe(404);
+  });
+});
+
+describe("Der Rahmen des Lagerbuchs um den Check (IDA-534)", () => {
+  it("die Sitzung trägt das Ende des Lagerbuch-Zugangs; eine ältere ohne diesen Teil bleibt gültig", async () => {
+    const mit = await stelleSitzungAus({ stammId: "fz1", quelle: "Karte: RTW", karte: "tk:1", bis: 1_798_708_539 });
+    expect(await leseSitzung(mit)).toMatchObject({ stammId: "fz1", quelle: "Karte: RTW", karte: "tk:1", bis: 1_798_708_539 });
+    expect(await leseSitzung(await stelleSitzungAus({ stammId: "fz1", quelle: "Karte" }))).toMatchObject({ stammId: "fz1", bis: null });
+  });
+
+  it("„Abmelden“ räumt die Sitzung und führt zum Abmelden des Lagerbuchs, nicht von fremden Seiten aus", () => {
+    const post = (origin: string, von?: string) => abmelden.POST(new Request(`http://${HOST}/m/fahrzeuge/technik/abmelden`, { method: "POST", headers: { host: HOST, origin, ...(von ? { "sec-fetch-site": von } : {}) } }));
+    const r = post(`http://${HOST}`);
+    expect(r.status).toBe(303);
+    expect(r.headers.get("location")).toMatch(/\/abmelden$/);
+    expect(r.headers.get("set-cookie")).toMatch(new RegExp(`${TECHNIK_COOKIE}=;.*Max-Age=0`));
+    expect(post("null", "same-origin").status, "das Formular einer Seite mit no-referrer").toBe(303);
+    expect(post("null", "cross-site").status).toBe(403);
+    expect(post("https://fremd.example.org").status).toBe(403);
   });
 });

@@ -190,7 +190,7 @@ for (const breite of BREITEN) {
       await warteAufGestreamteInhalte(page);
       await expect(page.locator("[data-rolle='mangel-melden']")).toBeVisible();
       await miss("fahrzeuge/melden");
-      await page.locator("button[data-punkt='betriebsbremse']").click();
+      await page.locator("input[data-punkt='betriebsbremse']").click();
       await page.locator("[data-rolle='weiter']").click();
       await page.getByRole("radio", { name: "Ergänzen", exact: true }).click();
       await miss("fahrzeuge/melden mit Ergänzung");

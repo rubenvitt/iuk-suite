@@ -1,9 +1,11 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
-import { geraete, lagerorte } from "../_db/schema";
+import { geraete, lagerorte, tokens } from "../_db/schema";
+import { reichweiteAus } from "./helferBereich";
 import { ENTNAHMEBOX_ID } from "./konstanten";
-import { bereitgestellteGeraete, mtkAusWartung } from "./bereitstellung";
+import { bereitgestellteGeraete, kartenKopf, mtkAusWartung } from "./bereitstellung";
+import { kartenEtikett } from "./zugangHerkunft";
 
 let t: TestDb;
 const ANGELEGT = new Date("2026-12-01T10:00:00Z");
@@ -70,5 +72,13 @@ describe("mtkAusWartung", () => {
 
   it("weist ein falsches Datum ab", () => {
     expect(() => mtkAusWartung("c3", "2028-02-30", t.db)).toThrow();
+  });
+});
+
+describe("kartenKopf (IDA-534)", () => {
+  it("nennt Beschriftung und Reichweite der Karte; eine unbekannte Karte hat keinen Kopf", () => {
+    t.db.insert(tokens).values({ id: "tk1", code: "482-137", label: "RTW 1", ortId: "rtw", aktiv: true, createdAt: ANGELEGT, createdBy: "test" }).run();
+    expect(kartenKopf("tk1", t.db)).toEqual({ etikett: kartenEtikett("RTW 1"), reichweite: reichweiteAus("rtw", false) });
+    expect(kartenKopf("gibtsnicht", t.db)).toBeNull();
   });
 });

@@ -95,12 +95,21 @@ test("Mangel am Fahrzeug melden: vom Fahrzeug-QR zur Ausrüstung und zurück, un
   await page.locator("[data-rolle='wahl-mangel']").click();
   await page.waitForURL((u) => u.hostname === "fahrzeuge.localtest.me" && u.pathname === "/melden");
   await warteAufGestreamteInhalte(page);
+  // IDA-534: Fahrzeug und Ausrüstung liegen auf zwei Hosts und tragen denselben Kopf und dieselben Reiter.
+  const rahmen = async () => [
+    await page.locator("header").evaluateAll((h) => h.map((x) => `${(x as HTMLElement).innerText} ${getComputedStyle(x).backgroundColor} ${x.getBoundingClientRect().height}`)),
+    await page.getByTestId("lb-tableiste").locator("a").evaluateAll((a) => a.map((x) => `${(x as HTMLAnchorElement).href} ${x.getAttribute("aria-current")}`)),
+    await page.getByRole("heading", { level: 1 }).evaluateAll((h) => h.map((x) => `${x.textContent} ${Math.round(x.getBoundingClientRect().left)}/${Math.round(x.getBoundingClientRect().top)}`)),
+  ];
+  const amFahrzeug = await rahmen();
   await page.locator("[data-rolle='zu-ausruestung']").click();
   await page.waitForURL((u) => u.pathname === "/helfer/mangel" && u.searchParams.get("ort") === E2E_TECHNIK_EINHEIT_ID);
+  await warteAufGestreamteInhalte(page);
+  expect(await rahmen()).toEqual(amFahrzeug);
   await page.locator("[data-rolle='zu-fahrzeug']").click();
   await page.waitForURL((u) => u.pathname === "/melden");
   await warteAufGestreamteInhalte(page);
-  await page.getByRole("button", { name: "Blinker", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Blinker", exact: true }).check();
   await page.locator("[data-rolle='weiter']").click();
   const mangel = page.locator("[data-rolle='mangel']");
   await expect(mangel).toHaveCount(1);
@@ -110,7 +119,13 @@ test("Mangel am Fahrzeug melden: vom Fahrzeug-QR zur Ausrüstung und zurück, un
   const ausDemLagerbuch = gesendet(page);
   await page.locator("[data-rolle='senden']").click();
   expect((await ausDemLagerbuch).status()).toBe(200);
-  await expect(page.locator("[data-rolle='melden-fertig']")).toContainText("Mangel gemeldet");
+  await expect(page.locator("[data-rolle='melden-fertig']")).toContainText("Danke, ist gemeldet");
+  // „Abmelden“ beendet beide Sitzungen: danach ist der Weg auf beiden Hosts zu.
+  await page.locator("[data-rolle='abmelden']").click();
+  await page.waitForURL((u) => u.hostname === "lagerbuch.localtest.me");
+  expect((await page.context().cookies(FAHRZEUGE)).filter((c) => c.name === "fahrzeuge_technik")).toEqual([]);
+  await page.goto(lagerbuchUrl("/helfer/mangel"));
+  await expect(page.locator("[data-rolle='mangel-ort']")).toHaveCount(0);
 
   // Die Verwaltung legt einen Meldelink an.
   const verwaltung = await browser.newContext();
@@ -131,7 +146,7 @@ test("Mangel am Fahrzeug melden: vom Fahrzeug-QR zur Ausrüstung und zurück, un
   await warteAufGestreamteInhalte(telefon);
   await telefon.locator("[data-rolle='fahrzeugwahl']").getByRole("link", { name: /99-65-1/ }).click();
   await expect(telefon.locator("[data-rolle='mangel-melden']")).toBeVisible();
-  await telefon.getByRole("button", { name: "Anderer Schaden", exact: true }).click();
+  await telefon.getByRole("checkbox", { name: "Anderer Schaden", exact: true }).check();
   await telefon.locator("[data-rolle='weiter']").click();
   await telefon.locator("[data-rolle='beschreibung']").fill(`E2E Sitzbezug gerissen ${BESCHREIBUNG}`);
   await telefon.getByRole("radio", { name: "Ja", exact: true }).click();

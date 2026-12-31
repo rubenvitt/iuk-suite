@@ -104,6 +104,10 @@ export function zugangsAkteur(zugang: HelferZugang): AuditActor {
  * und `_db/quelle.ts`); ohne Namen bleibt die Rolle stehen, nicht die Kennung.
  */
 export function sitzungsEtikett(zugang: HelferZugang): string {
-  if (zugang.herkunft === "token") return `Zugangscode · ${zugang.label}`;
-  return `Angemeldet: ${zugang.name?.trim() || "Lagerbuch-Verwaltung"}`;
+  if (zugang.herkunft === "token") return kartenEtikett(zugang.label);
+  return kontoEtikett(zugang.name);
 }
+
+/** Die zwei Formen einzeln, für den Rahmen in der Fahrzeugverwaltung (IDA-534). */
+export const kartenEtikett = (label: string): string => `Zugangscode · ${label}`;
+export const kontoEtikett = (name: string | null | undefined): string => `Angemeldet: ${name?.trim() || "Lagerbuch-Verwaltung"}`;

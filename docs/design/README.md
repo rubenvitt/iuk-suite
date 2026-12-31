@@ -597,6 +597,12 @@ Scannern und Auffüllen, dazu „Technik prüfen“ und „Mangel melden“ im M
 Verpflegung am Telefon (`/h`, IDA-499). Die Verwaltung bleibt Haarlinie, auch auf Dauer (Ruben, 2026-12-30, IDA-528). Beide werden auf einer Seite nie gemischt; ein geteilter Baustein liest Rollen und bekommt die Farben
 seines Trägers (`.rahmen` in `helfer.module.css`, `.modul` in `verwaltung.module.css`).
 
+- **Ein Weg, ein Rahmen** (IDA-534): „Mangel melden“ und „Technik prüfen“ liegen auf dem Host der Fahrzeugverwaltung,
+  tragen aber den Kopf und die Reiter des Lagerbuchs (`fahrzeuge/_ui/check/CheckRahmen.tsx`), nie die Suite-Kopfzeile.
+  Fahrzeug und Ausrüstung teilen Umschalter, Ort und Liste (`lagerbuch/_ui/MangelBausteine.tsx`).
+- **Fragen passen zur Antwort davor** (IDA-534): je Punkt eigene Fragen in `fahrzeuge/_lib/technik/fragen.ts`. Was der
+  Punkt schon sagt, wird nicht gefragt. Ein neuer Punkt im Katalog braucht dort einen Eintrag.
+- **Balken mit der Schlussaktion** liegt bündig über den Reitern, von Kante zu Kante, und trägt nur Knöpfe und Fehler.
 - **Werte:** Lagerbuch als `--lb-*` in `helfer.module.css`, `.rahmen`; Fahrzeuge als `--fz-*` in
   `check.module.css`, `.telefon`; antd dort über `HalleThema` (`core/theme/HalleThema.tsx`); die Gerätewartung am
   Gerät trägt dieselben Werte in `_ui/wartung.module.css`, `.halle`; Verpflegung als `--vt-*` in

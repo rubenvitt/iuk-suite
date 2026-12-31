@@ -342,7 +342,7 @@ describe("Hallentafel ohne Login (fahrzeuge/hallentafel, IDA-409)", () => {
 
 describe("Technischer Check ohne Login (fahrzeuge/technik, IDA-490) — mehrere Pfade je Modul", () => {
   const host = "fahrzeuge.localtest.me:3100";
-  it.each(["/technik", "/technik/uebergang", "/technik/senden", "/technik/sperren", "/technik/foto", "/melden", "/melden/senden"])("%s geht ohne Sitzung zur Seite bzw. Route", (pathname) => {
+  it.each(["/technik", "/technik/uebergang", "/technik/senden", "/technik/sperren", "/technik/foto", "/technik/abmelden", "/melden", "/melden/senden"])("%s geht ohne Sitzung zur Seite bzw. Route", (pathname) => {
     expect(decideRoute({ host, pathname, groups: null })).toEqual({ action: "rewrite", target: `/m/fahrzeuge${pathname}`, moduleKey: "fahrzeuge" });
     expect(decideRoute({ host, pathname: `/m/fahrzeuge${pathname}`, groups: null })).toEqual({ action: "next" });
   });
