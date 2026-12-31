@@ -19,6 +19,7 @@
 <link rel="preload" href="/schrift/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/stil.css">
 <script src="/bewegung.js" defer></script>
+<script src="/phasen.js" defer></script>
 </head>
 <body>
 <a class="sprung" href="#inhalt">Zum Inhalt</a>
@@ -30,6 +31,7 @@
       <span class="wortmarke">{{name}}</span>
     </a>
     <nav class="kopf-nav" aria-label="Seitenbereiche">
+      <a href="#einordnung">Einordnung</a>
       <a href="#apps">Apps</a>
       <a href="#alltag">Im Alltag</a>
       <a href="#betrieb">Betrieb</a>
@@ -73,6 +75,68 @@
   </div>
 </section>
 
+<section class="abschnitt rahmen einordnung" id="einordnung" data-phase="davor">
+  <div class="abschnitt-kopf">
+    <p class="kicker">Einordnung</p>
+    <h2>{{name}} ist für die Zeit zwischen den Einsätzen.</h2>
+    <p class="vorspann">Läuft ein Einsatz, übernehmen Werkzeuge, die genau dafür gebaut sind. Sie gehören zusammen, und jedes steht für sich.</p>
+  </div>
+
+  <div class="plan">
+    <div class="phasen">
+      <button type="button" class="phase" id="phase-davor" data-ziel="davor">Davor</button>
+      <button type="button" class="phase" id="phase-waehrend" data-ziel="waehrend">Währenddessen</button>
+      <button type="button" class="phase" id="phase-danach" data-ziel="danach">Danach</button>
+    </div>
+    <div class="bahnen" aria-hidden="true">
+      <span class="marke-zeit marke-alarm">Alarm</span>
+      <span class="marke-zeit marke-ende">Einsatzende</span>
+      <div class="bahn"><span class="balken in-davor">{{name}}</span><span class="uebergabe">Helfer und Termine</span><span class="balken in-danach">{{name}}</span></div>
+      <div class="bahn"><span class="balken in-waehrend">Lifeline Hub</span></div>
+      <div class="bahn"><span class="balken in-waehrend">Flugmappe</span></div>
+      <div class="bahn"><span class="balken in-waehrend">Suchlage</span></div>
+      <div class="bahn"><span class="balken in-waehrend">Lagemonitor</span></div>
+    </div>
+  </div>
+
+  <div class="traeger" id="traeger-davor">
+    <h3><span class="phasenwort">Davor</span> {{name}} sorgt dafür, dass alles da ist.</h3>
+    <dl>
+      <div><dt>Material und Technik</dt><dd>Lager mit Verfall, Geräte mit Prüffristen, Fahrzeuge mit Terminen, Funkgeräte mit Softwarestand.</dd></div>
+      <div><dt>Menschen und Termine</dt><dd>Helfer, Veranstaltungen, Schichten und Dienstabende an einem Ort.</dd></div>
+      <div><dt>Was steht an</dt><dd>Alle Fristen auf einer Liste. Wer zuständig ist, bekommt eine Push-Nachricht, bevor etwas überfällig wird.</dd></div>
+    </dl>
+  </div>
+  <div class="traeger" id="traeger-waehrend">
+    <h3><span class="phasenwort">Währenddessen</span> Lifeline Hub führt den Einsatz.</h3>
+    <dl>
+      <div><dt><a href="https://lifeline-hub.de">Lifeline Hub</a> <span class="reife">Beta</span></dt><dd>Führt den laufenden Einsatz: Lage, Kräfte und Einsatztagebuch. Kann Helfer und Veranstaltungen aus {{name}} abrufen.</dd></div>
+      <div><dt><a href="https://flugmappe.de">Flugmappe</a></dt><dd>Einsatzdokumentation für Drohnentrupps, als App im Browser. Die Daten bleiben auf dem Gerät.</dd></div>
+      <div><dt><a href="https://github.com/rubenvitt/suchlage">Suchlage</a> <span class="reife">in Erprobung</span></dt><dd>Livebild, Position und Flugspur der Drohne bei einer Personensuche. Lifeline Hub kann sie mit anzeigen.</dd></div>
+      <div><dt><a href="https://github.com/rubenvitt/lagemonitor">Lagemonitor</a></dt><dd>Karte, Wetter und Warnungen auf dem Großbildschirm im Führungsfahrzeug, eingerichtet in {{name}}.</dd></div>
+    </dl>
+  </div>
+  <div class="traeger" id="traeger-danach">
+    <h3><span class="phasenwort">Danach</span> {{name}} macht euch wieder bereit.</h3>
+    <dl>
+      <div><dt>Einsatztagebuch</dt><dd>Dokumentiert den Einsatz nach seinem Ende und versiegelt ihn auf einem festen Rechner.</dd></div>
+      <div><dt>Lagerbuch</dt><dd>Zeigt, was fehlt. Helfer buchen am Telefon und prüfen das Fahrzeug, auch ohne Konto.</dd></div>
+      <div><dt>Gerätewartung</dt><dd>Nimmt Mängel über den QR-Code am Gerät auf und verfolgt sie, bis sie behoben sind.</dd></div>
+    </dl>
+  </div>
+
+  <a class="zeichenband" href="https://einsatzzeichen.dev">
+    <span class="zeichenreihe" aria-hidden="true">
+      <img src="/bilder/zeichen/bergungsgruppe.svg" width="56" height="56" alt="">
+      <img src="/bilder/zeichen/drohnentrupp.svg" width="56" height="56" alt="">
+      <img src="/bilder/zeichen/rettungshundestaffel.svg" width="56" height="56" alt="">
+      <img src="/bilder/zeichen/loeschgruppe.svg" width="56" height="56" alt="">
+      <img src="/bilder/zeichen/betreuungsgruppe.svg" width="56" height="56" alt="">
+    </span>
+    <span class="zeichentext"><strong>einsatzzeichen</strong> Die taktischen Zeichen für alle: in den Kommunikationsplänen von {{name}}, in Lifeline Hub und in Suchlage. Auch einzeln, kostenlos und offen.</span>
+  </a>
+</section>
+
 <section class="abschnitt rahmen" id="apps">
   <div class="abschnitt-kopf">
     <p class="kicker">Apps</p>
@@ -84,7 +148,7 @@
     <div class="bereich">
       <h3>Einsatz &amp; Lage</h3>
       <dl>
-        <div><dt>Einsatztagebuch</dt><dd>Einsätze dokumentieren, auch als Desktop-App am Einsatzrechner.</dd></div>
+        <div><dt>Einsatztagebuch</dt><dd>Einsätze nach ihrem Ende dokumentieren, als Desktop-App auf einem festen Rechner.</dd></div>
         <div><dt>Lagemonitor</dt><dd>Lagekarte, Wetter, Warnungen und Meldungen auf dem Großbildschirm im Führungsfahrzeug.</dd></div>
         <div><dt>Kommunikationspläne</dt><dd>Pläne und Fernmeldeskizzen mit taktischen Zeichen erstellen, drucken und teilen.</dd></div>
         <div><dt>Funkgeräte</dt><dd>Ausleihe per QR-Code, Bestand und Softwarestände.</dd></div>
@@ -229,15 +293,6 @@
         <a class="knopf knopf-leise" href="{{repo}}/issues">Frage oder Fehler melden</a>
       </div>
     </div>
-  </div>
-
-  <div class="verwandt">
-    <h3 class="kicker">Passt dazu</h3>
-    <ul>
-      <li><a href="https://flugmappe.de">Flugmappe</a><span>Einsatzdokumentation für Drohnentrupps, als App im Browser.</span></li>
-      <li><a href="https://github.com/rubenvitt/suchlage">Suchlage</a><span>Lagekarte für Personensuchen mit Drohnenflügen, Spur und Video.</span></li>
-      <li><a href="https://github.com/rubenvitt/lagemonitor">Lagemonitor</a><span>Die Anzeige im Führungsfahrzeug, gespeist aus {{name}}.</span></li>
-    </ul>
   </div>
 </section>
 

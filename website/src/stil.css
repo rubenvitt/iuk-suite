@@ -169,6 +169,90 @@ figure { margin: 0; }
 .abschnitt-kopf { max-width: 760px; margin-bottom: clamp(36px, 5vw, 56px); }
 .abschnitt-kopf h2, .offen h2 { font-size: clamp(32px, 4.6vw, 54px); letter-spacing: -0.035em; margin-bottom: 18px; }
 
+/* Einordnung: Davor, währenddessen, danach. Die Spalten teilen sich Knöpfe und
+   Bahnen (--spalten); phasen.js setzt data-phase und .bedienbar. Ohne JavaScript
+   stehen alle drei Texte untereinander und die Knöpfe sind reine Spaltenköpfe. */
+.einordnung { --links: 30%; --mitte: 40%; --rechts: 30%; }
+.plan { position: relative; border-block: 1px solid var(--linie); }
+.plan::before {
+  content: ""; position: absolute; inset-block: 0; left: 0; width: var(--links); background: var(--karte);
+  border-inline: 1px solid var(--linie); opacity: 0;
+  transition: left 0.6s var(--sanft), width 0.6s var(--sanft);
+}
+.bedienbar .plan::before { opacity: 1; }
+[data-phase="waehrend"] .plan::before { left: var(--links); width: var(--mitte); }
+[data-phase="danach"] .plan::before { left: calc(var(--links) + var(--mitte)); width: var(--rechts); }
+.phasen, .bahn { position: relative; display: grid; grid-template-columns: var(--links) var(--mitte) var(--rechts); }
+.phase {
+  appearance: none; margin: 0; padding: clamp(18px, 3vw, 36px) clamp(8px, 2vw, 24px) clamp(14px, 2vw, 24px); min-height: 56px;
+  background: none; border: 0; color: var(--tinte); text-align: left; font: inherit; font-weight: 600;
+  font-size: clamp(15px, 3.9vw, 48px); letter-spacing: -0.035em; line-height: 1.1; transition: color 0.3s;
+}
+.bedienbar .phase { color: var(--stahl); cursor: pointer; }
+.bedienbar .phase:hover, .bedienbar .phase[aria-selected="true"] { color: var(--tinte); }
+.phase:focus-visible { outline-offset: -4px; }
+.bahnen { position: relative; display: grid; gap: 8px; padding: 36px 0 clamp(20px, 3vw, 36px); }
+.marke-zeit {
+  position: absolute; top: 0; bottom: 0; padding: 4px 0 0 10px; border-left: 1px solid var(--linie);
+  color: var(--stahl); font-size: 13px; line-height: 1.4;
+}
+.marke-alarm { left: var(--links); }
+.marke-ende { left: calc(var(--links) + var(--mitte)); }
+.balken {
+  position: relative; margin-inline: clamp(6px, 1vw, 12px); padding: 0 clamp(10px, 1.4vw, 18px); height: clamp(36px, 4vw, 48px);
+  display: flex; align-items: center; border: 1px solid var(--linie); border-radius: 999px; white-space: nowrap;
+  font-size: clamp(13px, 1.4vw, 17px); font-weight: 500;
+  background: linear-gradient(var(--tinte), var(--tinte)) 0 0 / 0 100% no-repeat, var(--papier);
+  transition: background-size 0.7s var(--sanft), color 0.35s 0.1s, border-color 0.35s;
+}
+.in-waehrend { grid-column: 2; }
+.in-danach { grid-column: 3; }
+.bahn:nth-of-type(2) .balken { transition-delay: 0.05s; }
+.bahn:nth-of-type(3) .balken { transition-delay: 0.1s; }
+.bahn:nth-of-type(4) .balken { transition-delay: 0.15s; }
+.bahn:nth-of-type(5) .balken { transition-delay: 0.2s; }
+[data-phase="davor"] .in-davor, [data-phase="waehrend"] .in-waehrend, [data-phase="danach"] .in-danach,
+.einordnung:not(.bedienbar) .balken { background-size: 100% 100%; color: var(--papier); border-color: var(--tinte); }
+.uebergabe {
+  grid-column: 2; align-self: center; display: flex; align-items: center; gap: 12px; color: var(--stahl); font-size: 14px; white-space: nowrap;
+}
+.uebergabe::before, .uebergabe::after { content: ""; flex: 1; border-top: 1px dashed var(--stahl); opacity: 0.6; }
+.traeger { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px clamp(28px, 5vw, 72px); padding-block: clamp(32px, 4vw, 56px); }
+.traeger + .traeger { border-top: 1px solid var(--linie); }
+.bedienbar .traeger { border-top: 0; min-height: 380px; align-content: start; }
+.traeger[hidden] { display: none; }
+.traeger h3 { font-size: clamp(24px, 2.8vw, 34px); letter-spacing: -0.03em; }
+.phasenwort { display: block; margin-bottom: 10px; color: var(--stahl); font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.bedienbar .phasenwort { display: none; }
+.traeger dl { margin: 0; }
+.traeger dl > div { padding: 18px 0; border-top: 1px solid var(--linie); }
+.traeger dl > div:first-child { padding-top: 4px; border-top: 0; }
+.traeger dt { font-weight: 600; font-size: 19px; letter-spacing: -0.015em; }
+.traeger dt a { text-decoration: underline; text-decoration-color: var(--linie); text-decoration-thickness: 2px; text-underline-offset: 5px; transition: text-decoration-color 0.2s; }
+.traeger dt a:hover { text-decoration-color: currentColor; }
+.traeger dd { margin: 4px 0 0; max-width: 60ch; color: var(--stahl); font-size: 16px; line-height: 1.55; }
+.reife { margin-left: 6px; padding: 2px 8px; border: 1px solid var(--linie); border-radius: 6px; color: var(--stahl); font-size: 13px; font-weight: 500; letter-spacing: 0; vertical-align: 2px; }
+.zeichenband {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px clamp(24px, 5vw, 64px);
+  padding: 24px clamp(18px, 3vw, 36px); border: 1px solid var(--linie); border-radius: 14px; background: var(--karte); text-decoration: none; transition: border-color 0.2s;
+}
+.zeichenband:hover { border-color: var(--stahl); }
+.zeichenreihe { display: flex; gap: 6px; padding: 8px 12px; border-radius: 8px; background: {{farbe.linie}}; }
+.zeichenreihe img { width: clamp(44px, 5vw, 60px); height: auto; }
+.zeichentext { color: var(--stahl); font-size: 16px; line-height: 1.5; max-width: 60ch; }
+.zeichentext strong { display: block; color: var(--tinte); font-size: 19px; font-weight: 600; letter-spacing: -0.015em; }
+@media (max-width: 820px) {
+  .einordnung { --links: 29%; --mitte: 42%; --rechts: 29%; }
+  .traeger { grid-template-columns: 1fr; }
+  .bedienbar .traeger { min-height: 0; }
+  .zeichenband { grid-template-columns: 1fr; }
+  .zeichenreihe { justify-self: start; }
+}
+@media (max-width: 560px) {
+  .uebergabe { font-size: 0; gap: 0; }
+  .balken { padding-inline: 9px; font-size: 12.5px; border-radius: 10px; margin-inline: 3px; }
+}
+
 /* Apps */
 .bereiche { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); border-top: 1px solid var(--linie); }
 .bereich { padding: 28px 28px 8px 0; }
@@ -221,14 +305,6 @@ figure { margin: 0; }
 .offen-text strong { color: var(--tinte); font-weight: 600; }
 .offen-text .knoepfe { margin-top: 8px; }
 @media (max-width: 820px) { .offen { grid-template-columns: 1fr; } }
-
-.verwandt { margin-top: 64px; }
-.verwandt ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linie); }
-.verwandt li { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 4px 24px; padding: 16px 0; border-bottom: 1px solid var(--linie); }
-.verwandt a { font-weight: 600; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 0.35s var(--feder); justify-self: start; }
-.verwandt a:hover { background-size: 100% 1px; }
-.verwandt span { color: var(--stahl); font-size: 15px; }
-@media (max-width: 560px) { .verwandt li { grid-template-columns: 1fr; } }
 
 /* Fragen */
 .fragen { border-top: 1px solid var(--linie); max-width: 860px; }

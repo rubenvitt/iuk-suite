@@ -8,7 +8,7 @@
   pruefen();
   if (ruhig || !("IntersectionObserver" in window)) return;
   document.documentElement.classList.add("js");
-  const ziele = document.querySelectorAll(".abschnitt-kopf, .bereich, .zeile, .raster li, .offen, .verwandt, .fragen, .buehne");
+  const ziele = document.querySelectorAll(".abschnitt-kopf, .bereich, .zeile, .raster li, .offen, .fragen, .buehne");
   const beobachter = new IntersectionObserver((eintraege) => {
     for (const e of eintraege) {
       if (!e.isIntersecting) continue;
