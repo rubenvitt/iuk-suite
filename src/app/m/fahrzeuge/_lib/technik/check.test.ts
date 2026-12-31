@@ -37,13 +37,12 @@ const neu = (schluessel: string, einschaetzung: "einsatzbereit" | "unklar" | "ni
 const anzahl = (db: TestDb, tabelle: string) => (db.$client.prepare(`SELECT count(*) AS n FROM ${tabelle}`).get() as { n: number }).n;
 
 describe("pruefeCheckEingabe — dieselben Regeln am Telefon und am Server", () => {
-  it("verlangt Name, Kilometerstand, jedes Ergebnis, Begründung, Füllstand und einen Mangel", () => {
+  it("verlangt Kilometerstand, jedes Ergebnis, Begründung, Füllstand und einen Mangel", () => {
     const db = testDb();
     const f = fahrzeug(db);
     const k = ladeCheckKontext(db, f.id)!;
     const e = sendung(db, f.id);
     expect(pruefeCheckEingabe(e, k)).toBeNull();
-    expect(pruefeCheckEingabe({ ...e, name: " " }, k)?.feld).toBe("name");
     expect(pruefeCheckEingabe({ ...e, km: null }, k)?.feld).toBe("km");
     expect(pruefeCheckEingabe({ ...e, punkte: e.punkte.slice(1) }, k)?.feld).toBe(`punkt.${e.punkte[0].punkt}`);
     const ng = { ...e, punkte: e.punkte.map((p) => (p.punkt === "scheiben" ? { ...p, ergebnis: "nicht_geprueft" as const } : p)) };
@@ -146,6 +145,21 @@ describe("speichereCheck", () => {
     expect(r.meldungen).toEqual([]);
     expect(ladeMeldung(db, s.meldungId)!.verknuepfungen).toEqual([expect.objectContaining({ checkId: r.checkId, art: "neu" })]);
     expect(anzahl(db, "fahrzeugmeldung")).toBe(1);
+  });
+
+  it("ohne Namen: Check und Sperre gehen durch; steht der Name am Ende doch da, bekommt ihn auch die Sperre (IDA-533)", () => {
+    const db = testDb();
+    const f = fahrzeug(db);
+    const sperre = (vorgangId: string) => sperreMitMeldung(db, { art: "technisch", stammId: f.id, vorgangId, name: "", punkt: "bremslicht", beschreibung: "Bremse ohne Druck", schadensstelle: "", fotos: 0 }, undefined, JETZT).meldungId;
+    const schliesseAb = (vorgangId: string, name: string, meldungId: string) =>
+      speichereCheck(db, { ...mitMangel(sendung(db, f.id), "bremslicht", [{ art: "gesperrt", schluessel: "g", meldungId }]), vorgangId, name }, QUELLE, new Map(), JETZT).checkId;
+    const [ohne, mit] = [sperre("s1"), sperre("s2")];
+    expect(ladeCheck(db, schliesseAb("c1", " ", ohne))!.name).toBe("");
+    expect(ladeMeldung(db, ohne)!.name).toBe("");
+    schliesseAb("c2", "Alex Beispiel", mit);
+    const m = ladeMeldung(db, mit)!;
+    expect([m.name, ...m.verlauf.map((v) => v.name)]).toEqual(Array(1 + m.verlauf.length).fill("Alex Beispiel"));
+    expect(ladeMeldung(db, ohne)!.name).toBe("");
   });
 
   it("die Sitzung sieht Fotos nur offener Meldungen ihres Fahrzeugs", () => {

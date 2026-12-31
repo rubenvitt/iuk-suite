@@ -7,7 +7,7 @@ import { Statuschip, type Statuston } from "@/core/status/Statuschip";
 import { kmText } from "../../_lib/akte/regeln";
 import { CHECK_ART_WORT, ERGEBNIS_WORT, FUELLSTUFE_WORT, type CheckDetail as Detail, type Ergebnis, type KmHinweis } from "../../_lib/technik/typen";
 import { maengelText } from "./ChecksListe";
-import { MeldungStatusChip, zeitText } from "./teile";
+import { MeldungStatusChip, mitPunkt, zeitText } from "./teile";
 import s from "./technik.module.css";
 
 const ERGEBNIS_TON: Record<Ergebnis, Statuston> = { ok: "ok", mangel: "warnung", fehlt: "warnung", nicht_geprueft: "neutral" };
@@ -27,7 +27,7 @@ export function CheckDetail({ check: c }: { check: Detail }) {
       <Seitenkopf
         zurueck={{ titel: "Checks", href: "/checks" }}
         titel={`${CHECK_ART_WORT[c.art]} vom ${zeitText(c.abgeschlossenAm, false)}`}
-        beschreibung={<span className={s.reihe}><Statuschip ton={c.maengel > 0 ? "warnung" : "ok"}>{maengelText(c.maengel)}</Statuschip><span>{c.fahrzeug} · {c.name}</span></span>}
+        beschreibung={<span className={s.reihe}><Statuschip ton={c.maengel > 0 ? "warnung" : "ok"}>{maengelText(c.maengel)}</Statuschip><span>{mitPunkt(c.fahrzeug, c.name)}</span></span>}
       />
       <div className={s.detail}>
         <div className={s.spalte}>
@@ -59,7 +59,7 @@ export function CheckDetail({ check: c }: { check: Detail }) {
             <dl className={s.datenliste}>
               <dt>Fahrzeug</dt><dd><Link href={`/fahrzeug/${c.stammId}`}>{c.fahrzeug}</Link></dd>
               <dt>Abgeschlossen</dt><dd>{zeitText(c.abgeschlossenAm)}</dd>
-              <dt>Name</dt><dd>{c.name}</dd>
+              <dt>Name</dt><dd>{c.name || "—"}</dd>
               {c.km !== null ? <><dt>Kilometer</dt><dd>{kmText(c.km)}{c.kmHinweis ? <span className={s.unter} style={{ display: "block" }}>{KM_HINWEIS[c.kmHinweis]}</span> : null}</dd></> : null}
               {c.bemerkung ? <><dt>Bemerkung</dt><dd>{c.bemerkung}</dd></> : null}
             </dl>

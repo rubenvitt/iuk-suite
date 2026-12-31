@@ -6,7 +6,7 @@ import { FUELLSTUFEN, type CheckEingabe, type KmHinweis, type MangelEintrag, typ
 import { MAX_FOTOS_JE_MANGEL } from "./grenzen";
 
 export interface CheckFehler {
-  /** `name`, `km`, `punkt.<schlüssel>`, `mangel.<schlüssel>` … — das Feld, an dem der Fehler steht. */
+  /** `km`, `punkt.<schlüssel>`, `mangel.<schlüssel>` … — das Feld, an dem der Fehler steht. */
   feld: string;
   fehler: string;
 }
@@ -45,10 +45,9 @@ function pruefeMangel(m: MangelEintrag): CheckFehler | null {
  * Kilometerstand Pflicht, ein niedrigerer braucht die Bestätigung.
  */
 export function pruefeCheckEingabe(
-  e: Pick<CheckEingabe, "name" | "km" | "kmNiedrigerBestaetigt" | "punkte" | "frei">,
+  e: Pick<CheckEingabe, "km" | "kmNiedrigerBestaetigt" | "punkte" | "frei">,
   kontext: { vorlage: readonly VorlageKategorie[]; anhaenger: boolean; kmAkte: number | null },
 ): CheckFehler | null {
-  if (!e.name.trim()) return { feld: "name", fehler: "Name fehlt." };
   if (!kontext.anhaenger) {
     if (e.km === null || !Number.isInteger(e.km) || e.km < 0 || e.km > KM_GRENZE) return { feld: "km", fehler: "Kilometerstand fehlt." };
     if (kmHinweisFuer(false, e.km, kontext.kmAkte) === "niedriger" && !e.kmNiedrigerBestaetigt) return { feld: "km", fehler: KM_NIEDRIGER };

@@ -31,7 +31,8 @@ test("Technischer Check aus dem Lagerbuch: neuer Mangel sperrt das Fahrzeug, Ver
   await warteAufGestreamteInhalte(page);
   await expect(page.locator("[data-rolle='fahrzeug-titel']")).toContainText("99-65-1");
 
-  await page.getByLabel("Vor- und Nachname").fill("Erika Beispiel");
+  // Ohne Namen: der Check geht trotzdem durch (IDA-533).
+  await expect(page.getByLabel("Vor- und Nachname")).toHaveValue("");
   await page.locator("[data-rolle='km']").fill("50100");
 
   const punkte = page.locator("[data-rolle='punkt']");

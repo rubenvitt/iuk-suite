@@ -13,7 +13,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type { FahrzeugeDb } from "../../_db/client";
-import { fahrzeugmeldung, meldungsergaenzung, meldungsverknuepfung, meldungsverlauf, stammfahrzeug, technikcheck } from "../../_db/schema";
+import { einsatzwechsel, fahrzeugmeldung, meldungsergaenzung, meldungsverknuepfung, meldungsverlauf, stammfahrzeug, technikcheck } from "../../_db/schema";
 import { ladeAkte, trageKilometerEin } from "../akte/daten";
 import { fahrzeugTitel } from "../akte/anzeige";
 import { tagInZone } from "../akte/heute";
@@ -188,6 +188,12 @@ export function speichereCheck(
     for (const m of gewaehlt) {
       if (m.art === "gesperrt") {
         tx.insert(meldungsverknuepfung).values({ meldungId: m.meldungId, checkId, art: "neu" }).onConflictDoNothing().run();
+        // Der Name steht am Ende des Checks, gesperrt wurde mittendrin: er kommt jetzt dazu.
+        if (name) {
+          tx.update(fahrzeugmeldung).set({ name }).where(and(eq(fahrzeugmeldung.id, m.meldungId), eq(fahrzeugmeldung.name, ""))).run();
+          tx.update(meldungsverlauf).set({ name }).where(and(eq(meldungsverlauf.meldungId, m.meldungId), eq(meldungsverlauf.name, ""))).run();
+          tx.update(einsatzwechsel).set({ name }).where(and(eq(einsatzwechsel.meldungId, m.meldungId), eq(einsatzwechsel.name, ""))).run();
+        }
         continue;
       }
       ergaenze(tx, {
