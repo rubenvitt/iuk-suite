@@ -9,6 +9,8 @@ import { requireFahrzeugeHost } from "../_lib/host";
 import { ladeMeldeKontext, meldeFahrzeuge } from "../_lib/technik/direkt";
 import { leseSitzung, TECHNIK_COOKIE } from "../_lib/technik/sitzung";
 import { meldeZugriff, namensVorschlag } from "../_lib/technik/zugriff";
+import { ladeRahmen } from "../_lib/technik/rahmen";
+import { CheckRahmen } from "../_ui/check/CheckRahmen";
 import { MangelMelden } from "../_ui/check/MangelMelden";
 import s from "../_ui/check/check.module.css";
 
@@ -35,11 +37,11 @@ export default async function MeldenSeite({ searchParams }: { searchParams: Prom
   const zugriff = await meldeZugriff(cookie, k);
   if (!zugriff) {
     return (
-      <div className={s.telefon}>
+      <CheckRahmen aktiv="mangel" daten={await ladeRahmen(zugriff, null, null)}><div className={s.telefon}>
         <section className={s.karte} data-rolle="ohne-zugang">
           <Result status="info" title="Dein Zugang gilt nicht mehr" subTitle="Scanne den QR-Code erneut." extra={<a href="/login?callbackUrl=%2Fmelden">Anmelden</a>} />
         </section>
-      </div>
+      </div></CheckRahmen>
     );
   }
   const db = getDb();
@@ -57,13 +59,13 @@ export default async function MeldenSeite({ searchParams }: { searchParams: Prom
   if (!kontext) {
     if (!ohneBindung) {
       return (
-        <div className={s.telefon}>
+        <CheckRahmen aktiv="mangel" daten={await ladeRahmen(zugriff, null, null)}><div className={s.telefon}>
           <section className={s.karte}><Result status="warning" title="Dieses Fahrzeug gibt es nicht mehr." /></section>
-        </div>
+        </div></CheckRahmen>
       );
     }
     return (
-      <div className={s.telefon}>
+      <CheckRahmen aktiv="mangel" daten={await ladeRahmen(zugriff, null, null)}><div className={s.telefon}>
         <section className={s.karte}>
           <h1 className={s.titel}>Mangel melden</h1>
           <ul className={s.wahlListe} data-rolle="fahrzeugwahl">
@@ -72,24 +74,28 @@ export default async function MeldenSeite({ searchParams }: { searchParams: Prom
             ))}
           </ul>
         </section>
-      </div>
+      </div></CheckRahmen>
     );
   }
   // Nur für das Fahrzeug, von dessen Lagerbuch-Einheit es herging.
   const einheit = sitzung?.stammId === kontext.stammId ? sitzung.einheit : null;
   const lagerbuch = einheit ? moduleUrl("lagerbuch") : null;
+  const rahmen = await ladeRahmen(zugriff, sitzung, kontext.stammId);
   return (
-    <MangelMelden
-      key={kontext.stammId}
-      kontext={kontext}
-      name={zugriff.art === "link" ? "" : namensVorschlag(zugriff)}
-      fahrzeuge={fahrzeuge}
-      meldelink={meldelink}
-      turnstile={zugriff.art === "link" ? turnstileSiteKey() : null}
-      ausruestung={lagerbuch ? `${lagerbuch}/helfer/mangel?${new URLSearchParams({ ort: einheit! })}` : null}
-      zurueck={lagerbuch
-        ? { href: `${lagerbuch}/helfer/fahrzeug?${new URLSearchParams({ fz: einheit! })}`, text: "Zurück zum Check" }
-        : zugriff.art === "konto" ? { href: `/fahrzeug/${encodeURIComponent(kontext.stammId)}`, text: "Zum Fahrzeug" } : null}
-    />
+    <CheckRahmen aktiv="mangel" daten={rahmen}>
+      <MangelMelden
+        key={kontext.stammId}
+        kontext={kontext}
+        name={zugriff.art === "link" ? "" : namensVorschlag(zugriff)}
+        fahrzeuge={rahmen.art === "lagerbuch" ? null : fahrzeuge}
+        meldelink={meldelink}
+        turnstile={zugriff.art === "link" ? turnstileSiteKey() : null}
+        ausruestung={lagerbuch ? `${lagerbuch}/helfer/mangel?${new URLSearchParams({ ort: einheit! })}` : null}
+        andererOrt={lagerbuch ? `${lagerbuch}/helfer/mangel?wahl=1` : null}
+        zurueck={lagerbuch
+          ? { href: `${lagerbuch}/helfer/fahrzeug?${new URLSearchParams({ fz: einheit! })}`, text: "Zurück zum Check" }
+          : zugriff.art === "konto" ? { href: `/fahrzeug/${encodeURIComponent(kontext.stammId)}`, text: "Zum Fahrzeug" } : null}
+      />
+    </CheckRahmen>
   );
 }

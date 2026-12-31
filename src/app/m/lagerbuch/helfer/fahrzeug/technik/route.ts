@@ -41,7 +41,7 @@ export async function GET(req: Request): Promise<Response> {
   let token: string | null;
   try {
     token = await technikUebergang(einheit.stammId, technikQuelle(z.zugang), undefined, {
-      umfang: darfPruefen ? "check" : "melden", einheit: einheit.id, ...(z.zugang.herkunft === "token" ? { karte: z.zugang.tokenId } : {}),
+      umfang: darfPruefen ? "check" : "melden", einheit: einheit.id, ...(z.zugang.herkunft === "token" ? { karte: z.zugang.tokenId, bis: Math.floor(z.zugang.laeuftAb.getTime() / 1000) } : {}),
     });
   } catch {
     token = null;

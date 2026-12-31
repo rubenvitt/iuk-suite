@@ -3,6 +3,8 @@
  * `--lb-*`-Farben hängen an `.rahmen` (helfer.module.css); dieses Formular steht immer darin.
  */
 .abschnitt { margin-top: 14px }
+.punktKarte { padding: 0; margin: 14px 0 0; min-width: 0 }
+.punktTitel { padding-bottom: 9px }
 .beschreibung { min-height: 112px; resize: vertical; font: inherit; font-size: 16px; line-height: 1.4 }
 .fotoleiste { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; padding: 12px 14px }
 .foto { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 1px solid var(--lb-linie); background: var(--lb-papier) }

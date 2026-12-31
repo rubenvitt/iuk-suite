@@ -69,13 +69,14 @@ export const ABRUF_OHNE_LOGIN = [
   { modul: "fahrzeuge", pfad: "/hallentafel" },
   // Ihr Service Worker (IDA-503): reiner Programmtext, die Route prüft den Host.
   { modul: "fahrzeuge", pfad: "/hallentafel/sw.js" },
-  // Der technische Check am Fahrzeug (IDA-490): Übergang aus dem Lagerbuch, Seite, Senden, Sperren und Fotos. Jeder
+  // Der technische Check am Fahrzeug (IDA-490): Übergang aus dem Lagerbuch, Seite, Senden, Sperren, Fotos, Abmelden. Jeder
   // Pfad prüft Host und Zugriff selbst (Konto mit Zugang oder die an ein Fahrzeug gebundene Sitzung).
   { modul: "fahrzeuge", pfad: "/technik" },
   { modul: "fahrzeuge", pfad: "/technik/uebergang" },
   { modul: "fahrzeuge", pfad: "/technik/senden" },
   { modul: "fahrzeuge", pfad: "/technik/sperren" },
   { modul: "fahrzeuge", pfad: "/technik/foto" },
+  { modul: "fahrzeuge", pfad: "/technik/abmelden" },
   // Mangel am Fahrzeug melden (IDA-490): Meldelink (`?k=`), Sitzung aus dem Lagerbuch oder Konto; beide prüfen selbst.
   { modul: "fahrzeuge", pfad: "/melden" },
   { modul: "fahrzeuge", pfad: "/melden/senden" },

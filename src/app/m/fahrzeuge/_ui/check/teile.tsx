@@ -30,6 +30,23 @@ export function Wahl<T extends string>({ name, wert, optionen, onWahl, spalten }
   );
 }
 
+/** Mehrere Antworten im selben Raster („Vorne links, Hinten links“), als Text mit Komma geführt. */
+export function Mehrfachwahl({ name, wert, optionen, onWahl }: { name: string; wert: string; optionen: readonly string[]; onWahl: (w: string) => void }) {
+  const an = new Set(wert.split(", "));
+  return (
+    <div role="group" aria-label={name} className={s.wahl} data-spalten={optionen.length === 3 ? 3 : 2}>
+      {optionen.map((o) => (
+        <button
+          key={o} type="button" aria-pressed={an.has(o)} className={s.wahlKnopf}
+          onClick={() => onWahl(optionen.filter((x) => (x === o ? !an.has(x) : an.has(x))).join(", "))}
+        >
+          {o}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export type Antwort = { ok: true; checkId?: string; meldungId?: string } | { ok: false; fehler: string; feld?: string };
 
 /** Eine Antwort der Route oder ein Wurf (nicht angekommen: `useEntwurf` versucht es erneut). */

@@ -14,6 +14,9 @@
 import { and, eq, ne, or, isNull } from "drizzle-orm";
 import { getDb, type DB } from "../_db/client";
 import { geraete, lagerorte, tokens } from "../_db/schema";
+import { reichweiteAus, type Reichweite } from "./helferBereich";
+import { istLagerSchrank } from "./lesepfade/orte";
+import { kartenEtikett } from "./zugangHerkunft";
 import { ENTNAHMEBOX_ID, istEchterKalendertag, TAG_REGEX } from "./konstanten";
 
 export interface BereitgestelltesGeraet {
@@ -70,6 +73,15 @@ export function bereitgestellteGeraete(db: DB = getDb()): BereitgestelltesGeraet
  */
 export function karteAktiv(karteId: string, db: DB = getDb()): boolean {
   return db.select({ aktiv: tokens.aktiv }).from(tokens).where(eq(tokens.id, karteId)).get()?.aktiv === true;
+}
+
+/**
+ * Was die Kopfzeile und die Reiter des Helferwegs von dieser Karte zeigen. „Mangel melden“ und „Technik prüfen“ am
+ * Fahrzeug liegen in der Fahrzeugverwaltung, stehen aber im selben Rahmen (IDA-534, `_ui/HelferRahmen.tsx`).
+ */
+export function kartenKopf(karteId: string, db: DB = getDb()): { etikett: string; reichweite: Reichweite } | null {
+  const k = db.select({ label: tokens.label, ortId: tokens.ortId }).from(tokens).where(eq(tokens.id, karteId)).get();
+  return k ? { etikett: kartenEtikett(k.label), reichweite: reichweiteAus(k.ortId, istLagerSchrank(db, k.ortId)) } : null;
 }
 
 /**

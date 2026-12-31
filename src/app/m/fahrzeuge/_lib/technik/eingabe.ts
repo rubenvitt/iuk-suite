@@ -139,7 +139,7 @@ export const sperrEingabe = z.object({
 export const direktEingabe = z.object({
   stammId: kennung,
   vorgangId: kennung,
-  name: text(NAME_MAX).min(1, "Name fehlt."),
+  name: text(NAME_MAX),
   eintraege: z.array(z.object({
     punkt: kennung.nullable().default(null),
     mangel: z.discriminatedUnion("art", [neuerMangel, bekannterMangel]),

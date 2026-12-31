@@ -10,6 +10,8 @@ import { ladeCheckKontext } from "../_lib/technik/check";
 import { leseSitzung, TECHNIK_COOKIE } from "../_lib/technik/sitzung";
 import { CHECK_ART_WORT, type CheckArt } from "../_lib/technik/typen";
 import { darfArt, darfPruefen, namensVorschlag, technikZugriff } from "../_lib/technik/zugriff";
+import { ladeRahmen } from "../_lib/technik/rahmen";
+import { CheckRahmen } from "../_ui/check/CheckRahmen";
 import { TechnikCheck } from "../_ui/check/TechnikCheck";
 import s from "../_ui/check/check.module.css";
 
@@ -34,11 +36,11 @@ export default async function TechnikSeite({ searchParams }: { searchParams: Pro
   const zugriff = await technikZugriff(cookie);
   if (!zugriff || !darfPruefen(zugriff)) {
     return (
-      <div className={s.telefon}>
+      <CheckRahmen aktiv="check" daten={await ladeRahmen(zugriff, null, null)}><div className={s.telefon}>
         <section className={s.karte} data-rolle="ohne-zugang">
           <Result status="info" title="Deine Sitzung ist abgelaufen" subTitle="Scanne den QR-Code am Fahrzeug erneut." extra={<a href="/login?callbackUrl=%2Ftechnik">Anmelden</a>} />
         </section>
-      </div>
+      </div></CheckRahmen>
     );
   }
   const db = getDb();
@@ -55,14 +57,14 @@ export default async function TechnikSeite({ searchParams }: { searchParams: Pro
     stammId = gewuenscht && alle.has(gewuenscht) ? gewuenscht : ausSitzung && alle.has(ausSitzung) ? ausSitzung : null;
     if (!stammId) {
       return (
-        <div className={s.telefon}>
+        <CheckRahmen aktiv="check" daten={await ladeRahmen(zugriff, null, null)}><div className={s.telefon}>
           <section className={s.karte}>
             <h1 className={s.titel}>{CHECK_ART_WORT[art]}</h1>
             <ul className={s.wahlListe} data-rolle="fahrzeugwahl">
               {fahrzeuge.map((f) => <li key={f.id}><Link href={`/technik?${new URLSearchParams({ fahrzeug: f.id, ...(art === "fuhrpark" ? { art } : {}) })}`}>{f.titel}</Link></li>)}
             </ul>
           </section>
-        </div>
+        </div></CheckRahmen>
       );
     }
   } else {
@@ -71,10 +73,14 @@ export default async function TechnikSeite({ searchParams }: { searchParams: Pro
   const kontext = ladeCheckKontext(db, stammId, art);
   if (!kontext) {
     return (
-      <div className={s.telefon}>
+      <CheckRahmen aktiv="check" daten={await ladeRahmen(zugriff, null, null)}><div className={s.telefon}>
         <section className={s.karte}><Result status="warning" title="Dieses Fahrzeug gibt es nicht mehr." /></section>
-      </div>
+      </div></CheckRahmen>
     );
   }
-  return <TechnikCheck key={`${art}:${kontext.stammId}`} kontext={kontext} name={namensVorschlag(zugriff)} fahrzeuge={fahrzeuge} angemeldet={zugriff.art === "konto"} />;
+  return (
+    <CheckRahmen aktiv="check" daten={await ladeRahmen(zugriff, await leseSitzung(cookie), kontext.stammId)}>
+      <TechnikCheck key={`${art}:${kontext.stammId}`} kontext={kontext} name={namensVorschlag(zugriff)} fahrzeuge={fahrzeuge} angemeldet={zugriff.art === "konto"} />
+    </CheckRahmen>
+  );
 }

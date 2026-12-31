@@ -275,7 +275,7 @@ export const fahrzeugmeldung = sqliteTable("fahrzeugmeldung", {
   notizen: text("notizen"),
   massnahme: text("massnahme"),
   erledigtAm: text("erledigt_am"),
-  /** Wer gemeldet hat; leer = aus einem Check ohne Namen. */
+  /** Wer gemeldet hat; leer = ohne Namen gemeldet. */
   name: text("name").notNull(),
   gemeldetAm: integer("gemeldet_am", { mode: "timestamp" }).notNull(),
   /** Anzahl der Fotos unter `meldungen/<id>-<n>.jpg`. */
