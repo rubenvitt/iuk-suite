@@ -202,10 +202,19 @@ describe("Schreiben", () => {
     expect(anzahl("meldungsergaenzung")).toBe(0);
   });
 
-  it("ohne Name, ohne Punkt, mit fremdem Punkt oder ohne Text: abgelehnt", async () => {
+  it("ohne Namen geht die Meldung durch, neu und als Ergänzung (IDA-534)", async () => {
+    const f = fahrzeug("11-83-1");
+    expect((await post({ ...meldung(f), name: " " })).status).toBe(200);
+    expect(db.$client.prepare("SELECT name FROM fahrzeugmeldung").all()).toEqual([{ name: "" }]);
+    const dazu = { punkt: "bremslicht", mangel: { art: "bekannt", schluessel: "b", meldungId: meldungId(), beobachtung: "Flackert auch", fotos: 0 } };
+    expect((await post({ ...meldung(f, [dazu], "v2"), name: "" })).status).toBe(200);
+    expect(db.$client.prepare("SELECT name FROM meldungsergaenzung").all()).toEqual([{ name: "" }]);
+  });
+
+  it("ohne Punkt, mit fremdem Punkt oder ohne Text: abgelehnt", async () => {
     const f = fahrzeug("11-83-1");
     for (const s of [
-      { ...meldung(f), name: " " }, meldung(f, []), meldung(f, [{ ...neu(), punkt: "ladebordwand" }]), meldung(f, [neu({ beschreibung: "  " })]),
+      meldung(f, []), meldung(f, [{ ...neu(), punkt: "ladebordwand" }]), meldung(f, [neu({ beschreibung: "  " })]),
     ]) expect((await post(s)).status).toBe(400);
     expect(anzahl("fahrzeugmeldung")).toBe(0);
   });

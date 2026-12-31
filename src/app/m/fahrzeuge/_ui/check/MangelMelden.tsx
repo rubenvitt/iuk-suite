@@ -101,7 +101,7 @@ export function MangelMelden({ kontext, name: namensVorschlag, fahrzeuge, meldel
     stand: { name, eintraege, schritt },
     wiederherstellen: (w) => {
       const da = Object.fromEntries(Object.entries(w.eintraege ?? {}).filter(([p]) => p === ANDERER || bekannterPunkt.has(p)));
-      setName(w.name || namensVorschlag);
+      setName(w.name ?? namensVorschlag);
       setEintraege(da);
       setSchritt(w.schritt === "form" && Object.keys(da).length > 0 ? "form" : "wahl");
     },
@@ -149,7 +149,7 @@ export function MangelMelden({ kontext, name: namensVorschlag, fahrzeuge, meldel
       if (e.art === "bekannt" ? !e.text.trim() : !beschreibungAus(f, e.text, e.fahren)) return { feld, fehler: `Es fehlt eine Antwort: „${e.art === "neu" ? f.was : WAS_GESEHEN}“` };
       if (e.art === "neu" && typeof f.lage !== "string" && !lageAus(f, e.fahren)) return { feld, fehler: `Es fehlt eine Antwort: „${f.lage.frage}“` };
     }
-    return name.trim() ? null : { feld: "name", fehler: "Name fehlt." };
+    return null;
   }
 
   function senden() {
@@ -310,10 +310,9 @@ export function MangelMelden({ kontext, name: namensVorschlag, fahrzeuge, meldel
               </section>
             );
           })}
-          <section className={s.karte} data-feld="name">
-            <label className={s.feldTitel} htmlFor="melden-name">Vor- und Nachname</label>
+          <section className={s.karte}>
+            <label className={s.feldTitel} htmlFor="melden-name">Dein Name (freiwillig)</label>
             <Input id="melden-name" autoComplete="name" maxLength={NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
-            {fehlerAn("name")}
           </section>
           <EntwurfHinweis entwurf={entwurf} />
           <div className={s.fuss}>

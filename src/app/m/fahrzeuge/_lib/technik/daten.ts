@@ -153,8 +153,7 @@ export interface MeldungErgebnis {
  */
 export function speichereMeldungen(db: FahrzeugeSchreiber, s: MeldungSendung, jetzt = new Date()): MeldungErgebnis {
   const name = s.name.trim();
-  // Im Check ist der Name keine Pflicht; „ohne Namen“ steht als leere Zeichenkette in der Datenbank.
-  if (!name && s.herkunft === "direkt") throw new TechnikFehler("Name fehlt.", "name");
+  // Der Name ist keine Pflicht; „ohne Namen“ steht als leere Zeichenkette in der Datenbank.
   const positionen = new Set(s.meldungen.map((m) => m.position));
   if (positionen.size !== s.meldungen.length) throw new Error("Eine Position steht doppelt in der Sendung.");
   for (const m of s.meldungen) if (!m.beschreibung.trim()) throw new TechnikFehler("Beschreibung fehlt.", `meldungen.${m.position}.beschreibung`);

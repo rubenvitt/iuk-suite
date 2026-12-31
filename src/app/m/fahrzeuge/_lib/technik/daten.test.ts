@@ -234,11 +234,10 @@ describe("speichereMeldungen", () => {
     expect(einsatz(db, f.id).status).toBe("einsatzbereit");
   });
 
-  it("lehnt fehlenden Namen, leere Beschreibung, doppelte Position und fremdes Fahrzeug ab", () => {
+  it("lehnt leere Beschreibung, doppelte Position und fremdes Fahrzeug ab", () => {
     const db = testDb();
     const f = fahrzeug(db, "11-83-1");
     const g = fahrzeug(db, "11-83-2");
-    expect(() => speichereMeldungen(db, sendung(f.id, { herkunft: "direkt", name: " " }), JETZT)).toThrow(TechnikFehler);
     expect(() => speichereMeldungen(db, sendung(f.id, { meldungen: [mangel({ beschreibung: "  " })] }), JETZT)).toThrow("Beschreibung fehlt.");
     expect(() => speichereMeldungen(db, sendung(f.id, { meldungen: [mangel(), mangel()] }), JETZT)).toThrow(/doppelt/);
     expect(() => speichereMeldungen(db, sendung("gibt-es-nicht"), JETZT)).toThrow(NichtGefunden);

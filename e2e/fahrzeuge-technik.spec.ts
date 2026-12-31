@@ -116,7 +116,7 @@ test("Mangel am Fahrzeug melden: vom Fahrzeug-QR zur Ausrüstung und zurück, un
   await expect(mangel).toHaveCount(1);
   await mangel.locator("[data-rolle='beschreibung']").fill(`E2E Blinker vorn links flackert ${BESCHREIBUNG}`);
   await mangel.getByRole("radio", { name: "Ja", exact: true }).click();
-  await page.getByLabel("Vor- und Nachname").fill("Erika Beispiel");
+  await page.getByLabel("Dein Name (freiwillig)").fill("Erika Beispiel");
   const ausDemLagerbuch = gesendet(page);
   await page.locator("[data-rolle='senden']").click();
   expect((await ausDemLagerbuch).status()).toBe(200);
@@ -151,7 +151,8 @@ test("Mangel am Fahrzeug melden: vom Fahrzeug-QR zur Ausrüstung und zurück, un
   await telefon.locator("[data-rolle='weiter']").click();
   await telefon.locator("[data-rolle='beschreibung']").fill(`E2E Sitzbezug gerissen ${BESCHREIBUNG}`);
   await telefon.getByRole("radio", { name: "Ja", exact: true }).click();
-  await telefon.getByLabel("Vor- und Nachname").fill("Max Beispiel");
+  // Der Name bleibt frei.
+  await expect(telefon.getByLabel("Dein Name (freiwillig)")).toHaveValue("");
   const ueberLink = gesendet(telefon);
   await telefon.locator("[data-rolle='senden']").click();
   expect((await ueberLink).status()).toBe(200);

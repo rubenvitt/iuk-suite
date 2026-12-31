@@ -48,7 +48,7 @@ describe("MangelMelden", () => {
     expect(query("[data-rolle='weiter']").textContent).toBe("1 Punkt melden");
   });
 
-  it("fragt nur, was zum Punkt passt: das Bremslicht geht ohne Text, mit angetippten Stellen", async () => {
+  it("fragt nur, was zum Punkt passt: das Bremslicht geht ohne Text und ohne Namen, mit angetippten Stellen", async () => {
     await zeige();
     await click("input[data-punkt='bremslicht']");
     await click("[data-rolle='weiter']");
@@ -57,7 +57,6 @@ describe("MangelMelden", () => {
     await clickElement(knoepfe[2]);
     await clickElement(queryAll("[data-rolle='mangel'] [role='group'] button")[0]);
     await wahl("bremslicht", "Ja");
-    await fill("#melden-name", "Erika Beispiel");
     await click("[data-rolle='senden']");
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const daten = JSON.parse(String((fetchMock.mock.calls[0][1].body as FormData).get("daten")));
