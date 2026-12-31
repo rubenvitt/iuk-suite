@@ -14,7 +14,7 @@ import {
 } from "../../_lib/technik/typen";
 import { feldHilfe, useAktion } from "../akte/useAktion";
 import { EinsatzDialog } from "./EinsatzDialog";
-import { EinsatzChip, MeldungStatusChip, zeitText } from "./teile";
+import { EinsatzChip, MeldungStatusChip, mitPunkt, zeitText } from "./teile";
 import s from "./technik.module.css";
 
 /** Die Fotos einer Meldung (`m`) oder Ergänzung (`e`) als Vorschau; ein Tipp öffnet das Bild (`technik/foto/route.ts`). */
@@ -62,7 +62,7 @@ export function MeldungDetail({ meldung: m, heute, name = "" }: { meldung: Detai
               <dt>Fahrzeug</dt>
               <dd>{m.fahrzeugDa ? <Link href={`/fahrzeug/${m.stammId}`}>{m.fahrzeug}</Link> : m.fahrzeug}</dd>
               {m.einsatz ? <><dt>Einsatzbereitschaft</dt><dd data-rolle="einsatz"><EinsatzChip einsatz={m.einsatz} /></dd></> : null}
-              <dt>Gemeldet</dt><dd>{zeitText(m.gemeldetAm)} von {m.name}</dd>
+              <dt>Gemeldet</dt><dd>{zeitText(m.gemeldetAm)}{m.name ? ` von ${m.name}` : ""}</dd>
               <dt>Herkunft</dt><dd>{HERKUNFT_WORT[m.herkunft]}</dd>
               <dt>Prüfpunkt</dt><dd>{m.punktTitel ? (kategorie ? `${kategorie} · ${m.punktTitel}` : m.punktTitel) : "freier Eintrag"}</dd>
               {m.schadensstelle ? <><dt>Schadensstelle</dt><dd>{m.schadensstelle}</dd></> : null}
@@ -77,7 +77,7 @@ export function MeldungDetail({ meldung: m, heute, name = "" }: { meldung: Detai
               <ul className={s.liste}>
                 {m.ergaenzungen.map((e) => (
                   <li key={e.id}>
-                    <span className={s.unter}>{zeitText(e.am)} · {e.name}</span>
+                    <span className={s.unter}>{mitPunkt(zeitText(e.am), e.name)}</span>
                     <span style={{ whiteSpace: "pre-line" }}>{e.beobachtung}</span>
                     {e.fotos > 0 ? <FotoReihe art="e" id={e.id} anzahl={e.fotos} /> : null}
                     {e.checkId ? <Link href={`/checks/${e.checkId}`} className={s.klein}>Zum Check</Link> : null}
@@ -93,7 +93,7 @@ export function MeldungDetail({ meldung: m, heute, name = "" }: { meldung: Detai
                 {m.verknuepfungen.map((v) => (
                   <li key={v.checkId}>
                     <Link href={`/checks/${v.checkId}`}>{CHECK_ART_WORT[v.checkArt]} vom {zeitText(v.abgeschlossenAm)}</Link>
-                    <span className={s.unter}>{v.name} · {v.art === "neu" ? "dort gemeldet" : "dort erneut gesehen"}</span>
+                    <span className={s.unter}>{mitPunkt(v.name, v.art === "neu" ? "dort gemeldet" : "dort erneut gesehen")}</span>
                   </li>
                 ))}
               </ul>
@@ -156,7 +156,7 @@ export function MeldungDetail({ meldung: m, heute, name = "" }: { meldung: Detai
                 {[...m.verlauf].reverse().map((v) => (
                   <li key={v.id}>
                     <span>{v.was}</span>
-                    <span className={s.unter}>{zeitText(v.am)} · {v.name}</span>
+                    <span className={s.unter}>{mitPunkt(zeitText(v.am), v.name)}</span>
                   </li>
                 ))}
               </ul>

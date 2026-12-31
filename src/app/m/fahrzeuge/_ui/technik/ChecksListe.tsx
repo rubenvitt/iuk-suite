@@ -24,7 +24,7 @@ const SPALTEN: Spalten = [
   { title: "Art", key: "art", render: (_: unknown, c: CheckZeile) => CHECK_ART_WORT[c.art] },
   { title: "Mängel", key: "maengel", render: (_: unknown, c: CheckZeile) => <Statuschip ton={c.maengel > 0 ? "warnung" : "ok"}>{maengelText(c.maengel)}</Statuschip> },
   { title: "Kilometer", key: "km", render: (_: unknown, c: CheckZeile) => <span className={`${s.ziffern} ${s.fest}`}>{c.km === null ? "—" : kmText(c.km)}</span> },
-  { title: "Name", key: "name", render: (_: unknown, c: CheckZeile) => c.name },
+  { title: "Name", key: "name", render: (_: unknown, c: CheckZeile) => c.name || "—" },
 ];
 
 /** Die Check-Historie (IDA-490): abgeschlossene Checks, neueste zuerst, mit der Zahl der Mängel. */

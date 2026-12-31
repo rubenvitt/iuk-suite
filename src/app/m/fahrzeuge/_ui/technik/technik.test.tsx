@@ -100,6 +100,13 @@ const detail = (teil: Partial<MeldungDetailDTO> = {}): MeldungDetailDTO => ({
 });
 
 describe("MeldungDetail", () => {
+  it("ohne Namen (IDA-533) bleibt kein leeres „von“ und kein loser Punkt stehen", async () => {
+    const m = detail({ name: "", verlauf: [{ id: "v1", am: "2026-12-28T09:15:00.000Z", name: "", was: "Gemeldet" }] });
+    await mount(<App><MeldungDetail meldung={{ ...m, verknuepfungen: [{ ...m.verknuepfungen[0]!, name: "" }] }} heute="2026-12-29" /></App>);
+    expect(document.body.textContent).not.toMatch(/ von (?!\S)|· *·/);
+    expect(queryAll("dd, span").map((x) => x.textContent!).filter((t) => /^ ?· |( ·| von) ?$/.test(t))).toEqual([]);
+  });
+
   it("bietet die Freigabe erst an, wenn der Server sie vorschlägt, und wählt den Status von vorher vor", async () => {
     const gesperrt: EinsatzStand = { status: "nicht_einsatzbereit", text: "Bremse", seit: "2026-12-28T09:15:00.000Z" };
     await mount(<App><MeldungDetail meldung={detail({ einsatz: gesperrt })} heute="2026-12-29" /></App>);

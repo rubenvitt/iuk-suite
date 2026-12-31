@@ -19,7 +19,7 @@ import { maengelText } from "../technik/ChecksListe";
 import { werkstattSetzenAction } from "../../_actions/technik";
 import { EINSATZ_WORT } from "../../_lib/technik/typen";
 import { EinsatzDialog } from "../technik/EinsatzDialog";
-import { EinsatzChip, MeldungsPunkte, zeitText } from "../technik/teile";
+import { EinsatzChip, MeldungsPunkte, mitPunkt, zeitText } from "../technik/teile";
 import { StellplatzKarte } from "../halle/StellplatzKarte";
 import type { StellplatzWahl } from "../../_lib/halle/regeln";
 import { ErledigtDialog, KilometerDialog, PruefungDialog, ReifensatzDialog, ReifenwechselDialog } from "./Dialoge";
@@ -385,7 +385,7 @@ export function Fahrzeugakte({ eintrag, darfVerwalten, heute, verweise, checks =
                 {checks.map((c) => (
                   <li key={c.id}>
                     <Link href={`/checks/${c.id}`}>{CHECK_ART_WORT[c.art]} vom {zeitText(c.abgeschlossenAm, false)}</Link>
-                    <span className={s.unter}>{c.name} · {maengelText(c.maengel)}</span>
+                    <span className={s.unter}>{mitPunkt(c.name, maengelText(c.maengel))}</span>
                   </li>
                 ))}
               </ul>
