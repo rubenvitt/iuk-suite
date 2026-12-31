@@ -67,8 +67,13 @@ export function altTokenZiel(
   return `/t/${code}`;
 }
 
-/** Boot-Meldungen. Leer, solange `RADIO_ALT_TOKEN` nicht gesetzt ist. WIRFT NIE. */
-export function altTokenFehler(env: EnvLike = process.env, jetzt: Date = new Date()): string[] {
+/**
+ * Startabbrüche. Leer, solange `RADIO_ALT_TOKEN` nicht gesetzt ist. WIRFT NIE.
+ *
+ * ⛔ Ein ABGELAUFENES Datum gehört nicht hierher: die Brücke ist dann bloß aus. Als Abbruch hätte
+ * es am Ablauftag jeden Neustart der ganzen Suite verhindert. Es meldet `altTokenAbgelaufen`.
+ */
+export function altTokenFehler(env: EnvLike = process.env): string[] {
   if (!env.RADIO_ALT_TOKEN?.trim()) return [];
   const fehler: string[] = [];
 
@@ -79,11 +84,15 @@ export function altTokenFehler(env: EnvLike = process.env, jetzt: Date = new Dat
     fehler.push(`RADIO_ALT_TOKEN_CODE=${code} hat nicht die Form eines Zugangscodes (sieben Vierergruppen, wie gedruckt).`);
   }
 
-  const bis = ablauf(env);
-  if (!bis) {
+  if (!ablauf(env)) {
     fehler.push("RADIO_ALT_TOKEN ist gesetzt, aber RADIO_ALT_TOKEN_BIS fehlt oder ist kein Datum der Form YYYY-MM-DD: die Brücke für den alten QR-Code braucht ein Ablaufdatum.");
-  } else if (jetzt.getTime() >= bis.getTime()) {
-    fehler.push(`RADIO_ALT_TOKEN_BIS=${env.RADIO_ALT_TOKEN_BIS?.trim()} liegt in der Vergangenheit: die Brücke ist abgelaufen — Variable leeren oder Datum verlängern.`);
   }
   return fehler;
+}
+
+/** Die Warnung für eine abgelaufene Brücke, sonst `null`. Kein Startabbruch. */
+export function altTokenAbgelaufen(env: EnvLike = process.env, jetzt: Date = new Date()): string | null {
+  const bis = ablauf(env);
+  if (!env.RADIO_ALT_TOKEN?.trim() || !bis || jetzt.getTime() < bis.getTime()) return null;
+  return `RADIO_ALT_TOKEN_BIS=${env.RADIO_ALT_TOKEN_BIS?.trim()} ist erreicht: die Brücke für den alten QR-Code ist aus — die drei Variablen leeren oder das Datum verlängern.`;
 }
