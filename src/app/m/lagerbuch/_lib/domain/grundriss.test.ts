@@ -45,3 +45,21 @@ describe("Grundriss der Lagekarte (IDA-484)", () => {
     expect(rundgang(faecher).map((f) => f.name)).toEqual(["links vorn", "links hinten", "heck", "innen", "rechts", "vorn"]);
   });
 });
+
+describe("Vorgabe bei vielen Fächern (IDA-529)", () => {
+  const viele = (seite: "innen" | "tragbar" | "links" | "heck", n: number) =>
+    Array.from({ length: n }, (_, i) => ({ name: `${seite} ${i + 1}`, seite, reihenfolge: i + 1 }));
+  const ueberlappt = (kaesten: { x: number; y: number; breite: number; hoehe: number }[]) =>
+    kaesten.some((a, i) => kaesten.slice(i + 1).some((b) =>
+      a.x < b.x + b.breite && b.x < a.x + a.breite && a.y < b.y + b.hoehe && b.y < a.y + a.hoehe));
+
+  it("legt die Fächer nebeneinander, nie übereinander", () => {
+    const alle = [...viele("links", 5), ...viele("heck", 3), ...viele("innen", 9), ...viele("tragbar", 17)];
+    expect(ueberlappt([...vorgabeKaesten(alle).values()])).toBe(false);
+    expect(ueberlappt([...vorgabeKaesten(viele("innen", 20)).values()])).toBe(false);
+  });
+
+  it("verteilt viele tragbare Fächer auf Reihen, statt sie ein Feld schmal zu machen", () => {
+    for (const k of vorgabeKaesten(viele("tragbar", 17)).values()) expect(k.breite).toBeGreaterThanOrEqual(5);
+  });
+});

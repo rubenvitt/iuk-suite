@@ -53,6 +53,19 @@
   pointer-events: none;
 }
 
+/* IDA-529 — die Skizze im Check (`CheckSkizze.tsx`): was heute nicht dran ist, tritt zurück. */
+.skizze {
+  line-height: normal;
+}
+
+.fach[data-stand="ruht"] rect {
+  stroke: var(--lb-linie);
+}
+
+.fach[data-stand="ruht"] text {
+  fill: var(--lb-stahl);
+}
+
 .fach[role="button"] {
   cursor: pointer;
 }
@@ -64,6 +77,14 @@
 .fach[role="button"]:focus-visible rect {
   stroke: var(--lb-tinte);
   stroke-width: 2.4;
+}
+
+.fach[data-stand="aktuell"] rect {
+  fill: var(--lb-aktiv);
+}
+
+.fach[data-stand="aktuell"] text {
+  fill: var(--lb-aktiv-text);
 }
 
 .fach[data-stand="erledigt"] rect {

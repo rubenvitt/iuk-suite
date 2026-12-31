@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { warteAufGestreamteInhalte } from "./fixtures";
+import { messeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
 import {
   E2E_FAHRZEUG_ANDERES_NAME,
   E2E_TOKEN_CHECK,
@@ -72,7 +72,8 @@ test.describe("IDA-446 — Telefon 390×844", () => {
 
     await expect(page.locator("[data-rolle='fachleiste']")).toBeHidden();
     expect(await zaehlzeileEinzeilig(page)).toBe(false);
-    const stand = await kasten(page, "[data-rolle='zaehl-stand']");
+    // Die Leiste taucht 200 ms lang 6 px von unten auf und liegt am Telefon bündig (IDA-529).
+    const stand = await messeWennRuhig(page.locator("[data-rolle='zaehl-stand']").first());
     const main = await kasten(page, "main");
     expect(stand.y + stand.height).toBeLessThanOrEqual(main.y + main.height);
     expect(stand.width).toBeGreaterThan(300);

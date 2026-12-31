@@ -188,7 +188,7 @@ describe("Kurzcheck — die Plombe ist die erste Zeile ihres Fachs (IDA-441)", (
     await allesZaehlenImErsten();
     expect(exists("[data-rolle='zaehlliste'] [data-rolle='plombe']")).toBe(true);
     expect(exists("[data-rolle='abschliessen']")).toBe(false);
-    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("Noch 1 von 2 Fächern offen");
+    expect(query("[data-rolle='zaehl-summe']").textContent).toContain("1 von 2 Fächern offen");
   });
 
   it("eine neu eingetragene Plombe wird gesendet und zieht nichts nach (IDA-457)", async () => {

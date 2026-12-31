@@ -132,3 +132,38 @@ describe("IDA-446 — die Fachleiste im Zählschritt", () => {
     expect(query("[data-rolle='abschlussleiste'] [data-rolle='holen']").textContent).toBe("Holen · 3 Teile");
   });
 });
+
+describe("IDA-529 — die Skizze über den Fächern", () => {
+  it("ein Tipp auf ein Fach am Fahrzeug öffnet es; was daneben liegt, steht nur in der Liste", async () => {
+    const namen = Array.from({ length: 20 }, (_, i) => `Fach ${i + 1}`);
+    await mount(
+      <CheckFlow
+        kontoZugang={false}
+        entnahmebox={null}
+        art="voll"
+        fahrzeug={FZ}
+        soll={namen.map((n, i) => POS(`sp-${i}`, `a${i}`, n))}
+        stichprobe={null}
+        plomben={[]}
+        geraete={[]}
+        flaschen={[]}
+        verfall={{}}
+        faecherFolge={namen.map((fach) => ({ fach, lage: null }))}
+        grundriss={{
+          umriss: "lang",
+          faecher: namen.map((name, i) => ({
+            name, seite: i < 3 ? "innen" as const : "tragbar" as const, reihenfolge: i < 3 ? i + 1 : i - 2, schritt: i + 1,
+          })),
+        }}
+        warn={WARN}
+        andereEinheitErreichbar
+        letzterCheckText={null}
+      />,
+    );
+    expect(queryAll("[data-rolle='lagekarte'] [role='button']").map((e) => e.getAttribute("aria-label"))).toEqual(["Fach 1", "Fach 2", "Fach 3"]);
+    expect(offenesFach()).toBe("Fach 1");
+    await clickElement(query("[data-rolle='lagekarte'] [aria-label='Fach 3']"));
+    expect(offenesFach()).toBe("Fach 3");
+    expect(queryAll("[data-rolle='lagekarte'] [aria-current='true']").map((e) => e.getAttribute("aria-label"))).toEqual(["Fach 3"]);
+  });
+});
