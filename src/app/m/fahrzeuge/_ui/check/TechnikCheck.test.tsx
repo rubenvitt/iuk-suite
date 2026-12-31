@@ -51,11 +51,24 @@ describe("TechnikCheck", () => {
       .toEqual(["Kraftstoff: Füllstand", "Kraftstoff: Ergebnis"]);
   });
 
-  it("ohne Name sendet nichts und nennt den Fehler", async () => {
+  it("ohne Kilometerstand sendet nichts und nennt den Fehler", async () => {
     await zeige();
     await click("[data-rolle='abschliessen']");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(query("[data-rolle='fehler-fuss']").textContent).toBeTruthy();
+  });
+
+  it("der Name steht als letztes Feld da, ohne ihn gehen Sperre und Check durch (IDA-533)", async () => {
+    await zeige();
+    expect(queryAll("input[type='text'], textarea").at(-1)!.id).toBe("technik-name");
+    await fill("[data-rolle='km']", "50100");
+    await clickElement(knopf("fahrlicht", "Mangel"));
+    await fill("[data-rolle='beschreibung']", "Abblendlicht links dunkel");
+    await clickElement(queryAll("[data-rolle='mangel'] [role='radio']").find((b) => b.textContent === "Nicht einsatzbereit")!);
+    await click("[data-rolle='sperren']");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls[0]![0]).toBe("/technik/sperren");
+    expect(JSON.parse((fetchMock.mock.calls[0]![1] as { body: FormData }).body.get("daten") as string)).toMatchObject({ name: "" });
   });
 
   it("ein neuer Mangel mit Einschätzung geht mit dem Check an die Route", async () => {

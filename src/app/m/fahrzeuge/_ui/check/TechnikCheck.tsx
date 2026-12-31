@@ -132,7 +132,7 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
     schluessel: `fahrzeuge:${kontext.art === "fuhrpark" ? "fuhrpark" : "technik"}:${kontext.stammId}`,
     stand: { name, km, kmBestaetigt, bemerkung, punkte, frei },
     wiederherstellen: (w) => {
-      setName(w.name || namensVorschlag); setKm(w.km ?? ""); setKmBestaetigt(w.kmBestaetigt ?? null); setBemerkung(w.bemerkung ?? "");
+      setName(w.name ?? namensVorschlag); setKm(w.km ?? ""); setKmBestaetigt(w.kmBestaetigt ?? null); setBemerkung(w.bemerkung ?? "");
       // Punkte, die es an diesem Fahrzeug nicht mehr gibt, fallen weg.
       setPunkte(Object.fromEntries(Object.entries(w.punkte ?? {}).filter(([p]) => punktSchluessel.has(p))));
       setFrei(w.frei ?? []);
@@ -207,7 +207,6 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
 
   async function sperren(ort: string | null, m: MangelEntwurf) {
     if (sperrt) return;
-    if (!name.trim()) { setFehler({ feld: "name", fehler: "Name fehlt." }); return; }
     if (!m.beschreibung.trim()) { setFehler({ feld: `mangel.${m.schluessel}.beschreibung`, fehler: "Beschreibung fehlt." }); return; }
     const vorgangId = m.sperre?.vorgangId ?? randomId();
     aendereMangel(ort, m.schluessel, { sperre: { vorgangId, meldungId: null } });
@@ -333,28 +332,23 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
         )}
       </section>
 
-      <section className={s.karte} data-feld="name">
-        <label className={s.feldTitel} htmlFor="technik-name">Vor- und Nachname</label>
-        <Input id="technik-name" autoComplete="name" maxLength={NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
-        {fehlerAn("name")}
-        {!kontext.anhaenger && (
-          <div data-feld="km" style={{ display: "grid", gap: 8 }}>
-            <label className={s.feldTitel} htmlFor="technik-km">Kilometerstand</label>
-            {kontext.kmAkte !== null ? <span className={s.unter} data-rolle="km-akte">Zuletzt {kmText(kontext.kmAkte)}</span> : null}
-            <Input
-              id="technik-km" inputMode="numeric" autoComplete="off" value={km} data-rolle="km"
-              onChange={(e) => setKm(e.target.value.replace(/\D/g, "").slice(0, 7))}
-            />
-            {kmNiedriger && kmWert !== null && kmBestaetigt !== kmWert && (
-              <div className={s.reihe} data-rolle="km-niedriger">
-                <span className={s.fehler}>{KM_NIEDRIGER}</span>
-                <Button onClick={() => setKmBestaetigt(kmWert)} data-rolle="km-stimmt">Stimmt so</Button>
-              </div>
-            )}
-            {fehlerAn("km")}
-          </div>
-        )}
-      </section>
+      {!kontext.anhaenger && (
+        <section className={s.karte} data-feld="km">
+          <label className={s.feldTitel} htmlFor="technik-km">Kilometerstand</label>
+          {kontext.kmAkte !== null ? <span className={s.unter} data-rolle="km-akte">Zuletzt {kmText(kontext.kmAkte)}</span> : null}
+          <Input
+            id="technik-km" inputMode="numeric" autoComplete="off" value={km} data-rolle="km"
+            onChange={(e) => setKm(e.target.value.replace(/\D/g, "").slice(0, 7))}
+          />
+          {kmNiedriger && kmWert !== null && kmBestaetigt !== kmWert && (
+            <div className={s.reihe} data-rolle="km-niedriger">
+              <span className={s.fehler}>{KM_NIEDRIGER}</span>
+              <Button onClick={() => setKmBestaetigt(kmWert)} data-rolle="km-stimmt">Stimmt so</Button>
+            </div>
+          )}
+          {fehlerAn("km")}
+        </section>
+      )}
 
       {kontext.vorlage.map((k) => (
         <section key={k.schluessel} className={s.karte} data-rolle="kategorie" data-kategorie={k.schluessel}>
@@ -409,6 +403,8 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
       <section className={s.karte}>
         <label className={s.feldTitel} htmlFor="technik-bemerkung">Bemerkung</label>
         <Input.TextArea id="technik-bemerkung" autoSize={{ minRows: 2 }} maxLength={BEMERKUNG_MAX} value={bemerkung} onChange={(e) => setBemerkung(e.target.value)} />
+        <label className={s.feldTitel} htmlFor="technik-name">Vor- und Nachname</label>
+        <Input id="technik-name" autoComplete="name" maxLength={NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
       </section>
 
       <div className={s.fuss}>

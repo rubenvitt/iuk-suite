@@ -55,6 +55,9 @@ export function MeldungsPunkte({ meldungen, verlinkt = false, className }: { mel
   );
 }
 
+/** Angaben mit Punkt dazwischen; eine leere fällt weg (ein Check geht auch ohne Namen, IDA-533). */
+export const mitPunkt = (...teile: string[]): string => teile.filter(Boolean).join(" · ");
+
 const zeitpunkt = (mitZeit: boolean): Intl.DateTimeFormatOptions =>
   mitZeit ? { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "2-digit", year: "numeric" };
 

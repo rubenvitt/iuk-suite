@@ -219,7 +219,7 @@ export const technikcheck = sqliteTable("technikcheck", {
   id: text("id").primaryKey(),
   stammId: text("stamm_id").notNull().references(() => stammfahrzeug.id),
   art: text("art", { enum: ["technisch", "fuhrpark"] }).notNull(),
-  /** Vor- und Nachname, Pflicht. */
+  /** Vor- und Nachname; leer = ohne Namen abgeschlossen. */
   name: text("name").notNull(),
   /** `null` beim Anhänger. */
   km: integer("km"),
@@ -275,7 +275,7 @@ export const fahrzeugmeldung = sqliteTable("fahrzeugmeldung", {
   notizen: text("notizen"),
   massnahme: text("massnahme"),
   erledigtAm: text("erledigt_am"),
-  /** Wer gemeldet hat. */
+  /** Wer gemeldet hat; leer = aus einem Check ohne Namen. */
   name: text("name").notNull(),
   gemeldetAm: integer("gemeldet_am", { mode: "timestamp" }).notNull(),
   /** Anzahl der Fotos unter `meldungen/<id>-<n>.jpg`. */

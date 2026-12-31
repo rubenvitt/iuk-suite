@@ -52,7 +52,7 @@ Wechsel ausgelöst hat), `bestaetigt` (boolean: ausdrückliche Bestätigung bei 
 
 ### `technikcheck` — abgeschlossene Checks (beide Arten)
 
-`id`, `stamm_id`, `art` (`technisch` · `fuhrpark`), `name` (Vor- und Nachname, Pflicht), `km` (null beim
+`id`, `stamm_id`, `art` (`technisch` · `fuhrpark`), `name` (Vor- und Nachname, seit IDA-533 leer erlaubt), `km` (null beim
 Anhänger), `km_vorher` (Stand der Akte beim Abschluss), `km_hinweis` (`uebernommen` · `gleich` ·
 `niedriger` · `anhaenger`), `vorlage` (JSON: die verwendete Fassung, Kategorien mit Punkten samt Titeln und
 Reihenfolge), `ergebnisse` (JSON, siehe unten), `bemerkung`, `abgeschlossen_am`, `vorgang_id` (UNIQUE,

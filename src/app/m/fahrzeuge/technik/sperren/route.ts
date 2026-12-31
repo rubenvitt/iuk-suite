@@ -39,7 +39,6 @@ export async function POST(req: Request): Promise<Response> {
     const eingabe = e.data;
     if (!darfFahrzeug(zugriff, eingabe.stammId)) return antwort(403, { ok: false, fehler: "Dieser Zugang gilt für ein anderes Fahrzeug." });
     if (!darfArt(zugriff, eingabe.art)) return antwort(403, { ok: false, fehler: "Für den Fuhrparkcheck fehlt dir das Recht." });
-    if (!eingabe.name) return antwort(400, { ok: false, fehler: "Name fehlt.", feld: "name" });
     if (!eingabe.beschreibung) return antwort(400, { ok: false, fehler: "Beschreibung fehlt.", feld: "beschreibung" });
 
     const db = getDb();
