@@ -1,0 +1,65 @@
+/*
+ * IDA-538 — Auswahl und Reiter der Verwaltung. Immer ein Raster, in dem jede Zeile die Breite füllt:
+ * lose umbrechende Pillen sehen zufällig aus. Ab 1100px stehen sie in einer Zeile nebeneinander.
+ */
+.pillen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  line-height: normal;
+}
+
+.pille {
+  flex: 1 1 calc(33.33% - 6px);
+  min-inline-size: 0;
+  min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--lb-linie);
+  border-radius: 8px;
+  background: var(--lb-karte);
+  color: var(--lb-tinte);
+  font: inherit;
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pille:hover:not(:disabled) {
+  border-color: var(--lb-tinte);
+  color: var(--lb-tinte);
+}
+
+.pille[aria-current],
+.pille[aria-pressed="true"] {
+  background: var(--lb-tinte);
+  border-color: var(--lb-tinte);
+  color: var(--lb-papier);
+}
+
+.pille:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.reiter {
+  margin-block-end: 24px;
+}
+
+@media (min-width: 1100px) {
+  .pillen {
+    flex-wrap: nowrap;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+  }
+
+  .pille {
+    flex: 0 1 auto;
+    padding-inline: 16px;
+  }
+}

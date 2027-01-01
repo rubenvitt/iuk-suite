@@ -217,6 +217,8 @@ export const fahrzeugTemplates = sqliteTable("fahrzeug_templates", {
   name: text("name").notNull(),
   aktiv: integer("aktiv", { mode: "boolean" }).notNull().default(true),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  /** IDA-538: der Fachplan der Vorlage; eine neue Einheit ohne Plan bekommt ihn mit. */
+  fachplanId: text("fachplan_id").references((): AnySQLiteColumn => fachplaene.id),
 });
 
 export const templatePositionen = sqliteTable(

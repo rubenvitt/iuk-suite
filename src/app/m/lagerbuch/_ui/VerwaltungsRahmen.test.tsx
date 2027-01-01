@@ -7,6 +7,7 @@ import { Shell } from "@/core/shell/Shell";
 import { LAGERBUCH_NAV } from "../_lib/nav";
 import s from "./verwaltung.module.css";
 import { VerwaltungsRahmen } from "./VerwaltungsRahmen";
+import { Bereichsreiter } from "./Bereichsreiter";
 import { Verwaltungsluft } from "./Verwaltungsluft";
 
 const QUELLE = readFileSync(
@@ -329,6 +330,8 @@ describe("VerwaltungsRahmen", () => {
     // nicht um Kopfzeile und Modulleiste.
     const luft = innen.props.children as ReactElement<{ children: unknown }>;
     expect(luft.type).toBe(Verwaltungsluft);
-    expect(luft.props.children).toBe(kind);
+    const inhalt = luft.props.children as ReactElement[];
+    expect(inhalt[0].type).toBe(Bereichsreiter); // IDA-538
+    expect(inhalt[1]).toBe(kind);
   });
 });

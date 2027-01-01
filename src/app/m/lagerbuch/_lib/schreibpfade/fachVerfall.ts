@@ -15,7 +15,7 @@
  * DAS AUDIT IST GEBÜNDELT: EIN EINTRAG JE AUFRUF, AKTION UND EINHEIT (Objekttyp `fach_verfaelle`),
  * nicht einer je Fach. Zeilentrigger schrieben „Angelegt · Verfall im Fach" für jedes Fach — die
  * Übernahme in 0028 allein für jedes Fach jeder Einheit. Die Tabelle hat deshalb keine Trigger
- * mehr (0029); jeder Schreibweg hier ruft `protokolliere`. Welches Fach welches Datum aus welchem
+ * mehr (0029); jeder Schreibweg hier ruft `protokolliereFachVerfall`. Welches Fach welches Datum aus welchem
  * Check bekam, steht weiter in der Zeile selbst (`quelleTyp`/`quelleId`). Fällt ein Fachdatum per
  * `ON DELETE CASCADE` mit seiner Soll-Position, protokolliert das deren eigener Trigger.
  */
@@ -32,7 +32,7 @@ type Aktion = "create" | "update" | "delete";
  * Ein Audit-Eintrag je Einheit — in DERSELBEN Transaktion wie die Änderung, über dieselben
  * SQL-Funktionen wie die Trigger (Person, Zeit, geschützte Kennung), also auch zurückgerollt mit ihr.
  */
-function protokolliere(db: Schreiber, aktion: Aktion, lagerortIds: Iterable<string>): void {
+export function protokolliereFachVerfall(db: Schreiber, aktion: Aktion, lagerortIds: Iterable<string>): void {
   for (const lagerortId of new Set(lagerortIds)) {
     db.run(sql`INSERT INTO audit_outbox (id, occurred_at, module, action, object_type, object_ref, actor, result, origin, correlation_id)
       VALUES (suite_audit_id(), suite_audit_now(), 'lagerbuch', ${aktion}, 'fach_verfaelle', suite_audit_reference(${lagerortId}), suite_audit_actor(), 'success', 'database', suite_audit_correlation())`);
@@ -71,7 +71,7 @@ export function loescheFachVerfallFuerArtikel(
     .all().map((p) => p.id);
   if (ids.length === 0) return;
   const { changes } = db.delete(fachVerfall).where(inArray(fachVerfall.sollPositionId, ids)).run();
-  if (changes > 0) protokolliere(db, "delete", [lagerortId]);
+  if (changes > 0) protokolliereFachVerfall(db, "delete", [lagerortId]);
 }
 
 /** Vor einem Hard-Delete eines Lagerorts bzw. Artikels (wie `loescheVerfallFuer`). */
@@ -84,7 +84,7 @@ export function loescheFachVerfallFuer(
   const einheiten = einheitenMitFachdatum(db, ids);
   if (einheiten.length === 0) return;
   db.delete(fachVerfall).where(inArray(fachVerfall.sollPositionId, ids)).run();
-  protokolliere(db, "delete", einheiten);
+  protokolliereFachVerfall(db, "delete", einheiten);
 }
 
 /** Entfernt die Angabe GENAU EINER Position — wenn sie zum Grabstein wird. */
@@ -92,7 +92,7 @@ export function loescheFachVerfallDerPosition(db: Schreiber, sollPositionId: str
   const einheiten = einheitenMitFachdatum(db, [sollPositionId]);
   if (einheiten.length === 0) return;
   db.delete(fachVerfall).where(eq(fachVerfall.sollPositionId, sollPositionId)).run();
-  protokolliere(db, "delete", einheiten);
+  protokolliereFachVerfall(db, "delete", einheiten);
 }
 
 /**
@@ -172,7 +172,7 @@ export function setzeFachVerfaelle(
       })
       .run();
   }
-  for (const aktion of aktionen) protokolliere(db, aktion, [lagerortId]);
+  for (const aktion of aktionen) protokolliereFachVerfall(db, aktion, [lagerortId]);
 
   const gesendet = new Set(werte.map((w) => w.sollPositionId));
   for (const artikelId of artikelIds) {

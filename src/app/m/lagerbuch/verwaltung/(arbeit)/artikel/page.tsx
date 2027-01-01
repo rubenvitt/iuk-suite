@@ -8,6 +8,7 @@ import { fahrzeugListe } from "../../../_lib/lesepfade/fahrzeuge";
 import { ausgeblendeteKategorienVon } from "../../../_lib/lesepfade/kategorien";
 import { einWert } from "../../../_lib/suchparameter";
 import { requireLagerbuchAdmin } from "../../../_lib/zugang";
+import { LinkKnopf } from "../../../_ui/LinkKnopf";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { ArtikelTable, type ArtikelAnzeigeZeile } from "./ArtikelTable";
 
@@ -73,6 +74,12 @@ export function artikelSeitenInhalt(
       <SeitenKopf
         titel="Artikel & Bestand"
         beschreibung="Handlager"
+        aktionen={(
+          <>
+            <LinkKnopf href="/helfer">Entnehmen</LinkKnopf>
+            <LinkKnopf href="/auffuellen">Auffüllen</LinkKnopf>
+          </>
+        )}
       />
       <ArtikelTable
         zeilen={zeilen}

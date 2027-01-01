@@ -14,6 +14,7 @@ import { befehle, istPalettenKuerzel, type Befehl } from "@/core/shell/befehle";
 import { usePalettenKuerzel } from "@/core/shell/Befehlspalette";
 import type { Auswahl, GeordneterEintrag } from "@/core/shell/launcherAuswahl";
 import { gruppiereNav } from "@/core/shell/navAbschnitte";
+import { bereichVon, menuepunkte, menueTitel } from "@/core/shell/navBereiche";
 import { NavIkone } from "@/core/shell/navIkonen";
 import { Nutzermenue } from "@/core/shell/Nutzermenue";
 import { ortSeite } from "@/core/shell/ortTitel";
@@ -199,6 +200,7 @@ export function Navigator({
   }
 
   const aktiv = aktiverEintrag(pfad, nav);
+  const bereich = aktiv ? bereichVon(nav, aktiv.schluessel) : null;
   // Das Portal steht als eigener Eintrag am Fuß der App-Ebene, nicht noch einmal in einem Bereich.
   const gruppen = useMemo(
     () => appEbene(eintraege.filter((e) => e.key !== "portal"), auswahl, bereiche),
@@ -411,7 +413,7 @@ export function Navigator({
             {mitNeuigkeiten && daten.neuigkeiten ? <MenueNeuigkeiten daten={daten.neuigkeiten} /> : null}
             {nav.length > 0 ? (
               <div data-testid={`modulleiste${testIdZusatz}`}>
-                {gruppiereNav(nav).map((g) => (
+                {gruppiereNav(menuepunkte(nav)).map((g) => (
                   <div key={g.titel ?? "__ohne"} className={m.gruppe}>
                     {g.titel ? (
                       <div data-testid="nav-abschnitt" className={m.abschnitt}>
@@ -424,11 +426,11 @@ export function Navigator({
                         href={e.href}
                         data-testid="nav-link"
                         className={m.eintrag}
-                        aria-current={aktiv?.schluessel === e.key ? (aktiv.genau ? "page" : "true") : undefined}
+                        aria-current={bereich === e.key ? (aktiv?.genau && aktiv.schluessel === e.key ? "page" : "true") : undefined}
                         onClick={aufNavigation}
                       >
                         <NavIkone name={e.ikon} />
-                        <span className={m.eintragText}>{e.title}</span>
+                        <span className={m.eintragText}>{menueTitel(e)}</span>
                       </Link>
                     ))}
                   </div>

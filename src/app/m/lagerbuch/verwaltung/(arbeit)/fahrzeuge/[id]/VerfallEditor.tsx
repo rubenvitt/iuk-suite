@@ -22,7 +22,7 @@ import { inDerEinheit, type Einheitenart } from "../../../../_lib/konstanten";
 import { SCHRIFT } from "../../../../_lib/schrift";
 import { AussondernDialog } from "./AussondernDialog";
 import { RuecklaufDialog, type RuecklaufZiel } from "./RuecklaufDialog";
-import { Chip } from "../../../../_ui/Chip";
+import blatt from "../../../../_ui/fachblatt/fachblatt.module.css";
 import { Ikone } from "../../../../_ui/ikonen";
 import { keinMonat, monatAusPicker, monatAusText } from "../../../../_ui/monat";
 import { MonatsFeld } from "../../../../_ui/MonatsFeld";
@@ -112,7 +112,7 @@ function sucheTrifft(zeile: VerfallAnzeigeZeile, suche: string): boolean {
  * Feld; Escape bricht ab. Die Meldung gehoert der Zelle, nicht dem Fehlersatz
  * der Tabelle: der traegt Schreibfehler, und beide duerfen sich nicht loeschen.
  */
-function VerfallZelle({
+export function VerfallZelle({
   artikelName,
   monat,
   gesperrt,
@@ -334,20 +334,16 @@ export function VerfallEditor({
     />
   );
 
-  const statusChips = (eintrag: VerfallAnzeigeZeile) => (
-    // 6 liegt nicht auf der SPACE-Skala — enger Chip-Zeilenabstand wie in
-    // der Fahrzeugliste.
-    <Flex gap={6} wrap>
-      {eintrag.statusText && eintrag.statusTon ? (
-        <Chip ton={eintrag.statusTon}>{eintrag.statusText}</Chip>
-      ) : (
-        <Chip ton="grau">nicht erfasst</Chip>
-      )}
-      {unterSoll(eintrag) ? (
-        // Dasselbe Wort und derselbe Ton wie in der Fahrzeugliste.
-        <Chip ton="rot" zeichen="warnung">unter Soll</Chip>
-      ) : null}
-    </Flex>
+  /**
+   * Nur was zu tun ist, als Text und ohne Etikett (IDA-538). Ein gutes Datum und ein fehlendes stehen
+   * schon in der Spalte „Verfall".
+   */
+  const zuTun = (eintrag: VerfallAnzeigeZeile) => (
+    <span data-rolle="status" style={{ display: "grid", fontWeight: 600 }}>
+      {eintrag.statusText && eintrag.statusTon !== null && eintrag.statusTon !== "ok"
+        ? <span className={eintrag.abgelaufen ? blatt.rot : undefined}>{eintrag.statusText}</span> : null}
+      {unterSoll(eintrag) ? <span className={blatt.rot}>unter Soll</span> : null}
+    </span>
   );
 
   /*
@@ -408,7 +404,7 @@ export function VerfallEditor({
       key: "status",
       width: BREITE.status,
       sorter: nachZahl<VerfallAnzeigeZeile>(dringlichkeit),
-      render: (_statusText: string | null, eintrag) => statusChips(eintrag),
+      render: (_statusText: string | null, eintrag) => zuTun(eintrag),
     },
     {
       title: "Fach",
@@ -534,7 +530,7 @@ export function VerfallEditor({
                   {istSoll(eintrag)}
                   {verfallZelle(eintrag)}
                 </div>
-                {statusChips(eintrag)}
+                {zuTun(eintrag)}
               </article>
             )}
             kartenHoehe={150}

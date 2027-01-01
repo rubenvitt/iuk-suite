@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { MenueRahmen } from "@/core/shell/MenueRahmen";
 import { Arbeitsdichte } from "@/core/theme/Arbeitsdichte";
 import { LAGERBUCH_NAV } from "../_lib/nav";
+import { Bereichsreiter } from "./Bereichsreiter";
 import s from "./verwaltung.module.css";
 
 /**
@@ -56,7 +57,10 @@ export function DruckRahmen({ children }: { children: ReactNode }) {
   return (
     <div className={s.modul}>
       <MenueRahmen moduleKey="lagerbuch" nav={LAGERBUCH_NAV} druck>
-        <Arbeitsdichte>{children}</Arbeitsdichte>
+        <Arbeitsdichte>
+          <Bereichsreiter />
+          {children}
+        </Arbeitsdichte>
       </MenueRahmen>
     </div>
   );

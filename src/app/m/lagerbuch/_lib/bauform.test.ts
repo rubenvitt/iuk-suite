@@ -1269,6 +1269,8 @@ describe("§7.1 — die Ansichtsklasse wird nicht still unterlaufen", () => {
       "Fachgruppen.tsx", "Stammdaten.tsx", "LinkKnopf.tsx", "MonatsFeld.tsx", "FachFeld.tsx",
       "EinheitEingabe.tsx", "AufStueckUmstellen.tsx", "ReihenfolgeDialog.tsx",
       "feldFehler.ts",
+      // IDA-538: das Fachblatt der Verwaltung (Fahrzeuge, Taschen, Vorlagen), `_ui/fachblatt/`.
+      "FachBlatt.tsx", "FachInhalt.tsx", "PositionBlatt.tsx", "Umlegen.tsx", "VerbundeneEinheiten.tsx",
     ]);
     //
     // NACHTRAG 16.09.2026 (DRK-313): `auffuellen/` kommt als fuenfter Ast dazu.
@@ -1328,8 +1330,8 @@ describe("§7.1 — die Ansichtsklasse wird nicht still unterlaufen", () => {
   });
 });
 
-describe("§7.8.2 / Falle 63 — genau eine `usePathname`-Datei im Modul", () => {
-  it("findet ausschliesslich `_ui/useUrlFilter.ts`", () => {
+describe("§7.8.2 / Falle 63 — nur zwei `usePathname`-Dateien im Modul", () => {
+  it("findet ausschliesslich `_ui/useUrlFilter.ts` und die Reiter der Verwaltung", () => {
     // `core/routing.ts:54-67` behandelt bereits praefixierte Pfade eigens und
     // schliesst `/m/*` bewusst NICHT aus dem Matcher aus. Auf diesem zweiten Weg
     // beginnt `/m/lagerbuch/helfer/check` nicht mit `/helfer/check`, und die
@@ -1339,14 +1341,17 @@ describe("§7.8.2 / Falle 63 — genau eine `usePathname`-Datei im Modul", () =>
     // bekommt es als Prop. Ausschliesslich der URL-Filter braucht den relativen
     // Pfad als Schreibziel; jede zweite Datei waere ein Rueckfall in Falle 63.
     // Dieser vollstaendige Modulscan ist der einzige, der das VOR dem E2E sieht.
+    //
+    // IDA-538: `_ui/Bereichsreiter.tsx` liest den Pfad, weil ein Layout in der Verwaltung ihn nicht
+    // kennt, und nimmt den inneren Vorspann `/m/lagerbuch` vorher ab. Auf dem Helfer-Ast steht er nicht.
     const dateien = quellDateien();
     expect(dateien.length, "leere Dateimenge — der Scan waere leer-gruen").toBeGreaterThanOrEqual(50);
     const fundstellen = dateien
       .filter((pfad) => /\busePathname\b/.test(ohneKommentare(readFileSync(pfad, "utf8"))))
       .map((pfad) => relative(MODUL, pfad));
     expect(fundstellen,
-      "nur useUrlFilter darf den Pfad fuer ein relatives router.replace lesen (Falle 63)")
-      .toEqual(["_ui/useUrlFilter.ts"]);
+      "nur useUrlFilter und Bereichsreiter duerfen den Pfad lesen (Falle 63)")
+      .toEqual(["_ui/Bereichsreiter.tsx", "_ui/useUrlFilter.ts"]);
   });
 
   it("kein `useSearchParams`, kein `router.push`/`router.replace` auf dem Helfer-Ast", () => {

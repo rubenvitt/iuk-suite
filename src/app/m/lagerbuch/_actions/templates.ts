@@ -1,7 +1,7 @@
 "use server";
 import { withAuditContext, auditActor } from "@/core/audit/server";
 
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, type DB } from "../_db/client";
@@ -20,7 +20,8 @@ import {
   syncFahrzeugTemplate,
   type SyncErgebnis,
 } from "../_lib/schreibpfade/templateSync";
-import { bereinigeVerfallOhneAktivesSoll } from "../_lib/schreibpfade/lagerortVerfall";
+import { entferneVorlagenPosition } from "../_lib/schreibpfade/fachinhalt";
+import { planDerVorlage } from "../_lib/lesepfade/vorlagenPlan";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
 import { pruefSatz } from "@/core/formular/fehler";
@@ -330,21 +331,7 @@ export async function templatePositionEntfernen(
 
     try {
       db.transaction((tx) => {
-        const referenzierend = tx.select().from(sollPositionen)
-          .where(eq(sollPositionen.templatePositionId, geparst.data.id)).all();
-        for (const row of referenzierend) {
-          if (row.ueberschrieben) {
-            tx.update(sollPositionen)
-              .set({ templatePositionId: null, ueberschrieben: false })
-              .where(eq(sollPositionen.id, row.id))
-              .run();
-          } else {
-            tx.delete(sollPositionen).where(eq(sollPositionen.id, row.id)).run();
-          }
-          bereinigeVerfallOhneAktivesSoll(tx, row.fahrzeugId, row.artikelId);
-        }
-        tx.delete(templatePositionen)
-          .where(eq(templatePositionen.id, geparst.data.id)).run();
+        entferneVorlagenPosition(tx, geparst.data.id);
       });
     } catch {
       return festerFehler("Die Vorlagenposition konnte nicht entfernt werden. Versuch es bitte noch einmal.");
@@ -395,6 +382,12 @@ export async function fahrzeugTemplateZuweisen(
             eq(lagerorte.typ, "fahrzeug"),
           ))
           .run();
+        // IDA-538: wer noch keinen Fachplan hat, bekommt den der Vorlage gleich mit.
+        const planId = planDerVorlage(tx, geparst.data.templateId);
+        if (planId) {
+          tx.update(lagerorte).set({ fachplanId: planId })
+            .where(and(eq(lagerorte.id, geparst.data.fahrzeugId), isNull(lagerorte.fachplanId))).run();
+        }
         return syncFahrzeugTemplate(tx, geparst.data.fahrzeugId);
       });
     } catch {

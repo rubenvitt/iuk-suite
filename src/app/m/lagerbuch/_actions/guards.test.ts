@@ -594,6 +594,7 @@ describe("_actions/ — jede exportierte Action ist bewacht", () => {
  * IDA-485 (`zaehlzettel.ts`: `zaehlzettelSpeichern`, Zählzettel vom Papier, admin): 95 = 92 + 3, 92 = 86 + 6, in 34 Dateien.
  * IDA-484 (`eigenenFachplanAnlegen`, admin): 96 = 93 + 3, 93 = 87 + 6, in 34 Dateien.
  * IDA-484 (`grundrissSpeichern`, die gezogene Lagekarte, admin): 97 = 94 + 3, 94 = 88 + 6, in 34 Dateien.
+ * IDA-538 (`faecher.ts`: `fachpflege`, `fachpflegeRueckgaengig`, admin): 99 = 96 + 3, 96 = 90 + 6, in 35 Dateien.
  *
  * ⚠️ Teil 5 §6 nennt „14 Dateien mit 32 Actions" und Teil 4 E10 „4 Dateien mit
  * 5 Exporten" — BEIDE RECHNEN FALSCH, und eine Zahl, die auf einem der beiden
@@ -643,6 +644,7 @@ describe("Zaehlung (§2.1 a)", () => {
     "entnahmebox.ts": 3,
     "entnahmeZiel.ts": 1,   // DRK-300, nach Teil 6 dazugekommen
     "fachplaene.ts": 9,   // IDA-441, Fachpläne, Fächer und ihre Zuweisung; IDA-484 eigener Plan, Lagekarte
+    "faecher.ts": 2,   // IDA-538: Fachpflege und ihr Rückweg
     "fahrzeuge.ts": 9,   // IDA-258: Vorschau und Übernahme des Abgleichs mit der Fahrzeugverwaltung
     "gate.ts": 1,
     "geraete.ts": 4,   // Verwaltungscheck: geraetUmsetzen
@@ -678,13 +680,13 @@ describe("Zaehlung (§2.1 a)", () => {
   const ADMIN = /requireLagerbuchAdmin\s*\(/;
   const HELFER = /requireHelferSchreibend\s*\(/;
 
-  it("hat 34 Action-Dateien plus `guards.test.ts`", () => {
+  it("hat 35 Action-Dateien plus `guards.test.ts`", () => {
     // ⚠️ NICHT `readdirSync(ORDNER)` zaehlen (Ruling A7): der Ordner fuehrt
     // auch die Testdateien. Gezaehlt werden die ACTION-Dateien; `guards.test.ts`
     // wird separat nachgewiesen, weil `actionDateien()` sie ausfiltert.
     const dateien = actionDateien();
-    expect(Object.keys(SOLL), "Die Sollliste selbst nennt 34 Dateien.").toHaveLength(34);
-    expect(dateien, "34 Action-Dateien, namentlich").toEqual(Object.keys(SOLL).sort());
+    expect(Object.keys(SOLL), "Die Sollliste selbst nennt 35 Dateien.").toHaveLength(35);
+    expect(dateien, "35 Action-Dateien, namentlich").toEqual(Object.keys(SOLL).sort());
     expect(existsSync(join(ORDNER, SELBST)), `${SELBST} liegt daneben.`).toBe(true);
   });
 
@@ -705,10 +707,10 @@ describe("Zaehlung (§2.1 a)", () => {
    * Die dritte Zusicherung nennt die Dubletten NAMENTLICH: „47 gegen 44" allein
    * waere auch dann gruen, wenn es drei ganz andere Dubletten gaebe.
    */
-  it("zaehlt 97 Deklarationen, obwohl es nur 94 verschiedene Namen gibt", () => {
+  it("zaehlt 99 Deklarationen, obwohl es nur 96 verschiedene Namen gibt", () => {
     const namen = exportierteActions().map((f) => f.name);
-    expect(namen, "97 Deklarationen").toHaveLength(97);
-    expect(new Set(namen).size, "94 verschiedene Namen").toBe(94);
+    expect(namen, "99 Deklarationen").toHaveLength(99);
+    expect(new Set(namen).size, "96 verschiedene Namen").toBe(96);
 
     const doppelt = [...new Set(namen)]
       .filter((n) => namen.filter((x) => x === n).length > 1)
@@ -720,7 +722,7 @@ describe("Zaehlung (§2.1 a)", () => {
     ]);
   });
 
-  it("bewacht 94 und listet genau 3 Ausnahmen", () => {
+  it("bewacht 96 und listet genau 3 Ausnahmen", () => {
     const funde = exportierteActions();
     const ausnahmen = funde.filter((f) => AUSNAHMEN.has(f.name));
     // Das ist NICHT dieselbe Aussage wie „die Ausnahmeliste hat GENAU DREI
@@ -729,7 +731,7 @@ describe("Zaehlung (§2.1 a)", () => {
     // Namen einer echten Action faerbt beide rot; ein Eintrag mit einem Namen,
     // den es nicht gibt, nur den oberen.
     expect(ausnahmen.map((f) => `${f.datei}#${f.name}`), "genau 3 Ausnahmen").toHaveLength(3);
-    expect(funde.length - ausnahmen.length, "94 bewacht").toBe(94);
+    expect(funde.length - ausnahmen.length, "96 bewacht").toBe(96);
   });
 
   it("nennt die drei Ausnahmen namentlich und in ihren Dateien", () => {
@@ -796,7 +798,7 @@ describe("Zaehlung (§2.1 a)", () => {
    * Zeichenkettenliteral mit dem Riegelnamen als Beleg (Stripper-Regel, positive
    * Zusicherung).
    */
-  it("verteilt die 94 Riegel auf 88 requireLagerbuchAdmin und 6 requireHelferSchreibend", () => {
+  it("verteilt die 96 Riegel auf 90 requireLagerbuchAdmin und 6 requireHelferSchreibend", () => {
     const bewacht = exportierteActions().filter((f) => !AUSNAHMEN.has(f.name));
     const bereinigt = (f: Fund) => ohneKommentareUndZeichenketten(f.erste);
 
@@ -830,6 +832,6 @@ describe("Zaehlung (§2.1 a)", () => {
       // macht den Rueckweg fuer jedes Kaertchen auf.
       "entnahmebox.ts#bucheInEntnahmebox",
     ]);
-    expect(admin, "alle uebrigen tragen requireLagerbuchAdmin").toHaveLength(88);
+    expect(admin, "alle uebrigen tragen requireLagerbuchAdmin").toHaveLength(90);
   });
 });

@@ -26,7 +26,7 @@ const { ReferenzFelder } = await import("./sauerstoff/[id]/ReferenzFelder");
 const { ReferenzEditor } = await import("./bz/[id]/ReferenzEditor");
 const { BeachtungEditor } = await import("./bz/[id]/BeachtungEditor");
 const { BundLagerListe } = await import("./bundlager/BundLagerListe");
-const { PlombenEditor } = await import("./fahrzeuge/[id]/PlombenEditor");
+const { PlombeDialog } = await import("./fahrzeuge/[id]/Plomben");
 const { RuecklaufDialog } = await import("./fahrzeuge/[id]/RuecklaufDialog");
 const { AussondernDialog } = await import("./fahrzeuge/[id]/AussondernDialog");
 const { NeuePosition } = await import("../../_ui/Fachgruppen");
@@ -112,8 +112,8 @@ const FAELLE: [string, ReactElement, string[], Record<string, string>, Record<st
     />
   ), ["Zurückbuchen"], { menge: "Zu viel.", zielLagerortId: "Wähl ein Ziel.", chargeId: "Wähl eine Charge." },
   { menge: "Menge", zielLagerortId: "Ziel", chargeId: "Charge" }],
-  ["Plombe", <PlombenEditor key="p" lagerortId="fz-1" plomben={[{ id: "p1", bezeichnung: "Koffer", fachLabel: "1", aktiv: true, gesetzt: null }]} faecher={["1"]} />,
-    ["Plombe hinzufügen", "#Behälter=Koffer", "Hinzufügen"],
+  ["Plombe", <PlombeDialog key="p" lagerortId="fz-1" faecher={["1"]} onSchliessen={() => {}} />,
+    ["#Behälter=Koffer", "Anlegen"],
     { bezeichnung: "Den Behälter gibt es schon.", fachLabel: "Das Fach ist zu lang." }, { bezeichnung: "Behälter", fachLabel: "Fach" }],
   ["Aussondern", (
     <AussondernDialog

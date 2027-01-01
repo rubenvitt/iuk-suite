@@ -1,112 +1,36 @@
-import { Card } from "antd";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { SPACE } from "@/core/theme/tokens";
 import { getDb, type DB } from "../../../../_db/client";
-import { artikelListe } from "../../../../_lib/lesepfade/artikel";
+import { fachBlatt } from "../../../../_lib/lesepfade/fachblatt";
+import { verbundenMit } from "../../../../_lib/lesepfade/karten";
 import { templateDetail } from "../../../../_lib/lesepfade/fahrzeuge";
-import { Chip } from "../../../../_ui/Chip";
-import { Kachel } from "../../../../_ui/Kachel";
-import { Kennzahlen } from "@/core/kennzahl/Kennzahl";
+import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
+import { FachBlatt } from "../../../../_ui/fachblatt/FachBlatt";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { TemplateAktionen } from "./TemplateAktionen";
-import { TemplatePosEditor } from "./TemplatePosEditor";
-import { VerknuepfteFahrzeugeTable } from "./VerknuepfteFahrzeugeTable";
-import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
-function vorlageInhalt(db: DB, id: string): ReactNode {
+/** Eine Vorlage wird gepflegt wie ein Fahrzeug (IDA-538): Grundriss, Fächer, was hineingehört. */
+export function vorlageInhalt(db: DB, id: string): ReactNode {
   const detail = templateDetail(db, id);
-  if (!detail) notFound();
-
-  const positionen = detail.positionen.map((position) => ({
-    id: position.id,
-    fachLabel: position.fachLabel,
-    sort: position.sort,
-    artikelId: position.artikelId,
-    artikelName: position.artikelName,
-    einheit: position.einheit,
-    handlagerFach: position.handlagerFach,
-    soll: position.soll,
-    immerZaehlen: position.immerZaehlen,
-    sollMax: position.sollMax,
-  }));
-  const auswaehlbareArtikel = artikelListe(db).map((eintrag) => ({
-    id: eintrag.id,
-    name: eintrag.name,
-    fach: eintrag.fach,
-  }));
-  const verknuepfteFahrzeuge = detail.fahrzeuge.map((fahrzeug) => ({
-    id: fahrzeug.id,
-    name: fahrzeug.name,
-    kennung: fahrzeug.kennung,
-    aktiv: fahrzeug.aktiv,
-    einheitenart: fahrzeug.einheitenart,
-  }));
-  const faecher = new Set(positionen.map((p) => p.fachLabel)).size;
-
+  const daten = fachBlatt(db, { art: "vorlage", id });
+  if (!detail || !daten) notFound();
+  const verbunden = verbundenMit(db, id);
   return (
     <>
       <SeitenKopf
         titel={detail.name}
-        beschreibung={detail.aktiv ? undefined : <Chip ton="grau">inaktiv</Chip>}
-        zurueck={{ titel: "Alle Vorlagen", href: "/verwaltung/vorlagen" }}
-        /*
-          IDA-239 — DIE AKTIONEN STEHEN IM KOPF, nicht mehr unter der
-          Positionsliste (bei 210 Positionen rund 14 800 px tief). Übertragen
-          ist die Hauptaktion, der Rest steht im Menü.
-        */
-        aktionen={(
-          <TemplateAktionen
-            id={detail.id}
-            name={detail.name}
-            aktiv={detail.aktiv}
-            fahrzeuge={verknuepfteFahrzeuge.length}
-          />
-        )}
+        beschreibung={detail.aktiv ? "Vorlage" : "Vorlage, nicht mehr in Gebrauch"}
+        zurueck={{ titel: "Vorlagen", href: "/verwaltung/vorlagen" }}
+        aktionen={<TemplateAktionen id={detail.id} name={detail.name} aktiv={detail.aktiv} fahrzeuge={verbunden.einheiten.length} />}
       />
-
-      <Kennzahlen>
-        {/* IDA-239 — eine Kachel mit Zahl führt zu ihrer Liste; bei null gibt
-          es dort nichts zu sehen. */}
-        <Kachel
-          zahl={positionen.length}
-          beschriftung="Positionen"
-          href={positionen.length > 0 ? "#positionen" : undefined}
-        />
-        <Kachel
-          zahl={faecher}
-          beschriftung="Fächer"
-          href={faecher > 0 ? "#positionen" : undefined}
-        />
-        <Kachel
-          zahl={verknuepfteFahrzeuge.length}
-          beschriftung="Einheiten"
-          href={verknuepfteFahrzeuge.length > 0 ? "#einheiten" : undefined}
-        />
-      </Kennzahlen>
-
-      <Card id="positionen" title="Positionen" style={{ marginBlockEnd: SPACE.lg }}>
-        <TemplatePosEditor
-          templateId={detail.id}
-          positionen={positionen}
-          artikel={auswaehlbareArtikel}
-        />
-      </Card>
-
-      <Card id="einheiten" title="Verknüpfte Einheiten">
-        <VerknuepfteFahrzeugeTable zeilen={verknuepfteFahrzeuge} />
-      </Card>
+      <FachBlatt daten={daten} verbunden={verbunden} />
     </>
   );
 }
 
-export default async function VorlageDetailSeite({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function VorlageDetailSeite({ params }: { params: Promise<{ id: string }> }) {
   await requireLagerbuchAdmin();
   const { id } = await params;
   return vorlageInhalt(getDb(), id);

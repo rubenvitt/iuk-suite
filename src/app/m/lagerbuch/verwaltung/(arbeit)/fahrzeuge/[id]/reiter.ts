@@ -15,13 +15,15 @@
  */
 import { verwaltungDetailPfad } from "../../../../_lib/verwaltungPfad";
 
-export const REITER = ["bestand", "sauerstoff", "soll", "plomben", "einstellungen"] as const;
+/** Die Fächer sind der Start; „Liste" ist dieselbe Einheit als eine durchsuchbare Tabelle (IDA-538). */
+export const REITER = ["faecher", "liste", "einstellungen"] as const;
 export type ReiterSchluessel = (typeof REITER)[number];
 
-/** Tagesgeschäft vor Einrichtung: das Blatt öffnet auf Bestand und Verfall. */
-export const START_REITER: ReiterSchluessel = "bestand";
+export const START_REITER: ReiterSchluessel = "faecher";
 
+/** `bestand` hieß die Liste bis IDA-538; `soll`, `plomben` und `sauerstoff` stehen heute in den Fächern. */
 export function reiterAus(wert: string | null | undefined): ReiterSchluessel {
+  if (wert === "bestand") return "liste";
   return (REITER as readonly string[]).includes(wert ?? "")
     ? (wert as ReiterSchluessel)
     : START_REITER;

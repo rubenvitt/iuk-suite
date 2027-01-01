@@ -53,3 +53,6 @@ export function sollText(soll: number, sollMax: number | null | undefined): stri
   const max = sollMaxNorm(soll, sollMax);
   return max === null ? String(soll) : `${soll}–${max}`;
 }
+
+/** Mehr nimmt die Verwaltung als Soll und als „OK bis" nicht an. */
+export const SOLL_HOECHST = 9999;

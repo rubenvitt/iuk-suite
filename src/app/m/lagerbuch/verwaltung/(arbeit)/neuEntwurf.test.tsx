@@ -64,7 +64,7 @@ const FAELLE: { name: string; knopf: string; feld: string; element: () => ReactE
   { name: "NeuBzGeraet", knopf: "Neues BZ-Gerät", feld: "[aria-label='Name des BZ-Geräts']", element: () => <NeuBzGeraet lagerorte={[]} /> },
   { name: "NeuArtikel", knopf: "Neuer Artikel", feld: "[aria-label='Name']", element: () => <NeuArtikel /> },
   { name: "NeuFlasche", knopf: "Neue Sauerstoffflasche", feld: "[aria-label='Name der Sauerstoffflasche']", element: () => <NeuFlasche lagerorte={[]} /> },
-  { name: "NeuFahrzeug", knopf: "Neue", feld: "[aria-label='Name']", element: () => <NeuFahrzeug /> },
+  { name: "NeuFahrzeug", knopf: "Neue", feld: "[aria-label='Name']", element: () => <NeuFahrzeug artVorgabe="fahrzeug" /> },
 ];
 
 describe("Anlegen-Dialoge — IDA-358", () => {

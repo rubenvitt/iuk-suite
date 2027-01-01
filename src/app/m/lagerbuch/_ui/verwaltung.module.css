@@ -41,7 +41,12 @@
 .modul input:focus-visible,
 .modul select:focus-visible { outline: 2px solid var(--lb-rot); outline-offset: 2px; }
 
-
+/* IDA-538: am Telefon füllen die Knöpfe im Seitenkopf jede Zeile, statt lose umzubrechen. Nur das Menü bleibt klein. */
+@media (max-width: 767.98px) {
+  .modul [data-testid="seitenkopf-aktionen"]:not(:has(> [aria-label="Weitere Aktionen"]:only-child)) { inline-size: 100%; }
+  .modul [data-testid="seitenkopf-aktionen"] > :not([aria-label="Weitere Aktionen"]) { flex: 1 1 auto; }
+  .modul [data-testid="seitenkopf-aktionen"] > :first-child:not([aria-label="Weitere Aktionen"]) { flex-basis: 100%; }
+}
 
 /*
  * NATIVES MONATSFELD (Inventur, „Charge ergänzen") auf Arbeitsdichte 44px —

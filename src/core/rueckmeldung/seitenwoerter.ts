@@ -27,7 +27,7 @@ export const SEITENWOERTER: ReadonlySet<string> = new Set([
   "projekte", "pruefung", "pruefungen", "q", "qr", "quiz", "radio", "reader", "rechner",
   "rechte", "routinen", "rueckgabe", "s", "sauerstoff", "scan", "schichtplan", "schnittstellen",
   "serverwartung", "shares", "software", "sperrzeiten", "stammdaten", "statistik", "status", "stunden",
-  "suche", "t", "tafel", "technik", "teilnehmer", "tel", "thanks", "tokens", "trend", "u", "uav", "umfragen",
+  "suche", "t", "tafel", "taschen", "technik", "teilnehmer", "tel", "thanks", "tokens", "trend", "u", "uav", "umfragen",
   "unterkunft", "v", "veranstaltungen", "verbrauch", "verfall", "vergleich", "verlauf", "vermietung",
   "verpflegung", "versionen", "verteilen", "verwaltung", "vorlagen", "w", "wahlen", "wartung", "wifi", "wiki",
   "zaehlen", "zaehlung", "zettel", "ziel", "zugaenge", "zugangslinks", "zuruecklegen",

@@ -1,73 +1,38 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { aktiverEintrag } from "@/core/shell/SuiteNav";
-import { LAGERBUCH_NAV } from "./nav";
+import { menuepunkte, menueTitel } from "@/core/shell/navBereiche";
+import { bereichsreiter, LAGERBUCH_NAV, OHNE_REITER } from "./nav";
 
-describe("LAGERBUCH_NAV: die siebenundzwanzig Ziele", () => {
-  it("führt genau die 27 Einträge in Abschnitten, in dieser Reihenfolge", () => {
-    // Die Stichworte stehen im eigenen Fall unten — hier geht es um das, was SICHTBAR ist.
-    expect(LAGERBUCH_NAV.map((e) => {
-      const sichtbar = { ...e };
-      delete sichtbar.stichworte;
-      return sichtbar;
-    })).toEqual([
-      { key: "uebersicht", title: "Übersicht", href: "/verwaltung", ikon: "uebersicht" },
-      // IDA-380: die drei HANDLUNGEN als eigener Abschnitt direkt unter der
-      // Übersicht — sie führen alle drei aus dem Verwaltungsrahmen heraus.
-      // DRK-305: der erste von drei Eintraegen, die NICHT nach /verwaltung fuehren.
-      { key: "entnahme", title: "Entnahme", href: "/helfer", ikon: "entnahme", abschnitt: "Am Regal / am Fahrzeug" },
-      // DRK-313: der zweite — und der einzige Weg in die Auffuellansicht. Er
-      // steht direkt unter „Entnahme", weil beide dieselbe Flaeche in
-      // entgegengesetzter Richtung sind.
-      { key: "auffuellen", title: "Auffüllen", href: "/auffuellen", ikon: "auffuellen", abschnitt: "Am Regal / am Fahrzeug" },
-      // DRK-305: der dritte. `pruefen` ist die HANDLUNG, `checks` unter
-      // „Prüfungen" die Historie — deshalb zwei Zeichen.
-      { key: "pruefen", title: "Check durchführen", href: "/helfer/check", ikon: "pruefen", abschnitt: "Am Regal / am Fahrzeug" },
-      { key: "artikel", title: "Artikel", href: "/verwaltung/artikel", ikon: "artikel", abschnitt: "Bestand" },
-      { key: "verfall", title: "Verfall", href: "/verwaltung/verfall", ikon: "verfall", abschnitt: "Bestand" },
-      { key: "inventur", title: "Inventur", href: "/verwaltung/inventur", ikon: "inventur", abschnitt: "Bestand" },
-      { key: "bestellung", title: "Bestellung", href: "/verwaltung/bestellung", ikon: "bestellung", abschnitt: "Bestand" },
-      // DRK-297: die Schraenke des Handlagers.
-      { key: "lagerorte", title: "Lagerorte", href: "/verwaltung/lagerorte", ikon: "lagerorte", abschnitt: "Bestand" },
-      // DRK-314: die Kiste in der Halle. Sie steht bei „Bestand", weil sie ein
-      // LAGERORT ist und kein Traeger — und sie fuehrt in die VERWALTUNG, anders
-      // als die Helfer-Eintraege unter „Am Regal / am Fahrzeug".
-      // IDA-450: das Bund-Lager, direkt unter den Schränken.
-      { key: "bundlager", title: "Bund-Lager", href: "/verwaltung/bundlager", ikon: "bundlager", abschnitt: "Bestand" },
-      { key: "entnahmebox", title: "Entnahmebox", href: "/verwaltung/entnahmebox", ikon: "entnahmebox", abschnitt: "Bestand" },
-      { key: "fahrzeuge", title: "Fahrzeuge & Taschen", href: "/verwaltung/fahrzeuge", ikon: "fahrzeuge", abschnitt: "Einheiten & Geräte" },
-      { key: "vorlagen", title: "Vorlagen", href: "/verwaltung/vorlagen", ikon: "vorlagen", abschnitt: "Einheiten & Geräte" },
-      // IDA-485: der Zählzettel vom Papier, direkt unter den Vorlagen — beide pflegen das Soll.
-      { key: "zaehlung", title: "Zählung erfassen", href: "/verwaltung/zaehlung", ikon: "zaehlung", abschnitt: "Einheiten & Geräte" },
-      // IDA-441: wo welches Fach liegt, direkt unter dem, was hineingehört.
-      { key: "fachplaene", title: "Fachpläne", href: "/verwaltung/fachplaene", ikon: "fachplaene", abschnitt: "Einheiten & Geräte" },
-      { key: "geraete", title: "Geräte", href: "/verwaltung/geraete", ikon: "geraete", abschnitt: "Einheiten & Geräte" },
-      { key: "sauerstoff", title: "Sauerstoff", href: "/verwaltung/sauerstoff", ikon: "sauerstoff", abschnitt: "Einheiten & Geräte" },
-      // IDA-298: die gemeldeten Mängel, vor den Checks — sie sind das, was jemand jetzt tun muss.
-      { key: "maengel", title: "Mängel", href: "/verwaltung/maengel", ikon: "maengel", abschnitt: "Prüfungen" },
-      { key: "checks", title: "Durchgeführte Checks", href: "/verwaltung/checks", ikon: "checks", abschnitt: "Prüfungen" },
-      { key: "bz", title: "BZ-Kontrolle", href: "/verwaltung/bz", ikon: "bz", abschnitt: "Prüfungen" },
-      { key: "journal", title: "Journal", href: "/verwaltung/journal", ikon: "journal", abschnitt: "Protokoll" },
-      // IDA-261: die Verdichtung des Journals, deshalb direkt darunter.
-      { key: "statistik", title: "Statistik", href: "/verwaltung/statistik", ikon: "statistik", abschnitt: "Protokoll" },
-      { key: "verbrauch", title: "Verbrauch", href: "/verwaltung/verbrauch", ikon: "verbrauch", abschnitt: "Protokoll" },
-      // DRK-312: die QR-Karte je Handlager bzw. Einheit. EIGENES Zeichen —
-      // „Artikeletiketten" steht im selben Abschnitt, und zwei gleiche Zeichen
-      // waeren dort nicht auseinanderzuhalten (Begruendung an
-      // `core/shell/types.ts`).
-      //
-      // ⚠️ DRK-406: SIE STEHT JETZT VOR DEN ARTIKELETIKETTEN. Die Reihenfolge
-      // ist eine Aussage ueber die Haeufigkeit — hier entstehen die Codes, mit
-      // denen der ganze Helfer-Weg anfaengt.
-      { key: "ortsetiketten", title: "Ortsetiketten", href: "/verwaltung/ortsetiketten", ikon: "ortsetiketten", abschnitt: "Einrichtung" },
-      // ⚠️ DRK-406: „Artikeletiketten" statt „Etiketten" — der Bogen druckt
-      // keine Zugangs-Kaertchen mehr. `key` und `href` bleiben: sie sind
-      // Adressen, die Beschriftung ist das, was jemand liest (dieselbe Trennung
-      // wie bei „Fahrzeuge & Taschen", DRK-309).
-      { key: "etiketten", title: "Artikeletiketten", href: "/verwaltung/etiketten", ikon: "etiketten", abschnitt: "Einrichtung" },
-      { key: "tokens", title: "Zugangscodes", href: "/verwaltung/tokens", ikon: "tokens", abschnitt: "Einrichtung" },
-      { key: "import", title: "Import", href: "/verwaltung/import", ikon: "import", abschnitt: "Einrichtung" },
+describe("LAGERBUCH_NAV: fünf Bereiche und Einrichten (IDA-538)", () => {
+  it("zeigt im Menü genau sechs Einträge", () => {
+    expect(menuepunkte(LAGERBUCH_NAV).map((e) => [menueTitel(e), e.href])).toEqual([
+      ["Heute", "/verwaltung"],
+      ["Fahrzeuge", "/verwaltung/fahrzeuge"],
+      ["Lager", "/verwaltung/artikel"],
+      ["Geräte", "/verwaltung/geraete"],
+      ["Verlauf", "/verwaltung/journal"],
+      ["Einrichten", "/verwaltung/lagerorte"],
     ]);
+  });
+
+  it("führt jede Seite von vorher weiter, unter derselben Adresse", () => {
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.key))).toEqual(new Set([
+      "uebersicht", "entnahme", "auffuellen", "pruefen", "artikel", "verfall", "inventur", "bestellung",
+      "lagerorte", "bundlager", "entnahmebox", "fahrzeuge", "taschen", "vorlagen", "zaehlung", "fachplaene",
+      "geraete", "sauerstoff", "maengel", "checks", "bz", "journal", "statistik", "verbrauch",
+      "ortsetiketten", "etiketten", "tokens", "import",
+    ]));
+  });
+
+  it("zeigt jede Seite eines Bereichs als Reiter oder führt sie ausdrücklich als Knopf", () => {
+    const bereiche = menuepunkte(LAGERBUCH_NAV).map((e) => e.key);
+    const gezeigt = bereiche.flatMap((b) => bereichsreiter(b).map((e) => e.key));
+    const fehlend = LAGERBUCH_NAV.filter((e) => e.unter && !gezeigt.includes(e.key)).map((e) => e.key);
+    expect(fehlend.sort()).toEqual([...OHNE_REITER].sort());
+    for (const e of LAGERBUCH_NAV) if (e.unter) expect(bereiche, e.key).toContain(e.unter);
+    expect(bereichsreiter("fahrzeuge").map((e) => e.title)).toEqual(["Fahrzeuge", "Taschen", "Vorlagen"]);
+    expect(bereichsreiter("uebersicht")).toEqual([]);
   });
 
   it("deklariert KEINEN Wurzeleintrag", () => {
@@ -95,8 +60,8 @@ describe("LAGERBUCH_NAV: die siebenundzwanzig Ziele", () => {
   });
 
   it("hat eindeutige Schluessel und eindeutige Ziele", () => {
-    expect(new Set(LAGERBUCH_NAV.map((e) => e.key)).size).toBe(27);
-    expect(new Set(LAGERBUCH_NAV.map((e) => e.href)).size).toBe(27);
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.key)).size).toBe(LAGERBUCH_NAV.length);
+    expect(new Set(LAGERBUCH_NAV.map((e) => e.href)).size).toBe(LAGERBUCH_NAV.length);
   });
 
   it("fuehrt weder kein-zugriff noch identitaeten", () => {
@@ -112,15 +77,15 @@ describe("LAGERBUCH_NAV: die siebenundzwanzig Ziele", () => {
    * die Komponentenmap gar nicht (die liegt in einem "use client"-Modul, das
    * eine Server-gelesene Datei wie diese nicht laden darf).
    */
-  it("trägt je Eintrag ein Zeichen gleich dem Schlüssel und kein Feld außerhalb von SuiteNavItem", () => {
+  it("trägt je Eintrag ein Zeichen und kein Feld außerhalb von SuiteNavItem", () => {
     for (const e of LAGERBUCH_NAV) {
-      expect(e.ikon, e.key).toBe(e.key);
+      expect(e.ikon, e.key).toBeTruthy();
       // Positivliste statt exakter Feldmenge: `abschnitt` ist optional, trägt es
       // also nicht jeder Eintrag („Übersicht" steht vor der ersten Überschrift).
       // Die Liste ist genau die Feldmenge von `SuiteNavItem` — kein Eintrag darf
       // etwas tragen, das der Typ nicht vorsieht, insbesondere kein `icon`.
       expect(
-        Object.keys(e).every((k) => ["key", "href", "title", "ikon", "abschnitt", "stichworte"].includes(k)),
+        Object.keys(e).every((k) => ["key", "href", "title", "ikon", "abschnitt", "stichworte", "unter", "menueTitel"].includes(k)),
       ).toBe(true);
     }
   });

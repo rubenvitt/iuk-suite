@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, App, Button, Drawer, Tag } from "antd";
 import { Kartentabelle } from "@/core/tabelle";
@@ -20,11 +20,11 @@ const KLASSE: Record<StammKlasse, { text: string; farbe: string }> = {
 };
 
 /**
- * IDA-258 — der Knopf „Mit Fahrzeugverwaltung abgleichen“ und seine Schublade, Bauform wie der
+ * IDA-258 — „Mit Fahrzeugverwaltung abgleichen“: öffnen und die Schublade dazu, Bauform wie der
  * Helferabgleich im Einsatzbuch: die Vorschau lädt beim Öffnen, „Übernehmen“ plant auf dem Server
  * neu und schreibt.
  */
-export function StammAbgleich() {
+export function useStammAbgleich(): { oeffnen: () => void; schublade: ReactNode } {
   const { message } = App.useApp();
   const router = useRouter();
   const [offen, setOffen] = useState(false);
@@ -67,9 +67,7 @@ export function StammAbgleich() {
   const anzahl = (...k: StammKlasse[]) => plan?.zeilen.filter((z) => k.includes(z.klasse)).length ?? 0;
   const schreibbar = anzahl("verknuepfen", "geaendert", "deaktivieren") > 0;
 
-  return (
-    <>
-      <Button onClick={() => void oeffnen()}>Mit Fahrzeugverwaltung abgleichen</Button>
+  const schublade = (
       <Drawer open={offen} onClose={() => setOffen(false)} title="Fahrzeuge aus der Fahrzeugverwaltung" size={flyinBreite(720)} destroyOnHidden>
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
           {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
@@ -78,7 +76,7 @@ export function StammAbgleich() {
               <p style={{ margin: 0 }} data-testid="stamm-abgleich-summe">
                 {anzahl("verknuepfen")} werden verknüpft · {anzahl("geaendert")} geändert · {anzahl("deaktivieren")} werden stillgelegt
                 · {anzahl("unveraendert")} unverändert · {anzahl("nicht_verknuepft", "doppelt")} offen
-                {plan.ohneEinheit > 0 ? ` · ${plan.ohneEinheit} Fahrzeuge der Fahrzeugverwaltung haben hier noch keine Einheit (über „Neue Einheit“ anlegen)` : ""}
+                {plan.ohneEinheit > 0 ? ` · ${plan.ohneEinheit} Fahrzeuge der Fahrzeugverwaltung haben hier noch keine Einheit (über „Neues Fahrzeug“ anlegen)` : ""}
               </p>
               <Kartentabelle<StammVorschauzeile>
                 rowKey="id"
@@ -106,6 +104,6 @@ export function StammAbgleich() {
           ) : null}
         </div>
       </Drawer>
-    </>
   );
+  return { oeffnen: () => void oeffnen(), schublade };
 }

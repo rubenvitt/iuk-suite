@@ -121,7 +121,7 @@ async function oeffnen(): Promise<void> {
     /></ConfigProvider>,
   );
   const knopf = Array.from(document.body.querySelectorAll<HTMLButtonElement>("button"))
-    .find((b) => (b.textContent ?? "").includes("Material aufladen"));
+    .find((b) => (b.textContent ?? "").includes("Auffüllen"));
   if (!knopf) throw new Error("Knopf fehlt");
   await clickElement(knopf);
   await warte();
@@ -168,7 +168,7 @@ describe("AufladenDialog", () => {
       herkunft: { art: "ort", vonLagerortId: "fz-2", chargeId: "c2" },
     });
     expect(queryPortal("[data-rolle='aufladen-beleg']").textContent)
-      .toBe("Aufgeladen: 2 × Mullbinde → RTW 1 · Fahrzeug");
+      .toBe("Aufgefüllt: 2 × Mullbinde → RTW 1 · Fahrzeug");
   });
 
   it("bucht neu angeliefertes Material auf eine vorhandene Charge", async () => {

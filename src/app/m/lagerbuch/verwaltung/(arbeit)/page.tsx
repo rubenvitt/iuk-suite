@@ -184,7 +184,7 @@ export function verwaltungInhalt(db: DB, jetzt: Date) {
   return (
     <>
       <SeitenKopf
-        titel="Übersicht"
+        titel="Heute"
         beschreibung={`Stand ${jetzt.toLocaleString("de-DE", {
           timeZone: zeitzone(),
         })} Uhr`}
@@ -374,4 +374,4 @@ export default async function VerwaltungUebersicht() {
   return verwaltungInhalt(getDb(), new Date());
 }
 
-export const metadata = { title: "Übersicht" };
+export const metadata = { title: "Heute" };

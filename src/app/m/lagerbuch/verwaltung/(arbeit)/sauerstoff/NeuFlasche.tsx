@@ -36,12 +36,16 @@ export function NeuFlasche({
   lagerorte,
   vorgabeLagerortId,
   ausloeser = "primaer",
+  offen: vonAussen = false,
+  onSchliessen,
 }: {
   lagerorte: Lagerort[];
   /** Wie bei `NeuGeraet`: belegt den Standort vor, eigener Entwurfsschlüssel je Ort. */
   vorgabeLagerortId?: string;
-  /** `neutral`: ein einfacher Knopf statt der Primäraktion. */
-  ausloeser?: "primaer" | "neutral";
+  /** `neutral`: ein einfacher Knopf statt der Primäraktion; `keiner`: ein Menüeintrag öffnet den Dialog. */
+  ausloeser?: "primaer" | "neutral" | "keiner";
+  offen?: boolean;
+  onSchliessen?: () => void;
 }) {
   const vorgabeOrt = vorgabeLagerortId && lagerorte.some((o) => o.id === vorgabeLagerortId)
     ? vorgabeLagerortId
@@ -77,6 +81,7 @@ export function NeuFlasche({
   const schliessen = () => {
     setFehler(null);
     setOffen(false);
+    onSchliessen?.();
     entwurf.verwerfen();
   };
 
@@ -100,15 +105,17 @@ export function NeuFlasche({
 
   return (
     <>
-      <Button
-        type={ausloeser === "primaer" ? "primary" : "default"}
-        icon={<Ikone name="plus" groesse={16} />}
-        onClick={oeffnen}
-      >
-        Neue Sauerstoffflasche
-      </Button>
+      {ausloeser === "keiner" ? null : (
+        <Button
+          type={ausloeser === "primaer" ? "primary" : "default"}
+          icon={<Ikone name="plus" groesse={16} />}
+          onClick={oeffnen}
+        >
+          Neue Sauerstoffflasche
+        </Button>
+      )}
       <Modal
-        open={offen || entwurf.wiederhergestellt}
+        open={offen || vonAussen || entwurf.wiederhergestellt}
         title="Neue Sauerstoffflasche"
         okText="Anlegen"
         cancelText="Abbrechen"

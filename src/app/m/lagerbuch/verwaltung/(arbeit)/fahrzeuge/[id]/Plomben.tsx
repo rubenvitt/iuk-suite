@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Flex, Form, Input, Modal, Select, type TableProps } from "antd";
-import { aktionsSpalte, Kartentabelle, Zeilenaktionen } from "@/core/tabelle";
+import { Alert, Form, Input, Modal, Select } from "antd";
+import { Zeilenaktionen } from "@/core/tabelle";
 import { SPACE } from "@/core/theme/tokens";
 import {
   plombeAendern,
@@ -11,34 +11,21 @@ import {
   plombeLoeschen,
   pruefePlombeLoeschbar,
 } from "../../../../_actions/plomben";
-import { SCHRIFT } from "../../../../_lib/schrift";
-import { Chip } from "../../../../_ui/Chip";
-import { Ikone } from "../../../../_ui/ikonen";
 import { LoeschDialog } from "../../../../_ui/LoeschDialog";
 import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
 /**
- * Plomben einer Einheit — IDA-222, als Liste seit IDA-429.
+ * Plomben einer Einheit — IDA-222. Sie stehen im Fach, in dem der Behaelter liegt
+ * (`_ui/fachblatt/FachInhalt.tsx`); hier liegen der Dialog und das Aktionsmenue dazu.
  *
  * Die Verwaltung legt fest, WELCHER Behaelter verplombt wird und in welchem
- * Fach er liegt (IDA-457). Die Nummer setzt der Check; hier steht nur, ob und wann.
- *
- * IDA-429: vorher stand je Plombe eine offene Fachwahl, ein Schalter und zwei
- * Marken untereinander, das Anlegeformular hing ohne Abstand darunter. Jetzt
- * ist es eine `Kartentabelle` wie jede Datensatzliste der Verwaltung: Name,
- * EIN Status, Fach als Text, die Aktionen im Menue (`Zeilenaktionen`).
- * Anlegen und Bearbeiten teilen sich einen Dialog.
- *
- * ⚠️ `gesetzt` KOMMT ALS FERTIGER TEXT, nicht als `Date`: ein `Date` reist
- * klaglos ueber die RSC-Grenze und formatierte hier in der Zone des Geraets.
+ * Fach er liegt (IDA-457). Die Nummer setzt der Check.
  */
 export type PlombeVerwaltungZeile = {
   id: string;
   bezeichnung: string;
   fachLabel: string | null;
   aktiv: boolean;
-  /** „gesetzt am …: Nummer" oder `null` = steht nicht. */
-  gesetzt: string | null;
 };
 
 const FEHLER = "Die Plombe konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
@@ -65,15 +52,18 @@ type PlombeWerte = { bezeichnung?: string; fachLabel?: string };
  * Seitdem sagt das Fach nur, wo der Behaelter liegt; die Nummer bleibt, wie bei
  * einem neuen Namen: der Behaelter ist derselbe.
  */
-function PlombeDialog({
+export function PlombeDialog({
   lagerortId,
   zeile,
   faecher,
+  fach,
   onSchliessen,
 }: {
   lagerortId: string;
   zeile?: PlombeVerwaltungZeile;
   faecher: string[];
+  /** Neu in genau diesem Fach: die Fachwahl entfaellt. */
+  fach?: string;
   onSchliessen: () => void;
 }) {
   const [form] = Form.useForm<PlombeWerte>();
@@ -95,7 +85,7 @@ function PlombeDialog({
     laeuftRef.current = true;
     setFehler(null);
     const bezeichnung = (werte.bezeichnung ?? "").trim();
-    const fachLabel = werte.fachLabel ?? null;
+    const fachLabel = fach ?? werte.fachLabel ?? null;
     start(async () => {
       try {
         const r = zeile
@@ -124,8 +114,8 @@ function PlombeDialog({
   return (
     <Modal
       open
-      title={zeile ? "Plombe bearbeiten" : "Plombe hinzufügen"}
-      okText={zeile ? "Speichern" : "Hinzufügen"}
+      title={zeile ? "Plombe bearbeiten" : "Plombe anlegen"}
+      okText={zeile ? "Speichern" : "Anlegen"}
       cancelText="Abbrechen"
       confirmLoading={laeuft}
       closable={!laeuft}
@@ -159,15 +149,17 @@ function PlombeDialog({
             maxLength={120}
           />
         </Form.Item>
-        <Form.Item name="fachLabel" label="Fach">
-          <Select<string>
-            {...FACHWAHL}
-            allowClear
-            aria-label="Fach"
-            placeholder="Kein Fach"
-            options={fachOptionen}
-          />
-        </Form.Item>
+        {fach === undefined ? (
+          <Form.Item name="fachLabel" label="Fach">
+            <Select<string>
+              {...FACHWAHL}
+              allowClear
+              aria-label="Fach"
+              placeholder="Kein Fach"
+              options={fachOptionen}
+            />
+          </Form.Item>
+        ) : null}
       </Form>
       {fehler ? (
         <div style={{ marginBlockStart: SPACE.sm }}>
@@ -179,7 +171,7 @@ function PlombeDialog({
 }
 
 /** Bearbeiten, Stilllegen/Wieder aufnehmen und Löschen einer Plombe. */
-function PlombeAktionen({
+export function PlombeAktionen({
   lagerortId,
   zeile,
   faecher,
@@ -283,86 +275,5 @@ function PlombeAktionen({
         />
       ) : null}
     </>
-  );
-}
-
-function Status({ zeile }: { zeile: PlombeVerwaltungZeile }) {
-  if (!zeile.aktiv) return <Chip ton="grau">stillgelegt</Chip>;
-  if (zeile.gesetzt) return <Chip ton="ok">{zeile.gesetzt}</Chip>;
-  return <Chip ton="gelb">nicht gesetzt</Chip>;
-}
-
-function spalten(
-  lagerortId: string,
-  faecher: string[],
-): NonNullable<TableProps<PlombeVerwaltungZeile>["columns"]> {
-  return [
-    {
-      title: "Plombe",
-      key: "bezeichnung",
-      dataIndex: "bezeichnung",
-      render: (wert: string) => <strong>{wert}</strong>,
-    },
-    {
-      title: "Status",
-      key: "status",
-      render: (_: unknown, zeile) => <Status zeile={zeile} />,
-    },
-    {
-      title: "Fach",
-      key: "fach",
-      dataIndex: "fachLabel",
-      render: (wert: string | null) => wert ?? <span style={SCHRIFT.neben}>kein Fach</span>,
-    },
-    aktionsSpalte<PlombeVerwaltungZeile>((zeile) => (
-      <PlombeAktionen lagerortId={lagerortId} zeile={zeile} faecher={faecher} />
-    )),
-  ];
-}
-
-export function PlombenEditor({
-  lagerortId,
-  plomben,
-  faecher,
-}: {
-  lagerortId: string;
-  plomben: PlombeVerwaltungZeile[];
-  /** Die Faecher der Soll-Bestueckung — dort liegt der verplombte Behaelter. */
-  faecher: string[];
-}) {
-  const [anlegenOffen, setAnlegenOffen] = useState(false);
-  const spaltenliste = useMemo(() => spalten(lagerortId, faecher), [lagerortId, faecher]);
-
-  return (
-    <div style={{ display: "grid", gap: SPACE.md }} data-rolle="plomben-editor">
-      <Flex gap={SPACE.sm} wrap align="center">
-        <Button
-          type="primary"
-          icon={<Ikone name="plus" groesse={16} />}
-          onClick={() => setAnlegenOffen(true)}
-        >
-          Plombe hinzufügen
-        </Button>
-      </Flex>
-      {/*
-        IDA-232: der Leerzustand nennt nur den Zustand. Erklärende Absätze
-        stehen seit der Bereinigung der Oberfläche nirgends mehr.
-      */}
-      <Kartentabelle<PlombeVerwaltungZeile>
-        rowKey="id"
-        aria-label="Plomben"
-        dataSource={plomben}
-        leer={{ nichts: "Noch keine Plombe angelegt." }}
-        columns={spaltenliste}
-        karte={{ titel: "bezeichnung", unterTitel: ["status"] }}
-      />
-      {anlegenOffen ? (
-        <PlombeDialog
-          lagerortId={lagerortId}
-          faecher={faecher}
-          onSchliessen={() => setAnlegenOffen(false)}
-        />
-      ) : null}
-    </div>
   );
 }

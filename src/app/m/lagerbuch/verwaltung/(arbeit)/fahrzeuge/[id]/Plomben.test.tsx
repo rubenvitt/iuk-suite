@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { clickElement, mount, query, queryAll, queryPortal, unmount } from "@/app/m/qr/_lib/test-dom";
-import { PlombenEditor, type PlombeVerwaltungZeile } from "./PlombenEditor";
+import { clickElement, mount, query, queryPortal, unmount } from "@/app/m/qr/_lib/test-dom";
+import { PlombeAktionen, PlombeDialog, type PlombeVerwaltungZeile } from "./Plomben";
 
 const mocks = vi.hoisted(() => ({
   plombeAnlegen: vi.fn(),
@@ -25,13 +25,24 @@ vi.mock("next/navigation", () => ({
 }));
 
 const ZEILEN: PlombeVerwaltungZeile[] = [
-  { id: "pl-1", bezeichnung: "Ampularium", fachLabel: null, aktiv: true, gesetzt: null },
-  { id: "pl-2", bezeichnung: "Ampullarium", fachLabel: "Ampullarium", aktiv: true, gesetzt: "4711 · gesetzt 28.11.2026, 18:00" },
-  { id: "pl-3", bezeichnung: "Alter Koffer", fachLabel: "Koffer", aktiv: false, gesetzt: null },
+  { id: "pl-1", bezeichnung: "Ampularium", fachLabel: null, aktiv: true },
+  { id: "pl-2", bezeichnung: "Ampullarium", fachLabel: "Ampullarium", aktiv: true },
+  { id: "pl-3", bezeichnung: "Alter Koffer", fachLabel: "Koffer", aktiv: false },
 ];
 const FAECHER = ["Ampullarium", "Koffer"];
 
-const editor = () => <PlombenEditor lagerortId="fz-1" plomben={ZEILEN} faecher={FAECHER} />;
+/** Steht für das Fach, in dem die Plomben auf dem Blatt liegen (`_ui/fachblatt/FachInhalt.tsx`). */
+function Fach({ fach }: { fach?: string }) {
+  const [neu, setNeu] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setNeu(true)}>Plombe anlegen</button>
+      {ZEILEN.map((z) => <div key={z.id} data-row-key={z.id}><PlombeAktionen lagerortId="fz-1" zeile={z} faecher={FAECHER} /></div>)}
+      {neu ? <PlombeDialog lagerortId="fz-1" faecher={FAECHER} fach={fach} onSchliessen={() => setNeu(false)} /> : null}
+    </>
+  );
+}
+const editor = (fach?: string) => <Fach fach={fach} />;
 
 const getComputedStyleOhnePseudo = window.getComputedStyle.bind(window);
 beforeAll(() => {
@@ -106,21 +117,7 @@ async function portalAbsenden(): Promise<void> {
   await warte();
 }
 
-describe("PlombenEditor (IDA-429)", () => {
-  it("zeigt je Plombe eine Zeile mit genau einem Status und dem Fach als Text", async () => {
-    await mount(editor());
-    const zeilen = queryAll('[data-rolle="breitansicht"] [data-row-key]').map((z) => z.getAttribute("data-row-key"));
-    expect(zeilen).toEqual(["pl-1", "pl-2", "pl-3"]);
-
-    const ohneFach = query('[data-row-key="pl-1"]').textContent ?? "";
-    expect(ohneFach).toContain("nicht gesetzt");
-    expect(ohneFach).toContain("kein Fach");
-    expect(query('[data-row-key="pl-2"]').textContent).toContain("4711 · gesetzt");
-    expect(query('[data-row-key="pl-3"]').textContent).toContain("stillgelegt");
-    // Keine offenen Auswahlfelder und Schalter mehr in der Liste.
-    expect(queryAll('[data-rolle="breitansicht"] .ant-select, [data-rolle="breitansicht"] .ant-switch')).toEqual([]);
-  });
-
+describe("Plomben (IDA-429)", () => {
   it("trägt Bearbeiten, Status und Löschen im Aktionsmenü", async () => {
     await mount(editor());
     expect(await menueOeffnen(query('[data-row-key="pl-1"]'))).toEqual(["Bearbeiten", "Stilllegen", "Löschen"]);
@@ -140,10 +137,10 @@ describe("PlombenEditor (IDA-429)", () => {
     await warteAuf(() => mocks.refresh.mock.calls.length === 1, "Neuladen");
   });
 
-  it("legt über den Knopf über der Liste an", async () => {
+  it("legt ohne Fach an", async () => {
     await mount(editor());
     const knopf = Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
-      .find((b) => (b.textContent ?? "").includes("Plombe hinzufügen"));
+      .find((b) => (b.textContent ?? "").includes("Plombe anlegen"));
     await clickElement(knopf!);
     await warteAuf(() => document.body.querySelector(".ant-modal form") !== null, "Anlegen-Dialog");
     await portalFuellen("Behälter", " Notfallrucksack ");
@@ -152,10 +149,21 @@ describe("PlombenEditor (IDA-429)", () => {
     expect(mocks.plombeAnlegen).toHaveBeenCalledWith({ lagerortId: "fz-1", bezeichnung: "Notfallrucksack", fachLabel: null });
   });
 
+  it("legt in dem Fach an, in dem man steht, ohne danach zu fragen", async () => {
+    await mount(editor("Koffer"));
+    await clickElement(query("button"));
+    await warteAuf(() => document.body.querySelector(".ant-modal form") !== null, "Anlegen-Dialog");
+    expect(document.body.querySelector(".ant-modal [aria-label='Fach']")).toBeNull();
+    await portalFuellen("Behälter", "Medizinkoffer");
+    await portalAbsenden();
+    await warteAuf(() => mocks.plombeAnlegen.mock.calls.length === 1, "Anlegen");
+    expect(mocks.plombeAnlegen).toHaveBeenCalledWith({ lagerortId: "fz-1", bezeichnung: "Medizinkoffer", fachLabel: "Koffer" });
+  });
+
   it("legt ohne Namen nichts an", async () => {
     await mount(editor());
     const knopf = Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
-      .find((b) => (b.textContent ?? "").includes("Plombe hinzufügen"));
+      .find((b) => (b.textContent ?? "").includes("Plombe anlegen"));
     await clickElement(knopf!);
     await warteAuf(() => document.body.querySelector(".ant-modal form") !== null, "Anlegen-Dialog");
     await portalAbsenden();

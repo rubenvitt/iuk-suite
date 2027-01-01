@@ -1,57 +1,43 @@
 "use client";
 
+import { useState } from "react";
 import { Button, Dropdown } from "antd";
 import Link from "next/link";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
+import type { LagerortOption } from "../../../../_lib/lesepfade/bz";
 import { Ikone } from "../../../../_ui/ikonen";
+import { NeuFlasche } from "../../sauerstoff/NeuFlasche";
 import { checklistenZiel } from "../ChecklisteKnopf";
+import { blattAdresse } from "./reiter";
 
 /**
- * DIE NEBENAKTIONEN IM KOPF DES EINHEITENBLATTS (IDA-232).
+ * Alles Seltenere am Kopf des Blatts (IDA-232, IDA-538). Stilllegen und Löschen stehen unter
+ * „Einstellungen": eine unumkehrbare Aktion gehört nicht neben die tägliche.
  *
- * Der Kopf trug fünf gleichrangige Bedienelemente nebeneinander — Drucken,
- * Check, Aufladen, den Aktiv-Schalter und den roten Löschknopf. Jetzt trägt er
- * EINE Hauptaktion (Check), das Aufladen daneben, und was seltener gebraucht
- * wird, hinter diesem Knopf. Stilllegen und Löschen stehen im Reiter
- * „Einstellungen" — eine unumkehrbare Aktion gehört nicht neben die tägliche.
- *
- * ⚠️ DER EINTRAG IST EIN ECHTER ANKER, kein `onClick` mit `router.push`: der
- * Druckbogen liegt in der Routengruppe `(druck)` ohne Verwaltungsrahmen, und ein
- * Dokumentwechsel ist dort ohnehin richtig (Begründung an `ChecklisteKnopf`).
- * Der Pfad kommt von dort, damit er genau einmal geschrieben steht.
- *
- * IDA-239 — „IM JOURNAL ANZEIGEN": alle Buchungen an dieser Einheit, über die
- * Kennung gefiltert (`?ort=`). Ein `next/link`, denn das Journal liegt im
- * selben Verwaltungsrahmen.
+ * ⚠️ DER DRUCKBOGEN IST EIN ECHTER ANKER, kein `next/link`: er liegt in der Routengruppe `(druck)`
+ * ohne Verwaltungsrahmen (Begründung an `ChecklisteKnopf`, von dort kommt auch der Pfad).
  */
-export function WeitereAktionen({ fahrzeugId }: { fahrzeugId: string }) {
+export function WeitereAktionen({ fahrzeugId, lagerorte }: { fahrzeugId: string; lagerorte: LagerortOption[] }) {
+  const [flasche, setFlasche] = useState(false);
+  const einheit = encodeURIComponent(fahrzeugId);
   return (
-    <Dropdown
-      trigger={["click"]}
-      menu={{
-        items: [
-          {
-            key: "checkliste",
-            icon: <Ikone name="drucken" groesse={16} />,
-            label: <a href={checklistenZiel(fahrzeugId)}>Checkliste drucken</a>,
-          },
-          {
-            key: "journal",
-            icon: <Ikone name="liste" groesse={16} />,
-            label: (
-              <Link href={`/verwaltung/journal?ort=${encodeURIComponent(fahrzeugId)}`}>
-                Im Journal anzeigen
-              </Link>
-            ),
-          },
-        ],
-      }}
-    >
-      {/* KEIN `size` (Falle 4) — 44px wie die Knöpfe daneben. */}
-      <Button
-        aria-label="Weitere Aktionen"
-        icon={<Icons8Ikone name="more" groesse={18} />}
-      />
-    </Dropdown>
+    <>
+      <Dropdown
+        trigger={["click"]}
+        menu={{
+          items: [
+            { key: "einstellungen", icon: <Icons8Ikone name="settings" groesse={16} />, label: <Link href={blattAdresse(fahrzeugId, "einstellungen")}>Einstellungen</Link> },
+            { key: "flasche", icon: <Ikone name="sauerstoff" groesse={16} />, label: "Neue Sauerstoffflasche" },
+            { key: "zettel", icon: <Icons8Ikone name="edit-note" groesse={16} />, label: <Link href={`/verwaltung/zaehlung?einheit=${einheit}`}>Zählzettel abtippen</Link> },
+            { key: "checkliste", icon: <Ikone name="drucken" groesse={16} />, label: <a href={checklistenZiel(fahrzeugId)}>Checkliste drucken</a> },
+            { key: "journal", icon: <Ikone name="liste" groesse={16} />, label: <Link href={`/verwaltung/journal?ort=${einheit}`}>Im Journal anzeigen</Link> },
+          ],
+          onClick: ({ key }) => { if (key === "flasche") setFlasche(true); },
+        }}
+      >
+        <Button aria-label="Weitere Aktionen" icon={<Icons8Ikone name="more" groesse={18} />} />
+      </Dropdown>
+      <NeuFlasche ausloeser="keiner" lagerorte={lagerorte} vorgabeLagerortId={fahrzeugId} offen={flasche} onSchliessen={() => setFlasche(false)} />
+    </>
   );
 }

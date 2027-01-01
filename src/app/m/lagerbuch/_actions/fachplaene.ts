@@ -15,18 +15,16 @@ import { withAuditContext, auditActor } from "@/core/audit/server";
  * ⚠️ LÖSCHEN EINES FACHS LÄSST DIE LABELS STEHEN. Sie verlieren nur die Lage und laufen im Check
  * hinter den Fächern mit Lage mit. Nichts geht verloren.
  */
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, type DB } from "../_db/client";
-import {
-  bzGeraete, fachplaene, faecher, geraete, lagerorte, newId, o2Flaschen, plomben, sollPositionen,
-  templatePositionen,
-} from "../_db/schema";
+import { fachplaene, faecher, fahrzeugTemplates, lagerorte, newId } from "../_db/schema";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { fachSchluessel, SEITEN } from "../_lib/domain/laufweg";
 import { eigenerPlanName, VORSCHLAG_ARTEN } from "../_lib/domain/eigenerPlan";
 import { kastenKlemmen, UMRISSE } from "../_lib/domain/grundriss";
+import { labelsNachziehen } from "../_lib/schreibpfade/fachLabels";
 import { eigenerPlanVorschlaegeFuerEinheit } from "../_lib/lesepfade/fachplaene";
 import { stammTypen } from "../_lib/stammTypen";
 import { naechsteSortierung, REIHENFOLGE_VERALTET, vollstaendigeReihenfolge } from "../_lib/reihenfolge";
@@ -39,7 +37,6 @@ const NAME_VERGEBEN = "Diesen Namen gibt es schon. Wähl einen anderen.";
 const FACH_VERGEBEN = "Dieses Fach gibt es in diesem Plan schon.";
 
 type FehlerErgebnis = Extract<ActionErgebnis, { ok: false }>;
-type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 function validierungsFehler(e: unknown): FehlerErgebnis {
   const feldFehler = zodFehler(e);
@@ -116,6 +113,7 @@ export async function fachplanLoeschen(eingabe: unknown, db: DB = getDb()): Prom
     }
     db.transaction((tx) => {
       if (eigenVon) tx.update(lagerorte).set({ fachplanId: null }).where(eq(lagerorte.fachplanId, id)).run();
+      tx.update(fahrzeugTemplates).set({ fachplanId: null }).where(eq(fahrzeugTemplates.fachplanId, id)).run();
       tx.delete(faecher).where(eq(faecher.fachplanId, id)).run();
       tx.delete(fachplaene).where(eq(fachplaene.id, id)).run();
     });
@@ -131,36 +129,6 @@ const FachSchema = z.object({
   seite: z.enum(SEITEN, { message: "Wähl die Seite, auf der das Fach liegt." }),
   reihenfolge: z.coerce.number().int("Die Reihenfolge muss eine ganze Zahl sein.").min(1, "Die Reihenfolge beginnt bei 1.").max(99, "Die Reihenfolge darf höchstens 99 sein."),
 });
-
-/**
- * Zieht ein Fach-Label an allen Stellen nach, die auf die Einheiten des Plans zeigen. Verglichen
- * wird in der Form von `fachSchluessel` (lower/trim wie am Index), damit „g1“ und „G1“ dasselbe
- * Fach treffen.
- */
-function labelsNachziehen(tx: Tx, planId: string, alt: string, neu: string): string[] {
-  const einheiten = tx.select({ id: lagerorte.id, templateId: lagerorte.templateId }).from(lagerorte)
-    .where(eq(lagerorte.fachplanId, planId)).all();
-  if (einheiten.length === 0) return [];
-  const ids = einheiten.map((e) => e.id);
-  const schluessel = fachSchluessel(alt);
-  const trifft = (spalte: Parameters<typeof sql>[1]) => sql`lower(trim(${spalte})) = ${schluessel}`;
-  tx.update(sollPositionen).set({ fachLabel: neu })
-    .where(and(inArray(sollPositionen.fahrzeugId, ids), trifft(sollPositionen.fachLabel))).run();
-  tx.update(plomben).set({ fachLabel: neu })
-    .where(and(inArray(plomben.lagerortId, ids), isNotNull(plomben.fachLabel), trifft(plomben.fachLabel))).run();
-  tx.update(bzGeraete).set({ fachLabel: neu })
-    .where(and(inArray(bzGeraete.lagerortId, ids), isNotNull(bzGeraete.fachLabel), trifft(bzGeraete.fachLabel))).run();
-  tx.update(geraete).set({ fachLabel: neu })
-    .where(and(inArray(geraete.lagerortId, ids), isNotNull(geraete.fachLabel), trifft(geraete.fachLabel))).run();
-  tx.update(o2Flaschen).set({ fachLabel: neu })
-    .where(and(inArray(o2Flaschen.lagerortId, ids), isNotNull(o2Flaschen.fachLabel), trifft(o2Flaschen.fachLabel))).run();
-  const vorlagen = [...new Set(einheiten.flatMap((e) => (e.templateId ? [e.templateId] : [])))];
-  if (vorlagen.length > 0) {
-    tx.update(templatePositionen).set({ fachLabel: neu })
-      .where(and(inArray(templatePositionen.templateId, vorlagen), trifft(templatePositionen.fachLabel))).run();
-  }
-  return ids;
-}
 
 /** Legt ein Fach an oder ändert es (Name, Seite, Reihenfolge). */
 export async function fachSpeichern(eingabe: unknown, db: DB = getDb()): Promise<ActionErgebnis<{ id: string }>> {

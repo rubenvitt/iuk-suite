@@ -2,15 +2,15 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Form, Input, Modal, Radio, Select } from "antd";
+import { Alert, Button, Form, Input, Modal, Select } from "antd";
 import { createFahrzeug } from "../../../_actions/fahrzeuge";
-import {
-  EINHEITENARTEN,
-  EINHEITENART_LABEL,
-  type Einheitenart,
-} from "../../../_lib/konstanten";
+import { fahrzeugTemplateZuweisen } from "../../../_actions/templates";
+import type { Einheitenart } from "../../../_lib/konstanten";
 import type { StammAuswahl } from "../../../_lib/stammAbgleich";
+import { verwaltungDetailPfad } from "../../../_lib/verwaltungPfad";
 import { Ikone } from "../../../_ui/ikonen";
+import p from "../../../_ui/pillen.module.css";
+import modul from "../../../_ui/verwaltung.module.css";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
@@ -18,20 +18,27 @@ import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 type FahrzeugWerte = {
   name: string;
   kennung?: string;
-  einheitenart: Einheitenart;
   stammId?: string;
 };
 
 const FORM_FELDER = new Set<keyof FahrzeugWerte>([
-  "name", "kennung", "einheitenart", "stammId",
+  "name", "kennung", "stammId",
 ]);
 
 /**
  * IDA-258: Mit `stammAuswahl` kommt ein FAHRZEUG aus der Fahrzeugverwaltung — Name und Kennzeichen
  * stehen dort, der Dialog fragt nur, welches. Taschen bleiben freie Felder. Ohne Auswahl (die
- * Fahrzeugverwaltung ist leer oder nicht erreichbar) bleibt der Dialog, wie er war.
+ * Fahrzeugverwaltung ist leer oder nicht erreichbar) fragt er nach Name und Kennung.
+ *
+ * IDA-538: die Art kommt von der Seite, auf der man steht (DRK-309: sie ist Pflicht, und niemand
+ * soll sie übersehen können). Danach geht es gleich auf das neue Blatt, zu den Fächern.
  */
-export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl[] }) {
+export function NeuFahrzeug({ stammAuswahl = [], artVorgabe, vorlagen = [] }: {
+  stammAuswahl?: StammAuswahl[];
+  /** Auf „Fahrzeuge" und „Taschen" steht die Art schon fest. */
+  artVorgabe: Einheitenart;
+  vorlagen?: { id: string; name: string }[];
+}) {
   const [offen, setOffen] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, start] = useTransition();
@@ -39,13 +46,15 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
   const [form] = Form.useForm<FahrzeugWerte>();
   // IDA-358: die Eingaben ueberstehen ein Neuladen; liegt ein Entwurf, steht
   // der Dialog danach gleich wieder offen — sonst saehe ihn niemand.
-  const entwurf = useFormEntwurf(form, "lagerbuch:neu-fahrzeug");
+  const entwurf = useFormEntwurf(form, `lagerbuch:neu-${artVorgabe}`);
   const router = useRouter();
-  const art = Form.useWatch("einheitenart", form);
-  const ausStamm = art === "fahrzeug" && stammAuswahl.length > 0;
+  const [vorlage, setVorlage] = useState<string | null>(null);
+  const ausStamm = artVorgabe === "fahrzeug" && stammAuswahl.length > 0;
+  const titel = artVorgabe === "tasche" ? "Neue Tasche" : "Neues Fahrzeug";
 
   function oeffnen(): void {
     setFehler(null);
+    setVorlage(null);
     setOffen(true);
   }
 
@@ -66,17 +75,19 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
       try {
         const ergebnis = await createFahrzeug(ausStamm
           ? { stammId: werte.stammId, einheitenart: "fahrzeug" }
-          : { name: werte.name, kennung: werte.kennung, einheitenart: werte.einheitenart });
+          : { name: werte.name, kennung: werte.kennung, einheitenart: artVorgabe });
         if (!ergebnis.ok) {
           markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
           return;
         }
 
+        // Die Einheit steht schon; scheitert die Vorlage, lässt sie sich auf dem Blatt nachholen.
+        if (vorlage) await fahrzeugTemplateZuweisen({ fahrzeugId: ergebnis.wert.id, templateId: vorlage }).catch(() => undefined);
         setFehler(null);
         setOffen(false);
         entwurf.verwerfen();
-        router.refresh();
+        router.push(verwaltungDetailPfad("fahrzeuge", ergebnis.wert.id));
       } catch {
         setFehler("Die Einheit konnte nicht angelegt werden. Versuch es bitte noch einmal.");
       } finally {
@@ -92,11 +103,12 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
         icon={<Ikone name="plus" groesse={16} />}
         onClick={oeffnen}
       >
-        Neue Einheit
+        {titel}
       </Button>
       <Modal
         open={offen || entwurf.wiederhergestellt}
-        title="Neue Einheit"
+        title={titel}
+        rootClassName={modul.modul}
         okText="Anlegen"
         cancelText="Abbrechen"
         confirmLoading={laeuft}
@@ -119,36 +131,6 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
           data-rolle="neues-fahrzeug"
         >
           <EntwurfZeile entwurf={entwurf} />
-          {/*
-            ⚠️ OHNE VORBELEGUNG, UND DAS IST DIE ANFORDERUNG AUS DRK-309
-            („neue Objekte müssen kategorisiert werden").
-
-            „Fahrzeug" als Vorgabe wäre der bequemere Dialog und die
-            schlechtere Angabe: der häufigere Fall gewinnt dann jedes Mal,
-            wenn jemand das Feld übersieht — und eine Tasche, die als
-            Fahrzeug in der Liste steht, ist nicht als Irrtum erkennbar. Der
-            Zwischenstand aus der Migration heißt „noch nicht zugeordnet" und
-            ist sichtbar; eine falsche Zuordnung ist es nicht.
-
-            ⚠️ DAS FELD STEHT OBEN, nicht unten. Die Art entscheidet, was
-            „Kennung" darunter überhaupt bedeutet (ein Kennzeichen oder eine
-            aufgeklebte Nummer) — eine Pflichtangabe hinter den Feldern, die
-            von ihr abhängen, wird als Nachtrag gelesen.
-          */}
-          <Form.Item
-            name="einheitenart"
-            label="Art"
-            rules={[{ required: true, message: "Wähl als Art Fahrzeug oder Tasche." }]}
-          >
-            <Radio.Group
-              optionType="button"
-              buttonStyle="solid"
-              options={EINHEITENARTEN.map((art) => ({
-                value: art,
-                label: EINHEITENART_LABEL[art],
-              }))}
-            />
-          </Form.Item>
           {ausStamm ? (
             <Form.Item
               name="stammId"
@@ -177,6 +159,15 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
               </Form.Item>
             </>
           )}
+          {vorlagen.length > 0 ? (
+            <Form.Item label="Beladen wie">
+              <div className={p.pillen} role="group" aria-label="Beladen wie">
+                {[{ id: null, name: "Leer" }, ...vorlagen].map((v) => (
+                  <button key={v.id ?? ""} type="button" className={p.pille} aria-pressed={vorlage === v.id} onClick={() => setVorlage(v.id)}>{v.name}</button>
+                ))}
+              </div>
+            </Form.Item>
+          ) : null}
         </Form>
         {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
       </Modal>

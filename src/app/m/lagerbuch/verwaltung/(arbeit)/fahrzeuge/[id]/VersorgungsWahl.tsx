@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { SPACE } from "@/core/theme/tokens";
 import { versorgungslagerSetzen } from "../../../../_actions/lager";
 import type { LagerId } from "../../../../_lib/konstanten";
-import { SCHRIFT } from "../../../../_lib/schrift";
 
 /**
  * IDA-450 — aus welchem Lager diese Einheit nachgefüllt wird. Der Check holt Fehlendes aus diesem
@@ -24,7 +23,6 @@ export function VersorgungsWahl({
   const router = useRouter();
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, start] = useTransition();
-  const ausHandlager = aktuell === lager[0]?.id;
 
   function setzen(lagerId: LagerId): void {
     setFehler(null);
@@ -49,11 +47,6 @@ export function VersorgungsWahl({
         onChange={(wert: LagerId) => setzen(wert)}
         options={lager.map((l) => ({ value: l.id, label: l.name }))}
       />
-      <span style={SCHRIFT.neben}>
-        {ausHandlager
-          ? "Der Check holt Fehlendes aus diesem Lager. Was zu viel ist, kann in die Entnahmebox."
-          : "Der Check holt Fehlendes aus diesem Lager. Was zu viel ist, bleibt an Bord. Was schon an Bord liegt, wird verbraucht."}
-      </span>
       {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
     </Flex>
   );

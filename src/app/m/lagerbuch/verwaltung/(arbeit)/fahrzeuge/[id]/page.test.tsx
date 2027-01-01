@@ -3,7 +3,7 @@
 import { act, isValidElement, type ReactElement, type ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { Button } from "antd";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clickElement,
@@ -19,33 +19,22 @@ import {
   fahrzeugTemplates,
   lagerorte,
   lagerortVerfall,
-  o2Flaschen,
-  o2Messungen,
   sollPositionen,
+  templatePositionen,
 } from "../../../../_db/schema";
 import { migrierteTestDb, type TestDb } from "../../../../_db/testdb";
 import { HANDLAGER_ID } from "../../../../_lib/konstanten";
-import {
-  fahrzeugUebersicht,
-  sollFuerFahrzeug,
-} from "../../../../_lib/lesepfade/fahrzeuge";
-import { verfallFuerLagerort } from "../../../../_lib/lesepfade/verfall";
-import { Kachel } from "../../../../_ui/Kachel";
+import { FachBlatt } from "../../../../_ui/fachblatt/FachBlatt";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { FahrzeugAktivToggle } from "./FahrzeugAktivToggle";
 import { FachplanWahl } from "./FachplanWahl";
-import { SollEditor } from "./SollEditor";
 import { TemplateVerknuepfung } from "./TemplateVerknuepfung";
 import { VerfallEditor } from "./VerfallEditor";
-import { PlombenEditor } from "./PlombenEditor";
-import { FahrzeugReiter } from "./FahrzeugReiter";
 import { WeitereAktionen } from "./WeitereAktionen";
 import { CheckDurchfuehrenKnopf } from "../CheckDurchfuehrenKnopf";
-import { ChecklisteKnopf } from "../ChecklisteKnopf";
 import { AufladenDialog } from "./AufladenDialog";
-import { SauerstoffAmFahrzeug } from "./SauerstoffAmFahrzeug";
 import { renderToStaticMarkup } from "react-dom/server";
-import FahrzeugBlatt, { dynamic, fahrzeugInhalt, verfallKennzahlen, WartungsgeraeteImFach } from "./page";
+import FahrzeugBlatt, { dynamic, einstellungenInhalt, fahrzeugInhalt, WartungsgeraeteImFach } from "./page";
 
 const mocks = vi.hoisted(() => ({
   setAktiv: vi.fn(),
@@ -101,39 +90,6 @@ function elementeVomTyp(
     return Object.values(wert).flatMap((kind) => elementeVomTyp(kind, typ));
   }
   return [];
-}
-
-function kachelDaten(wert: ReactNode): {
-  zahl: unknown;
-  beschriftung: unknown;
-  ton: unknown;
-}[] {
-  return elementeVomTyp(wert, Kachel).map((kachel) => ({
-    zahl: kachel.props.zahl,
-    beschriftung: kachel.props.beschriftung,
-    ton: kachel.props.ton,
-  }));
-}
-
-function kachelZiele(wert: ReactNode): unknown[] {
-  return elementeVomTyp(wert, Kachel).map((kachel) => kachel.props.href);
-}
-
-/** Setzt den gemeldeten Verfall EINES Artikels auf fz-1 — ohne Schreibpfad,
- *  damit der Test die Anzeige prüft und nicht die Action. */
-function verfallSetzenImTest(artikelId: string, monat: string): void {
-  t.db.update(lagerortVerfall)
-    .set({ verfall: monat })
-    .where(eq(lagerortVerfall.artikelId, artikelId))
-    .run();
-}
-
-function textVon(wert: ReactNode): string {
-  if (wert === null || wert === undefined || typeof wert === "boolean") return "";
-  if (typeof wert === "string" || typeof wert === "number") return String(wert);
-  if (Array.isArray(wert)) return wert.map(textVon).join("");
-  if (!isValidElement(wert)) return "";
-  return textVon((wert.props as { children?: ReactNode }).children);
 }
 
 function istRekursivJsonSicher(wert: unknown): boolean {
@@ -344,6 +300,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+const blatt = () => elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), FachBlatt)[0]!.props as unknown as React.ComponentProps<typeof FachBlatt>;
+
 describe("Fahrzeugblatt als Server Component", () => {
   it("ist dynamisch, Next-16-kompatibel und besitzt den aeusseren Rueckweg", () => {
     expect(dynamic).toBe("force-dynamic");
@@ -353,11 +311,11 @@ describe("Fahrzeugblatt als Server Component", () => {
     const zurueck = (kopf.props as {
       zurueck?: { titel: string; href: string };
     }).zurueck;
-    // DRK-309: Die BESCHRIFTUNG nennt beide Arten, der `href` bleibt — er
-    // steht in Zugangs-Codes, auf gedruckten Kärtchen und in älteren Notizen.
-    expect(zurueck).toEqual({
-      titel: "Fahrzeuge und Taschen", href: "/verwaltung/fahrzeuge",
-    });
+    expect(zurueck).toEqual({ titel: "Fahrzeuge", href: "/verwaltung/fahrzeuge" });
+
+    t.db.update(lagerorte).set({ einheitenart: "tasche" }).where(eq(lagerorte.id, "fz-1")).run();
+    expect(elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), SeitenKopf)[0]!.props.zurueck)
+      .toEqual({ titel: "Taschen", href: "/verwaltung/taschen" });
     const quelle = readFileSync(
       "src/app/m/lagerbuch/verwaltung/(arbeit)/fahrzeuge/[id]/page.tsx",
       "utf8",
@@ -370,160 +328,16 @@ describe("Fahrzeugblatt als Server Component", () => {
     expect(() => fahrzeugInhalt(t.db, HANDLAGER_ID, JETZT)).toThrow("NEXT_NOT_FOUND");
   });
 
-  it("zählt nur aktive Sollpositionen und ihre Fächer in den vier KPIs", () => {
-    const kacheln = kachelDaten(fahrzeugInhalt(t.db, "fz-1", JETZT));
-    expect(kacheln).toHaveLength(4);
-    expect(kacheln).toEqual([
-      { zahl: 3, beschriftung: "Soll-Positionen", ton: undefined },
-      { zahl: 3, beschriftung: "Fächer", ton: undefined },
-      // a1 (2025-01) und a2 (2024-01) sind abgelaufen, a3 (2028-12) ist grün.
-      // ⚠️ a2 steht auf fz-1 nur als Grabstein — seine Meldung zählt in der
-      // WARNZAHL trotzdem mit, weil die Fahrzeugliste sie ebenfalls zählt.
-      // Beide Soll-Artikel (a1, a3) tragen eine Angabe, die Erfassung ist also
-      // vollständig — deshalb darf die leere Kachel Entwarnung geben.
-      { zahl: 2, beschriftung: "abgelaufen", ton: "rot" },
-      { zahl: 0, beschriftung: "läuft ab", ton: "ok" },
+  it("gibt dem Blatt jedes Fach mit seinem Material und dem, was da ist", () => {
+    const { daten } = blatt();
+    expect(daten.positionen.map((p) => [p.id, p.fach, p.soll, p.da, p.sollGesamt])).toEqual([
+      ["p-c", "Fach C", 1, 0, 1],
+      // a1 liegt in zwei Fächern: 2 sind da, gebraucht werden zusammen 5.
+      ["p-a", "Fach A", 3, 2, 5],
+      ["p-b", "Fach B", 2, 2, 5],
     ]);
-  });
-
-  /**
-   * ⚠️ DER FALL, DER DEN SPLIT ERST PRÜFT (DRK-340): rot UND NOCH NICHT
-   * ABGELAUFEN. Eine Aufteilung über `statusTon` statt über `abgelaufen`
-   * besteht jeden anderen Test im Seed — a1 ist abgelaufen und damit ohnehin
-   * rot. Erst diese Meldung trennt die beiden Rechnungen: sie gehört nach
-   * rechts, ein Ton-Split zählte sie links und widerspräche der Fahrzeugliste.
-   */
-  it("zählt eine rote, noch nicht abgelaufene Meldung als „läuft ab“", () => {
-    // 2026-08 endet am 31.08. — 25 Tage nach JETZT, also innerhalb der 31
-    // roten Tage und trotzdem in der Zukunft.
-    verfallSetzenImTest("a1", "2026-08");
-    expect(kachelDaten(fahrzeugInhalt(t.db, "fz-1", JETZT))).toEqual([
-      { zahl: 3, beschriftung: "Soll-Positionen", ton: undefined },
-      { zahl: 3, beschriftung: "Fächer", ton: undefined },
-      // Die 1 links ist a2 (Grabstein, 2024-01) — a1 ist nach links NICHT
-      // gewandert, obwohl es rot ist.
-      { zahl: 1, beschriftung: "abgelaufen", ton: "rot" },
-      { zahl: 1, beschriftung: "läuft ab", ton: "gelb" },
-    ]);
-  });
-
-  it("zählt eine gelbe Meldung ebenfalls als „läuft ab“", () => {
-    // 2026-09 endet am 30.09. — 54 Tage nach JETZT, zwischen rot (31) und
-    // gelb (56).
-    verfallSetzenImTest("a1", "2026-09");
-    expect(kachelDaten(fahrzeugInhalt(t.db, "fz-1", JETZT)).slice(2)).toEqual([
-      { zahl: 1, beschriftung: "abgelaufen", ton: "rot" },
-      { zahl: 1, beschriftung: "läuft ab", ton: "gelb" },
-    ]);
-  });
-
-  it("zählt abgelaufen und bald ablaufend überschneidungsfrei", () => {
-    verfallSetzenImTest("a3", "2026-09");
-    expect(kachelDaten(fahrzeugInhalt(t.db, "fz-1", JETZT)).slice(2)).toEqual([
-      // a1 und a2 abgelaufen, a3 gelb.
-      { zahl: 2, beschriftung: "abgelaufen", ton: "rot" },
-      { zahl: 1, beschriftung: "läuft ab", ton: "gelb" },
-    ]);
-  });
-
-  /**
-   * ⚠️ ZWEI NULLEN SIND NOCH KEINE ENTWARNUNG, solange nicht jeder Soll-Artikel
-   * angesehen wurde — dieselbe Zurückhaltung, mit der die Fahrzeugliste ihr
-   * „im grünen Bereich" gatet. Eine grüne Kante widerspräche der Liste
-   * daneben, die für dasselbe Fahrzeug „1 von 2 erfasst" zeigt.
-   */
-  it("gibt ohne vollständige Erfassung keine grüne Entwarnung", () => {
-    // BEIDE abgelaufenen Meldungen weg — sonst stünde links eine 1 und der
-    // Fall prüfte nicht mehr, was sein Name sagt. Übrig bleibt a3 (grün):
-    // erfasst 1 von 2, also unvollständig.
-    t.db.delete(lagerortVerfall)
-      .where(inArray(lagerortVerfall.id, ["verfall-a1", "verfall-grabstein"])).run();
-    expect(kachelDaten(fahrzeugInhalt(t.db, "fz-1", JETZT)).slice(2)).toEqual([
-      { zahl: 0, beschriftung: "abgelaufen", ton: undefined },
-      { zahl: 0, beschriftung: "läuft ab", ton: undefined },
-    ]);
-  });
-
-  it("gibt einem Fahrzeug ganz ohne Soll keine Entwarnung", () => {
-    t.db.delete(sollPositionen).where(eq(sollPositionen.fahrzeugId, "fz-1")).run();
-    expect(kachelDaten(fahrzeugInhalt(t.db, "fz-1", JETZT))).toEqual([
-      { zahl: 0, beschriftung: "Soll-Positionen", ton: undefined },
-      { zahl: 0, beschriftung: "Fächer", ton: undefined },
-      // ⚠️ DIE MELDUNGEN BLEIBEN GEZÄHLT, auch ohne Soll — die Liste zählt sie
-      // ebenfalls, und die Verfallsseite zeigt sie. Nur die ENTWARNUNG entfällt:
-      // „null von null" wäre eine Aussage über nichts.
-      { zahl: 2, beschriftung: "abgelaufen", ton: "rot" },
-      { zahl: 0, beschriftung: "läuft ab", ton: undefined },
-    ]);
-  });
-
-  /**
-   * ⚠️ DIE WARNZAHLEN FOLGEN DEN MELDUNGEN, DIE ERFASSUNG DEM SOLL — und
-   * `verfall-grabstein` ist genau der Fall, der beides trennt. Die Meldung sitzt
-   * auf a2, und a2 hat auf fz-1 nur eine ENTFERNTE Position. Sie zählt trotzdem
-   * links mit, weil die Fahrzeugliste sie zählt; in der Erfassung taucht sie
-   * NICHT auf, sonst meldete das Fahrzeug „3 von 2 erfasst".
-   */
-  it("zählt die Meldung zu einem Grabstein in der Warnzahl, nicht in der Erfassung", () => {
-    const kennzahlen = verfallKennzahlen(
-      sollFuerFahrzeug(t.db, "fz-1"),
-      verfallFuerLagerort(t.db, "fz-1", JETZT),
-    );
-    expect(kennzahlen).toEqual({
-      abgelaufen: 2, warnend: 0, erfasst: 2, sollArtikel: 2,
-    });
-  });
-
-  /**
-   * ⚠️ DER PARITÄTSTEST — AKZEPTANZKRITERIUM 2 ALS AUSFÜHRBARE PRÜFUNG.
-   *
-   * „Die Aussage widerspricht der Fahrzeugliste nicht" ist bis hierher ein Satz
-   * in einem Kommentar; hier ist er eine Rechnung. Beide Flächen lesen dieselbe
-   * Datenbank, also MÜSSEN alle vier Zahlen übereinstimmen — und zwar auf einem
-   * Fahrzeug, dessen Meldungen NICHT deckungsgleich mit seinem Soll sind, sonst
-   * beweist der Vergleich nichts.
-   *
-   * Dieser Test hätte den ersten Anlauf gefangen: der filterte die Warnzahlen
-   * aufs aktive Soll und hätte hier 1 gegen 2 gestellt.
-   */
-  it("nennt dieselben vier Zahlen wie die Fahrzeugliste eine Ebene darüber", () => {
-    const zeile = fahrzeugUebersicht(t.db, JETZT).find((z) => z.id === "fz-1")!;
-    const kennzahlen = verfallKennzahlen(
-      sollFuerFahrzeug(t.db, "fz-1"),
-      verfallFuerLagerort(t.db, "fz-1", JETZT),
-    );
-    expect(kennzahlen).toEqual({
-      abgelaufen: zeile.verfallAbgelaufen,
-      warnend: zeile.verfallWarnend,
-      erfasst: zeile.verfallErfasst,
-      sollArtikel: zeile.verfallSollArtikel,
-    });
-    // Die Gegenprobe zum Vergleich selbst: stimmten beide Seiten nur deshalb
-    // überein, weil Meldungen und Soll dieselbe Menge sind, wäre er wertlos.
-    expect(kennzahlen.abgelaufen).toBeGreaterThan(kennzahlen.sollArtikel - 1);
-    expect(verfallFuerLagerort(t.db, "fz-1", JETZT).size)
-      .toBeGreaterThan(kennzahlen.sollArtikel);
-  });
-
-  it("reicht die echte SollZeile samt geteiltem Fahrzeugbestand an den Editor", () => {
-    const [editor] = elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), SollEditor);
-    const props = editor.props as React.ComponentProps<typeof SollEditor>;
-    expect(props.positionen.map((position) => position.id)).toEqual([
-      "p-a",
-      "p-b",
-      "p-c",
-      "p-grabstein",
-    ]);
-    expect(props.positionen.filter((position) => position.artikelId === "a1").map((position) => ({
-      handlagerFach: position.handlagerFach,
-      fahrzeugBestand: position.fahrzeugBestand,
-      handlagerBestand: position.handlagerBestand,
-    }))).toEqual([
-      { handlagerFach: "C2", fahrzeugBestand: 2, handlagerBestand: 7 },
-      { handlagerFach: "C2", fahrzeugBestand: 2, handlagerBestand: 7 },
-    ]);
-    expect(props.positionen.some((position) => "ist" in position)).toBe(false);
-    expect(props.artikel.map((eintrag) => eintrag.id)).toEqual(["a1", "a2", "a3"]);
+    expect(daten.vorrat.artikel.map((a) => a.id)).toEqual(expect.arrayContaining(["a1", "a2", "a3"]));
+    expect(daten.vorrat.artikel.map((a) => a.id)).not.toContain("a-inaktiv");
   });
 
   it("baut je aktivem Artikel genau eine Verfallszeile mit allen Faechertexten", () => {
@@ -571,7 +385,7 @@ describe("Fahrzeugblatt als Server Component", () => {
 
   it("benennt die inaktive aktuelle Vorlage und liefert nur andere aktive Alternativen", () => {
     const [template] = elementeVomTyp(
-      fahrzeugInhalt(t.db, "fz-1", JETZT),
+      einstellungenInhalt(t.db, "fz-1"),
       TemplateVerknuepfung,
     );
     expect(template.props).toEqual({
@@ -589,174 +403,64 @@ describe("Fahrzeugblatt als Server Component", () => {
   it("laesst eine aktive aktuelle Vorlage in der Liste, damit das Feld sie zeigen kann", () => {
     t.db.update(lagerorte).set({ templateId: "tpl-aktiv" }).where(eq(lagerorte.id, "fz-1")).run();
     const [template] = elementeVomTyp(
-      fahrzeugInhalt(t.db, "fz-1", JETZT),
+      einstellungenInhalt(t.db, "fz-1"),
       TemplateVerknuepfung,
     );
     expect(template.props.aktuelleVorlage).toEqual({ id: "tpl-aktiv", name: "Aktive Alternative" });
     expect(template.props.vorlagen).toEqual([{ id: "tpl-aktiv", name: "Aktive Alternative" }]);
   });
 
-  it("ordnet die Reiter und sendet nur JSON-sichere Inselprops", () => {
-    const seite = fahrzeugInhalt(t.db, "fz-1", JETZT);
-    // IDA-232: Tagesgeschäft vor Einrichtung — der erste Reiter ist der
-    // Startreiter. Die Zahl hinter „Soll" ist die der aktiven Positionen,
-    // hinter „Bestand & Verfall" dieselbe wie die Kachel „abgelaufen".
-    const [reiter] = elementeVomTyp(seite, FahrzeugReiter);
-    const eintraege = (reiter.props as React.ComponentProps<typeof FahrzeugReiter>).reiter;
-    expect(eintraege.map(({ schluessel, titel, zusatz }) => ({ schluessel, titel, zusatz })))
-      .toEqual([
-        { schluessel: "bestand", titel: "Bestand & Verfall", zusatz: "2 abgelaufen" },
-        // Keine Flasche an der Einheit — der Reiter steht, ohne Zahl.
-        { schluessel: "sauerstoff", titel: "Sauerstoff", zusatz: undefined },
-        { schluessel: "soll", titel: "Soll", zusatz: "3" },
-        // Keine Plombe angelegt — dann auch keine Zahl.
-        { schluessel: "plomben", titel: "Plomben", zusatz: undefined },
-        { schluessel: "einstellungen", titel: "Einstellungen", zusatz: undefined },
-      ]);
-    // Die Einrichtung steht im Reiter „Einstellungen", nicht mehr auf der Seite.
-    const einstellungen = eintraege.find((eintrag) => eintrag.schluessel === "einstellungen")!;
-    expect(elementeVomTyp(einstellungen.inhalt, "h2").map((ueberschrift) => textVon(ueberschrift)))
-      .toEqual(["Art", "Vorlage", "Fachplan", "Versorgt aus", "Status"]);  // IDA-450: "Versorgt aus", sobald es das Bund-Lager gibt
-    expect(elementeVomTyp(einstellungen.inhalt, TemplateVerknuepfung)).toHaveLength(1);
-    expect(elementeVomTyp(einstellungen.inhalt, FahrzeugAktivToggle)).toHaveLength(1);
-
-    for (const [typ, name] of [
-      [SollEditor, "SollEditor"],
-      [TemplateVerknuepfung, "TemplateVerknuepfung"],
-      [VerfallEditor, "VerfallEditor"],
-      [PlombenEditor, "PlombenEditor"],
-      [SauerstoffAmFahrzeug, "SauerstoffAmFahrzeug"],
-      [FachplanWahl, "FachplanWahl"],
-    ] as const) {
-      const [insel] = elementeVomTyp(seite, typ);
-      expect(istRekursivJsonSicher(insel.props), name).toBe(true);
-    }
-
-    const [kopf] = elementeVomTyp(seite, SeitenKopf);
-    // IDA-232: Stilllegen und Löschen stehen NICHT mehr im Kopf.
-    expect(elementeVomTyp(kopf.props.aktionen, FahrzeugAktivToggle)).toHaveLength(0);
+  it("stellt die Einrichtung auf eine eigene Ansicht mit Rückweg aufs Blatt", () => {
+    const seite = einstellungenInhalt(t.db, "fz-1");
+    // IDA-450: „Versorgt aus", sobald es das Bund-Lager gibt.
+    expect(renderToStaticMarkup(<>{seite}</>).match(/<h2[^>]*>([^<]+)/g)!.map((h) => h.replace(/<[^>]*>/, "")))
+      .toEqual(["Art", "Vorlage", "Fachplan", "Versorgt aus", "Status"]);
+    expect(elementeVomTyp(seite, SeitenKopf)[0]!.props.zurueck).toEqual({ titel: "RTW 1", href: "/verwaltung/fahrzeuge/fz-1" });
     const [toggle] = elementeVomTyp(seite, FahrzeugAktivToggle);
-    // DRK-309: `einheitenart` reist mit — die Rückfrage vor dem Löschen nennt
-    // dieselbe Art wie der Chip in der Kopfzeile. `null` ist hier der
-    // Zwischenstand, den die Fixture nicht setzt.
-    expect(toggle.props)
-      .toEqual({ id: "fz-1", name: "RTW 1", aktiv: true, einheitenart: null });
-    expect(istRekursivJsonSicher(toggle.props)).toBe(true);
+    // DRK-309: die Rückfrage vor dem Löschen nennt die Art der Einheit.
+    expect(toggle!.props).toEqual({ id: "fz-1", name: "RTW 1", aktiv: true, einheitenart: null });
+    expect(() => einstellungenInhalt(t.db, "fehlt")).toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("sendet nur JSON-sichere Inselprops", () => {
+    const { daten, bestand } = blatt();
+    expect(istRekursivJsonSicher({ daten, bestand })).toBe(true);
+    const einstellungen = einstellungenInhalt(t.db, "fz-1");
+    for (const typ of [TemplateVerknuepfung, FachplanWahl, FahrzeugAktivToggle]) {
+      expect(istRekursivJsonSicher(elementeVomTyp(einstellungen, typ)[0]!.props)).toBe(true);
+    }
   });
 });
 
-describe("Fahrzeugblatt — Kopf und Kacheln (IDA-232)", () => {
-  it("trägt an einer aktiven Einheit EINE Hauptaktion, das Aufladen und das Menü", () => {
-    const [kopf] = elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), SeitenKopf);
-    const aktionen = kopf.props.aktionen;
-    const [check] = elementeVomTyp(aktionen, CheckDurchfuehrenKnopf);
-    expect(check.props).toEqual({ fahrzeugId: "fz-1", beschriftung: "Check durchführen", primaer: true });
-    // Der Einstieg in die Zählseite: neutral, ein Anker mit `href`, kein `size`.
-    const zaehlen = elementeVomTyp(aktionen, Button).find((k) => textVon(k.props.children as ReactNode) === "Zählen");
-    expect(zaehlen?.props.href).toBe("/verwaltung/fahrzeuge/fz-1/zaehlen");
-    expect(zaehlen?.props.type).toBeUndefined();
-    expect(zaehlen?.props.size).toBeUndefined();
+describe("Fahrzeugblatt — Kopf", () => {
+  const kopf = () => elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), SeitenKopf)[0]!;
+  const zeile = () => renderToStaticMarkup(<>{kopf().props.beschreibung as ReactNode}</>).replace(/<[^>]*>/g, "|");
+
+  it("trägt an einer aktiven Einheit Check, Auffüllen, Zählen und das Menü", () => {
+    const aktionen = kopf().props.aktionen;
+    expect(elementeVomTyp(aktionen, CheckDurchfuehrenKnopf)[0]!.props).toMatchObject({ fahrzeugId: "fz-1", primaer: true });
     expect(elementeVomTyp(aktionen, AufladenDialog)).toHaveLength(1);
+    expect(elementeVomTyp(aktionen, Button).map((b) => b.props.href)).toEqual(["/verwaltung/fahrzeuge/fz-1/zaehlen"]);
     expect(elementeVomTyp(aktionen, WeitereAktionen)).toHaveLength(1);
-    // Der Druck steht im Menü, nicht als eigener Knopf.
-    expect(elementeVomTyp(aktionen, ChecklisteKnopf)).toHaveLength(0);
+    // IDA-232: Stilllegen und Löschen stehen nicht neben der täglichen Aktion.
+    expect(elementeVomTyp(aktionen, FahrzeugAktivToggle)).toHaveLength(0);
   });
 
-  it("zeigt an einer inaktiven Einheit nur den Druck und nennt den Status im Kopf", () => {
+  it("bietet an einer stillgelegten nur das Menü und sagt es im Kopf", () => {
     t.db.update(lagerorte).set({ aktiv: false }).where(eq(lagerorte.id, "fz-1")).run();
-    const [kopf] = elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), SeitenKopf);
-    const aktionen = kopf.props.aktionen;
-    expect(elementeVomTyp(aktionen, CheckDurchfuehrenKnopf)).toHaveLength(0);
-    expect(elementeVomTyp(aktionen, Button).some((k) => textVon(k.props.children as ReactNode) === "Zählen")).toBe(false);
-    expect(elementeVomTyp(aktionen, AufladenDialog)).toHaveLength(0);
-    expect(elementeVomTyp(aktionen, ChecklisteKnopf)).toHaveLength(1);
-    expect(textVon(kopf.props.beschreibung as ReactNode)).toContain("inaktiv");
+    const aktionen = kopf().props.aktionen;
+    for (const typ of [CheckDurchfuehrenKnopf, AufladenDialog, Button]) expect(elementeVomTyp(aktionen, typ)).toHaveLength(0);
+    expect(elementeVomTyp(aktionen, WeitereAktionen)).toHaveLength(1);
+    expect(zeile()).toContain("außer Dienst");
   });
 
-  /**
-   * DIE KACHELN FÜHREN HIN — aber nur mit einer Zahl über null; ein Link auf
-   * eine leere Auswahl wäre eine Sackgasse.
-   */
-  it("verlinkt die Kacheln auf Reiter und Statusfilter", () => {
-    expect(kachelZiele(fahrzeugInhalt(t.db, "fz-1", JETZT))).toEqual([
-      "/verwaltung/fahrzeuge/fz-1?reiter=soll",
-      "/verwaltung/fahrzeuge/fz-1?reiter=soll",
-      // Startreiter — er steht nicht in der Adresse.
-      "/verwaltung/fahrzeuge/fz-1?status=abgelaufen",
-      undefined,
-    ]);
-    verfallSetzenImTest("a3", "2026-09");
-    expect(kachelZiele(fahrzeugInhalt(t.db, "fz-1", JETZT))[3])
-      .toBe("/verwaltung/fahrzeuge/fz-1?status=laeuft-ab");
-  });
-});
-
-describe("Fahrzeugblatt — Sauerstoff", () => {
-  const ANGELEGT = new Date("2026-08-01T08:00:00Z");
-
-  function flascheAnlegen(id: string, lagerortId: string, aktiv = true): void {
-    t.db.insert(o2Flaschen).values({
-      id, name: `O2 ${id}`, lagerortId, groesseLiter: 2,
-      nennfuelldruckBar: 200, aktiv, createdAt: ANGELEGT,
-    }).run();
-  }
-
-  function messen(flascheId: string, druckBar: number): void {
-    t.db.insert(o2Messungen).values({
-      id: `m-${flascheId}`, flascheId, ts: ANGELEGT, druckBar,
-      quelleTyp: "token", quelleId: "111-111", kommentar: null,
-    }).run();
-  }
-
-  function sauerstoffReiter() {
-    const [reiter] = elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), FahrzeugReiter);
-    return (reiter.props as React.ComponentProps<typeof FahrzeugReiter>).reiter
-      .find((eintrag) => eintrag.schluessel === "sauerstoff")!;
-  }
-
-  it("zeigt ohne Flasche keine Sauerstoff-Kachel", () => {
-    expect(kachelDaten(fahrzeugInhalt(t.db, "fz-1", JETZT)).map((k) => k.beschriftung))
-      .not.toContain("Sauerstoff: Wechsel fällig");
-  });
-
-  it("zählt fällige Wechsel nur an aktiven Flaschen dieser Einheit und verlinkt den Reiter", () => {
-    flascheAnlegen("voll", "fz-1");
-    flascheAnlegen("leer", "fz-1");
-    flascheAnlegen("aus", "fz-1", false);
-    t.db.insert(lagerorte).values({ id: "fz-2", name: "KTW 2", typ: "fahrzeug", aktiv: true }).run();
-    flascheAnlegen("fremd", "fz-2");
-    messen("voll", 190);
-    messen("leer", 40);
-    messen("aus", 10);
-    messen("fremd", 10);
-
-    const seite = fahrzeugInhalt(t.db, "fz-1", JETZT);
-    const kachel = elementeVomTyp(seite, Kachel)
-      .find((k) => k.props.beschriftung === "Sauerstoff: Wechsel fällig")!;
-    expect(kachel.props).toMatchObject({
-      zahl: 1, ton: "rot", href: "/verwaltung/fahrzeuge/fz-1?reiter=sauerstoff",
-    });
-
-    const reiter = sauerstoffReiter();
-    expect(reiter.zusatz).toBe("1 Wechsel fällig");
-    const [insel] = elementeVomTyp(reiter.inhalt, SauerstoffAmFahrzeug);
-    const zeilen = insel.props.zeilen as { id: string; letzteMessungText: string | null }[];
-    expect(zeilen.map((z) => z.id).sort()).toEqual(["aus", "leer", "voll"]);
-    expect(zeilen.every((z) => typeof z.letzteMessungText === "string")).toBe(true);
-    expect(insel.props.fahrzeugId).toBe("fz-1");
-  });
-
-  it("gibt Entwarnung nur, wenn jede aktive Flasche gemessen ist", () => {
-    flascheAnlegen("voll", "fz-1");
-    flascheAnlegen("neu", "fz-1");
-    messen("voll", 190);
-    const kachel = () => elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), Kachel)
-      .find((k) => k.props.beschriftung === "Sauerstoff: Wechsel fällig")!;
-    expect(kachel().props).toMatchObject({ zahl: 0, ton: undefined });
-    expect(sauerstoffReiter().zusatz).toBe("2");
-
-    messen("neu", 150);
-    expect(kachel().props).toMatchObject({ zahl: 0, ton: "ok" });
+  it("nennt Kennung, letzten Check und die Vorlage mit ihren Abweichungen", () => {
+    expect(zeile()).toContain("UE-RK 1234");
+    expect(zeile()).toContain("noch nie geprüft");
+    expect(zeile()).toContain("Vorlage Alte RTW-Vorlage");
+    t.db.insert(templatePositionen).values({ id: "tp", templateId: "tpl-inaktiv", fachLabel: "Fach C", sort: 1, artikelId: "a3", soll: 9 }).run();
+    t.db.update(sollPositionen).set({ templatePositionId: "tp" }).where(eq(sollPositionen.id, "p-c")).run();
+    expect(zeile()).toContain("Vorlage Alte RTW-Vorlage, 1 Abweichung|");
   });
 });
 
