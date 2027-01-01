@@ -38,7 +38,7 @@ export function Uebersicht({ karten, suchen, nichts, ausser }: {
   );
   return (
     <>
-      <div className={s.leiste}><Suchfeld wert={suche} onWert={setSuche} platzhalter={suchen} /></div>
+      <div className={s.leiste}><Suchfeld wert={suche} onWert={setSuche} platzhalter={suchen} breite={400} /></div>
       {aktiv.length > 0 ? reihe(aktiv) : null}
       {treffer.length === 0 ? <p className={s.ruhe}>{karten.length === 0 ? nichts : "Nichts gefunden"}</p> : null}
       {aus.length > 0 ? <section className={s.abschnitt}><header><h2>{ausser}</h2></header>{reihe(aus)}</section> : null}

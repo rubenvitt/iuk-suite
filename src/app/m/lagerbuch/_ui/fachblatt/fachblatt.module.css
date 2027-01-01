@@ -93,6 +93,7 @@ button.haupt:hover strong, a.zeile:hover strong { text-decoration: underline; te
 .vorschlag button > span { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 
 .alle { justify-self: end; margin-block-start: -4px; }
+.inhalt > header:first-child + .alle { margin-block-start: -52px; }
 .hak { flex: none; inline-size: 26px; block-size: 26px; display: grid; place-items: center; border: 1.5px solid var(--lb-stahl); border-radius: 6px; }
 [aria-checked="true"] > .hak { border-color: var(--lb-tinte); background: var(--lb-tinte); color: var(--lb-karte); }
 .wohin { margin-block-start: 4px; padding-block-start: 16px; border-block-start: 1px solid var(--lb-linie); }
