@@ -25,7 +25,7 @@ export async function seedLokalWartung(db: WartungDb, jetzt = Date.now()): Promi
   /** `was`: die eigene Wartung (IDA-520) oder die Kennung einer fremden Prüfung; `bis` nimmt nur Schritte bis zu diesem Abstand mit. */
   type E = [vorTagen: number, was: WartungArt | (string & {}), titel: string, wer: string, rest?: { bis?: number; ergebnis?: "ok" | "mangel" | "defekt"; stunden?: number; notiz?: string; maengel?: number }];
   const geraete: {
-    gruppe: string; art: string; name: string; hersteller: string; typ: string; seriennr: string;
+    gruppe: string; art: string; name: string; hersteller: string; typ: string; seriennr: string; hiorgId?: string;
     ortArt: "lager" | "fahrzeug"; ort: string; stunden: number | null; hinweise?: string; verlauf: E[];
     /** Wo das Gerät von seiner Art abweicht (IDA-368). */
     abweichungen?: { pruefart: string; an: boolean; monate?: number }[];
@@ -33,7 +33,7 @@ export async function seedLokalWartung(db: WartungDb, jetzt = Date.now()): Promi
     anlaesse?: [vorTagen: number, anlass: "einsatz" | "rueckkehr"][];
     maengel?: { text: string; einsatzbereit: boolean; vorTagen: number }[];
   }[] = [
-    { gruppe: G.technik, art: A.stromerzeuger, name: "Stromerzeuger 8 kVA", hersteller: "Endress", typ: "ESE 808 DBG ES DIN", seriennr: "808-19-04472",
+    { gruppe: G.technik, art: A.stromerzeuger, name: "Stromerzeuger 8 kVA", hersteller: "Endress", typ: "ESE 808 DBG ES DIN", seriennr: "808-19-04472", hiorgId: "123K00101",
       ortArt: "fahrzeug", ort: "GW-Technik", stunden: 425,
       hinweise: "Nur im Freien betreiben, Abgas nicht in Zelte leiten.\nVor dem Start Erdungsspieß setzen. Tankinhalt 25 l Diesel.", verlauf: [
         [42, "wartung", "", "Helfer A", { ergebnis: "ok", stunden: 418 }],
@@ -53,7 +53,7 @@ export async function seedLokalWartung(db: WartungDb, jetzt = Date.now()): Promi
         [176, P.wartung, "Wartung", "Fachfirma", { stunden: 61 }],
         [176, P.dguv, "Elektroprüfung (DGUV V3)", "Elektrofachbetrieb"],
       ], maengel: [{ text: "Sichtprüfung: Dichtung am Tankdeckel porös, riecht nach Benzin. Läuft sonst einwandfrei.", einsatzbereit: true, vorTagen: 14 }] },
-    { gruppe: G.technik, art: A.heizung, name: "Zeltheizung 1", hersteller: "Thermobile", typ: "IMA 111 (Diesel, indirekt)", seriennr: "IMA111-0457",
+    { gruppe: G.technik, art: A.heizung, name: "Zeltheizung 1", hersteller: "Thermobile", typ: "IMA 111 (Diesel, indirekt)", seriennr: "IMA111-0457", hiorgId: "123K00102",
       ortArt: "lager", ort: "Lager Technik, Stellplatz 3", stunden: 231, verlauf: [
         [63, "wartung", "", "Helfer B", { ergebnis: "ok", stunden: 229 }],
         [392, P.heizsaison, "Wartung vor der Heizsaison", "Fachfirma"],
@@ -108,7 +108,7 @@ export async function seedLokalWartung(db: WartungDb, jetzt = Date.now()): Promi
     for (const g of geraete) {
       const id = neueId();
       tx.insert(geraet).values({
-        id, gruppeId: g.gruppe, artId: g.art, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr,
+        id, gruppeId: g.gruppe, artId: g.art, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr, hiorgId: g.hiorgId ?? "",
         ortArt: g.ortArt, ort: g.ort, stunden: g.stunden, hinweise: g.hinweise ?? "", kurz: neueAdresse(tx, g.name), aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt,
       }).run();
       const plan = tx.select().from(checkpunkt).where(eq(checkpunkt.artId, g.art)).orderBy(checkpunkt.position).all();

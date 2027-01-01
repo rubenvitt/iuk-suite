@@ -42,6 +42,7 @@ function editorWerte(
     id: geraet.id,
     name: geraet.name,
     barcode: geraet.barcode,
+    hiorgId: geraet.hiorgId,
     lagerortId: geraet.lagerortId,
     fachLabel: geraet.fachLabel,
     streifenLot: geraet.streifenLot,

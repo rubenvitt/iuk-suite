@@ -78,6 +78,13 @@
       "when": 1798640177681,
       "tag": "0010_wartungsplan",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798834244636,
+      "tag": "0011_hiorg_id",
+      "breakpoints": true
     }
   ]
 }

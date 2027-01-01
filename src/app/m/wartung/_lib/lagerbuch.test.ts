@@ -19,7 +19,7 @@ const RTW: BereitgestelltesFahrzeug = {
 function lb(teil: Partial<BereitgestelltesGeraet> & { id: string }): BereitgestelltesGeraet {
   return {
     typ: "medizin", name: "corpuls C3", einheit: { name: "RTW 1", typ: "fahrzeug", fahrzeugId: RTW.id }, fachLabel: "Heck – Geräte",
-    aktiv: true, mtkFaellig: "2027-03-01", ...teil,
+    hiorgId: null, aktiv: true, mtkFaellig: "2027-03-01", ...teil,
   };
 }
 
@@ -52,6 +52,17 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
     expect(akte(db, "c3").aktiv).toBe(false);
   });
 
+  it("IDA-541: die HiOrg-ID kommt aus dem Lagerbuch, zieht nach und bleibt beim Ändern in der Wartung", () => {
+    const db = testDb();
+    abgleichen(db, [lb({ id: "c3" })], [RTW], 1);
+    expect(akte(db, "c3").hiorgId).toBe("");
+    abgleichen(db, [lb({ id: "c3", hiorgId: "123K12345" })], [RTW], 2);
+    const a = akte(db, "c3");
+    expect(a.hiorgId).toBe("123K12345");
+    geraetAendern(db, a.id, { ...a, hiorgId: "999K1", kurz: undefined }, { jetzt: 3, heute: HEUTE });
+    expect(akte(db, "c3").hiorgId).toBe("123K12345");
+  });
+
   it("im Lagerbuch gelöscht: die Akte bleibt ausgemustert stehen und lässt sich nicht löschen", () => {
     const db = testDb();
     abgleichen(db, [lb({ id: "c3" })], [RTW], 1);
@@ -67,7 +78,7 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
     abgleichen(db, [lb({ id: "c3" })], [RTW], 1);
     const a = akte(db, "c3");
     geraetAendern(db, a.id, {
-      gruppeId: a.gruppeId, artId: a.artId, name: "anders", hersteller: "corpuls", typ: "C3", seriennr: "", ortArt: "lager", ort: "Halle",
+      gruppeId: a.gruppeId, artId: a.artId, name: "anders", hersteller: "corpuls", typ: "C3", seriennr: "", hiorgId: "", ortArt: "lager", ort: "Halle",
       fahrzeugId: null, fach: "", stunden: null, hinweise: "Akku laden", pruefanleitung: "",
     }, { jetzt: 2, heute: HEUTE });
     expect(akte(db, "c3")).toMatchObject({ name: "corpuls C3", ort: "RTW 83-1", fach: "Heck – Geräte", hersteller: "corpuls", hinweise: "Akku laden" });

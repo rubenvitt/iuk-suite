@@ -18,6 +18,8 @@ export type DingZeile = {
   id: string;
   name: string;
   nummer: string | null;
+  /** IDA-541: nur Geräte und BZ-Geräte. */
+  hiorgId?: string | null;
   wo: string;
   imLager: boolean;
   ohneFach: boolean;
@@ -52,7 +54,7 @@ export function DingZeilen({ zeilen }: { zeilen: DingZeile[] }) {
     <>
       {zeilen.map((z) => (
         <Zeile
-          key={z.id} id={z.id} name={z.name} neben={[z.wo, z.nummer].filter(Boolean).join(", ")} offen={z.hinweis} href={z.href}
+          key={z.id} id={z.id} name={z.name} neben={[z.wo, z.nummer, z.hiorgId && `HiOrg-ID ${z.hiorgId}`].filter(Boolean).join(", ")} offen={z.hinweis} href={z.href}
           wert={z.termin} rot={z.rot} klein={z.zuletzt ?? undefined}
         >
           {z.druck ? (
@@ -83,7 +85,7 @@ export function DingListe({ zeilen, art, scannen, neu }: {
   const [suche, setSuche] = useState("");
   const zahl = (a: Ansicht) => zeilen.filter((z) => passt(z, a)).length;
   const sichtbar = zeilen
-    .filter((z) => passt(z, ansicht) && trifft(`${z.name} ${z.nummer ?? ""} ${z.wo} ${z.hinweis ?? ""}`, suche))
+    .filter((z) => passt(z, ansicht) && trifft(`${z.name} ${z.nummer ?? ""} ${z.hiorgId ?? ""} ${z.wo} ${z.hinweis ?? ""}`, suche))
     .sort((a, b) => Number(b.faellig) - Number(a.faellig) || Number(b.rot) - Number(a.rot) || a.rang - b.rang || a.name.localeCompare(b.name, "de"));
   return (
     <>

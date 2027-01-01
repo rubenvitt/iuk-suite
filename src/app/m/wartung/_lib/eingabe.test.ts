@@ -31,7 +31,7 @@ describe("Schritte und Wartungsplan (IDA-520)", () => {
 });
 
 describe("Gerät", () => {
-  const geraet = { gruppeId: punkt, name: "PC", hersteller: "", typ: "", seriennr: "", ortArt: "lager", ort: "Lager", stunden: null };
+  const geraet = { gruppeId: punkt, name: "PC", hersteller: "", typ: "", seriennr: "", hiorgId: "", ortArt: "lager", ort: "Lager", stunden: null };
   it("beim Anlegen genau eins: ein Wartungsplan oder eine Vorlage", () => {
     expect(geraetNeuEingabe.safeParse({ ...geraet, artId: punkt }).success).toBe(true);
     expect(geraetNeuEingabe.safeParse({ ...geraet, vorlage: "computer" }).success).toBe(true);

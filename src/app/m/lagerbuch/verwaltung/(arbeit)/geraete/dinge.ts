@@ -23,7 +23,7 @@ function ort(standort: StandortAngabe, fach: string | null | undefined, aktiv: b
 
 export function geraetDinge(zeilen: GeraetZeile[]): DingZeile[] {
   return zeilen.map((z) => ({
-    id: z.id, name: z.name, nummer: z.barcode, aktiv: z.aktiv, href: verwaltungDetailPfad("geraete", z.id),
+    id: z.id, name: z.name, nummer: z.barcode, hiorgId: z.hiorgId, aktiv: z.aktiv, href: verwaltungDetailPfad("geraete", z.id),
     ...ort(z.lagerortStandort, z.fachLabel, z.aktiv),
     faellig: !z.faelligkeit.keinDatum && z.faelligkeit.ampel !== "gruen", rot: !z.faelligkeit.keinDatum && z.faelligkeit.ampel === "rot",
     rang: z.faelligkeit.tageBisFaellig ?? 99_999, termin: z.chip?.text ?? null, hinweis: null,
@@ -48,7 +48,7 @@ export function o2Dinge(zeilen: O2FlascheZeile[]): DingZeile[] {
 
 export function bzDinge(zeilen: BzGeraetZeile[]): DingZeile[] {
   return zeilen.map((z) => ({
-    id: z.id, name: z.name, nummer: z.barcode, aktiv: z.aktiv, href: verwaltungDetailPfad("bz", z.id),
+    id: z.id, name: z.name, nummer: z.barcode, hiorgId: z.hiorgId, aktiv: z.aktiv, href: verwaltungDetailPfad("bz", z.id),
     ...ort(z.lagerortStandort, z.fachLabel, z.aktiv),
     faellig: z.faelligkeit.ampel !== "gruen", rot: z.faelligkeit.ampel === "rot",
     rang: z.faelligkeit.tageBisFaellig ?? -99_999, termin: faelligText(z.faelligkeit),

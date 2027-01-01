@@ -17,8 +17,8 @@ beforeEach(() => {
     { id: "a1", name: "Mullbinde 8 cm", einheit: "Stk.", fach: "A3", kategorie: "Verbandmaterial", createdAt: JETZT },
     { id: "a2", name: "Rettungsdecke", einheit: "Stk.", fach: "B1", aktiv: false, createdAt: JETZT },
   ]).run();
-  t.db.insert(geraete).values({ id: "g1", typ: "medizin", barcode: "4006381333931", name: "Absaugpumpe", lagerortId: "rtw1", createdAt: JETZT }).run();
-  t.db.insert(bzGeraete).values({ id: "bz1", barcode: "BZ-0815", name: "BZ-Messgerät Accu", lagerortId: "rtw1", createdAt: JETZT }).run();
+  t.db.insert(geraete).values({ id: "g1", typ: "medizin", barcode: "4006381333931", hiorgId: "123K12345", name: "Absaugpumpe", lagerortId: "rtw1", createdAt: JETZT }).run();
+  t.db.insert(bzGeraete).values({ id: "bz1", barcode: "BZ-0815", hiorgId: "123K00077", name: "BZ-Messgerät Accu", lagerortId: "rtw1", createdAt: JETZT }).run();
   t.db.insert(o2Flaschen).values({ id: "o1", name: "O2 2 l RTW", lagerortId: "rtw1", createdAt: JETZT }).run();
 });
 
@@ -52,6 +52,13 @@ describe("suiteSuche (lagerbuch) — Felder und Ziele", () => {
     expect(g).toMatchObject({ art: "Medizingerät", pfad: "/verwaltung/geraete/g1" });
     expect(g.merkmale).toContainEqual({ etikett: "Ort", wert: "RTW 11-83-1" });
     expect(suiteSuche("bz-0815", darf, t.db)!.treffer[0].pfad).toBe("/verwaltung/bz/bz1");
+  });
+
+  it("Geräte und BZ-Geräte nach HiOrg-ID (IDA-541)", () => {
+    const [g] = suiteSuche("123k12345", darf, t.db)!.treffer;
+    expect(g.pfad).toBe("/verwaltung/geraete/g1");
+    expect(g.merkmale).toContainEqual({ etikett: "HiOrg-ID", wert: "123K12345" });
+    expect(suiteSuche("123K00077", darf, t.db)!.treffer[0].pfad).toBe("/verwaltung/bz/bz1");
   });
 
   it("O2-Flaschen und Lagerorte; ein Fahrzeug auch über sein Kennzeichen", () => {

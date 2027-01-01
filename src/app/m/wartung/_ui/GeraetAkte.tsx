@@ -72,7 +72,7 @@ export function GeraetAkte({
   // „Wird eingesetzt“ / „Zurück“ nur, wo ein Schritt darauf wartet (IDA-369), und nie an einer Kiste.
   const mitAnlass = g.aktiv && mitAnlassKnopf(g);
   // Der Fingerabdruck nur über die Felder des Formulars; derselbe Schlüssel fürs Formular und fürs Löschen.
-  const aendernStart = { gruppeId: g.gruppeId, artId: g.artId, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr, ortArt: g.ortArt, ort: g.ort, fahrzeugId: g.fahrzeugId, fach: g.fach, stunden: g.stunden, hinweise: g.hinweise, pruefanleitung: g.pruefanleitung, ...(g.kurz ? { kurz: g.kurz } : {}) };
+  const aendernStart = { gruppeId: g.gruppeId, artId: g.artId, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr, hiorgId: g.hiorgId, ortArt: g.ortArt, ort: g.ort, fahrzeugId: g.fahrzeugId, fach: g.fach, stunden: g.stunden, hinweise: g.hinweise, pruefanleitung: g.pruefanleitung, ...(g.kurz ? { kurz: g.kurz } : {}) };
   const aendernSchluessel = `wartung:geraet:${g.id}:${fingerabdruck(aendernStart)}`;
   // IDA-358: die Angaben zu „… eintragen" liegen je Gerät und Prüfart auf dem Gerät, bis das Eintragen bestätigt ist.
   const erledigtEntwurf = useEntwurf<Erledigt>({
@@ -210,12 +210,13 @@ export function GeraetAkte({
                 { key: "a", label: "Wartungsplan", children: <Link href={`/plaene/${g.artId}`}>{arten.find((a) => a.id === g.artId)?.name ?? g.artEinzahl}</Link> },
                 { key: "h", label: "Hersteller und Typ", children: [g.hersteller, g.typ].filter(Boolean).join(" ") || "—" },
                 { key: "s", label: "Seriennummer", children: <span className={s.mono}>{g.seriennr || "—"}</span> },
+                { key: "hi", label: "HiOrg-ID", children: <span className={s.mono}>{g.hiorgId || "—"}</span> },
                 { key: "o", label: g.ortArt === "fahrzeug" ? "Fahrzeug" : "Standort", children: <OrtText ortArt={g.ortArt} ort={g.ort} /> },
                 { key: "f", label: "Fach", children: g.fach || "—" },
                 { key: "l", label: "Geführt im", children: "Lagerbuch" },
                 { key: "b", label: "Betriebsstunden", children: <span className={s.ziffern}>{g.stunden !== null ? stundenText(g.stunden) : "nicht erfasst"}</span> },
                 { key: "i", label: "Hinweise", children: g.hinweise ? <p className={s.hinweise}>{g.hinweise}</p> : "—" },
-              ].filter((z) => !g.kiste || (z.key === "h" ? Boolean(g.hersteller || g.typ) : z.key === "s" ? Boolean(g.seriennr) : z.key === "b" ? g.stunden !== null : z.key === "i" ? Boolean(g.hinweise) : true))
+              ].filter((z) => !g.kiste || (z.key === "h" ? Boolean(g.hersteller || g.typ) : z.key === "s" ? Boolean(g.seriennr) : z.key === "hi" ? Boolean(g.hiorgId) : z.key === "b" ? g.stunden !== null : z.key === "i" ? Boolean(g.hinweise) : true))
                 .filter((z) => (z.key === "f" ? g.ortArt === "fahrzeug" : z.key === "l" ? g.ausLagerbuch : true))}
             />
           </Card>

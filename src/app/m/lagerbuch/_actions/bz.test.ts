@@ -274,8 +274,20 @@ describe("geraetSpeichern", () => {
         // jedes Speichern der Referenzbereiche still den Hinweis.
         beachtungHinweis: null,
         beachtungSeit: null,
+        hiorgId: null,
       });
     expect(revalidiert).toEqual(erwartetePfade(id));
+  });
+
+  it("IDA-541: nimmt die HiOrg-ID in jeder Form, lässt sie ohne Angabe stehen und leert sie auf Wunsch", async () => {
+    const stamm = { name: "Accu-Chek", lagerortId: "ort-aktiv" };
+    const { id } = wertVon<{ id: string }>(await geraetSpeichern({ ...stamm, hiorgId: " 123K12345 " }, t.db));
+    const nummer = () => bzZeilen()[0].hiorgId;
+    expect(nummer()).toBe("123K12345");
+    await geraetSpeichern({ id, ...stamm }, t.db);
+    expect(nummer()).toBe("123K12345");
+    await geraetSpeichern({ id, ...stamm, hiorgId: "" }, t.db);
+    expect(nummer()).toBeNull();
   });
 
   it.each(["ort-fehlt", "ort-inaktiv"])(

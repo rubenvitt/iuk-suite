@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.stubEnv("DATA_DIR", ordner);
   db = testDb();
   geraetId = geraetAnlegen(db, {
-    hersteller: "", typ: "", seriennr: "", ortArt: "lager", ort: "Regal 1", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "",
+    hersteller: "", typ: "", seriennr: "", hiorgId: "", ortArt: "lager", ort: "Regal 1", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "",
     vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.kiste, name: "Kiste 1",
   }, { jetzt: Date.UTC(2026, 0, 1), heute: "2026-01-01" });
 });

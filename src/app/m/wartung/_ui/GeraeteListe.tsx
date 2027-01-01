@@ -59,7 +59,7 @@ export function GeraeteListe({ zeilen, arten, gruppen, orte, fahrzeuge, verwalte
   const [suche, setSuche] = useState("");
   const [lage, setLage] = useState<Lage>(filter.frist ?? (filter.zustand === "ok" ? null : filter.zustand) ?? "alle");
   const worte = suche.toLowerCase().split(/\s+/).filter(Boolean);
-  const text = (g: GeraetZeile) => [g.name, g.ort, g.fach, g.kurz, g.gruppeName, g.artEinzahl, g.hersteller, g.typ, g.seriennr].join(" ").toLowerCase();
+  const text = (g: GeraetZeile) => [g.name, g.ort, g.fach, g.kurz, g.gruppeName, g.artEinzahl, g.hersteller, g.typ, g.seriennr, g.hiorgId].join(" ").toLowerCase();
   const liste = zeilen.filter((g) => passt(g, lage) && worte.every((w) => text(g).includes(w)));
   const lagen = LAGEN.filter((l) => l === "alle" || l === lage || zeilen.some((g) => passt(g, l)));
 

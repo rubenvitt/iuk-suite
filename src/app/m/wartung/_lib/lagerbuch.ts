@@ -4,7 +4,7 @@
  *
  * - Medizingeräte des Lagerbuchs kommen von selbst (Gruppe Sanität, Art Medizingerät mit MTK), andere Geräte, wenn
  *   jemand sie in der Wartung übernimmt (`uebernehmen`).
- * - Name, Ort, Fahrzeug und Fach kommen bei jedem Abgleich aus dem Lagerbuch; mustert das Lagerbuch aus, mustert
+ * - Name, Ort, Fahrzeug, Fach und HiOrg-ID kommen bei jedem Abgleich aus dem Lagerbuch; mustert das Lagerbuch aus, mustert
  *   die Wartung mit aus. Zurück holt der Abgleich nie: wer eine Akte in der Wartung ausmustert, behält sie so.
  * - Wartungsplan, Gruppe und Verlauf gehören der Wartung und bleiben.
  * - Das MTK-Datum, das ein Gerät mitbringt, wird seine erste Frist (`startfrist`), keine erfundene Prüfung. Danach
@@ -31,12 +31,13 @@ export interface Stammfelder {
   ort: string;
   fahrzeugId: string | null;
   fach: string;
+  hiorgId: string;
 }
 
 const NAME_MAX = 80;
 const kuerze = (s: string) => s.trim().slice(0, NAME_MAX);
 
-/** Name, Ort und Fach einer Akte, wie das Lagerbuch sie kennt; der Fahrzeugname wie überall in der Wartung. */
+/** Name, Ort, Fach und HiOrg-ID einer Akte, wie das Lagerbuch sie kennt; der Fahrzeugname wie überall in der Wartung. */
 export function stammfelder(g: BereitgestelltesGeraet, fahrzeuge: readonly BereitgestelltesFahrzeug[]): Stammfelder {
   const f = g.einheit.fahrzeugId ? fahrzeuge.find((x) => x.id === g.einheit.fahrzeugId) : undefined;
   return {
@@ -45,6 +46,7 @@ export function stammfelder(g: BereitgestelltesGeraet, fahrzeuge: readonly Berei
     ort: kuerze(f ? kurzname(f) : g.einheit.name) || "Lagerbuch",
     fahrzeugId: f ? f.id : null,
     fach: g.einheit.typ === "fahrzeug" ? kuerze(g.fachLabel ?? "") : "",
+    hiorgId: g.hiorgId ?? "",
   };
 }
 
@@ -92,7 +94,7 @@ export function planeAbgleich(
 function ladeVerknuepfte(db: Pick<WartungDb, "select">): Akte[] {
   return db.select({
     id: geraet.id, lagerbuchId: geraet.lagerbuchId, aktiv: geraet.aktiv, name: geraet.name, ortArt: geraet.ortArt, ort: geraet.ort,
-    fahrzeugId: geraet.fahrzeugId, fach: geraet.fach,
+    fahrzeugId: geraet.fahrzeugId, fach: geraet.fach, hiorgId: geraet.hiorgId,
   }).from(geraet).where(isNotNull(geraet.lagerbuchId)).all() as Akte[];
 }
 
