@@ -131,7 +131,7 @@ test.describe("Verwaltungscheck — eine Einheit in der Verwaltung zählen", () 
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("spinbutton", { name: "Menge" })).toHaveValue("1");
     // Die Vorgabe der Herkunft ist das Handlager, zuerst ablaufende (Spec 6.4).
-    await expect(pille(dialog, "Woher", "Aus dem Handlager (zuerst ablaufende)")).toHaveAttribute("aria-pressed", "true");
+    await expect(pille(dialog, "Woher", "Aus dem Handlager")).toHaveAttribute("aria-pressed", "true");
     await dialog.getByRole("button", { name: "Übernehmen" }).click();
     await expect(dialog).toBeHidden();
     await expect(zeile.locator('[data-rolle="absicht-auffuellen"]')).toContainText("Auffüllen 1 aus dem Handlager");

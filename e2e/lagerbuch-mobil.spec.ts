@@ -67,7 +67,7 @@ const BREITEN = [
  * unbemerkt: HTTP 200, `suite-header` da, Dashboard laeuft nicht ueber — genau
  * der Fehlerzustand, den der Anker ausschliessen soll (Falle 3: „in welchem
  * falschen Zustand waere die Zusicherung auch gruen?"). Jetzt seitenspezifisch:
- * „Neuer Artikel“ (nur auf der Artikelliste) und ein
+ * das Suchfeld (nur auf der Artikelliste) und ein
  * Textanker fuer `/verwaltung` (dort existiert kein Testid — keins in einer
  * Produktionsdatei ergaenzt, das waere ausserhalb des Testumfangs).
  */
@@ -75,7 +75,7 @@ const SEITEN: { pfad: string; anker: (page: Page) => Promise<void> }[] = [
   {
     pfad: "/verwaltung/artikel",
     anker: async (page) => {
-      await expect(page.getByRole("button", { name: "Neuer Artikel", exact: true })).toBeVisible();
+      await expect(page.getByRole("searchbox", { name: "Artikel, Fach oder Charge" })).toBeVisible();
     },
   },
   {
@@ -252,8 +252,8 @@ test.describe("Tapflaechen und Feldschrift bei 390px", () => {
     expect(antwort?.status(), "/verwaltung/artikel: HTTP").toBe(200);
     // Seitenspezifisches Merkmal (Review-Fix Befund 2): Status 200 + „hat
     // Eingabefelder" gilt auch auf der Login-Seite und praktisch jeder
-    // Suite-Seite. „Neuer Artikel“ steht nur auf der Artikelliste.
-    await expect(page.getByRole("button", { name: "Neuer Artikel", exact: true })).toBeVisible();
+    // Suite-Seite. Dieses Suchfeld steht nur auf der Artikelliste.
+    await expect(page.getByRole("searchbox", { name: "Artikel, Fach oder Charge" })).toBeVisible();
     await page.waitForLoadState("networkidle");
 
     // ERST NACHWEISEN, DASS ES ETWAS ZU MESSEN GIBT — sonst erfuellt eine

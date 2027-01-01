@@ -34,6 +34,7 @@ test.describe("lagerbuch — Statistik (IDA-261)", () => {
       await expect(page.getByRole("heading", { name: "Statistik", level: 1 })).toBeVisible();
       await expect(page.getByRole("heading", { name: /^Verbrauch, \d+ Monate$/ })).toBeVisible();
       // Mindestens ein Diagramm: der Seed bucht Zugänge, also gibt es eine Verfallsvorschau.
+      await waehlePille(page, "Statistik", "Läuft ab");
       await expect(page.locator(".recharts-wrapper").first()).toBeVisible({ timeout: 10_000 });
 
       const masse = await page.evaluate(() => ({

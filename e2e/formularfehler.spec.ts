@@ -41,7 +41,10 @@ test.describe("Fehlermeldung und Auswahlfeld", () => {
     await zone.fill("ind");
     // „America/Indiana…“ steht im Alphabet davor, trifft aber nur an zweiter Stelle.
     const optionen = page.locator(".ant-select-item-option");
-    await expect(optionen.first()).toContainText(/^Indian/);
     await expect(optionen.filter({ hasNotText: /ind/i })).toHaveCount(0);
+    // Die Liste ist virtuell und steht beim Öffnen an der gespeicherten Zone: erst ganz nach oben.
+    await optionen.first().hover();
+    await page.mouse.wheel(0, -20_000);
+    await expect(optionen.first()).toContainText(/^Indian/);
   });
 });
