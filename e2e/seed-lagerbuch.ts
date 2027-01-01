@@ -37,9 +37,10 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { openModuleDatabase, moduleDbPath } from "@/core/db";
 import { getDb } from "@/app/m/lagerbuch/_db/client";
 import {
-  artikel, buchungen, chargen, checks, fahrzeugTemplates, geraete, lagerorte,
+  artikel, buchungen, chargen, checks, fachplaene, faecher, fahrzeugTemplates, geraete, lagerorte,
   lagerortVerfall, o2Flaschen, sollPositionen, tokens, newId,
 } from "@/app/m/lagerbuch/_db/schema";
+import { nameInTasche, TASCHEN_FAECHER } from "@/app/m/lagerbuch/_lib/domain/taschen";
 import { ENTNAHMEBOX_ID, HANDLAGER_ID } from "@/app/m/lagerbuch/_lib/konstanten";
 import { AUSSONDERN_PRAEFIX, INVENTUR_PRAEFIX } from "@/app/m/lagerbuch/_lib/vorgang";
 import {
@@ -375,6 +376,34 @@ function fachpflegeFixtures(): void {
     id: "e2e-fach-fahrzeug", name: "E2E Fach-KTW", typ: "fahrzeug",
     kennung: null, aktiv: false, templateId: null, einheitenart: "fahrzeug",
   }).onConflictDoNothing().run();
+}
+
+/**
+ * IDA-540 — EIN FAHRZEUG MIT EINEM RUCKSACK, für `lagerbuch-taschen.spec.ts`: ein Fach am Fahrzeug,
+ * zwei in der Tasche. Die Spec öffnet den Check nur, sie schließt keinen ab.
+ */
+function taschenFixtures(): void {
+  const db = getDb();
+  db.insert(fachplaene).values({ id: "e2e-taschen-plan", name: "E2E Taschenplan", createdAt: new Date() }).onConflictDoNothing().run();
+  db.insert(faecher).values({
+    id: "e2e-ta-links", fachplanId: "e2e-taschen-plan", name: "Schrank links", seite: "links", reihenfolge: 1, schritt: 1,
+  }).onConflictDoNothing().run();
+  db.insert(faecher).values({
+    id: "e2e-ta-ruck", fachplanId: "e2e-taschen-plan", name: "Rucksack", seite: "tragbar", reihenfolge: 1, schritt: 4,
+    umriss: "rucksack", x: 4, y: 5, breite: 6, hoehe: 4,
+  }).onConflictDoNothing().run();
+  TASCHEN_FAECHER.rucksack.slice(0, 2).forEach((f, i) => db.insert(faecher).values({
+    id: `e2e-ta-ruck-${i}`, fachplanId: "e2e-taschen-plan", name: nameInTasche("Rucksack", f.name), seite: "tragbar",
+    reihenfolge: i + 2, schritt: i + 2, tascheId: "e2e-ta-ruck", ...f.kasten,
+  }).onConflictDoNothing().run());
+  db.insert(lagerorte).values({
+    id: "e2e-taschen-fahrzeug", name: "E2E Taschen-RTW", typ: "fahrzeug", kennung: null, aktiv: true,
+    templateId: null, einheitenart: "fahrzeug", fachplanId: "e2e-taschen-plan",
+  }).onConflictDoNothing().run();
+  ["Schrank links", "Rucksack – Deckelfach", "Rucksack – Hauptfach"].forEach((fachLabel, i) => db.insert(sollPositionen).values({
+    id: `e2e-ta-soll-${i}`, fahrzeugId: "e2e-taschen-fahrzeug", fachLabel, sort: 10, artikelId: "e2e-check-artikel", soll: 1,
+    templatePositionId: null, ueberschrieben: false, entfernt: false,
+  }).onConflictDoNothing().run());
 }
 
 /**
@@ -1136,6 +1165,7 @@ technikFixtures();
 bestellFixtures();
 vorlagenFixtures();
 fachpflegeFixtures();
+taschenFixtures();
 einheitenartFixtures();
 fahrzeugVerfallFixtures();
 aussondernFahrzeugFixtures();

@@ -193,7 +193,7 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
         <div className={`${p.pillen} ${s.orte}`} role="group" aria-label="Ort" data-rolle="orte">
           {orte.map((o) => o.tasche).map((o) => (
             <button
-              key={o ?? ""} type="button" className={p.pille} aria-pressed={!zeigOhne && ort === o}
+              key={o ?? ""} type="button" className={p.pille} aria-pressed={ort === o}
               onClick={() => waehle(o ?? daten.faecher.find((f) => f.tasche === null)?.name ?? FAHRZEUG)}
             >{o ?? daten.name}</button>
           ))}
@@ -217,7 +217,7 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
               />
             ) : null}
             <ol className={s.faecher} data-ordnen={ordnen || undefined} aria-label="Fächer">
-              {ohneFach.length > 0 && !ordnen ? (
+              {ohneFach.length > 0 && !ordnen && ort === null ? (
                 <li>
                   <button type="button" className={`${s.fachKnopf} ${s.ohne}`} aria-current={zeigOhne || undefined} onClick={() => waehle(OHNE)}>
                     <span className={s.nr}>{ohneFach.length}</span><span>Ohne Fach</span>

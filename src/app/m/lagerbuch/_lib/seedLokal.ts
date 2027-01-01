@@ -403,7 +403,9 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
     }))
     .filter((f) => !fachDa.has(f.id));
   if (rucksack.length === TASCHEN_FAECHER.rucksack.length) {
-    db.update(faecher).set({ umriss: "rucksack", x: 4, y: 6, breite: 5, hoehe: 3 }).where(eq(faecher.id, "fa-rtw-ruck")).run();
+    db.update(faecher).set({ umriss: "rucksack", x: 6, y: 5, breite: 6, hoehe: 4 }).where(eq(faecher.id, "fa-rtw-ruck")).run();
+    db.update(faecher).set({ x: 12, y: 5, breite: 4, hoehe: 4 }).where(eq(faecher.id, "fa-rtw-5")).run();
+    db.update(faecher).set({ x: 16, y: 5, breite: 6, hoehe: 4 }).where(eq(faecher.id, "fa-rtw-o2")).run();
     for (const f of rucksack) db.insert(faecher).values(f).run();
   }
 

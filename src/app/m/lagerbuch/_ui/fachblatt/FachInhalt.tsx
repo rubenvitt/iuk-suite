@@ -129,12 +129,15 @@ export function FachInhalt({ daten, fach, nr, ziele, ordnen, neu, pflege, auch, 
       {kannTasche && !umrissFrage && !ordnen && seiteTragbar(fach.name) ? (
         <div><Button icon={<Icons8Ikone name="layout" groesse={18} />} onClick={() => setUmrissFrage(true)}>Als Tasche einrichten</Button></div>
       ) : null}
+      {istTasche && !ordnen && positionen.length + dinge.length > 0 && ziele.length > 0 ? (
+        <div><Button icon={<Ikone name="auf-ab" groesse={16} />} onClick={() => setRaeumen(new Set())}>Auf Fächer verteilen</Button></div>
+      ) : null}
       {umrissFrage ? (
         <div className={p.pillen} role="group" aria-label="Umriss der Tasche">
           {TASCHEN_UMRISSE.map((u) => (
             <button
               key={u} type="button" className={p.pille}
-              onClick={() => void pflege.tue({ art: "tasche-neu", fach: fach.name, umriss: u }, (w) => `${w.fach} ist jetzt eine Tasche${auch}`).then((w) => { if (w?.fach) { setUmrissFrage(false); onFach(w.fach); } })}
+              onClick={() => void pflege.tue({ art: "tasche-neu", fach: fach.name, umriss: u }, (w) => `${w.fach} ist jetzt eine Tasche${auch}`).then((w) => { if (w?.fach) { setUmrissFrage(false); if (teile.length > 0) setRaeumen(new Set()); onFach(w.fach); } })}
             >{UMRISS_LABEL[u]}</button>
           ))}
         </div>

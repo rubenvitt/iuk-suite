@@ -1091,9 +1091,11 @@ button.ortKopf {
   background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 18px;
 }
 .ortBild { flex: none; width: 56px; height: 36px }
+/* Sechsmal verkleinert; mit der Strichstärke der großen Zeichnung bliebe nur ein Hauch. */
+svg.ortBild * { stroke-width: 6 }
 .ortName { flex: 1; min-width: 0; display: grid; font-family: var(--lb-display); font-weight: 700; font-size: 19px; line-height: 1.2; overflow-wrap: anywhere }
 .ortKopf[data-offen] .ortName { font-size: 24px }
-.ortName small { font-family: var(--lb-text, inherit); font-weight: 400; font-size: 14px; color: var(--lb-stahl) }
+.ortName small { font-family: var(--font-archivo); font-weight: 400; font-size: 14px; color: var(--lb-stahl) }
 .ortStand { flex: none; max-width: 45%; font-size: 15px; font-weight: 600; color: var(--lb-stahl); font-variant-numeric: tabular-nums }
 .ortKopf[data-stand="fertig"] .ortStand { color: var(--lb-ampel-ok-text) }
 .ortKopf[data-stand="fehlt"] .ortStand { color: var(--lb-ampel-gelb-text) }
@@ -1666,6 +1668,8 @@ li:first-child > .fachleisteOrt { padding-top: 0 }
   .ortTaste b { font-family: var(--lb-display); font-size: 18px; overflow-wrap: anywhere }
   .ortTaste span { font-size: 14px; color: var(--lb-stahl); font-variant-numeric: tabular-nums }
   button.ortKopf, .zaehlKarte.nurSchmal { display: none }
+  .ortKopf[data-offen] { min-height: 0; margin: 0 }
+  .ortKopf[data-offen] + div > .fachKopf { margin-top: 4px }
   .fachleisteNav { display: block; flex: 0 0 192px; position: sticky; top: 0; z-index: 1 }
   .fachleiste > .zaehlStand { order: 2; flex: 1 0 100%; margin: 14px 0 0; bottom: 6px; padding: 8px 8px 8px 14px; box-shadow: 0 6px 18px rgba(12, 18, 24, .18); border: 1px solid var(--lb-linie); border-radius: 18px }
 
