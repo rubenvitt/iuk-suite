@@ -66,7 +66,7 @@ beforeEach(() => {
   t.verweigert = 0;
   merkePerson(t.db, "sub-technik", "Verwalter Technik");
   verwalterHinzufuegen(t.db, START.gruppe.technik, "sub-technik", 1, OHNE_VERZEICHNIS);
-  const basis = { hersteller: "", typ: "", seriennr: "", hinweise: "", pruefanleitung: "", ortArt: "lager" as const, ort: "Halle", fahrzeugId: null, fach: "" };
+  const basis = { hersteller: "", typ: "", seriennr: "", hiorgId: "", hinweise: "", pruefanleitung: "", ortArt: "lager" as const, ort: "Halle", fahrzeugId: null, fach: "" };
   stromerzeuger = geraetAnlegen(t.db, { ...basis, vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Stromerzeuger 8 kVA", stunden: 100 }, ANFANG);
   akkuIuk = geraetAnlegen(t.db, { ...basis, vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.stromerzeuger, name: "Stromerzeuger I&K", stunden: 5 }, ANFANG);
 });
@@ -179,7 +179,7 @@ describe("dieselben Grenzen wie in der App", () => {
 
   it("eine Materialkiste: ein veralteter Stand der Inhaltsliste wird abgelehnt, beim Pflegen wie beim Durchzählen", async () => {
     const kiste = geraetAnlegen(t.db, {
-      hersteller: "", typ: "", seriennr: "", hinweise: "", pruefanleitung: "", ortArt: "lager", ort: "Halle", fahrzeugId: null, fach: "", stunden: null,
+      hersteller: "", typ: "", seriennr: "", hiorgId: "", hinweise: "", pruefanleitung: "", ortArt: "lager", ort: "Halle", fahrzeugId: null, fach: "", stunden: null,
       gruppeId: START.gruppe.technik, artId: START.art.kiste, name: "Kiste Beleuchtung", vorlage: null,
     }, ANFANG);
     inhaltSpeichern(t.db, kiste, [{ id: null, text: "Kabeltrommel", soll: 2, bemerkung: "" }]);
@@ -305,7 +305,7 @@ describe("dieselben Grenzen wie in der App", () => {
 });
 
 describe("Ausleihe, Prüfanleitung und Löschen (IDA-372)", () => {
-  const basis = { hersteller: "", typ: "", seriennr: "", hinweise: "", pruefanleitung: "", ortArt: "lager" as const, ort: "Halle", fahrzeugId: null, fach: "", stunden: null };
+  const basis = { hersteller: "", typ: "", seriennr: "", hiorgId: "", hinweise: "", pruefanleitung: "", ortArt: "lager" as const, ort: "Halle", fahrzeugId: null, fach: "", stunden: null };
 
   it("wartung_geraet liefert unterwegs ohne Namen", async () => {
     const kiste = geraetAnlegen(t.db, { ...basis, vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.kiste, name: "Kiste Kabel" }, ANFANG);
@@ -322,6 +322,13 @@ describe("Ausleihe, Prüfanleitung und Löschen (IDA-372)", () => {
       for (const verboten of ["Helfer A", "sub-helfer"]) expect(text(r)).not.toContain(verboten);
       expect(json<{ id: string; unterwegs: boolean }[]>(await rufe("wartung_geraete")).find((g) => g.id === kiste)?.unterwegs).toBe(true);
     }
+  });
+
+  it("IDA-541: wartung_geraet_aendern setzt die HiOrg-ID, und wartung_geraete findet das Gerät darüber", async () => {
+    const { rufe } = await verbinde(VERWALTER);
+    expect(text(await rufe("wartung_geraet_aendern", { geraet_id: stromerzeuger, hiorg_id: "123K12345" }))).not.toContain("Fehler");
+    const treffer = json(await rufe("wartung_geraete", { suche: "123k12345" }));
+    expect(treffer).toEqual([expect.objectContaining({ id: stromerzeuger, hiorgId: "123K12345" })]);
   });
 
   it("wartung_geraet_aendern setzt die Prüfanleitung, ohne Angabe bleibt sie", async () => {

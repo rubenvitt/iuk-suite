@@ -22,7 +22,7 @@ beforeEach(() => {
     ...(vorhanden.has(ENTNAHMEBOX_ID) ? [] : [{ id: ENTNAHMEBOX_ID, name: "Entnahmebox", typ: "lager" as const, aktiv: true }]),
   ]).run();
   t.db.insert(geraete).values([
-    { id: "c3", typ: "medizin", name: "C3", lagerortId: "rtw", fachLabel: "3", mtkFaellig: "2027-05-31", createdAt: ANGELEGT },
+    { id: "c3", typ: "medizin", name: "C3", lagerortId: "rtw", fachLabel: "3", hiorgId: "123K12345", mtkFaellig: "2027-05-31", createdAt: ANGELEGT },
     { id: "aed", typ: "medizin", name: "AED", lagerortId: "tasche", fachLabel: "vorn", createdAt: ANGELEGT },
     { id: "platte", typ: "objekt", name: "Kochplatte", lagerortId: "schrank", fachLabel: "oben", mtkFaellig: "2027-01-01", createdAt: ANGELEGT },
     { id: "alt-geraet", typ: "medizin", name: "Absauger", lagerortId: "alt", createdAt: ANGELEGT },
@@ -40,7 +40,7 @@ describe("bereitgestellteGeraete", () => {
     expect(nach("c3")).toEqual({
       id: "c3", typ: "medizin", name: "C3",
       einheit: { name: "RTW 1", typ: "fahrzeug", fahrzeugId: "fz-1" },
-      fachLabel: "3", aktiv: true, mtkFaellig: "2027-05-31",
+      fachLabel: "3", hiorgId: "123K12345", aktiv: true, mtkFaellig: "2027-05-31",
     });
   });
 

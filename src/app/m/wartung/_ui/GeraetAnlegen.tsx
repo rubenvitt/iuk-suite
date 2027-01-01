@@ -7,7 +7,7 @@ import { loescheEntwurf } from "@/core/entwurf/ablage";
 import { EntwurfHinweis } from "@/core/entwurf/EntwurfHinweis";
 import { useEntwurf } from "@/core/entwurf/useEntwurf";
 import { geraetAnlegenAction } from "../_actions/verwaltung";
-import { NAME_MAX } from "../_lib/eingabe";
+import { KURZ_MAX, NAME_MAX } from "../_lib/eingabe";
 import type { FahrzeugWahl } from "../_lib/fahrzeugsuche";
 import type { BekannteOrte } from "../_lib/typen";
 import { Chipwahl, OrtWahl, PlanWahl, VorlagenWahl, type ArtAuswahl, type OrtWert } from "./auswahl";
@@ -17,10 +17,10 @@ import p from "./pult.module.css";
 /** Der Entwurf „Gerät anlegen“ (IDA-358). */
 export const NEU_ENTWURF = "wartung:geraet:neu";
 
-type Werte = { name: string; gruppeId: string; artId: string | null; vorlage: string | null; ort: OrtWert };
+type Werte = { name: string; gruppeId: string; artId: string | null; vorlage: string | null; ort: OrtWert; hiorgId?: string };
 
 /**
- * Ein Gerät anlegen (IDA-520): Name, Wartungsplan oder Vorlage, Ort. Alles Weitere steht danach in der Akte. Die Eingaben
+ * Ein Gerät anlegen (IDA-520): Name, Wartungsplan oder Vorlage, Ort, auf Wunsch die HiOrg-ID (IDA-541). Alles Weitere steht danach in der Akte. Die Eingaben
  * liegen bis zum bestätigten Speichern auf dem Gerät (IDA-358).
  */
 export function GeraetAnlegen({ gruppen, gewaehlt, arten, orte, fahrzeuge, onSchliessen }: {
@@ -47,7 +47,7 @@ export function GeraetAnlegen({ gruppen, gewaehlt, arten, orte, fahrzeuge, onSch
   };
   const speichere = () => fuehreAus(
     () => geraetAnlegenAction({
-      gruppeId: w.gruppeId, artId: w.artId, vorlage: w.vorlage, name: w.name, ...w.ort, hersteller: "", typ: "", seriennr: "", fach: "", stunden: null, hinweise: "", pruefanleitung: "",
+      gruppeId: w.gruppeId, artId: w.artId, vorlage: w.vorlage, name: w.name, ...w.ort, hersteller: "", typ: "", seriennr: "", hiorgId: w.hiorgId ?? "", fach: "", stunden: null, hinweise: "", pruefanleitung: "",
     }),
     "Gerät angelegt.",
     (r) => {
@@ -75,6 +75,11 @@ export function GeraetAnlegen({ gruppen, gewaehlt, arten, orte, fahrzeuge, onSch
         <section id="gw-neu-artId"><h3>Vorlagen</h3>{fehler("artId")}<VorlagenWahl arten={arten} wert={w.vorlage} onChange={(vorlage) => setze({ vorlage, artId: null })} /></section>
         <section id="gw-neu-ort"><h3>Wo steht es?</h3><OrtWahl key={entwurf.wiederhergestellt ? "entwurf" : "neu"} wert={w.ort} onChange={(ort) => setze({ ort })} orte={orte} fahrzeuge={fahrzeuge} />{fehler("ort")}</section>
         {gruppen.length > 1 && <section><h3>Wer kümmert sich?</h3><Chipwahl name="Gruppe" optionen={gruppen} wert={w.gruppeId} onChange={(gruppeId) => setze({ gruppeId })} />{fehler("gruppeId")}</section>}
+        <section>
+          <h3>HiOrg-ID</h3>
+          <Input aria-label="HiOrg-ID" maxLength={KURZ_MAX} placeholder="z. B. 123K12345" autoComplete="off" value={w.hiorgId ?? ""} onChange={(e) => setze({ hiorgId: e.target.value })} />
+          {fehler("hiorgId")}
+        </section>
       </div>
     </Modal>
   );

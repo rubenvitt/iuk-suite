@@ -205,6 +205,8 @@ export const geraet = sqliteTable("geraet", {
   kurz: text("kurz"),
   /** Kalendertag, seit dem das Gerät an seinem jetzigen Wartungsplan hängt; `null`: seit es angelegt ist. */
   planSeit: text("plan_seit"),
+  /** Die Nummer des Geräts in HiOrg (IDA-541), Freitext; leer, wenn keine eingetragen ist. Bei Lagerbuch-Geräten führt sie das Lagerbuch. */
+  hiorgId: text("hiorg_id").notNull().default(""),
 }, (t) => [
   index("geraet_gruppe_idx").on(t.gruppeId),
   index("geraet_art_idx").on(t.artId),

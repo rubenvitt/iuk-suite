@@ -13,7 +13,7 @@ const BESTAND = [
   fz("c", "MTF", "11-19-1", "XX-DRK-1401", false),
 ];
 const basis: GeraetEingabe = {
-  gruppeId: "g", artId: "a", name: "Stromerzeuger", hersteller: "", typ: "", seriennr: "",
+  gruppeId: "g", artId: "a", name: "Stromerzeuger", hersteller: "", typ: "", seriennr: "", hiorgId: "",
   ortArt: "fahrzeug", ort: "", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "",
 };
 

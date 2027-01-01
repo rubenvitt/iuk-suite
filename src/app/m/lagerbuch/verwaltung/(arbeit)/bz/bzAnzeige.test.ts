@@ -17,6 +17,7 @@ function zeile(
     id,
     name: `Gerät ${id}`,
     barcode: `CODE-${id}`,
+    hiorgId: null,
     lagerortName: `Standort ${id}`,
     lagerortStandort: {
       name: `Standort ${id}`, typ: "fahrzeug" as const,

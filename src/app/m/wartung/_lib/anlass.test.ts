@@ -30,7 +30,7 @@ function mitLaptop() {
   }, undefined, k());
   const id = geraetAnlegen(db, {
     vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.it, name: "Laptop 1", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
-    seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
+    seriennr: "", hiorgId: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
   }, k());
   const fertig = (art: "wartung" | "einsatz" | "rueckkehr" | undefined, ...ids: string[]) => pruefungAbschliessen(db, id, {
     sendung: neueId(), art, stunden: null, antworten: ids.map((punktId) => ({ punktId, ok: true, text: "" })), ergebnis: "ok", notiz: "",

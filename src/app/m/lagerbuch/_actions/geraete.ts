@@ -9,6 +9,7 @@ import { getDb, type DB } from "../_db/client";
 import { geraete, lagerorte, newId } from "../_db/schema";
 import { type ActionErgebnis, zodFehler } from "../_lib/actionErgebnis";
 import { normalisiereBarcode } from "../_lib/barcode";
+import { HIORG_ID_MAX } from "../_lib/grenzen";
 import {
   GERAETE_TYPEN,
   istEchterKalendertag,
@@ -37,6 +38,8 @@ const GeraetSchema = z.object({
   typ: z.enum(GERAETE_TYPEN, { message: "Wähl die Klasse des Geräts." }),
   name: z.string().trim().min(1, "Der Name fehlt."),
   barcode: z.string().trim().optional(),
+  /** IDA-541: freiwillig. Fehlt das Feld (Formular von vorher), bleibt der gespeicherte Wert. */
+  hiorgId: z.string().trim().max(HIORG_ID_MAX, `Die HiOrg-ID darf höchstens ${HIORG_ID_MAX} Zeichen lang sein.`).optional(),
   lagerortId: z.string().min(1, "Wähl einen Standort."),
   anmerkung: z.string().trim().optional(),
   mtkFaellig: OptionalerTagSchema,
@@ -104,7 +107,7 @@ function orNull(value: string | undefined): string | null {
 }
 
 function revalidate(id: string) {
-  // IDA-477: die Gerätewartung zieht Name, Ort, Fach und Ausmustern sofort nach; wirft nie.
+  // IDA-477: die Gerätewartung zieht Name, Ort, Fach, HiOrg-ID und Ausmustern sofort nach; wirft nie.
   lagerbuchAbgleichen();
   revalidatePath(LISTENPFAD);
   revalidatePath(verwaltungDetailPfadIntern("geraete", id));
@@ -180,6 +183,7 @@ export async function geraetSpeichern(
         ablaufdatum: istMedizin ? null : orNull(v.ablaufdatum),
         ...(v.selbsttest !== undefined ? { selbsttest: v.selbsttest } : {}),
         ...(v.immerPruefen !== undefined ? { immerPruefen: v.immerPruefen } : {}),
+        ...(v.hiorgId !== undefined ? { hiorgId: orNull(v.hiorgId) } : {}),
         ...fach,
       };
 

@@ -61,6 +61,8 @@ export const geraetEingabe = z.object({
   hersteller: frei("Der Hersteller", KURZ_MAX),
   typ: frei("Der Typ", KURZ_MAX),
   seriennr: frei("Die Seriennummer", KURZ_MAX),
+  /** Freiwillig und ohne Formatprüfung (IDA-541): „123K12345“ ist nur der übliche Aufbau. */
+  hiorgId: frei("Die HiOrg-ID", KURZ_MAX).default(""),
   ortArt: z.enum(["lager", "fahrzeug"]),
   ort: pflicht("Der Ort", NAME_MAX, "Gib an, wo das Gerät steht."),
   /** Das Fahrzeug der Fahrzeugverwaltung (IDA-342); `null` im Lager und bei einem Fahrzeug von woanders. */

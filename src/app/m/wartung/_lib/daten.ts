@@ -237,7 +237,7 @@ export function ladeGeraete(db: Leser, filter: GeraeteFilter): GeraetZeile[] {
     ];
     const offeneHier = offen.filter((m) => m.g === g.id);
     return {
-      id: g.id, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr,
+      id: g.id, name: g.name, hersteller: g.hersteller, typ: g.typ, seriennr: g.seriennr, hiorgId: g.hiorgId,
       gruppeId: g.gruppeId, gruppeName, artId: g.artId, artEinzahl, ikone, stundenPflicht, kiste,
       ortArt: g.ortArt, ort: g.ort, fahrzeugId: g.fahrzeugId, fach: g.fach, ausLagerbuch: g.lagerbuchId !== null, stunden: g.stunden, hinweise: g.hinweise, pruefanleitung: g.pruefanleitung, aktiv: g.aktiv,
       zustand: zustandAus(offeneHier), kurz: g.kurz, schritte, plan, staende, naechste: naechsteFrist(staende), offeneMaengel: offeneHier.length,

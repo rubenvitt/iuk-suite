@@ -51,6 +51,7 @@ const EDITOR_WERTE: BzEditorWerte = {
   fachLabel: "Fach 1",
   name: "Accu-Chek A",
   barcode: "1234567890128",
+  hiorgId: "123K00042",
   lagerortId: "rtw-1",
   streifenLot: "LOT-NEU",
   level1Label: "Level 1",
@@ -416,6 +417,7 @@ describe("ReferenzEditor", () => {
 
   it.each([
     ["Barcode", "barcode", "9999999999999", "9999999999999"],
+    ["HiOrg-ID", "hiorgId", "123K12345", "123K12345"],
     ["Streifen-Lot", "streifenLot", "LOT-ANDERS", "LOT-ANDERS"],
     ["Level 1", "level1Label", "Kontrolle niedrig", "Kontrolle niedrig"],
     ["Level 2", "level2Label", "Kontrolle hoch", "Kontrolle hoch"],
@@ -430,9 +432,9 @@ describe("ReferenzEditor", () => {
     expect(mocks.geraetSpeichern).toHaveBeenCalledWith({ ...EDITOR_WERTE, [name]: wert });
   });
 
-  it("schickt leere optionale Felder als undefined", async () => {
+  it("schickt leere optionale Felder als undefined, die HiOrg-ID leer", async () => {
     const leer: BzEditorWerte = {
-      ...EDITOR_WERTE, barcode: null, fachLabel: null, streifenLot: null,
+      ...EDITOR_WERTE, barcode: null, hiorgId: null, fachLabel: null, streifenLot: null,
       level1Label: null, level1Min: null, level1Max: null, level2Label: null, level2Min: null, level2Max: null,
     };
     await mount(<ReferenzEditor geraet={leer} lagerorte={LAGERORT_OPTIONEN} />);
@@ -441,7 +443,7 @@ describe("ReferenzEditor", () => {
     await speichern();
 
     expect(mocks.geraetSpeichern).toHaveBeenCalledWith({
-      id: "bz-1", name: "Accu-Chek Leer", lagerortId: "rtw-1", barcode: undefined, fachLabel: undefined, streifenLot: undefined,
+      id: "bz-1", name: "Accu-Chek Leer", lagerortId: "rtw-1", barcode: undefined, hiorgId: "", fachLabel: undefined, streifenLot: undefined,
       level1Label: undefined, level1Min: undefined, level1Max: undefined,
       level2Label: undefined, level2Min: undefined, level2Max: undefined,
     });

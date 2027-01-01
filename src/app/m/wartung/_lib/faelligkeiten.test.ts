@@ -16,7 +16,7 @@ const technikVerwalter = sichtSchluessel({ groups: ["wartung-nutzer"], sub: "sub
 
 function zweiGruppen() {
   const db = testDb();
-  const basis = { hersteller: "", typ: "", seriennr: "", ortArt: "lager" as const, ort: "Lager", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "" };
+  const basis = { hersteller: "", typ: "", seriennr: "", hiorgId: "", ortArt: "lager" as const, ort: "Lager", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "" };
   const technik = geraetAnlegen(db, { ...basis, vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.heizung, name: "Zeltheizung" }, WANN);
   const iuk = geraetAnlegen(db, { ...basis, vorlage: null, gruppeId: START.gruppe.iuk, artId: START.art.it, name: "Laptop" }, WANN);
   merkePerson(db, "sub-technik", "Verwalter Technik");

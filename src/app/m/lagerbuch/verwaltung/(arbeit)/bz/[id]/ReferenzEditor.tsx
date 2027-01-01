@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Input, InputNumber } from "antd";
 import { geraetSpeichern } from "../../../../_actions/bz";
+import { HIORG_ID_MAX } from "../../../../_lib/grenzen";
 import type { LagerortOption } from "../../../../_lib/lesepfade/bz";
 import { Stammdaten, StammdatenEingabe } from "../../../../_ui/Stammdaten";
 import { fachWerte, PillenFeld, standortWerte } from "../../../../_ui/Pillen";
@@ -14,6 +15,7 @@ export type BzEditorWerte = {
   id: string;
   name: string;
   barcode: string | null;
+  hiorgId: string | null;
   lagerortId: string;
   /** IDA-433: das Fach auf der Einheit, `null` = keins. */
   fachLabel: string | null;
@@ -26,7 +28,7 @@ export type BzEditorWerte = {
   level2Max: number | null;
 };
 
-type TextFeld = "name" | "barcode" | "streifenLot" | "level1Label" | "level2Label";
+type TextFeld = "name" | "barcode" | "hiorgId" | "streifenLot" | "level1Label" | "level2Label";
 type ZahlFeld = "level1Min" | "level1Max" | "level2Min" | "level2Max";
 
 function optionalerText(wert: string | null): string | undefined {
@@ -43,6 +45,7 @@ function payload(w: BzEditorWerte) {
     id: w.id,
     name: w.name.trim(),
     barcode: optionalerText(w.barcode),
+    hiorgId: w.hiorgId?.trim() ?? "",
     lagerortId: w.lagerortId,
     fachLabel: optionalerText(w.fachLabel),
     streifenLot: optionalerText(w.streifenLot),
@@ -100,12 +103,13 @@ export function ReferenzEditor({ geraet, lagerorte, faecher = {} }: {
   const hier = faecher[entwurf.lagerortId] ?? [];
   const aufEinheit = lagerorte.find((o) => o.id === entwurf.lagerortId)?.typ === "fahrzeug";
 
-  function textFeld(feld: TextFeld, label: string) {
+  function textFeld(feld: TextFeld, label: string, angaben: { placeholder?: string; maxLength?: number } = {}) {
     return (
       <StammdatenEingabe label={label} fehler={feldFehler[feld]}>
         <Input
           aria-label={label}
           autoComplete="off"
+          {...angaben}
           value={entwurf[feld] ?? ""}
           onChange={(ereignis) => aendern({ [feld]: ereignis.target.value })}
         />
@@ -146,6 +150,7 @@ export function ReferenzEditor({ geraet, lagerorte, faecher = {} }: {
       ) : null}
       {textFeld("name", "Name")}
       {textFeld("barcode", "Barcode")}
+      {textFeld("hiorgId", "HiOrg-ID", { placeholder: "z. B. 123K12345", maxLength: HIORG_ID_MAX })}
       {textFeld("streifenLot", "Streifen-Lot")}
       {textFeld("level1Label", "Level 1")}
       {zahlFeld("level1Min", "Level 1 von")}

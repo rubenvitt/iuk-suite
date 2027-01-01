@@ -33,6 +33,8 @@ export interface BereitgestelltesGeraet {
   };
   /** Das Fach auf der Einheit; `null` im Lager oder wenn keins angegeben ist. */
   fachLabel: string | null;
+  /** Die Nummer in HiOrg (IDA-541); `null`, wenn keine eingetragen ist. */
+  hiorgId: string | null;
   /** Ausgemustert heißt: das Gerät selbst oder seine Einheit ist nicht mehr im Dienst. */
   aktiv: boolean;
   /** `JJJJ-MM-TT`, nur bei Medizingeräten. */
@@ -61,6 +63,7 @@ export function bereitgestellteGeraete(db: DB = getDb()): BereitgestelltesGeraet
         fahrzeugId: typ === "fahrzeug" && o?.einheitenart === "fahrzeug" ? o.stammId ?? null : null,
       },
       fachLabel: typ === "fahrzeug" ? g.fachLabel : null,
+      hiorgId: g.hiorgId,
       aktiv: g.aktiv && (o?.aktiv ?? false) && g.lagerortId !== ENTNAHMEBOX_ID,
       mtkFaellig: g.typ === "medizin" ? g.mtkFaellig : null,
     };

@@ -429,3 +429,6 @@ export function grenzenFehler(env: EnvLike = process.env): string[] {
 
   return fehler;
 }
+
+/** IDA-541: die HiOrg-ID eines Geräts; so lang wie in der Gerätewartung (`wartung/_lib/eingabe.ts`, `KURZ_MAX`). */
+export const HIORG_ID_MAX = 60;

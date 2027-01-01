@@ -82,6 +82,28 @@ function sqliteAenderungen() {
   return (t.sqlite.prepare("SELECT total_changes() AS anzahl").get() as { anzahl: number }).anzahl;
 }
 
+describe("HiOrg-ID (IDA-541)", () => {
+  const stamm = { typ: "objekt", name: "Spineboard", lagerortId: "ort-aktiv" };
+
+  it("ist freiwillig, ohne Formatprüfung, bleibt ohne Angabe stehen und lässt sich leeren", async () => {
+    const { id } = wertVon<{ id: string }>(await geraetSpeichern(stamm, t.db));
+    const nummer = () => geraeteZeilen()[0].hiorgId;
+    expect(nummer()).toBeNull();
+    await geraetSpeichern({ id, ...stamm, hiorgId: " altes Inventar/7 " }, t.db);
+    expect(nummer()).toBe("altes Inventar/7");
+    await geraetSpeichern({ id, ...stamm }, t.db);
+    expect(nummer()).toBe("altes Inventar/7");
+    await geraetSpeichern({ id, ...stamm, hiorgId: "" }, t.db);
+    expect(nummer()).toBeNull();
+  });
+
+  it("weist eine zu lange Nummer am Feld ab", async () => {
+    const erg = fehlerVon(await geraetSpeichern({ ...stamm, hiorgId: "1".repeat(61) }, t.db));
+    expect(erg.feldFehler?.hiorgId).toContain("60 Zeichen");
+    expect(geraeteZeilen()).toEqual([]);
+  });
+});
+
 describe("Bauform und Riegel", () => {
   it("exportiert genau die vier bewachten Actions", async () => {
     const mod = await import("./geraete");

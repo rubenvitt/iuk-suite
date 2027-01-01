@@ -15,7 +15,7 @@ import {
 import { type ActionErgebnis, zodFehler } from "../_lib/actionErgebnis";
 import { normalisiereBarcode } from "../_lib/barcode";
 import { istEntnahmebox, MONAT_REGEX } from "../_lib/konstanten";
-import { BEACHTUNG_HINWEIS_MAX } from "../_lib/grenzen";
+import { BEACHTUNG_HINWEIS_MAX, HIORG_ID_MAX } from "../_lib/grenzen";
 import {
   beachtungsFelder,
   bewerteKontrolle,
@@ -37,6 +37,8 @@ const GeraetSchema = z.object({
   id: z.string().min(1).optional(),
   name: z.string().trim().min(1, "Der Name fehlt."),
   barcode: z.string().trim().optional(),
+  /** IDA-541: freiwillig. Fehlt das Feld (Formular von vorher), bleibt der gespeicherte Wert. */
+  hiorgId: z.string().trim().max(HIORG_ID_MAX, `Die HiOrg-ID darf höchstens ${HIORG_ID_MAX} Zeichen lang sein.`).optional(),
   lagerortId: z.string().min(1, "Wähl einen Standort."),
   /** IDA-433: das Fach auf der Einheit; leer = keins. */
   fachLabel: z.string().trim().max(80, "Das Fach darf höchstens 80 Zeichen lang sein.").optional(),
@@ -286,6 +288,7 @@ export async function geraetSpeichern(
       const felder = {
         name: v.name,
         barcode,
+        ...(v.hiorgId !== undefined ? { hiorgId: orNull(v.hiorgId) } : {}),
         lagerortId: v.lagerortId,
         fachLabel: orNull(v.fachLabel),
         streifenLot: orNull(v.streifenLot),

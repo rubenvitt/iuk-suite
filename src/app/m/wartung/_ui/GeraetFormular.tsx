@@ -41,7 +41,7 @@ export function GeraetFormular({
   onFeld: (felder: string[]) => void;
   onAbbrechen: () => void;
   onSpeichern: (w: GeraetWerte) => void;
-  /** Aus dem Lagerbuch (IDA-477): Bezeichnung, Ort und Fach kommen von dort und sind hier gesperrt. */
+  /** Aus dem Lagerbuch (IDA-477): Bezeichnung, HiOrg-ID, Ort und Fach kommen von dort und sind hier gesperrt. */
   ausLagerbuch?: boolean;
   /** Host der Kurzadresse. */
   adresse: string;
@@ -82,6 +82,9 @@ export function GeraetFormular({
         </Form.Item>
         <Form.Item label="Seriennummer" htmlFor="gw-seriennr" {...fehler("seriennr")}>
           <Input id="gw-seriennr" value={w.seriennr} maxLength={KURZ_MAX} onChange={(e) => setze({ seriennr: e.target.value })} />
+        </Form.Item>
+        <Form.Item label="HiOrg-ID" htmlFor="gw-hiorg" {...fehler("hiorgId")}>
+          <Input id="gw-hiorg" disabled={ausLagerbuch} value={w.hiorgId} maxLength={KURZ_MAX} placeholder="z. B. 123K12345" autoComplete="off" onChange={(e) => setze({ hiorgId: e.target.value })} />
         </Form.Item>
         <Form.Item label="Wo steht es?" {...fehler("ort")}>
           {ausLagerbuch ? <OrtText ortArt={w.ortArt} ort={w.ort} />

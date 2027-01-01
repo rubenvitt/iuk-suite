@@ -45,6 +45,8 @@ function standorte(db: Leser): Map<string, StandortAngabe> {
 
 export type GeraetZeile = {
   id: string; typ: GeraetTyp; name: string; barcode: string | null;
+  /** IDA-541. */
+  hiorgId: string | null;
   lagerortId: string; lagerortName: string;
   /** DRK-309: Der Standort wird BENANNT, nicht nur genannt — `standortZeile`. */
   lagerortStandort: StandortAngabe;
@@ -67,7 +69,7 @@ function toZeile(
 ): GeraetZeile {
   const f = geraetFaelligkeit(g, now);
   return {
-    id: g.id, typ: g.typ, name: g.name, barcode: g.barcode,
+    id: g.id, typ: g.typ, name: g.name, barcode: g.barcode, hiorgId: g.hiorgId,
     lagerortId: g.lagerortId, lagerortName: standort.name,
     lagerortStandort: standort, anmerkung: g.anmerkung,
     mtkFaellig: g.mtkFaellig, beschreibung: g.beschreibung, ablaufdatum: g.ablaufdatum,

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Form, Input, InputNumber, Modal } from "antd";
 import { geraetSpeichern } from "../../../_actions/bz";
 import type { LagerortOption as Lagerort } from "../../../_lib/lesepfade/bz";
+import { HIORG_ID_MAX } from "../../../_lib/grenzen";
 import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
@@ -14,6 +15,7 @@ import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 type Werte = {
   name: string;
   barcode?: string;
+  hiorgId?: string;
   lagerortId: string;
   fachLabel?: string;
   streifenLot?: string;
@@ -113,6 +115,9 @@ export function NeuBzGeraet({
           </Form.Item>
           <Form.Item name="barcode" label="Barcode">
             <Input aria-label="Barcode" autoComplete="off" />
+          </Form.Item>
+          <Form.Item name="hiorgId" label="HiOrg-ID">
+            <Input aria-label="HiOrg-ID" placeholder="z. B. 123K12345" maxLength={HIORG_ID_MAX} autoComplete="off" />
           </Form.Item>
           <Form.Item
             name="lagerortId"

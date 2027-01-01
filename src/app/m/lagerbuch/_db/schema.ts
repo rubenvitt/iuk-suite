@@ -391,6 +391,8 @@ export const geraete = sqliteTable(
     fachLabel: text("fach_label"),
     /** IDA-447: im Kurzcheck jedes Mal dran (Pflichtgerät), außerhalb der vier im Wechsel. */
     immerPruefen: integer("immer_pruefen", { mode: "boolean" }).notNull().default(false),
+    /** IDA-541: die Nummer in HiOrg, freiwillig und ohne Formatprüfung; nicht eindeutig erzwungen. */
+    hiorgId: text("hiorg_id"),
   },
   (t) => [index("idx_geraete_lagerort").on(t.lagerortId)],
 );
@@ -597,6 +599,8 @@ export const bzGeraete = sqliteTable(
     /** IDA-433: das Fach auf der Einheit — Label wie `soll_positionen.fach_label`, kein
      *  Fremdschlüssel (dieselbe Lesart wie `plomben.fach_label`). `null` = kein Fach angegeben. */
     fachLabel: text("fach_label"),
+    /** IDA-541: wie `geraete.hiorgId`. */
+    hiorgId: text("hiorg_id"),
   },
   (t) => [index("idx_bz_geraete_lagerort").on(t.lagerortId)],
 );

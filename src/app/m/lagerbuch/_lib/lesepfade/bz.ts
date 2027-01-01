@@ -157,7 +157,9 @@ function standorte(db: Leser): Map<string, StandortAngabe> {
 }
 
 export type BzGeraetZeile = {
-  id: string; name: string; barcode: string | null; lagerortName: string;
+  id: string; name: string; barcode: string | null;
+  /** IDA-541. */
+  hiorgId: string | null; lagerortName: string;
   /** DRK-309: Der Standort wird BENANNT, nicht nur genannt — `standortZeile`. */
   lagerortStandort: StandortAngabe;
   /** IDA-433: das Fach auf der Einheit, `null` = keins. */
@@ -208,7 +210,7 @@ export function bzGeraeteUebersicht(db: Leser, now: Date = new Date()): BzGeraet
       // IDA-379: stornierte Zeilen zaehlen dabei nicht mit.
       const { letzte, frist } = fristKontrolle(proGeraet.get(g.id) ?? []);
       return {
-        id: g.id, name: g.name, barcode: g.barcode,
+        id: g.id, name: g.name, barcode: g.barcode, hiorgId: g.hiorgId,
         lagerortName: (stamm.get(g.lagerortId) ?? STANDORT_UNBEKANNT).name,
         lagerortStandort: stamm.get(g.lagerortId) ?? STANDORT_UNBEKANNT,
         fachLabel: g.fachLabel,
