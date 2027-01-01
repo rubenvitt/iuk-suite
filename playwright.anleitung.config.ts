@@ -11,7 +11,7 @@ import { nextServerBefehl, VORGEBAUT_ENV } from "./e2e/helpers/server";
  * `e2e/gruppen.json` sehen ihn nicht. Die CI fährt ihn trotzdem (`ci.yml`, Job `anleitung`), damit
  * eine Änderung an der Helfer-Ansicht ihn nicht still bricht.
  *
- * Eigene Datenbank mit den lokalen Demodaten (`pnpm seed:lokal lagerbuch`) statt der e2e-Fixtures:
+ * Eigene Datenbank mit den lokalen Demodaten (`pnpm seed:lokal lagerbuch fahrzeuge`) statt der e2e-Fixtures:
  * die Bilder sollen RTW 1 und Kompressen zeigen, nicht „ZZZ E2E Last 117". Siebter Platz im
  * Zehnerblock der Arbeitskopie (`e2e/helpers/ports.ts`); die Einsatzbuch-App belegt +4 und +5.
  */
@@ -35,7 +35,7 @@ export default cloudTauglich(defineConfig({
     colorScheme: "light",
   },
   webServer: {
-    command: `rm -rf ./.data/anleitung && pnpm exec tsx scripts/seed-lokal.ts lagerbuch && ${nextServerBefehl(PORT)}`,
+    command: `rm -rf ./.data/anleitung && pnpm exec tsx scripts/seed-lokal.ts lagerbuch fahrzeuge && ${nextServerBefehl(PORT)}`,
     url: `http://${LAGERBUCH_HOST}:${PORT}/`,
     reuseExistingServer: false,
     timeout: 180_000,

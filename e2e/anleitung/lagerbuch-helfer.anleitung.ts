@@ -11,7 +11,7 @@
  * `pnpm anleitung:lagerbuch` neu fahren und das PDF mit committen. Bricht ein Schritt, weil die
  * Ansicht sich geändert hat, wird der CI-Job `anleitung` rot.
  */
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { registerAuditFunctions } from "@/core/audit/context";
@@ -119,7 +119,7 @@ async function bild(page: Page, bilder: Map<string, Buffer>, name: string, felde
         loch.setAttribute("y", String(k.y - RAND));
         loch.setAttribute("width", String(k.w + 2 * RAND));
         loch.setAttribute("height", String(k.h + 2 * RAND));
-        loch.setAttribute("rx", "10");
+        loch.setAttribute("rx", "14");
         loch.setAttribute("fill", "#000");
         maske.appendChild(loch);
       }
@@ -127,7 +127,7 @@ async function bild(page: Page, bilder: Map<string, Buffer>, name: string, felde
       const schleier = document.createElementNS(ns, "rect");
       schleier.setAttribute("width", "100%");
       schleier.setAttribute("height", "100%");
-      schleier.setAttribute("fill", "rgba(255,255,255,0.62)");
+      schleier.setAttribute("fill", "rgba(255,255,255,0.5)");
       schleier.setAttribute("mask", "url(#anleitung-maske)");
       svg.appendChild(schleier);
       huelle.appendChild(svg);
@@ -135,7 +135,7 @@ async function bild(page: Page, bilder: Map<string, Buffer>, name: string, felde
         const kante = document.createElement("div");
         kante.style.cssText =
           `position:absolute;left:${k.x - RAND}px;top:${k.y - RAND}px;width:${k.w + 2 * RAND}px;height:${k.h + 2 * RAND}px;` +
-          "border:2px solid #1a1a1a;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,0.28);box-sizing:border-box;";
+          "border:3px solid #0f1216;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,0.28);box-sizing:border-box;";
         huelle.appendChild(kante);
       }
       document.body.appendChild(huelle);
@@ -154,7 +154,16 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   registerAuditFunctions(db);
   db.prepare("UPDATE lagerorte SET name = 'Schrank 1' WHERE id = 'schrank-1'").run();
   db.prepare("UPDATE tokens SET label = 'Schrank 1' WHERE code = ?").run(CODE_SCHRANK);
+  // Der RTW 1 ist in den Demodaten gesperrt, und eine seiner Flaschen ist abgelaufen. Auf dem Blatt
+  // steht der Normalfall: einsatzbereit, ohne offene Mängel.
+  db.prepare("UPDATE maengel SET erledigt_at = unixepoch() WHERE erledigt_at IS NULL AND lagerort_id IN (SELECT id FROM lagerorte WHERE name = 'RTW 1')").run();
+  db.prepare("UPDATE o2_flaschen SET verfall = strftime('%Y-%m', 'now', '+18 months') WHERE lagerort_id IN (SELECT id FROM lagerorte WHERE name = 'RTW 1')").run();
   db.close();
+  const fahrzeuge = new Database(path.join(path.dirname(DB_PFAD), "fahrzeuge.db"));
+  registerAuditFunctions(fahrzeuge);
+  fahrzeuge.prepare("UPDATE stammfahrzeug SET einsatz_status = 'einsatzbereit' WHERE kennzeichen = 'HN-DRK-1101'").run();
+  fahrzeuge.prepare("UPDATE fahrzeugmeldung SET status = 'erledigt', erledigt_am = date('now') WHERE stamm_id IN (SELECT id FROM stammfahrzeug WHERE kennzeichen = 'HN-DRK-1101')").run();
+  fahrzeuge.close();
 
   await page.goto(`/t/${CODE_SCHRANK}`);
   await page.waitForURL((u) => u.pathname === "/helfer" && u.searchParams.get("ort") === "schrank-1");
@@ -166,7 +175,7 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   await expect(ringer).toBeVisible();
   const alle = page.locator("[data-rolle='helfer-alle']");
   await expect(alle).toBeVisible();
-  await bild(page, bilder, "e2-artikel", [kopf, ringer, alle], page.getByRole("searchbox", { name: "Artikel suchen" }));
+  await bild(page, bilder, "e2-artikel", [alle, ringer], page.getByRole("searchbox", { name: "Artikel suchen" }));
 
   await ringer.click();
   await expect(page.getByRole("heading", { name: "Ringer-Lactat 500 ml" })).toBeVisible();
@@ -180,7 +189,7 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   const rtw = page.getByRole("radio", { name: /^RTW 1/ });
   await rtw.check();
   const uebernehmen = page.getByRole("button", { name: "Ziel übernehmen" });
-  await bild(page, bilder, "e4-wohin", [uebernehmen], uebernehmen);
+  await bild(page, bilder, "e4-wohin", [page.locator("label").filter({ has: rtw }), uebernehmen], uebernehmen);
 
   await uebernehmen.click();
   await page.waitForURL(/\/a\/art-ringer-500/);
@@ -195,18 +204,18 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   await buchen.click();
   const ergebnis = page.locator("[data-rolle='entnahme-ergebnis']");
   await expect(ergebnis).toContainText("Entnahme gebucht");
-  await bild(page, bilder, "e6-fertig", [ergebnis], plus);
+  await bild(page, bilder, "e6-fertig", [[ergebnis, page.getByRole("button", { name: /^Rückgängig/ })]], plus);
 
   /* ── Blatt 2: Material zurückpacken ──────────────────────────────────── */
   // Das Schrank-Etikett reicht nur bis zur Entnahme; Box und Check kommen vom Etikett am Fahrzeug.
   await page.goto(`/t/${CODE_RTW}`);
-  await page.waitForURL(/\/helfer\/check/);
+  await page.waitForURL(/\/helfer\/fahrzeug/);
   const boxReiter = page.getByRole("navigation", { name: "Helfer-Bereiche" }).getByRole("link", { name: "Box" });
   await boxReiter.click();
   await page.waitForURL(/\/helfer\/box/);
   const boxTitel = page.locator("[data-rolle='box-liste-titel']");
   await expect(boxTitel).toBeVisible();
-  await bild(page, bilder, "b2-einheit", [boxTitel, boxReiter], boxTitel);
+  await bild(page, bilder, "b2-einheit", [page.getByRole("heading", { name: "RTW 1" }), boxReiter], boxTitel);
 
   const mullbinde = page.locator("[data-rolle='box-posten']").filter({ hasText: "Mullbinde 6 cm" });
   await mullbinde.locator("[data-rolle='box-posten-knopf']").click();
@@ -221,14 +230,14 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   await ablegen.click();
   const abgelegt = page.locator("[data-rolle='box-ergebnis']");
   await expect(abgelegt).toContainText("In die Entnahmebox gelegt: 2 × Mullbinde 6 cm");
-  await bild(page, bilder, "b5-bestaetigung", [abgelegt]);
+  await bild(page, bilder, "b5-bestaetigung", [page.locator("[data-rolle='box-beleg']")]);
 
   /* ── Blatt 3: Fahrzeugcheck ──────────────────────────────────────────── */
-  await page.getByRole("navigation", { name: "Helfer-Bereiche" }).getByRole("link", { name: "Check" }).click();
-  await page.waitForURL(/\/helfer\/check/);
-  const kurz = page.locator("[data-rolle='check-art-kurz']");
-  const voll = page.locator("[data-rolle='check-art-voll']");
-  await bild(page, bilder, "c2-art", [[kurz, voll]]);
+  // IDA-490: der Code am Fahrzeug führt auf die Auswahl; von dort geht es in den Kurz-Check.
+  await page.goto(`/t/${CODE_RTW}`);
+  await page.waitForURL(/\/helfer\/fahrzeug/);
+  const kurz = page.locator("[data-rolle='wahl-kurz']");
+  await bild(page, bilder, "c2-art", [kurz]);
 
   await kurz.click();
   await page.waitForURL((u) => u.searchParams.get("art") === "kurz");
@@ -289,16 +298,24 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
     await expect(gezaehlt).toBeEnabled();
     if (bildfach) await bild(page, bilder, "c4-zaehlen", [zeilen.first()]);
     await gezaehlt.click();
+    if (bildfach) {
+      // Vor dem Eintragen, solange etwas fehlt: dann steht auch „Holen“ in der Leiste.
+      const reihe = page.locator("[data-rolle='aufdeck']").first();
+      await bild(page, bilder, "c5-auffuellen", [reihe, page.locator("[data-rolle='holen']")], reihe);
+    }
     // IDA-377: „aufgefüllt" startet bei 0. IDA-426: kein Sammelknopf — jede Zeile einzeln.
-    for (const plus of await page.getByRole("button", { name: /^aufgefüllt .* erhöhen$/ }).all()) await plus.click();
+    // Aufgefüllt wird, was die Zeile als fehlend nennt: das Ergebnis soll einen fertigen Check zeigen.
+    for (const reihe of await page.locator("[data-rolle='aufdeck']").all()) {
+      const feld = reihe.getByRole("textbox", { name: /^aufgefüllt / });
+      const fehlen = /(\d+)\s*fehl/.exec((await reihe.textContent()) ?? "")?.[1];
+      if (fehlen && await feld.count() > 0) await feld.fill(fehlen);
+    }
     // IDA-434: auch die Box beginnt bei 0.
-    for (const plus of await page.getByRole("button", { name: /^in die Box .* erhöhen$/ }).all()) await plus.click();
+    for (const plus of await page.getByRole("button", { name: /^in die Box .* erhöhen$/ }).all()) {
+      for (let n = 0; n < 20 && await plus.isEnabled(); n++) await plus.click();
+    }
     const fertig = page.locator("[data-rolle='fach-fertig']");
     if (await fertig.count() === 0) continue; // ein Fach ohne Material ist mit „Fach fertig" schon zu
-    if (bildfach) {
-      const aufgefuellt = page.getByRole("button", { name: /^aufgefüllt .* erhöhen$/ }).first();
-      await bild(page, bilder, "c5-auffuellen", [aufgefuellt, fertig], page.locator("[data-rolle='aufdeck']").first());
-    }
     await fertig.click();
   }
   expect(plombeGezeigt, "der Kurzcheck am RTW 1 hat keine Plombe mehr").toBe(true);
@@ -327,25 +344,30 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   await expect(page.getByText("Kurzcheck abgeschlossen")).toBeVisible();
   await bild(page, bilder, "c8-zusammenfassung");
 
+  // Zum Durchsehen der einzelnen Aufnahmen: `ANLEITUNG_BILDER=<Ordner>` legt sie neben dem PDF ab.
+  if (process.env.ANLEITUNG_BILDER) {
+    mkdirSync(process.env.ANLEITUNG_BILDER, { recursive: true });
+    for (const [name, b] of bilder) writeFileSync(path.join(process.env.ANLEITUNG_BILDER, `${name}.jpg`), b);
+  }
 
   /* ── Druck ───────────────────────────────────────────────────────────── */
-  // Die Vorlage auf dem Ursprung der Suite, damit sie deren Schriften (`next/font`, Barlow) findet;
+  // Die Vorlage auf dem Ursprung der Suite, damit sie deren Schriften (`next/font`, Archivo) findet;
   // die `@font-face`-Regeln kommen aus der eben gefahrenen Seite.
   const schriften = await page.evaluate(() =>
     [...document.styleSheets]
       .flatMap((blatt) => [...blatt.cssRules].map((regel) => ({ regel, basis: blatt.href ?? location.href })))
-      .filter(({ regel }) => regel instanceof CSSFontFaceRule && /^["']?Barlow/.test(regel.style.fontFamily))
+      .filter(({ regel }) => regel instanceof CSSFontFaceRule && /^["']?Archivo/.test(regel.style.fontFamily))
       // Die Adressen stehen relativ zum Stylesheet; in der Vorlage gilt die Seitenadresse.
       .map(({ regel, basis }) => regel.cssText.replace(/url\("?([^")]+)"?\)/g, (_, u: string) => `url("${new URL(u, basis).href}")`))
       .join("\n"),
   );
-  expect(schriften, "die Suite liefert keine Barlow mehr aus").toContain("Barlow Condensed");
+  expect(schriften, "die Suite liefert keine Archivo mehr aus").toContain("Archivo");
   const blatt = await page.context().newPage();
   await blatt.goto("/");
   await blatt.setContent(
     readFileSync(VORLAGE, "utf8").replace(
       "<!-- --schriften -->",
-      `<style>${schriften}\n:root { --schrift-text: "Barlow"; --schrift-titel: "Barlow Condensed"; }</style>`,
+      `<style>${schriften}\n:root { --schrift: "Archivo"; }</style>`,
     ),
   );
   const qr = scheinQr();
@@ -376,9 +398,13 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
   expect(fehlend, "Bilder in der Vorlage ohne Aufnahme").toEqual([]);
   expect(ungenutzt, "Aufnahmen ohne Platz in der Vorlage").toEqual([]);
   await blatt.evaluate(async () => {
-    for (const f of ["400 1em Barlow", "600 1em Barlow", "700 1em 'Barlow Condensed'"]) await document.fonts.load(f);
+    for (const f of ["400 1em Archivo", "700 1em Archivo"]) await document.fonts.load(f);
     await Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]);
   });
+  // Ein Blatt schneidet ab, was nicht passt (`overflow: hidden`), also muss alles passen.
+  const luft = await blatt.evaluate(() => [...document.querySelectorAll(".blatt")].map((b) =>
+    Math.round(b.getBoundingClientRect().bottom - Math.max(...[...b.querySelectorAll(".schritt, .wissen")].map((e) => e.getBoundingClientRect().bottom)))));
+  expect(Math.min(...luft), `Text läuft unten aus dem Blatt, Luft je Blatt in px: ${luft.join(", ")}`).toBeGreaterThanOrEqual(15);
   await blatt.pdf({ path: ZIEL, format: "A4", printBackground: true, preferCSSPageSize: true });
   const pdf = readFileSync(ZIEL).toString("latin1");
   expect(pdf.slice(0, 5)).toBe("%PDF-");
