@@ -413,7 +413,7 @@ describe("Fahrzeugblatt als Server Component", () => {
   it("stellt die Einrichtung auf eine eigene Ansicht mit Rückweg aufs Blatt", () => {
     const seite = einstellungenInhalt(t.db, "fz-1");
     // IDA-450: „Versorgt aus", sobald es das Bund-Lager gibt.
-    expect(renderToStaticMarkup(<>{seite}</>).match(/<h2[^>]*>([^<]+)/g)!.map((h) => h.replace(/<[^>]*>/, "")))
+    expect([...renderToStaticMarkup(<>{seite}</>).matchAll(/<h2[^>]*>([^<]+)/g)].map((h) => h[1]))
       .toEqual(["Art", "Vorlage", "Fachplan", "Versorgt aus", "Status"]);
     expect(elementeVomTyp(seite, SeitenKopf)[0]!.props.zurueck).toEqual({ titel: "RTW 1", href: "/verwaltung/fahrzeuge/fz-1" });
     const [toggle] = elementeVomTyp(seite, FahrzeugAktivToggle);
