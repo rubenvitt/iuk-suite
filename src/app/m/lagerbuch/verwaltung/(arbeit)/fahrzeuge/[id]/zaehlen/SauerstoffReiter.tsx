@@ -11,7 +11,7 @@
  */
 
 import { useState } from "react";
-import { Alert, Button, Form, InputNumber, Modal, Select } from "antd";
+import { Alert, Button, Form, InputNumber, Modal } from "antd";
 import { flascheUmsetzen } from "../../../../../_actions/sauerstoff";
 import { druckHoechstBar, druckZuHoch, o2Status } from "../../../../../_lib/domain/o2";
 import { ampelTon } from "../../../../../_lib/format";
@@ -24,6 +24,7 @@ import type { ReiterProps } from "./reiter";
 import { useSofort } from "./useSofort";
 import k from "./zaehlen.module.css";
 import { loescheMarkierung } from "../../../../../_ui/feldFehler";
+import { SuchWahlFeld } from "../../../../../_ui/Filter";
 
 type Flasche = VerwaltungscheckDaten["flaschen"][number];
 
@@ -60,7 +61,7 @@ export function SauerstoffReiter({ daten, zustand, aendere, gesperrt }: ReiterPr
     <div className={k.liste}>
       <div className={k.kopfzeile}>
         <FlascheVerknuepfen daten={daten} gesperrt={gesperrt} />
-        <NeuFlasche lagerorte={daten.lagerorte} vorgabeLagerortId={daten.fahrzeug.id} ausloeser="neutral" />
+        <NeuFlasche lagerorte={daten.lagerorte} vorgabeLagerortId={daten.fahrzeug.id} />
       </div>
       {daten.flaschen.length === 0 ? (
         <p className={k.hinweis} data-rolle="flaschen-leer">Noch keine Flasche an dieser Einheit.</p>
@@ -136,11 +137,7 @@ function FlascheVerknuepfen({ daten, gesperrt }: { daten: VerwaltungscheckDaten;
           }}
         >
           <Form.Item name="flascheId" label="Flasche" rules={[{ required: true, message: "Wähl eine Flasche." }]}>
-            <Select
-              aria-label="Flasche an anderem Ort"
-              placeholder={daten.flaschenWoanders.length === 0 ? "Keine Flasche an einem anderen Ort" : "Flasche suchen"}
-              options={daten.flaschenWoanders.map((f) => ({ value: f.id, label: `${f.name} · ${f.ortLabel}` }))}
-            />
+            <SuchWahlFeld name="Flasche" werte={daten.flaschenWoanders.map((f) => ({ wert: f.id, text: `${f.name}, ${f.ortLabel.replaceAll(" · ", ", ")}` }))} />
           </Form.Item>
         </Form>
         {sofort.fehler ? <Alert type="warning" showIcon={false} title={sofort.fehler} /> : null}

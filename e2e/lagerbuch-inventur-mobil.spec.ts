@@ -155,7 +155,7 @@ test.describe("Inventur auf dem Telefon (DRK-421)", () => {
       await page.setViewportSize({ width: breite, height: hoehe });
       await inventurseite(page);
 
-      const suche = page.getByRole("searchbox", { name: "Artikel oder Fach suchen…" });
+      const suche = page.getByRole("searchbox", { name: "Artikel oder Fach" });
       await suche.fill("Verbandpäckchen");
       await suche.press("Enter");
       const feld = page.getByRole("spinbutton", { name: "Ist-Bestand E2E Verbandpäckchen", exact: true });

@@ -166,7 +166,7 @@ export function fremdUrl(pfad: string): string {
  *
  * ⚠️ UND DER NAME BEGINNT MIT „ZZZ", DAMIT SIE GANZ UNTEN STEHEN. Das ist keine
  * Kosmetik, sondern die zweite Haelfte derselben Abschirmung: die Artikeltabelle
- * sortiert VON SICH AUS aufsteigend nach Namen (`ArtikelTable.tsx`, `sortierung`
+ * sortiert VON SICH AUS aufsteigend nach Namen (`ArtikelListe.tsx`, `sortierung`
  * startet auf `name`/`ascend` und haengt als `sortOrder` an der Spalte) — die
  * Einfuegereihenfolge im Seed spielt also ueberhaupt keine Rolle. Unter „E2E
  * Last" waeren die 200 Zeilen zwischen „E2E Kategorie" und „E2E Sammel"

@@ -26,43 +26,6 @@
  * auf 390px stand die Seite damit 6px seitwaerts ueber (e2e
  * `lagerbuch-statistik.spec.ts`).
  */
-.flaeche > *,
-.raster > * { min-width: 0; }
+.flaeche section > div { min-width: 0; }
 
-/* Filterleiste: nebeneinander, solange Platz ist; darunter je Zeile ein Feld. */
-.leiste {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 12px;
-  align-items: end;
-}
-
-.feldname {
-  display: block;
-  margin-block-end: 4px;
-  color: var(--lb-stahl);
-  font-size: 12px;
-}
-
-/* Zwei Karten nebeneinander, sobald jede mindestens 420px bekommt. */
-.raster {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
-  gap: 16px;
-}
-
-.hinweis {
-  margin: 0;
-  color: var(--lb-stahl);
-  font-size: 12px;
-}
-
-.leer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 200px;
-  padding: 16px;
-  color: var(--lb-stahl);
-  text-align: center;
-}
+.wahl { max-inline-size: 560px; }

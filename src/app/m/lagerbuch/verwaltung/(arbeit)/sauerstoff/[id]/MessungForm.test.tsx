@@ -175,7 +175,7 @@ describe("MessungForm", () => {
     expect(document.querySelector("[data-rolle='entwurf-hinweis'][data-art='wiederhergestellt']")).not.toBeNull();
 
     await submitForm("form");
-    await warteAuf(() => (document.body.textContent ?? "").includes("Messung erfasst."), "Erfolg");
+    await warteAuf(() => (document.body.textContent ?? "").includes("Messung eingetragen"), "Erfolg");
     await unmount();
     await mount(<MessungForm flascheId="flasche-1" />);
     expect(query<HTMLInputElement>("input[aria-label='Kommentar']").value).toBe("");

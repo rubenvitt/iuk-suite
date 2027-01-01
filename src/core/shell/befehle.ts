@@ -1,4 +1,5 @@
 import { trifft } from "@/core/shell/navFilter";
+import { bereichVon, menueTitel } from "@/core/shell/navBereiche";
 import type { LauncherEintrag, Sprungziel, SuiteNavItem } from "@/core/shell/types";
 
 /**
@@ -63,9 +64,15 @@ export function befehle({
   suchHref: string | null;
 }): Befehl[] {
   const nadel = falte(eingabe);
+  /** Abschnitt, sonst der Name des Bereichs (IDA-538), wenn er etwas anderes sagt als der Titel. */
+  const wo = (n: SuiteNavItem): string | undefined => {
+    if (n.abschnitt) return n.abschnitt;
+    const bereich = nav.find((e) => e.key === bereichVon(nav, n.key));
+    return bereich && menueTitel(bereich) !== n.title ? menueTitel(bereich) : undefined;
+  };
   const seiten: Befehl[] = nav
-    .filter((n) => passt(nadel, n.title, n.abschnitt, ...(n.stichworte ?? [])))
-    .map((n) => ({ key: `nav:${n.key}`, titel: n.title, hinweis: n.abschnitt, gruppe: "Seiten", href: n.href, extern: false }));
+    .filter((n) => passt(nadel, n.title, wo(n), ...(n.stichworte ?? [])))
+    .map((n) => ({ key: `nav:${n.key}`, titel: n.title, hinweis: wo(n), gruppe: "Seiten", href: n.href, extern: false }));
   const inhalte: Befehl[] =
     nadel.length >= 2
       ? sprungziele

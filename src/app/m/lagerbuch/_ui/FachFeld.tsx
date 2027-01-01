@@ -1,7 +1,7 @@
 "use client";
 
-import { AutoComplete, Form } from "antd";
-import { vorschlagSuche } from "@/core/formular/auswahl";
+import { Form, Input } from "antd";
+import { PillenFeld } from "./Pillen";
 
 /**
  * IDA-441 — DAS FACH EINES GERÄTS ODER EINER FLASCHE auf ihrer Einheit. Steht nur da, wenn der
@@ -15,28 +15,25 @@ export function FachFeld({
   lagerorte,
   lagerortId,
   name = "fachLabel",
-  wo = "das Gerät",
+  className,
 }: {
   lagerorte: readonly { id: string; typ: "lager" | "fahrzeug"; faecher?: string[] }[];
   lagerortId: string | undefined;
   name?: string;
-  /** „das Gerät“ / „die Flasche“ — für den Hilfetext. */
-  wo?: string;
+  className?: string;
 }) {
   const ort = lagerorte.find((o) => o.id === lagerortId);
   if (!ort || ort.typ !== "fahrzeug") return null;
   return (
     <Form.Item
       name={name}
+      className={className}
       label="Fach"
       rules={[{ required: true, whitespace: true, message: "Das Fach fehlt." }]}
-      extra={`Wo ${wo} auf der Einheit liegt — danach richtet sich der Laufweg im Check.`}
     >
-      <AutoComplete
-        aria-label="Fach"
-        options={(ort.faecher ?? []).map((f) => ({ value: f }))}
-        showSearch={vorschlagSuche(ort.faecher ?? [])}
-      />
+      {(ort.faecher ?? []).length > 0
+        ? <PillenFeld name="Fach" werte={ort.faecher!.map((f) => ({ wert: f, text: f }))} />
+        : <Input aria-label="Fach" autoComplete="off" />}
     </Form.Item>
   );
 }

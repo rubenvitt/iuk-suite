@@ -1,34 +1,19 @@
-import { Ruhezustand } from "@/core/ruhe";
-import Link from "next/link";
+// @vitest-environment jsdom
+
 import { readFileSync } from "node:fs";
-import { isValidElement, type ReactElement, type ReactNode } from "react";
 import ts from "typescript";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { artikel, buchungen, chargen, lagerorte, maengel } from "../../_db/schema";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clickElement, mount, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
+import {
+  artikel, buchungen, chargen, checks, geraete, lagerorte, maengel, o2Flaschen, o2Messungen, sollPositionen,
+} from "../../_db/schema";
 import { migrierteTestDb, type TestDb } from "../../_db/testdb";
 import { HANDLAGER_ID } from "../../_lib/konstanten";
-import { Kachel } from "../../_ui/Kachel";
-import {
-  LetzteBuchungenTable,
-  type UebersichtJournalZeile,
-} from "./LetzteBuchungenTable";
-import {
-  FRISTEN_ANZEIGE,
-  KRITISCH_ANZEIGE,
-  kritischeArtikel,
-  kritischeReihenfolge,
-  verwaltungInhalt,
-} from "./page";
+import { CHECK_BEFUND_TAGE, heuteDaten, verwaltungInhalt } from "./page";
 
-/** Der sichtbare Text eines Baums — Kinder UND `extra` (Kopfzeile einer Karte). */
-function textVon(wert: ReactNode): string {
-  if (wert === null || wert === undefined || typeof wert === "boolean") return "";
-  if (typeof wert === "string" || typeof wert === "number") return String(wert);
-  if (Array.isArray(wert)) return wert.map(textVon).join("");
-  if (!isValidElement(wert)) return "";
-  const props = wert.props as { children?: ReactNode; extra?: ReactNode };
-  return textVon(props.extra) + textVon(props.children);
-}
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+
+const JETZT = new Date("2026-08-07T12:00:00Z");
 
 let t: TestDb;
 
@@ -36,7 +21,8 @@ beforeEach(() => {
   t = migrierteTestDb("lagerbuch-seite-uebersicht-");
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await unmount();
   t.schliessen();
 });
 
@@ -89,54 +75,6 @@ function artikelMit({
   }).run();
 }
 
-function journalBuchung({
-  id,
-  artikelId,
-  ts,
-  menge,
-  kommentar = null,
-  referenz = null,
-}: {
-  id: string;
-  artikelId: string;
-  ts: string;
-  menge: number;
-  kommentar?: string | null;
-  referenz?: string | null;
-}) {
-  t.db.insert(buchungen).values({
-    id,
-    ts: new Date(ts),
-    typ: "korrektur",
-    artikelId,
-    chargeId: `charge-${artikelId}`,
-    lagerortId: HANDLAGER_ID,
-    menge,
-    quelleTyp: "system",
-    quelleId: "test",
-    referenz,
-    kommentar,
-  }).run();
-}
-
-function istJsonSicher(wert: unknown): boolean {
-  if (wert === null) return true;
-  if (["string", "number", "boolean"].includes(typeof wert)) return true;
-  if (Array.isArray(wert)) return wert.every(istJsonSicher);
-  if (typeof wert !== "object" || Object.getPrototypeOf(wert) !== Object.prototype) {
-    return false;
-  }
-  return Object.values(wert).every(istJsonSicher);
-}
-
-function elementeVomTyp(wert: ReactNode, typ: unknown): ReactElement[] {
-  if (Array.isArray(wert)) return wert.flatMap((kind) => elementeVomTyp(kind, typ));
-  if (!isValidElement(wert)) return [];
-  const treffer = wert.type === typ ? [wert] : [];
-  const kinder = (wert.props as { children?: ReactNode }).children;
-  return [...treffer, ...elementeVomTyp(kinder, typ)];
-}
-
 function importiertUnsichereAntdTableForm(quelle: string): boolean {
   const source = ts.createSourceFile(
     "page.tsx",
@@ -166,386 +104,104 @@ function importiertUnsichereAntdTableForm(quelle: string): boolean {
   });
 }
 
-describe("kritischeArtikel", () => {
-  it("nimmt einen Artikel unter Mindestbestand auf", () => {
-    artikelMit({
-      id: "artikel-unter-mindest",
-      name: "Kompressen",
-      bestand: 0,
-      mindestbestand: 10,
-    });
+describe("Heute", () => {
+  const ids = () => queryAll("section[data-rolle^='heute-']").map((s) => s.getAttribute("data-rolle")!.slice("heute-".length));
+  const kopf = (id: string) => queryAll(`[data-rolle='heute-${id}'] h2 button`)[0]!;
+  const einheit = (id: string, aktiv = true) =>
+    t.db.insert(lagerorte).values({ id, name: id.toUpperCase(), typ: "fahrzeug", einheitenart: "fahrzeug", aktiv }).run();
 
-    expect(
-      kritischeArtikel(t.db, new Date("2026-08-07T12:00:00Z")).map((zeile) => zeile.id),
-    ).toEqual(["artikel-unter-mindest"]);
+  it("sagt bei leerer Datenbank nur, dass nichts offen ist", async () => {
+    await mount(verwaltungInhalt(t.db, JETZT));
+    expect(ids()).toEqual([]);
+    expect(document.body.textContent).toContain("Nichts offen");
   });
 
-  it("nimmt einen Artikel mit auffälliger Charge trotz ausreichendem Bestand auf", () => {
-    artikelMit({
-      id: "artikel-abgelaufen",
-      name: "Infusionsbesteck",
-      bestand: 50,
-      mindestbestand: 1,
-      verfall: "2020-01",
-    });
+  it("stellt Abgelaufenes zuerst und klappt genau einen Stapel auf", async () => {
+    artikelMit({ id: "a-leer", name: "Aluminiumdecke", bestand: 0, mindestbestand: 5 });
+    artikelMit({ id: "a-bald", name: "Beatmungsmaske", bestand: 50, mindestbestand: 1, verfall: "2026-08" });
+    artikelMit({ id: "a-weg", name: "Zellstoff", bestand: 50, mindestbestand: 1, verfall: "2026-07" });
+    artikelMit({ id: "a-gut", name: "Dreiecktuch", bestand: 50, mindestbestand: 1, verfall: "2099-12" });
 
-    expect(
-      kritischeArtikel(t.db, new Date("2026-08-07T12:00:00Z")).map((zeile) => zeile.id),
-    ).toEqual(["artikel-abgelaufen"]);
+    await mount(verwaltungInhalt(t.db, JETZT));
+    expect(ids()).toEqual(["abgelaufen", "bestellen", "bald"]);
+    expect(ids().map((id) => kopf(id).getAttribute("aria-expanded"))).toEqual(["true", "false", "false"]);
+    expect(kopf("abgelaufen").textContent).toBe("1abgelaufen");
+    expect(queryAll("[data-zeile]").map((z) => z.textContent)).toEqual([expect.stringContaining("Zellstoff")]);
+
+    await clickElement(kopf("bestellen"));
+    expect(ids().map((id) => kopf(id).getAttribute("aria-expanded"))).toEqual(["false", "true", "false"]);
+    expect(queryAll("[data-zeile]").map((z) => z.textContent)).toEqual([expect.stringContaining("Aluminiumdecke")]);
   });
 
-  it("liefert ausschließlich fertige Anzeigeinformationen ohne Date", () => {
-    artikelMit({
-      id: "artikel-anzeige",
-      name: "Infusionsbesteck",
-      bestand: 50,
-      mindestbestand: 1,
-      verfall: "2020-01",
-    });
-
-    const zeilen = kritischeArtikel(t.db, new Date("2026-08-07T12:00:00Z"));
-
-    expect(zeilen).toEqual([
-      {
-        id: "artikel-anzeige",
-        name: "Infusionsbesteck",
-        fach: "A1",
-        bestand: 50,
-        mindestbestand: 1,
-        unterMindest: false,
-        chargeText: "abgelaufen",
-        chargeTon: "rot",
-        chargeAbgelaufen: true,
-      },
-    ]);
-    expect(istJsonSicher(zeilen)).toBe(true);
-  });
-
-  it("lässt einen Artikel mit ausreichendem Bestand und unauffälliger Charge weg", () => {
-    artikelMit({
-      id: "artikel-unauffaellig",
-      name: "Dreiecktuch",
-      bestand: 50,
-      mindestbestand: 1,
-      verfall: "2099-12",
-    });
-
-    expect(kritischeArtikel(t.db, new Date("2026-08-07T12:00:00Z"))).toEqual([]);
-  });
-});
-
-describe("Verwaltungsübersicht", () => {
-  it("zeigt im leeren Zustand neun Kacheln, jede neue mit ihrer Seite, und eine leere Journalinsel", () => {
-    const seite = verwaltungInhalt(t.db, new Date("2026-08-07T12:00:00Z"));
-    const kacheln = elementeVomTyp(seite, Kachel);
-
-    // IDA-380: fünf neue vorn (Mängel, Geräte ×2, Sauerstoff, Checks), die
-    // Journalkachel ist entfallen.
-    expect(kacheln).toHaveLength(9);
-    expect(kacheln.map((element) =>
-      (element.props as { href?: string }).href ?? null)).toEqual([
-      "/verwaltung/maengel",
-      "/verwaltung/geraete",
-      "/verwaltung/geraete",
-      "/verwaltung/sauerstoff",
-      "/verwaltung/checks",
-      null,
-      "/verwaltung/verfall",
-      "/verwaltung/verfall",
-      null,
-    ]);
-    expect(elementeVomTyp(seite, Ruhezustand).map((element) =>
-      (element.props as { titel?: ReactNode; figur?: string }))).toMatchObject([
-      { titel: "Alles im grünen Bereich", figur: "erledigt" },
-    ]);
-    const [journal] = elementeVomTyp(seite, LetzteBuchungenTable);
-    expect(journal.props).toEqual({ zeilen: [] });
-  });
-
-  it("ordnet die Bestandskennzahlen korrekt zu und zeigt die kritischen Artikel als Links", () => {
-    artikelMit({
-      id: "artikel-unter-mindest",
-      name: "Kompressen",
-      bestand: 0,
-      mindestbestand: 10,
-    });
-    artikelMit({
-      id: "artikel-abgelaufen",
-      name: "Infusionsbesteck",
-      bestand: 50,
-      mindestbestand: 1,
-      verfall: "2020-01",
-    });
-    artikelMit({
-      id: "artikel-kritisch",
-      name: "Beatmungsmaske",
-      bestand: 50,
-      mindestbestand: 1,
-      verfall: "2026-08",
-    });
-
-    const seite = verwaltungInhalt(t.db, new Date("2026-08-07T12:00:00Z"));
-    const kachelProps = elementeVomTyp(seite, Kachel).map((element) =>
-      element.props as {
-        zahl: number;
-        beschriftung: string;
-        ton?: string;
-        href?: string;
-      });
-
-    expect(kachelProps.slice(5)).toEqual([
-      {
-        zahl: 1,
-        beschriftung: "Artikel unter Mindestbestand",
-        ton: "rot",
-        href: "/verwaltung/bestellung",
-      },
-      {
-        zahl: 1,
-        beschriftung: "Chargen bald fällig / kritisch",
-        ton: "gelb",
-        href: "/verwaltung/verfall",
-      },
-      {
-        zahl: 1,
-        beschriftung: "abgelaufen — aussondern nötig",
-        ton: "rot",
-        href: "/verwaltung/verfall",
-      },
-      {
-        zahl: 1,
-        beschriftung: "unter Mindestbestand, noch nicht bestellt",
-        href: "/verwaltung/bestellung",
-      },
-    ]);
-
-    const artikelLinks = elementeVomTyp(seite, Link).map((element) =>
-      element.props as { href: string; children: ReactNode });
-    // IDA-239 — der Link öffnet den Artikel, und die Reihenfolge ist die der
-    // Dringlichkeit: abgelaufene Charge vor bald fälliger (IDA-246, obwohl
-    // „Beatmungsmaske" nach Name vorn stünde), dann Unterbestand, dann der Rest.
-    expect(artikelLinks.map((props) => props.href)).toEqual([
-      "/verwaltung/artikel?artikel=artikel-abgelaufen",
-      "/verwaltung/artikel?artikel=artikel-kritisch",
-      "/verwaltung/artikel?artikel=artikel-unter-mindest",
-    ]);
-    expect(artikelLinks.map((props) => String(props.children))).toEqual([
-      "Infusionsbesteck",
-      "Beatmungsmaske",
-      "Kompressen",
-    ]);
-  });
-
-  it("zeigt höchstens zehn kritische Artikel und führt zu allen", () => {
-    for (let i = 0; i < KRITISCH_ANZEIGE + 2; i += 1) {
-      artikelMit({
-        id: `leer-${i}`,
-        name: `Leerer Artikel ${String(i).padStart(2, "0")}`,
-        bestand: 0,
-        mindestbestand: 5,
-      });
+  it("zählt den Sollbestand je Artikel über alle Fächer und nur auf Einheiten im Dienst", () => {
+    artikelMit({ id: "a", name: "Kompressen", bestand: 0, mindestbestand: 0 });
+    for (const id of ["rtw-1", "rtw-alt"]) {
+      einheit(id, id === "rtw-1");
+      t.db.insert(sollPositionen).values([
+        { id: `${id}-1`, fahrzeugId: id, fachLabel: "Fach 1", artikelId: "a", soll: 3 },
+        { id: `${id}-2`, fahrzeugId: id, fachLabel: "Fach 2", artikelId: "a", soll: 2 },
+      ]).run();
     }
-    artikelMit({
-      id: "artikel-kritisch",
-      name: "Beatmungsmaske",
-      bestand: 50,
-      mindestbestand: 1,
-      verfall: "2026-08",
-    });
-
-    const seite = verwaltungInhalt(t.db, new Date("2026-08-07T12:00:00Z"));
-    const links = elementeVomTyp(seite, Link).map((element) =>
-      element.props as { href: string; children: ReactNode });
-    const artikel = links.filter((props) => props.href.includes("?artikel="));
-    expect(artikel).toHaveLength(KRITISCH_ANZEIGE);
-    expect(links.filter((props) => props.href.includes("?filter=")).map((props) => props.href))
-      .toEqual([
-        "/verwaltung/artikel?filter=unter-mindest",
-        "/verwaltung/artikel?filter=charge-kritisch",
-      ]);
-    expect(textVon(seite)).toContain("Alle 12 unter Mindestbestand anzeigen");
-    expect(textVon(seite)).toContain("Alle 1 mit kritischer Charge anzeigen");
-    expect(textVon(seite)).toContain(`${KRITISCH_ANZEIGE} von 13`);
+    expect(heuteDaten(t.db, JETZT).auffuellen)
+      .toEqual([{ id: "rtw-1", name: "RTW-1", neben: "5 Kompressen", href: "/verwaltung/fahrzeuge/rtw-1" }]);
   });
 
-  it("nennt auch gekürzte Fristen in der Zählung von „Was steht an“", () => {
-    const jetzt = new Date("2026-08-07T12:00:00Z");
-    t.db.insert(lagerorte).values({ id: "rtw-frist", name: "RTW Frist", typ: "fahrzeug", einheitenart: "fahrzeug" }).run();
-    t.db.insert(maengel).values(
-      Array.from({ length: FRISTEN_ANZEIGE + 2 }, (_, i) => ({
-        id: `mangel-${i}`,
-        lagerortId: "rtw-frist",
-        punkte: [`Punkt ${i}`],
-        quelleTyp: "token" as const,
-        quelleId: "x",
-        createdAt: jetzt,
-      })),
-    ).run();
+  it("trennt, was jetzt dran ist, von dem, was bald fällig wird", () => {
+    einheit("rtw-1");
+    const geraet = { lagerortId: "rtw-1", typ: "medizin" as const, createdAt: JETZT, fachLabel: "Fach 1" };
+    t.db.insert(geraete).values([
+      { ...geraet, id: "g-rot", name: "Absaugpumpe", mtkFaellig: "2026-07-01" },
+      { ...geraet, id: "g-gut", name: "AED", mtkFaellig: "2029-07-01" },
+      { ...geraet, id: "g-aus", name: "Alt", mtkFaellig: "2026-07-01", aktiv: false },
+    ]).run();
+    const flasche = { lagerortId: "rtw-1", nennfuelldruckBar: 200, createdAt: JETZT, fachLabel: "Fach 1", verfall: "2030-01" };
+    t.db.insert(o2Flaschen).values([{ ...flasche, id: "o-leer", name: "O2 A" }, { ...flasche, id: "o-voll", name: "O2 B" }]).run();
+    t.db.insert(o2Messungen).values([
+      { id: "m-1", flascheId: "o-leer", ts: JETZT, druckBar: 20, quelleTyp: "system", quelleId: "test" },
+      { id: "m-2", flascheId: "o-voll", ts: JETZT, druckBar: 200, quelleTyp: "system", quelleId: "test" },
+    ]).run();
 
-    const seite = verwaltungInhalt(t.db, jetzt);
-    expect(textVon(seite)).toContain(`${FRISTEN_ANZEIGE} von ${FRISTEN_ANZEIGE + 2}`);
+    const d = heuteDaten(t.db, JETZT);
+    expect(d.geraete.map((z) => z.name)).toEqual(["Absaugpumpe"]);
+    expect(d.sauerstoff.map((z) => z.name)).toEqual(["O2 A"]);
+    expect(d.baldDinge).toEqual([]);
   });
 
-  it("stellt eine abgelaufene Charge vor bald fällige, auch über die ersten zehn hinaus (IDA-246)", () => {
-    // Elf rote, noch nicht abgelaufene Chargen (August 2026 endet in 25 Tagen)
-    // und eine abgelaufene, die nach Name zuletzt käme.
-    for (let i = 0; i < KRITISCH_ANZEIGE + 1; i += 1) {
-      artikelMit({
-        id: `bald-${i}`,
-        name: `Bald fällig ${String(i).padStart(2, "0")}`,
-        bestand: 50,
-        mindestbestand: 1,
-        verfall: "2026-08",
-      });
-    }
-    artikelMit({
-      id: "artikel-abgelaufen",
-      name: "Zellstoff",
-      bestand: 50,
-      mindestbestand: 1,
-      verfall: "2026-07",
-    });
-    artikelMit({
-      id: "artikel-leer",
-      name: "Aluminiumdecke",
-      bestand: 0,
-      mindestbestand: 5,
-    });
-
-    const jetzt = new Date("2026-08-07T12:00:00Z");
-    const reihenfolge = kritischeReihenfolge(kritischeArtikel(t.db, jetzt));
-    expect(reihenfolge.map((zeile) => zeile.id).slice(0, 2))
-      .toEqual(["artikel-abgelaufen", "bald-0"]);
-    expect(reihenfolge.at(-1)?.id).toBe("artikel-leer");
-    expect(reihenfolge.filter((zeile) => zeile.chargeAbgelaufen).map((zeile) => zeile.id))
-      .toEqual(["artikel-abgelaufen"]);
-
-    const seite = verwaltungInhalt(t.db, jetzt);
-    const artikel = elementeVomTyp(seite, Link)
-      .map((element) => (element.props as { href: string }).href)
-      .filter((href) => href.includes("?artikel="));
-    expect(artikel[0]).toBe("/verwaltung/artikel?artikel=artikel-abgelaufen");
+  it("nennt Geräte ohne Fach bei ihrer Einheit", () => {
+    einheit("rtw-1");
+    t.db.insert(geraete).values([
+      { id: "g-1", name: "Blutdruckmanschette", typ: "objekt", lagerortId: "rtw-1", createdAt: JETZT },
+      { id: "g-2", name: "Spineboard", typ: "objekt", lagerortId: "rtw-1", createdAt: JETZT, fachLabel: "Fach 1" },
+    ]).run();
+    expect(heuteDaten(t.db, JETZT).ohneFach)
+      .toEqual([{ id: "rtw-1", name: "RTW-1", neben: "Blutdruckmanschette", href: "/verwaltung/fahrzeuge/rtw-1" }]);
   });
 
-  it("zeigt die neuesten fünf Buchungen in totaler Ordnung als primitive Client-DTOs", () => {
-    artikelMit({
-      id: "artikel-journal",
-      name: "Verbandpäckchen",
-      bestand: 10,
-      mindestbestand: 1,
-      verfall: "2099-12",
-    });
-    journalBuchung({
-      id: "journal-neu",
-      artikelId: "artikel-journal",
-      ts: "2026-08-07T15:00:00Z",
-      menge: 3,
-      kommentar: "Nachgezählt",
-    });
-    journalBuchung({
-      id: "journal-gleich-b",
-      artikelId: "artikel-journal",
-      ts: "2026-08-07T14:00:00Z",
-      menge: -1,
-    });
-    journalBuchung({
-      id: "journal-gleich-a",
-      artikelId: "artikel-journal",
-      ts: "2026-08-07T14:00:00Z",
-      menge: 0,
-    });
-    journalBuchung({
-      id: "journal-mittel",
-      artikelId: "artikel-journal",
-      ts: "2026-08-07T13:00:00Z",
-      menge: 2,
-    });
-    journalBuchung({
-      id: "journal-alt",
-      artikelId: "artikel-journal",
-      ts: "2026-08-07T12:00:00Z",
-      menge: -2,
-    });
-
-    const seite = verwaltungInhalt(t.db, new Date("2026-08-07T16:00:00Z"));
-    const [tabelle] = elementeVomTyp(seite, LetzteBuchungenTable);
-    expect(tabelle).toBeDefined();
-    const props = tabelle.props as { zeilen: UebersichtJournalZeile[] };
-
-    expect(props.zeilen.map((zeile) => zeile.id)).toEqual([
-      "journal-neu",
-      "journal-gleich-b",
-      "journal-gleich-a",
-      "journal-mittel",
-      "journal-alt",
-    ]);
-    /**
-     * ⚠️ `zeitIso` UND `deltaZahl` STEHEN NEBEN DEM ANZEIGETEXT, seit die
-     * Spaltenkoepfe sortieren (DRK-331). Sie werden nie gezeigt — sortiert wird
-     * ueber sie, weil `zeitText` („07.08. 17:00") als Zeichenkette den 2.
-     * Oktober vor den 14. September stellte und „+3" neben „+30" falsch ordnet.
-     * Beide sind primitiv, die Zusage dieser Grenze bleibt also unberuehrt.
-     */
-    expect(props.zeilen[0]).toEqual({
-      id: "journal-neu",
-      zeitText: "07.08. 17:00",
-      zeitIso: "2026-08-07T15:00:00.000Z",
-      artikelName: "Verbandpäckchen",
-      vorgangText: "Korrektur · Nachgezählt",
-      deltaText: "+3",
-      deltaZahl: 3,
-      deltaTon: "positiv",
-    });
-    expect(props.zeilen[2].deltaText).toBe("0");
-    expect(props.zeilen[2].deltaTon).toBe("neutral");
-    expect(istJsonSicher(props)).toBe(true);
+  it("zeigt offene Mängel, erledigte nicht", () => {
+    einheit("rtw-1");
+    const mangel = { lagerortId: "rtw-1", punkte: ["Licht defekt"], quelleTyp: "token" as const, quelleId: "x", createdAt: JETZT };
+    t.db.insert(maengel).values([{ ...mangel, id: "m-offen" }, { ...mangel, id: "m-zu", erledigtAt: JETZT, erledigtVon: "x" }]).run();
+    expect(heuteDaten(t.db, JETZT).maengel.map((m) => m.id)).toEqual(["m-offen"]);
   });
 
-  /**
-   * AK4 AUS DRK-344: DIE KACHEL BLEIBT KONSISTENT ZUR JOURNALSPALTE.
-   *
-   * ⚠️ SIE IST EIN ZWEITER AUFRUFER DERSELBEN ABBILDUNG, und genau deshalb
-   * steht der Test hier. `journalZeile` verlangt die `referenz` seit DRK-344
-   * als PFLICHTFELD — dieser Test haelt fest, dass die Uebersicht sie auch
-   * wirklich durchreicht. Ohne ihn waere der einzige Riegel der Compiler, und
-   * der schwiege, sobald jemand das Feld auf `undefined` optional macht.
-   *
-   * Die Folge waere still: die Kachel zeigte „Korrektur", das Journal daneben
-   * „Aussonderung" — zwei Wahrheiten ueber dieselbe Buchung, auf zwei Seiten
-   * derselben Anwendung.
-   */
-  it("beschriftet eine Aussonderung genau wie die Journalspalte", () => {
-    artikelMit({
-      id: "artikel-aussondern",
-      name: "Kompressen",
-      bestand: 10,
-      mindestbestand: 1,
-      verfall: "2099-12",
-    });
-    journalBuchung({
-      id: "journal-aussonderung",
-      artikelId: "artikel-aussondern",
-      ts: "2026-08-07T15:00:00Z",
-      menge: -6,
-      kommentar: "Verfallskontrolle",
-      referenz: `aussondern:${HANDLAGER_ID}`,
-    });
-    journalBuchung({
-      id: "journal-handkorrektur",
-      artikelId: "artikel-aussondern",
-      ts: "2026-08-07T14:00:00Z",
-      menge: -1,
-      kommentar: "verzählt",
-    });
-
-    const seite = verwaltungInhalt(t.db, new Date("2026-08-07T16:00:00Z"));
-    const [tabelle] = elementeVomTyp(seite, LetzteBuchungenTable);
-    const props = tabelle.props as { zeilen: UebersichtJournalZeile[] };
-    const texte = new Map(props.zeilen.map((zeile) => [zeile.id, zeile.vorgangText]));
-
-    // Beide tragen `typ: "korrektur"` — unterschieden allein durch die Referenz.
-    expect(texte.get("journal-aussonderung")).toBe("Aussonderung · Verfallskontrolle");
-    expect(texte.get("journal-handkorrektur")).toBe("Korrektur · verzählt");
+  it("zeigt Checks mit Befund vierzehn Tage lang, unauffällige gar nicht", () => {
+    einheit("rtw-1");
+    const check = (id: string, tageHer: number, intakt: boolean) => {
+      const ts = new Date(JETZT.getTime() - tageHer * 86_400_000);
+      t.db.insert(checks).values({
+        id, fahrzeugId: "rtw-1", quelleTyp: "system", quelleId: "test", startedAt: ts, completedAt: ts,
+        ergebnis: JSON.stringify({
+          version: 2, positionen: [], artikel: [], geraete: [], flaschen: [], verfall: [], plomben: [{ plombeId: "p", intakt }],
+        }),
+      }).run();
+    };
+    check("neu", 1, false);
+    check("gut", 1, true);
+    check("alt", CHECK_BEFUND_TAGE + 1, false);
+    const [zeile, ...rest] = heuteDaten(t.db, JETZT).checks;
+    expect(rest).toEqual([]);
+    expect(zeile).toMatchObject({ id: "neu", name: "RTW-1", href: "/verwaltung/checks/neu" });
+    expect(zeile!.neben).toContain("1 Plombe offen");
   });
 
   it("erkennt benannte, Alias-, Namespace- und Default-Importe als Negativproben", () => {
@@ -567,6 +223,5 @@ describe("Verwaltungsübersicht", () => {
     );
     expect(importiertUnsichereAntdTableForm(quelle)).toBe(false);
     expect(quelle).not.toMatch(/["']use client["']/);
-    expect(quelle).toContain('from "./LetzteBuchungenTable"');
   });
 });

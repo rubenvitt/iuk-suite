@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import { getDb, type DB } from "../../../../_db/client";
 import { quelleAufloeser } from "../../../../_db/quelle";
-import { INVENTUR_VERLAUF_GRENZE } from "../../../../_lib/grenzen";
 import { inventurLaeufe, umfangText } from "../../../../_lib/lesepfade/inventurVerlauf";
 import { ortNamensaufloesung } from "../../../../_lib/lesepfade/orte";
 import { fmtDatumZeit } from "../../../../_lib/zeit";
 import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
-import { VerlaufTabelle, type VerlaufZeile } from "./VerlaufTabelle";
+import { VerlaufListe } from "./VerlaufListe";
 import { verwaltungDetailPfad } from "../../../../_lib/verwaltungPfad";
 
 export const dynamic = "force-dynamic";
@@ -28,28 +27,18 @@ export function verlaufSeitenInhalt(db: DB): ReactNode {
    * `lesepfade/bestand.ts`: `better-sqlite3` ist synchron).
    */
   const aufloesung = ortNamensaufloesung(db);
-  const zeilen: VerlaufZeile[] = laeufe.map((l) => ({
-    id: l.id,
-    zeitText: fmtDatumZeit(l.ts),
-    person: person(l.quelleTyp, l.quelleId),
-    kommentar: l.kommentar,
-    umfangText: umfangText(l.umfang, aufloesung, l.abdeckung),
-    positionen: l.positionen,
-    abweichungen: l.abweichungen,
-    detailHref: verwaltungDetailPfad("inventur/verlauf", l.id),
-  }));
-
-  const beschreibung = "Abgeschlossene Inventuren mit allen gezählten Positionen. Inventuren vor dieser Änderung stehen nur im Journal."
-    + (begrenzt ? ` Gezeigt werden die neuesten ${INVENTUR_VERLAUF_GRENZE}.` : "");
-
   return (
     <>
-      <SeitenKopf
-        titel="Inventur-Verlauf"
-        beschreibung={beschreibung}
-        zurueck={{ titel: "Inventur", href: "/verwaltung/inventur" }}
+      <SeitenKopf titel="Inventuren" />
+      <VerlaufListe
+        begrenzt={begrenzt}
+        zeilen={laeufe.map((l) => ({
+          id: l.id, href: verwaltungDetailPfad("inventur/verlauf", l.id),
+          umfang: umfangText(l.umfang, aufloesung, l.abdeckung),
+          neben: [fmtDatumZeit(l.ts), person(l.quelleTyp, l.quelleId), l.kommentar].filter(Boolean).join(", "),
+          positionen: l.positionen, abweichungen: l.abweichungen,
+        }))}
       />
-      <VerlaufTabelle zeilen={zeilen} />
     </>
   );
 }
@@ -59,4 +48,4 @@ export default async function InventurVerlaufSeite() {
   return verlaufSeitenInhalt(getDb());
 }
 
-export const metadata = { title: "Inventur-Verlauf" };
+export const metadata = { title: "Inventuren" };

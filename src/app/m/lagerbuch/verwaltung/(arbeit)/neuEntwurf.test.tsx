@@ -58,25 +58,25 @@ async function tippe(selektor: string, wert: string): Promise<void> {
   });
 }
 
-const FAELLE: { name: string; knopf: string; feld: string; element: () => ReactElement }[] = [
+const FAELLE: { name: string; knopf?: string; feld: string; element: (offen: boolean) => ReactElement }[] = [
   { name: "NeuSchrank", knopf: "Neuer Schrank", feld: "[aria-label='Name']", element: () => <NeuSchrank /> },
   { name: "NeuGeraet", knopf: "Neues Gerät", feld: "input[placeholder='z. B. Corpuls C3']", element: () => <NeuGeraet lagerorte={[]} /> },
   { name: "NeuBzGeraet", knopf: "Neues BZ-Gerät", feld: "[aria-label='Name des BZ-Geräts']", element: () => <NeuBzGeraet lagerorte={[]} /> },
-  { name: "NeuArtikel", knopf: "Neuer Artikel", feld: "[aria-label='Name']", element: () => <NeuArtikel /> },
-  { name: "NeuFlasche", knopf: "Neue Sauerstoffflasche", feld: "[aria-label='Name der Sauerstoffflasche']", element: () => <NeuFlasche lagerorte={[]} /> },
-  { name: "NeuFahrzeug", knopf: "Neue", feld: "[aria-label='Name']", element: () => <NeuFahrzeug /> },
+  { name: "NeuArtikel", feld: "[aria-label='Name']", element: (offen) => <NeuArtikel offen={offen} onSchliessen={() => {}} /> },
+  { name: "NeuFlasche", knopf: "Neue Flasche", feld: "[aria-label='Name der Sauerstoffflasche']", element: () => <NeuFlasche lagerorte={[]} /> },
+  { name: "NeuFahrzeug", knopf: "Neue", feld: "[aria-label='Name']", element: () => <NeuFahrzeug artVorgabe="fahrzeug" /> },
 ];
 
 describe("Anlegen-Dialoge — IDA-358", () => {
   it.each(FAELLE)("$name: nach dem Neuladen steht der Dialog mit der Eingabe wieder offen", async (fall) => {
-    await mount(fall.element());
-    const knopf = queryAll<HTMLElement>("button").find((b) => (b.textContent ?? "").includes(fall.knopf));
-    await clickElement(knopf!);
+    await mount(fall.element(true));
+    const knopf = queryAll<HTMLElement>("button").find((b) => (b.textContent ?? "").includes(fall.knopf ?? "-"));
+    if (fall.knopf) await clickElement(knopf!);
     await warteAuf(() => document.body.querySelector(fall.feld) !== null, "Feld im Dialog");
     await tippe(fall.feld, "Entwurf 1");
     await unmount();
 
-    await mount(fall.element());
+    await mount(fall.element(false));
     await warteAuf(() => document.body.querySelector(fall.feld) !== null, "Dialog nach dem Neuladen");
     expect(queryPortal<HTMLInputElement>(fall.feld).value).toBe("Entwurf 1");
     expect(queryPortal("[data-rolle='entwurf-hinweis']").dataset.art).toBe("wiederhergestellt");

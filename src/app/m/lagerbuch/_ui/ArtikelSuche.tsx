@@ -33,7 +33,7 @@ import s from "./helfer.module.css";
  * GESUCHT WIRD UEBER NAME UND FACH, ALS EIN HEUHAUFEN. Das Fach steht auf dem
  * Regaletikett und ist fuer eine Helferin am Regal die naheliegendere Eingabe.
  * Die Form ist ZEICHENGLEICH die des Server-Filters aus Teil 3
- * (`_lib/artikelFilter.ts:54,57-58`): erst `trim()`, dann `falte()`, dann
+ * (`_lib/suche.ts`, `trifft`): erst `trim()`, dann `falte()`, dann
  * `includes` auf der VERKETTETEN Zeichenkette. Zwei getrennte Feldpruefungen
  * mit ODER lieferten fuer eine feldueberschreitende Eingabe („10×10 A-01") eine
  * andere Treffermenge als die Verwaltungssuche — und eine Divergenz zwischen
@@ -87,7 +87,7 @@ export function ArtikelSuche({
 
   const treffer = useMemo(() => {
     /**
-     * `trim()` VOR `falte()` — `falte` trimmt nicht, und `_lib/artikelFilter.ts:54`
+     * `trim()` VOR `falte()` — `falte` trimmt nicht, und `trifft` in `_lib/suche.ts`
      * trimmt. Ohne diese Zeile faende die Verwaltungssuche „ mull " und die
      * Helfersuche nichts. Eine leere Nadel laesst `includes` ohnehin alles durch;
      * ein eigener Frueh-Ausstieg dafuer waere eine Zeile, die kein Test von ihrer

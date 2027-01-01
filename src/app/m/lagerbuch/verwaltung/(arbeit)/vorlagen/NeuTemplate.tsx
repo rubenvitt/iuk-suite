@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Form, Input, Modal } from "antd";
 import { createTemplate } from "../../../_actions/templates";
+import { verwaltungDetailPfad } from "../../../_lib/verwaltungPfad";
 import { Ikone } from "../../../_ui/ikonen";
 import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
@@ -41,7 +42,7 @@ export function NeuTemplate() {
           return;
         }
         schliessen();
-        router.refresh();
+        router.push(verwaltungDetailPfad("vorlagen", ergebnis.wert.id));
       } catch {
         setFehler("Die Vorlage konnte nicht angelegt werden. Versuch es bitte noch einmal.");
       }

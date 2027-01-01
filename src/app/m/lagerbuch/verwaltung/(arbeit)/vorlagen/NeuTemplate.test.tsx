@@ -14,7 +14,7 @@ import { NeuTemplate } from "./NeuTemplate";
 
 const mocks = vi.hoisted(() => ({
   createTemplate: vi.fn(),
-  refresh: vi.fn(),
+  push: vi.fn(),
 }));
 
 vi.mock("../../../_actions/templates", () => ({
@@ -22,7 +22,7 @@ vi.mock("../../../_actions/templates", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: mocks.refresh }),
+  useRouter: () => ({ push: mocks.push }),
 }));
 
 const getComputedStyleOhnePseudo = window.getComputedStyle.bind(window);
@@ -97,7 +97,7 @@ describe("NeuTemplate", () => {
     expect(quelle).not.toMatch(/<Alert[\s\S]*\bmessage=/);
   });
 
-  it("sendet den Namen und leert, schließt sowie aktualisiert nur nach Erfolg", async () => {
+  it("sendet den Namen und leert, schließt und öffnet die neue Vorlage nur nach Erfolg", async () => {
     await mount(<NeuTemplate />);
     await oeffnen();
     await nameEintragen("RTW Standard");
@@ -109,7 +109,7 @@ describe("NeuTemplate", () => {
       () => document.body.querySelector("[role='dialog']") === null,
       "geschlossener Vorlagendialog",
     );
-    expect(mocks.refresh).toHaveBeenCalledOnce();
+    expect(mocks.push).toHaveBeenCalledWith(expect.stringMatching(/^\/verwaltung\/vorlagen\/.+/));
 
     await oeffnen();
     expect(queryPortal<HTMLInputElement>("[aria-label='Name']").value).toBe("");
@@ -140,7 +140,7 @@ describe("NeuTemplate", () => {
     expect(document.body.textContent).not.toContain("Phantomfeld");
     expect(queryPortal<HTMLInputElement>("[aria-label='Name']").value).toBe("RTW Standard");
     expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
-    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
   });
 
   it("zeigt bei einem Runtimefehler nur den festen sicheren Hinweis", async () => {
@@ -159,6 +159,6 @@ describe("NeuTemplate", () => {
     expect(document.body.textContent).not.toContain("internes Framework-Geheimnis");
     expect(queryPortal<HTMLInputElement>("[aria-label='Name']").value).toBe("RTW Standard");
     expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
-    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
   });
 });

@@ -74,6 +74,7 @@ const SOLL = [
   "/m/lagerbuch/verwaltung/lagerorte",
   "/m/lagerbuch/verwaltung/inventur",
   "/m/lagerbuch/verwaltung/fahrzeuge",
+  "/m/lagerbuch/verwaltung/taschen",
   "/m/lagerbuch/verwaltung/entnahmebox",
   "/m/lagerbuch/verwaltung/bundlager",
   "/m/lagerbuch/auffuellen",
@@ -223,6 +224,7 @@ describe("_actions/ — jeder Bestandsschreiber benutzt die eine Liste", () => {
       "check.ts",
       "csv.ts",
       "entnahmebox.ts",
+      "faecher.ts",   // IDA-538: Verfallszeilen wandern mit dem Fach
       "inventur.ts",
       "lager.ts",
       "packung.ts",
@@ -295,6 +297,7 @@ const SEITEN: Record<string, "bestand" | "kein-bestand"> = {
   "/verwaltung/lagerorte": "bestand",
   "/verwaltung/inventur": "bestand",
   "/verwaltung/fahrzeuge": "bestand",
+  "/verwaltung/taschen": "bestand",
   "/verwaltung/fahrzeuge/[id]": "bestand",
   "/verwaltung/fahrzeuge/[id]/zaehlen": "bestand",  // Buchstand je Artikel an der Einheit
   "/verwaltung/entnahmebox": "bestand",

@@ -1261,14 +1261,19 @@ describe("§7.1 — die Ansichtsklasse wird nicht still unterlaufen", () => {
     // und `AufStueckUmstellen.tsx` (Dialog in den Stammdaten der Schublade) — beide nur Verwaltung.
     // Seit IDA-476 `ReihenfolgeDialog.tsx` (Fachinhalt und Fachplan ordnen), nur Verwaltung.
     // Seit IDA-537 `feldFehler.ts` (Feldsätze an antd-Formulare), nur Typen und nur Verwaltung.
+    // IDA-538 nimmt `OrtVerteilung.tsx` und `Plakette.tsx` wieder heraus: niemand benutzt sie mehr.
     const VERWALTUNG = new Set([
-      "Chip.tsx", "Plakette.tsx", "SeitenKopf.tsx", "Kachel.tsx",
+      "Chip.tsx", "SeitenKopf.tsx", "Kachel.tsx",
       "Suchfeld.tsx", "Trefferanzeige.tsx", "LoeschDialog.tsx", "LoeschButton.tsx",
       "VerwaltungsRahmen.tsx", "ArtikelDrawer.tsx", "DruckRahmen.tsx",
-      "KategorieEingabe.tsx", "SammelDrawer.tsx", "OrtVerteilung.tsx", "Verwaltungsluft.tsx",
-      "Fachgruppen.tsx", "Stammdaten.tsx", "LinkKnopf.tsx", "MonatsFeld.tsx", "FachFeld.tsx",
+      "KategorieEingabe.tsx", "SammelDrawer.tsx", "Verwaltungsluft.tsx",
+      "Stammdaten.tsx", "LinkKnopf.tsx", "MonatsFeld.tsx", "FachFeld.tsx",
       "EinheitEingabe.tsx", "AufStueckUmstellen.tsx", "ReihenfolgeDialog.tsx",
       "feldFehler.ts",
+      // IDA-538: das Fachblatt der Verwaltung (Fahrzeuge, Taschen, Vorlagen), `_ui/fachblatt/`.
+      "FachBlatt.tsx", "FachInhalt.tsx", "WeitereTaten.tsx", "Blatt.tsx", "PositionBlatt.tsx", "Umlegen.tsx", "VerbundeneEinheiten.tsx",
+      // IDA-538: die gemeinsame Liste, Auswahl und Filter der Verwaltung.
+      "Liste.tsx", "Pillen.tsx", "Filter.tsx",
     ]);
     //
     // NACHTRAG 16.09.2026 (DRK-313): `auffuellen/` kommt als fuenfter Ast dazu.
@@ -1328,8 +1333,8 @@ describe("§7.1 — die Ansichtsklasse wird nicht still unterlaufen", () => {
   });
 });
 
-describe("§7.8.2 / Falle 63 — genau eine `usePathname`-Datei im Modul", () => {
-  it("findet ausschliesslich `_ui/useUrlFilter.ts`", () => {
+describe("§7.8.2 / Falle 63 — nur zwei `usePathname`-Dateien im Modul", () => {
+  it("findet ausschliesslich `_ui/useUrlFilter.ts` und die Reiter der Verwaltung", () => {
     // `core/routing.ts:54-67` behandelt bereits praefixierte Pfade eigens und
     // schliesst `/m/*` bewusst NICHT aus dem Matcher aus. Auf diesem zweiten Weg
     // beginnt `/m/lagerbuch/helfer/check` nicht mit `/helfer/check`, und die
@@ -1339,14 +1344,17 @@ describe("§7.8.2 / Falle 63 — genau eine `usePathname`-Datei im Modul", () =>
     // bekommt es als Prop. Ausschliesslich der URL-Filter braucht den relativen
     // Pfad als Schreibziel; jede zweite Datei waere ein Rueckfall in Falle 63.
     // Dieser vollstaendige Modulscan ist der einzige, der das VOR dem E2E sieht.
+    //
+    // IDA-538: `_ui/Bereichsreiter.tsx` liest den Pfad, weil ein Layout in der Verwaltung ihn nicht
+    // kennt, und nimmt den inneren Vorspann `/m/lagerbuch` vorher ab. Auf dem Helfer-Ast steht er nicht.
     const dateien = quellDateien();
     expect(dateien.length, "leere Dateimenge — der Scan waere leer-gruen").toBeGreaterThanOrEqual(50);
     const fundstellen = dateien
       .filter((pfad) => /\busePathname\b/.test(ohneKommentare(readFileSync(pfad, "utf8"))))
       .map((pfad) => relative(MODUL, pfad));
     expect(fundstellen,
-      "nur useUrlFilter darf den Pfad fuer ein relatives router.replace lesen (Falle 63)")
-      .toEqual(["_ui/useUrlFilter.ts"]);
+      "nur useUrlFilter und Bereichsreiter duerfen den Pfad lesen (Falle 63)")
+      .toEqual(["_ui/Bereichsreiter.tsx", "_ui/useUrlFilter.ts"]);
   });
 
   it("kein `useSearchParams`, kein `router.push`/`router.replace` auf dem Helfer-Ast", () => {
@@ -1378,7 +1386,7 @@ describe("§7.8.2 / Falle 63 — genau eine `usePathname`-Datei im Modul", () =>
     for (const pfad of dateien) {
       // Die Verwaltungsbausteine im selben `_ui/`-Ordner duerfen beides
       // (`LinkKnopf` seit IDA-239: ein Knopf, der in der Verwaltung navigiert).
-      if (/\/(Suchfeld|Trefferanzeige|useUrlFilter|LoeschDialog|ArtikelDrawer|LinkKnopf)\./.test(pfad)) continue;
+      if (/\/(Suchfeld|Trefferanzeige|useUrlFilter|LoeschDialog|ArtikelDrawer|LinkKnopf|Dienst)\./.test(pfad)) continue;
       if (/useSearchParams|router\.(push|replace)/.test(ohneKommentare(readFileSync(pfad, "utf8")))) {
         verstoesse.push(relative(process.cwd(), pfad));
       }
@@ -1387,31 +1395,11 @@ describe("§7.8.2 / Falle 63 — genau eine `usePathname`-Datei im Modul", () =>
   });
 });
 
-describe("B1 / §5.13.2 — `_lib/artikelFilter.ts` faltet ueber `falte()`, nicht selbst", () => {
-  /**
-   * BETREIBERENTSCHEIDUNG vom 05.08.2026 (Uebergabe Teil 3, Punkt 9). Der Plan
-   * kennt diesen Scan nicht; sein einziger `falte`-Scan (T71) liest
-   * `_ui/ArtikelSuche.tsx` und beruehrt `artikelFilter.ts` nirgends.
-   *
-   * WARUM ES EIN NETZ BRAUCHT: die Datei faltet an ZWEI Stellen. Ein Rueckfall
-   * auf `.toLowerCase()` traefe bei den heutigen Zeichen zufaellig dieselbe
-   * Entscheidung und bliebe damit gruen — empirisch belegt. Er liefe aber der
-   * SQL-Haelfte (`lb_falte`, registriert in `_db/client.ts`) auseinander,
-   * sobald sich die Faltung je aendert. Die Praemisse von §5.13.2 heisst „EINE
-   * Faltung, EIN Ort"; sie ist genau dann eingehalten, wenn hier kein zweiter
-   * Ort entsteht.
-   */
-  const FILTER = join(MODUL, "_lib/artikelFilter.ts");
-
-  it("importiert `falte` aus `./suche`, ruft es zweimal und faltet nirgends selbst", () => {
-    if (!existsSync(FILTER)) return;
-    const q = ohneKommentare(readFileSync(FILTER, "utf8"));
-    expect(q, "die eine Faltung des Moduls kommt aus _lib/suche.ts (§5.13.2)")
-      .toMatch(/import\s*\{[^}]*\bfalte\b[^}]*\}\s*from\s*["']\.\/suche["']/);
-    expect([...q.matchAll(/\bfalte\s*\(/g)].length, "beide Faltstellen laufen ueber falte()")
-      .toBeGreaterThanOrEqual(2);
-    expect(q, "ein eigenes toLowerCase() waere der zweite Ort — genau der, den §5.13.2 ausschliesst")
-      .not.toMatch(/\.toLoc(?:ale)?LowerCase\s*\(|\.toLowerCase\s*\(/);
+describe("§5.13.2 — die Artikelliste faltet über `_lib/suche.ts`, nicht selbst", () => {
+  it("sucht mit `trifft` und hat keine eigene Kleinschreibung", () => {
+    const q = ohneKommentare(readFileSync(join(MODUL, "verwaltung/(arbeit)/artikel/ArtikelListe.tsx"), "utf8"));
+    expect(q).toMatch(/import\s*\{[^}]*\btrifft\b[^}]*\}\s*from\s*["'][./]+_lib\/suche["']/);
+    expect(q).not.toMatch(/\.to(?:Locale)?LowerCase\s*\(/);
   });
 });
 

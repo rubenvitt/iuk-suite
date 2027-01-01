@@ -268,13 +268,11 @@ describe("letzteBoxZugaenge", () => {
     expect(zugaenge[0]!.menge).toBe(3);
   });
 
-  it("loest die Herkunft aus der Referenz auf — mit Art, nicht nur mit Namen", () => {
+  it("loest die Herkunft aus der Referenz auf", () => {
     charge("ch-1", "2030-01");
     buchen("zu", { charge: "ch-1", menge: 2, referenz: `${ENTNAHMEBOX_PRAEFIX}fz-1` });
 
-    // `standortZeile`: „Name · Art · Kennung". Zwei gleichnamige Einheiten sind
-    // sonst in dieser Spalte nicht zu unterscheiden (DRK-309).
-    expect(letzteBoxZugaenge(t.db)[0]!.herkunft).toBe("RTW 1 · Fahrzeug · MS-DRK-1");
+    expect(letzteBoxZugaenge(t.db)[0]!.herkunft).toBe("RTW 1");
   });
 
   it("meldet `null`, wenn es die Einheit nicht mehr gibt — statt die rohe Id zu zeigen", () => {

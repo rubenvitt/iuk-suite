@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { devLogin, klickeWennRuhig } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
+import { waehlePille, weitereAktion, zeileMit } from "./helpers/verwaltung";
 
 /**
  * DRK-483 — `ENTER` IM VERFALLSMONAT UEBERNIMMT DEN MONAT UND BUCHT NICHT.
@@ -27,15 +28,6 @@ function serverActionAntwort(page: Page) {
   return page.waitForResponse((r) => istServerAction(r.request()), { timeout: 60_000 });
 }
 
-/** Ein Auswahlfeld im offenen Drawer setzen. */
-async function waehle(page: Page, feld: string, eintrag: string): Promise<void> {
-  await klickeWennRuhig(page.getByRole("combobox", { name: feld, exact: true }));
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")
-    .locator(".ant-select-item-option", { hasText: eintrag })
-    .first()
-    .click();
-}
-
 test.describe("Lagerbuch Zugang — Enter im Verfallsmonat (DRK-483)", () => {
   test.beforeEach(async ({ page }) => {
     await devLogin(page, {
@@ -59,7 +51,7 @@ test.describe("Lagerbuch Zugang — Enter im Verfallsmonat (DRK-483)", () => {
     expect(artikelSeite?.status(), "/verwaltung/artikel: HTTP").toBe(200);
     await page.waitForLoadState("networkidle");
 
-    await klickeWennRuhig(page.getByRole("button", { name: "Neuer Artikel" }));
+    await weitereAktion(page, "Neuer Artikel");
     const artikelDialog = page.getByRole("dialog");
     await artikelDialog.getByLabel("Name").fill(artikelName);
     await artikelDialog.getByLabel("Fach").fill("E2E-E");
@@ -77,7 +69,7 @@ test.describe("Lagerbuch Zugang — Enter im Verfallsmonat (DRK-483)", () => {
     await expect(zugangForm).toBeVisible();
     await zugangForm.getByLabel("Zugangsmenge").fill("3");
     await zugangForm.getByLabel("Chargennummer").fill(chargenNr);
-    await waehle(page, "Wohin", "Handlager");
+    await waehlePille(zugangForm, "Wohin", /^Handlager/);
 
     const aktionen: string[] = [];
     page.on("request", (r) => {
@@ -109,10 +101,9 @@ test.describe("Lagerbuch Zugang — Enter im Verfallsmonat (DRK-483)", () => {
     await klickeWennRuhig(page.getByRole("button", { name: "Zugang buchen" }));
     expect((await zugangAntwort).ok(), "Zugang buchen: Server Action").toBe(true);
 
-    await klickeWennRuhig(page.getByRole("tab", { name: "Übersicht" }));
-    const chargeZeile = page.getByRole("table", { name: "Chargen" })
-      .locator("[data-row-key]").filter({ hasText: chargenNr });
-    await expect(chargeZeile, "die neue Charge muss in der Chargentabelle stehen").toBeVisible();
+    await waehlePille(page, "Ansicht", "Bestand");
+    const chargeZeile = zeileMit(page.getByRole("dialog", { name: artikelName }), chargenNr);
+    await expect(chargeZeile, "die neue Charge muss im Bestand stehen").toBeVisible();
     // `fmtVerfall` zeigt `MM/JJ`.
     await expect(chargeZeile).toContainText("07/91");
   });

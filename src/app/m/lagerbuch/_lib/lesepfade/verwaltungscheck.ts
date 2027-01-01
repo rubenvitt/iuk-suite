@@ -3,7 +3,7 @@
  * Client-Insel `VerwaltungsZaehlung` braucht, in EINEM serialisierbaren Wurf.
  *
  * ⚠️ NUR TEXT, ZAHLEN, BOOLEANS — kein `Date`, keine `Map`. Zeitpunkte stehen
- * als fertiger Text (Muster `PlombenEditor`, `fmtDatumZeit` ist zonenexplizit);
+ * als fertiger Text (Muster `Plomben.tsx`, `fmtDatumZeit` ist zonenexplizit);
  * ein `Date` über die RSC-Grenze formatierte in der Zone des Geräts.
  *
  * ⚠️ JEDE `.map()` HIER SCHNEIDET AUF DIE FELDER DES TYPS. Die Lesepfade führen

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { devLogin, klickeWennRuhig } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
+import { meldung, zeileMit, zeilen } from "./helpers/verwaltung";
 
 /**
  * DIE ENTNAHMEBOX, AM STUECK, IM ECHTEN BROWSER — DRK-314.
@@ -63,7 +64,7 @@ async function mengeInBox(page: Page): Promise<number> {
   expect(antwort?.status(), "/verwaltung/entnahmebox: HTTP").toBe(200);
   await page.waitForLoadState("networkidle");
 
-  const zeile = page.locator("[data-row-key]").filter({ hasText: ARTIKEL_NAME });
+  const zeile = zeileMit(page.getByRole("region", { name: "In der Box" }), ARTIKEL_NAME);
   if (await zeile.count() === 0) return 0;
   const text = await zeile.first().innerText();
   return Number(text.match(/(\d+)\s+Stk\./)![1]);
@@ -140,35 +141,22 @@ test.describe("Entnahmebox (DRK-314)", () => {
     expect(antwort?.status(), "/verwaltung/entnahmebox?von=: HTTP").toBe(200);
     await page.waitForLoadState("networkidle");
 
-    // ── Artikel waehlen — die Liste fuehrt NUR, was die Einheit traegt ──────
-    await klickeWennRuhig(page.getByRole("combobox", { name: "Artikel", exact: true }));
-    await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")
-      .locator(".ant-select-item-option", { hasText: ARTIKEL_NAME })
-      .first()
-      .click();
-
-    await page.getByLabel("Menge", { exact: true }).fill("2");
+    // ── Artikel wählen: die Liste führt NUR, was die Einheit trägt ──────
+    const blatt = page.getByRole("dialog", { name: "In die Box legen" });
+    await klickeWennRuhig(blatt.getByRole("checkbox", { name: ARTIKEL_NAME }));
+    await klickeWennRuhig(blatt.getByRole("button", { name: /mehr$/ }));
 
     const aktion = serverActionAntwort(page);
-    await klickeWennRuhig(page.getByRole("button", { name: "In die Entnahmebox buchen" }));
-    expect((await aktion).ok(), "In die Entnahmebox buchen: Server Action").toBe(true);
+    await klickeWennRuhig(blatt.locator("[data-rolle='box-buchen']"));
+    expect((await aktion).ok(), "In die Box legen: Server Action").toBe(true);
 
-    await expect(page.locator("[data-rolle='box-meldung']"))
-      .toContainText(`2 × ${ARTIKEL_NAME} in die Entnahmebox gebucht.`);
+    await expect(meldung(page)).toContainText(`2 ${ARTIKEL_NAME} aus ${FAHRZEUG_NAME} in der Box`);
 
     // ── Der Inhalt ist um zwei gewachsen ──────────────────────────────────
     expect(await mengeInBox(page)).toBe(vorher + 2);
 
-    /*
-     * ── Und die Herkunft steht daneben ────────────────────────────────────
-     *
-     * ⚠️ DAS IST DIE ZUSAGE, DIE DIE SEITE ERST BRAUCHBAR MACHT: wer die Kiste
-     * einraeumt, muss wissen, woher das Teil kam. Sie haengt an der Referenz
-     * (`entnahmebox:<id>`), die BEIDE Legs teilen — und an der Aufloesung dieser
-     * Id in eine Zeile, die die Einheit BENENNT („Name · Art · Kennung").
-     */
-    const zugaenge = page.getByRole("table", { name: "Zuletzt abgegeben" });
-    await expect(zugaenge.locator("[data-row-key]").first())
-      .toContainText(`${FAHRZEUG_NAME} · Fahrzeug · MS-E2E-9`);
+    // Die Herkunft steht an der jüngsten Zeile.
+    const zugaenge = page.getByRole("region", { name: "Zuletzt hineingelegt" });
+    await expect(zeilen(zugaenge).first()).toContainText(`aus ${FAHRZEUG_NAME}`);
   });
 });

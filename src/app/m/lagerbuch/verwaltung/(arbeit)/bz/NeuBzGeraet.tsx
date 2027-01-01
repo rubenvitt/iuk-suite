@@ -2,14 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, AutoComplete, Button, Form, Input, InputNumber, Modal, Select } from "antd";
+import { Alert, Button, Form, Input, InputNumber, Modal } from "antd";
 import { geraetSpeichern } from "../../../_actions/bz";
-import { standortMeta } from "../../../_lib/konstanten";
 import type { LagerortOption as Lagerort } from "../../../_lib/lesepfade/bz";
 import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
-import { vorschlagSuche } from "@/core/formular/auswahl";
+import { fachWerte, PillenFeld, standortWerte } from "../../../_ui/Pillen";
 import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 type Werte = {
@@ -26,11 +25,6 @@ type Werte = {
   level2Max?: number;
 };
 
-export type LagerortOption = {
-  value: string;
-  label: string;
-};
-
 export function NeuBzGeraet({
   lagerorte, faecher = {},
 }: { lagerorte: Lagerort[]; faecher?: Record<string, string[]> }) {
@@ -43,6 +37,7 @@ export function NeuBzGeraet({
   const entwurf = useFormEntwurf(form, "lagerbuch:neu-bz-geraet");
   const router = useRouter();
   const lagerortId = Form.useWatch("lagerortId", form);
+  const hier = faecher[lagerortId ?? ""] ?? [];
 
   function oeffnen(): void {
     setFehler(null);
@@ -76,7 +71,6 @@ export function NeuBzGeraet({
   return (
     <>
       <Button
-        type="primary"
         icon={<Ikone name="plus" groesse={16} />}
         onClick={oeffnen}
       >
@@ -125,36 +119,26 @@ export function NeuBzGeraet({
             label="Standort"
             rules={[{ required: true, message: "Wähl einen Standort." }]}
           >
-            <Select<string, LagerortOption>
-              aria-label="Standort"
-              // DRK-309: wie an jedem anderen Standortfeld auch.
-              options={lagerorte.map((lagerort) => ({
-                value: lagerort.id,
-                label: `${lagerort.name} · ${standortMeta(lagerort)}`,
-              }))}
-              virtual={false}
-            />
+            <PillenFeld name="Standort" werte={standortWerte(lagerorte)} />
           </Form.Item>
           <Form.Item name="fachLabel" label="Fach">
-            <AutoComplete
-              aria-label="Fach"
-              options={(faecher[lagerortId ?? ""] ?? []).map((f) => ({ value: f }))}
-              showSearch={vorschlagSuche(faecher[lagerortId ?? ""] ?? [])}
-            />
+            {hier.length > 0
+              ? <PillenFeld name="Fach" leer="Kein Fach" werte={fachWerte(hier)} />
+              : <Input aria-label="Fach" autoComplete="off" />}
           </Form.Item>
           <Form.Item name="streifenLot" label="Streifen-Lot">
             <Input aria-label="Streifen-Lot" autoComplete="off" />
           </Form.Item>
           <Form.Item
             name="level1Label"
-            label="Level 1 — Bezeichnung"
+            label="Level 1"
             rules={[
               { required: true, whitespace: true, message: "Die Bezeichnung für Level 1 fehlt." },
             ]}
           >
             <Input aria-label="Level-1-Bezeichnung" autoComplete="off" />
           </Form.Item>
-          <Form.Item name="level1Min" label="Level 1 — von">
+          <Form.Item name="level1Min" label="Level 1 von">
             <InputNumber
               aria-label="Level-1-Untergrenze"
               min={0}
@@ -163,7 +147,7 @@ export function NeuBzGeraet({
               style={{ width: "100%" }}
             />
           </Form.Item>
-          <Form.Item name="level1Max" label="Level 1 — bis">
+          <Form.Item name="level1Max" label="Level 1 bis">
             <InputNumber
               aria-label="Level-1-Obergrenze"
               min={0}
@@ -174,14 +158,14 @@ export function NeuBzGeraet({
           </Form.Item>
           <Form.Item
             name="level2Label"
-            label="Level 2 — Bezeichnung"
+            label="Level 2"
             rules={[
               { required: true, whitespace: true, message: "Die Bezeichnung für Level 2 fehlt." },
             ]}
           >
             <Input aria-label="Level-2-Bezeichnung" autoComplete="off" />
           </Form.Item>
-          <Form.Item name="level2Min" label="Level 2 — von">
+          <Form.Item name="level2Min" label="Level 2 von">
             <InputNumber
               aria-label="Level-2-Untergrenze"
               min={0}
@@ -190,7 +174,7 @@ export function NeuBzGeraet({
               style={{ width: "100%" }}
             />
           </Form.Item>
-          <Form.Item name="level2Max" label="Level 2 — bis">
+          <Form.Item name="level2Max" label="Level 2 bis">
             <InputNumber
               aria-label="Level-2-Obergrenze"
               min={0}

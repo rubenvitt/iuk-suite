@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { devLogin, warteAufGestreamteInhalte } from "./fixtures";
+import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
 
 /**
@@ -25,7 +25,7 @@ test.describe("lagerbuch — Verbrauch (IDA-479)", () => {
       expect(antwort?.status()).toBe(200);
       await warteAufGestreamteInhalte(page);
       await expect(page.getByRole("heading", { name: "Verbrauch", level: 1 })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Als Excel" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Excel", exact: true })).toBeVisible();
 
       const masse = await page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth,
@@ -39,6 +39,7 @@ test.describe("lagerbuch — Verbrauch (IDA-479)", () => {
     const antwort = await page.goto(lagerbuchUrl("/verwaltung/verbrauch?von=2026-12-12&bis=2026-12-13"));
     expect(antwort?.status()).toBe(200);
     await warteAufGestreamteInhalte(page);
+    await klickeWennRuhig(page.getByRole("button", { name: "Filter", exact: false }).first());
     await expect(page.getByLabel("Zeitraum von")).toHaveValue("12.12.2026");
     await expect(page.getByLabel("Zeitraum bis")).toHaveValue("13.12.2026");
   });

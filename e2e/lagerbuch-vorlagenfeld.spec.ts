@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
+import { devLogin, warteAufGestreamteInhalte } from "./fixtures";
+import { waehlePille } from "./helpers/verwaltung";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
 
 /**
@@ -33,41 +34,35 @@ test.describe("Vorlagenfeld im Fahrzeugblatt", () => {
     await warteAufGestreamteInhalte(page);
 
     const insel = page.locator("[data-rolle='template-verknuepfung']");
-    const feld = insel.locator(".ant-select");
-    const aktuell = insel.locator("[data-rolle='aktuelle-vorlage']");
-    const verknuepfen = insel.getByRole("button", { name: "Verknüpfen" });
+    const gewaehlt = insel.getByRole("group", { name: "Vorlage", exact: true }).locator("[aria-pressed='true']");
+    const uebernehmen = insel.getByRole("button", { name: "Übernehmen", exact: true });
+    const uebertragen = insel.getByRole("button", { name: "Erneut übertragen", exact: true });
     const aktionAntwort = () => page.waitForResponse((r) =>
       r.request().method() === "POST" && r.url().includes("e2e-vorlagen-fahrzeug"));
 
-    await expect(feld.getByText("Keine Vorlage verknüpft")).toBeVisible();
-    await expect(verknuepfen).toBeDisabled();
+    await expect(gewaehlt).toHaveText("Ohne Vorlage");
+    await expect(uebernehmen).toHaveCount(0);
 
-    await klickeWennRuhig(insel.getByRole("combobox", { name: "Vorlage" }));
-    await page.locator(".ant-select-item-option", { hasText: "E2E Vorlagenfeld" }).click();
-    await expect(verknuepfen).toBeEnabled();
-
+    await waehlePille(insel, "Vorlage", "E2E Vorlagenfeld");
     const verknuepft = aktionAntwort();
-    await verknuepfen.click();
+    await uebernehmen.click();
     expect((await verknuepft).status()).toBe(200);
+    await expect(uebertragen).toBeVisible();
+    await expect(gewaehlt).toHaveText("E2E Vorlagenfeld");
+    await expect(uebernehmen).toHaveCount(0);
 
-    await expect(aktuell).toContainText("E2E Vorlagenfeld");
-    await expect(feld.getByText("E2E Vorlagenfeld", { exact: true })).toBeVisible();
-    await expect(feld).not.toContainText("e2e-vorlagenfeld-tpl");
-    await expect(verknuepfen).toBeDisabled();
+    // Eine Wahl und zurück: nichts zu übernehmen.
+    await waehlePille(insel, "Vorlage", "Ohne Vorlage");
+    await expect(uebernehmen).toBeVisible();
+    await waehlePille(insel, "Vorlage", "E2E Vorlagenfeld");
+    await expect(uebernehmen).toHaveCount(0);
 
-    // Hinein und ohne Wahl wieder heraus: der Name muss zurueckkommen.
-    await insel.getByRole("combobox", { name: "Vorlage" }).click();
-    await page.keyboard.press("Escape");
-    await page.getByRole("heading", { name: "Vorlage", exact: true }).click();
-    await expect(feld.getByText("E2E Vorlagenfeld", { exact: true })).toBeVisible();
-
-    await insel.getByRole("button", { name: "Verknüpfung lösen" }).click();
+    await waehlePille(insel, "Vorlage", "Ohne Vorlage");
     const geloest = aktionAntwort();
-    await page.locator(".ant-popconfirm-buttons button", { hasText: "Lösen" }).click();
+    await uebernehmen.click();
     expect((await geloest).status()).toBe(200);
-
-    await expect(aktuell).toContainText("keine");
-    await expect(feld.getByText("Keine Vorlage verknüpft")).toBeVisible();
-    await expect(verknuepfen).toBeDisabled();
+    await expect(uebertragen).toHaveCount(0);
+    await expect(gewaehlt).toHaveText("Ohne Vorlage");
+    await expect(uebernehmen).toHaveCount(0);
   });
 });

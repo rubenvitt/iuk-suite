@@ -35,101 +35,35 @@ test.describe("Abgelaufenes Material je Fahrzeug", () => {
     });
   });
 
-  test("die Verfallseite traegt die Meldung mit Artikel, Monat und Fahrzeug", async ({ page }) => {
+  const MELDUNG = "[data-zeile='ort|e2e-verfall-fahrzeug|e2e-verfall-artikel']";
+  const ANDERE = "[data-zeile='ort|e2e-verfall-fahrzeug-2|e2e-verfall-artikel']";
+
+  test("die Verfallsliste trägt die Meldung mit Artikel, Monat und Fahrzeug", async ({ page }) => {
     const antwort = await page.goto(lagerbuchUrl("/verwaltung/verfall"));
-    // ⛔ NICHT NUR `toBeVisible()` weiter unten: eine 500er Seite waere hier
-    // schon entschieden, und die Sichtbarkeitsprobe liefe stattdessen in ihr
-    // Zeitbudget und meldete sich als etwas ganz anderes.
+    // Eine 500er Seite wäre hier schon entschieden, nicht erst im Zeitbudget der Sichtbarkeit.
     expect(antwort!.status()).toBe(200);
 
-    /**
-     * ⚠️ `[data-row-key]` UND NICHT `tbody tr` (Falle 14). Ab
-     * `VIRTUELL_AB_ZEILEN` rendert rc-table Zeilen als `div` ohne `role="row"`;
-     * ein Greifer ueber `tbody tr` findet dann nichts mehr — und zwar erst
-     * dann, was ihn heute, bei wenigen Meldungen, gruen liesse.
-     */
-    const zeile = page.locator("[data-row-key='e2e-verfall-fahrzeug:e2e-verfall-artikel']");
+    const zeile = page.getByRole("region", { name: "Abgelaufen" }).locator(MELDUNG);
     await expect(zeile).toContainText("E2E Verfall-RTW");
-    await expect(zeile).toContainText("MS-E2E-4");
     await expect(zeile).toContainText("E2E Verfall NaCl");
-    // ⚠️ „01/20", NICHT „01/2020" — `fmtVerfall` ist das Monatsformat des
-    // ganzen Moduls (auch auf der Plakette). Ein zweites Format nur fuer diese
-    // Spalte waere genau die Drift, gegen die die eine Funktion existiert.
+    // `fmtVerfall` ist das Monatsformat des ganzen Moduls: „01/20“, nicht „01/2020“.
     await expect(zeile).toContainText("01/20");
-    await expect(zeile).toContainText("abgelaufen");
-
-    // Das Fahrzeug ist von hier aus erreichbar — der Weg zur Austauschliste.
-    await expect(zeile.locator("a")).toHaveAttribute(
-      "href", "/verwaltung/fahrzeuge/e2e-verfall-fahrzeug");
+    // Der Weg zur Austauschliste. Ausgesondert wird dort, nicht von hier.
+    await expect(zeile.locator("a")).toHaveAttribute("href", "/verwaltung/fahrzeuge/e2e-verfall-fahrzeug");
+    await expect(zeile.getByRole("button")).toHaveCount(0);
   });
 
   test("die Meldungen lassen sich auf ein Fahrzeug eingrenzen", async ({ page }) => {
     const antwort = await page.goto(lagerbuchUrl("/verwaltung/verfall"));
     expect(antwort!.status()).toBe(200);
+    await page.waitForLoadState("networkidle");
 
-    // Beide Fahrzeuge stehen zuerst da — sonst pruefte das Eingrenzen nichts.
-    await expect(
-      page.locator("[data-row-key='e2e-verfall-fahrzeug:e2e-verfall-artikel']"),
-    ).toBeVisible();
-    await expect(
-      page.locator("[data-row-key='e2e-verfall-fahrzeug-2:e2e-verfall-artikel']"),
-    ).toBeVisible();
-
-    // Ueber die Suche statt ueber den Spaltenfilter: dieselbe fachliche Frage
-    // („nur dieses Fahrzeug"), aber ohne von antds Filtermenue-Markup abzuhaengen.
-    // ⚠️ IN DER KARTE DER MELDUNGEN gegriffen: seit IDA-238 traegt auch die
-    // Handlager-Tabelle darueber eine Suche und eine Trefferanzeige.
-    const meldungen = page.locator(".ant-card", { hasText: "An Einheiten und in der Entnahmebox gemeldet" });
-    await meldungen.getByRole("searchbox").fill("E2E Verfall-RTW");
-    await expect(
-      page.locator("[data-row-key='e2e-verfall-fahrzeug:e2e-verfall-artikel']"),
-    ).toBeVisible();
-    await expect(
-      page.locator("[data-row-key='e2e-verfall-fahrzeug-2:e2e-verfall-artikel']"),
-    ).toBeHidden();
-    // ⚠️ „1 von" OHNE GESAMTZAHL: die Trefferanzeige nennt beide Zahlen, aber
-    // die zweite gehoert dieser Spec nicht allein — ein Check in einem anderen
-    // Spec kann jederzeit eine weitere Meldung schreiben.
-    await expect(meldungen.getByTestId("trefferanzeige")).toContainText("1 von");
-  });
-
-  /**
-   * ⚠️ DIE BAUMDARSTELLUNG KANN NUR EIN BROWSER PRUEFEN (DRK-343). jsdom rechnet
-   * keine Einrueckung und klappt nichts auf; dass rc-table aus `children`
-   * tatsaechlich Kindzeilen macht und der Umschalter sie erscheinen laesst,
-   * steht erst hier fest.
-   *
-   * ⚠️ `[data-row-key]` und NICHT `tbody tr` (Falle 14) — auch im Baum der
-   * einzige Greifer, der beide Betriebsarten ueberlebt.
-   */
-  test("gruppiert die Meldungen auf Wunsch nach Fahrzeug", async ({ page }) => {
-    const antwort = await page.goto(lagerbuchUrl("/verwaltung/verfall"));
-    expect(antwort!.status()).toBe(200);
-
-    const gruppe = page.locator("[data-row-key='fzg:e2e-verfall-fahrzeug']");
-    const meldung = page.locator("[data-row-key='e2e-verfall-fahrzeug:e2e-verfall-artikel']");
-
-    // Vorgabe ist die flache Liste: die Meldung steht da, die Fahrzeugzeile nicht.
-    await expect(meldung).toBeVisible();
-    await expect(gruppe).toHaveCount(0);
-
-    // ⚠️ DAS ETIKETT, NICHT DIE ROLLE. antds `Segmented` versteckt echte
-    // `input[type=radio]`, gibt ihnen aber KEINEN zugaenglichen Namen —
-    // `getByRole("radio", { name })` loest auf gar nichts auf. Gegriffen wird
-    // deshalb, was auch eine Person anklickt.
-    await klickeWennRuhig(
-      // DRK-309: Der Umschalter heisst nicht „nach Fahrzeug" — die Tabelle
-      // fuehrt Fahrzeuge UND Taschen. DRK-377: und seit die Kompensationszeile
-      // nicht mehr ans Soll gebunden ist, auch die Entnahmebox, also „nach Ort".
-      page.locator(".ant-segmented-item-label", { hasText: "nach Ort" }));
-
-    // Die Fahrzeugzeile traegt Name, Kennung UND die Bilanz — zugeklappt ist sie
-    // damit schon die Antwort.
-    await expect(gruppe).toContainText("E2E Verfall-RTW");
-    await expect(gruppe).toContainText("MS-E2E-4");
-    await expect(gruppe).toContainText("1 abgelaufen");
-    // Und ihr Kind steht darunter (aufgeklappt per Vorgabe).
-    await expect(meldung).toBeVisible();
+    // Beide Fahrzeuge stehen zuerst da, sonst prüfte das Eingrenzen nichts.
+    await expect(page.locator(MELDUNG)).toBeVisible();
+    await expect(page.locator(ANDERE)).toBeVisible();
+    await page.getByRole("searchbox").fill("E2E Verfall-RTW");
+    await expect(page.locator(ANDERE)).toHaveCount(0);
+    await expect(page.locator(MELDUNG)).toBeVisible();
   });
 
   /**
@@ -138,10 +72,9 @@ test.describe("Abgelaufenes Material je Fahrzeug", () => {
    * „nichts faellig" ist von „nie angesehen" nicht zu unterscheiden. In der
    * Fahrzeugliste hat jedes Fahrzeug eine Zeile, also steht die Antwort dort.
    *
-   * ⚠️ „0 von 1 erfasst" UND NICHT „nichts erfasst": die Spalte misst gegen das
-   * aktive Soll, seit eine einzelne Angabe kein gepflegtes Fahrzeug mehr
-   * beweist (Reviewbefund zu DRK-298). Die Quote ist zugleich der Beleg, dass
-   * hier ueberhaupt etwas zu erfassen WAERE.
+   * ⚠️ DIE KARTE SAGT ROT NUR, WO ETWAS ZU TUN IST (IDA-538). „Verfall fehlt bei
+   * 1 von 1" steht erst da, wenn sonst nichts fehlt; `karten.test.ts` prueft den
+   * Wortlaut.
    */
   test("die Fahrzeugliste trennt abgelaufen von nie angesehen", async ({ page }) => {
     const antwort = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge"));
@@ -150,9 +83,8 @@ test.describe("Abgelaufenes Material je Fahrzeug", () => {
     await klickeWennRuhig(page.getByRole("searchbox").first());
     await page.getByRole("searchbox").first().fill("E2E ");
 
-    await expect(page.locator("[data-row-key='e2e-verfall-fahrzeug']"))
-      .toContainText("1 abgelaufen");
-    await expect(page.locator("[data-row-key='e2e-ungepflegt-fahrzeug']"))
-      .toContainText("0 von 1 erfasst");
+    const karte = (id: string) => page.locator(`[data-rolle='karte'][href$='/fahrzeuge/${id}']`);
+    await expect(karte("e2e-verfall-fahrzeug")).toContainText("1 abgelaufen");
+    await expect(karte("e2e-ungepflegt-fahrzeug")).not.toContainText("abgelaufen");
   });
 });

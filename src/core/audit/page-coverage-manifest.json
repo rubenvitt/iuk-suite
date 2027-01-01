@@ -227,7 +227,11 @@
     "kind": "excluded",
     "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
   },
-  "src/app/m/lagerbuch/verwaltung/(arbeit)/fahrzeuge/[id]/page.tsx#notFound:!fahrzeug || fahrzeug.typ !== \"fahrzeug\":1": {
+  "src/app/m/lagerbuch/verwaltung/(arbeit)/fahrzeuge/[id]/page.tsx#notFound:!fahrzeug || !daten:1": {
+    "kind": "excluded",
+    "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
+  },
+  "src/app/m/lagerbuch/verwaltung/(arbeit)/fahrzeuge/[id]/page.tsx#notFound:!fahrzeug || !daten:2": {
     "kind": "excluded",
     "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
   },
@@ -243,7 +247,7 @@
     "kind": "excluded",
     "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
   },
-  "src/app/m/lagerbuch/verwaltung/(arbeit)/vorlagen/[id]/page.tsx#notFound:!detail:1": {
+  "src/app/m/lagerbuch/verwaltung/(arbeit)/vorlagen/[id]/page.tsx#notFound:!detail || !daten:1": {
     "kind": "excluded",
     "reason": "Ordinary absent row, unavailable generated asset, resource-type mismatch or unknown help key; not an authorization decision."
   },

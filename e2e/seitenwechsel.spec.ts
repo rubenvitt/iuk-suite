@@ -40,10 +40,10 @@ async function zeichneAuf(page: Page) {
 
 const aufnahmen = (page: Page) => page.evaluate(() => (window as unknown as { __vt: Aufnahme[] }).__vt);
 
-async function wechsleZuImport(page: Page) {
+async function wechsleZuVerlauf(page: Page) {
   const menue = await oeffneMenue(page);
-  await klickeWennRuhig(menue.getByRole("link", { name: "Import", exact: true }));
-  await expect(page).toHaveURL(/\/verwaltung\/import$/);
+  await klickeWennRuhig(menue.getByRole("link", { name: "Verlauf", exact: true }));
+  await expect(page).toHaveURL(/\/verwaltung\/journal$/);
   await warteAufGestreamteInhalte(page);
 }
 
@@ -56,7 +56,7 @@ for (const breite of [1280, 390]) {
     // Das Laden der Seite selbst ist kein Seitenwechsel.
     expect(await aufnahmen(page)).toEqual([]);
 
-    await wechsleZuImport(page);
+    await wechsleZuVerlauf(page);
     await expect.poll(async () => (await aufnahmen(page)).filter((a) => a.bereit).length).toBeGreaterThan(0);
     const alle = (await aufnahmen(page)).flatMap((a) => a.animationen);
     const dauer = (teil: string) => alle.filter((x) => x.pseudo.startsWith(`::view-transition-${teil}(`)).map((x) => x.dauer);
@@ -74,7 +74,7 @@ test("bei reduzierter Bewegung animiert der Seitenwechsel nichts", async ({ page
   await zeichneAuf(page);
   await devLogin(page, { host: LAGERBUCH_HOST, groups: LAGERBUCH_ADMIN_GRUPPE, callbackPath: "/verwaltung" });
   await warteAufGestreamteInhalte(page);
-  await wechsleZuImport(page);
+  await wechsleZuVerlauf(page);
   const alle = (await aufnahmen(page)).flatMap((a) => a.animationen);
   expect(alle.filter((x) => x.dauer > 0)).toEqual([]);
 });

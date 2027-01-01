@@ -152,12 +152,6 @@ export function mitGetipptem(
  * deshalb, wie viele von wie vielen stehen — „mehr als", solange der Server
  * noch eine Portion hat; die Portionsgröße selbst bleibt ungenannt.
  */
-export function deckelText(gezeigt: number, geladen: number, mehrVorhanden: boolean): string {
-  if (mehrVorhanden) return `${gezeigt} von mehr als ${geladen} Treffern`;
-  if (gezeigt < geladen) return `${gezeigt} von ${geladen} Treffern`;
-  return gezeigt === 1 ? "1 Treffer" : `${gezeigt} Treffer`;
-}
-
 /**
  * IDA-380 — so viele Buchungen zeigt das Journal auf einmal, und so viele
  * kommen je „Weitere laden" dazu. Unabhängig von `JOURNAL_GRENZE`, der

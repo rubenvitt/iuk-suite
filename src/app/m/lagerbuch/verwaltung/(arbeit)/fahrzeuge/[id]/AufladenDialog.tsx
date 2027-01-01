@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Dayjs } from "dayjs";
-import { Alert, Button, Form, InputNumber, Modal, Select } from "antd";
+import { Alert, Button, Form, InputNumber, Modal } from "antd";
 import { bucheAufladen } from "../../../../_actions/aufladen";
 import { getDetail, type ArtikelDetailResult } from "../../../../_actions/detail";
 import { dieseEinheit, type Einheitenart } from "../../../../_lib/konstanten";
@@ -11,6 +11,7 @@ import { monatAusPicker } from "../../../../_ui/monat";
 import { useMonatsPruefung } from "../../../../_ui/MonatsFeld";
 import { HerkunftFelder, NEU, restAmOrt } from "./HerkunftFelder";
 import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
+import { SuchWahlFeld } from "../../../../_ui/Filter";
 
 const ALLGEMEIN = "Das Aufladen hat nicht geklappt. Versuch es bitte noch einmal.";
 
@@ -48,11 +49,16 @@ export function AufladenDialog({
   fahrzeugId,
   einheitenart,
   artikel,
+  beschriftung = "Auffüllen",
+  vorgabe,
 }: {
   fahrzeugId: string;
   einheitenart: Einheitenart | null;
   /** Die AKTIVEN Artikel — auf einen deaktivierten geht kein Material mehr zu. */
   artikel: AufladenArtikel[];
+  beschriftung?: string;
+  /** Der Artikel, der beim Öffnen schon gewählt ist (Fachblatt: aus der Position heraus). */
+  vorgabe?: string;
 }) {
   const [form] = Form.useForm<Werte>();
   const verfallPruefung = useMonatsPruefung(form, "verfall", "Der Verfallsmonat fehlt.");
@@ -77,10 +83,10 @@ export function AufladenDialog({
     if (!offen) return;
     verfallPruefung.vergessen();
     form.setFieldsValue({
-      artikelId: undefined, herkunft: undefined, chargeId: undefined,
+      artikelId: vorgabe, herkunft: undefined, chargeId: undefined,
       chargenNr: undefined, verfall: null, menge: 1,
     });
-  }, [offen, form, verfallPruefung]);
+  }, [offen, form, verfallPruefung, vorgabe]);
 
   function oeffnen() {
     setFehler(null);
@@ -88,6 +94,7 @@ export function AufladenDialog({
     setDetail(null);
     angefragt.current = null;
     setOffen(true);
+    if (vorgabe) void artikelGewaehlt(vorgabe);
   }
 
   function schliessen() {
@@ -149,7 +156,7 @@ export function AufladenDialog({
           setFehler(ergebnis.fehler);
           return;
         }
-        setBeleg(`Aufgeladen: ${ergebnis.wert.gebucht} × ${name} → ${ergebnis.wert.ziel}`);
+        setBeleg(`${ergebnis.wert.gebucht} ${name} aufgefüllt`);
         verfallPruefung.vergessen();
         form.setFieldsValue({
           artikelId: undefined, herkunft: undefined, chargeId: undefined,
@@ -169,12 +176,12 @@ export function AufladenDialog({
     <>
       {/* KEIN size — Arbeitsdichte 44px (Falle 4). */}
       <Button icon={<Ikone name="plus" groesse={16} />} onClick={oeffnen}>
-        Material aufladen
+        {beschriftung}
       </Button>
       <Modal
         open={offen}
         title={`Material auf ${dieseEinheit(einheitenart)}`}
-        okText="Aufladen"
+        okText="Auffüllen"
         cancelText="Schließen"
         confirmLoading={laeuft}
         okButtonProps={{ disabled: !detail || laedt }}
@@ -209,17 +216,13 @@ export function AufladenDialog({
             label="Artikel"
             rules={[{ required: true, message: "Wähl einen Artikel." }]}
           >
-            <Select
-              aria-label="Artikel"
-              placeholder="Artikel suchen"
-              allowClear
-              options={artikel.map((a) => ({ value: a.id, label: a.name, keywords: a.fach }))}
-              onChange={(id?: string) => { void artikelGewaehlt(id); }}
+            <SuchWahlFeld
+              name="Artikel" werte={artikel.map((a) => ({ wert: a.id, text: a.name }))}
+              onChange={(id) => { void artikelGewaehlt(id); }}
             />
           </Form.Item>
           <HerkunftFelder
             detail={detail}
-            laedt={laedt}
             fahrzeugId={fahrzeugId}
             verfallPruefung={verfallPruefung}
           />

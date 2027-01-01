@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Alert, Button, Form, InputNumber, Modal, Select } from "antd";
+import { Alert, Button, Form, InputNumber, Modal } from "antd";
 import { bucheRuecklauf } from "../../../../_actions/ruecklauf";
 import type { ActionErgebnis } from "../../../../_lib/actionErgebnis";
-import { inDerEinheit, type Einheitenart } from "../../../../_lib/konstanten";
+
 import type { ChargeZeile } from "../../../../_lib/lesepfade/artikel";
 import type { VerfallWert } from "../../../../_lib/verfallStand";
 import { Ikone } from "../../../../_ui/ikonen";
 import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
+import { PillenFeld } from "../../../../_ui/Pillen";
 
 const ALLGEMEIN = "Das Zurückbuchen hat nicht geklappt. Versuch es bitte noch einmal.";
 
@@ -35,7 +36,6 @@ export function RuecklaufDialog({
   einheit,
   chargen,
   ziele,
-  einheitenart,
   gesperrt = false,
   schreibe,
   offen: offenVonAussen,
@@ -48,7 +48,6 @@ export function RuecklaufDialog({
   /** Chargen mit Rest AN DIESER Einheit, FEFO sortiert. */
   chargen: ChargeZeile[];
   ziele: RuecklaufZiel[];
-  einheitenart: Einheitenart | null;
   gesperrt?: boolean;
   schreibe: (
     aktion: () => Promise<ActionErgebnis<VerfallWert>>,
@@ -174,16 +173,8 @@ export function RuecklaufDialog({
             name="chargeId"
             label="Charge"
             rules={[{ required: true, message: "Wähl eine Charge." }]}
-            extra={`Nur Chargen, die ${inDerEinheit(einheitenart)} liegen.`}
           >
-            <Select
-              aria-label="Charge"
-              placeholder="Charge wählen"
-              options={chargen.map((charge) => ({
-                value: charge.id,
-                label: `${charge.chargenNr} · ${charge.verfall} · ${charge.rest} ${einheit}`,
-              }))}
-            />
+            <PillenFeld name="Charge" werte={chargen.map((c) => ({ wert: c.id, text: `${c.chargenNr}, ${c.verfall}, ${c.rest} ${einheit}` }))} />
           </Form.Item>
           <Form.Item
             name="menge"
@@ -203,11 +194,7 @@ export function RuecklaufDialog({
             label="Ziel im Handlager"
             rules={[{ required: true, message: "Wähl ein Ziel." }]}
           >
-            <Select
-              aria-label="Ziel"
-              placeholder="Schrank wählen"
-              options={ziele.map((ziel) => ({ value: ziel.id, label: ziel.name }))}
-            />
+            <PillenFeld name="Ziel" werte={ziele.map((z) => ({ wert: z.id, text: z.name }))} />
           </Form.Item>
         </Form>
         {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}

@@ -7,7 +7,7 @@
  *
  * WELCHE EINHEIT ZU WELCHEM STAMMFAHRZEUG GEHÖRT, steht in `lagerorte.stamm_id`. Leer ist sie bis zum
  * ersten Abgleich; dann kommt sie aus dem Erstimport der Fahrzeugverwaltung (`zuordnungenFuer`). Neue
- * Fahrzeuge legt „Neue Einheit“ gleich mit Verweis an.
+ * Fahrzeuge legt „Neues Fahrzeug“ gleich mit Verweis an.
  *
  * ⚠️ NUR NAME, KENNZEICHEN UND STATUS ZIEHEN UM. Soll, Bestand, Checks, Plomben und Schränke hängen an
  * der `id` der Einheit, und die ändert sich nie. Taschen bleiben ganz lokal.
@@ -42,7 +42,7 @@ export interface StammVorschauzeile {
 export interface StammPlan {
   stand: string | null;
   zeilen: StammVorschauzeile[];
-  /** Aktive Stammfahrzeuge, die im Lagerbuch noch keine Einheit haben — anlegen über „Neue Einheit“. */
+  /** Aktive Stammfahrzeuge, die im Lagerbuch noch keine Einheit haben — anlegen über „Neues Fahrzeug“. */
   ohneEinheit: number;
 }
 
@@ -125,7 +125,7 @@ export function planeStammGegenBestand(db: DB, b: Fahrzeugbereitstellung, zuordn
   return planeStammAbgleich(b, zuordnung, lagerbuchFahrzeuge(db).map((f) => ({ ...f, stammId: verweise.get(f.id) ?? null })));
 }
 
-/** Ein Stammfahrzeug für „Neue Einheit“ — `undefined`, wenn es fehlt. */
+/** Ein Stammfahrzeug für „Neues Fahrzeug“ — `undefined`, wenn es fehlt. */
 export function stammFahrzeug(id: string): BereitgestelltesFahrzeug | undefined {
   return bereitgestellteFahrzeuge().fahrzeuge.find((s) => s.id === id);
 }

@@ -30,7 +30,7 @@ test.describe("Monatswähler auf schmalem Telefon", () => {
   });
 
   test("Verfall auf dem Fahrzeugblatt", async ({ page }) => {
-    const antwort = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge/e2e-verfall-fahrzeug"));
+    const antwort = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge/e2e-verfall-fahrzeug?reiter=liste"));
     expect(antwort!.status()).toBe(200);
     await warteAufGestreamteInhalte(page);
     await page.locator("[data-rolle='bestandsliste']").waitFor();
@@ -42,7 +42,7 @@ test.describe("Monatswähler auf schmalem Telefon", () => {
   });
 
   test("Verfall im Aussondern-Dialog", async ({ page }) => {
-    const antwort = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge/e2e-aussondern-fahrzeug"));
+    const antwort = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge/e2e-aussondern-fahrzeug?reiter=liste"));
     expect(antwort!.status()).toBe(200);
     await warteAufGestreamteInhalte(page);
     await page.locator("[data-rolle='bestandsliste']").waitFor();

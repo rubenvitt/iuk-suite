@@ -1,8 +1,9 @@
+import { eq } from "drizzle-orm";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { geraete, lagerorte } from "../../../_db/schema";
 import { migrierteTestDb } from "../../../_db/testdb";
-import { Kachel } from "../../../_ui/Kachel";
+import { DingListe, type DingZeile } from "./DingListe";
 import { geraeteSeitenInhalt } from "./page";
 
 // elementeVomTyp: wortgleich aus Task 4 Step 1 uebernommen (bz/page.test.tsx).
@@ -17,10 +18,8 @@ function elementeVomTyp(wert: ReactNode, typ: unknown): ReactElement[] {
 const NOW = new Date("2026-08-12T12:00:00Z");
 let t: ReturnType<typeof migrierteTestDb>;
 
-function beschriftungen(seite: ReactNode): ReactNode[] {
-  return elementeVomTyp(seite, Kachel)
-    .map((e) => (e.props as { beschriftung: ReactNode }).beschriftung);
-}
+/** Was die Liste bekommt. */
+const zeilen = (): DingZeile[] => (elementeVomTyp(geraeteSeitenInhalt(t.db, NOW), DingListe)[0]!.props as { zeilen: DingZeile[] }).zeilen;
 
 function lagerortAnlegen(): void {
   t.db.insert(lagerorte).values({
@@ -54,72 +53,36 @@ afterEach(() => {
   t?.schliessen();
 });
 
-describe("Geräte-Übersicht", () => {
-  it("zeigt vier Kennzahlen", () => {
-    t = migrierteTestDb("lagerbuch-geraete-kpi-");
-    expect(beschriftungen(geraeteSeitenInhalt(t.db, NOW)))
-      .toEqual(["Aktive Geräte", "MTK fällig/bald", "MTK überfällig", "Objekte ablaufend"]);
-  });
-
-  /*
-   * `DatumFaelligkeit.ampel` ist laut domain/geraet.ts NUR aussagekraeftig,
-   * wenn `keinDatum === false`. Ein Geraet ohne gepflegtes Datum darf keine
-   * Faelligkeit melden — sonst zaehlt die Kachel Pflegeluecken als Missstand,
-   * und die Zahl waechst mit jedem neu angelegten Geraet.
-   */
-  it("zählt Geräte ohne gepflegtes Datum nicht als fällig", () => {
+describe("Geräte-Seite", () => {
+  /* `ampel` zählt nur, wenn `keinDatum === false` (domain/geraet.ts): eine Pflegelücke ist kein Missstand. */
+  it("ein Gerät ohne Datum ist nicht fällig", () => {
     t = migrierteTestDb("lagerbuch-geraete-kein-datum-");
     lagerortAnlegen();
     geraetAnlegen({ id: "g-1", typ: "medizin", mtkFaellig: null });
     geraetAnlegen({ id: "g-2", typ: "objekt", ablaufdatum: null });
-
-    const kacheln = elementeVomTyp(geraeteSeitenInhalt(t.db, NOW), Kachel);
-    expect((kacheln[0]!.props as { zahl: ReactNode }).zahl).toBe(2);   // aktiv
-    expect((kacheln[1]!.props as { zahl: ReactNode }).zahl).toBe(0);   // MTK fällig
-    expect((kacheln[3]!.props as { zahl: ReactNode }).zahl).toBe(0);   // Objekt ablaufend
+    expect(zeilen().map((z) => [z.faellig, z.rot, z.termin])).toEqual([[false, false, "kein MTK-Datum"], [false, false, null]]);
   });
 
-  it("zählt ein überfälliges MTK in beiden MTK-Kacheln", () => {
+  it("sagt je Klasse, was überfällig ist", () => {
     t = migrierteTestDb("lagerbuch-geraete-mtk-");
     lagerortAnlegen();
-    geraetAnlegen({ id: "g-alt", typ: "medizin", mtkFaellig: "2026-01-01" });
-
-    const kacheln = elementeVomTyp(geraeteSeitenInhalt(t.db, NOW), Kachel);
-    // „fällig/bald" ist ampel !== gruen und schliesst ueberfaellig ein.
-    expect((kacheln[1]!.props as { zahl: ReactNode }).zahl).toBe(1);
-    expect((kacheln[2]!.props as { zahl: ReactNode }).zahl).toBe(1);
-    expect((kacheln[2]!.props as { ton?: string }).ton).toBe("rot");
+    geraetAnlegen({ id: "g-alt", typ: "medizin", mtkFaellig: "2026-08-02" });
+    geraetAnlegen({ id: "o-alt", typ: "objekt", ablaufdatum: "2026-08-11" });
+    expect(Object.fromEntries(zeilen().map((z) => [z.id, [z.faellig, z.rot, z.termin]]))).toEqual({
+      "g-alt": [true, true, "MTK seit 10 Tagen überfällig"],
+      "o-alt": [true, true, "seit einem Tag abgelaufen"],
+    });
   });
 
-  it("trennt die Klassen: ein Objekt zählt nie in einer MTK-Kachel", () => {
-    t = migrierteTestDb("lagerbuch-geraete-klassen-");
+  it("nennt den Ort und merkt ein fehlendes Fach nur auf einer Einheit an", () => {
+    t = migrierteTestDb("lagerbuch-geraete-ort-");
     lagerortAnlegen();
-    geraetAnlegen({ id: "o-alt", typ: "objekt", ablaufdatum: "2026-01-01" });
-
-    const kacheln = elementeVomTyp(geraeteSeitenInhalt(t.db, NOW), Kachel);
-    expect((kacheln[1]!.props as { zahl: ReactNode }).zahl).toBe(0);
-    expect((kacheln[2]!.props as { zahl: ReactNode }).zahl).toBe(0);
-    expect((kacheln[3]!.props as { zahl: ReactNode }).zahl).toBe(1);
-  });
-
-  /*
-   * Formgleich zu bz/page.test.tsx:108 und sauerstoff/page.test.tsx:86 — hier
-   * mit ZWEI inaktiven Geraeten, je eines pro Klasse und beide mit einem
-   * Zustand, der ohne den `aktiv`-Filter eine der vier Kacheln haette
-   * anspringen lassen (ueberfaelliges MTK, abgelaufenes Objekt). Ein einzelnes
-   * inaktives Geraet haette nur `aktive.length` bewegt und den Filter in den
-   * drei uebrigen Kacheln ungeprueft gelassen.
-   */
-  it("zählt inaktive Geräte in keiner Kachel mit", () => {
-    t = migrierteTestDb("lagerbuch-geraete-inaktiv-");
-    lagerortAnlegen();
-    geraetAnlegen({ id: "g-alt", typ: "medizin", mtkFaellig: "2026-01-01", aktiv: false });
-    geraetAnlegen({ id: "o-alt", typ: "objekt", ablaufdatum: "2026-01-01", aktiv: false });
-
-    const kacheln = elementeVomTyp(geraeteSeitenInhalt(t.db, NOW), Kachel);
-    expect((kacheln[0]!.props as { zahl: ReactNode }).zahl).toBe(0);
-    expect((kacheln[1]!.props as { zahl: ReactNode }).zahl).toBe(0);
-    expect((kacheln[2]!.props as { zahl: ReactNode }).zahl).toBe(0);
-    expect((kacheln[3]!.props as { zahl: ReactNode }).zahl).toBe(0);
+    t.db.insert(lagerorte).values({ id: "rtw", name: "RTW 1", typ: "fahrzeug", aktiv: true, einheitenart: "fahrzeug" }).run();
+    geraetAnlegen({ id: "g-1", typ: "medizin" });
+    geraetAnlegen({ id: "g-2", typ: "medizin" });
+    t.db.update(geraete).set({ lagerortId: "rtw" }).where(eq(geraete.id, "g-2")).run();
+    expect(Object.fromEntries(zeilen().map((z) => [z.id, [z.wo, z.ohneFach, z.imLager]]))).toEqual({
+      "g-1": ["Lager", false, true], "g-2": ["RTW 1, ohne Fach", true, false],
+    });
   });
 });

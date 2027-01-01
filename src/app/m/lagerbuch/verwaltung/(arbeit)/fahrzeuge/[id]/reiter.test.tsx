@@ -1,7 +1,4 @@
-// @vitest-environment jsdom
-
-import { afterEach, describe, expect, it } from "vitest";
-import { clickElement, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
+import { describe, expect, it } from "vitest";
 import {
   auffaellig,
   dringlichkeit,
@@ -11,7 +8,6 @@ import {
   zaehleStatus,
   type BestandStatusZeile,
 } from "./bestandStatus";
-import { FahrzeugReiter } from "./FahrzeugReiter";
 import { blattAdresse, reiterAus, statusAus } from "./reiter";
 
 /**
@@ -20,11 +16,6 @@ import { blattAdresse, reiterAus, statusAus } from "./reiter";
  */
 
 const ZEILE: BestandStatusZeile = { statusTon: "ok", abgelaufen: false, bestand: 3, soll: 3 };
-
-afterEach(async () => {
-  await unmount();
-  window.history.replaceState(null, "", "/");
-});
 
 describe("Statuslogik der Bestandsliste", () => {
   /**
@@ -74,70 +65,18 @@ describe("Statuslogik der Bestandsliste", () => {
 
 describe("Adressen der Reiter", () => {
   it("lässt den Startreiter aus der Adresse und nennt die anderen", () => {
-    expect(blattAdresse("fz 1", "bestand")).toBe("/verwaltung/fahrzeuge/fz%201");
-    expect(blattAdresse("fz-1", "soll")).toBe("/verwaltung/fahrzeuge/fz-1?reiter=soll");
-    expect(blattAdresse("fz-1", "bestand", "abgelaufen"))
-      .toBe("/verwaltung/fahrzeuge/fz-1?status=abgelaufen");
+    expect(blattAdresse("fz 1", "faecher")).toBe("/verwaltung/fahrzeuge/fz%201");
+    expect(blattAdresse("fz-1", "einstellungen")).toBe("/verwaltung/fahrzeuge/fz-1?reiter=einstellungen");
+    expect(blattAdresse("fz-1", "liste", "abgelaufen"))
+      .toBe("/verwaltung/fahrzeuge/fz-1?reiter=liste&status=abgelaufen");
   });
 
-  it("fällt bei unbekannten Werten auf den Start bzw. keinen Filter zurück", () => {
-    expect(reiterAus("soll")).toBe("soll");
-    expect(reiterAus("sauerstoff")).toBe("sauerstoff");
-    expect(reiterAus("gibt-es-nicht")).toBe("bestand");
-    expect(reiterAus(null)).toBe("bestand");
+  it("führt alte Links weiter und fällt bei unbekannten Werten auf die Fächer zurück", () => {
+    expect(reiterAus("einstellungen")).toBe("einstellungen");
+    // Bis IDA-538 hieß die Liste „bestand"; die drei anderen Reiter stehen heute in den Fächern.
+    expect(reiterAus("bestand")).toBe("liste");
+    for (const alt of ["soll", "plomben", "sauerstoff", "gibt-es-nicht", null]) expect(reiterAus(alt)).toBe("faecher");
     expect(statusAus("laeuft-ab")).toBe("laeuft-ab");
     expect(statusAus("rot")).toBeNull();
-  });
-});
-
-describe("FahrzeugReiter", () => {
-  const REITER = [
-    { schluessel: "bestand" as const, titel: "Bestand & Verfall", zusatz: "2 abgelaufen", inhalt: <p>Liste</p> },
-    { schluessel: "sauerstoff" as const, titel: "Sauerstoff", zusatz: "1 Wechsel fällig", inhalt: <p>Flaschen</p> },
-    { schluessel: "soll" as const, titel: "Soll", zusatz: "210", inhalt: <p>Gruppen</p> },
-    { schluessel: "plomben" as const, titel: "Plomben", inhalt: <p>Plomben</p> },
-    { schluessel: "einstellungen" as const, titel: "Einstellungen", inhalt: <p>Art</p> },
-  ];
-
-  function reiterTexte(): string[] {
-    return queryAll("[role='tab']").map((reiter) => reiter.textContent ?? "");
-  }
-
-  it("nennt die Zähler im Reiter und öffnet ohne Angabe auf Bestand & Verfall", async () => {
-    await mount(<FahrzeugReiter reiter={REITER} />);
-    expect(reiterTexte()).toEqual([
-      "Bestand & Verfall · 2 abgelaufen",
-      "Sauerstoff · 1 Wechsel fällig",
-      "Soll · 210",
-      "Plomben",
-      "Einstellungen",
-    ]);
-    expect(query("[role='tab'][aria-selected='true']").textContent).toContain("Bestand");
-    expect(query("[role='tabpanel']:not([hidden])").textContent).toBe("Liste");
-  });
-
-  it("öffnet den Reiter aus der Adresse", async () => {
-    window.history.replaceState(null, "", "/?reiter=einstellungen");
-    await mount(<FahrzeugReiter reiter={REITER} />);
-    expect(query("[role='tab'][aria-selected='true']").textContent).toBe("Einstellungen");
-  });
-
-  /**
-   * ⚠️ EIN NEUER EINTRAG IM VERLAUF, nicht ersetzt: „Zurück" führt auf den
-   * vorigen Reiter. Der Startreiter verschwindet dabei aus der Adresse.
-   */
-  it("schreibt den Wechsel als neuen Verlaufseintrag in die Adresse", async () => {
-    await mount(<FahrzeugReiter reiter={REITER} />);
-    const vorher = window.history.length;
-    const soll = queryAll("[role='tab']").find((reiter) => (reiter.textContent ?? "").startsWith("Soll"))!;
-    await clickElement(soll);
-
-    expect(window.location.search).toBe("?reiter=soll");
-    expect(window.history.length).toBe(vorher + 1);
-    expect(query("[role='tab'][aria-selected='true']").textContent).toContain("Soll");
-
-    const bestand = queryAll("[role='tab']").find((reiter) => (reiter.textContent ?? "").startsWith("Bestand"))!;
-    await clickElement(bestand);
-    expect(window.location.search).toBe("");
   });
 });

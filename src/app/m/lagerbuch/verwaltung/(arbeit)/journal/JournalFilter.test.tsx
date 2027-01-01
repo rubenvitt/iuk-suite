@@ -20,24 +20,20 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/verwaltung/journal",
 }));
 
-import {
-  JournalFilter,
-  VORGANG_ARTEN,
-  deckelText,
-  mitGetipptem,
-} from "./JournalFilter";
+import { JournalFilter } from "./JournalFilter";
+import { VORGANG_ARTEN, mitGetipptem } from "./journalFilterLogik";
 
 /** IDA-239 — Ort und Artikel; leer gewählt, mit je zwei Angeboten. */
 const WAHL = {
   ort: "",
   artikel: "",
   orte: [
-    { value: "handlager", label: "Handlager" },
-    { value: "rtw-1", label: "RTW 1 · Fahrzeug · MS-1" },
+    { wert: "handlager", text: "Handlager" },
+    { wert: "rtw-1", text: "RTW 1 · Fahrzeug · MS-1" },
   ],
   artikelOptionen: [
-    { value: "a-mull", label: "Mullbinde" },
-    { value: "a-pflaster", label: "Pflaster" },
+    { wert: "a-mull", text: "Mullbinde" },
+    { wert: "a-pflaster", text: "Pflaster" },
   ],
 };
 
@@ -47,20 +43,22 @@ async function zeit(ms: number): Promise<void> {
   });
 }
 
+const oeffne = () => clickElement(knopf("Filter"));
+// Die Wahlen stehen im Blatt, also im Portal neben der Insel.
+const alle = (greifer: string) => Array.from(document.querySelectorAll<HTMLElement>(greifer));
+const pillen = (gruppe: string) => alle(`[role='group'][aria-label='${gruppe}'] button`);
+const pille = (gruppe: string, text: string) => pillen(gruppe).find((b) => b.textContent === text)!;
+const gewaehlt = (gruppe: string) => pillen(gruppe).filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
+/** Was neben dem Filterknopf als geltend steht. */
+const aktiv = () => queryAll("button[aria-label$='entfernen']").map((b) => b.textContent);
+
 async function waehleVorgang(text: string): Promise<void> {
-  const input = query<HTMLInputElement>("[aria-label='Vorgang']");
-  await act(async () => {
-    input.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  });
-  const option = Array.from(
-    document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
-  ).find((element) => (element.textContent ?? "").includes(text));
-  if (!option) throw new Error(`Vorgang nicht gefunden: ${text}`);
-  await clickElement(option);
+  if (pillen("Vorgang").length === 0) await oeffne();
+  await clickElement(pille("Vorgang", text));
 }
 
 async function waehleTag(ariaLabel: string, tag: string): Promise<void> {
-  await clickElement(query<HTMLInputElement>(`[aria-label='${ariaLabel}']`));
+  await clickElement(document.querySelector<HTMLInputElement>(`[aria-label='${ariaLabel}']`)!);
   const zelle = Array.from(
     document.body.querySelectorAll<HTMLElement>(".ant-picker-cell"),
   ).find((element) => element.getAttribute("title") === tag);
@@ -104,7 +102,6 @@ describe("JournalFilter", () => {
       // IDA-378 — die Gegenbuchung, ebenfalls am Referenz-Praefix.
       "gegenbuchung",
     ]);
-    expect(deckelText(3, 3, false)).toBe("3 Treffer");
     expect(mitGetipptem(
       { q: "", typ: "", von: "", bis: "", ort: "", artikel: "" },
       " Mull ",
@@ -114,6 +111,7 @@ describe("JournalFilter", () => {
 
   it("beschriftet die beiden Datumsfelder als „von\" und „bis\" (IDA-380)", async () => {
     await mount(<JournalFilter q="" typ="" von="" bis="" {...WAHL} hinweise={[]} />);
+    await oeffne();
     const von = document.querySelector<HTMLInputElement>("[aria-label='Zeitraum von']");
     const bis = document.querySelector<HTMLInputElement>("[aria-label='Zeitraum bis']");
     expect(von?.placeholder).toBe("von");
@@ -198,6 +196,7 @@ describe("JournalFilter", () => {
     );
     await fill("input[type='search']", "  naht  ");
     await zeit(100);
+    await oeffne();
     await waehleTag("Zeitraum von", "2026-08-15");
 
     expect(mocks.replace).toHaveBeenCalledTimes(1);
@@ -247,8 +246,9 @@ describe("JournalFilter", () => {
       />,
     );
 
-    expect(exists(".ant-picker-range")).toBe(false);
-    const inputs = queryAll<HTMLInputElement>(".ant-picker input");
+    await oeffne();
+    expect(document.querySelector(".ant-picker-range") !== null).toBe(false);
+    const inputs = Array.from(document.querySelectorAll<HTMLInputElement>(".ant-picker input"));
     expect(inputs).toHaveLength(2);
     expect(inputs.map((input) => input.value)).toEqual(["", ""]);
     expect(document.body.textContent).toContain("ungültig und wurde ignoriert");
@@ -263,7 +263,7 @@ describe("JournalFilter", () => {
   });
 
   /**
-   * DIE VORGANGSART IM AUSWAHLFELD (DRK-344, AK3).
+   * DIE VORGANGSART ALS PILLEN (DRK-344, AK3).
    *
    * ⚠️ DER TEST KLICKT, ER LIEST NICHT NUR DIE KONSTANTE. Dass `VORGANG_ARTEN`
    * sechs Werte hat, steht schon in `journalFilterLogik.test.ts`; hier geht es
@@ -273,24 +273,9 @@ describe("JournalFilter", () => {
    */
   it("bietet alle sieben Vorgangsarten an und schreibt die gewaehlte in die URL", async () => {
     await mount(<JournalFilter q="" typ="" von="" bis="" {...WAHL} hinweise={[]} />);
-    // antds `Select` oeffnet auf `mousedown`, nicht auf `click` — derselbe
-    // Griff wie in `waehleVorgang`.
-    const input = query<HTMLInputElement>("[aria-label='Vorgang']");
-    await act(async () => {
-      input.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    });
-
-    expect(
-      Array.from(document.body.querySelectorAll(".ant-select-item-option"))
-        .map((option) => option.textContent),
-    ).toEqual([
-      "Wareneingang",
-      "Entnahme",
-      "Korrektur",
-      "Umlagerung",
-      "Aussonderung",
-      "Inventur",
-      "Gegenbuchung",
+    await oeffne();
+    expect(pillen("Vorgang").map((b) => b.textContent)).toEqual([
+      "Alle", "Wareneingang", "Entnahme", "Korrektur", "Umlagerung", "Aussonderung", "Inventur", "Gegenbuchung",
     ]);
 
     await waehleVorgang("Aussonderung");
@@ -302,38 +287,35 @@ describe("JournalFilter", () => {
 
   it("nimmt eine Vorgangsart aus der URL als gewaehlten Wert an", async () => {
     await mount(<JournalFilter q="" typ="inventur" von="" bis="" {...WAHL} hinweise={[]} />);
-    expect(query<HTMLInputElement>("[aria-label='Vorgang']")
-      .closest(".ant-select")?.textContent).toContain("Inventur");
+    expect(aktiv()).toEqual(["Inventur"]);
+    await oeffne();
+    expect(gewaehlt("Vorgang")).toEqual(["Inventur"]);
   });
 
   it("verwirft einen Wert, den es nicht gibt, statt ihn anzuzeigen", async () => {
     // Derselbe Riegel wie bei den Datumsgrenzen: was der Server nicht filtert,
     // darf die Adresszeile auch nicht behaupten.
     await mount(<JournalFilter q="" typ="gibt-es-nicht" von="" bis="" {...WAHL} hinweise={[]} />);
-    expect(query<HTMLInputElement>("[aria-label='Vorgang']")
-      .closest(".ant-select")?.textContent).toContain("Alle Vorgänge");
+    expect(aktiv()).toEqual([]);
+    await oeffne();
+    expect(gewaehlt("Vorgang")).toEqual(["Alle"]);
   });
 
   /** IDA-239 — Ort und Artikel stehen als Kennung in der Adresse. */
   it("schreibt Ort und Artikel als Kennung in die Adresse und nimmt beide zurück", async () => {
     await mount(<JournalFilter q="" typ="" von="" bis="" {...WAHL} hinweise={[]} />);
-    const ort = query<HTMLInputElement>("[aria-label='Ort']");
-    await act(async () => {
-      ort.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    });
-    const option = Array.from(
-      document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
-    ).find((element) => (element.textContent ?? "").includes("RTW 1"));
-    await clickElement(option!);
+    await oeffne();
+    await clickElement(pille("Ort", "RTW 1 · Fahrzeug · MS-1"));
     expect(letzterPfad().searchParams.get("ort")).toBe("rtw-1");
+    await clickElement(pille("Artikel", "Mullbinde"));
+    expect(letzterPfad().searchParams.get("artikel")).toBe("a-mull");
 
     window.history.replaceState(null, "", "/verwaltung/journal?ort=rtw-1&artikel=a-mull");
     await unmount();
     await mount(
       <JournalFilter q="" typ="" von="" bis="" {...WAHL} ort="rtw-1" artikel="a-mull" hinweise={[]} />,
     );
-    expect(query("[aria-label='Artikel']").closest(".ant-select")?.textContent)
-      .toContain("Mullbinde");
+    expect(aktiv()).toEqual(["RTW 1 · Fahrzeug · MS-1", "Mullbinde"]);
     await clickElement(knopf("Zurücksetzen"));
     expect(letzterPfad().search).toBe("");
   });
@@ -342,8 +324,7 @@ describe("JournalFilter", () => {
     await mount(
       <JournalFilter q="" typ="" von="" bis="" {...WAHL} ort="weg" artikel="" hinweise={[]} />,
     );
-    expect(query("[aria-label='Ort']").closest(".ant-select")?.textContent)
-      .toContain("Alle Orte");
+    expect(aktiv()).toEqual([]);
     expect(exists("button") && queryAll("button").some((b) => b.textContent === "Zurücksetzen"))
       .toBe(false);
   });

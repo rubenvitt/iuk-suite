@@ -109,8 +109,8 @@ async function dateilesungStarten(text: Promise<string>, name: string): Promise<
   });
 }
 
-function vorschauZeilen(): HTMLTableRowElement[] {
-  return queryAll<HTMLTableRowElement>("tbody tr[data-row-key]");
+function vorschauZeilen(): HTMLElement[] {
+  return queryAll("[data-zeile]");
 }
 
 describe("vorschauAus", () => {
@@ -164,46 +164,23 @@ describe("vorschauAus", () => {
 });
 
 describe("VorschauTabelle", () => {
-  it("rendert genau die sechs Fachspalten und physische Zeilen als stabile Schluessel", async () => {
+  it("zeigt alle sechs Angaben einer Zeile und hält die Dateireihenfolge", async () => {
     await mount(<VorschauTabelle rows={vorschauAus(CSV_MIT_FEHLER).rows} />);
 
-    expect(queryAll("thead th").map((th) => th.textContent)).toEqual([
-      "Artikel",
-      "Fach",
-      "Kategorie",
-      "Einheit",
-      "Mindestbestand",
-      "Startbestand",
-    ]);
-    expect(vorschauZeilen().map((zeile) => zeile.dataset.rowKey)).toEqual(["3", "4"]);
-    // „–" ist die leere Kategoriezelle einer fuenfspaltigen Zeile (DRK-294).
+    expect(query("h2").textContent).toBe("2 Artikel");
+    // Nur in der Reihenfolge der Datei lässt sich eine übersprungene Zeile aus dem Bericht wiederfinden.
+    expect(vorschauZeilen().map((zeile) => zeile.dataset.zeile)).toEqual(["3", "4"]);
     expect(vorschauZeilen().map((zeile) => zeile.textContent)).toEqual([
-      "MullbindeA1–Stk205",
-      "MullbindeB2–Pkg73",
+      "MullbindeA15 Stkmindestens 20",
+      "MullbindeB23 Pkgmindestens 7",
     ]);
-    expect(queryAll("tbody tr[data-row-key] td")).toHaveLength(12);
   });
 
-  it("traegt Leertext, Aria-Name, Zahlenrollen und horizontalen Scrollvertrag", async () => {
-    await mount(<VorschauTabelle rows={vorschauAus(CSV_MIT_FEHLER).rows} />);
-
-    expect(query("table").getAttribute("aria-label")).toBe("Vorschau");
-    expect(exists(".ant-pagination")).toBe(false);
-    expect(query<HTMLElement>(".ant-table-content").style.overflowX).toBe("auto");
-    expect(query<HTMLTableElement>("table").style.width).toBe("max-content");
-    expect(query<HTMLTableElement>("table").style.minWidth).toBe("100%");
-    // Die Zahlenspalten stehen seit DRK-294 eine Stelle weiter rechts —
-    // „Kategorie" sitzt zwischen Fach und Einheit.
-    const zellen = queryAll<HTMLTableCellElement>("tbody tr[data-row-key='3'] td");
-    expect(zellen[4]?.style.textAlign).toBe("right");
-    expect(zellen[5]?.style.textAlign).toBe("right");
-    expect(zellen[4]?.querySelector("span")?.style.fontVariantNumeric).toBe("tabular-nums");
-
-    await unmount();
-    await mount(<VorschauTabelle rows={[]} />);
-    expect(query(".ant-table-placeholder").textContent).toBe(
-      "Keine gültige Zeile in der Datei.",
-    );
+  it("nennt die Kategorie vor dem Fach", async () => {
+    const { rows } = vorschauAus("Name;Einheit;Fach;Mindestbestand;Startbestand;Kategorie\nPflaster;Pkg;B2;1;4;Wundversorgung");
+    await mount(<VorschauTabelle rows={rows} />);
+    expect(query("h2").textContent).toBe("1 Artikel");
+    expect(vorschauZeilen()[0]?.textContent).toBe("PflasterWundversorgung, B24 Pkgmindestens 1");
   });
 });
 
@@ -239,19 +216,30 @@ describe("ImportForm", () => {
 
     expect(exists("form.ant-form")).toBe(true);
     expect(exists(".ant-upload")).toBe(false);
-    const feld = query<HTMLInputElement>(".ant-form-item input[type='file']");
+    const feld = query<HTMLInputElement>("input[type='file']");
     expect(feld.getAttribute("accept")).toBe(".csv,text/csv");
-    expect(feld.getAttribute("aria-label")).toBe("CSV-Datei wählen");
-    const knopf = query<HTMLButtonElement>("button[data-rolle='import']");
-    expect(knopf.type).toBe("submit");
-    expect(knopf.disabled).toBe(true);
+    expect(feld.getAttribute("aria-label")).toBe("CSV-Datei");
+
+    // Der sichtbare Knopf öffnet das unsichtbare Feld.
+    const geoeffnet = vi.spyOn(feld, "click").mockImplementation(() => {});
+    await clickElement(queryAll("button").find((b) => b.textContent === "CSV-Datei wählen")!);
+    expect(geoeffnet).toHaveBeenCalledOnce();
+    // Ohne Datei gibt es nichts zu importieren.
+    expect(exists("button[data-rolle='import']")).toBe(false);
+  });
+
+  it("gibt eine Vorlage mit, die der eigene Parser ohne Fehler liest", async () => {
+    await mount(<ImportForm />);
+    const vorlage = query<HTMLAnchorElement>("a[download='Artikel.csv']").href;
+    const text = decodeURIComponent(vorlage.slice(vorlage.indexOf(",") + 1));
+    expect(vorschauAus(text)).toMatchObject({ rows: [{ name: "Mullbinde 6 cm" }], fehler: [] });
   });
 
   it("zeigt gueltige Vorschau und Parserdiagnostik gleichzeitig", async () => {
     await mount(<ImportForm />);
     await dateiWaehlen(CSV_MIT_FEHLER);
 
-    expect(vorschauZeilen().map((zeile) => zeile.dataset.rowKey)).toEqual(["3", "4"]);
+    expect(vorschauZeilen().map((zeile) => zeile.dataset.zeile)).toEqual(["3", "4"]);
     expect(document.body.textContent).toContain("Zeile 5: erwartet 5 oder 6 Spalten");
     expect(exists(".ant-alert-warning")).toBe(true);
     expect(query<HTMLButtonElement>("button[data-rolle='import']").disabled).toBe(false);
@@ -279,7 +267,7 @@ describe("ImportForm", () => {
     expect(document.body.textContent).toContain("Zeile 5: erwartet 5 oder 6 Spalten");
     expect((document.body.textContent?.match(/Zeile 5: erwartet 5 oder 6 Spalten/g) ?? []))
       .toHaveLength(1);
-    expect(vorschauZeilen().map((zeile) => zeile.dataset.rowKey)).toEqual(["3", "4"]);
+    expect(vorschauZeilen().map((zeile) => zeile.dataset.zeile)).toEqual(["3", "4"]);
     expect(query<HTMLButtonElement>("button[data-rolle='import']").disabled).toBe(true);
     await submitForm();
     expect(importArtikelCsvMock).toHaveBeenCalledTimes(1);
@@ -320,7 +308,7 @@ describe("ImportForm", () => {
       );
       await neu.promise;
     });
-    expect(vorschauZeilen().map((zeile) => zeile.textContent)).toEqual(["NeuN1–Stk21"]);
+    expect(vorschauZeilen().map((zeile) => zeile.textContent)).toEqual(["NeuN11 Stkmindestens 2"]);
 
     await act(async () => {
       alt.aufloesen(
@@ -328,7 +316,7 @@ describe("ImportForm", () => {
       );
       await alt.promise;
     });
-    expect(vorschauZeilen().map((zeile) => zeile.textContent)).toEqual(["NeuN1–Stk21"]);
+    expect(vorschauZeilen().map((zeile) => zeile.textContent)).toEqual(["NeuN11 Stkmindestens 2"]);
   });
 
   it("leert nach einem Lesefehler das native Feld fuer die erneute gleiche Auswahl", async () => {
@@ -403,10 +391,7 @@ describe("ImportForm", () => {
 
     expect(document.body.textContent).toContain("3 Artikel angelegt.");
     expect(vorschauZeilen()).toHaveLength(0);
-    expect(query(".ant-table-placeholder").textContent).toBe(
-      "Keine gültige Zeile in der Datei.",
-    );
-    expect(query<HTMLButtonElement>("button[data-rolle='import']").disabled).toBe(true);
+    expect(exists("button[data-rolle='import']")).toBe(false);
   });
 });
 
@@ -417,8 +402,7 @@ describe("Routengrenze", () => {
     const kinder = Array.isArray(seite.props.children)
       ? seite.props.children
       : [seite.props.children];
-    expect(kinder[0].props.titel).toBe("CSV-Import");
-    expect(kinder[0].props.beschreibung).toContain("Mindestbestand · Startbestand");
+    expect(kinder[0].props.titel).toBe("Import");
     expect(kinder[1].type).toBe(ImportForm);
   });
 
@@ -430,45 +414,5 @@ describe("Routengrenze", () => {
     expect(quelle.trimStart().startsWith('"use client";')).toBe(true);
     expect(quelle).not.toMatch(/\bmessage\s*=/);
     expect(quelle).not.toMatch(/\bsuppressHydrationWarning\b|\bssr\s*:\s*false/);
-  });
-  /**
-   * ⚠️ DER BEWEIS, DASS DIE ZAHLENSPALTEN UEBER DIE ZAHL SORTIEREN.
-   * Als Zeichenkette stuende „20" vor „7"; nur ueber den Rohwert steht 7 vorn.
-   * Ohne Klick bleibt die DATEIREIHENFOLGE stehen — sie ist die einzige, in der
-   * sich eine uebersprungene Zeile aus dem Fehlerbericht wiederfinden laesst.
-   */
-  it("hält die Dateireihenfolge und sortiert den Mindestbestand über die Zahl", async () => {
-    await mount(<VorschauTabelle rows={vorschauAus(CSV_MIT_FEHLER).rows} />);
-
-    const schluessel = () => queryAll("tbody tr[data-row-key]")
-      .map((zeile) => zeile.getAttribute("data-row-key"));
-    expect(schluessel()).toEqual(["3", "4"]);
-
-    const kopf = queryAll<HTMLElement>("thead th")
-      .find((zelle) => (zelle.textContent ?? "").includes("Mindestbestand"));
-    await clickElement(kopf!.querySelector<HTMLElement>(".ant-table-column-sorters")!);
-    expect(schluessel()).toEqual(["4", "3"]);
-  });
-
-  it("filtert die Vorschau nach Fach über den Spaltenkopf", async () => {
-    await mount(<VorschauTabelle rows={vorschauAus(CSV_MIT_FEHLER).rows} />);
-
-    const kopf = queryAll<HTMLElement>("thead th")
-      .find((zelle) => (zelle.textContent ?? "").includes("Fach"));
-    await clickElement(kopf!.querySelector<HTMLElement>(".ant-table-filter-trigger")!);
-
-    const offen = () => document.body.querySelector<HTMLElement>(
-      ".ant-dropdown:not(.ant-dropdown-hidden) .ant-table-filter-dropdown",
-    );
-    const eintrag = Array.from(offen()?.querySelectorAll<HTMLElement>("li") ?? [])
-      .find((li) => li.textContent === "B2");
-    await clickElement(eintrag!);
-    // Ohne `ConfigProvider`-Locale heisst der Knopf englisch; „OK" gilt in beiden.
-    const ok = Array.from(offen()?.querySelectorAll<HTMLButtonElement>("button") ?? [])
-      .find((knopf) => knopf.textContent === "OK");
-    await clickElement(ok!);
-
-    expect(queryAll("tbody tr[data-row-key]").map((zeile) => zeile.getAttribute("data-row-key")))
-      .toEqual(["4"]);
   });
 });

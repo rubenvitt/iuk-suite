@@ -250,6 +250,7 @@ import lesbaresRotImDunkelmodus from "@/app/m/portal/_lib/neuigkeiten/notizen/po
 import neuerNameIda from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-09-04-neuer-name-ida";
 import neuerNameEinsatzbereit from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-12-03-neuer-name-einsatzbereit";
 import neuerNameBereitstand from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-12-27-neuer-name-bereitstand";
+import verwaltungNachFaechern from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2027-01-01-verwaltung-nach-faechern";
 import auswahlTippen from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2027-01-01-auswahl-tippen";
 import maengelfotosZwoelfMonate from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-12-30-maengelfotos-zwoelf-monate";
 import tabellenSortierenFiltern from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-09-14-tabellen-sortieren-filtern";
@@ -501,6 +502,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   neuerNameIda,
   neuerNameEinsatzbereit,
   neuerNameBereitstand,
+  verwaltungNachFaechern,
   auswahlTippen,
   maengelfotosZwoelfMonate,
   ereignisseNachvollziehen,

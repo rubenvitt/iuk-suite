@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Alert, Button, Card, Input, Space } from "antd";
+import { Alert, Button, Input, Space } from "antd";
 import { SPACE } from "@/core/theme/tokens";
 import { beachtungSetzen } from "../../../../_actions/bz";
 import { BEACHTUNG_HINWEIS_MAX } from "../../../../_lib/grenzen";
-import { SCHRIFT } from "../../../../_lib/schrift";
-import { Chip } from "../../../../_ui/Chip";
+import { Abschnitt } from "../../../../_ui/fachblatt/Liste";
 import { FeldSatz } from "../../../../_ui/FeldSatz";
 import { fokusNachSpeichern, useFeldMarkierung } from "../../../../_ui/feldFehler";
 
@@ -92,34 +91,9 @@ function BeachtungEditorInhalt({ geraetId, hinweis, seitText }: BeachtungWerte) 
   const gesetzt = entwurf.trim() !== "";
 
   return (
-    <Card title="Beachtung" style={{ marginBlockEnd: SPACE.lg }}>
+    <Abschnitt titel={hinweis && seitText ? `Beachten, ${seitText}` : "Beachten"}>
       <div ref={wurzel} style={{ display: "grid", gap: SPACE.md }}>
-        {hinweis === null ? (
-          <p style={SCHRIFT.neben}>
-            Für dieses Gerät ist nichts zu beachten.
-          </p>
-        ) : (
-          /*
-           * ⚠️ DER HINWEIS STEHT NEBEN DEM CHIP, NICHT DARIN (Reviewrunde 2).
-           * `.chip` traegt `white-space: nowrap` (`verwaltung.module.css`) —
-           * ein Hinweis von 500 Zeichen waere darin eine einzige unbrechbare
-           * Zeile und liefe seitlich aus der Karte heraus. Dieselbe Aufteilung
-           * wie in der Liste, und dieselbe wie im Akzeptanzkriterium: „ein
-           * gelber Status MIT verstaendlichem Hinweis" sind zwei Dinge.
-           *
-           * Hier wird NICHT gedeckelt. Auf dem Geraeteblatt ist der volle Satz
-           * das, was jemand lesen will; gedeckelt wird nur die Tabellenzelle,
-           * wo er die Spalten daneben aus dem Bild schoebe.
-           */
-          <Space wrap align="start">
-            <Chip ton="gelb" zeichen="warnung">beachten</Chip>
-            <span style={{ ...SCHRIFT.text, overflowWrap: "anywhere" }}>{hinweis}</span>
-            {seitText ? <span style={SCHRIFT.neben}>{seitText}</span> : null}
-          </Space>
-        )}
-
         <label style={{ display: "grid", gap: 5 }}>
-          <span style={SCHRIFT.feldname}>Hinweis</span>
           <Input
             aria-label="Hinweis zur Beachtung"
             autoComplete="off"
@@ -135,7 +109,6 @@ function BeachtungEditorInhalt({ geraetId, hinweis, seitText }: BeachtungWerte) 
 
         <Space wrap>
           <Button
-            type="primary"
             loading={laeuft}
             /*
              * ⚠️ DER KNOPF IST GESPERRT, STATT EINEN LEEREN HINWEIS ZU SETZEN.
@@ -146,7 +119,7 @@ function BeachtungEditorInhalt({ geraetId, hinweis, seitText }: BeachtungWerte) 
             disabled={!gesetzt}
             onClick={() => speichern(entwurf)}
           >
-            {hinweis === null ? "Beachtung setzen" : "Hinweis speichern"}
+            Speichern
           </Button>
           {hinweis === null ? null : (
             <Button
@@ -156,7 +129,7 @@ function BeachtungEditorInhalt({ geraetId, hinweis, seitText }: BeachtungWerte) 
                 speichern("");
               }}
             >
-              Beachtung aufheben
+              Aufheben
             </Button>
           )}
         </Space>
@@ -165,6 +138,6 @@ function BeachtungEditorInhalt({ geraetId, hinweis, seitText }: BeachtungWerte) 
           <Alert type="warning" showIcon={false} title={fehler} role="alert" />
         ) : null}
       </div>
-    </Card>
+    </Abschnitt>
   );
 }

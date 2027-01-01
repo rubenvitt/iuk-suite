@@ -369,6 +369,14 @@ function vorlagenFixtures(): void {
   }).onConflictDoNothing().run();
 }
 
+/** Eine stillgelegte, leere Einheit, auf der `lagerbuch-fachpflege.spec.ts` schreibt und wieder aufräumt (IDA-538). */
+function fachpflegeFixtures(): void {
+  getDb().insert(lagerorte).values({
+    id: "e2e-fach-fahrzeug", name: "E2E Fach-KTW", typ: "fahrzeug",
+    kennung: null, aktiv: false, templateId: null, einheitenart: "fahrzeug",
+  }).onConflictDoNothing().run();
+}
+
 /**
  * ZWEI EINHEITEN FUER `lagerbuch-einheitenart.spec.ts` (DRK-309): EINE TASCHE
  * und EINE, DIE NOCH NICHT ZUGEORDNET IST.
@@ -1014,7 +1022,7 @@ function sammelFixtures(): void {
  *
  * ⚠️ SIE MUESSEN GANZ UNTEN STEHEN, UND DAFUER ZAEHLT DER NAME — nicht die
  * Einfuegereihenfolge. `artikelListe` hat zwar kein ORDER BY, aber die Tabelle
- * sortiert von sich aus aufsteigend nach Namen (`ArtikelTable.tsx`,
+ * sortiert von sich aus aufsteigend nach Namen (`ArtikelListe.tsx`,
  * `sortierung` startet auf `name`/`ascend`). Deshalb traegt der Praefix ein
  * „ZZZ": alles, was ein Spec gezielt sucht, bleibt so in den ersten Zeilen und
  * damit im gerenderten Fenster der virtuellen Tabelle. Die volle Begruendung
@@ -1127,6 +1135,7 @@ fahrzeugKaertchenFixtures();
 technikFixtures();
 bestellFixtures();
 vorlagenFixtures();
+fachpflegeFixtures();
 einheitenartFixtures();
 fahrzeugVerfallFixtures();
 aussondernFahrzeugFixtures();

@@ -151,19 +151,20 @@ test("das Lagerbuch legt ein Fahrzeug aus der Fahrzeugverwaltung an und gleicht 
   await page.goto(`http://lagerbuch.localtest.me:${E2E_PORT}/verwaltung/fahrzeuge`);
   await page.waitForLoadState("networkidle");
   await warteAufGestreamteInhalte(page);
-  await klickeWennRuhig(page.getByRole("button", { name: "Neue Einheit" }));
+  await klickeWennRuhig(page.getByRole("button", { name: "Neues Fahrzeug" }));
   const dialog = page.getByRole("dialog");
-  await dialog.locator("label.ant-radio-button-wrapper", { hasText: "Fahrzeug" }).click();
-  const auswahl = dialog.getByLabel("Fahrzeug aus der Fahrzeugverwaltung");
-  await auswahl.click();
-  await auswahl.fill(kenner);
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: kenner }).click();
+  await dialog.getByRole("group", { name: "Fahrzeug aus der Fahrzeugverwaltung" }).getByRole("button", { name: kenner }).click();
   const gespeichert = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/verwaltung/fahrzeuge"));
   await dialog.getByRole("button", { name: "Anlegen" }).click();
   expect((await gespeichert).status()).toBe(200);
-  await expect(page.locator("[data-row-key]", { hasText: `GW-San ${kenner}` }).first()).toBeVisible();
+  // IDA-538: nach dem Anlegen öffnet sich das neue Fahrzeug.
+  await expect(page.getByRole("heading", { level: 1, name: `GW-San ${kenner}` })).toBeVisible();
 
-  await klickeWennRuhig(page.getByRole("button", { name: "Mit Fahrzeugverwaltung abgleichen" }));
+  await page.goto(`http://lagerbuch.localtest.me:${E2E_PORT}/verwaltung/fahrzeuge`);
+  await warteAufGestreamteInhalte(page);
+  await klickeWennRuhig(page.getByRole("button", { name: "Weitere Aktionen" }));
+
+  await klickeWennRuhig(page.getByRole("menuitem", { name: "Mit Fahrzeugverwaltung abgleichen" }));
   const vorschau = page.getByRole("table", { name: "Vorschau des Abgleichs mit der Fahrzeugverwaltung" });
   await expect(vorschau.locator("[data-row-key]").filter({ hasText: `GW-San ${kenner}` })).toContainText("Unverändert");
 });

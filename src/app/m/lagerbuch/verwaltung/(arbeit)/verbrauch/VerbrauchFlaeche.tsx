@@ -1,14 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Button, DatePicker, Flex, Select } from "antd";
-import dayjs from "dayjs";
+import { Button } from "antd";
 import { blatt, datierterDateiname } from "@/core/export";
 import { xlsxHerunterladen } from "@/core/export/client";
-import { Kartentabelle, nachText, nachZahl } from "@/core/tabelle";
-import { SPACE } from "@/core/theme/tokens";
-import { WAEHLER_IM_BILD } from "@/core/theme/waehlerImBild";
-import { SCHRIFT } from "../../../_lib/schrift";
 import {
   herkunftText,
   mengeText,
@@ -18,10 +13,12 @@ import {
   VERBRAUCH_SPALTEN,
   type VerbrauchAnzeige,
 } from "../../../_lib/verbrauchExport";
+import { trifft } from "../../../_lib/suche";
+import { Gruppe, Leiste, Nichts, Taten, Zeile } from "../../../_ui/fachblatt/Liste";
+import { Filter, FilterPillen, Zeitraum, zeitraumAktiv } from "../../../_ui/Filter";
+import type { Pille } from "../../../_ui/Pillen";
+import { Suchfeld } from "../../../_ui/Suchfeld";
 import { useUrlFilter } from "../../../_ui/useUrlFilter";
-import s from "../../../_ui/verwaltung.module.css";
-
-export type OrtOption = { value: string; label: string };
 
 /**
  * IDA-479 — DIE VERBRAUCHSLISTE. Client-Insel, weil Datumswahl, Spaltenrender und Excel es sind;
@@ -35,16 +32,16 @@ export function VerbrauchFlaeche({
   ort: string;
   von: string;
   bis: string;
-  orte: OrtOption[];
+  orte: Pille[];
   zeilen: VerbrauchAnzeige[];
   hinweise: string[];
   leertext: string;
 }) {
   const setzen = useUrlFilter();
+  const [suche, setSuche] = useState("");
   const [fehler, setFehler] = useState<string | null>(null);
   const schreibe = (teil: Partial<{ ort: string; von: string; bis: string }>) =>
     setzen({ ort, von, bis, ...teil });
-  const hatFilter = Boolean(ort || von || bis);
 
   function excelLaden(): void {
     setFehler(null);
@@ -54,76 +51,33 @@ export function VerbrauchFlaeche({
     ]).catch(() => setFehler(VERBRAUCH_FEHLERTEXT));
   }
 
+  const sichtbar = zeilen.filter((z) => trifft(`${z.artikelName} ${z.ortLabel}`, suche));
+  const gruppen = [...new Set(sichtbar.map((z) => z.ortLabel))];
   return (
-    <Flex vertical gap={SPACE.md}>
-      <Flex gap={SPACE.md} wrap align="center">
-        <Select<string>
-          allowClear
-          value={ort || undefined}
-          onChange={(wert) => schreibe({ ort: wert ?? "" })}
-          placeholder="Alle Orte"
-          aria-label="Ort"
-          style={{ minWidth: 220, maxWidth: "100%" }}
-          options={orte}
-          virtual={false}
-        />
-        <DatePicker
-          popupAlign={WAEHLER_IM_BILD}
-          value={von ? dayjs(von) : null}
-          format="DD.MM.YYYY"
-          aria-label="Zeitraum von"
-          placeholder="von"
-          disabledDate={(datum) => (bis ? datum.isAfter(dayjs(bis)) : false)}
-          onChange={(datum) => schreibe({ von: datum ? datum.format("YYYY-MM-DD") : "" })}
-        />
-        <DatePicker
-          popupAlign={WAEHLER_IM_BILD}
-          value={bis ? dayjs(bis) : null}
-          format="DD.MM.YYYY"
-          aria-label="Zeitraum bis"
-          placeholder="bis"
-          disabledDate={(datum) => (von ? datum.isBefore(dayjs(von)) : false)}
-          onChange={(datum) => schreibe({ bis: datum ? datum.format("YYYY-MM-DD") : "" })}
-        />
-        {hatFilter ? <Button onClick={() => setzen({})}>Zurücksetzen</Button> : null}
-        <Button onClick={excelLaden} disabled={zeilen.length === 0}>Als Excel</Button>
-      </Flex>
-      {[...hinweise, ...(fehler ? [fehler] : [])].map((hinweis, index) => (
-        <div
-          key={`${index}:${hinweis}`}
-          className={s.infobox}
-          style={SCHRIFT.neben}
-          data-rolle="filterhinweis"
-        >
-          {hinweis}
-        </div>
+    <>
+      <Leiste>
+        <Suchfeld wert={suche} onWert={setSuche} platzhalter="Artikel oder Ort" breite={400} />
+        <Taten>
+          <Filter
+            aktiv={[
+              ...(ort ? [{ text: orte.find((o) => o.wert === ort)?.text ?? ort, weg: () => schreibe({ ort: "" }) }] : []),
+              ...zeitraumAktiv(von, bis, schreibe),
+            ]}
+          >
+            <FilterPillen titel="Ort" alle="Alle" wert={ort} werte={orte} onWert={(wert) => schreibe({ ort: wert })} />
+            <Zeitraum von={von} bis={bis} onWert={schreibe} />
+          </Filter>
+          <Button onClick={excelLaden} disabled={zeilen.length === 0}>Excel</Button>
+        </Taten>
+      </Leiste>
+      {[...hinweise, ...(fehler ? [fehler] : [])].map((hinweis) => <p key={hinweis} data-rolle="filterhinweis">{hinweis}</p>)}
+      {sichtbar.length === 0 ? <Nichts>{suche ? "Kein Treffer" : leertext}</Nichts> : gruppen.map((name) => (
+        <Gruppe key={name} titel={name.replaceAll(" · ", ", ")}>
+          {sichtbar.filter((z) => z.ortLabel === name).sort((a, b) => b.menge - a.menge).map((z) => (
+            <Zeile key={z.id} id={z.id} name={z.artikelName} neben={herkunftText(z.art)} wert={mengeText(z)} />
+          ))}
+        </Gruppe>
       ))}
-      <Kartentabelle<VerbrauchAnzeige>
-        rowKey="id"
-        aria-label="Verbrauch je Ort und Artikel"
-        dataSource={zeilen}
-        leer={{ nichts: leertext }}
-        karte={{ titel: "artikel", kennzeichen: ["menge"] }}
-        columns={[
-          {
-            key: "ort", title: "Ort", dataIndex: "ortLabel",
-            sorter: nachText<VerbrauchAnzeige>((z) => z.ortLabel),
-          },
-          {
-            key: "herkunft", title: "Erfasst bei", dataIndex: "art",
-            render: (_: unknown, z: VerbrauchAnzeige) => herkunftText(z.art),
-          },
-          {
-            key: "artikel", title: "Artikel", dataIndex: "artikelName",
-            sorter: nachText<VerbrauchAnzeige>((z) => z.artikelName),
-          },
-          {
-            key: "menge", title: "Verbraucht", dataIndex: "menge", align: "right",
-            sorter: nachZahl<VerbrauchAnzeige>((z) => z.menge),
-            render: (_: unknown, z: VerbrauchAnzeige) => mengeText(z),
-          },
-        ]}
-      />
-    </Flex>
+    </>
   );
 }

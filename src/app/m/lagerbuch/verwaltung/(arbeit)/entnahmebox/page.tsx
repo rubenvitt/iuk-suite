@@ -1,4 +1,4 @@
-import { Alert, Button } from "antd";
+import { Alert } from "antd";
 import { SPACE } from "@/core/theme/tokens";
 import { getDb, type DB } from "../../../_db/client";
 import { ENTNAHMEBOX_NAME } from "../../../_lib/konstanten";
@@ -7,9 +7,8 @@ import {
 } from "../../../_lib/lesepfade/entnahmebox";
 import { fahrzeugListe } from "../../../_lib/lesepfade/fahrzeuge";
 import { fmtDatumZeit } from "../../../_lib/zeit";
-import { Kachel } from "../../../_ui/Kachel";
-import { Kennzahlen } from "@/core/kennzahl/Kennzahl";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
+import { LagerKopf } from "../LagerKopf";
 import { BoxAnsicht, type ZugangZeile } from "./BoxAnsicht";
 import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
@@ -85,8 +84,7 @@ export function entnahmeboxInhalt(db: DB, von: string | undefined, jetzt: Date) 
    * Die Auswahl markiert sie.
    */
   const einheiten = fahrzeugListe(db).map((f) => ({
-    id: f.id, name: f.name, kennung: f.kennung,
-    einheitenart: f.einheitenart, aktiv: f.aktiv,
+    id: f.id, name: f.name, aktiv: f.aktiv,
   }));
   const gewaehlt = von ? einheiten.find((e) => e.id === von) : undefined;
   /*
@@ -122,51 +120,16 @@ export function entnahmeboxInhalt(db: DB, von: string | undefined, jetzt: Date) 
    * Rot traegt in diesem Modul fachliche Bedeutung (Verfall) und gehoert nicht
    * auf eine Datenflaeche, die nur zaehlt.
    */
-  const teile = inhalt.reduce((summe, p) => summe + p.menge, 0);
 
   return (
     <>
-      <SeitenKopf
-        titel={box.name}
-        /*
-         * DER WEG ZUM EINRAEUMEN — DRK-381.
-         *
-         * ⚠️ DIE FLAECHE LIEGT NICHT HIER, UND DAS IST EINE ENTSCHEIDUNG: das
-         * Einraeumen ist ein Handgriff AN DER KISTE, mit dem Telefon in der
-         * Hand und der Bediendichte 56/72 — dieselbe Bauform wie Entnahme und
-         * Auffuellen, und derselbe Grund, aus dem die beiden ebenfalls aus
-         * diesem Rahmen herausfuehren (`_lib/nav.ts`). Diese Seite beantwortet
-         * „was liegt drin und woher kam es?"; sie zweimal zu bauen hiesse, die
-         * zweite Fassung von der naechsten Aenderung abzuschneiden.
-         *
-         * ⚠️ KEIN `type="primary"`: die Primaeraktion dieser Seite ist die
-         * Abgabe darunter. Und Rot traegt in diesem Modul fachliche Bedeutung
-         * (Falle 3) — ein roter Knopf neben einer Verfallsampel liest sich als
-         * Warnung.
-         */
-        aktionen={<Button href="/auffuellen/box">Einräumen</Button>}
-      />
-
-      {!box.aktiv && (
+      <LagerKopf db={db} ort="box" jetzt={jetzt} />
+      {box.aktiv ? null : (
         <div style={{ marginBlockEnd: SPACE.md }}>
-          <Alert
-            type="warning"
-            showIcon={false}
-            title="Die Entnahmebox ist stillgelegt und nimmt nichts mehr auf."
-            description="Was bereits darin liegt, steht unverändert unten."
-          />
+          <Alert type="warning" showIcon={false} title="Die Entnahmebox ist stillgelegt und nimmt nichts mehr auf." />
         </div>
       )}
-
-      <Kennzahlen>
-        <Kachel zahl={inhalt.length} beschriftung="Artikel in der Box" />
-        <Kachel zahl={teile} beschriftung="Teile insgesamt" />
-      </Kennzahlen>
-
       <BoxAnsicht
-        boxName={box.name}
-        // Stillgelegt ⇒ keine Abgabe. Der Hinweis dazu steht oben; der INHALT
-        // bleibt sichtbar, denn ausraeumen soll man die Kiste weiterhin.
         nimmtAuf={box.aktiv}
         einheiten={einheiten}
         gewaehltId={gewaehlt?.id ?? ""}

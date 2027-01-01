@@ -7,7 +7,7 @@ import { verfallSchwellen, verfallStatus, type Ampel } from "../_lib/domain/verf
 import { chargeText } from "../_lib/format";
 import { artikelDetail } from "../_lib/lesepfade/artikel";
 import { verteilungJeCharge, type OrtVerteilungEintrag } from "../_lib/lesepfade/bestand";
-import { HANDLAGER_ID, ortZeile } from "../_lib/konstanten";
+import { HANDLAGER_ID } from "../_lib/konstanten";
 import { handlagerOrte, lagerSchraenke, ortStamm, wareneingangsZiele, zugangsZiele } from "../_lib/lesepfade/orte";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 
@@ -183,16 +183,7 @@ export async function getDetail(
         kommentar: buchung.kommentar,
         referenz: buchung.referenz,
         quelleName: quelleName(buchung.quelleTyp, buchung.quelleId),
-        // DRK-309: dieselbe Bewegungsliste wie im Journal, also dieselbe
-        // Zeile. `ortStamm` traegt die Art seit Runde 14 mit.
-        ortName: (() => {
-          const o = orte.get(buchung.lagerortId);
-          return o
-            ? ortZeile(o)
-            : ortZeile({
-              name: buchung.lagerortId, typ: "lager", kennung: null, einheitenart: null,
-            });
-        })(),
+        ortName: orte.get(buchung.lagerortId)?.name ?? buchung.lagerortId,
       })),
       mehrVorhanden: detail.mehrVorhanden,
       // Nur AKTIVE Orte — ein stillgelegter Schrank bleibt im Bestand, ist aber

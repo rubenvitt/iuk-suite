@@ -67,7 +67,7 @@ const BREITEN = [
  * unbemerkt: HTTP 200, `suite-header` da, Dashboard laeuft nicht ueber — genau
  * der Fehlerzustand, den der Anker ausschliessen soll (Falle 3: „in welchem
  * falschen Zustand waere die Zusicherung auch gruen?"). Jetzt seitenspezifisch:
- * `lb-excel` (nur auf der Artikeltabelle, `ArtikelTable.tsx:235`) und ein
+ * das Suchfeld (nur auf der Artikelliste) und ein
  * Textanker fuer `/verwaltung` (dort existiert kein Testid — keins in einer
  * Produktionsdatei ergaenzt, das waere ausserhalb des Testumfangs).
  */
@@ -75,15 +75,15 @@ const SEITEN: { pfad: string; anker: (page: Page) => Promise<void> }[] = [
   {
     pfad: "/verwaltung/artikel",
     anker: async (page) => {
-      await expect(page.getByTestId("lb-excel")).toBeVisible();
+      await expect(page.getByRole("searchbox", { name: "Artikel, Fach oder Charge" })).toBeVisible();
     },
   },
   {
     pfad: "/verwaltung",
     anker: async (page) => {
-      // Kein Testid auf dieser Seite (page.tsx:127) — Textanker statt neuem
+      // Kein Testid auf dieser Seite — Textanker statt neuem
       // data-testid in Produktionscode.
-      await expect(page.getByText("Was steht an", { exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Heute", level: 1 })).toBeVisible();
     },
   },
   {
@@ -252,14 +252,14 @@ test.describe("Tapflaechen und Feldschrift bei 390px", () => {
     expect(antwort?.status(), "/verwaltung/artikel: HTTP").toBe(200);
     // Seitenspezifisches Merkmal (Review-Fix Befund 2): Status 200 + „hat
     // Eingabefelder" gilt auch auf der Login-Seite und praktisch jeder
-    // Suite-Seite. `lb-excel` existiert nur auf der Artikeltabelle.
-    await expect(page.getByTestId("lb-excel")).toBeVisible();
+    // Suite-Seite. Dieses Suchfeld steht nur auf der Artikelliste.
+    await expect(page.getByRole("searchbox", { name: "Artikel, Fach oder Charge" })).toBeVisible();
     await page.waitForLoadState("networkidle");
 
     // ERST NACHWEISEN, DASS ES ETWAS ZU MESSEN GIBT — sonst erfuellt eine
     // leere Menge „kein Feld unter 16px" muehelos, ohne je etwas zu pruefen
     // (Lehre 3 aus T167/T168: in welchem falschen Zustand waere das gruen?).
-    // Die Sortierauswahl (antd Select) traegt ein Eingabefeld ausserhalb
+    // Das Suchfeld traegt ein Eingabefeld ausserhalb
     // jedes Modals — kein Formular oeffnen noetig.
     const felder = page.locator(
       "input:not([type=radio]):not([type=checkbox]):not([type=hidden]), textarea, select",

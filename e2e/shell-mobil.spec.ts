@@ -909,11 +909,6 @@ test.describe("Seitenleiste auf dem Tablet", () => {
      * der Begründung, sie werde mit Maus bedient — ab 768px steht sie aber auch
      * auf dem Tablet unter dem Finger. Ob die 44 nach Polsterung, Rahmen und
      * Kaskade im Browser ANKOMMEN, weiß nur der Browser.
-     *
-     * Seit dem Menue (IDA-347, Etappe 2) sind die Abschnitte keine Schalter mehr,
-     * sondern Ueberschriften (`nav-abschnitt`, ein `div`): sie zaehlen nicht als
-     * Bedienelement und duerfen kein Knopf sein. Das Lagerbuch, weil nur seine
-     * Leiste (21 Einträge) Abschnitte trägt.
      */
     await devLogin(page, {
       host: LAGERBUCH_HOST,
@@ -932,7 +927,5 @@ test.describe("Seitenleiste auf dem Tablet", () => {
     expect(zeilen.length).toBeGreaterThan(0);
     expect(Math.min(...zeilen)).toBeGreaterThanOrEqual(44);
     expect(knopf).toBeGreaterThanOrEqual(44);
-    expect(await leiste.getByTestId("nav-abschnitt").count()).toBeGreaterThan(0);
-    await expect(leiste.locator('button[data-testid="nav-abschnitt"]')).toHaveCount(0);
   });
 });

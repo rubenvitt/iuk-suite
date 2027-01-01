@@ -17,12 +17,6 @@ describe("Bildschirm-Chrome des Etikettenbogens", () => {
     await unmount();
   });
 
-  it("führt zurück in die Verwaltung", async () => {
-    await mount(<EtikettenChrome basis="https://lagerbuch.example" />);
-    expect(query("a[href='/verwaltung']")).not.toBeNull();
-    await unmount();
-  });
-
   it("nennt die Basis, auf die die QR-Codes zeigen", async () => {
     await mount(<EtikettenChrome basis="https://lagerbuch.example" />);
     expect(query("[data-testid='lb-basis']").textContent)

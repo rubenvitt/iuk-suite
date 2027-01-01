@@ -16,10 +16,10 @@
  */
 
 import { useState } from "react";
-import { Alert, Button, Form, Input, Modal, Select } from "antd";
+import { Alert, Button, Form, Input, Modal } from "antd";
 import { Filterchips } from "@/core/filterchips/Filterchips";
 import { geraetUmsetzen, geraetZuBarcode } from "../../../../../_actions/geraete";
-import { standortMeta, ZUSTAENDE, type Zustand } from "../../../../../_lib/konstanten";
+import { ZUSTAENDE, type Zustand } from "../../../../../_lib/konstanten";
 import type { VerwaltungscheckDaten } from "../../../../../_lib/lesepfade/verwaltungscheck";
 import type { GeraetEingabe, ZaehlZustand } from "../../../../../_lib/verwaltungscheck";
 import { BarcodeScanner } from "../../../../../_ui/BarcodeScanner";
@@ -29,6 +29,9 @@ import type { ReiterProps } from "./reiter";
 import { useSofort } from "./useSofort";
 import k from "./zaehlen.module.css";
 import { loescheMarkierung } from "../../../../../_ui/feldFehler";
+import { SuchWahlFeld } from "../../../../../_ui/Filter";
+import { PillenFeld } from "../../../../../_ui/Pillen";
+import { standortWerte } from "../../../../../_lib/standortWerte";
 
 type Antwort = Zustand | "fehlt";
 
@@ -59,7 +62,7 @@ export function GeraeteReiter({ daten, zustand, aendere, gesperrt }: ReiterProps
     <div className={k.liste}>
       <div className={k.kopfzeile}>
         <GeraetVerknuepfen daten={daten} gesperrt={gesperrt} />
-        <NeuGeraet lagerorte={daten.lagerorte} vorgabeLagerortId={daten.fahrzeug.id} ausloeser="neutral" />
+        <NeuGeraet lagerorte={daten.lagerorte} vorgabeLagerortId={daten.fahrzeug.id} />
       </div>
       {daten.geraete.length === 0 ? (
         <p className={k.hinweis} data-rolle="geraete-leer">Noch kein Gerät an dieser Einheit.</p>
@@ -185,11 +188,7 @@ function GeraetVerknuepfen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; 
             label="Oder aus der Liste"
             rules={[{ required: true, message: "Wähl ein Gerät." }]}
           >
-            <Select
-              aria-label="Gerät an anderem Ort"
-              placeholder={daten.geraeteWoanders.length === 0 ? "Kein Gerät an einem anderen Ort" : "Gerät suchen"}
-              options={daten.geraeteWoanders.map((g) => ({ value: g.id, label: `${g.name} · ${g.ortLabel}` }))}
-            />
+            <SuchWahlFeld name="Gerät" werte={daten.geraeteWoanders.map((g) => ({ wert: g.id, text: `${g.name}, ${g.ortLabel.replaceAll(" · ", ", ")}` }))} />
           </Form.Item>
         </Form>
         {sofort.fehler ? <Alert type="warning" showIcon={false} title={sofort.fehler} /> : null}
@@ -231,10 +230,7 @@ function GeraetUmsetzen({ daten, geraet, onSchliessen }: {
         }}
       >
         <Form.Item name="lagerortId" label="Neuer Standort" rules={[{ required: true, message: "Wähl einen Standort." }]}>
-          <Select
-            aria-label="Neuer Standort"
-            options={orte.map((o) => ({ value: o.id, label: `${o.name} · ${standortMeta(o)}` }))}
-          />
+          <PillenFeld name="Neuer Standort" werte={standortWerte(orte)} />
         </Form.Item>
       </Form>
       {sofort.fehler ? <Alert type="warning" showIcon={false} title={sofort.fehler} /> : null}

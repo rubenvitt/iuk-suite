@@ -17,7 +17,7 @@ type MessungWerte = {
 
 const FORM_FELDER = new Set<keyof MessungWerte>(["druckBar", "kommentar"]);
 
-export function MessungForm({ flascheId }: { flascheId: string }) {
+export function MessungForm({ flascheId, onFertig }: { flascheId: string; onFertig?: () => void }) {
   const [form] = Form.useForm<MessungWerte>();
   const [fehler, setFehler] = useState<string | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
@@ -46,7 +46,8 @@ export function MessungForm({ flascheId }: { flascheId: string }) {
           return;
         }
         entwurf.verwerfen();
-        setMeldung("Messung erfasst.");
+        setMeldung("Messung eingetragen");
+        onFertig?.();
       } catch {
         setFehler(MESSUNG_FEHLER);
       } finally {
@@ -60,7 +61,7 @@ export function MessungForm({ flascheId }: { flascheId: string }) {
       <EntwurfZeile entwurf={entwurf} />
       <Form<MessungWerte>
         form={form}
-        layout="inline"
+        layout="vertical"
         disabled={laeuft}
         onFinish={absenden}
         onValuesChange={(geaendert, alle) => {
@@ -79,15 +80,13 @@ export function MessungForm({ flascheId }: { flascheId: string }) {
             aria-label="Druck (bar)"
           />
         </Form.Item>
-        <Form.Item name="kommentar" label="Kommentar" style={{ maxWidth: "100%" }}>
+        <Form.Item name="kommentar" label="Kommentar">
           <Input
             aria-label="Kommentar"
-            placeholder="optional"
-            style={{ width: 220, maxWidth: "100%" }}
           />
         </Form.Item>
         <Button type="primary" htmlType="submit" loading={laeuft}>
-          Messung speichern
+          Eintragen
         </Button>
         {meldung ? (
           <Alert

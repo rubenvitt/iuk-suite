@@ -104,6 +104,7 @@ test.describe("Datumswähler auf schmalem Telefon", () => {
         expect(antwort!.status()).toBe(200);
         await warteAufGestreamteInhalte(page);
         await warteAufSpaltenaufteilung(page);
+        await klickeWennRuhig(page.getByRole("button", { name: "Filter", exact: true }));
         await oeffneUndPruefe(page, page.getByLabel("Zeitraum von"));
         await oeffneUndPruefe(page, page.getByLabel("Zeitraum bis"));
       });

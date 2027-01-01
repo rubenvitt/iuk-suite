@@ -4,7 +4,6 @@ import {
   ARTIKEL_UNBEKANNT,
   ORT_UNBEKANNT,
   VORGANG_ARTEN,
-  deckelText,
   journalParameterAus,
   mitGetipptem,
   normalisiereJournalTag,
@@ -207,22 +206,6 @@ describe("journalFilterLogik — server-sicherer Vertrag", () => {
       "Mull",
       { q: "" },
     )).toEqual({ q: "", typ: "zugang", von: "", bis: "", ort: "", artikel: "a-1" });
-  });
-
-  /**
-   * ⚠️ SEIT DRK-331 IST DER DECKEL EINE PORTIONSGROESSE, KEINE GRENZE, und seit
-   * IDA-380 blaettert ein Knopf statt des Scrollens. Der Text sagt, wie viele
-   * von wie vielen stehen; „mehr als", solange der Server noch etwas hat. Eine
-   * Aufforderung zum Eingrenzen kommt nicht vor — der Rest ist erreichbar.
-   */
-  it("sagt, wie viele von wie vielen stehen — ohne Aufforderung zum Eingrenzen", () => {
-    expect(deckelText(25, 100, true)).toBe("25 von mehr als 100 Treffern");
-    expect(deckelText(25, 100, true)).not.toContain("eingrenzen");
-    expect(deckelText(25, 97, false)).toBe("25 von 97 Treffern");
-    expect(deckelText(97, 97, false)).toBe("97 Treffer");
-    expect(deckelText(3, 3, false)).toBe("3 Treffer");
-    expect(deckelText(1, 1, false)).toBe("1 Treffer");
-    expect(deckelText(1, 1, true)).toBe("1 von mehr als 1 Treffern");
   });
 
   it("bleibt ohne Server- oder Client-Directive von RSC und Insel importierbar", () => {

@@ -33,8 +33,9 @@ describe("Verbrauch-Seite", () => {
   it("liefert den Verbrauch im Zeitraum am gewählten Ort", () => {
     const d = verbrauchDaten(t.db, { ort: "rtw-1", von: "2026-12-12", bis: "2026-12-13" });
     expect(d.ort).toBe("rtw-1");
+    expect(d.orte.map((o) => o.wert)).toContain("rtw-1");
     expect(d.zeilen).toEqual([{
-      id: "rtw-1|a1", ortLabel: d.orte.find((o) => o.value === "rtw-1")!.label, art: "einheit",
+      id: "rtw-1|a1", ortLabel: "RTW 1 · Fahrzeug · 1/83-1", art: "einheit",
       artikelName: "Kompressen", einheit: "Stk.", packung: { einheit: "Pkg.", menge: 5 }, menge: 7,
     }]);
   });

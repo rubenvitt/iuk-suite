@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { devLogin, klickeWennRuhig } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
+import { waehlePille, weitereAktion, zeileMit, zeilen } from "./helpers/verwaltung";
 
 /**
  * DRK-338 — DAS UMLAGERN ZWISCHEN ZWEI SCHRAENKEN, AM STUECK, IM ECHTEN BROWSER.
@@ -56,17 +57,8 @@ function serverActionAntwort(page: Page) {
  * Klick geht auf die Beschriftung, das Radio selbst ist unsichtbar.
  */
 async function buchungsart(page: Page, art: "Zugang" | "Entnahme" | "Umlagern"): Promise<void> {
-  await klickeWennRuhig(page.getByRole("tab", { name: "Buchen" }));
-  await page.getByRole("radiogroup", { name: "Buchungsart" }).getByText(art, { exact: true }).click();
-}
-
-/** Ein Auswahlfeld im offenen Drawer setzen. */
-async function waehle(page: Page, feld: string, eintrag: string): Promise<void> {
-  await klickeWennRuhig(page.getByRole("combobox", { name: feld, exact: true }));
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")
-    .locator(".ant-select-item-option", { hasText: eintrag })
-    .first()
-    .click();
+  await waehlePille(page, "Ansicht", "Buchen");
+  await waehlePille(page, "Buchungsart", art);
 }
 
 test.describe("Lagerbuch Umlagern — Schrank zu Schrank (DRK-338)", () => {
@@ -106,7 +98,7 @@ test.describe("Lagerbuch Umlagern — Schrank zu Schrank (DRK-338)", () => {
       await klickeWennRuhig(page.getByRole("button", { name: "Anlegen" }));
       expect((await antwort).ok(), `Schrank „${name}" anlegen: Server Action`).toBe(true);
       await expect(
-        page.locator("[data-row-key]").filter({ hasText: name }),
+        zeileMit(page, name),
         `„${name}" muss in der Lagerorte-Liste stehen`,
       ).toHaveCount(1);
     }
@@ -116,7 +108,7 @@ test.describe("Lagerbuch Umlagern — Schrank zu Schrank (DRK-338)", () => {
     expect(artikelSeite?.status(), "/verwaltung/artikel: HTTP").toBe(200);
     await page.waitForLoadState("networkidle");
 
-    await klickeWennRuhig(page.getByRole("button", { name: "Neuer Artikel" }));
+    await weitereAktion(page, "Neuer Artikel");
     const artikelDialog = page.getByRole("dialog");
     await artikelDialog.getByLabel("Name").fill(artikelName);
     await artikelDialog.getByLabel("Fach").fill("E2E-U");
@@ -135,7 +127,7 @@ test.describe("Lagerbuch Umlagern — Schrank zu Schrank (DRK-338)", () => {
     await expect(zugangForm).toBeVisible();
     await zugangForm.getByLabel("Zugangsmenge").fill(String(zugang));
     await zugangForm.getByLabel("Chargennummer").fill(chargenNr);
-    await waehle(page, "Wohin", quelle);
+    await waehlePille(zugangForm, "Wohin", quelle);
 
     const verfallFeld = zugangForm.getByLabel("Verfallsmonat");
     await verfallFeld.click();
@@ -154,34 +146,32 @@ test.describe("Lagerbuch Umlagern — Schrank zu Schrank (DRK-338)", () => {
     await klickeWennRuhig(page.getByRole("button", { name: "Zugang buchen" }));
     expect((await zugangAntwort).ok(), "Zugang buchen: Server Action").toBe(true);
 
-    // Die Chargentabelle steht seit IDA-235 im Reiter „Übersicht".
-    await klickeWennRuhig(page.getByRole("tab", { name: "Übersicht" }));
-    const chargenTabelle = page.getByRole("table", { name: "Chargen" });
-    const chargeZeile = chargenTabelle.locator("[data-row-key]").filter({ hasText: chargenNr });
-    await expect(chargeZeile).toContainText(`${quelle}: ${zugang} ${einheit}`);
+    await waehlePille(page, "Ansicht", "Bestand");
+    const imLager = page.getByRole("dialog", { name: artikelName }).getByRole("region", { name: "Im Handlager" });
+    await expect(zeilen(imLager)).toHaveCount(1);
+    await expect(zeileMit(imLager, `${quelle}${chargenNr}`)).toContainText(`${zugang} ${einheit}`);
 
     // ── 4) Umlagern ───────────────────────────────────────────────────────
     await buchungsart(page, "Umlagern");
     const umlagerForm = page.locator('form[data-rolle="umlager-form"]');
     await expect(umlagerForm).toBeVisible();
-    await waehle(page, "Umlagerung Charge", chargenNr);
+    await waehlePille(umlagerForm, "Charge", new RegExp(`^${chargenNr}, `));
     // ⚠️ ERST NACH DER CHARGE: „Von" ist bis dahin gesperrt, und es fuehrt
     // ausschliesslich die Orte, an denen DIESE Charge liegt.
-    await waehle(page, "Von", quelle);
-    await waehle(page, "Nach", ziel);
+    await waehlePille(umlagerForm, "Von", `${quelle}, ${zugang} ${einheit}`);
+    await waehlePille(umlagerForm, "Nach", ziel);
     await umlagerForm.getByLabel("Umlagerungsmenge").fill(String(umlagert));
 
     const umlagerAntwort = serverActionAntwort(page);
-    await klickeWennRuhig(page.getByRole("button", { name: "Umlagern", exact: true }));
+    await klickeWennRuhig(page.locator("form").getByRole("button", { name: "Umlagern", exact: true }));
     expect((await umlagerAntwort).ok(), "Umlagern: Server Action").toBe(true);
 
     // ── 5) Die Verteilung zeigt BEIDE Orte, die Summe ist unveraendert ────
-    await klickeWennRuhig(page.getByRole("tab", { name: "Übersicht" }));
-    // ⚠️ DIE SUMME IST DIE ZUSAGE AUS AK 2, nicht nur das Auftauchen des
-    // zweiten Orts: 5 + 4 = 9, und `Rest gesamt` steht daneben.
-    await expect(chargeZeile).toContainText(`${quelle}: ${zugang - umlagert} ${einheit}`);
-    await expect(chargeZeile).toContainText(`${ziel}: ${umlagert} ${einheit}`);
-    await expect(chargeZeile).toContainText(`${zugang} ${einheit}`);
+    await waehlePille(page, "Ansicht", "Bestand");
+    // ⚠️ DIE SUMME IST DIE ZUSAGE AUS AK 2, nicht nur das Auftauchen des zweiten Orts.
+    await expect(zeileMit(imLager, `${quelle}${chargenNr}`)).toContainText(`${zugang - umlagert} ${einheit}`);
+    await expect(zeileMit(imLager, `${ziel}${chargenNr}`)).toContainText(`${umlagert} ${einheit}`);
+    await expect(page.locator("[data-rolle='artikel-kopf']")).toContainText(`${zugang} ${einheit}`);
 
     // ── 6) Das Journal nennt Quell- und Zielort ───────────────────────────
     const journalSeite = await page.goto(
@@ -190,20 +180,9 @@ test.describe("Lagerbuch Umlagern — Schrank zu Schrank (DRK-338)", () => {
     expect(journalSeite?.status(), "/verwaltung/journal: HTTP").toBe(200);
     await page.waitForLoadState("networkidle");
 
-    // Dass „Ort" die VIERTE Spalte ist, wird hier eigens zugesichert — sonst
-    // verschoebe ein Spaltentausch den Index unten still.
-    await expect(page.getByRole("table", { name: "Buchungsjournal" })
-      .locator("thead th").nth(3)).toHaveText("Ort");
-
-    const zeilen = page.locator("[data-row-key]");
-    await expect(zeilen, "genau die beiden Legs der Umlagerung").toHaveCount(2);
-    const orte = await zeilen.locator("td:nth-child(4)").allInnerTexts();
-    expect(orte.sort()).toEqual([quelle, ziel].sort());
-
-    // Und die beiden Legs tragen entgegengesetzte Vorzeichen — ohne das waere
-    // „zwei Zeilen mit zwei Orten" auch bei zwei Zugaengen wahr.
-    const mengen = await zeilen.locator("td:nth-child(5)").allInnerTexts();
-    expect(mengen.map((text) => text.trim()).sort())
-      .toEqual([`+${umlagert}`, `-${umlagert}`].sort());
+    await expect(zeilen(page), "genau die beiden Legs der Umlagerung").toHaveCount(2);
+    // Je Ort ein Leg, mit entgegengesetztem Vorzeichen: sonst wären auch zwei Zugänge „zwei Zeilen mit zwei Orten“.
+    await expect(zeileMit(page, quelle)).toContainText(`-${umlagert}`);
+    await expect(zeileMit(page, ziel)).toContainText(`+${umlagert}`);
   });
 });

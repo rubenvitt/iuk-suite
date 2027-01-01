@@ -83,6 +83,8 @@ export type O2FlascheZeile = {
   verfall: string | null;
   /** IDA-448: rot = abgelaufen, gelb = kurz vorher; `null` ohne Datum. */
   verfallStatus: O2VerfallStatus | null;
+  /** Das Fach auf der Einheit; `null` = noch keins. */
+  fachLabel: string | null;
 };
 
 /** Juengste Messung je Flasche — EINE Abfrage, dann in JS verdichtet.
@@ -157,7 +159,7 @@ export function o2FlaschenUebersicht(
         status: letzterDruck !== null
           ? o2Status(letzterDruck, f.nennfuelldruckBar, f.wechselAbProzent)
           : null,
-        verfall: f.verfall,
+        verfall: f.verfall, fachLabel: f.fachLabel,
         verfallStatus: f.verfall ? o2VerfallStatus(f.verfall, gelbTage, jetzt) : null,
       };
     })

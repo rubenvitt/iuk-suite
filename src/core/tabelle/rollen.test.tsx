@@ -12,7 +12,7 @@ import { Datentabelle } from "./Datentabelle";
  * sichtbare Einträge (CLAUDE.md, Falle 14) —, und ein `mount()` einer
  * `Datentabelle` mit `virtuell` wäre deshalb lautlos blind: er risse nicht, er
  * misste nur nichts. Die Wirkung im echten Baum bezeugt allein
- * `e2e/lagerbuch-artikel-rollen.spec.ts`.
+ * `e2e/lagerbuch-inventur-rollen.spec.ts`.
  *
  * Prüfbar ist hier die andere Hälfte, und die ist genau die, die ein Browser
  * NICHT zeigt: die ENTSCHEIDUNG, ob die Rollen überhaupt eingehängt werden. Ein

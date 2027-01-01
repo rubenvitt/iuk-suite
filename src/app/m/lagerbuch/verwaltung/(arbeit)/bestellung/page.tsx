@@ -3,8 +3,7 @@ import {
   bestellvorschlag,
   type BestellZeile,
 } from "../../../_lib/lesepfade/bestellung";
-import { SeitenKopf } from "../../../_ui/SeitenKopf";
-import { LagerWahl } from "../LagerWahl";
+import { LagerKopf } from "../LagerKopf";
 import { lagerAus, lagerListe } from "../../../_lib/lesepfade/lager";
 import { einWert } from "../../../_lib/suchparameter";
 import {
@@ -43,16 +42,11 @@ export default async function BestellungSeite({
 }) {
   await requireLagerbuchAdmin();
   const db = getDb();
-  const alle = lagerListe(db);
-  const lager = lagerAus(db, einWert((await searchParams).lager)) ?? alle[0]!;
+  const lager = lagerAus(db, einWert((await searchParams).lager)) ?? lagerListe(db)[0]!;
   const zeilen = bestellvorschlag(db, lager.id).map(bestellAnzeigeZeile);
   return (
     <>
-      <SeitenKopf
-        titel="Bestellvorschlag"
-        beschreibung={alle.length > 1 ? lager.name : undefined}
-        aktionen={<LagerWahl lager={alle} aktiv={lager.id} />}
-      />
+      <LagerKopf db={db} ort={lager.id} ansicht="bestellen" jetzt={new Date()} />
       <BestellListe key={lager.id} zeilen={zeilen} lagerId={lager.id} />
     </>
   );

@@ -18,7 +18,7 @@ import type { Icons8Name } from "@/core/ikonen/katalog";
  */
 export type NavIkonName =
   | "uebersicht" | "artikel" | "verfall" | "fahrzeuge" | "vorlagen" | "checks"
-  | "bz" | "sauerstoff" | "geraete" | "bestellung" | "inventur" | "journal"
+  | "taschen" | "bz" | "sauerstoff" | "geraete" | "bestellung" | "inventur" | "journal"
   | "tokens" | "etiketten" | "import" | "ausleihen" | "update" | "versionen"
   // Drei Zeichen fuer die Verwaltung des Moduls `uav` (Drohnentraining). Keiner der
   // achtzehn Namen darueber traegt die Sache: es gibt keinen fuer Personen, keinen fuer
@@ -200,6 +200,13 @@ export interface SuiteNavItem {
    * übergibt, bekommt genau die Suche von vorher.
    */
   stichworte?: string[];
+  /**
+   * `key` des Bereichs, unter dem diese Seite liegt (IDA-538). Das Menü zeigt sie dann nicht selbst:
+   * sie steht in den Reitern des Bereichs, und „Springen zu" findet sie weiter. Regeln: `navBereiche.ts`.
+   */
+  unter?: string;
+  /** Beschriftung im Menü, wenn der Bereich anders heißt als seine erste Seite („Lager" → „Artikel"). */
+  menueTitel?: string;
 }
 
 /**

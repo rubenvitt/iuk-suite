@@ -6,6 +6,7 @@ import {
   LAGERBUCH_HOST,
   lagerbuchUrl,
 } from "./helpers/lagerbuch";
+import { waehlePille, weitereAktion, zeileMit } from "./helpers/verwaltung";
 
 /**
  * DRK-297, Aufgabe 14 — der Schrank-Weg AM STUECK, im echten Browser.
@@ -128,7 +129,7 @@ test.describe("Lagerbuch Schraenke — Zugangsziel und Zugangshinweis (DRK-297)"
     await klickeWennRuhig(page.getByRole("button", { name: "Anlegen" }));
     expect((await schrankAntwort).ok(), "Schrank anlegen: Server Action").toBe(true);
 
-    const schrankZeile = page.locator("[data-row-key]").filter({ hasText: schrankName });
+    const schrankZeile = zeileMit(page, schrankName);
     await expect(schrankZeile, "der neue Schrank muss in der Lagerorte-Liste stehen").toHaveCount(1);
 
     // ── 1b) DRK-367: derselbe Name ein zweites Mal wird abgewiesen ─────────
@@ -152,7 +153,7 @@ test.describe("Lagerbuch Schraenke — Zugangsziel und Zugangshinweis (DRK-297)"
     await klickeWennRuhig(dublettenDialog.getByRole("button", { name: "Abbrechen" }));
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(
-      page.locator("[data-row-key]").filter({ hasText: schrankName }),
+      zeileMit(page, schrankName),
       "die Dublette darf nicht in der Liste stehen",
     ).toHaveCount(1);
 
@@ -163,7 +164,7 @@ test.describe("Lagerbuch Schraenke — Zugangsziel und Zugangshinweis (DRK-297)"
     expect(artikelSeite?.status(), "/verwaltung/artikel: HTTP").toBe(200);
     await page.waitForLoadState("networkidle");
 
-    await klickeWennRuhig(page.getByRole("button", { name: "Neuer Artikel" }));
+    await weitereAktion(page, "Neuer Artikel");
     const artikelDialog = page.getByRole("dialog");
     await artikelDialog.getByLabel("Name").fill(artikelName);
     await artikelDialog.getByLabel("Fach").fill("E2E-S");
@@ -179,7 +180,7 @@ test.describe("Lagerbuch Schraenke — Zugangsziel und Zugangshinweis (DRK-297)"
 
     // ── 3) Zugang mit Zielort buchen ───────────────────────────────────────
     // IDA-235: die Schublade oeffnet auf „Übersicht"; „Buchen" steht auf Zugang.
-    await klickeWennRuhig(page.getByRole("tab", { name: "Buchen" }));
+    await waehlePille(page, "Ansicht", "Buchen");
     const zugangForm = page.locator('form[data-rolle="zugang-form"]');
     await expect(zugangForm).toBeVisible();
 
@@ -194,8 +195,7 @@ test.describe("Lagerbuch Schraenke — Zugangsziel und Zugangshinweis (DRK-297)"
     // Schrank) — die Automatik aus `ArtikelDrawer.tsx` waehlt nur vor, wenn es
     // GENAU einen Zielort gibt (`detail.zielOrte.length === 1`), hier also
     // NICHT. Explizit waehlen, sonst bliebe das Pflichtfeld leer.
-    await klickeWennRuhig(zugangForm.getByRole("combobox", { name: "Wohin" }));
-    await page.locator(".ant-select-item-option", { hasText: schrankName }).click();
+    await waehlePille(zugangForm, "Wohin", schrankName);
 
     // Verfallsmonat — antds Monatsauswahl. Direkt eingetippt statt ueber den
     // Kalender zu einem 64 Jahre entfernten Monat zu blaettern; uebernommen per
@@ -218,23 +218,15 @@ test.describe("Lagerbuch Schraenke — Zugangsziel und Zugangshinweis (DRK-297)"
     await klickeWennRuhig(page.getByRole("button", { name: "Zugang buchen" }));
     expect((await zugangAntwort).ok(), "Zugang buchen: Server Action").toBe(true);
 
-    // ── 4) Die Chargentabelle zeigt "Schrank …: N Einheit" ────────────────
-    // ⚠️ GEGEN DIE `aria-label="Chargen"`-TABELLE SCOPEN, nicht `[data-row-key]`
-    // allein auf der ganzen Seite suchen: die Artikeltabelle bleibt HINTER dem
-    // offenen Drawer im DOM stehen, und ihre Spalte "naechste Charge" zeigt
-    // jetzt EBENFALLS unsere Chargennummer (`ArtikelTable.tsx` Zeile
-    // `naechsteCharge.chargenNr`) — ohne Scope traf der Greifer zwei Zeilen
-    // (Playwright-Strict-Mode-Fehler, gemessen im ersten Lauf dieser Datei).
-    // Die Chargentabelle steht seit IDA-235 im Reiter „Übersicht".
-    await klickeWennRuhig(page.getByRole("tab", { name: "Übersicht" }));
-    const chargenTabelle = page.getByRole("table", { name: "Chargen" });
-    const chargeZeile = chargenTabelle.locator("[data-row-key]").filter({ hasText: chargenNr });
-    await expect(chargeZeile, "die neue Charge muss in der Chargentabelle stehen").toBeVisible();
-    await expect(chargeZeile).toContainText(`${schrankName}: ${menge} ${einheit}`);
-    // Der Zugangshinweis steht ZUSAETZLICH als natives `title` am Chip
-    // (Ruling A15, `Chip.tsx`) — nur ueber Hover waere er per Tastatur/Touch
-    // nicht erreichbar.
-    await expect(chargeZeile.locator(`[title="${zugangshinweis}"]`)).toHaveCount(1);
+    // ── 4) Der Bestand nennt Schrank, Charge und Menge ────────────────────
+    // Im Blatt gegriffen: die Artikelliste dahinter steht weiter im DOM.
+    await waehlePille(page, "Ansicht", "Bestand");
+    const chargeZeile = zeileMit(page.getByRole("dialog", { name: artikelName }), chargenNr);
+    await expect(chargeZeile, "die neue Charge muss im Bestand stehen").toBeVisible();
+    await expect(chargeZeile).toContainText(schrankName);
+    await expect(chargeZeile).toContainText(`${menge} ${einheit}`);
+    // Der Zugangshinweis steht im Klartext, nicht nur über Hover.
+    await expect(chargeZeile).toContainText(zugangshinweis);
 
     // ── 5) Helferansicht öffnen ────────────────────────────────────────────
     const helferSeite = await page.goto(lagerbuchUrl(`/t/${E2E_TOKEN_HELFER}`));
@@ -299,7 +291,7 @@ test.describe("Lagerbuch Schraenke — Zugangsziel und Zugangshinweis (DRK-297)"
     await klickeWennRuhig(page.getByRole("button", { name: "Anlegen" }));
     expect((await anlegeAntwort).ok(), "Schrank anlegen: Server Action").toBe(true);
 
-    const zeile = page.locator("[data-row-key]").filter({ hasText: schrankName });
+    const zeile = zeileMit(page, schrankName);
     await expect(zeile, "der neue Schrank muss in der Liste stehen").toHaveCount(1);
 
     // ── Löschen ────────────────────────────────────────────────────────────
@@ -311,7 +303,7 @@ test.describe("Lagerbuch Schraenke — Zugangsziel und Zugangshinweis (DRK-297)"
     // löschbar sein" — eine Meldung, die auf die Loeschregeln zeigt, waehrend
     // in Wahrheit die Anfrage nie ankam.
     // IDA-393: „Löschen" liegt im Aktionsmenü der Zeile.
-    await klickeWennRuhig(zeile.getByRole("button", { name: `Aktionen für ${schrankName}` }));
+    await klickeWennRuhig(zeile.getByRole("button", { name: `Aktionen für ${schrankName}`, exact: true }));
     const pruefAntwort = serverActionAntwort(page);
     await klickeWennRuhig(page.getByRole("menuitem", { name: "Löschen", exact: true }));
     expect((await pruefAntwort).ok(), "Löschbarkeit prüfen: Server Action").toBe(true);
@@ -334,7 +326,7 @@ test.describe("Lagerbuch Schraenke — Zugangsziel und Zugangshinweis (DRK-297)"
     const nachNeuladen = await page.goto(lagerbuchUrl("/verwaltung/lagerorte"));
     expect(nachNeuladen?.status(), "/verwaltung/lagerorte nach dem Löschen: HTTP").toBe(200);
     await expect(
-      page.locator("[data-row-key]").filter({ hasText: schrankName }),
+      zeileMit(page, schrankName),
       "der gelöschte Schrank darf auch nach einem frischen Abruf nicht mehr dastehen",
     ).toHaveCount(0);
   });

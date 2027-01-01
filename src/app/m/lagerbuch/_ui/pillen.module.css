@@ -1,0 +1,98 @@
+/*
+ * IDA-538 — Auswahl und Reiter der Verwaltung. Immer ein Raster, in dem jede Zeile die Breite füllt:
+ * lose umbrechende Pillen sehen zufällig aus. Ab 1100px stehen sie in einer Zeile nebeneinander.
+ */
+.pillen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  line-height: normal;
+}
+
+.pille {
+  flex: 1 1 calc(33.33% - 6px);
+  min-inline-size: min-content;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--lb-linie);
+  border-radius: 8px;
+  background: var(--lb-karte);
+  color: var(--lb-tinte);
+  font: inherit;
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+
+.pille:hover:not(:disabled):not([aria-current]):not([aria-pressed="true"]) {
+  border-color: var(--lb-tinte);
+  color: var(--lb-tinte);
+}
+
+.pille[aria-current],
+.pille[aria-pressed="true"] {
+  background: var(--lb-tinte);
+  border-color: var(--lb-tinte);
+  color: var(--lb-papier);
+}
+
+.pille:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Vier werden zwei mal zwei: die vierte allein in einer Reihe sieht nach Zufall aus. */
+.pille:first-child:nth-last-child(4),
+.pille:first-child:nth-last-child(4) ~ .pille {
+  flex-basis: var(--pillen-vier, calc(50% - 6px));
+}
+
+.zahl {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* In einem Blatt und in Formularen ist die Spalte schmal: dort bleibt das Raster auch am Rechner. */
+.feld,
+.schmal {
+  --pillen-umbruch: wrap;
+  --pillen-breite: auto;
+  --pillen-flex: 1 1 calc(33.33% - 6px);
+}
+
+.reiter {
+  margin-block-end: 24px;
+}
+
+@media (min-width: 1100px) {
+  .pillen {
+    flex-wrap: var(--pillen-umbruch, nowrap);
+    inline-size: var(--pillen-breite, fit-content);
+    max-inline-size: 100%;
+  }
+
+  .pille {
+    flex: var(--pillen-flex, 0 1 auto);
+    padding-inline: 16px;
+  }
+
+  .pille:first-child:nth-last-child(4),
+  .pille:first-child:nth-last-child(4) ~ .pille {
+    flex-basis: var(--pillen-vier, auto);
+  }
+
+  .schmal {
+    --pillen-vier: calc(25% - 6px);
+  }
+
+  .feld {
+    --pillen-vier: calc(50% - 6px);
+  }
+}

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { devLogin, klickeWennRuhig } from "./fixtures";
+import { zeileMit } from "./helpers/verwaltung";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
 
 /**
@@ -234,10 +235,10 @@ test.describe("Lagerbuch Inventur je Charge (DRK-299)", () => {
     // 8) Die Liste der Laeufe (HTTP 200) traegt den Kommentar DIESES Versuchs.
     const liste = await page.goto(lagerbuchUrl("/verwaltung/inventur/verlauf"));
     expect(liste?.status()).toBe(200);
-    const tabelle = page.getByLabel("Inventur-Verlauf", { exact: true });
-    await expect(tabelle).toContainText(kommentar);
+    const lauf = zeileMit(page, kommentar);
+    await expect(lauf).toHaveCount(1);
     // DRK-328: auch in der Liste steht das Jahr.
-    await expect(tabelle).toContainText(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}/);
+    await expect(lauf).toContainText(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}/);
   });
 
   /**
@@ -275,9 +276,8 @@ test.describe("Lagerbuch Inventur je Charge (DRK-299)", () => {
     const seite = await page.goto(lagerbuchUrl(`/verwaltung/inventur?zaehlort=ort:${SCHRANK_ID}`));
     expect(seite?.status()).toBe(200);
     await page.waitForLoadState("networkidle");
-    await expect(page.getByTestId("seitenkopf-beschreibung")).toContainText(SCHRANK);
-    await expect(page.locator("[aria-label='Zählort']").locator("xpath=ancestor::div[contains(@class,'ant-select')][1]"))
-      .toContainText(SCHRANK);
+    const zaehlort = page.getByRole("group", { name: "Zählort", exact: true });
+    await expect(zaehlort.locator("[aria-pressed='true']")).toHaveText(SCHRANK);
 
     // 2) Die Wurzelzahl VOR dem Buchen — sie ist die Konstante dieses Falls.
     const imSchrank = Number(await feld.inputValue());
@@ -289,7 +289,7 @@ test.describe("Lagerbuch Inventur je Charge (DRK-299)", () => {
     await expect(feld).toHaveValue(String(imSchrank + 1));
     // Der Zaehlort ist ab der ersten Zaehlung festgelegt: ein Wechsel verwuerfe
     // den Stand, und das darf nicht unter der Hand passieren.
-    await expect(page.locator("[data-rolle='ort-gesperrt']")).toContainText("gezählt");
+    for (const ort of await zaehlort.getByRole("button").all()) await expect(ort).toBeDisabled();
     await page.getByLabel("Kommentar", { exact: true }).fill(kommentar);
     const antwort = page.waitForResponse((r) => (
       r.request().method() === "POST" && r.request().headers()["next-action"] !== undefined
@@ -308,15 +308,13 @@ test.describe("Lagerbuch Inventur je Charge (DRK-299)", () => {
     //    gelandet; seit IDA-276 kommt er von hier, und der Rest ist ausgebucht.
     const wurzel = await page.goto(lagerbuchUrl("/verwaltung/inventur?zaehlort=ort:handlager"));
     expect(wurzel?.status()).toBe(200);
-    await expect(page.getByTestId("seitenkopf-beschreibung")).toContainText("noch keinem Schrank zugeordnet");
+    await expect(zaehlort.locator("[aria-pressed='true']")).toHaveText("Handlager ohne Schrank");
     await expect(feld).toHaveValue(String(AUF_DER_WURZEL));
 
     // 6) Der Verlauf nennt den Ort — sonst waere ein Lauf spaeter nicht mehr
     //    einzuordnen, und der Verlauf ist append-only.
     const liste = await page.goto(lagerbuchUrl("/verwaltung/inventur/verlauf"));
     expect(liste?.status()).toBe(200);
-    const zeile = page.getByLabel("Inventur-Verlauf", { exact: true })
-      .locator("tbody tr", { hasText: kommentar });
-    await expect(zeile).toContainText(`Ort ${SCHRANK}`);
+    await expect(zeileMit(page, kommentar)).toContainText(SCHRANK);
   });
 });

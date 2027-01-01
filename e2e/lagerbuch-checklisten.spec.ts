@@ -326,6 +326,8 @@ test.describe("Fahrzeug-Checklisten", () => {
     // `mousedown` und `mouseup`, sobald `SessionProvider` seine Sitzung
     // nachgeholt hat. Die volle Messung steht bei `klickeWennRuhig` in
     // `e2e/fixtures.ts`; hier steht nur, dass sie DIESEN Fall betraf.
+    // IDA-538: der Druck steht im Menü der Übersicht.
+    await klickeWennRuhig(page.getByRole("button", { name: "Weitere Aktionen" }));
     await klickeWennRuhig(page.getByRole("link", { name: "Checklisten drucken" }));
     await page.waitForURL(/\/verwaltung\/checklisten$/, NAVIGATION);
     await expect(page.locator(".lb-cl-blatt").nth(0)).toBeVisible();

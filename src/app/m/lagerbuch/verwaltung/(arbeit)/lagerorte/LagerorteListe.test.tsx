@@ -115,8 +115,10 @@ function knopfMitText(text: string): HTMLButtonElement {
   return treffer;
 }
 
+const meldung = () => query("[data-rolle='tat-meldung']").textContent;
+
 /**
- * IDA-393 — DIE AKTIONEN EINER ZEILE liegen im Menü „Aktionen für <Name>". Geöffnet wird es
+ * DIE AKTIONEN EINER ZEILE liegen im Menü „Aktionen für <Name>". Geöffnet wird es
  * wie von einer Person: Menüknopf, dann Eintrag.
  */
 function offeneEintraege(): HTMLElement[] {
@@ -191,31 +193,9 @@ function istRekursivJsonSicher(wert: unknown): boolean {
 }
 
 describe("LagerorteListe", () => {
-  /**
-   * ⚠️ ANGEPASST AN DAS ECHTE HARNESS: `mount()` aus `test-dom.tsx` ist
-   * asynchron und liefert keinen `{ container }` zurueck (anders als im
-   * Auftragstext skizziert) — gegriffen wird ueber die modul-eigenen
-   * `query`/`queryAll`, wie es jede andere Testdatei dieses Moduls tut
-   * (Vorbild `FahrzeugeListe.test.tsx`). „Kein zweites Harness erfinden"
-   * heisst hier: das VORHANDENE benutzen, nicht eines nachbauen, das zur
-   * Skizze passt.
-   */
   it("zeigt jeden Schrank in der gepflegten Reihenfolge", async () => {
     await mount(<LagerorteListe zeilen={ZEILEN} />);
-    /*
-     * ⚠️ `[data-row-key]` MEINT DIE TABELLENZEILE, UND ZWAR WIEDER EINDEUTIG.
-     * Seit diese Liste eine `Kartentabelle` ist, steht jede Zeile zweimal im
-     * Baum — als `<tr>` und als Karte —, und jsdom wertet die Media Query nicht
-     * aus, beide sind also da. Die Karte trägt ihren Schlüssel aber unter
-     * `data-karte-key` (Begründung im Kopf von `Schmalkarten.tsx`): genau
-     * damit dieser Greifer hier, und die rund fünfzehn gleichartigen in der
-     * e2e-Suite, weiter das meinen, was sie immer gemeint haben.
-     *
-     * Der Rahmen steht trotzdem — er kostet nichts und sagt, welche der beiden
-     * Darstellungen dieser Fall misst.
-     */
-    const namen = queryAll('[data-rolle="breitansicht"] [data-row-key]')
-      .map((tr) => tr.getAttribute("data-row-key"));
+    const namen = queryAll("[data-zeile]").map((zeile) => zeile.getAttribute("data-zeile"));
     expect(namen).toEqual(["schrank-1", "schrank-alt", "schrank-gf"]);
   });
 
@@ -236,31 +216,25 @@ describe("LagerorteListe", () => {
    */
   it("kennzeichnet stillgelegte Schraenke UND zeigt ihre Postenzahl", async () => {
     await mount(<LagerorteListe zeilen={ZEILEN} />);
-    const zeile = query('[data-row-key="schrank-alt"]').textContent;
-    expect(zeile).toContain("Stillgelegt");
-    expect(zeile).toContain("3");
-  });
-
-  it("zeigt einen gedämpften Strich statt eines leeren Hinweises", async () => {
-    await mount(<LagerorteListe zeilen={ZEILEN} />);
-    expect(query('[data-row-key="schrank-1"]').textContent).toContain("—");
+    const zeile = query('[data-zeile="schrank-alt"]').textContent;
+    expect(zeile).toContain("3 Posten, stillgelegt");
   });
 
   it("zeigt die Postenzahl je Schrank", async () => {
     await mount(<LagerorteListe zeilen={ZEILEN} />);
-    expect(query('[data-row-key="schrank-1"]').textContent).toContain("4");
-    expect(query('[data-row-key="schrank-gf"]').textContent).toContain("2");
+    expect(query('[data-zeile="schrank-1"]').textContent).toContain("4 Posten");
+    expect(query('[data-zeile="schrank-gf"]').textContent).toContain("2 Posten");
   });
 
-  it("trägt je Zeile Bearbeiten, Status und Löschen im Aktionsmenü", async () => {
+  it("trägt je Zeile Status und Löschen im Aktionsmenü", async () => {
     await mount(<LagerorteListe zeilen={ZEILEN} />);
-    const aktive = query('[data-row-key="schrank-1"]');
+    const aktive = query('[data-zeile="schrank-1"]');
     expect(aktive.querySelector("button[aria-label='Aktionen für Schrank 1']")).not.toBeNull();
-    expect(await menueOeffnen(aktive)).toEqual(["Bearbeiten", "Stilllegen", "Löschen"]);
+    expect(await menueOeffnen(aktive)).toEqual(["Stilllegen", "Löschen"]);
     await unmount();
 
     await mount(<LagerorteListe zeilen={ZEILEN} />);
-    const inaktive = query('[data-row-key="schrank-alt"]');
+    const inaktive = query('[data-zeile="schrank-alt"]');
     expect(await menueOeffnen(inaktive)).toContain("Wieder aufnehmen");
   });
 });
@@ -278,7 +252,7 @@ describe("LagerorteListe", () => {
  */
 describe("Schrank löschen", () => {
   async function dialogOeffnen(rowKey: string): Promise<void> {
-    await aktionWaehlen(query(`[data-row-key="${rowKey}"]`), "Löschen");
+    await aktionWaehlen(query(`[data-zeile="${rowKey}"]`), "Löschen");
     await warteAuf(
       () => document.body.querySelector(".ant-modal [data-rolle='loeschen'], .ant-modal [data-rolle='fachwarnung']") !== null,
       "Löschdialog fertig geprüft",
@@ -288,7 +262,7 @@ describe("Schrank löschen", () => {
   it("trägt an JEDER Zeile einen Löscheintrag — auch an der mit Bestand", async () => {
     for (const { id } of ZEILEN) {
       await mount(<LagerorteListe zeilen={ZEILEN} />);
-      expect(await menueOeffnen(query(`[data-row-key="${id}"]`))).toContain("Löschen");
+      expect(await menueOeffnen(query(`[data-zeile="${id}"]`))).toContain("Löschen");
       await unmount();
     }
     // Die Fixture belegt, dass die Sichtbarkeit NICHT an der Postenzahl haengt.
@@ -441,8 +415,8 @@ describe("Neuer Schrank", () => {
 describe("Schrank bearbeiten", () => {
   it("öffnet mit den bestehenden Werten und speichert die Änderung", async () => {
     await mount(<LagerorteListe zeilen={ZEILEN} />);
-    const zeile = query('[data-row-key="schrank-gf"]');
-    await aktionWaehlen(zeile, "Bearbeiten");
+    const zeile = query('[data-zeile="schrank-gf"]');
+    await clickElement(Array.from(zeile.querySelectorAll("button")).find((b) => b.textContent?.includes("GF-Schrank"))!);
     await warteAuf(
       () => document.body.querySelector("[role='dialog']") !== null,
       "Bearbeiten-Modal",
@@ -464,71 +438,74 @@ describe("Schrank bearbeiten", () => {
 describe("Schrank stilllegen / wieder aufnehmen", () => {
   it("legt einen aktiven Schrank still", async () => {
     await mount(<LagerorteListe zeilen={ZEILEN} />);
-    const zeile = query('[data-row-key="schrank-1"]');
+    const zeile = query('[data-zeile="schrank-1"]');
     await aktionWaehlen(zeile, "Stilllegen");
     await warte();
 
     expect(mocks.setSchrankAktiv).toHaveBeenCalledWith({ id: "schrank-1", aktiv: false });
     expect(mocks.refresh).toHaveBeenCalledOnce();
+    expect(meldung()).toContain("Schrank 1 ist stillgelegt");
+
+    await clickElement(knopfMitText("Rückgängig"));
+    await warte();
+    expect(mocks.setSchrankAktiv).toHaveBeenLastCalledWith({ id: "schrank-1", aktiv: true });
   });
 
   it("nimmt einen stillgelegten Schrank wieder auf", async () => {
     await mount(<LagerorteListe zeilen={ZEILEN} />);
-    const zeile = query('[data-row-key="schrank-alt"]');
+    const zeile = query('[data-zeile="schrank-alt"]');
     await aktionWaehlen(zeile, "Wieder aufnehmen");
     await warte();
 
     expect(mocks.setSchrankAktiv).toHaveBeenCalledWith({ id: "schrank-alt", aktiv: true });
   });
 
-  /**
-   * PR-BEFUND: `statusUmschalten` verwarf `{ ok: false }` bisher stillschweigend
-   * und rief `router.refresh()` unbedingt auf — die Zeile laed unveraenderte
-   * Daten neu, ohne dass die verwaltende Person je erfaehrt, dass ihr
-   * Statuswechsel nicht stattfand. Die Meldung steht ABSICHTLICH IN DER ZEILE
-   * (nicht in einem Dialog, den es fuer den Statusknopf nicht gibt) — direkt
-   * unter dem Knopf, den die Person gerade gedrueckt hat.
-   */
-  it("zeigt bei einem abgelehnten Umschalten eine Meldung IN DER ZEILE und behält den Status", async () => {
-    mocks.setSchrankAktiv.mockResolvedValueOnce({
-      ok: false,
-      fehler: "Der Status des Schranks konnte nicht geändert werden. Versuch es bitte noch einmal.",
-    });
+  it("zeigt bei einem abgelehnten Umschalten den Grund und lädt nicht neu", async () => {
+    const fehler = "Der Status des Schranks konnte nicht geändert werden. Versuch es bitte noch einmal.";
+    mocks.setSchrankAktiv.mockResolvedValueOnce({ ok: false, fehler });
     await mount(<LagerorteListe zeilen={ZEILEN} />);
-    const zeile = query('[data-row-key="schrank-1"]');
-    await aktionWaehlen(zeile, "Stilllegen");
-    await warteAuf(
-      () => zeile.querySelector(".ant-alert-warning") !== null,
-      "Fehlermeldung an der Zeile",
-    );
+    await aktionWaehlen(query('[data-zeile="schrank-1"]'), "Stilllegen");
 
-    expect(zeile.textContent).toContain("Der Status des Schranks konnte nicht geändert werden. Versuch es bitte noch einmal.");
-    // ⚠️ DIE TRAGENDE ZUSICHERUNG: KEIN Reload auf einen abgelehnten
-    // Statuswechsel. Ohne den Fix riefe `statusUmschalten` `router.refresh()`
-    // unbedingt auf und quittierte den Fehlschlag damit als Erfolg — genau
-    // das faengt diese Zeile, nicht die Beschriftung unten.
+    expect(meldung()).toContain(fehler);
     expect(mocks.refresh).not.toHaveBeenCalled();
-    // Der Knopf zeigt weiterhin "Stilllegen" — aber das allein ist KEIN
-    // Regressionstest (Fallen 10-12: eine Zeile misst sonst etwas anderes,
-    // als sie behauptet): die Beschriftung liest `zeile.aktiv` direkt aus der
-    // Prop, die dieser Test nie aendert, und staende auch ohne den Fix hier.
-    // Sie steht trotzdem, weil sie dokumentiert, was die Person NACH dem
-    // Fehlschlag tatsaechlich sieht (seit IDA-393 im Aktionsmenü der Zeile).
-    expect(await menueOeffnen(zeile)).toContain("Stilllegen");
   });
 
-  it("faengt eine abgelehnte Anfrage (try ohne catch war die Luecke) und zeigt eine Meldung", async () => {
+  it("fängt eine abgebrochene Anfrage und zeigt eine Meldung", async () => {
     mocks.setSchrankAktiv.mockRejectedValueOnce(new Error("offline"));
     await mount(<LagerorteListe zeilen={ZEILEN} />);
-    const zeile = query('[data-row-key="schrank-1"]');
-    await aktionWaehlen(zeile, "Stilllegen");
-    await warteAuf(
-      () => zeile.querySelector(".ant-alert-warning") !== null,
-      "Fehlermeldung an der Zeile nach abgelehnter Anfrage",
-    );
+    await aktionWaehlen(query('[data-zeile="schrank-1"]'), "Stilllegen");
 
-    expect(zeile.textContent).toContain("Der Status konnte nicht geändert werden. Versuch es bitte noch einmal.");
+    expect(meldung()).toContain("Das konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("Reihenfolge (Greiffolge)", () => {
+  const pfeil = (name: string) => query<HTMLButtonElement>(`button[aria-label='${name}']`);
+
+  it("tauscht zwei Nachbarn und schreibt nur, was sich ändert", async () => {
+    await mount(<LagerorteListe zeilen={ZEILEN} />);
+    await clickElement(pfeil("GF-Schrank nach oben"));
+    await warte();
+
+    // Schrank 1 behält die 10; die beiden anderen rücken auf 20 und 30.
+    expect(mocks.updateSchrank.mock.calls.map(([werte]) => werte)).toEqual([
+      { id: "schrank-gf", name: "GF-Schrank", zugangshinweis: "Zugang über LvD — anrufen", sortierung: 20 },
+      { id: "schrank-alt", name: "Altschrank", zugangshinweis: undefined, sortierung: 30 },
+    ]);
+    expect(meldung()).toContain("Reihenfolge geändert");
+  });
+
+  it("sperrt den Pfeil am Rand und hält beim ersten Fehler an", async () => {
+    mocks.updateSchrank.mockResolvedValueOnce({ ok: false, fehler: "Geht gerade nicht." });
+    await mount(<LagerorteListe zeilen={ZEILEN} />);
+    expect(pfeil("Schrank 1 nach oben").disabled).toBe(true);
+    expect(pfeil("GF-Schrank nach unten").disabled).toBe(true);
+    await clickElement(pfeil("Schrank 1 nach unten"));
+    await warte();
+
+    expect(mocks.updateSchrank).toHaveBeenCalledOnce();
+    expect(meldung()).toContain("Geht gerade nicht.");
   });
 });
 

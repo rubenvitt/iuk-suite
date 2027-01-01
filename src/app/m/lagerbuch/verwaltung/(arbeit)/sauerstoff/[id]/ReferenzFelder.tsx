@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
-import { AutoComplete, Input, InputNumber } from "antd";
+import { useState, useTransition } from "react";
+import { Input, InputNumber } from "antd";
 import dayjs from "dayjs";
 import { flascheSpeichern } from "../../../../_actions/sauerstoff";
 import {
@@ -12,8 +12,8 @@ import {
 import { Stammdaten, StammdatenEingabe } from "../../../../_ui/Stammdaten";
 import { MonatsFeld } from "../../../../_ui/MonatsFeld";
 import { keinMonat, monatAusPicker } from "../../../../_ui/monat";
-import { fmtVerfallLang } from "../../../../_lib/format";
-import { vorschlagSuche } from "@/core/formular/auswahl";
+import type { LagerortOption } from "../../../../_lib/lesepfade/bz";
+import { fachWerte, PillenFeld, standortWerte } from "../../../../_ui/Pillen";
 import { ohneFelder } from "../../../../_ui/feldFehler";
 
 const SPEICHER_FEHLER = "Die Sauerstoffflasche konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
@@ -40,45 +40,20 @@ type ReferenzWerte = {
   verfall: string | null;
 };
 
-/**
- * DIE STAMMDATEN DER FLASCHE — SEIT IDA-239 EIN LESEMODUS MIT „BEARBEITEN".
- *
- * Vorher standen die vier Felder offen VOR „Neue Messung", der häufigsten
- * Aufgabe dieser Seite, und speicherten beim Verlassen bzw. nach 400 ms. Jetzt
- * stehen sie unter dem Verlauf zum Lesen; „Speichern" schreibt, „Abbrechen"
- * verwirft. Der Entwurf entsteht beim Klick auf „Bearbeiten" aus den
- * Serverwerten und gehört dann der Person.
- *
- * ⚠️ DER AUFRUFER SETZT `key={id}`: beim Wechsel auf eine ANDERE Flasche darf
- * kein offener Entwurf der vorigen stehen bleiben.
- */
-export function ReferenzFelder({
-  zusatz,
-  faecher = null,
-  ...start
-}: ReferenzWerte & {
-  /** IDA-441: die Fächer der Einheit (Vorschläge); `null`, wenn die Flasche nicht auf einer Einheit steht. */
-  faecher?: string[] | null;
-  /** Unter der Liste: Status und Löschen (IDA-239, vorher im Seitenkopf). */
-  zusatz?: ReactNode;
-}) {
-  const [bearbeiten, setBearbeiten] = useState(false);
+/** Die Angaben einer Flasche. ⚠️ Der Aufrufer setzt `key={id}`: kein Entwurf der vorigen Flasche. */
+export function ReferenzFelder({ lagerorte, ...start }: ReferenzWerte & { lagerorte: LagerortOption[] }) {
   const [entwurf, setEntwurf] = useState<ReferenzWerte>(start);
   const [fehler, setFehler] = useState<string | null>(null);
   const [feldFehler, setFeldFehler] = useState<Record<string, string>>({});
   /** IDA-448: getippter Text im Monatsfeld, der kein Monat ist (s. `MonatsFeld`). */
   const [verfallUngueltig, setVerfallUngueltig] = useState<string | null>(null);
+  const [gespeichert, setGespeichert] = useState(false);
   const [laeuft, starten] = useTransition();
-
-  function umschalten(an: boolean): void {
-    setFehler(null);
-    setFeldFehler({});
-    setVerfallUngueltig(null);
-    setEntwurf(start);
-    setBearbeiten(an);
-  }
+  const ort = lagerorte.find((o) => o.id === entwurf.lagerortId);
+  const faecher = ort?.typ === "fahrzeug" ? ort.faecher ?? [] : null;
 
   function aendern(aenderung: Partial<ReferenzWerte>): void {
+    setGespeichert(false);
     setEntwurf((vorher) => ({ ...vorher, ...aenderung }));
     setFeldFehler((vorher) => ohneFelder(vorher, aenderung));
   }
@@ -116,7 +91,7 @@ export function ReferenzFelder({
           setFeldFehler(ergebnis.feldFehler ?? {});
           return;
         }
-        setBearbeiten(false);
+        setGespeichert(true);
       } catch {
         setFehler(SPEICHER_FEHLER);
       }
@@ -127,48 +102,27 @@ export function ReferenzFelder({
      Nennfuelldruck aendert, aendert mit, was derselbe Prozentwert in bar
      bedeutet. Und bar ist die Einheit, in der jemand spaeter am Manometer
      abliest — der Prozentwert allein ist dort nicht pruefbar. */
-  const werte = bearbeiten ? entwurf : start;
-  const grenzeBar = werte.nennfuelldruckBar > 0
-    ? wechselGrenzeBar(werte.nennfuelldruckBar, werte.wechselAbProzent)
+  
+  const grenzeBar = entwurf.nennfuelldruckBar > 0
+    ? wechselGrenzeBar(entwurf.nennfuelldruckBar, entwurf.wechselAbProzent)
     : null;
 
   return (
-    <Stammdaten
-      bearbeiten={bearbeiten}
-      onBearbeiten={umschalten}
-      laeuft={laeuft}
-      onSpeichern={speichern}
-      fehler={fehler}
-      zusatz={zusatz}
-      hinweis={grenzeBar === null
-        ? undefined
-        : `Der Wechselhinweis erscheint ab ${grenzeBar} bar und darunter.`}
-      felder={[
-        { name: "Name", wert: start.name },
-        { name: "Größe", wert: start.groesseLiter === null ? "–" : `${start.groesseLiter} l` },
-        { name: "Nennfülldruck", wert: `${start.nennfuelldruckBar} bar` },
-        { name: "Wechselhinweis ab", wert: `${start.wechselAbProzent} %` },
-        ...(faecher !== null ? [{ name: "Fach", wert: start.fachLabel ?? "– (bitte eintragen)" }] : []),
-        {
-          name: "Verfall",
-          wert: start.verfall ? fmtVerfallLang(start.verfall) : "– (trägt der nächste Check ein)",
-        },
-      ]}
-      eingaben={(
-        <>
-          {faecher !== null ? (
-            <StammdatenEingabe label="Fach" fehler={feldFehler.fachLabel}>
-              <AutoComplete
-                aria-label="Fach"
-                value={entwurf.fachLabel ?? ""}
-                options={faecher.map((f) => ({ value: f }))}
-                showSearch={vorschlagSuche(faecher)}
-                onChange={(fachLabel: string) => aendern({ fachLabel })}
-                style={{ width: "100%" }}
-              />
+    <Stammdaten laeuft={laeuft} gespeichert={gespeichert} onSpeichern={speichern} fehler={fehler}>
+          <StammdatenEingabe label="Standort" fehler={feldFehler.lagerortId} breit>
+            <PillenFeld
+              name="Standort" werte={standortWerte(lagerorte)} value={entwurf.lagerortId}
+              onChange={(id) => { if (id && id !== entwurf.lagerortId) aendern({ lagerortId: id, fachLabel: id === start.lagerortId ? start.fachLabel : null }); }}
+            />
+          </StammdatenEingabe>
+          {faecher === null ? null : (
+            <StammdatenEingabe label="Fach" fehler={feldFehler.fachLabel} breit={faecher.length > 0}>
+              {faecher.length > 0
+                ? <PillenFeld name="Fach" werte={fachWerte(faecher, entwurf.fachLabel)} value={entwurf.fachLabel} onChange={(fachLabel) => aendern({ fachLabel })} />
+                : <Input aria-label="Fach" autoComplete="off" value={entwurf.fachLabel ?? ""} onChange={(e) => aendern({ fachLabel: e.target.value })} />}
             </StammdatenEingabe>
-          ) : null}
-          <StammdatenEingabe label="Verfall (vom Etikett)" fehler={feldFehler.verfall}>
+          )}
+          <StammdatenEingabe label="Verfall" fehler={feldFehler.verfall}>
             <MonatsFeld
               aria-label="Verfall vom Etikett"
               value={entwurf.verfall ? dayjs(`${entwurf.verfall}-01`) : null}
@@ -209,7 +163,7 @@ export function ReferenzFelder({
               style={{ width: "100%" }}
             />
           </StammdatenEingabe>
-          <StammdatenEingabe label="Wechselhinweis ab (%)" fehler={feldFehler.wechselAbProzent}>
+          <StammdatenEingabe label={grenzeBar === null ? "Wechseln ab" : `Wechseln ab ${grenzeBar} bar`} fehler={feldFehler.wechselAbProzent}>
             <InputNumber<number>
               min={O2_WECHSEL_MIN_PROZENT}
               max={O2_WECHSEL_MAX_PROZENT}
@@ -227,8 +181,6 @@ export function ReferenzFelder({
               style={{ width: "100%" }}
             />
           </StammdatenEingabe>
-        </>
-      )}
-    />
+    </Stammdaten>
   );
 }

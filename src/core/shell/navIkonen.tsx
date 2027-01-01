@@ -20,6 +20,7 @@ export const NAV_IKONEN: Record<NavIkonName, Icons8Name> = {
   verfall: "calendar-expired",
   fahrzeuge: "truck",
   vorlagen: "layout",
+  taschen: "bag",
   checks: "checked-checkbox",
   bz: "heart-pulse",
   sauerstoff: "wind",

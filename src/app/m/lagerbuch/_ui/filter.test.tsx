@@ -157,7 +157,7 @@ describe("useUrlFilter", () => {
   });
 });
 
-describe("usePathname kommt im Modul genau einmal vor", () => {
+describe("usePathname kommt im Modul nur an den zwei bekannten Stellen vor", () => {
   it("nur in _ui/useUrlFilter.ts", () => {
     const treffer: string[] = [];
     const suche = (verzeichnis: string) => {
@@ -175,6 +175,7 @@ describe("usePathname kommt im Modul genau einmal vor", () => {
       }
     };
     suche("src/app/m/lagerbuch");
-    expect(treffer).toEqual(["_ui/useUrlFilter.ts"]);
+    // IDA-538: die Bereichsreiter lesen den Pfad, um den offenen Reiter zu markieren.
+    expect(treffer).toEqual(["_ui/Bereichsreiter.tsx", "_ui/useUrlFilter.ts"]);
   });
 });

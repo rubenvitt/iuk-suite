@@ -1,18 +1,15 @@
 "use client";
 
-/**
- * DIE MÄNGEL IN DER VERWALTUNG (IDA-298) — eine Karte je Meldung, mit Fotos, Erledigen und Wieder öffnen.
- *
- * Bekommt nur serialisierbare Props (Falle 9); die Zeiten formatiert der Server in der Suite-Zone.
- */
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { App, Button, Card, Flex, Image, Input, Modal, Tag, Typography } from "antd";
-import { Ruhezustand } from "@/core/ruhe";
-import { SPACE } from "@/core/theme/tokens";
+import { Button, Image, Input } from "antd";
 import { mangelErledigen, mangelWiederOeffnen } from "../../../_actions/maengel";
 import { VERMERK_MAX } from "../../../_lib/maengel/meldung";
 import { mangelFotoPfad, verwaltungDetailPfad } from "../../../_lib/verwaltungPfad";
+import { Blatt } from "../../../_ui/fachblatt/Blatt";
+import s from "../../../_ui/fachblatt/fachblatt.module.css";
+import { Gruppe, Nichts, Stueckweise, Zeile } from "../../../_ui/fachblatt/Liste";
+import { useTat, type Tat } from "../../../_ui/useTat";
 
 export interface MangelKarte {
   id: string;
@@ -25,142 +22,89 @@ export interface MangelKarte {
   gemeldet: string;
   erledigt: string | null;
   erledigtVermerk: string | null;
-  /** IDA-377: das betroffene Gerät; die Karte verlinkt auf seine Seite. */
   geraet: { id: string; name: string } | null;
-  /** IDA-377: vom Fahrzeug-Check angelegt, nicht von Hand gemeldet. */
   ausCheck: boolean;
 }
 
-function Fotos({ m }: { m: MangelKarte }) {
-  if (m.fotos === 0) return null;
-  return (
-    <Image.PreviewGroup>
-      <Flex gap={SPACE.sm} wrap>
-        {Array.from({ length: m.fotos }, (_, n) => (
-          <Image
-            key={n}
-            src={mangelFotoPfad(m.id, n)}
-            alt={`Foto ${n + 1} zum Mangel an ${m.ort}`}
-            width={96}
-            height={96}
-            style={{ objectFit: "cover", borderRadius: 8 }}
-          />
-        ))}
-      </Flex>
-    </Image.PreviewGroup>
-  );
-}
+const titel = (m: MangelKarte) => [m.geraet?.name, m.punkte.join(", ")].filter(Boolean).join(": ") || m.beschreibung || "Mangel";
 
-function Inhalt({ m }: { m: MangelKarte }) {
-  return (
-    <Flex vertical gap={SPACE.sm}>
-      {m.geraet && (
-        <Link href={verwaltungDetailPfad("geraete", m.geraet.id)} data-rolle="mangel-geraet">
-          {m.geraet.name}
-        </Link>
-      )}
-      {m.punkte.length > 0 && (
-        <Flex gap={SPACE.xs} wrap>
-          {m.punkte.map((p) => <Tag key={p}>{p}</Tag>)}
-        </Flex>
-      )}
-      {m.beschreibung && <Typography.Paragraph style={{ marginBlockEnd: 0, whiteSpace: "pre-wrap" }}>{m.beschreibung}</Typography.Paragraph>}
-      <Fotos m={m} />
-      <Typography.Text type="secondary">
-        Gemeldet {m.gemeldet}{m.ausCheck ? " beim Check" : ""}{m.melderName ? ` von ${m.melderName}` : ""}
-        {m.ortAktiv ? "" : " · Ort ist stillgelegt"}
-      </Typography.Text>
-    </Flex>
-  );
-}
-
-export function OffeneMaengel({ maengel }: { maengel: MangelKarte[] }) {
-  const { message } = App.useApp();
-  const [offen, setOffen] = useState<MangelKarte | null>(null);
+/** Mängel als Zeilen; ein Tipp öffnet alles dazu. */
+export function MaengelZeilen({ zeilen, tat }: { zeilen: MangelKarte[]; tat: Tat }) {
+  const [id, setId] = useState<string | null>(null);
   const [vermerk, setVermerk] = useState("");
-  const [laeuft, start] = useTransition();
-
-  if (maengel.length === 0) return <Ruhezustand figur="erledigt" titel="Kein offener Mangel" />;
-
-  function erledigen(): void {
-    if (!offen) return;
-    start(async () => {
-      const r = await mangelErledigen({ id: offen.id, vermerk }).catch(() => ({ ok: false as const, fehler: "Keine Verbindung. Prüf dein Netz und versuch es noch einmal." }));
-      if (r.ok) {
-        void message.success(`Mangel an ${offen.ort} erledigt.`);
-        setOffen(null);
-        setVermerk("");
-      } else {
-        void message.warning(r.fehler);
-      }
-    });
-  }
-
+  const m = zeilen.find((x) => x.id === id);
   return (
     <>
-      <Flex vertical gap={SPACE.md} data-rolle="maengel-offen">
-        {maengel.map((m) => (
-          <Card
-            key={m.id}
-            title={m.ort}
-            extra={<Button onClick={() => { setOffen(m); setVermerk(""); }}>Erledigt</Button>}
-            data-rolle="mangel-karte"
-          >
-            <Inhalt m={m} />
-          </Card>
-        ))}
-      </Flex>
-      <Modal
-        open={offen !== null}
-        title={offen ? `Mangel an ${offen.ort} erledigt` : undefined}
-        okText="Als erledigt vermerken"
-        cancelText="Abbrechen"
-        confirmLoading={laeuft}
-        onOk={erledigen}
-        onCancel={() => setOffen(null)}
-        destroyOnHidden
-      >
-        <Input.TextArea
-          aria-label="Vermerk"
-          value={vermerk}
-          maxLength={VERMERK_MAX}
-          autoSize={{ minRows: 2, maxRows: 6 }}
-          placeholder="Zum Beispiel: Glühbirne getauscht"
-          onChange={(e) => setVermerk(e.target.value)}
-        />
-      </Modal>
+      <Stueckweise zeilen={zeilen}>
+        {(x) => (
+          <Zeile
+            key={x.id} id={x.id} name={titel(x)} onOeffnen={() => { setId(x.id); setVermerk(""); }}
+            neben={[x.ort, x.ortAktiv ? null : "außer Dienst", titel(x) === x.beschreibung ? null : x.beschreibung].filter(Boolean).join(", ")}
+            wert={x.erledigt ?? x.gemeldet} klein={x.erledigtVermerk || (x.fotos === 0 ? undefined : x.fotos === 1 ? "1 Foto" : `${x.fotos} Fotos`)}
+          />
+        )}
+      </Stueckweise>
+      {m ? (
+        <Blatt titel={titel(m)} onZu={() => setId(null)}>
+          {m.beschreibung && m.beschreibung !== titel(m) ? <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{m.beschreibung}</p> : null}
+          {m.fotos === 0 ? null : (
+            <Image.PreviewGroup>
+              <div className={s.taten}>
+                {Array.from({ length: m.fotos }, (_, n) => (
+                  <Image
+                    key={n} src={mangelFotoPfad(m.id, n)} alt={`Foto ${n + 1} zum Mangel an ${m.ort}`} width={120} height={120}
+                    style={{ objectFit: "cover", borderRadius: 8 }}
+                  />
+                ))}
+              </div>
+            </Image.PreviewGroup>
+          )}
+          <div className={s.liste}>
+            <Zeile name="Wo" wert={m.ort} />
+            {m.geraet ? (
+              <Zeile name="Gerät" wert={<Link href={verwaltungDetailPfad("geraete", m.geraet.id)} data-rolle="mangel-geraet">{m.geraet.name}</Link>} />
+            ) : null}
+            <Zeile name="Gemeldet" wert={m.gemeldet} klein={[m.ausCheck ? "beim Check" : null, m.melderName].filter(Boolean).join(", ") || undefined} />
+            {m.erledigt ? <Zeile name="Erledigt" wert={m.erledigt} klein={m.erledigtVermerk ?? undefined} /> : null}
+          </div>
+          {m.erledigt ? (
+            <Button disabled={tat.laeuft} onClick={() => { tat.tue(() => mangelWiederOeffnen({ id: m.id }), "Wieder offen"); setId(null); }}>Wieder öffnen</Button>
+          ) : (
+            <form
+              style={{ display: "grid", gap: 16 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                tat.tue(() => mangelErledigen({ id: m.id, vermerk }), "Mangel erledigt", () => () => mangelWiederOeffnen({ id: m.id }));
+                setId(null);
+              }}
+            >
+              <label style={{ display: "grid", gap: 8 }}>
+                Vermerk
+                <Input.TextArea
+                  value={vermerk} maxLength={VERMERK_MAX} autoSize={{ minRows: 2, maxRows: 6 }} placeholder="Glühbirne getauscht"
+                  onChange={(e) => setVermerk(e.target.value)}
+                />
+              </label>
+              <Button type="primary" htmlType="submit" disabled={tat.laeuft}>Erledigt</Button>
+            </form>
+          )}
+        </Blatt>
+      ) : null}
     </>
   );
 }
 
-export function ErledigteMaengel({ maengel }: { maengel: MangelKarte[] }) {
-  const { message } = App.useApp();
-  const [laeuft, start] = useTransition();
-
-  if (maengel.length === 0) return <Ruhezustand figur="lagerbuch" titel="Noch nichts erledigt" groesse="klein" />;
-
-  function wiederOeffnen(m: MangelKarte): void {
-    start(async () => {
-      const r = await mangelWiederOeffnen({ id: m.id }).catch(() => ({ ok: false as const, fehler: "Keine Verbindung. Prüf dein Netz und versuch es noch einmal." }));
-      if (r.ok) void message.success(`Mangel an ${m.ort} ist wieder offen.`);
-      else void message.warning(r.fehler);
-    });
-  }
-
+export function MaengelListe({ offen, erledigt }: { offen: MangelKarte[]; erledigt: MangelKarte[] }) {
+  const tat = useTat();
   return (
-    <Flex vertical gap={SPACE.md} data-rolle="maengel-erledigt">
-      {maengel.map((m) => (
-        <Card
-          key={m.id}
-          title={m.ort}
-          extra={<Button type="link" disabled={laeuft} onClick={() => wiederOeffnen(m)}>Wieder öffnen</Button>}
-        >
-          <Inhalt m={m} />
-          <Typography.Paragraph style={{ marginBlock: `${SPACE.sm}px 0` }}>
-            Erledigt {m.erledigt}{m.erledigtVermerk ? `: ${m.erledigtVermerk}` : ""}
-          </Typography.Paragraph>
-        </Card>
-      ))}
-    </Flex>
+    <>
+      <div data-rolle="maengel-offen">
+        {offen.length === 0 ? <Nichts>Kein offener Mangel</Nichts> : <Gruppe titel="Offen"><MaengelZeilen zeilen={offen} tat={tat} /></Gruppe>}
+      </div>
+      {erledigt.length === 0 ? null : (
+        <div data-rolle="maengel-erledigt"><Gruppe titel="Erledigt"><MaengelZeilen zeilen={erledigt} tat={tat} /></Gruppe></div>
+      )}
+      {tat.leiste}
+    </>
   );
 }

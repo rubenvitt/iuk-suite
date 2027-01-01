@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { devLogin } from "./fixtures";
+import { devLogin, klickeWennRuhig } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
 
 /*
@@ -158,16 +158,7 @@ test.describe("Lagerbuch UX-Verbesserungen", () => {
   test("Navigation traegt Zeichen und die Seite antwortet", async ({ page }) => {
     const antwort = await page.goto(lagerbuchUrl("/verwaltung"));
     expect(antwort?.status()).toBe(200);
-    // 18 seit DRK-305: „Entnahme“ und „Check durchführen“ führen in den
-    // Helfer-Ast und tragen eigene Zeichen (`pruefen`, `entnahme` in
-    // `core/shell/navIkonen.tsx`). 19 seit DRK-312: „Ortsetiketten“ trägt mit
-    // `ortsetiketten` (PiMapPinArea) ein eigenes — „Etiketten“ steht im selben
-    // Abschnitt, und zwei gleiche Zeichen wären dort nicht auseinanderzuhalten.
-    // 20 seit DRK-313 („Auffüllen“, `auffuellen`/PiHandArrowUp — die Spiegelung
-    // von `entnahme`, die beiden stehen direkt übereinander) und 21 seit DRK-314
-    // („Entnahmebox“, `entnahmebox`), jeweils aus demselben Grund: zwei Einträge
-    // im selben Abschnitt mit demselben Zeichen sind in der Leiste nicht zu
-    // unterscheiden. 22 seit IDA-261 („Statistik“, `statistik`), 23 seit IDA-298 („Mängel“, `maengel`), 24 seit IDA-441 („Fachpläne“, `fachplaene`), 25 seit IDA-450 („Bund-Lager“, `bundlager`), 26 seit IDA-479 („Verbrauch“, `verbrauch`), 27 seit IDA-485 („Zählung erfassen“, `zaehlung`).
+    // Sechs seit IDA-538: fünf Bereiche und „Einrichten“. Was darunter liegt, steht als Reiter auf der Seite.
     // Die Zahl steht in `_lib/nav.test.ts` ausgeschrieben; HIER wird geprüft,
     // dass jedes davon wirklich ein SVG rendert — ein unbekannter Schlüssel
     // rendert stillschweigend NICHTS (`NavIkone`), und genau das sähe kein
@@ -179,20 +170,15 @@ test.describe("Lagerbuch UX-Verbesserungen", () => {
     // stimmte dann aus dem falschen Grund.
     await expect(
       page.getByTestId("modulleiste").getByTestId("nav-link").locator("svg"),
-    ).toHaveCount(27, { timeout: 10_000 });
+    ).toHaveCount(6, { timeout: 10_000 });
   });
 
-  /*
-   * Die BZ-Uebersicht (verwaltung/(arbeit)/bz/page.tsx) rendert die
-   * Kennzahlleiste mit vier Kacheln. Zwei charakteristische Beschriftungen
-   * genuegen als Nachweis, dass die Portierung dieselbe Leiste tatsaechlich
-   * ausliefert statt nur im Unit-Test zu existieren. Keine Falle-Nummer:
-   * bz/page.tsx zitiert selbst keine der docs/design/README-Fallen, und
-   * keine passt hier eigenstaendig.
-   */
-  test("BZ-Uebersicht zeigt die Kennzahlleiste", async ({ page }) => {
-    await page.goto(lagerbuchUrl("/verwaltung/bz"));
-    await expect(page.getByText("Ø Akku-Lebensdauer")).toBeVisible();
-    await expect(page.getByText("Überfällig / nie geprüft")).toBeVisible();
+  /* Die E2E-Datenbank führt kein Blutzuckergerät; die Zeilen prüft `bz/page.test.tsx`. */
+  test("Die Blutzucker-Übersicht steht und bietet ein neues Gerät an", async ({ page }) => {
+    const antwort = await page.goto(lagerbuchUrl("/verwaltung/bz"));
+    expect(antwort?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1, name: "Blutzucker" })).toBeVisible();
+    await klickeWennRuhig(page.getByRole("button", { name: "Neues BZ-Gerät" }));
+    await expect(page.getByRole("dialog").getByRole("group", { name: "Standort" })).toBeVisible();
   });
 });

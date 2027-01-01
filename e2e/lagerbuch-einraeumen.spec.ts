@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { zeileMit } from "./helpers/verwaltung";
 import { devLogin, klickeWennRuhig } from "./fixtures";
 import {
   E2E_TOKEN_HELFER,
@@ -70,7 +71,7 @@ async function mengeInBox(page: Page): Promise<number> {
   expect(antwort?.status(), "/verwaltung/entnahmebox: HTTP").toBe(200);
   await page.waitForLoadState("networkidle");
 
-  const zeile = page.locator("[data-row-key]").filter({ hasText: ARTIKEL_NAME });
+  const zeile = zeileMit(page.getByRole("region", { name: "In der Box" }), ARTIKEL_NAME);
   if (await zeile.count() === 0) return 0;
   return Number((await zeile.first().innerText()).match(/(\d+)\s+Stk\./)![1]);
 }
@@ -81,10 +82,10 @@ async function bestandImHandlager(page: Page): Promise<number> {
   expect(antwort?.status(), "/verwaltung/artikel: HTTP").toBe(200);
   await page.waitForLoadState("networkidle");
 
-  // Ueber die Suche, NIE ueber Bildlauf: die Tabelle virtualisiert ab 150
-  // Zeilen, und der Artikel landet alphabetisch irgendwo.
+  // Ueber die Suche, NIE ueber Bildlauf: die Liste zeigt erst den Anfang, und
+  // der Artikel landet alphabetisch irgendwo.
   await page.getByRole("searchbox").fill(ARTIKEL_NAME);
-  const zeile = page.locator("[data-row-key]").filter({ hasText: ARTIKEL_NAME });
+  const zeile = zeileMit(page, ARTIKEL_NAME);
   await expect(zeile).toHaveCount(1);
   return Number((await zeile.innerText()).match(/(\d+)\s+Stk\./)![1]);
 }

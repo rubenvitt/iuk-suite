@@ -1,19 +1,13 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Alert, Button, Flex, Form, type TableProps } from "antd";
-import {
-  Kartentabelle,
-  nachText,
-  nachZahl,
-  trifftWert,
-  werteAlsFilter,
-} from "@/core/tabelle";
+import { Alert, Button, Flex, Form } from "antd";
 import { SPACE } from "@/core/theme/tokens";
 import { importArtikelCsv } from "../../../_actions/csv";
 import { parseArtikelCsv, type CsvZeile } from "../../../_lib/csv";
 import { SCHRIFT } from "../../../_lib/schrift";
-import s from "../../../_ui/verwaltung.module.css";
+import f from "../../../_ui/fachblatt/fachblatt.module.css";
+import { Gruppe, Stueckweise, Zeile } from "../../../_ui/fachblatt/Liste";
 
 export type CsvVorschauZeile = CsvZeile & { zeile: number };
 
@@ -21,6 +15,11 @@ type ImportErgebnis = {
   angelegt: number;
   fehler: string[];
 };
+
+/** Kopfzeile und ein Beispiel, damit niemand die Spalten nachlesen muss. */
+const VORLAGE = `data:text/csv;charset=utf-8,${encodeURIComponent(
+  "\uFEFFName;Einheit;Fach;Mindestbestand;Startbestand;Kategorie\r\nMullbinde 6 cm;Stk.;Verbandmaterial;20;40;Verbandmaterial\r\n",
+)}`;
 
 const IMPORT_LAUFZEITFEHLER =
   "Der CSV-Import konnte nicht abgeschlossen werden. Bitte erneut versuchen.";
@@ -43,83 +42,19 @@ export function vorschauAus(
   };
 }
 
-/**
- * KEIN `defaultSortOrder`: die Vorschau steht in DATEIREIHENFOLGE, und die ist
- * die einzige Ordnung, in der sich eine uebersprungene Zeile aus dem
- * Fehlerbericht („Zeile 7 …") wiederfinden laesst. Sortieren bleibt moeglich,
- * ist aber ein bewusster Griff.
- */
-function vorschauSpalten(
-  rows: CsvVorschauZeile[],
-): TableProps<CsvVorschauZeile>["columns"] {
-  return [
-    {
-      title: "Artikel",
-      dataIndex: "name",
-      key: "artikel",
-      sorter: nachText<CsvVorschauZeile>((zeile) => zeile.name),
-      render: (wert: string) => <span style={{ fontWeight: 600 }}>{wert}</span>,
-    },
-    {
-      title: "Fach",
-      dataIndex: "fach",
-      key: "fach",
-      sorter: nachText<CsvVorschauZeile>((zeile) => zeile.fach),
-      filters: werteAlsFilter(rows, (zeile) => zeile.fach),
-      onFilter: trifftWert<CsvVorschauZeile>((zeile) => zeile.fach),
-      render: (wert: string) => <span className={s.fach}>{wert}</span>,
-    },
-    {
-      // DRK-294 — die optionale sechste Spalte. Leer heisst „ohne Kategorie";
-      // der Strich zeigt, dass die Zelle gelesen wurde und nichts enthielt.
-      title: "Kategorie",
-      dataIndex: "kategorie",
-      key: "kategorie",
-      sorter: nachText<CsvVorschauZeile>((zeile) => zeile.kategorie),
-      filters: werteAlsFilter(rows, (zeile) => zeile.kategorie, {
-        ohneWertLabel: "ohne Kategorie",
-      }),
-      onFilter: trifftWert<CsvVorschauZeile>((zeile) => zeile.kategorie),
-      render: (wert: string | undefined) => wert ?? "–",
-    },
-    {
-      title: "Einheit",
-      dataIndex: "einheit",
-      key: "einheit",
-      filters: werteAlsFilter(rows, (zeile) => zeile.einheit),
-      onFilter: trifftWert<CsvVorschauZeile>((zeile) => zeile.einheit),
-    },
-    {
-      title: "Mindestbestand",
-      dataIndex: "mindestbestand",
-      key: "mindestbestand",
-      align: "right",
-      sorter: nachZahl<CsvVorschauZeile>((zeile) => zeile.mindestbestand),
-      render: (wert: number) => <span style={SCHRIFT.zahl}>{wert}</span>,
-    },
-    {
-      title: "Startbestand",
-      dataIndex: "startbestand",
-      key: "startbestand",
-      align: "right",
-      sorter: nachZahl<CsvVorschauZeile>((zeile) => zeile.startbestand),
-      render: (wert: number) => <span style={SCHRIFT.zahl}>{wert}</span>,
-    },
-  ];
-}
-
+/** Was die Datei anlegen würde. */
 export function VorschauTabelle({ rows }: { rows: CsvVorschauZeile[] }) {
   return (
-    <Kartentabelle<CsvVorschauZeile>
-      rowKey="zeile"
-      aria-label="Vorschau"
-      leer={{
-        nichts: "Keine gültige Zeile in der Datei.",
-        gefiltert: "Keine Zeile passt zum Filter.",
-      }}
-      dataSource={rows}
-      columns={vorschauSpalten(rows)}
-    />
+    <Gruppe titel={rows.length === 1 ? "1 Artikel" : `${rows.length} Artikel`}>
+      <Stueckweise zeilen={rows}>
+        {(z) => (
+          <Zeile
+            key={z.zeile} id={String(z.zeile)} name={z.name} neben={[z.kategorie, z.fach].filter(Boolean).join(", ")}
+            wert={`${z.startbestand} ${z.einheit}`} klein={`mindestens ${z.mindestbestand}`}
+          />
+        )}
+      </Stueckweise>
+    </Gruppe>
   );
 }
 
@@ -211,31 +146,29 @@ export function ImportForm() {
   return (
     <Form layout="vertical" onFinish={importieren}>
       <Flex vertical gap={SPACE.md}>
-        <Form.Item label="CSV-Datei">
+        <div className={f.taten}>
+          <Button disabled={laeuft} onClick={() => dateifeld.current?.click()}>CSV-Datei wählen</Button>
+          <Button href={VORLAGE} download="Artikel.csv">Vorlage laden</Button>
           <input
-            ref={dateifeld}
-            type="file"
-            accept=".csv,text/csv"
-            aria-label="CSV-Datei wählen"
-            disabled={laeuft}
-            onChange={(ereignis) => {
-              void dateiLesen(ereignis.currentTarget.files?.[0]);
-            }}
+            ref={dateifeld} type="file" accept=".csv,text/csv" aria-label="CSV-Datei" style={{ display: "none" }} disabled={laeuft}
+            onChange={(ereignis) => { void dateiLesen(ereignis.currentTarget.files?.[0]); }}
           />
-        </Form.Item>
-
-        <VorschauTabelle rows={vorschau.rows} />
+        </div>
+        {vorschau.rows.length > 0 ? <VorschauTabelle rows={vorschau.rows} /> : null}
         <Fehlerbericht fehler={vorschau.fehler} />
 
-        <Button
-          type="primary"
-          htmlType="submit"
-          data-rolle="import"
-          loading={laeuft}
-          disabled={laeuft || ergebnis !== null || vorschau.rows.length === 0}
-        >
-          Importieren
-        </Button>
+        {vorschau.rows.length > 0 ? (
+          <Button
+            type="primary"
+            htmlType="submit"
+            data-rolle="import"
+            style={{ justifySelf: "start", alignSelf: "flex-start" }}
+            loading={laeuft}
+            disabled={laeuft || ergebnis !== null || vorschau.rows.length === 0}
+          >
+            Importieren
+          </Button>
+        ) : null}
 
         {ergebnis ? (
           <Alert

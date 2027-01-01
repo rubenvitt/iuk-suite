@@ -18,3 +18,9 @@
  * keine Divergenz zwischen ihnen.
  */
 export const falte = (s: string): string => s.toLowerCase();
+
+/** IDA-538: jedes Wort des Begriffs muss vorkommen, in beliebiger Reihenfolge. Leer trifft alles. */
+export function trifft(heu: string, begriff: string): boolean {
+  const gefaltet = falte(heu);
+  return falte(begriff.trim()).split(/\s+/).every((wort) => gefaltet.includes(wort));
+}

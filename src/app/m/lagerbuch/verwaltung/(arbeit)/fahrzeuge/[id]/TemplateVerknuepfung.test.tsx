@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clickElement,
@@ -16,7 +15,6 @@ import type { Einheitenart } from "../../../../_lib/konstanten";
 import {
   TemplateVerknuepfung,
 } from "./TemplateVerknuepfung";
-import { optionTrifft } from "@/core/formular/auswahl";
 
 /** Was eine Action bei `ok: false` wirklich schickt: ihr eigener Satz. */
 const ACTION_SATZ = "Diese Vorlage gibt es nicht mehr. Lade die Seite neu.";
@@ -68,27 +66,16 @@ function knopf(text: string, portal = false): HTMLButtonElement {
 }
 
 async function waehleVorlage(text: string): Promise<void> {
-  const input = query<HTMLInputElement>("[aria-label='Vorlage']");
-  await act(async () => {
-    input.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  });
-  await warte();
-  const option = Array.from(document.body.querySelectorAll<HTMLElement>(
-    ".ant-select-item-option",
-  )).find((element) => (element.textContent ?? "").includes(text));
-  if (!option) throw new Error(`Vorlage nicht gefunden: ${text}`);
-  await clickElement(option);
+  await clickElement(knopf(text));
   await warte();
 }
+const gewaehlt = (): string[] => queryAll("button[aria-pressed='true']").map((b) => b.textContent ?? "");
+const moeglich = (): string[] => queryAll("button[aria-pressed]").map((b) => b.textContent ?? "");
+const tasten = (): string[] => queryAll("button:not([aria-pressed])").map((b) => (b.textContent ?? "").trim());
 
-async function loesenBestaetigen(): Promise<void> {
-  await clickElement(knopf("Verknüpfung lösen"));
-  await warte();
-  const bestaetigen = Array.from(document.body.querySelectorAll<HTMLButtonElement>(
-    ".ant-popconfirm-buttons button",
-  )).find((button) => (button.textContent ?? "").includes("Lösen"));
-  if (!bestaetigen) throw new Error("Lösen-Bestätigung fehlt");
-  await clickElement(bestaetigen);
+async function loesen(): Promise<void> {
+  await waehleVorlage("Ohne Vorlage");
+  await clickElement(knopf("Übernehmen"));
   await warte();
 }
 
@@ -137,17 +124,6 @@ async function mounten(
   );
 }
 
-async function offeneOptionen(): Promise<(string | null)[]> {
-  await act(async () => {
-    query("[aria-label='Vorlage']")
-      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  });
-  await warte();
-  return Array.from(document.body.querySelectorAll<HTMLElement>(
-    ".ant-select-item-option",
-  )).map((option) => option.textContent);
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(window, "getComputedStyle")
@@ -163,105 +139,56 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-describe("TemplateVerknuepfung — vier Actions und fuenf Bedienelemente", () => {
-  it("zeigt die verknuepfte Vorlage im Feld und fuehrt sie als Option", async () => {
+describe("TemplateVerknuepfung — was dasteht", () => {
+  it("zeigt die verknuepfte Vorlage gewaehlt zwischen den anderen", async () => {
     await mounten();
-
-    expect(query("[data-rolle='aktuelle-vorlage']").textContent)
-      .toContain("Aktuelle Altvorlage");
-    expect(query(".ant-select").textContent).toContain("Aktuelle Altvorlage");
-    expect(await offeneOptionen()).toEqual(["Aktuelle Altvorlage", "Vorlage Neu"]);
+    expect(gewaehlt()).toEqual(["Aktuelle Altvorlage"]);
+    expect(moeglich()).toEqual(["Ohne Vorlage", "Aktuelle Altvorlage", "Vorlage Neu"]);
+    expect(tasten()).toEqual(["Erneut übertragen", "Vorlage aus diesem Fahrzeug erstellen"]);
   });
 
   it("zeigt eine inaktive verknuepfte Vorlage mit Namen statt ID und stellt sie voran", async () => {
     await mounten(true, { id: "tpl-inaktiv", name: "Alte RTW-Vorlage" });
-
-    const feld = query(".ant-select").textContent ?? "";
-    expect(feld).toContain("Alte RTW-Vorlage");
-    expect(feld).not.toContain("tpl-inaktiv");
-    expect(await offeneOptionen())
-      .toEqual(["Alte RTW-Vorlage", "Aktuelle Altvorlage", "Vorlage Neu"]);
+    expect(gewaehlt()).toEqual(["Alte RTW-Vorlage"]);
+    expect(moeglich()).toEqual(["Ohne Vorlage", "Alte RTW-Vorlage", "Aktuelle Altvorlage", "Vorlage Neu"]);
   });
 
-  it("zeigt ohne Verknuepfung einen eindeutigen Leerzustand", async () => {
+  it("bietet ohne Verknuepfung nichts zum Uebertragen an", async () => {
     await mounten(true, null);
-
-    expect(query(".ant-select").textContent).toContain("Keine Vorlage verknüpft");
-    expect(knopf("Verknüpfen").disabled).toBe(true);
-    expect(knopf("Erneut übertragen").disabled).toBe(true);
-  });
-
-  it("rendert Select plus genau vier fachliche Action-Ausgaenge", async () => {
-    await mounten();
-    expect(query("[aria-label='Vorlage']")).toBeTruthy();
-    const erwarteteAusgaenge = [
-      "Verknüpfen",
-      "Erneut übertragen",
-      "Verknüpfung lösen",
-      "Vorlage aus diesem Fahrzeug erstellen",
-    ];
-    expect(queryAll<HTMLButtonElement>("button").map((button) => button.textContent?.trim()))
-      .toEqual(erwarteteAusgaenge);
-
-    const quelle = readFileSync(
-      "src/app/m/lagerbuch/verwaltung/(arbeit)/fahrzeuge/[id]/TemplateVerknuepfung.tsx",
-      "utf8",
-    );
-    expect(quelle).toContain("fahrzeugTemplateZuweisen");
-    expect(quelle).toContain("fahrzeugTemplateSync");
-    expect(quelle).toContain("fahrzeugTemplateLoesen");
-    expect(quelle).toContain("templateAusFahrzeug");
-    expect(quelle).not.toContain("templateAufFahrzeugeSyncen");
-  });
-
-  it("filtert den typed Select explizit ueber sein Label", () => {
-    expect(optionTrifft("neu", { value: "tpl-neu", label: "Vorlage Neu" })).toBe(true);
-    expect(optionTrifft("alt", { value: "tpl-neu", label: "Vorlage Neu" })).toBe(false);
+    expect(gewaehlt()).toEqual(["Ohne Vorlage"]);
+    expect(tasten()).toEqual(["Vorlage aus diesem Fahrzeug erstellen"]);
   });
 });
 
 describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
-  it("gibt Verknuepfen erst frei, wenn eine andere als die verknuepfte Vorlage gewaehlt ist", async () => {
+  it("bietet Uebernehmen nur bei einer anderen Wahl an", async () => {
     await mounten();
-    expect(knopf("Verknüpfen").disabled).toBe(true);
-
     await waehleVorlage("Vorlage Neu");
-    expect(knopf("Verknüpfen").disabled).toBe(false);
-
+    expect(tasten()).toEqual(["Übernehmen"]);
     await waehleVorlage("Aktuelle Altvorlage");
-    expect(knopf("Verknüpfen").disabled).toBe(true);
+    expect(tasten()).not.toContain("Übernehmen");
   });
 
   it("folgt einer geaenderten Verknuepfung und verwirft den alten Entwurf", async () => {
     await mounten();
     await waehleVorlage("Vorlage Neu");
-    expect(query(".ant-select").textContent).toContain("Vorlage Neu");
+    expect(gewaehlt()).toEqual(["Vorlage Neu"]);
 
-    // Loesen: der Server liefert keine Verknuepfung mehr.
     await rerender(
       <TemplateVerknuepfung
-        fahrzeugId="fz-1"
-        aktuelleVorlage={null}
-        vorlagen={VORLAGEN}
-        hatPositionen
-        einheitenart="fahrzeug"
+        fahrzeugId="fz-1" aktuelleVorlage={null}
+        vorlagen={VORLAGEN} hatPositionen einheitenart="fahrzeug"
       />,
     );
-    expect(query(".ant-select").textContent).toContain("Keine Vorlage verknüpft");
-    expect(knopf("Verknüpfen").disabled).toBe(true);
-
-    // Verknuepfen bzw. „aus Fahrzeug erstellen": neue Verknuepfung.
+    expect(gewaehlt()).toEqual(["Ohne Vorlage"]);
     await rerender(
       <TemplateVerknuepfung
-        fahrzeugId="fz-1"
-        aktuelleVorlage={{ id: "tpl-neu", name: "Vorlage Neu" }}
-        vorlagen={VORLAGEN}
-        hatPositionen
-        einheitenart="fahrzeug"
+        fahrzeugId="fz-1" aktuelleVorlage={{ id: "tpl-neu", name: "Vorlage Neu" }}
+        vorlagen={VORLAGEN} hatPositionen einheitenart="fahrzeug"
       />,
     );
-    expect(query(".ant-select").textContent).toContain("Vorlage Neu");
-    expect(knopf("Verknüpfen").disabled).toBe(true);
+    expect(gewaehlt()).toEqual(["Vorlage Neu"]);
+    expect(tasten()).not.toContain("Übernehmen");
   });
 
   // Im Browser gefunden (e2e/lagerbuch-vorlagenfeld.spec.ts): ohne Verwerfen
@@ -269,7 +196,7 @@ describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
   it("zeigt nach Verknuepfen und Loesen wieder den Leerzustand statt des alten Entwurfs", async () => {
     await mounten(true, null);
     await waehleVorlage("Vorlage Neu");
-    await clickElement(knopf("Verknüpfen"));
+    await clickElement(knopf("Übernehmen"));
     await warte();
     expect(mocks.zuweisen).toHaveBeenCalledWith({ fahrzeugId: "fz-1", templateId: "tpl-neu" });
 
@@ -282,7 +209,7 @@ describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
         einheitenart="fahrzeug"
       />,
     );
-    await loesenBestaetigen();
+    await loesen();
     await rerender(
       <TemplateVerknuepfung
         fahrzeugId="fz-1"
@@ -293,14 +220,13 @@ describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
       />,
     );
 
-    expect(query(".ant-select").textContent).toContain("Keine Vorlage verknüpft");
-    expect(query(".ant-select").textContent).not.toContain("Vorlage Neu");
+    expect(gewaehlt()).toEqual(["Ohne Vorlage"]);
   });
 
   it("weist die gewaehlte Vorlage zu", async () => {
     await mounten();
     await waehleVorlage("Vorlage Neu");
-    await clickElement(knopf("Verknüpfen"));
+    await clickElement(knopf("Übernehmen"));
     await warte();
 
     expect(mocks.zuweisen).toHaveBeenCalledWith({
@@ -321,10 +247,10 @@ describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
     mocks.zuweisen.mockImplementationOnce(antwort);
     await mounten();
     await waehleVorlage("Vorlage Neu");
-    await clickElement(knopf("Verknüpfen"));
+    await clickElement(knopf("Übernehmen"));
     await warte();
 
-    expect(query(".ant-select").textContent).toContain("Vorlage Neu");
+    expect(gewaehlt()).toEqual(["Vorlage Neu"]);
     expect(query(".ant-alert-warning").textContent)
       .toContain(satz);
   });
@@ -333,7 +259,7 @@ describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
     await mounten();
     await clickElement(knopf("Erneut übertragen"));
     await warte();
-    await loesenBestaetigen();
+    await loesen();
 
     expect(mocks.sync).toHaveBeenCalledWith({ fahrzeugId: "fz-1" });
     expect(mocks.loesen).toHaveBeenCalledWith({ fahrzeugId: "fz-1" });
@@ -375,7 +301,7 @@ describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
     if (aktion === "sync") {
       await clickElement(knopf("Erneut übertragen"));
       await warte();
-    } else await loesenBestaetigen();
+    } else await loesen();
     expect(query(".ant-alert-warning").textContent).toContain(text);
     expect(document.body.textContent).not.toContain("Framework-Text");
   });
@@ -394,12 +320,9 @@ describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
 });
 
 describe("TemplateVerknuepfung — Vorlage aus Fahrzeug", () => {
-  it("laesst den Ausgang ohne aktive Positionen sichtbar erklaert, aber deaktiviert", async () => {
+  it("bietet sie ohne Material nicht an", async () => {
     await mounten(false);
-    const erstellen = knopf("Vorlage aus diesem Fahrzeug erstellen");
-    expect(erstellen.disabled).toBe(true);
-    expect(query("[data-rolle='keine-positionen']").textContent)
-      .toContain("aktive Soll-Position");
+    expect(tasten()).toEqual(["Erneut übertragen"]);
   });
 
   it("bindet Name und Checkbox direkt und sendet den exakten Payload", async () => {
@@ -515,10 +438,4 @@ describe("TemplateVerknuepfung — die Texte folgen der Art", () => {
         .toContain(`Die Vorlage konnte nicht ${satz} erstellt werden. Versuch es bitte noch einmal.`);
     });
   }
-
-  it("erklaert den fehlenden Ausgang mit dem Wort der Art", async () => {
-    await mounten(false, null, VORLAGEN, "tasche");
-    expect(query("[data-rolle='keine-positionen']").textContent)
-      .toContain("Dafür braucht diese Tasche mindestens eine aktive Soll-Position.");
-  });
 });

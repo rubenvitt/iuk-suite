@@ -69,6 +69,7 @@ export const BESTANDSFLAECHEN: readonly string[] = [
   "/m/lagerbuch/verwaltung/inventur",
   /* `fahrzeugUebersicht` liest `bestandJeArtikelUndLagerort`. */
   "/m/lagerbuch/verwaltung/fahrzeuge",
+  "/m/lagerbuch/verwaltung/taschen",
   /* `boxInhalt`, `postenAmOrt`, `letzteBoxZugaenge` — Bestand am Box-Ort. */
   "/m/lagerbuch/verwaltung/entnahmebox",
   /* IDA-450 — Bestand je Artikel im Bund-Lager und im Handlager daneben. */

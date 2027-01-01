@@ -257,7 +257,7 @@ export type Einheitenart = (typeof EINHEITENARTEN)[number];
  * Die Beschriftung je Art — EINE Quelle fuer Liste, Filter, Anlegen-Dialog und
  * Einheitenblatt. Zwei Schreibweisen fuer denselben Zustand lassen den Leser
  * einen dritten vermuten (dieselbe Festlegung wie zwischen Filter- und
- * Chiptext in `FahrzeugeListe.tsx`).
+ * Kartentext in `_lib/lesepfade/karten.ts`).
  */
 export const EINHEITENART_LABEL: Record<Einheitenart, string> = {
   fahrzeug: "Fahrzeug",
@@ -631,4 +631,12 @@ export function checklisteTitel(art: Einheitenart | null): string {
   if (art === "fahrzeug") return "Fahrzeug-Checkliste";
   if (art === "tasche") return "Taschen-Checkliste";
   return "Checkliste";
+}
+
+/** Kurzform für Knöpfe: der Name allein, nur bei gleichen Namen mit allem, was unterscheidet. */
+export function einheitNamen(einheiten: Parameters<typeof einheitLabels>[0]): Map<string, string> {
+  const lang = einheitLabels(einheiten);
+  return new Map(einheiten.map((e) => [
+    e.id, einheiten.some((x) => x.id !== e.id && x.name === e.name) ? lang.get(e.id)!.label : e.name,
+  ]));
 }

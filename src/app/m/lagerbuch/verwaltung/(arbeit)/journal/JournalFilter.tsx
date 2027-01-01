@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, DatePicker, Flex, Input, Select } from "antd";
-import dayjs from "dayjs";
-import { SPACE } from "@/core/theme/tokens";
+import { Button } from "antd";
 import { JOURNAL_SUCHE_MAX } from "../../../_lib/grenzen";
-import { vorgangLabel } from "../../../_lib/vorgang";
+import { vorgangLabel, type Vorgangsart } from "../../../_lib/vorgang";
 import { SCHRIFT } from "../../../_lib/schrift";
+import { Filter, FilterPillen, SuchWahl, Zeitraum, tagText, type AktiverFilter } from "../../../_ui/Filter";
+import { Leiste, Taten } from "../../../_ui/fachblatt/Liste";
+import type { Pille } from "../../../_ui/Pillen";
+import { Suchfeld } from "../../../_ui/Suchfeld";
 import { useUrlFilter } from "../../../_ui/useUrlFilter";
 import s from "../../../_ui/verwaltung.module.css";
 import {
@@ -15,16 +17,13 @@ import {
   normalisiereJournalTag,
   type JournalFilterWerte,
 } from "./journalFilterLogik";
-import { WAEHLER_IM_BILD } from "@/core/theme/waehlerImBild";
 
-export { VORGANG_ARTEN, deckelText, mitGetipptem } from "./journalFilterLogik";
 
-type JournalAuswahl = { value: string; label: string };
 
 type JournalFilterProps = JournalFilterWerte & {
   /** IDA-239 — was die Wahlen „Ort" und „Artikel" anbieten. */
-  orte: JournalAuswahl[];
-  artikelOptionen: JournalAuswahl[];
+  orte: Pille[];
+  artikelOptionen: Pille[];
   hinweise: string[];
 };
 
@@ -54,8 +53,8 @@ export function JournalFilter({
   const sicherVon = normalisiereJournalTag(von);
   const sicherBis = normalisiereJournalTag(bis);
   // Nur eine angebotene Kennung steht in der Wahl — sonst zeigte sie die rohe Id.
-  const sichererOrt = orte.some((option) => option.value === ort) ? ort : "";
-  const sichererArtikel = artikelOptionen.some((option) => option.value === artikel)
+  const sichererOrt = orte.some((option) => option.wert === ort) ? ort : "";
+  const sichererArtikel = artikelOptionen.some((option) => option.wert === artikel)
     ? artikel
     : "";
 
@@ -124,104 +123,34 @@ export function JournalFilter({
     setzeUrl({});
   };
 
+  const aktiv: AktiverFilter[] = [
+    ...(sichererTyp ? [{ text: vorgangLabel(sichererTyp as Vorgangsart), weg: () => setParam({ typ: "" }) }] : []),
+    ...(sichererOrt ? [{ text: orte.find((o) => o.wert === sichererOrt)!.text, weg: () => setParam({ ort: "" }) }] : []),
+    ...(sichererArtikel ? [{ text: artikelOptionen.find((o) => o.wert === sichererArtikel)!.text, weg: () => setParam({ artikel: "" }) }] : []),
+    ...(sicherVon ? [{ text: `ab ${tagText(sicherVon)}`, weg: () => setParam({ von: "" }) }] : []),
+    ...(sicherBis ? [{ text: `bis ${tagText(sicherBis)}`, weg: () => setParam({ bis: "" }) }] : []),
+  ];
+
   return (
-    <Flex vertical gap={SPACE.sm} style={{ marginBlockEnd: SPACE.md }}>
-      <Flex gap={SPACE.md} wrap align="center">
-        <Input
-          type="search"
-          aria-label="Suche"
-          allowClear
-          placeholder="Artikel oder Kommentar suchen…"
-          value={suche}
-          // Der Deckel auch am Feld, nicht nur hinter ihm: so entsteht der Fall
-          // ueber die Oberflaeche gar nicht erst. Gekappt wird trotzdem im
-          // Lesepfad — eine getippte URL geht an diesem Feld vorbei.
-          maxLength={JOURNAL_SUCHE_MAX}
-          onChange={(ereignis) => setSuche(ereignis.target.value)}
-          style={{ width: 260 }}
-        />
-        {/*
-          IDA-239 — ORT UND ARTIKEL. Beide filtern serverseitig über die
-          Kennung (`?ort=`, `?artikel=`), und das Nachladen beim Scrollen fährt
-          denselben Filter (`JournalTable`, `naechsteJournalSeite`).
-        */}
-        <Select<string, JournalAuswahl>
-          allowClear
-          aria-label="Ort"
-          placeholder="Alle Orte"
-          style={{ minWidth: 220 }}
-          value={sichererOrt || undefined}
-          onChange={(wert) => setParam({ ort: wert ?? "" })}
-          options={orte}
-        />
-        <Select<string, JournalAuswahl>
-          allowClear
-          aria-label="Artikel"
-          placeholder="Alle Artikel"
-          style={{ minWidth: 220 }}
-          value={sichererArtikel || undefined}
-          onChange={(wert) => setParam({ artikel: wert ?? "" })}
-          options={artikelOptionen}
-        />
-        <Select
-          allowClear
-          aria-label="Vorgang"
-          placeholder="Alle Vorgänge"
-          style={{ minWidth: 180 }}
-          value={sichererTyp || undefined}
-          onChange={(wert) => setParam({ typ: wert ?? "" })}
-          /*
-            ⚠️ SECHS EINTRAEGE, NICHT VIER (DRK-344) — und „Korrektur" meint
-            hier die Korrektur OHNE verfeinerndes Praefix. Gefiltert wird nach
-            dem, was in der Spalte STEHT: wer „Aussonderung" waehlt, bekommt
-            die Zeilen, die „Aussonderung" heissen. Begruendung an
-            `vorgangBedingung` im Lesepfad.
-          */
-          options={VORGANG_ARTEN.map((wert) => ({
-            value: wert,
-            label: vorgangLabel(wert),
-          }))}
-        />
-        <DatePicker
-          popupAlign={WAEHLER_IM_BILD}
-          value={sicherVon ? dayjs(sicherVon) : null}
-          format="YYYY-MM-DD"
-          aria-label="Zeitraum von"
-          // IDA-380 — sonst stuende in beiden Feldern antds „Datum auswählen".
-          placeholder="von"
-          disabledDate={(tag) => (
-            sicherBis ? tag.isAfter(dayjs(sicherBis), "day") : false
-          )}
-          onChange={(tag) => setParam({
-            von: tag ? tag.format("YYYY-MM-DD") : "",
-          })}
-        />
-        <DatePicker
-          popupAlign={WAEHLER_IM_BILD}
-          value={sicherBis ? dayjs(sicherBis) : null}
-          format="YYYY-MM-DD"
-          aria-label="Zeitraum bis"
-          placeholder="bis"
-          disabledDate={(tag) => (
-            sicherVon ? tag.isBefore(dayjs(sicherVon), "day") : false
-          )}
-          onChange={(tag) => setParam({
-            bis: tag ? tag.format("YYYY-MM-DD") : "",
-          })}
-        />
-        {q || sichererTyp || sicherVon || sicherBis || sichererOrt || sichererArtikel ? (
-          <Button onClick={zuruecksetzen}>Zurücksetzen</Button>
-        ) : null}
-      </Flex>
+    <>
+      <Leiste>
+        <Suchfeld wert={suche} onWert={(wert) => setSuche(wert.slice(0, JOURNAL_SUCHE_MAX))} platzhalter="Artikel oder Kommentar" breite={400} />
+        <Taten>
+          <Filter aktiv={aktiv}>
+            <FilterPillen
+              titel="Vorgang" alle="Alle" wert={sichererTyp} onWert={(typNeu) => setParam({ typ: typNeu })}
+              werte={VORGANG_ARTEN.map((wert) => ({ wert, text: vorgangLabel(wert) }))}
+            />
+            <FilterPillen titel="Ort" alle="Alle" wert={sichererOrt} werte={orte} onWert={(ortNeu) => setParam({ ort: ortNeu })} />
+            <Zeitraum von={sicherVon} bis={sicherBis} onWert={(teil) => setParam(teil)} />
+            <SuchWahl titel="Artikel" wert={sichererArtikel} werte={artikelOptionen} onWert={(artikelNeu) => setParam({ artikel: artikelNeu })} />
+          </Filter>
+          {[sichererTyp, sichererOrt, sichererArtikel, sicherVon, sicherBis].filter(Boolean).length > 1 ? <Button onClick={zuruecksetzen}>Zurücksetzen</Button> : null}
+        </Taten>
+      </Leiste>
       {hinweise.map((hinweis, index) => (
-        <div
-          key={`${index}:${hinweis}`}
-          className={s.infobox}
-          style={SCHRIFT.neben}
-        >
-          {hinweis}
-        </div>
+        <p key={`${index}:${hinweis}`} className={s.infobox} style={SCHRIFT.neben}>{hinweis}</p>
       ))}
-    </Flex>
+    </>
   );
 }

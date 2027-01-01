@@ -120,11 +120,11 @@ for (const breite of BREITEN) {
     test("Zugangscodes in Lagerbuch, Verpflegung und Funk (IDA-395)", async ({ page }) => {
       await devLogin(page, { host: "portal.localtest.me", groups: VIELE_GRUPPEN });
       const fehler: string[] = [];
-      for (const [modul, pfad] of [["lagerbuch", "/verwaltung/tokens"], ["verpflegung", "/links"], ["radio", "/admin/zugaenge"]]) {
+      for (const [modul, pfad, titel] of [["lagerbuch", "/verwaltung/tokens", "Codes"], ["verpflegung", "/links", "Zugangscodes"], ["radio", "/admin/zugaenge", "Zugangscodes"]]) {
         const antwort = await page.goto(`http://${modul}.localtest.me:${E2E_PORT}${pfad}`);
         await warteAufGestreamteInhalte(page);
         expect(antwort?.status(), `${modul}${pfad}: HTTP-Status`).toBeLessThan(400);
-        await expect(page.getByRole("heading", { name: "Zugangscodes", level: 1 })).toBeVisible();
+        await expect(page.getByRole("heading", { name: titel, level: 1 })).toBeVisible();
         const mass = await ueberlauf(page);
         if (mass.dokument > mass.vw) fehler.push(`${modul}${pfad}: ${mass.dokument}px — ${mass.schuldige.join(" | ")}`);
       }

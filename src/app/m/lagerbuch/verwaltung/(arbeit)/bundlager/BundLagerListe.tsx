@@ -7,22 +7,18 @@
  * Kein `size` an Bedienelementen (Falle 4), Fehler als `type="warning"` (Falle 3).
  */
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Flex, Form, Input, InputNumber, Modal, Radio, Select, type TableProps } from "antd";
+import { Alert, Button, Form, Input, InputNumber, Modal, Radio } from "antd";
 import { EBENE_MAX } from "../../../_lib/domain/lagerplatz";
-import {
-  aktionsSpalte, Kartentabelle, nachText, nachZahl, useEntprellt, Zeilenaktionen,
-} from "@/core/tabelle";
-import { SPACE } from "@/core/theme/tokens";
 import { lagerArtikelSpeichern, zwischenLagernUmbuchen } from "../../../_actions/lager";
 import type { LagerId } from "../../../_lib/konstanten";
-import { SCHRIFT } from "../../../_lib/schrift";
-import { falte } from "../../../_lib/suche";
-import { Chip } from "../../../_ui/Chip";
+import { nachKategorie } from "../../../_lib/kategorie";
+import { trifft } from "../../../_lib/suche";
+import { Gruppe, Leiste, Nichts, Taten, Zeile } from "../../../_ui/fachblatt/Liste";
+import { LinkKnopf } from "../../../_ui/LinkKnopf";
+import { PillenFeld } from "../../../_ui/Pillen";
 import { Suchfeld } from "../../../_ui/Suchfeld";
-import { Trefferanzeige } from "../../../_ui/Trefferanzeige";
-import s from "../../../_ui/verwaltung.module.css";
 import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 export type BundLagerZeile = {
@@ -49,11 +45,6 @@ export type BundLagerZeile = {
 /** `schraenke`: die als Platz wählbaren Schränke (IDA-476). */
 type Lager = { id: LagerId; name: string; schraenke?: { id: string; name: string }[] };
 
-/** Suche über Artikelname, Kategorie und Fach. */
-export function sucheTrifftBund(z: BundLagerZeile, begriff: string): boolean {
-  const suche = falte(begriff.trim());
-  return suche === "" || falte(`${z.name} ${z.kategorie ?? ""} ${z.platz}`).includes(suche);
-}
 
 type PflegeWerte = {
   fach: string; mindestbestand: number;
@@ -65,7 +56,7 @@ function Bearbeiten({ zeile, lager, onSchliessen }: {
   zeile: BundLagerZeile; lager: Lager; onSchliessen: () => void;
 }) {
   const [form] = Form.useForm<PflegeWerte>();
-  const schrankOptionen = (lager.schraenke ?? []).map((o) => ({ value: o.id, label: o.name }));
+  const schrankOptionen = (lager.schraenke ?? []).map((o) => ({ wert: o.id, text: o.name }));
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, start] = useTransition();
   const laeuftRef = useRef(false);
@@ -131,7 +122,7 @@ function Bearbeiten({ zeile, lager, onSchliessen }: {
           <Input aria-label="Fach" autoComplete="off" maxLength={60} />
         </Form.Item>
         <Form.Item name="schrankId" label="Schrank">
-          <Select aria-label="Schrank" allowClear placeholder="keiner" options={schrankOptionen} />
+          <PillenFeld name="Schrank" leer="Keiner" werte={schrankOptionen} />
         </Form.Item>
         <Form.Item name="ebene" label="Ebene">
           <InputNumber aria-label="Ebene" min={1} max={EBENE_MAX} precision={0} style={{ width: "100%" }} />
@@ -140,7 +131,7 @@ function Bearbeiten({ zeile, lager, onSchliessen }: {
           <InputNumber aria-label="Mindestmenge" min={0} precision={0} style={{ width: "100%" }} />
         </Form.Item>
         <Form.Item name="nachfuellSchrankId" label="Nachfüllplatz: Schrank">
-          <Select aria-label="Nachfüllplatz Schrank" allowClear placeholder="keiner" options={schrankOptionen} />
+          <PillenFeld name="Nachfüllplatz Schrank" leer="Keiner" werte={schrankOptionen} />
         </Form.Item>
         <Form.Item name="nachfuellEbene" label="Nachfüllplatz: Ebene">
           <InputNumber aria-label="Nachfüllplatz Ebene" min={1} max={EBENE_MAX} precision={0} style={{ width: "100%" }} />
@@ -211,10 +202,6 @@ function Umbuchen({ zeile, lager, handlager, onSchliessen }: {
       onOk={() => form.submit()}
       destroyOnHidden
     >
-      <p style={SCHRIFT.neben}>
-        Nur für Ausnahmen. Die Begründung steht im Journal. Was ankommt, liegt im Ziel-Lager
-        zunächst ohne Schrank.
-      </p>
       <Form<UmbuchWerte>
         form={form}
         layout="vertical"
@@ -224,11 +211,11 @@ function Umbuchen({ zeile, lager, handlager, onSchliessen }: {
         initialValues={{ richtung: "hin", menge: 1, begruendung: "" }}
         data-rolle="bund-umbuchen"
       >
-        <Form.Item name="richtung" label="Richtung">
+        <Form.Item name="richtung" label="Wohin">
           <Radio.Group
             options={[
-              { value: "hin", label: `${handlager.name} → ${lager.name}` },
-              { value: "zurueck", label: `${lager.name} → ${handlager.name}` },
+              { value: "hin", label: `Ins ${lager.name}` },
+              { value: "zurueck", label: `Ins ${handlager.name}` },
             ]}
           />
         </Form.Item>
@@ -252,102 +239,36 @@ function Umbuchen({ zeile, lager, handlager, onSchliessen }: {
   );
 }
 
-function ZeilenAktionen({ zeile, lager, handlager }: {
-  zeile: BundLagerZeile; lager: Lager; handlager: Lager;
-}) {
-  const [offen, setOffen] = useState<"bearbeiten" | "umbuchen" | null>(null);
-  return (
-    <>
-      <Zeilenaktionen
-        name={zeile.name}
-        laeuft={false}
-        aktionen={[
-          { key: "bearbeiten", label: "Platz und Mindestmenge", onClick: () => setOffen("bearbeiten") },
-          { key: "umbuchen", label: "Umbuchen", onClick: () => setOffen("umbuchen") },
-        ]}
-      />
-      {offen === "bearbeiten" ? (
-        <Bearbeiten zeile={zeile} lager={lager} onSchliessen={() => setOffen(null)} />
-      ) : null}
-      {offen === "umbuchen" ? (
-        <Umbuchen zeile={zeile} lager={lager} handlager={handlager} onSchliessen={() => setOffen(null)} />
-      ) : null}
-    </>
-  );
-}
-
 export function BundLagerListe({ zeilen, lager, handlager }: {
   zeilen: BundLagerZeile[];
   lager: Lager;
   handlager: Lager;
 }) {
   const [suche, setSuche] = useState("");
-  const sucheNachlauf = useEntprellt(suche);
-  const gefiltert = useMemo(
-    () => zeilen.filter((z) => sucheTrifftBund(z, sucheNachlauf)),
-    [zeilen, sucheNachlauf],
-  );
-
-  const spalten: TableProps<BundLagerZeile>["columns"] = [
-    {
-      title: "Artikel",
-      dataIndex: "name",
-      key: "name",
-      sorter: nachText<BundLagerZeile>((z) => z.name),
-      defaultSortOrder: "ascend",
-      render: (name: string) => <span style={{ fontWeight: 600 }}>{name}</span>,
-    },
-    {
-      title: "Platz",
-      dataIndex: "platz",
-      key: "fach",
-      sorter: nachText<BundLagerZeile>((z) => z.platz),
-      render: (platz: string) => platz
-        ? <span className={s.fach}>{platz}</span>
-        : <span style={SCHRIFT.neben}>—</span>,
-    },
-    {
-      title: "Bestand / Min.",
-      dataIndex: "bestand",
-      key: "bestand",
-      sorter: nachZahl<BundLagerZeile>((z) => z.bestand),
-      render: (bestand: number, z) => (
-        <Flex gap={SPACE.sm} align="center" wrap>
-          <span style={SCHRIFT.neben}>{bestand} / min. {z.mindestbestand}</span>
-          {z.unterMindest ? <Chip ton="gelb">unter Mindestmenge</Chip> : null}
-        </Flex>
-      ),
-    },
-    {
-      title: handlager.name,
-      dataIndex: "handlagerBestand",
-      key: "handlager",
-      align: "right",
-      sorter: nachZahl<BundLagerZeile>((z) => z.handlagerBestand),
-      render: (n: number) => <span style={SCHRIFT.neben}>{n}</span>,
-    },
-    aktionsSpalte<BundLagerZeile>((z) => <ZeilenAktionen zeile={z} lager={lager} handlager={handlager} />),
-  ];
-
+  const [offen, setOffen] = useState<{ art: "bearbeiten" | "umbuchen"; zeile: BundLagerZeile } | null>(null);
+  const gruppen = nachKategorie(zeilen.filter((z) => trifft(`${z.name} ${z.kategorie ?? ""} ${z.platz}`, suche)));
   return (
     <>
-      <Flex gap={SPACE.md} wrap align="center" style={{ marginBlockEnd: SPACE.md }}>
-        <Suchfeld wert={suche} onWert={setSuche} platzhalter="Artikel oder Fach suchen…" />
-        <Trefferanzeige gezeigt={gefiltert.length} gesamt={zeilen.length} />
-      </Flex>
-      <Kartentabelle<BundLagerZeile>
-        rowKey="id"
-        aria-label={lager.name}
-        dataSource={gefiltert}
-        leer={{
-          nichts: "Noch keine Artikel",
-          figur: "lagerbuch",
-          gefiltert: "Kein Artikel passt zur Suche.",
-          aktiv: sucheNachlauf.trim() !== "",
-        }}
-        columns={spalten}
-        karte={{ titel: "name" }}
-      />
+      <Leiste>
+        <Suchfeld wert={suche} onWert={setSuche} platzhalter="Artikel, Fach oder Kategorie" breite={400} />
+        <Taten><LinkKnopf href="/verwaltung/inventur?lager=bundlager">Inventur</LinkKnopf></Taten>
+      </Leiste>
+      {gruppen.map((g) => (
+        <Gruppe key={g.schluessel} titel={g.titel}>
+          {g.zeilen.map((z) => (
+            <Zeile
+              key={z.id} id={z.id} name={z.name} neben={z.platz || null} wert={`${z.bestand} ${z.einheit}`.trim()}
+              rot={z.unterMindest} klein={z.mindestbestand > 0 ? `mindestens ${z.mindestbestand}` : undefined}
+              onOeffnen={() => setOffen({ art: "bearbeiten", zeile: z })}
+            >
+              {z.bestand > 0 || z.handlagerBestand > 0 ? <Button aria-label={`${z.name} umbuchen`} onClick={() => setOffen({ art: "umbuchen", zeile: z })}>Umbuchen</Button> : null}
+            </Zeile>
+          ))}
+        </Gruppe>
+      ))}
+      {gruppen.length === 0 ? <Nichts>{zeilen.length === 0 ? "Noch keine Artikel" : "Kein Treffer"}</Nichts> : null}
+      {offen?.art === "bearbeiten" ? <Bearbeiten zeile={offen.zeile} lager={lager} onSchliessen={() => setOffen(null)} /> : null}
+      {offen?.art === "umbuchen" ? <Umbuchen zeile={offen.zeile} lager={lager} handlager={handlager} onSchliessen={() => setOffen(null)} /> : null}
     </>
   );
 }

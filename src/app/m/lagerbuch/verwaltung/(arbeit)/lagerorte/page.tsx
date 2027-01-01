@@ -2,7 +2,8 @@ import { getDb, type DB } from "../../../_db/client";
 import { lagerSchraenke } from "../../../_lib/lesepfade/orte";
 import { lagerAus, lagerListe } from "../../../_lib/lesepfade/lager";
 import { einWert } from "../../../_lib/suchparameter";
-import { LagerWahl } from "../LagerWahl";
+import { Wahlen } from "../../../_ui/fachblatt/Liste";
+import { LinkPillen } from "../../../_ui/Pillen";
 import { sql } from "drizzle-orm";
 import { buchungen } from "../../../_db/schema";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
@@ -47,13 +48,15 @@ export function lagerorteSeitenInhalt(db: DB, lagerParam?: string) {
 
   return (
     <>
-      <SeitenKopf
-        titel="Lagerorte"
-        {...(alle.length > 1 ? {
-          beschreibung: lager.name,
-          aktionen: <LagerWahl lager={alle} aktiv={lager.id} />,
-        } : {})}
-      />
+      <SeitenKopf titel="Schränke" />
+      {alle.length > 1 ? (
+        <Wahlen>
+          <LinkPillen
+            name="Lager" wert={lager.id}
+            werte={alle.map((l) => ({ wert: l.id, text: l.name, href: l.id === alle[0]!.id ? "/verwaltung/lagerorte" : `/verwaltung/lagerorte?lager=${l.id}` }))}
+          />
+        </Wahlen>
+      ) : null}
       <LagerorteListe key={lager.id} zeilen={zeilen} lagerId={lager.id} />
     </>
   );

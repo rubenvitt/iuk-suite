@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
-import { devLogin, warteAufGestreamteInhalte } from "./fixtures";
+import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
 import {
   E2E_FAHRZEUG_NAME, E2E_TOKEN_FAHRZEUG, LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl,
 } from "./helpers/lagerbuch";
@@ -69,10 +69,13 @@ test.describe("Mängel melden", () => {
     await devLogin(admin, { host: LAGERBUCH_HOST, groups: LAGERBUCH_ADMIN_GRUPPE, callbackPath: "/verwaltung/maengel" });
     await admin.goto(lagerbuchUrl("/verwaltung/maengel"));
     await warteAufGestreamteInhalte(admin);
-    const karte = admin.locator("[data-rolle='mangel-karte']").filter({ hasText: BESCHREIBUNG });
-    await expect(karte).toHaveCount(1);
-    await expect(karte).toContainText(E2E_FAHRZEUG_NAME);
-    await expect(karte).toContainText("Verschmutzt");
+    const zeile = admin.locator("[data-rolle='maengel-offen'] [data-zeile]").filter({ hasText: BESCHREIBUNG });
+    await expect(zeile).toHaveCount(1);
+    await expect(zeile).toContainText(E2E_FAHRZEUG_NAME);
+    await expect(zeile).toContainText("Verschmutzt");
+    await klickeWennRuhig(zeile.getByRole("button"));
+    const karte = admin.getByRole("dialog", { name: "Verschmutzt" });
+    await expect(karte).toContainText(BESCHREIBUNG);
     const bild = karte.locator("img").first();
     await expect(bild).toBeVisible();
     // Das Bild kam wirklich an — und ist höchstens 1600 px breit, also neu gerechnet.

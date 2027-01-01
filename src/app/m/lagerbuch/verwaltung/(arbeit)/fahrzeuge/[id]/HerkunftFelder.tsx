@@ -1,11 +1,12 @@
 "use client";
 
 import type { Dayjs } from "dayjs";
-import { Form, Input, Select } from "antd";
+import { Form, Input } from "antd";
 import type { ArtikelDetailResult } from "../../../../_actions/detail";
 import { fmtVerfall } from "../../../../_lib/format";
 import { ortZeile } from "../../../../_lib/konstanten";
 import { MonatsFeld, type useMonatsPruefung } from "../../../../_ui/MonatsFeld";
+import { PillenFeld } from "../../../../_ui/Pillen";
 
 /**
  * Der Wert der Herkunft „neu angeliefert" und der Charge „neue Charge".
@@ -89,7 +90,6 @@ export function restAmOrt(
  */
 export function HerkunftFelder({
   detail,
-  laedt,
   fahrzeugId,
   verfallPruefung,
   mitHandlager = false,
@@ -97,7 +97,6 @@ export function HerkunftFelder({
 }: {
   /** Der Artikel mit seinen Chargen und Orten (`getDetail`); `null`, solange keiner gewählt/geladen ist. */
   detail: ArtikelDetailResult | null;
-  laedt: boolean;
   fahrzeugId: string;
   verfallPruefung: ReturnType<typeof useMonatsPruefung>;
   mitHandlager?: boolean;
@@ -128,13 +127,16 @@ export function HerkunftFelder({
   }
 
   // Das Handlager braucht keine Verteilung: als Vorgabe steht es schon da, während `getDetail` lädt.
+  // Der Name genügt; Art und Kennzeichen stehen nur da, wenn zwei Orte gleich heißen.
+  const kurz = (label: string) => label.split(" · ")[0]!;
+  const namen = detail ? quellenAus(detail, fahrzeugId).map((q) => kurz(q.label)) : [];
   const herkunftOptionen = [
-    ...(mitHandlager ? [{ value: HANDLAGER_ZUERST, label: `Aus dem ${lagerName} (zuerst ablaufende)` }] : []),
+    ...(mitHandlager ? [{ value: HANDLAGER_ZUERST, label: `Aus dem ${lagerName}` }] : []),
     ...(detail
       ? [
-        { value: NEU, label: "Neu angeliefert (Wareneingang)" },
+        { value: NEU, label: "Neu angeliefert" },
         ...quellenAus(detail, fahrzeugId).map((q) => ({
-          value: q.id, label: `${q.label} · ${q.menge} ${einheit}`.trimEnd(),
+          value: q.id, label: `${namen.filter((n) => n === kurz(q.label)).length > 1 ? q.label : kurz(q.label)}, ${q.menge} ${einheit}`.trimEnd(),
         })),
       ]
       : []),
@@ -144,49 +146,39 @@ export function HerkunftFelder({
     ? []
     : herkunft === NEU
       ? [
-        { value: NEU, label: "+ Neue Charge", keywords: "neue Charge" },
+        { value: NEU, label: "Neue Charge", keywords: "neue Charge" },
         ...detail.chargen.map((charge) => ({
           value: charge.id,
-          label: `${charge.chargenNr} · ${fmtVerfall(charge.verfall)}`,
+          label: `${charge.chargenNr}, ${fmtVerfall(charge.verfall)}`,
           keywords: charge.chargenNr,
         })),
       ]
       : ortChargen.map(({ charge, menge }) => ({
         value: charge.id,
-        label: `${charge.chargenNr} · ${fmtVerfall(charge.verfall)} · ${menge} ${einheit}`.trimEnd(),
+        label: `${charge.chargenNr}, ${fmtVerfall(charge.verfall)}, ${menge} ${einheit}`.trimEnd(),
         keywords: charge.chargenNr,
       }));
 
+  if (!detail) return null;
   return (
     <>
       <Form.Item
         name="herkunft"
         label="Woher"
         rules={[{ required: true, message: "Wähl aus, woher das Material kommt." }]}
-        extra={herkunft === HANDLAGER_ZUERST ? `Die zuerst ablaufenden Chargen aus dem ${lagerName}.` : undefined}
       >
-        <Select
-          aria-label="Woher"
-          placeholder={laedt ? "Wird geladen …" : "Herkunft wählen"}
-          loading={laedt}
-          disabled={!detail}
-          options={herkunftOptionen}
-          onChange={herkunftGewaehlt}
+        <PillenFeld
+          name="Woher" werte={herkunftOptionen.map((o) => ({ wert: o.value, text: o.label }))}
+          onChange={(wert) => herkunftGewaehlt(wert ?? undefined)}
         />
       </Form.Item>
-      {herkunft === HANDLAGER_ZUERST ? null : (
+      {!herkunft || herkunft === HANDLAGER_ZUERST ? null : (
         <Form.Item
           name="chargeId"
           label="Charge"
           rules={[{ required: true, message: "Wähl eine Charge." }]}
-          extra={vonOrt ? "Nur Chargen, die an diesem Ort liegen — genau diese wandert mit." : undefined}
         >
-          <Select
-            aria-label="Charge"
-            placeholder="Charge wählen"
-            disabled={!herkunft}
-            options={chargeOptionen}
-          />
+          <PillenFeld name="Charge" werte={chargeOptionen.map((o) => ({ wert: o.value, text: o.label }))} />
         </Form.Item>
       )}
       {herkunft === NEU && chargeId === NEU ? (

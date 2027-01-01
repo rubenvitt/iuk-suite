@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
-import { Card, Segmented, Select } from "antd";
+import { useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -15,19 +14,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Kartentabelle, nachText, nachZahl } from "@/core/tabelle";
-import { SPACE } from "@/core/theme/tokens";
 import type { StatistikDaten } from "../../../_lib/lesepfade/statistik";
 import {
   bestandsverlauf,
   gefilterteArtikel,
   KEIN_FILTER,
   werteAus,
-  type Filter,
+  type Filter as StatistikFilter,
   type TopArtikel,
 } from "../../../_lib/statistik/auswertung";
 import { ZEITRAEUME, type Zeitraum } from "../../../_lib/statistik/zeitraum";
-import { Kachel } from "../../../_ui/Kachel";
+import f from "../../../_ui/fachblatt/fachblatt.module.css";
+import { Abschnitt, Gruppe, Leiste, Nichts, Taten, Wahlen, Zeile } from "../../../_ui/fachblatt/Liste";
+import { Filter, FilterFeld, SuchWahl } from "../../../_ui/Filter";
+import { Pillen, type Pille } from "../../../_ui/Pillen";
 import { useUrlFilter } from "../../../_ui/useUrlFilter";
 import st from "./statistik.module.css";
 
@@ -67,6 +67,13 @@ const LEGENDE_STIL = { color: "var(--lb-tinte)", fontSize: 12 } as const;
 
 const OHNE_KATEGORIE = "";
 
+const ALLE = "__alle__";
+type Ansicht = "verbrauch" | "artikel" | "einheiten" | "aussonderung" | "verfall" | "bestand";
+const ANSICHTEN: readonly Pille<Ansicht>[] = [
+  { wert: "verbrauch", text: "Verbrauch" }, { wert: "artikel", text: "Artikel" }, { wert: "einheiten", text: "Fahrzeuge" },
+  { wert: "aussonderung", text: "Ausgesondert" }, { wert: "verfall", text: "Läuft ab" }, { wert: "bestand", text: "Bestand" },
+];
+
 type Serie = { schluessel: string; name: string; farbe: string };
 
 /** Eine Legende, deren Eintraege eine Reihe aus- und wieder einblenden. */
@@ -82,9 +89,6 @@ function useAusblenden() {
   return { aus, umschalten };
 }
 
-function Leer({ children }: { children: ReactNode }) {
-  return <div className={st.leer}>{children}</div>;
-}
 
 function GestapelteMonate({
   daten, reihen, hoehe = 280,
@@ -135,7 +139,7 @@ export function StatistikFlaeche({
   zeitraum: Zeitraum;
 }) {
   const setzeUrl = useUrlFilter();
-  const [filter, setFilter] = useState<Filter>(KEIN_FILTER);
+  const [filter, setFilter] = useState<StatistikFilter>(KEIN_FILTER);
   const auswertung = useMemo(() => werteAus(daten, filter), [daten, filter]);
   const verlauf = useMemo(
     () => (filter.artikelId ? bestandsverlauf(daten, filter.artikelId) : []),
@@ -146,178 +150,139 @@ export function StatistikFlaeche({
 
   const artikelOptionen = useMemo(
     () => gefilterteArtikel(daten.artikel, { ...filter, artikelId: null })
-      .map((a) => ({ value: a.id, label: a.aktiv ? a.name : `${a.name} (stillgelegt)` })),
+      .map((a) => ({ wert: a.id, text: a.aktiv ? a.name : `${a.name}, außer Dienst` })),
     [daten.artikel, filter],
   );
   const kategorieOptionen = useMemo(() => {
-    const optionen = daten.kategorien.map((o) => ({ value: o.schluessel, label: o.label }));
+    const optionen = daten.kategorien.map((o) => ({ wert: o.schluessel, text: o.label }));
     return daten.artikel.some((a) => a.kategorieSchluessel === null)
-      ? [...optionen, { value: OHNE_KATEGORIE, label: "Ohne Kategorie" }]
+      ? [...optionen, { wert: OHNE_KATEGORIE, text: "Ohne Kategorie" }]
       : optionen;
   }, [daten]);
 
   const waehleArtikel = (artikelId: string | null) => setFilter((f) => ({ ...f, artikelId }));
+  const [ansicht, setAnsicht] = useState<Ansicht>("verbrauch");
   const einheit = gewaehlt?.einheit;
   const mengeText = (n: number) => (einheit ? `${zahl(n)} ${einheit}` : zahl(n));
-
-  const hatVerbrauch = auswertung.verbrauchJeMonat.some((m) => m.regal + m.einheit > 0);
-  const hatAussonderung = auswertung.aussonderungJeMonat.some((m) => m.menge > 0);
-  const hatVerfall = auswertung.verfallVorschau.some((m) => m.menge > 0);
+  const kategorie = kategorieOptionen.find((o) => o.wert === filter.kategorie);
 
   return (
-    <div className={st.flaeche} style={{ display: "grid", gap: SPACE.md }}>
-      <Card>
-        <div className={st.leiste}>
-          <div>
-            {/* Nur die Zahl im Knopf: „24 Monate" passte auf 390px nicht in ein Viertel. */}
-            <span className={st.feldname} id="st-zeitraum">Zeitraum in Monaten</span>
-            <Segmented<Zeitraum>
-              aria-labelledby="st-zeitraum"
-              block
-              value={zeitraum}
-              options={ZEITRAEUME.map((m) => ({ value: m, label: String(m) }))}
-              onChange={(m) => setzeUrl({ monate: String(m) })}
-            />
-          </div>
-          <label>
-            <span className={st.feldname}>Kategorie</span>
-            <Select<string>
-              style={{ width: "100%" }}
-              allowClear
-              placeholder="Alle Kategorien"
-              value={filter.kategorie ?? undefined}
-              options={kategorieOptionen}
-              onChange={(wert) => setFilter({ kategorie: wert ?? null, artikelId: null })}
-            />
-          </label>
-          <label>
-            <span className={st.feldname}>Artikel</span>
-            <Select<string>
-              style={{ width: "100%" }}
-              allowClear
-              placeholder="Alle Artikel"
-              value={filter.artikelId ?? undefined}
-              options={artikelOptionen}
-              onChange={(wert) => waehleArtikel(wert ?? null)}
-            />
-          </label>
-        </div>
-        {auswertung.gemischteEinheiten ? (
-          <p className={st.hinweis} style={{ marginBlockStart: SPACE.sm }}>
-            Die Summen zählen verschiedene Einheiten (Stück, Packungen, Flaschen) zusammen.
-          </p>
-        ) : null}
-      </Card>
-
-      <div className={st.raster} style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))" }}>
-        <Kachel zahl={mengeText(k.verbrauch)} beschriftung="verbraucht im Zeitraum" />
-        <Kachel zahl={mengeText(k.zugang)} beschriftung="Wareneingang" />
-        <Kachel
-          zahl={mengeText(k.aussonderung)}
-          beschriftung="ausgesondert (Verfall, Defekt)"
-          ton={k.aussonderung > 0 ? "gelb" : undefined}
-        />
-        <Kachel
-          zahl={einheit ? `${mitVorzeichen(k.inventur)} ${einheit}` : mitVorzeichen(k.inventur)}
-          beschriftung="Inventurdifferenz"
-        />
-      </div>
-
-      <Card title="Verbrauch je Monat">
-        {hatVerbrauch ? (
-          <GestapelteMonate
-            daten={auswertung.verbrauchJeMonat}
-            reihen={[
-              { schluessel: "regal", name: "am Regal entnommen", farbe: "var(--st-serie-1)" },
-              { schluessel: "einheit", name: "beim Check an Einheiten gefehlt", farbe: "var(--st-serie-2)" },
+    <div className={st.flaeche}>
+      <Wahlen>
+        <Pillen<Ansicht> name="Statistik" wert={ansicht} werte={ANSICHTEN} onWert={setAnsicht} />
+      </Wahlen>
+      <Leiste>
+        <Taten>
+          <Filter
+            aktiv={[
+              ...(kategorie ? [{ text: kategorie.text, weg: () => setFilter({ kategorie: null, artikelId: null }) }] : []),
+              ...(gewaehlt ? [{ text: gewaehlt.name, weg: () => waehleArtikel(null) }] : []),
             ]}
-          />
-        ) : (
-          <Leer>Im gewählten Zeitraum wurde nichts verbraucht.</Leer>
-        )}
-      </Card>
+          >
+            <FilterFeld titel="Zeitraum">
+              <Pillen
+                name="Zeitraum" wert={String(zeitraum)} werte={ZEITRAEUME.map((m) => ({ wert: String(m), text: `${m} Monate` }))}
+                onWert={(monate) => setzeUrl({ monate })}
+              />
+            </FilterFeld>
+            <FilterFeld titel="Kategorie">
+              <Pillen
+                name="Kategorie" wert={filter.kategorie ?? ALLE} werte={[{ wert: ALLE, text: "Alle" }, ...kategorieOptionen]}
+                onWert={(wert) => setFilter({ kategorie: wert === ALLE ? null : wert, artikelId: null })}
+              />
+            </FilterFeld>
+            <SuchWahl titel="Artikel" wert={filter.artikelId ?? ""} werte={artikelOptionen} onWert={(wert) => waehleArtikel(wert || null)} />
+          </Filter>
+        </Taten>
+      </Leiste>
 
-      <Card title="Am meisten verbraucht">
-        {auswertung.top.length === 0 ? (
-          <Leer>Noch kein Verbrauch, aus dem sich eine Rangfolge ergäbe.</Leer>
-        ) : (
-          <>
-            <TopDiagramm top={auswertung.top} onWahl={waehleArtikel} />
-            <TopTabelle top={auswertung.top} />
-          </>
-        )}
-      </Card>
+      {ansicht === "verbrauch" ? (
+        <>
+          <Abschnitt titel={`Verbrauch, ${zeitraum} Monate`}>
+            {auswertung.verbrauchJeMonat.some((m) => m.regal + m.einheit > 0) ? (
+              <GestapelteMonate
+                daten={auswertung.verbrauchJeMonat}
+                reihen={[
+                  { schluessel: "regal", name: "am Regal entnommen", farbe: "var(--st-serie-1)" },
+                  { schluessel: "einheit", name: "beim Check gefehlt", farbe: "var(--st-serie-2)" },
+                ]}
+              />
+            ) : <Nichts>Nichts verbraucht</Nichts>}
+          </Abschnitt>
+          <Gruppe titel={auswertung.gemischteEinheiten ? "Summen, alle Einheiten zusammen" : "Summen"}>
+            <Zeile name="Verbraucht" wert={mengeText(k.verbrauch)} />
+            <Zeile name="Geliefert" wert={mengeText(k.zugang)} />
+            <Zeile name="Ausgesondert" wert={mengeText(k.aussonderung)} />
+            <Zeile name="Inventurdifferenz" wert={einheit ? `${mitVorzeichen(k.inventur)} ${einheit}` : mitVorzeichen(k.inventur)} />
+          </Gruppe>
+        </>
+      ) : null}
 
-      <div className={st.raster}>
-        <Card title="Nachschub und Fehlmengen je Einheit">
-          {auswertung.jeEinheit.length === 0 ? (
-            <Leer>Im gewählten Zeitraum ging nichts auf eine Einheit.</Leer>
-          ) : (
-            <EinheitenDiagramm zeilen={auswertung.jeEinheit} />
-          )}
-        </Card>
+      {ansicht === "artikel" ? <TopListe top={auswertung.top} zeitraum={zeitraum} onWahl={(id) => { waehleArtikel(id); setAnsicht("bestand"); }} /> : null}
 
-        <Card title={gewaehlt ? `Bestandsverlauf: ${gewaehlt.name}` : "Bestandsverlauf"}>
-          {!gewaehlt ? (
-            <Leer>Kein Artikel gewählt.</Leer>
-          ) : (
-            <VerlaufDiagramm zeilen={verlauf} />
-          )}
-        </Card>
-      </div>
+      {ansicht === "bestand" ? (
+        gewaehlt ? <Abschnitt titel={`${gewaehlt.name}, ${zeitraum} Monate`}><VerlaufDiagramm zeilen={verlauf} /></Abschnitt> : (
+          <div className={st.wahl}>
+            <SuchWahl titel="Artikel" wert="" werte={artikelOptionen} onWert={(wert) => waehleArtikel(wert || null)} />
+          </div>
+        )
+      ) : null}
 
-      <div className={st.raster}>
-        <Card title="Aussonderungen je Monat">
-          {hatAussonderung ? (
+      {ansicht === "einheiten" ? (
+        <Abschnitt titel={`Nachschub und Fehlmengen, ${zeitraum} Monate`}>
+          {auswertung.jeEinheit.length === 0 ? <Nichts>Nichts nachgefüllt</Nichts> : <EinheitenDiagramm zeilen={auswertung.jeEinheit} />}
+        </Abschnitt>
+      ) : null}
+
+      {ansicht === "aussonderung" ? (
+        <Abschnitt titel={`Ausgesondert, ${zeitraum} Monate`}>
+          {auswertung.aussonderungJeMonat.some((m) => m.menge > 0) ? (
             <GestapelteMonate
-              hoehe={240}
-              daten={auswertung.aussonderungJeMonat}
-              reihen={[{ schluessel: "menge", name: "ausgesondert", farbe: "var(--st-serie-1)" }]}
+              daten={auswertung.aussonderungJeMonat} reihen={[{ schluessel: "menge", name: "ausgesondert", farbe: "var(--st-serie-1)" }]}
             />
-          ) : (
-            <Leer>Im gewählten Zeitraum wurde nichts ausgesondert.</Leer>
-          )}
-        </Card>
+          ) : <Nichts>Nichts ausgesondert</Nichts>}
+        </Abschnitt>
+      ) : null}
 
-        <Card title="Verfall im Handlager, nächste 12 Monate">
-          {hatVerfall ? <VerfallDiagramm zeilen={auswertung.verfallVorschau} /> : (
-            <Leer>Im Handlager läuft in den nächsten 12 Monaten nichts ab.</Leer>
-          )}
-          <p className={st.hinweis}>
-            {daten.einheitenVerfallWarnend > 0
-              ? `Dazu ${daten.einheitenVerfallWarnend} gemeldete Verfallsangaben an Einheiten, die abgelaufen oder bald fällig sind. Sie stehen unter Verfall.`
-              : "An Einheiten ist nichts als abgelaufen oder bald fällig gemeldet."}
-          </p>
-        </Card>
-      </div>
+      {ansicht === "verfall" ? (
+        <>
+          <Abschnitt titel="Läuft im Handlager ab">
+            {auswertung.verfallVorschau.some((m) => m.menge > 0) ? <VerfallDiagramm zeilen={auswertung.verfallVorschau} /> : <Nichts>Nichts in den nächsten 12 Monaten</Nichts>}
+          </Abschnitt>
+          {daten.einheitenVerfallWarnend > 0 ? (
+            <Gruppe><Zeile name="Auf Fahrzeugen und in Taschen" wert={daten.einheitenVerfallWarnend} klein="abgelaufen oder bald" href="/verwaltung/verfall" /></Gruppe>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
 
-function TopDiagramm({ top, onWahl }: { top: TopArtikel[]; onWahl: (id: string) => void }) {
+/** Was am meisten verbraucht wird, mit der Reichweite; ein Tipp zeigt den Bestand des Artikels. */
+function TopListe({ top, zeitraum, onWahl }: { top: TopArtikel[]; zeitraum: number; onWahl: (id: string) => void }) {
+  const [nach, setNach] = useState<"verbrauch" | "reichweite">("verbrauch");
+  const max = Math.max(1, ...top.map((z) => z.verbrauch));
+  const sortiert = nach === "verbrauch" ? top : [...top].sort((a, b) => (a.reichweite ?? Infinity) - (b.reichweite ?? Infinity));
+  if (top.length === 0) return <Nichts>Nichts verbraucht</Nichts>;
   return (
-    <ResponsiveContainer width="100%" height={Math.max(160, top.length * 32 + 40)}>
-      <BarChart data={top} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 0 }}>
-        <CartesianGrid horizontal={false} stroke="var(--lb-linie)" />
-        <XAxis type="number" allowDecimals={false} {...ACHSE} />
-        <YAxis
-          type="category"
-          dataKey="name"
-          width={150}
-          {...ACHSE}
-          tickFormatter={(name: string) => (name.length > 22 ? `${name.slice(0, 21)}…` : name)}
+    <Gruppe
+      titel={`Am meisten verbraucht, ${zeitraum} Monate`}
+      tat={(
+        <Pillen<"verbrauch" | "reichweite">
+          name="Reihenfolge" wert={nach} onWert={setNach} werte={[{ wert: "verbrauch", text: "Meist verbraucht" }, { wert: "reichweite", text: "Zuerst leer" }]}
         />
-        <Tooltip {...TOOLTIP} />
-        <Bar
-          dataKey="verbrauch"
-          name="verbraucht"
-          fill="var(--st-serie-1)"
-          maxBarSize={22}
-          cursor="pointer"
-          onClick={(_eintrag, index) => onWahl(top[index].id)}
-        />
-      </BarChart>
-    </ResponsiveContainer>
+      )}
+    >
+      {sortiert.map((z) => (
+        <Zeile
+          key={z.id} id={z.id} name={z.name} onOeffnen={() => onWahl(z.id)}
+          neben={`${zahl(z.jeMonat)} ${z.einheit} im Monat, ${zahl(z.handlager)} im Handlager`}
+          wert={`${zahl(z.verbrauch)} ${z.einheit}`} klein={z.reichweite === null ? undefined : `reicht ${reichweiteText(z.reichweite)}`}
+        >
+          <span className={f.balken}><span style={{ inlineSize: `${(z.verbrauch / max) * 100}%` }} /></span>
+        </Zeile>
+      ))}
+    </Gruppe>
   );
 }
 
@@ -326,40 +291,6 @@ function reichweiteText(r: number | null): string {
   return r >= 24 ? "über 2 Jahre" : `${zahl(r)} Monate`;
 }
 
-function TopTabelle({ top }: { top: TopArtikel[] }) {
-  return (
-    <Kartentabelle<TopArtikel>
-      rowKey="id"
-      aria-label="Verbrauch und Reichweite je Artikel"
-      dataSource={top}
-      leer={{ nichts: "Noch kein Verbrauch." }}
-      karte={{ titel: "name", kennzeichen: ["reichweite"] }}
-      columns={[
-        { key: "name", title: "Artikel", dataIndex: "name", sorter: nachText<TopArtikel>((z) => z.name) },
-        {
-          key: "verbrauch", title: "Verbraucht", dataIndex: "verbrauch", align: "right",
-          sorter: nachZahl<TopArtikel>((z) => z.verbrauch),
-          render: (_: unknown, z: TopArtikel) => `${zahl(z.verbrauch)} ${z.einheit}`,
-        },
-        {
-          key: "jeMonat", title: "Je Monat", dataIndex: "jeMonat", align: "right",
-          sorter: nachZahl<TopArtikel>((z) => z.jeMonat),
-          render: (_: unknown, z: TopArtikel) => `${zahl(z.jeMonat)} ${z.einheit}`,
-        },
-        {
-          key: "handlager", title: "Im Handlager", dataIndex: "handlager", align: "right",
-          sorter: nachZahl<TopArtikel>((z) => z.handlager),
-          render: (_: unknown, z: TopArtikel) => `${zahl(z.handlager)} ${z.einheit}`,
-        },
-        {
-          key: "reichweite", title: "Reicht noch", dataIndex: "reichweite", align: "right",
-          sorter: nachZahl<TopArtikel>((z) => z.reichweite),
-          render: (_: unknown, z: TopArtikel) => reichweiteText(z.reichweite),
-        },
-      ]}
-    />
-  );
-}
 
 function EinheitenDiagramm({ zeilen }: { zeilen: { label: string; nachschub: number; fehlmenge: number }[] }) {
   const { aus, umschalten } = useAusblenden();

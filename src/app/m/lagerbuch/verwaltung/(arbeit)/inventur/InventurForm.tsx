@@ -454,7 +454,7 @@ export function InventurForm({ zeilen, ortId, orte, lagerId = HANDLAGER_ID }: {
   const leertext = useMemo(() => ({
     // Punkt 5 der Pruefliste: der Leertext nennt den naechsten Schritt.
     emptyText: zeilen.length === 0
-      ? "Keine Artikel vorhanden. Lege sie zuerst unter Artikel & Bestand an."
+      ? "Keine Artikel vorhanden. Lege sie zuerst im Lager an."
       : nurOffenAlles
         ? "Alles erfasst. Schließe die Inventur unten ab."
         : suche.trim() !== ""
@@ -482,15 +482,14 @@ export function InventurForm({ zeilen, ortId, orte, lagerId = HANDLAGER_ID }: {
         onSucheEnter={sucheEnter}
         nurOffen={offenStand !== null}
         onNurOffen={nurOffenSetzen}
-      />
-      {/* Nur in der schmalen Darstellung — dort gibt es keine Spaltenkoepfe,
-          und ohne ihn gar keinen Filter (Begruendung in `Schmalfilter.tsx`). */}
-      <Schmalfilter
-        kategorien={kategorien}
-        faecher={faecher}
-        zustand={spaltenFilter}
-        onZustand={setSpaltenFilter}
-      />
+      >
+        <Schmalfilter
+          kategorien={kategorien}
+          faecher={faecher}
+          zustand={spaltenFilter}
+          onZustand={setSpaltenFilter}
+        />
+      </Zaehlleiste>
       <Schmalkarten
         zeilen={sichtbar}
         schluessel={(zeile) => zeile.id}

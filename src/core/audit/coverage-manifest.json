@@ -781,6 +781,10 @@
     "kind": "context",
     "via": "aussondernSammel"
   },
+  "src/app/m/lagerbuch/_actions/aussondern.ts#aussondernZuruecknehmen": {
+    "kind": "context",
+    "via": "aussondernZuruecknehmen"
+  },
   "src/app/m/lagerbuch/_actions/aussondernLagerort.ts#aussondernVomLagerort": {
     "kind": "context",
     "via": "aussondernVomLagerort"
@@ -885,6 +889,8 @@
     "kind": "excluded",
     "reason": "Per-session display preference only: it stores which destination the shelf withdrawal screen pre-selects. It writes no domain data; the booking it precedes is audited and carries the storage location itself."
   },
+  "src/app/m/lagerbuch/_actions/faecher.ts#fachpflege": { "kind": "context", "via": "fachpflege" },
+  "src/app/m/lagerbuch/_actions/faecher.ts#fachpflegeRueckgaengig": { "kind": "context", "via": "fachpflegeRueckgaengig" },
   "src/app/m/lagerbuch/_actions/fahrzeuge.ts#stammUebernehmenAction": { "kind": "context", "via": "stammUebernehmenAction" },
   "src/app/m/lagerbuch/_actions/fahrzeuge.ts#stammVorschauAction": { "kind": "excluded", "reason": "Probelauf des Abgleichs mit der Fahrzeugverwaltung: liest die Bereitstellung und den Bestand, schreibt nichts; die Übernahme läuft über stammUebernehmenAction." },
   "src/app/m/lagerbuch/_actions/fahrzeuge.ts#createFahrzeug": {

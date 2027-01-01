@@ -158,7 +158,7 @@ describe("ArtikelSuche — das Filtern, ueber die EINE Faltung", () => {
   });
 
   it("sucht ueber Name UND Fach als EINEN Heuhaufen — wie der Server-Filter aus Teil 3", async () => {
-    // `_lib/artikelFilter.ts:57` faltet `\`${name} ${fach} ${chargenNr}\`` zu
+    // `trifft` in `_lib/suche.ts` faltet `\`${name} ${fach} ${chargenNr}\`` zu
     // EINER Zeichenkette und prueft `includes` darauf. Eine ODER-Verknuepfung
     // zweier Einzelfelder liefert fuer eine feldueberschreitende Eingabe eine
     // ANDERE Treffermenge als der Server — dieselbe Divergenzklasse wie das
@@ -222,7 +222,7 @@ describe("ArtikelSuche — das Filtern, ueber die EINE Faltung", () => {
     // ⚠️ ABWEICHUNG ZUR ABGEDRUCKTEN IMPLEMENTIERUNG (Befund 8). Der Plan setzte
     // `const nadel = falte(q)`, und `falte` trimmt nicht — die Erwartung 1 war
     // mit dem abgedruckten Code unerreichbar. Aufgeloest zugunsten des Servers:
-    // `_lib/artikelFilter.ts:54` ist `falte(f.suche.trim())`. Ohne das lieferten
+    // `trifft` in `_lib/suche.ts` ist `falte(f.suche.trim())`. Ohne das lieferten
     // Client- und Serversuche fuer dieselbe Eingabe verschiedene Treffermengen.
     await mount(<ArtikelSuche artikel={LISTE} basis="/a" />);
     await fill("[data-rolle='artikel-suche']", "   mull   ");

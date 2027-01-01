@@ -94,17 +94,19 @@ export type FaelligChip = { ton: AmpelTon; text: string };
  * „heute faellig" ist ein EIGENER Text, weil „in 0 T" sich falsch liest.
  */
 export function geraetFaelligChip(typ: GeraetTyp, f: DatumFaelligkeit): FaelligChip | null {
-  const tage = Math.abs(f.tageBisFaellig ?? 0);
+  const n = Math.abs(f.tageBisFaellig ?? 0);
+  const tage = n === 1 ? "einem Tag" : `${n} Tagen`;
+  const seit = `seit ${tage}`;
   if (typ === "medizin") {
     if (f.keinDatum) return { ton: "grau", text: "kein MTK-Datum" };
-    if (f.ueberfaellig) return { ton: "rot", text: `MTK überfällig (${tage} T)` };
+    if (f.ueberfaellig) return { ton: "rot", text: `MTK ${seit} überfällig` };
     if (f.tageBisFaellig === 0) return { ton: "gelb", text: "MTK heute fällig" };
-    return { ton: ampelTon(f.ampel), text: `MTK in ${f.tageBisFaellig} T` };
+    return { ton: ampelTon(f.ampel), text: `MTK in ${tage}` };
   }
   if (f.keinDatum) return null;
-  if (f.ueberfaellig) return { ton: "rot", text: `abgelaufen (${tage} T)` };
+  if (f.ueberfaellig) return { ton: "rot", text: `${seit} abgelaufen` };
   if (f.tageBisFaellig === 0) return { ton: "gelb", text: "läuft heute ab" };
-  return { ton: ampelTon(f.ampel), text: `läuft in ${f.tageBisFaellig} T ab` };
+  return { ton: ampelTon(f.ampel), text: `läuft in ${tage} ab` };
 }
 
 /**

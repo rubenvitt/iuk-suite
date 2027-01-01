@@ -413,7 +413,7 @@ export default async function CheckSeite({
    * in der Zone des GERAETS. Auf einem privaten Telefon im Urlaub stuende der
    * Zeitpunkt damit um Stunden daneben, ohne dass irgendein Tor etwas meldete —
    * dieselbe Zusage, die `verwaltung/fahrzeuge` seit DRK-298 woertlich traegt
-   * („gibt kein Date an die Insel", `FahrzeugeListe.test.tsx`). `fmtDatumZeit`
+   * (nie ein Date an die Insel). `fmtDatumZeit`
    * ist zonenexplizit (`_lib/zeit.ts`, Entscheidung 26 b).
    *
    * ⚠️ `null` BLEIBT `null` UND WIRD NICHT ZU EINEM TEXT GEMACHT. „Noch nie

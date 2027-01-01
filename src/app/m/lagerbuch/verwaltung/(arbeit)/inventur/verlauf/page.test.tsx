@@ -6,7 +6,7 @@ import { migrierteTestDb, type TestDb } from "../../../../_db/testdb";
 import { INVENTUR_VERLAUF_GRENZE } from "../../../../_lib/grenzen";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import InventurVerlaufSeite, { dynamic, verlaufSeitenInhalt } from "./page";
-import { VerlaufTabelle } from "./VerlaufTabelle";
+import { VerlaufListe } from "./VerlaufListe";
 
 /** Muster „Inventurseite als RSC" (`inventur/InventurForm.test.tsx`). */
 function elementeVomTyp(wert: ReactNode, typ: unknown): ReactElement[] {
@@ -83,28 +83,22 @@ describe("Inventur-Verlauf als RSC", () => {
     });
 
     const inhalt = verlaufSeitenInhalt(t.db);
-    const [tabelle] = elementeVomTyp(inhalt, VerlaufTabelle);
-    expect(tabelle!.props).toEqual({ zeilen: [
+    const [tabelle] = elementeVomTyp(inhalt, VerlaufListe);
+    expect(tabelle!.props).toEqual({ begrenzt: false, zeilen: [
       {
-        id: "lauf-neu", zeitText: "16.07.2026, 10:30", person: "u-unbekannt", kommentar: "Nachzählung",
         // IDA-379 — nicht „vollständig": 12 der 14 Artikel blieben ungezaehlt.
-        umfangText: "2 von 14", positionen: 2, abweichungen: 1,
-        detailHref: "/verwaltung/inventur/verlauf/lauf-neu",
+        id: "lauf-neu", umfang: "2 von 14", neben: "16.07.2026, 10:30, u-unbekannt, Nachzählung",
+        positionen: 2, abweichungen: 1, href: "/verwaltung/inventur/verlauf/lauf-neu",
       },
       {
-        id: "lauf-alt", zeitText: "15.07.2026, 12:00", person: "System", kommentar: "Monatsinventur",
-        umfangText: "Hygiene, Fach A1", positionen: 1, abweichungen: 0,
-        detailHref: "/verwaltung/inventur/verlauf/lauf-alt",
+        id: "lauf-alt", umfang: "Hygiene, Fach A1", neben: "15.07.2026, 12:00, System, Monatsinventur",
+        positionen: 1, abweichungen: 0, href: "/verwaltung/inventur/verlauf/lauf-alt",
       },
     ] });
     expect(istRekursivJsonSicher(tabelle!.props)).toBe(true);
 
     const [kopf] = elementeVomTyp(inhalt, SeitenKopf);
-    expect(kopf!.props).toMatchObject({
-      titel: "Inventur-Verlauf",
-      zurueck: { titel: "Inventur", href: "/verwaltung/inventur" },
-      beschreibung: "Abgeschlossene Inventuren mit allen gezählten Positionen. Inventuren vor dieser Änderung stehen nur im Journal.",
-    });
+    expect(kopf!.props).toEqual({ titel: "Inventuren" });
   });
 
   it("nennt die Grenze nur, wenn sie tatsächlich griff", () => {
@@ -115,11 +109,10 @@ describe("Inventur-Verlauf als RSC", () => {
       });
     }
     const inhalt = verlaufSeitenInhalt(t.db);
-    const [tabelle] = elementeVomTyp(inhalt, VerlaufTabelle);
-    expect((tabelle!.props as { zeilen: unknown[] }).zeilen).toHaveLength(INVENTUR_VERLAUF_GRENZE);
-    const [kopf] = elementeVomTyp(inhalt, SeitenKopf);
-    expect(String((kopf!.props as { beschreibung: string }).beschreibung))
-      .toContain(`Gezeigt werden die neuesten ${INVENTUR_VERLAUF_GRENZE}.`);
+    const [tabelle] = elementeVomTyp(inhalt, VerlaufListe);
+    const props = tabelle!.props as { zeilen: unknown[]; begrenzt: boolean };
+    expect(props.zeilen).toHaveLength(INVENTUR_VERLAUF_GRENZE);
+    expect(props.begrenzt).toBe(true);
   });
 
   it("ist eine directive-freie Server Component ohne Icon-Paket und prüft den Admin vor der Datenbank", () => {

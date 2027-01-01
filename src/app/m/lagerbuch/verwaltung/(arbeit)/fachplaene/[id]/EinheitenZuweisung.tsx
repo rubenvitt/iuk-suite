@@ -2,11 +2,13 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Alert, Button, Flex, Select } from "antd";
+import { Alert, Button, Flex } from "antd";
 import { useRouter } from "next/navigation";
 import { SPACE } from "@/core/theme/tokens";
 import { fachplanZuweisen } from "../../../../_actions/fachplaene";
 import { SCHRIFT } from "../../../../_lib/schrift";
+import s from "../../../../_ui/fachblatt/fachblatt.module.css";
+import { Zeile } from "../../../../_ui/fachblatt/Liste";
 
 export type ZuweisungsEinheit = {
   id: string;
@@ -80,24 +82,19 @@ export function EinheitenZuweisung({
         </Flex>
       ) : null}
       {verfuegbar.length > 0 ? (
-        <Flex gap={SPACE.sm} wrap align="center">
-          <Select
-            mode="multiple"
-            aria-label="Weitere Einheiten"
-            placeholder="Weitere Einheiten wählen"
-            style={{ minInlineSize: 280, flex: "1 1 280px" }}
-            value={wahl}
-            onChange={setWahl}
-            options={verfuegbar.map((e) => ({
-              value: e.id,
-              label: [e.name, e.passt ? "passt zum Typ" : null, e.andererPlan ? `bisher ${e.andererPlan}` : null]
-                .filter(Boolean).join(" · "),
-            }))}
-          />
-          <Button disabled={laeuft || wahl.length === 0} onClick={() => setzen(wahl, fachplanId)}>
-            Zuweisen
+        <>
+          <div className={s.liste}>
+            {verfuegbar.map((e) => (
+              <Zeile
+                key={e.id} name={e.name} neben={[e.passt ? "passt zum Typ" : null, e.andererPlan ? `bisher ${e.andererPlan}` : null].filter(Boolean).join(", ")}
+                an={wahl.includes(e.id)} onAn={() => setWahl((w) => (w.includes(e.id) ? w.filter((id) => id !== e.id) : [...w, e.id]))}
+              />
+            ))}
+          </div>
+          <Button style={{ alignSelf: "flex-start" }} disabled={laeuft || wahl.length === 0} onClick={() => setzen(wahl, fachplanId)}>
+            {wahl.length > 1 ? `${wahl.length} zuweisen` : "Zuweisen"}
           </Button>
-        </Flex>
+        </>
       ) : null}
       {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
     </Flex>
