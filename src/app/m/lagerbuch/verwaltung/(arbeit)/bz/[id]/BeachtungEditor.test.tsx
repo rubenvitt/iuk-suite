@@ -2,8 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  click,
-  exists,
+  clickElement,
   fill,
   mount,
   query,
@@ -41,15 +40,14 @@ afterEach(async () => {
 });
 
 describe("BeachtungEditor ohne laufende Beachtung", () => {
-  it("erklärt den Zustand und bietet nur das Setzen an", async () => {
+  it("bietet nur das Setzen an", async () => {
     await mount(<BeachtungEditor geraetId="bz-1" hinweis={null} seitText={null} />);
 
-    expect(document.body.textContent).toContain("Für dieses Gerät ist nichts zu beachten.");
-    expect(knopf("Beachtung setzen")).toBeDefined();
+    expect(query("h2").textContent).toBe("Beachten");
+    expect(knopf("Speichern")).toBeDefined();
     // ⚠️ KEIN Aufheben-Knopf: es gibt nichts aufzuheben, und ein gesperrter
     // Knopf laesst offen, ob gerade etwas steht oder nicht.
-    expect(knopf("Beachtung aufheben")).toBeUndefined();
-    expect(exists(`[data-statuschip]`)).toBe(false);
+    expect(knopf("Aufheben")).toBeUndefined();
   });
 
   /**
@@ -58,25 +56,25 @@ describe("BeachtungEditor ohne laufende Beachtung", () => {
    * dass ein Wort fehlt; dort, weil die Oberflaeche keine Zusage ist.
    *
    * ⚠️ Der Knopf ist GESPERRT, statt einen leeren Hinweis zu senden: ein leerer
-   * Text HEBT in der Action AUF — „Beachtung setzen" haette bei leerem Feld
+   * Text HEBT in der Action AUF — „Speichern" haette bei leerem Feld
    * also die Gegenbedeutung seiner Beschriftung.
    */
   it("sperrt das Setzen, solange kein Hinweis dasteht", async () => {
     await mount(<BeachtungEditor geraetId="bz-1" hinweis={null} seitText={null} />);
 
-    expect(knopf("Beachtung setzen")?.disabled).toBe(true);
+    expect(knopf("Speichern")?.disabled).toBe(true);
     await fill("input[aria-label='Hinweis zur Beachtung']", "   ");
-    expect(knopf("Beachtung setzen")?.disabled).toBe(true);
+    expect(knopf("Speichern")?.disabled).toBe(true);
 
     await fill("input[aria-label='Hinweis zur Beachtung']", "Display flackert");
-    expect(knopf("Beachtung setzen")?.disabled).toBe(false);
+    expect(knopf("Speichern")?.disabled).toBe(false);
   });
 
   it("schickt den Hinweis an die Action", async () => {
     await mount(<BeachtungEditor geraetId="bz-1" hinweis={null} seitText={null} />);
 
     await fill("input[aria-label='Hinweis zur Beachtung']", "Display flackert");
-    await click("button.ant-btn-primary");
+    await clickElement(knopf("Speichern")!);
     await warteAufAction();
 
     expect(mocks.beachtungSetzen).toHaveBeenCalledWith({
@@ -96,20 +94,13 @@ describe("BeachtungEditor mit laufender Beachtung", () => {
       />,
     );
 
-    /*
-     * ⚠️ DER CHIP IST DER STATUS, DER TEXT DANEBEN DER HINWEIS (Reviewrunde 2).
-     * `.chip` traegt `white-space: nowrap` — stuende der Hinweis darin, waere
-     * ein langer Satz eine einzige unbrechbare Zeile und liefe aus der Karte.
-     */
-    expect(query(`[data-statuschip]`).textContent).toContain("beachten");
-    expect(document.body.textContent).toContain("Display flackert");
-    expect(document.body.textContent).toContain("seit 08.07. 09:15");
+    expect(query("h2").textContent).toBe("Beachten, seit 08.07. 09:15");
     // Das Feld ist vorbelegt — wer nur praeziser formulieren will, tippt den
     // Satz nicht neu.
     expect(query<HTMLInputElement>("input[aria-label='Hinweis zur Beachtung']").value)
       .toBe("Display flackert");
-    expect(knopf("Hinweis speichern")).toBeDefined();
-    expect(knopf("Beachtung aufheben")).toBeDefined();
+    expect(knopf("Speichern")).toBeDefined();
+    expect(knopf("Aufheben")).toBeDefined();
   });
 
   /** ⚠️ Der LEERE Hinweis ist das Aufheben — genau das schickt der Knopf. */
@@ -119,7 +110,7 @@ describe("BeachtungEditor mit laufender Beachtung", () => {
       <BeachtungEditor geraetId="bz-1" hinweis="Display flackert" seitText={null} />,
     );
 
-    const aufheben = knopf("Beachtung aufheben")!;
+    const aufheben = knopf("Aufheben")!;
     aufheben.click();
     await warteAufAction();
 
@@ -132,7 +123,7 @@ describe("BeachtungEditor mit laufender Beachtung", () => {
       <BeachtungEditor geraetId="bz-1" hinweis="Display flackert" seitText={null} />,
     );
 
-    await click("button.ant-btn-primary");
+    await clickElement(knopf("Speichern")!);
     await warteAufAction();
 
     expect(query("[role='alert']").textContent).toContain("Dieses BZ-Gerät gibt es nicht mehr. Lade die Seite neu.");
@@ -144,7 +135,7 @@ describe("BeachtungEditor mit laufender Beachtung", () => {
       <BeachtungEditor geraetId="bz-1" hinweis="Display flackert" seitText={null} />,
     );
 
-    await click("button.ant-btn-primary");
+    await clickElement(knopf("Speichern")!);
     await warteAufAction();
 
     const meldung = query("[role='alert']").textContent ?? "";

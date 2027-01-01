@@ -114,14 +114,6 @@ export function GeraetForm({
   const typ = Form.useWatch("typ", form) ?? initial.typ;
   const lagerortId = Form.useWatch("lagerortId", form) ?? initial.lagerortId;
   const aufEinheit = lagerorte.find((o) => o.id === lagerortId)?.typ === "fahrzeug";
-  /*
-   * ⚠️ DIE ART STEHT IM LABEL, NICHT NUR IM NAMEN (DRK-309, Reviewrunde 5).
-   * `lagerorte.name` trägt keinen Eindeutigkeitsschlüssel — ein Fahrzeug und
-   * eine Tasche dürfen gleich heißen, und dann hängt das Gerät am falschen
-   * Träger, ohne dass die Liste es je gezeigt hätte. Dieselbe Form wie in der
-   * Artikelschublade und bei den Zugangs-Codes; das Handlager sagt „Lager"
-   * und nicht „nicht zugeordnet" (Begründung an `standortMeta`).
-   */
 
   function speichern(werte: Werte): void {
     if (laeuft) return;

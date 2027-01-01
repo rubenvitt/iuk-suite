@@ -34,9 +34,6 @@ export function geraetSeitenInhalt(db: DB, id: string, jetzt: Date): ReactNode {
 
   const geraet = detail.geraet;
   const chip = detail.chip;
-  /* `ton: "grau"` faerbt die Kante nicht (Kachel.tsx): grau ist kein
-   * Ampelwert, und eine graue Kante neben rot und gruen liesse sich als
-   * vierte Stufe lesen. */
   /* IDA-377: was der Fahrzeug-Check (oder eine Meldung) an diesem Gerät offen hat. */
   const maengel = offeneMaengelZuGeraet(db, id);
   const datum = zeitFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -60,24 +57,24 @@ export function geraetSeitenInhalt(db: DB, id: string, jetzt: Date): ReactNode {
         </Gruppe>
       ) : null}
       <Abschnitt titel="Angaben">
-      <GeraetForm
-        initial={{
-          id: geraet.id,
-          typ: geraet.typ,
-          name: geraet.name,
-          barcode: geraet.barcode,
-          lagerortId: geraet.lagerortId,
-          anmerkung: geraet.anmerkung,
-          mtkFaellig: geraet.mtkFaellig,
-          beschreibung: geraet.beschreibung,
-          ablaufdatum: geraet.ablaufdatum,
-          selbsttest: geraet.selbsttest,
-          immerPruefen: geraet.immerPruefen,
-          fachLabel: geraet.fachLabel,
-        }}
-        lagerorte={lagerortOptionen(db)}
-        wartungsakte={geraet.typ === "medizin" ? wartungsakte(geraet.id) : null}
-      />
+        <GeraetForm
+          initial={{
+            id: geraet.id,
+            typ: geraet.typ,
+            name: geraet.name,
+            barcode: geraet.barcode,
+            lagerortId: geraet.lagerortId,
+            anmerkung: geraet.anmerkung,
+            mtkFaellig: geraet.mtkFaellig,
+            beschreibung: geraet.beschreibung,
+            ablaufdatum: geraet.ablaufdatum,
+            selbsttest: geraet.selbsttest,
+            immerPruefen: geraet.immerPruefen,
+            fachLabel: geraet.fachLabel,
+          }}
+          lagerorte={lagerortOptionen(db)}
+          wartungsakte={geraet.typ === "medizin" ? wartungsakte(geraet.id) : null}
+        />
       </Abschnitt>
     </Seite>
   );

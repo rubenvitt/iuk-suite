@@ -12,7 +12,6 @@ import {
 } from "vitest";
 import {
   clickElement,
-  exists,
   fill,
   mount,
   query,
@@ -22,7 +21,6 @@ import {
 } from "@/app/m/qr/_lib/test-dom";
 import {
   BestellListe,
-  statusChip,
   type BestellAnzeigeZeile,
 } from "./BestellListe";
 import type { BestellZeile } from "../../../_lib/lesepfade/bestellung";
@@ -30,32 +28,16 @@ import { bestellAnzeigeZeile, dynamic } from "./page";
 import { BESTELL_DATEINAME } from "@/app/m/lagerbuch/_lib/bestellExport";
 import { bestellListeText } from "@/app/m/lagerbuch/_lib/bestellText";
 
-/**
- * DER RAHMEN UM DIE BREITE DARSTELLUNG (DRK-451).
- *
- * ⚠️ SEIT DIESE TABELLE EINE `Kartentabelle` IST, STEHT JEDE ZEILE ZWEIMAL IM
- * BAUM — einmal als Tabellenzeile, einmal als Karte. Beide tragen dieselben
- * Marken, und das ist richtig: `display: none` nimmt die verborgene aus dem
- * Zugaenglichkeitsbaum, ein Greifer ueber das DOM sieht sie trotzdem. jsdom
- * wertet die Media Query gar nicht aus, dort sind also BEIDE „da".
- *
- * ⚠️ OHNE DIESEN RAHMEN MISST EIN FALL DIE DOPPELTE MENGE, und die Meldung
- * fuehrt in die Irre: „erwartet 2, bekommen 4" liest sich wie ein doppelt
- * gerenderter Lesepfad, nicht wie zwei Darstellungen derselben Zeile.
- *
- * ⚠️ `tbody`- UND `thead`-GREIFER BRAUCHEN IHN NICHT — eine Karte hat weder das
- * eine noch das andere. Eingerahmt wird nur, was ohne sie greift.
- */
-const BREIT = '[data-rolle="breitansicht"]';
-
-
 const mocks = vi.hoisted(() => ({
   markiereBestellt: vi.fn(),
+  refresh: vi.fn(),
 }));
 
 vi.mock("../../../_actions/bestellung", () => ({
   markiereBestellt: mocks.markiereBestellt,
 }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: mocks.refresh }) }));
 
 const OFFEN = {
   id: "a1",
@@ -90,17 +72,6 @@ const DA = {
   bestand: 5,
   vorschlag: 0,
   wareOffenbarDa: true,
-} satisfies BestellAnzeigeZeile;
-
-/**
- * Der Rueckfall-Zweig OHNE Datum (`BestellListe.tsx:42`, `bestelltSeitText:
- * null`) — bislang von keinem Test (weder Funktion noch DOM) erreicht.
- */
-const BESTELLT_OHNE_DATUM = {
-  ...BESTELLT,
-  id: "a4",
-  name: "Kanuele",
-  bestelltSeitText: null,
 } satisfies BestellAnzeigeZeile;
 
 const ZEILEN = [OFFEN, BESTELLT, DA];
@@ -147,72 +118,14 @@ async function warteAuf(pruefen: () => boolean, beschreibung: string): Promise<v
   throw new Error(`Nicht rechtzeitig sichtbar: ${beschreibung}`);
 }
 
-/** Kreuzt eine Zeile in der breiten Darstellung an. */
-async function waehle(id: string): Promise<void> {
-  await clickElement(query(`${BREIT} tbody tr[data-row-key='${id}'] input[type='checkbox']`));
+const ids = () => queryAll("[data-zeile]").map((z) => z.getAttribute("data-zeile"));
+const zeile = (id: string) => query(`[data-zeile='${id}']`).textContent;
+function knopf(text: string): HTMLButtonElement {
+  const treffer = queryAll<HTMLButtonElement>("button").find((b) => b.textContent === text || b.getAttribute("aria-label") === text);
+  if (!treffer) throw new Error(`Knopf fehlt: ${text}`);
+  return treffer;
 }
-
-function sammelKnopf(beschriftung: string): HTMLButtonElement {
-  const knopf = queryAll<HTMLButtonElement>("[data-testid='bestell-sammelleiste'] button")
-    .find((b) => (b.textContent ?? "").startsWith(beschriftung));
-  if (!knopf) throw new Error(`Kein Sammelknopf „${beschriftung}"`);
-  return knopf;
-}
-
-function chipVon(id: string): string | null {
-  return query(`${BREIT} tbody tr[data-row-key='${id}'] [data-statuschip]`).textContent;
-}
-
-describe("statusChip — Auflage 17", () => {
-  it("nennt das Datum statt eines blossen Hakens", () => {
-    expect(statusChip(BESTELLT)).toEqual({
-      ton: "ok",
-      text: "bestellt seit 01.08.2026",
-    });
-  });
-
-  it("nennt die weiterhin stehende, aber inzwischen gedeckte Markierung ehrlich", () => {
-    expect(statusChip(DA)).toEqual({
-      ton: "gelb",
-      text: "Ware offenbar eingetroffen",
-    });
-  });
-
-  it("nennt eine noch nicht markierte Position offen", () => {
-    expect(statusChip(OFFEN)).toEqual({ ton: "rot", text: "offen" });
-  });
-
-  /**
-   * Der Rueckfall-Zweig OHNE Datum (`BestellListe.tsx:42`) — bislang
-   * ungetestet. T174-Befund: §12.1 Punkt 5 verlangt einen Nachfolger, der den
-   * Chip-Zustand `bestellt` textlich unterscheidbar haelt; ohne diesen Fall
-   * gibt es im Bestand keine Zeile, deren Text ueberhaupt bloss "bestellt"
-   * lautet.
-   */
-  it("faellt ohne Datum auf den blossen Text zurueck", () => {
-    expect(statusChip(BESTELLT_OHNE_DATUM)).toEqual({ ton: "ok", text: "bestellt" });
-  });
-});
-
-/**
- * NACHFOLGER von `lagerbuch/e2e/inventur.spec.ts:29` (§12.1 Punkt 5): dort
- * trennte `getByText("bestellt", { exact: true })` den Zeilen-Chip von einer
- * Fussnote "Bestellt …". Die neue Oberflaeche hat keine Fussnote mehr — der
- * Wortlaut wanderte in den Chip-Text selbst ("bestellt seit <Datum>", §5.5).
- * Die verbliebene Kollisionsgefahr ist eine ANDERE: `bestellt` ist als
- * Teilstring in `bestellt seit …` enthalten. Diese Zeile prueft, dass eine
- * exakte Textsuche nach "bestellt" NUR den datumslosen Chip trifft, nicht den
- * datierten — die Zusicherung wandert mit dem Text, nicht gegen ihn (T174,
- * Verschiebung 5 aus §8 des Plans).
- */
-describe("statusChip-Text im DOM — exakte Trennung ohne Teilstring-Kollision", () => {
-  it("'bestellt' (exact) trifft nur den datumslosen Chip, nie 'bestellt seit …'", async () => {
-    await mount(<BestellListe zeilen={[BESTELLT_OHNE_DATUM, BESTELLT]} />);
-    const chipTexte = queryAll(`${BREIT} [data-statuschip]`).map((el) => el.textContent);
-    expect(chipTexte.filter((text) => text === "bestellt")).toHaveLength(1);
-    expect(chipTexte.filter((text) => text === "bestellt seit 01.08.2026")).toHaveLength(1);
-  });
-});
+const meldung = () => queryAll("[data-rolle='tat-meldung']")[0]?.textContent ?? "";
 
 describe("RSC-/Client-Grenze", () => {
   it("formatiert Europe/Berlin und reicht kein Date in die Client-Insel weiter", () => {
@@ -254,195 +167,81 @@ describe("RSC-/Client-Grenze", () => {
 });
 
 describe("BestellListe", () => {
-  it("traegt die sechs verbindlichen Spalten und stabile Tabellenattribute", async () => {
-    await mount(<BestellListe zeilen={ZEILEN} />);
-    expect(queryAll("thead th").map((th) => th.textContent)).toEqual([
-      "",
-      "Artikel",
-      "Fach",
-      "Bestand / Min.",
-      "Status",
-      "Vorschlag",
-    ]);
-    expect(query("table").getAttribute("aria-label")).toBe("Bestellvorschlag");
-    expect(
-      queryAll("tbody tr")
-        .map((tr) => tr.getAttribute("data-row-key"))
-        .filter(Boolean),
-    ).toEqual(["a1", "a2", "a3"]);
+  it("trennt, was zu bestellen ist, von dem, was unterwegs ist", async () => {
+    await mount(<BestellListe zeilen={[BESTELLT, OFFEN, DA]} />);
+    expect(queryAll("section[aria-label]").map((g) => [
+      g.getAttribute("aria-label"), Array.from(g.querySelectorAll("[data-zeile]")).map((z) => z.getAttribute("data-zeile")),
+    ])).toEqual([["Zu bestellen", ["a1"]], ["Bestellt", ["a2", "a3"]]]);
+    expect(zeile("a1")).toContain("2 von mindestens 10");
+    expect(zeile("a1")).toContain("8 Stk");
+    expect(zeile("a2")).toContain("seit 01.08.2026");
+    expect(zeile("a3")).toContain("Ware ist da");
+    expect(query<HTMLAnchorElement>("[data-zeile='a1'] a").getAttribute("href")).toBe("/verwaltung/artikel?artikel=a1");
   });
 
-  /**
-   * IDA-238 — KEIN RUNDER, UNBESCHRIFTETER KNOPF JE ZEILE MEHR. Den Zustand
-   * sagt die Statusspalte in Worten; gehandelt wird ueber die Auswahl.
-   */
-  it("traegt je Zeile ein Auswahlkreuzchen und keinen Zeilenknopf", async () => {
-    await mount(<BestellListe zeilen={ZEILEN} />);
-    expect(queryAll(`${BREIT} tbody button`)).toHaveLength(0);
-    expect(queryAll(`${BREIT} tbody tr[data-row-key] input[type='checkbox']`)).toHaveLength(3);
-    // Ohne Auswahl keine Sammelleiste — sie waere eine Aktion ohne Gegenstand.
-    expect(exists("[data-testid='bestell-sammelleiste']")).toBe(false);
+  it("merkt mit einem Tipp vor, sagt es und nimmt es zurück", async () => {
+    await mount(<BestellListe zeilen={ZEILEN} lagerId="handlager" />);
+    await clickElement(knopf("Mullbinde ist bestellt"));
+    await warteAuf(() => meldung().includes("Mullbinde: bestellt"), "Meldung");
+    expect(mocks.markiereBestellt).toHaveBeenCalledWith({ artikelIds: ["a1"], bestellt: true, lagerId: "handlager" });
+    // Der Stand kommt vom Server, nicht aus der Insel.
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+
+    await clickElement(knopf("Rückgängig"));
+    await warteAuf(() => mocks.markiereBestellt.mock.calls.length === 2, "Rückweg");
+    expect(mocks.markiereBestellt).toHaveBeenLastCalledWith({ artikelIds: ["a1"], bestellt: false, lagerId: "handlager" });
   });
 
-  it("zaehlt in den Knoepfen, was die Aktion wirklich aendert", async () => {
+  it("nennt den Knopf nach dem, was er heißt: „Doch nicht“ unterwegs, „Erledigt“ bei eingetroffener Ware", async () => {
     await mount(<BestellListe zeilen={ZEILEN} />);
-    await waehle("a1");
-    await waehle("a2");
-
-    expect(query("[data-testid='bestell-sammelleiste']").textContent).toContain("2 ausgewählt");
-    expect(sammelKnopf("Als bestellt markieren").textContent).toContain("(1)");
-    expect(sammelKnopf("Markierung zurücknehmen").textContent).toContain("(1)");
+    expect(knopf("Pflaster wieder offen").textContent).toBe("Doch nicht");
+    expect(knopf("Kompresse erledigt").textContent).toBe("Erledigt");
+    await clickElement(knopf("Kompresse erledigt"));
+    await warteAuf(() => mocks.markiereBestellt.mock.calls.length === 1, "Action");
+    expect(mocks.markiereBestellt).toHaveBeenCalledWith({ artikelIds: ["a3"], bestellt: false });
   });
 
-  it("markiert die Auswahl in EINER Anfrage und faelscht den Zustand nicht optimistisch", async () => {
-    mocks.markiereBestellt.mockResolvedValueOnce({ ok: true, wert: { betroffen: 1 } });
-    await mount(<BestellListe zeilen={ZEILEN} />);
-    await waehle("a1");
-    await waehle("a2");
-
-    await clickElement(sammelKnopf("Als bestellt markieren"));
-    await warteAuf(() => exists(".ant-alert-success"), "Erfolgsmeldung");
-
-    // Nur die offene Zeile — die schon markierte behaelt ihr Datum.
-    expect(mocks.markiereBestellt).toHaveBeenCalledTimes(1);
-    expect(mocks.markiereBestellt).toHaveBeenCalledWith({ artikelIds: ["a1"], bestellt: true });
-    expect(query(".ant-alert-success").textContent).toContain("1 Artikel als bestellt markiert.");
-    // Der Status kommt vom Server, nicht aus der Insel.
-    expect(chipVon("a1")).toBe("offen");
-    expect(exists("[data-testid='bestell-sammelleiste']")).toBe(false);
+  it("merkt alle offenen in EINER Anfrage vor, aber nur die gezeigten", async () => {
+    const weitere = [{ ...OFFEN, id: "b1", name: "Schere", fach: "C1" }, { ...OFFEN, id: "b2", name: "Mullkompresse", fach: "C2" }];
+    await mount(<BestellListe zeilen={[...ZEILEN, ...weitere]} />);
+    expect(knopf("Alle 3 bestellt")).toBeTruthy();
+    await fill("input[type='search']", "mull");
+    await clickElement(knopf("Alle 2 bestellt"));
+    await warteAuf(() => meldung().includes("2 Artikel: bestellt"), "Meldung");
+    expect(mocks.markiereBestellt.mock.calls).toEqual([[{ artikelIds: ["a1", "b2"], bestellt: true }]]);
   });
 
-  it("nimmt die Markierung mit `bestellt: false` zurueck, ebenfalls ohne Optimismus", async () => {
-    mocks.markiereBestellt.mockResolvedValueOnce({ ok: true, wert: { betroffen: 2 } });
+  it("zeigt den Satz der Action und frischt dann nichts auf", async () => {
+    mocks.markiereBestellt.mockResolvedValueOnce({ ok: false, fehler: "Diesen Artikel gibt es nicht mehr. Lade die Seite neu." });
     await mount(<BestellListe zeilen={ZEILEN} />);
-    await waehle("a2");
-    await waehle("a3");
-
-    await clickElement(sammelKnopf("Markierung zurücknehmen"));
-    await warteAuf(() => exists(".ant-alert-success"), "Erfolgsmeldung");
-
-    expect(mocks.markiereBestellt).toHaveBeenCalledWith({
-      artikelIds: ["a2", "a3"],
-      bestellt: false,
-    });
-    expect(query(".ant-alert-success").textContent).toContain("Markierung an 2 Artikel zurückgenommen.");
-    expect(chipVon("a2")).toBe("bestellt seit 01.08.2026");
+    await clickElement(knopf("Mullbinde ist bestellt"));
+    await warteAuf(() => meldung().includes("Diesen Artikel gibt es nicht mehr."), "Meldung");
+    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
-  it("beobachtet fachliche Actionfehler als Warnung und laesst die Auswahl stehen", async () => {
-    mocks.markiereBestellt.mockResolvedValueOnce({
-      ok: false,
-      fehler: "Die Bestellmarkierung konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
-    });
-    await mount(<BestellListe zeilen={ZEILEN} />);
-    await waehle("a1");
-    await clickElement(sammelKnopf("Als bestellt markieren"));
-    await warteAuf(() => exists(".ant-alert-warning"), "fachliche Warnung");
-
-    expect(query(".ant-alert-warning").textContent).toContain(
-      "Die Bestellmarkierung konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
-    );
-    expect(chipVon("a1")).toBe("offen");
-    expect(query("[data-testid='bestell-sammelleiste']").textContent).toContain("1 ausgewählt");
-  });
-
-  it("zeigt bei einem Runtimefehler eine allgemeine Warnung ohne Interna", async () => {
+  it("zeigt bei einem Runtimefehler einen festen Satz ohne Interna", async () => {
     mocks.markiereBestellt.mockRejectedValueOnce(new Error("SQLITE intern und geheim"));
     await mount(<BestellListe zeilen={ZEILEN} />);
-    await waehle("a1");
-    await clickElement(sammelKnopf("Als bestellt markieren"));
-    await warteAuf(() => exists(".ant-alert-warning"), "Laufzeitwarnung");
-    const text = query(".ant-alert-warning").textContent ?? "";
-    expect(text).toContain("Die Bestellmarkierung konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
-    expect(text).not.toContain("SQLITE intern und geheim");
+    await clickElement(knopf("Mullbinde ist bestellt"));
+    await warteAuf(() => meldung().includes("Das konnte nicht gespeichert werden."), "Meldung");
+    expect(document.body.textContent).not.toContain("SQLITE");
   });
 
-  it("streicht bestellte Zeilen nicht mehr durch — die Statusspalte sagt es", async () => {
+  it("sucht über Artikel und Fach", async () => {
     await mount(<BestellListe zeilen={ZEILEN} />);
-    const namen = queryAll<HTMLElement>(`${BREIT} tbody tr[data-row-key] td span`)
-      .filter((el) => ["Mullbinde", "Pflaster", "Kompresse"].includes(el.textContent ?? ""));
-    expect(namen).toHaveLength(3);
-    for (const name of namen) expect(name.style.textDecoration).toBe("");
-  });
-
-  it("sucht ueber Artikel und Fach, und die Auswahl ueberlebt die Suche", async () => {
-    await mount(<BestellListe zeilen={ZEILEN} />);
-    await waehle("a2");
-    // „a1" ist das FACH von Mullbinde — die Suche liest beide Spalten.
+    // „a1" ist das Fach von Mullbinde.
     await fill("input[type='search']", "a1");
-    // Die Suche ist entprellt (200 ms, `useEntprellt`).
-    await act(async () => {
-      await new Promise((fertig) => setTimeout(fertig, 250));
-    });
-
-    expect(queryAll(`${BREIT} tbody tr[data-row-key]`).map((tr) => tr.getAttribute("data-row-key")))
-      .toEqual(["a1"]);
-    expect(query("[data-testid='trefferanzeige']").textContent).toBe("1 von 3");
-    expect(query("[data-testid='bestell-sammelleiste']").textContent).toContain("1 ausgewählt");
+    expect(ids()).toEqual(["a1"]);
+    await fill("input[type='search']", "gibt es nicht");
+    expect(document.body.textContent).toContain("Kein Treffer");
   });
 
-  /**
-   * DRK-194 (a) — DER LEERTEXT HATTE EINEN ORT UND KEINEN TEST.
-   *
-   * ⛔ ER IST DER EINZIGE FALL, IN DEM DIE SEITE NICHTS ZEIGT, und gerade deshalb
-   * braucht er einen: eine leere Tabelle ohne Text sieht aus wie eine, die noch
-   * laedt oder die einen Fehler verschluckt hat. Der Satz sagt beides nicht —
-   * er sagt, dass NICHTS ZU BESTELLEN IST, und das ist eine Auskunft.
-   *
-   * ⚠️ GEPRUEFT WIRD DER GERENDERTE TEXT, NICHT DIE PROP. Ein `locale={{ emptyText }}`
-   * an der falschen Stelle — etwa an einer inneren Tabelle statt an der
-   * `Datentabelle` — waere typkorrekt und stuende nie auf dem Schirm. Dieselbe
-   * Richtung wie der Scrollvertrag darunter: geprueft wird die Wirkung am DOM.
-   */
   it("sagt bei leerem Vorschlag, dass nichts zu bestellen ist", async () => {
     await mount(<BestellListe zeilen={[]} />);
-
-    expect(queryAll("tbody tr[data-row-key]")).toHaveLength(0);
-    expect(document.body.textContent)
-      .toContain("Nichts zu bestellen");
-
-    /*
-     * ⚠️ DIE GEGENPROBE, ohne die der Fall auch ueber einem Rahmen gruen waere, der
-     * den Satz IMMER zeigt: mit Zeilen darf er nicht dastehen. „Nichts zu bestellen"
-     * neben drei Unterbestaenden waere die teuerste Sorte 200.
-     */
+    expect(document.body.textContent).toContain("Nichts zu bestellen");
     await unmount();
     await mount(<BestellListe zeilen={ZEILEN} />);
-    expect(document.body.textContent)
-      .not.toContain("Nichts zu bestellen");
-  });
-
-  it("verriegelt pagination und den horizontalen Scrollvertrag", async () => {
-    const elf = Array.from({ length: 11 }, (_, index) => ({
-      ...OFFEN,
-      id: `viele-${index}`,
-      name: `Artikel ${index}`,
-    }));
-    await mount(<BestellListe zeilen={elf} />);
-    // `pagination={false}` und `scroll={{ x: "max-content" }}` standen bis zur
-    // Umstellung auf `@/core/tabelle` hier im Quelltext. Beides ist jetzt
-    // Vorgabe der `Datentabelle`; geprueft wird die WIRKUNG am DOM — elf
-    // Zeilen bleiben elf Zeilen, ohne Blätterwerk.
-    expect(exists(".ant-pagination")).toBe(false);
-    expect(queryAll("tbody tr[data-row-key]")).toHaveLength(11);
-    expect(query<HTMLTableElement>("table").style.width).toBe("max-content");
-  });
-
-  /**
-   * ⚠️ DER BEWEIS, DASS DER VORSCHLAG UEBER DIE ZAHL SORTIERT.
-   * Als Zeichenkette stuende „10" vor „2"; nur ueber den Rohwert steht 2 vorn.
-   */
-  it("sortiert den Vorschlag über die Zahl, nicht über den Anzeigetext", async () => {
-    const wenig = { ...OFFEN, id: "wenig", name: "Wenig", vorschlag: 2 };
-    const viel = { ...OFFEN, id: "viel", name: "Viel", vorschlag: 10 };
-    await mount(<BestellListe zeilen={[viel, wenig]} />);
-
-    const kopf = queryAll<HTMLElement>("thead th")
-      .find((th) => (th.textContent ?? "").includes("Vorschlag"));
-    await clickElement(kopf!.querySelector<HTMLElement>(".ant-table-column-sorters")!);
-
-    expect(queryAll("tbody tr[data-row-key]").map((tr) => tr.getAttribute("data-row-key")))
-      .toEqual(["wenig", "viel"]);
+    expect(document.body.textContent).not.toContain("Nichts zu bestellen");
   });
 });
 
@@ -457,21 +256,6 @@ describe("Ausgabewege der Bestellliste (§9.1–§9.3)", () => {
     await mount(<BestellListe zeilen={ZEILEN} />);
     expect(query("[data-testid='lb-kopieren']").hasAttribute("disabled")).toBe(false);
     expect(query("[data-testid='lb-excel']").hasAttribute("disabled")).toBe(false);
-  });
-
-  /**
-   * ENTSCHEIDUNG 9-A: die beiden Wege liefern verschieden viele Zeilen, und das
-   * bleibt so. Geaendert werden nur die Beschriftungen — heute verraten sie
-   * nichts, und eine stille Vereinheitlichung waere eine Fachentscheidung im
-   * Gewand einer Aufraeumarbeit.
-   *
-   * `textContent` NICHT per `toBe`: der Knopf traegt ein `<Ikone>` vor dem
-   * Text, `textContent` sammelt also mehr ein als nur die Beschriftung.
-   */
-  it("beschriftet den Zeilenumfang", async () => {
-    await mount(<BestellListe zeilen={ZEILEN} />);
-    expect(query("[data-testid='lb-kopieren']").textContent).toContain("Liste kopieren (nur offene)");
-    expect(query("[data-testid='lb-excel']").textContent).toContain("Excel (alle Zeilen)");
   });
 
   /**
@@ -547,10 +331,10 @@ describe("Ausgabewege der Bestellliste (§9.1–§9.3)", () => {
     vi.stubGlobal("navigator", { clipboard: { writeText: schreiben } });
     await mount(<BestellListe zeilen={ZEILEN} />);
     await clickElement(query("[data-testid='lb-kopieren']"));
-    expect(document.body.textContent).not.toContain("Bestellliste kopiert");
+    expect(document.body.textContent).not.toContain("Liste kopiert");
     await act(async () => { geschrieben?.(); });
     await warteAuf(
-      () => document.body.textContent?.includes("Bestellliste kopiert") === true,
+      () => document.body.textContent?.includes("Liste kopiert") === true,
       "Erfolgsmeldung nach aufgeloestem writeText",
     );
     vi.unstubAllGlobals();
@@ -569,9 +353,6 @@ describe("Ausgabewege der Bestellliste (§9.1–§9.3)", () => {
     await mount(<BestellListe zeilen={ZEILEN} />);
     await clickElement(query("[data-testid='lb-kopieren']"));
     expect(document.body.textContent).not.toContain("Das Kopieren hat nicht geklappt. Markier den Text und kopier ihn von Hand.");
-    expect(document.body.textContent).toContain(
-      "Diese Umgebung erlaubt keinen Zugriff auf die Zwischenablage. Text markieren und kopieren.",
-    );
     // DER VERTRAG IST DER TEXTINHALT, NICHT DER TRANSPORTWEG: zeichengleich
     // derselbe String wie im Erfolgsfall.
     expect(queryPortal<HTMLTextAreaElement>("textarea").value).toBe(bestellListeText(ZEILEN));

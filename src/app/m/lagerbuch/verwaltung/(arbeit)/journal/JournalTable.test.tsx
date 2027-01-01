@@ -14,11 +14,11 @@ import {
   rerender,
   unmount,
 } from "@/app/m/qr/_lib/test-dom";
-import s from "../../../_ui/verwaltung.module.css";
 import { JournalTable } from "./JournalTable";
 import type { JournalZeileDTO } from "../../../_lib/journalDTO";
 
 const mocks = vi.hoisted(() => ({ naechsteJournalSeite: vi.fn(), gegenbucheVorgang: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../../../_actions/journal", () => ({
   naechsteJournalSeite: mocks.naechsteJournalSeite,
   gegenbucheVorgang: mocks.gegenbucheVorgang,
@@ -71,8 +71,8 @@ const KEIN_FILTER = {};
 
 /** Die Kennungen der gerenderten Zeilen, in ihrer Reihenfolge. */
 function zeilenIds(): Array<string | null> {
-  return queryAll("tbody tr[data-row-key]")
-    .map((zeile) => zeile.getAttribute("data-row-key"));
+  return queryAll("[data-zeile]")
+    .map((zeile) => zeile.getAttribute("data-zeile"));
 }
 
 /**
@@ -83,6 +83,13 @@ function zeilenIds(): Array<string | null> {
  */
 function weitereLaden(): void {
   document.querySelector<HTMLElement>("[data-testid='journal-weitere']")?.click();
+}
+
+/** Die vier Teile einer Zeile: links Name und Nebenzeile, rechts Menge und Vorgang. */
+function teile(id: string) {
+  const [links, rechts] = Array.from(query(`[data-zeile='${id}']`).children);
+  const text = (el: Element | undefined, i: number) => el?.children[i]?.textContent ?? "";
+  return { name: text(links, 0), neben: text(links, 1), wert: text(rechts, 0), klein: text(rechts, 1) };
 }
 
 /** Ein Makrotask-Tick, damit React die Wirkung eines Klicks ausspielt. */
@@ -141,24 +148,11 @@ describe("JournalTable", () => {
         ersteZeilen={ZEILEN}
         ersterCursor={null}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
 
-    expect(queryAll("thead th").map((spalte) => spalte.textContent)).toEqual([
-      "Zeit",
-      "Artikel",
-      "Vorgang",
-      // DRK-338 — zwischen Vorgang und Δ: eine Umlagerung besteht aus zwei
-      // Zeilen mit demselben Vorgangstext, und erst Ort plus Δ sagen, welche
-      // die Quelle ist.
-      "Ort",
-      "Δ",
-      "Quelle",
-      // IDA-378 — „Gegenbuchen" bzw. der Hinweis „Gegengebucht".
-      "Aktion",
-    ]);
-    expect(query("table").getAttribute("aria-label")).toBe("Buchungsjournal");
+    expect(queryAll("h2").map((tag) => tag.textContent)).toEqual(["Fr., 07.08.2026"]);
     /**
      * ⚠️ DIE REIHENFOLGE IST DIE DES SERVERS, UNVERAENDERT. Die Tabelle traegt
      * keinen Vergleicher mehr: das Journal ist serverseitig geblaettert, und
@@ -166,38 +160,19 @@ describe("JournalTable", () => {
      * aufsteigend" zeigte dann die aelteste unter den neuesten Hundert, nicht
      * die aelteste Buchung.
      */
-    expect(queryAll("tbody tr[data-row-key]").map((zeile) =>
-      zeile.getAttribute("data-row-key"))).toEqual([
+    expect(queryAll("[data-zeile]").map((zeile) =>
+      zeile.getAttribute("data-zeile"))).toEqual([
       "journal-positiv",
       "journal-negativ",
     ]);
-    // Und kein Spaltenkopf bietet Sortierung oder Filter an.
-    expect(queryAll(".ant-table-column-sorter")).toHaveLength(0);
-    expect(queryAll(".ant-table-filter-trigger")).toHaveLength(0);
 
-    const negativ = query("tr[data-row-key='journal-negativ']");
-    // Die Zeit entsteht in der Insel aus dem Rohzeitstempel — nicht aus einem
-    // vorgefertigten Text.
-    expect(negativ.textContent).toContain("07.08.");
-    expect(negativ.textContent).toContain("Verbandpäckchen");
-    expect(negativ.textContent).toContain("Entnahme · Verbraucht");
-    expect(negativ.textContent).toContain("-1");
-    expect(negativ.textContent).toContain("System");
-    expect(negativ.querySelector(`.${s.jts}`)).not.toBeNull();
-    expect(negativ.querySelector(`.${s.jdelta}.${s.jminus}`)).not.toBeNull();
-    expect(
-      (negativ.querySelectorAll("td")[1].querySelector("span") as HTMLElement).style.fontWeight,
-    ).toBe("600");
-    expect(negativ.querySelector(`[data-statuschip][data-statuschip=neutral]`)).not.toBeNull();
-    // Ruling A15: der rohe Code/die rohe Kennung steht im `title` des
-    // Quelle-Chips, 1:1 aus der Alt-Anwendung
-    // (`lagerbuch/src/app/verwaltung/(admin)/journal/page.tsx:62`).
-    expect(negativ.querySelector(`[data-statuschip]`)?.getAttribute("title")).toBe("system");
-
-    const positiv = query("tr[data-row-key='journal-positiv']");
-    expect(positiv.querySelector(`.${s.jdelta}.${s.jplus}`)).not.toBeNull();
-    expect(exists(".ant-pagination")).toBe(false);
-    expect(query(".ant-table-content").style.overflowX).toBe("auto");
+    expect(teile("journal-negativ")).toEqual({
+      name: "Verbandpäckchen", neben: "Handlager, 14:00, System, Verbraucht", wert: "-1", klein: "Entnahme",
+    });
+    expect(teile("journal-positiv")).toEqual({
+      name: "Kompressen", neben: "Schrank 1, 15:00, Helfer", wert: "+2", klein: "Wareneingang",
+    });
+    expect(exists(".ant-table")).toBe(false);
   });
 
   it("zeigt den vom Server gewaehlten Leertext", async () => {
@@ -206,10 +181,10 @@ describe("JournalTable", () => {
         ersteZeilen={[]}
         ersterCursor={null}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
-    expect(document.body.textContent).toContain("Noch keine Buchung.");
+    expect(document.body.textContent).toContain("Noch keine Buchung");
 
     await unmount();
     await mount(
@@ -259,39 +234,26 @@ describe("JournalTable", () => {
         ersteZeilen={ZEILEN}
         ersterCursor={{ ts: "2026-08-07T12:00:00.000Z", id: "journal-negativ" }}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
-    expect(queryAll("tbody tr[data-row-key]")).toHaveLength(2);
+    expect(queryAll("[data-zeile]")).toHaveLength(2);
 
     await act(async () => { weitereLaden(); });
     await warte();
 
     // ANGEHAENGT, nicht ersetzt — und die nachgeladene Zeile hat dieselbe
     // Aufbereitung durchlaufen wie die ersten beiden.
-    const ids = queryAll("tbody tr[data-row-key]")
-      .map((zeile) => zeile.getAttribute("data-row-key"));
+    const ids = queryAll("[data-zeile]")
+      .map((zeile) => zeile.getAttribute("data-zeile"));
     expect(ids).toHaveLength(3);
     expect(ids).toContain("journal-nachgeladen");
-    expect(query("tr[data-row-key='journal-nachgeladen']").textContent).toContain("Dreiecktuch");
+    expect(query("[data-zeile='journal-nachgeladen']").textContent).toContain("Dreiecktuch");
     // Angehaengt heisst: hinten. Die Reihenfolge bleibt die des Servers.
     expect(ids.at(-1)).toBe("journal-nachgeladen");
   });
 
-  /**
-   * ⚠️ DIE TREFFERZAHL WAECHST MIT, UND DER NACHSATZ VERSCHWINDET.
-   *
-   * Bis DRK-331 (vierte Reviewrunde) stand sie im SEITENKOPF und entstand dort
-   * serverseitig aus der ersten Seite. Sie blieb danach stehen: „2 Treffer
-   * geladen — weitere beim Scrollen" auch dann noch, wenn drei Zeilen auf dem
-   * Schirm standen und der Cursor leer war. Beide Haelften des Satzes waren
-   * falsch, die Zahl und die Ankuendigung.
-   *
-   * Der Test prueft deshalb den Uebergang, nicht den Endzustand: vor dem
-   * Nachladen zwei Treffer MIT Ankuendigung, danach drei OHNE — dieselbe
-   * Bedingung, nach der auch die Wache unten aufhoert.
-   */
-  it("fuehrt die Trefferzahl mit der nachgeladenen Seite nach", async () => {
+  it("nimmt den Knopf weg, sobald die letzte Seite geladen ist", async () => {
     mocks.naechsteJournalSeite.mockReset();
     mocks.naechsteJournalSeite.mockResolvedValue({
       ok: true,
@@ -322,17 +284,16 @@ describe("JournalTable", () => {
         ersteZeilen={ZEILEN}
         ersterCursor={{ ts: "2026-08-07T12:00:00.000Z", id: "journal-negativ" }}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
-    expect(query("[data-testid='journal-treffer']").textContent)
-      .toBe("2 von mehr als 2 Treffern");
+    expect(exists("[data-testid='journal-weitere']")).toBe(true);
 
     await act(async () => { weitereLaden(); });
     await warte();
 
-    expect(queryAll("tbody tr[data-row-key]")).toHaveLength(3);
-    expect(query("[data-testid='journal-treffer']").textContent).toBe("3 Treffer");
+    expect(queryAll("[data-zeile]")).toHaveLength(3);
+    expect(exists("[data-testid='journal-weitere']")).toBe(false);
   });
 
   it("reicht Filter UND Schluesselposition an den Nachschlag weiter", async () => {
@@ -349,7 +310,7 @@ describe("JournalTable", () => {
           artikelId: "artikel-1",
           lagerortId: "rtw-1",
         }}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
     await act(async () => { weitereLaden(); });
@@ -381,13 +342,13 @@ describe("JournalTable", () => {
         ersteZeilen={ZEILEN}
         ersterCursor={{ ts: "2026-08-07T12:00:00.000Z", id: "journal-negativ" }}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
     await act(async () => { weitereLaden(); });
     await warte();
 
-    expect(queryAll("tbody tr[data-row-key]")).toHaveLength(2);
+    expect(queryAll("[data-zeile]")).toHaveLength(2);
   });
 
   it("bietet nach einem Fehler einen Knopf und laedt NICHT von selbst weiter", async () => {
@@ -404,7 +365,7 @@ describe("JournalTable", () => {
         ersteZeilen={ZEILEN}
         ersterCursor={{ ts: "2026-08-07T12:00:00.000Z", id: "journal-negativ" }}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
     await act(async () => { weitereLaden(); });
@@ -440,12 +401,11 @@ describe("JournalTable", () => {
         ersteZeilen={viele}
         ersterCursor={null}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
     expect(zeilenIds()).toHaveLength(25);
-    expect(query("[data-testid='journal-treffer']").textContent).toBe("25 von 60 Treffern");
-    expect(document.body.textContent).not.toContain("Keine weiteren Buchungen.");
+    expect(exists("[data-testid='journal-weitere']")).toBe(true);
 
     await act(async () => { weitereLaden(); });
     await warte();
@@ -454,35 +414,34 @@ describe("JournalTable", () => {
     await act(async () => { weitereLaden(); });
     await warte();
     expect(zeilenIds()).toHaveLength(60);
-    expect(query("[data-testid='journal-treffer']").textContent).toBe("60 Treffer");
     expect(document.querySelector("[data-testid='journal-weitere']")).toBeNull();
-    expect(document.body.textContent).toContain("Keine weiteren Buchungen.");
+    expect(exists("[data-testid='journal-weitere']")).toBe(false);
     // Alles stand schon im Browser — kein einziger Nachschlag.
     expect(mocks.naechsteJournalSeite).not.toHaveBeenCalled();
   });
 
-  it("sagt am Ende der Liste, dass nichts mehr kommt", async () => {
+  it("bietet am Ende der Liste nichts Älteres mehr an", async () => {
     await mount(
       <JournalTable
         ersteZeilen={ZEILEN}
         ersterCursor={null}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
-    expect(document.body.textContent).toContain("Keine weiteren Buchungen.");
+    expect(exists("[data-testid='journal-weitere']")).toBe(false);
   });
 
-  it("sagt das NICHT, solange es weitergeht", async () => {
+  it("bietet Älteres an, solange es weitergeht", async () => {
     await mount(
       <JournalTable
         ersteZeilen={ZEILEN}
         ersterCursor={{ ts: "2026-08-07T12:00:00.000Z", id: "journal-negativ" }}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
-    expect(document.body.textContent).not.toContain("Keine weiteren Buchungen.");
+    expect(exists("[data-testid='journal-weitere']")).toBe(true);
   });
 
   /**
@@ -507,7 +466,7 @@ describe("JournalTable", () => {
         ersteZeilen={ZEILEN}
         ersterCursor={{ ts: "2026-08-07T12:00:00.000Z", id: "journal-negativ" }}
         abrufFilter={{ vorgang: "zugang" }}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
     await act(async () => { weitereLaden(); });
@@ -518,7 +477,7 @@ describe("JournalTable", () => {
         ersteZeilen={[ZEILEN[1]!]}
         ersterCursor={null}
         abrufFilter={{ vorgang: "entnahme" }}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
     // ZEILEN[1] ist die Entnahme — passend zum neuen Filter `vorgang: "entnahme"`.
@@ -553,10 +512,10 @@ describe("JournalTable", () => {
     await warte();
 
     // Die alte Zeile ist NICHT angehaengt, und der alte Cursor hat den neuen
-    // Stand nicht uebernommen ("Keine weiteren Buchungen." steht weiter da).
+    // Stand nicht uebernommen (es gibt weiter nichts Älteres).
     expect(zeilenIds()).toEqual(["journal-negativ"]);
     expect(document.body.textContent).not.toContain("Darf nicht erscheinen");
-    expect(document.body.textContent).toContain("Keine weiteren Buchungen.");
+    expect(exists("[data-testid='journal-weitere']")).toBe(false);
   });
 
   it("setzt zurueck, wenn sich NUR der Filter aendert — bei gleicher erster Seite", async () => {
@@ -601,7 +560,7 @@ describe("JournalTable", () => {
         ersteZeilen={ersteSeite}
         ersterCursor={cursor}
         abrufFilter={{}}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
     await act(async () => { weitereLaden(); });
@@ -615,7 +574,7 @@ describe("JournalTable", () => {
         ersteZeilen={ersteSeite}
         ersterCursor={cursor}
         abrufFilter={{ vorgang: "zugang" }}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
     expect(zeilenIds()).not.toContain("journal-alt-entnahme");
@@ -665,7 +624,7 @@ describe("Journal — die Serverleser holen den Umwandler aus einem Modul OHNE D
  * die `referenz` ueberhaupt weiterreicht. Genau die war der Fund: das Feld lag
  * in der Zeile, wurde aber nicht gelesen.
  */
-describe("JournalTable — die Vorgangsspalte liest die Referenz", () => {
+describe("JournalTable — der Vorgang liest die Referenz", () => {
   const MIT_REFERENZ: JournalZeileDTO[] = [
     {
       id: "journal-aussonderung",
@@ -720,21 +679,18 @@ describe("JournalTable — die Vorgangsspalte liest die Referenz", () => {
         ersteZeilen={MIT_REFERENZ}
         ersterCursor={null}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
 
     // Alle drei tragen `typ: "korrektur"` — unterschieden werden sie allein
     // durch die Referenz. Ohne sie stuende dreimal dasselbe da.
-    expect(query("tr[data-row-key='journal-aussonderung']").textContent)
-      .toContain("Aussonderung · Verfallskontrolle");
-    expect(query("tr[data-row-key='journal-inventur']").textContent)
-      .toContain("Inventur · Jahresinventur");
-    expect(query("tr[data-row-key='journal-handkorrektur']").textContent)
-      .toContain("Korrektur · verzählt");
+    expect(teile("journal-aussonderung").klein).toBe("Aussonderung");
+    expect(teile("journal-inventur").klein).toBe("Inventur");
+    expect(teile("journal-handkorrektur")).toMatchObject({ klein: "Korrektur", neben: "Handlager, 15:00, Helfer, verzählt" });
   });
 
-  it("die Aussonderung steht auch OHNE Kommentar in der Spalte", async () => {
+  it("die Aussonderung steht auch OHNE Kommentar da", async () => {
     /**
      * ⚠️ DAS IST DAS AKZEPTANZKRITERIUM, WOERTLICH: „im Journal ist eine
      * Aussonderung OHNE LESEN DES KOMMENTARS als solche erkennbar". Vorher war
@@ -746,11 +702,10 @@ describe("JournalTable — die Vorgangsspalte liest die Referenz", () => {
         ersteZeilen={[{ ...MIT_REFERENZ[0]!, kommentar: null }]}
         ersterCursor={null}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
-    const zelle = query("tr[data-row-key='journal-aussonderung']").querySelectorAll("td")[2];
-    expect(zelle?.textContent).toBe("Aussonderung");
+    expect(teile("journal-aussonderung").klein).toBe("Aussonderung");
   });
 
   it("eine nachgeladene Zeile laeuft durch DIESELBE Abbildung", async () => {
@@ -773,20 +728,20 @@ describe("JournalTable — die Vorgangsspalte liest die Referenz", () => {
         ersteZeilen={[MIT_REFERENZ[2]!]}
         ersterCursor={{ ts: "2026-08-07T13:00:00.000Z", id: "journal-handkorrektur" }}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
     await act(async () => { weitereLaden(); });
     await warte();
 
-    expect(query("tr[data-row-key='journal-aussonderung']").textContent)
+    expect(query("[data-zeile='journal-aussonderung']").textContent)
       .toContain("Aussonderung");
   });
 });
 
 
 /**
- * DRK-338 — DIE ORTSSPALTE, und warum sie eine SPALTE ist.
+ * DRK-338 — DER ORT, und warum er in der Zeile steht.
  *
  * Eine Umlagerung schreibt ZWEI Zeilen: denselben Vorgangstext, dieselbe
  * Referenz, entgegengesetztes Vorzeichen. Welche die QUELLE ist und welche das
@@ -798,7 +753,7 @@ describe("JournalTable — die Vorgangsspalte liest die Referenz", () => {
  * Ortsnamen waere auch dann gruen, wenn beide Legs denselben Ort trugen — und
  * genau das ist der Fehler, der eine Umlagerung wertlos macht.
  */
-describe("JournalTable — die Ortsspalte macht Quelle und Ziel lesbar (DRK-338)", () => {
+describe("JournalTable — der Ort macht Quelle und Ziel lesbar (DRK-338)", () => {
   const UMLAGERUNG: JournalZeileDTO[] = [
     {
       id: "journal-um-ziel",
@@ -838,23 +793,13 @@ describe("JournalTable — die Ortsspalte macht Quelle und Ziel lesbar (DRK-338)
         ersteZeilen={UMLAGERUNG}
         ersterCursor={null}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
 
-    const quelle = query("tr[data-row-key='journal-um-quelle']");
-    const ziel = query("tr[data-row-key='journal-um-ziel']");
-
-    // Spalte 4 ist „Ort" — Zeit, Artikel, Vorgang, Ort, Δ, Quelle.
-    expect(quelle.querySelectorAll("td")[3]?.textContent).toBe("Schrank 1");
-    expect(ziel.querySelectorAll("td")[3]?.textContent).toBe("GF-Schrank");
-
-    // ⚠️ Der Vorgangstext ist an BEIDEN Zeilen derselbe — deshalb braucht es
-    // die Spalte ueberhaupt.
-    expect(quelle.querySelectorAll("td")[2]?.textContent).toBe("Umlagerung");
-    expect(ziel.querySelectorAll("td")[2]?.textContent).toBe("Umlagerung");
-    expect(quelle.textContent).toContain("-5");
-    expect(ziel.textContent).toContain("+5");
+    // Der Vorgangstext ist an BEIDEN Zeilen derselbe, erst Ort und Menge trennen sie.
+    expect(teile("journal-um-quelle")).toMatchObject({ neben: "Schrank 1, 11:00, A. Verwaltung", wert: "-5", klein: "Umlagerung" });
+    expect(teile("journal-um-ziel")).toMatchObject({ neben: "GF-Schrank, 11:00, A. Verwaltung", wert: "+5", klein: "Umlagerung" });
   });
 
   it("reicht den Ort auch auf dem Nachladepfad durch", async () => {
@@ -868,19 +813,18 @@ describe("JournalTable — die Ortsspalte macht Quelle und Ziel lesbar (DRK-338)
         ersteZeilen={[UMLAGERUNG[0]!]}
         ersterCursor={{ ts: "2026-09-15T09:00:01.000Z", id: "journal-um-ziel" }}
         abrufFilter={KEIN_FILTER}
-        leertext="Noch keine Buchung."
+        leertext="Noch keine Buchung"
       />,
     );
     await act(async () => { weitereLaden(); });
     await warte();
 
-    expect(query("tr[data-row-key='journal-um-quelle']").querySelectorAll("td")[3]?.textContent)
-      .toBe("Schrank 1");
+    expect(teile("journal-um-quelle").neben).toContain("Schrank 1");
   });
 });
 
 /**
- * IDA-378 — DIE AKTIONSSPALTE. Gegenbuchbar heisst: Knopf mit Rueckfrage;
+ * IDA-378 — Gegenbuchbar heisst: Knopf mit Rueckfrage;
  * gegengebucht heisst: Hinweis statt Knopf; eine Gegenzeile bekommt keins von
  * beiden. Nach dem Erfolg ist die Zeile SOFORT markiert, ohne neue erste Seite.
  */
@@ -892,33 +836,34 @@ describe("JournalTable — Gegenbuchen (IDA-378)", () => {
     { ...basis, id: "y:0", gegenbuchbar: true, gegengebucht: true },
     { ...basis, id: "check-1", typ: "korrektur", referenz: "check:c", gegenbuchbar: false, gegengebucht: false },
   ];
-  const zelle = (id: string) => query(`tr[data-row-key='${id}']`).querySelectorAll("td")[6]!;
+  const knopf = (id: string) => query(`[data-zeile='${id}']`).querySelector("[data-rolle='journal-gegenbuchen']");
 
   it("zeigt Knopf, Hinweis oder nichts — und die Gegenzeile heisst „Gegenbuchung“", async () => {
     await mount(<JournalTable ersteZeilen={ZEILEN_AKTION} ersterCursor={null} abrufFilter={KEIN_FILTER} leertext="–" />);
-    expect(zelle("x:0").querySelector("[data-rolle='journal-gegenbuchen']")).not.toBeNull();
-    expect(zelle("y:0").textContent).toBe("Gegengebucht");
-    expect(zelle("storno:x:0").textContent).toBe("");
-    expect(zelle("check-1").textContent).toBe("");
-    expect(query("tr[data-row-key='storno:x:0']").querySelectorAll("td")[2]!.textContent).toContain("Gegenbuchung");
+    expect(knopf("x:0")?.getAttribute("aria-label")).toBe("Verbandpäckchen, 14:00: rückgängig machen");
+    for (const id of ["y:0", "storno:x:0", "check-1"]) expect(knopf(id), id).toBeNull();
+    expect(teile("y:0").neben).toContain("rückgängig gemacht");
+    expect(teile("storno:x:0").klein).toBe("Gegenbuchung");
   });
 
   it("schickt nach der Rueckfrage die EINE Zeile und markiert den ganzen Vorgang", async () => {
     mocks.gegenbucheVorgang.mockResolvedValue({ ok: true, wert: { gegengebucht: 1, ids: ["x:0"] } });
     await mount(<JournalTable ersteZeilen={ZEILEN_AKTION} ersterCursor={null} abrufFilter={KEIN_FILTER} leertext="–" />);
-    await click("tr[data-row-key='x:0'] [data-rolle='journal-gegenbuchen']");
+    await click("[data-zeile='x:0'] [data-rolle='journal-gegenbuchen']");
     expect(mocks.gegenbucheVorgang).not.toHaveBeenCalled();
     await clickPortal(".ant-popconfirm .ant-btn-primary");
     expect(mocks.gegenbucheVorgang).toHaveBeenCalledWith({ zeilenIds: ["x:0"] });
-    expect(zelle("x:0").textContent).toBe("Gegengebucht");
+    expect(knopf("x:0")).toBeNull();
+    expect(teile("x:0").neben).toContain("rückgängig gemacht");
+    expect(query("[data-rolle='tat-meldung']").textContent).toContain("Rückgängig gemacht");
   });
 
-  it("zeigt die Absage des Servers an der Zeile", async () => {
+  it("zeigt die Absage des Servers und laesst den Knopf stehen", async () => {
     mocks.gegenbucheVorgang.mockResolvedValue({ ok: false, fehler: "Dieser Vorgang ist schon gegengebucht." });
     await mount(<JournalTable ersteZeilen={ZEILEN_AKTION} ersterCursor={null} abrufFilter={KEIN_FILTER} leertext="–" />);
-    await click("tr[data-row-key='x:0'] [data-rolle='journal-gegenbuchen']");
+    await click("[data-zeile='x:0'] [data-rolle='journal-gegenbuchen']");
     await clickPortal(".ant-popconfirm .ant-btn-primary");
-    expect(zelle("x:0").querySelector("[data-rolle='journal-gegenbuchen-fehler']")!.textContent)
-      .toBe("Dieser Vorgang ist schon gegengebucht.");
+    expect(query("[data-rolle='tat-meldung']").textContent).toContain("Dieser Vorgang ist schon gegengebucht.");
+    expect(knopf("x:0")).not.toBeNull();
   });
 });

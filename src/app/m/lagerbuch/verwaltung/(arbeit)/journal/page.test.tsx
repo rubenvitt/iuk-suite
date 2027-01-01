@@ -206,12 +206,12 @@ describe("Journalseite — Regime B und Deckel", () => {
       ort: "",
       artikel: "",
       orte: [
-        // IDA-450: das Bund-Lager ist ein Ort wie jeder andere — die Migration legt es an.
-        { value: "bundlager", label: "Bund-Lager" },
-        { value: "entnahmebox", label: "Entnahmebox" },
-        { value: HANDLAGER_ID, label: "Handlager" },
+        // Das Handlager zuerst, dann nach Name. Das Bund-Lager ist ein Ort wie jeder andere (IDA-450).
+        { wert: HANDLAGER_ID, text: "Handlager" },
+        { wert: "entnahmebox", text: "Entnahmebox" },
+        { wert: "bundlager", text: "Bund-Lager" },
       ],
-      artikelOptionen: [{ value: "artikel-1", label: "Verbandpäckchen" }],
+      artikelOptionen: [{ wert: "artikel-1", text: "Verbandpäckchen" }],
       hinweise: ungueltig.hinweise,
     });
     expect(istJsonSicher(insel.props)).toBe(true);
@@ -257,8 +257,8 @@ describe("Journalseite — Regime B und Deckel", () => {
 
     const amOrt = journalDaten(t.db, { ort: "rtw-1" });
     expect(amOrt.zeilen.map((zeile) => zeile.id)).toEqual(["fahrzeug-1"]);
-    expect(amOrt.optionen.orte.map((ort) => ort.label))
-      .toEqual(expect.arrayContaining(["Handlager", "RTW 1 · Fahrzeug · MS-1"]));
+    expect(amOrt.optionen.orte.map((ort) => ort.text))
+      .toEqual(expect.arrayContaining(["Handlager", "RTW 1"]));
 
     // Der Name „Verbandpäckchen" steckt auch im zweiten Artikel — die Kennung nicht.
     const artikelGenau = journalDaten(t.db, { artikel: "artikel-1" });
@@ -377,14 +377,14 @@ describe("Journalseite — JSON-sichere Client-Grenze", () => {
     const ohneFilter = journalDaten(t.db, {});
     const [leereTabelle] = elementeVomTyp(journalInhalt(ohneFilter), JournalTable);
     expect((leereTabelle.props as { leertext: string }).leertext)
-      .toBe("Noch keine Buchung.");
+      .toBe("Noch keine Buchung");
     const [leererKopf] = elementeVomTyp(journalInhalt(ohneFilter), SeitenKopf);
     expect(leererKopf.props.beschreibung).toBeUndefined();
 
     const mitFilter = journalDaten(t.db, { q: "ohne-treffer" });
     const [gefilterteTabelle] = elementeVomTyp(journalInhalt(mitFilter), JournalTable);
     expect((gefilterteTabelle.props as { leertext: string }).leertext)
-      .toBe("Keine Buchung passt zu Suche, Ort, Artikel, Vorgang und Zeitraum.");
+      .toBe("Kein Treffer");
   });
 
   it("erkennt benannte, Alias-, Namespace- und Default-Importe als Negativproben", () => {

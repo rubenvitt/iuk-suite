@@ -218,7 +218,7 @@ export function TokenTable({ zeilen }: { zeilen: TokenAnzeigeZeile[] }) {
             <Zeile name="Zuletzt benutzt" wert={offen.lastUsedText} />
           </div>
           <div className={s.taten}>
-            {offen.aktiv ? <Button href={`/t/${encodeURIComponent(offen.code)}`} target="_blank">Einsteigen</Button> : null}
+            {offen.aktiv ? <Button href={`/t/${encodeURIComponent(offen.code)}`} target="_blank" rel="noreferrer">Einsteigen</Button> : null}
             {offen.aktiv && offen.zuruecksetzbar ? (
               <Popconfirm
                 title={`Neuen Code für ${offen.ortName ?? "diesen Ort"} erzeugen?`} okText="Neu erzeugen" cancelText="Abbrechen"

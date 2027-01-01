@@ -47,7 +47,7 @@ export function anzeigeZeile(z: CheckHistorieZeile): CheckAnzeigeZeile {
   const nur = (teile: (string | false)[]) => (laeuft ? [] : teile.filter((t): t is string => t !== false));
   return {
     id: z.id, href: verwaltungDetailPfad("checks", z.id), name: z.fahrzeugName, wer: z.wer, laeuft,
-    wann: z.completedAt ? fmtDatumZeit(z.completedAt) : mal(z.positionen, "Artikel geprüft", "Artikel geprüft"),
+    wann: z.completedAt ? fmtDatumZeit(z.completedAt) : z.unlesbar ? "nicht lesbar" : mal(z.positionen, "Artikel geprüft", "Artikel geprüft"),
     art: z.art === "kurz" ? "Kurzcheck" : z.art === "verwaltung" ? "in der Verwaltung" : null,
     offen: nur(offen), getan: nur(getan),
   };

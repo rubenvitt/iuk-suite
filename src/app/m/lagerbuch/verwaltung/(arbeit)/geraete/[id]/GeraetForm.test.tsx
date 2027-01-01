@@ -18,13 +18,11 @@ import {
   vi,
 } from "vitest";
 import {
-  click,
   clickElement,
   fill,
   mount,
   query,
   queryAll,
-  queryPortal,
   submitForm,
   unmount,
 } from "@/app/m/qr/_lib/test-dom";
@@ -36,15 +34,10 @@ import {
   type GeraetInitial,
 } from "./GeraetForm";
 import { vergissFluechtig } from "@/core/entwurf/ablage";
-import { GeraetAktivToggle } from "./GeraetAktivToggle";
-import { optionTrifft } from "@/core/formular/auswahl";
+import { Dienst } from "../../../../_ui/Dienst";
 
 const mocks = vi.hoisted(() => ({
   geraetSpeichern: vi.fn(),
-  setGeraetAktiv: vi.fn(),
-  pruefeLoeschbar: vi.fn(),
-  loescheElement: vi.fn(),
-  deaktiviereElement: vi.fn(),
   push: vi.fn(),
   refresh: vi.fn(),
   notFound: vi.fn(() => { throw new Error("NEXT_NOT_FOUND"); }),
@@ -52,13 +45,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../../../_actions/geraete", () => ({
   geraetSpeichern: (...args: unknown[]) => mocks.geraetSpeichern(...args),
-  setGeraetAktiv: (...args: unknown[]) => mocks.setGeraetAktiv(...args),
+  setGeraetAktiv: vi.fn(),
 }));
 
 vi.mock("../../../../_actions/loeschen", () => ({
-  pruefeLoeschbar: (...args: unknown[]) => mocks.pruefeLoeschbar(...args),
-  loescheElement: (...args: unknown[]) => mocks.loescheElement(...args),
-  deaktiviereElement: (...args: unknown[]) => mocks.deaktiviereElement(...args),
+  pruefeLoeschbar: vi.fn(),
+  loescheElement: vi.fn(),
+  deaktiviereElement: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -121,10 +114,6 @@ beforeEach(() => {
   vergissFluechtig();
   vi.clearAllMocks();
   mocks.geraetSpeichern.mockResolvedValue({ ok: true, wert: { id: "g-med" } });
-  mocks.setGeraetAktiv.mockResolvedValue({ ok: true });
-  mocks.pruefeLoeschbar.mockResolvedValue({ ok: true, wert: { loeschbar: true } });
-  mocks.loescheElement.mockResolvedValue({ ok: true });
-  mocks.deaktiviereElement.mockResolvedValue({ ok: true });
 });
 
 afterEach(async () => {
@@ -147,15 +136,7 @@ async function warteAuf(pruefen: () => boolean, beschreibung: string): Promise<v
   throw new Error(`Nicht rechtzeitig sichtbar: ${beschreibung}`);
 }
 
-async function portalFuellen(ariaLabel: string, wert: string): Promise<void> {
-  const input = queryPortal<HTMLInputElement>(`input[aria-label='${ariaLabel}']`);
-  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set;
-  if (!setter) throw new Error(`Kein value-Setter für ${ariaLabel}`);
-  await act(async () => {
-    setter.call(input, wert);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+const pillen = (name: string) => queryAll(`[role='group'][aria-label='${name}'] button`);
 
 function elementeVomTyp(wert: ReactNode, typ: unknown): ReactElement[] {
   if (Array.isArray(wert)) return wert.flatMap((kind) => elementeVomTyp(kind, typ));
@@ -182,50 +163,20 @@ function istRekursivJsonSicher(wert: unknown): boolean {
 }
 
 describe("GeraetForm — Felder und Typtrennung", () => {
-  it("rendert eine echte Radio.Group und ein benanntes Standort-Combobox-Control", async () => {
+  it("zeigt Klasse und Standort als Pillen, das Lager zuletzt", async () => {
     await mount(<GeraetForm initial={MEDIZIN} lagerorte={ORTE} />);
 
-    expect(queryAll(".ant-radio-group input[type='radio']")).toHaveLength(2);
-    expect(queryAll("button[aria-pressed]")).toHaveLength(0);
-    expect(query("input[role='combobox']").getAttribute("aria-label")).toBe("Standort");
-  });
-
-  it("sucht Standorte explizit nach ihrem sichtbaren Namen", () => {
-    expect(optionTrifft("rtw nord", { value: "rtw-1", label: "RTW Nord" }))
-      .toBe(true);
-    expect(optionTrifft("hand", { value: "rtw-1", label: "RTW Nord" }))
-      .toBe(false);
-  });
-
-  /**
-   * DRK-309, Reviewrunde 5 — DAS STANDORTFELD ZEIGT DIE ART.
-   *
-   * ⚠️ DER GRUND IST DAS SCHEMA, NICHT DER GESCHMACK: `lagerorte.name` trägt
-   * keinen Eindeutigkeitsschlüssel. Ein Fahrzeug und eine Tasche dürfen gleich
-   * heißen, und dann hängt das Gerät am falschen Träger, ohne dass die Liste
-   * es je gezeigt hätte. Die Fixture trägt deshalb eine Tasche, die die Art
-   * WEDER im Namen NOCH in einer Kennung hat („Rucksack Betreuung").
-   *
-   * ⚠️ UND DAS HANDLAGER SAGT „Lager", NICHT „nicht zugeordnet". Für eine
-   * Lagerzeile ist die Art gegenstandslos; der Zwischenstandstext läse sich
-   * dort als eine Einheit, bei der jemand die Zuordnung vergessen hat.
-   */
-  it("nennt im Standortfeld Art und Kennung hinter dem Namen", async () => {
-    await mount(<GeraetForm initial={MEDIZIN} lagerorte={ORTE} />);
-    // ⚠️ `mousedown`, NICHT `click` — antds Select öffnet auf `mousedown`; und
-    // die Liste hängt im Portal an `document.body`, nicht im Mount-Knoten.
-    await act(async () => {
-      query("input[role='combobox']")
-        .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    });
-
-    expect(Array.from(
-      document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
-    ).map((o) => o.textContent)).toEqual([
-      "Handlager · Lager",
-      "RTW Nord · Fahrzeug · MS-1",
-      "Rucksack Betreuung · Tasche",
+    expect(pillen("Klasse").map((p) => p.textContent)).toEqual(["Medizinisches Gerät", "Objekt"]);
+    expect(pillen("Standort").map((p) => [p.textContent, p.getAttribute("aria-pressed")])).toEqual([
+      ["RTW Nord", "false"], ["Rucksack Betreuung", "false"], ["Handlager", "true"],
     ]);
+  });
+
+  /** `lagerorte.name` ist nicht eindeutig (DRK-309): gleiche Namen brauchen einen Zusatz, sonst hängt das Gerät am falschen Träger. */
+  it("hält zwei gleich heißende Standorte auseinander", async () => {
+    await mount(<GeraetForm initial={MEDIZIN} lagerorte={[...ORTE, { ...ORTE[2]!, id: "tasche-2", name: "RTW Nord" }]} />);
+    const namen = pillen("Standort").map((p) => p.textContent);
+    expect(new Set(namen).size).toBe(4);
   });
 
   it("zeigt für Medizin nur MTK und nach Typwechsel nur die Objektfelder", async () => {
@@ -234,7 +185,7 @@ describe("GeraetForm — Felder und Typtrennung", () => {
     expect(queryAll("input[aria-label='Ablaufdatum']")).toHaveLength(0);
     expect(queryAll("input[aria-label='Beschreibung']")).toHaveLength(0);
 
-    await click(".ant-radio-group input[value='objekt']");
+    await clickElement(pillen("Klasse")[1]!);
     expect(queryAll("input[aria-label='Nächste MTK']")).toHaveLength(0);
     expect(queryAll("input[aria-label='Ablaufdatum']")).toHaveLength(1);
     expect(queryAll("input[aria-label='Beschreibung']")).toHaveLength(1);
@@ -262,7 +213,7 @@ describe("GeraetForm — Felder und Typtrennung", () => {
 
   it("entfernt nach einem Typwechsel den unsichtbaren Altwert aus der Nutzlast", async () => {
     await mount(<GeraetForm initial={MEDIZIN} lagerorte={ORTE} />);
-    await click(".ant-radio-group input[value='objekt']");
+    await clickElement(pillen("Klasse")[1]!);
     await submitForm();
     await warteAuf(() => mocks.geraetSpeichern.mock.calls.length === 1, "Wechsel-Payload");
 
@@ -382,91 +333,6 @@ describe("GeraetForm — Action-Zustand", () => {
   });
 });
 
-describe("GeraetAktivToggle", () => {
-  it.each([
-    ["ok:false", async () => ({ ok: false as const, fehler: "fachlich" })],
-    ["Reject", async () => { throw new Error("intern"); }],
-  ])("ändert bei %s den Status nicht und zeigt einen festen Fehler", async (_fall, antwort) => {
-    mocks.setGeraetAktiv.mockImplementationOnce(antwort);
-    await mount(<GeraetAktivToggle id="g1" name="Gerät 1" aktiv />);
-    await click("button[aria-label='Gerät aktiv']");
-    await warteAuf(() => queryAll(".ant-alert-warning").length === 1, "Statuswarnung");
-
-    expect(query("button[aria-label='Gerät aktiv']").getAttribute("aria-checked"))
-      .toBe("true");
-    expect(query(".ant-alert-warning").textContent)
-      .toContain("Der Status des Geräts konnte nicht geändert werden. Versuch es bitte noch einmal.");
-  });
-
-  it("übernimmt den Status erst nach erfolgreicher Action", async () => {
-    await mount(<GeraetAktivToggle id="g1" name="Gerät 1" aktiv />);
-    await click("button[aria-label='Gerät aktiv']");
-    await warteAuf(
-      () => query("button[aria-label='Gerät aktiv']").getAttribute("aria-checked") === "false",
-      "inaktiver Schalter",
-    );
-    expect(mocks.setGeraetAktiv).toHaveBeenCalledWith({ id: "g1", aktiv: false });
-  });
-
-  it("hält den Löschdialog bei ok:false offen und navigiert nicht", async () => {
-    mocks.loescheElement.mockResolvedValueOnce({ ok: false, fehler: "Darf nicht" });
-    await mount(<GeraetAktivToggle id="g1" name="Gerät 1" aktiv />);
-    await clickElement(query<HTMLButtonElement>("button.ant-btn-dangerous"));
-    await warteAuf(
-      () => document.body.querySelector("input[aria-label='Namen zur Bestätigung eingeben']") !== null,
-      "Löschbestätigung",
-    );
-    await portalFuellen("Namen zur Bestätigung eingeben", "Gerät 1");
-    await clickElement(queryPortal<HTMLButtonElement>("button[data-rolle='loeschen']"));
-    await warteAuf(
-      () => (document.body.querySelector(".ant-modal .ant-alert-warning")?.textContent ?? "")
-        .includes("Das Löschen hat nicht geklappt. Versuch es bitte noch einmal."),
-      "Löschwarnung",
-    );
-
-    expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
-    expect(mocks.loescheElement).toHaveBeenCalledWith("geraet", "g1");
-    expect(mocks.push).not.toHaveBeenCalled();
-  });
-
-  it("hält den Dialog bei fehlgeschlagener Deaktivierung offen", async () => {
-    mocks.pruefeLoeschbar.mockResolvedValueOnce({
-      ok: true,
-      wert: { loeschbar: false, grund: "Buchungen vorhanden", kannDeaktivieren: true },
-    });
-    mocks.deaktiviereElement.mockRejectedValueOnce(new Error("intern"));
-    await mount(<GeraetAktivToggle id="g1" name="Gerät 1" aktiv />);
-    await clickElement(query<HTMLButtonElement>("button.ant-btn-dangerous"));
-    await warteAuf(
-      () => document.body.querySelector("button[data-rolle='deaktivieren']") !== null,
-      "Deaktivieren-Ausgang",
-    );
-    await clickElement(queryPortal<HTMLButtonElement>("button[data-rolle='deaktivieren']"));
-    await warteAuf(
-      () => (document.body.querySelector(".ant-modal .ant-alert-warning:last-child")?.textContent ?? "")
-        .includes("Das Deaktivieren hat nicht geklappt. Versuch es bitte noch einmal."),
-      "Deaktivierungswarnung",
-    );
-
-    expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
-    expect(mocks.deaktiviereElement).toHaveBeenCalledWith("geraet", "g1");
-    expect(mocks.push).not.toHaveBeenCalled();
-  });
-
-  it("navigiert erst nach erfolgreichem Löschen zur äußeren Liste", async () => {
-    await mount(<GeraetAktivToggle id="g1" name="Gerät 1" aktiv />);
-    await clickElement(query<HTMLButtonElement>("button.ant-btn-dangerous"));
-    await warteAuf(
-      () => document.body.querySelector("input[aria-label='Namen zur Bestätigung eingeben']") !== null,
-      "Löschbestätigung",
-    );
-    await portalFuellen("Namen zur Bestätigung eingeben", "Gerät 1");
-    await clickElement(queryPortal<HTMLButtonElement>("button[data-rolle='loeschen']"));
-    await warteAuf(() => mocks.push.mock.calls.length === 1, "Listennavigation");
-    expect(mocks.push).toHaveBeenCalledWith("/verwaltung/geraete");
-  });
-});
-
 describe("Geräteseite als RSC", () => {
   it("liefert force-dynamic, den Rueckweg im Seitenkopf und nur primitive Form-Props", async () => {
     const { dynamic, geraetSeitenInhalt } = await import("./page");
@@ -496,7 +362,7 @@ describe("Geräteseite als RSC", () => {
       const inhalt = geraetSeitenInhalt(testDb.db, "geraet-rsc", new Date("2026-08-07"));
       const [kopf] = elementeVomTyp(inhalt, SeitenKopf);
       const [form] = elementeVomTyp(inhalt, GeraetForm);
-      const [toggle] = elementeVomTyp(inhalt, GeraetAktivToggle);
+      const [dienst] = elementeVomTyp(inhalt, Dienst);
       const zurueck = (kopf.props as {
         zurueck?: { titel: string; href: string };
       }).zurueck;
@@ -511,7 +377,7 @@ describe("Geräteseite als RSC", () => {
           expect.objectContaining({ id: "rtw-rsc", name: "RSC RTW" }),
         ]),
       }));
-      expect(toggle.props).toEqual({ id: "geraet-rsc", name: "RSC Defi", aktiv: true });
+      expect(dienst.props).toEqual({ art: "geraet", id: "geraet-rsc", name: "RSC Defi", aktiv: true });
       expect(istRekursivJsonSicher(form.props)).toBe(true);
       expect(dynamic).toBe("force-dynamic");
     } finally {

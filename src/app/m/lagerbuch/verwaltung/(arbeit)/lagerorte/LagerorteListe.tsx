@@ -1,16 +1,6 @@
 "use client";
 
-/**
- * DRK-297, Aufgabe 9 — die Client-Insel der Seite „Verwaltung → Lagerorte".
- *
- * ⚠️ DIE SPALTEN LEBEN HIER UND NICHT IN DER SERVER COMPONENT (Falle 9): ein
- * `columns[].render`, das in `page.tsx` entstuende, waere eine gewoehnliche
- * Funktion und liesse sich nicht ueber die RSC-Grenze reichen. `page.tsx`
- * reicht ausschliesslich das serialisierbare `LagerortZeile[]` herein.
- *
- * `size` steht an KEINEM Bedienelement (Falle 4) — die Bediendichte 44px kommt
- * aus dem Theme.
- */
+/** DRK-297, IDA-538 — die Schränke eines Lagers in ihrer Greiffolge. */
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -169,12 +159,9 @@ function SchrankAktionen({ zeile, tat }: { zeile: LagerortZeile; tat: Tat }) {
   return (
     <>
       {/*
-       * IDA-393: die drei Aktionen liegen in EINEM Menü (`Zeilenaktionen`) — „Bearbeiten",
-       * „Stilllegen" und „Löschen" nebeneinander waren 398px breit.
-       *
        * DER LÖSCHEINTRAG STEHT IMMER DA, AUCH WO NICHT GELOESCHT WERDEN KANN
        * (DRK-349, offene Frage 1). Ihn nur an leeren Schraenken zu zeigen
-       * hiesse, ihn an der Spalte „Posten" aufzuhaengen — und die zaehlt
+       * hiesse, ihn an der Postenzahl aufzuhaengen — und die zaehlt
        * etwas anderes als die Pruefung: Posten sind Chargen mit Rest > 0,
        * abgelehnt wird aber auch wegen Soll-Positionen, Checks, Geraeten,
        * BZ-Geraeten, O₂-Flaschen, Zugangs-Codes und Kindern. Mit dem Dialog
@@ -208,15 +195,6 @@ function SchrankAktionen({ zeile, tat }: { zeile: LagerortZeile; tat: Tat }) {
         onDeaktivieren={zeile.aktiv ? stilllegen : undefined}
         onSchliessen={() => setLoeschenOffen(false)}
       />
-      {/*
-       * DIE MELDUNG STEHT IN DER ZEILE, NICHT IN EINEM DIALOG: der Statusknopf
-       * hat keinen — ein Fehler nach dem Klick braucht trotzdem eine Stelle, an
-       * der die verwaltende Person ihn tatsaechlich sieht, und das ist direkt
-       * unter dem Knopf, den sie gerade gedrueckt hat, nicht irgendwo global
-       * ausserhalb der Tabelle. Denselben Aufbau (kein `type="error"`, Falle 3:
-       * `colorError === colorPrimary`) nutzt `SchrankBearbeiten` oben in
-       * dieser Datei.
-       */}
     </>
   );
 }

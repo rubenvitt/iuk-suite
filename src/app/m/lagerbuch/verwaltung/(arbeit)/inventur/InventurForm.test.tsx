@@ -174,24 +174,11 @@ function istRekursivJsonSicher(wert: unknown): boolean {
   return Object.values(wert).every(istRekursivJsonSicher);
 }
 
-/**
- * Waehlt im antd-`Select` mit diesem `aria-label` die Option mit diesem Text.
- *
- * ⚠️ `mousedown`, NICHT `click`: rc-select oeffnet die Liste am `mousedown` des
- * Feldes — ein blosser Klick laesst sie zu, und die Option gibt es dann gar
- * nicht. Dieselbe Naht wie in `ArtikelDrawer.test.tsx` und
- * `TemplateVerknuepfung.test.tsx`.
- */
+const ortPille = (text: string) =>
+  queryAll<HTMLButtonElement>("[role='group'][aria-label='Zählort'] button").find((b) => b.textContent === text)!;
+
 async function ortWaehlen(text: string): Promise<void> {
-  const feld = query<HTMLInputElement>("[aria-label='Zählort']");
-  await act(async () => {
-    feld.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  });
-  await warte();
-  const option = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"))
-    .find((element) => (element.textContent ?? "") === text);
-  if (!option) throw new Error(`Option nicht gefunden: ${text}`);
-  await clickElement(option);
+  await clickElement(ortPille(text));
   await warte();
 }
 
@@ -618,7 +605,7 @@ async function warteNachlauf(): Promise<void> {
 }
 
 async function suchen(text: string): Promise<void> {
-  await fill("input[aria-label='Artikel oder Fach suchen…']", text);
+  await fill("input[aria-label='Artikel oder Fach']", text);
   await warteNachlauf();
 }
 
@@ -628,7 +615,7 @@ function tabellenZeilen(): string[] {
 }
 
 async function zeilenWahl(text: "Alle" | "Offen"): Promise<void> {
-  const punkt = queryAll<HTMLElement>("[role=radiogroup][aria-label=Zeilen] [role=radio]")
+  const punkt = queryAll<HTMLElement>("[role=group][aria-label=Zeilen] button")
     .find((element) => (element.textContent ?? "") === text);
   if (!punkt) throw new Error(`Keine Pille: ${text}`);
   await clickElement(punkt);
@@ -731,7 +718,7 @@ describe("InventurForm — „Stimmt“, „Offen“ und Suche (IDA-237)", () =>
 
   it("springt mit Enter bei genau einem Treffer ins Zählfeld und markiert die Vorbelegung", async () => {
     await mount(<Formular zeilen={ZEILEN} />);
-    const feld = query<HTMLInputElement>("input[aria-label='Artikel oder Fach suchen…']");
+    const feld = query<HTMLInputElement>("input[aria-label='Artikel oder Fach']");
     await fillElement(feld, "pflas");
     // Sofort, ohne den Nachlauf abzuwarten — Enter rechnet mit dem Feldinhalt.
     await act(async () => {
@@ -748,7 +735,7 @@ describe("InventurForm — „Stimmt“, „Offen“ und Suche (IDA-237)", () =>
 
   it("springt bei mehreren Treffern nicht", async () => {
     await mount(<Formular zeilen={ZEILEN} />);
-    const feld = query<HTMLInputElement>("input[aria-label='Artikel oder Fach suchen…']");
+    const feld = query<HTMLInputElement>("input[aria-label='Artikel oder Fach']");
     await fillElement(feld, "e");
     await act(async () => {
       feld.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));
@@ -849,8 +836,7 @@ describe("±-Knöpfe", () => {
 describe("InventurForm — Zählort (DRK-337)", () => {
   it("zeigt ohne Ortswahl „Ganzer Handlager“ und schreibt den gewählten Schrank in die URL", async () => {
     await mount(<Formular zeilen={ZEILEN} />);
-    expect(query("[aria-label='Zählort']").closest(".ant-select")?.textContent)
-      .toContain("Ganzer Handlager");
+    expect(ortPille("Ganzer Handlager").getAttribute("aria-pressed")).toBe("true");
 
     await ortWaehlen("Schrank 1");
     /*
@@ -881,16 +867,13 @@ describe("InventurForm — Zählort (DRK-337)", () => {
    */
   it("sperrt die Auswahl, sobald gezählt ist, und gibt sie nach dem Verwerfen frei", async () => {
     await mount(<Formular zeilen={ZEILEN} ortId="schrank-1" />);
-    expect(query("[aria-label='Zählort']").hasAttribute("disabled")).toBe(false);
+    expect(ortPille("Ganzer Handlager").disabled).toBe(false);
 
     await fill("input[aria-label='Ist-Bestand Pflaster']", "6");
-    expect(query("[aria-label='Zählort']").hasAttribute("disabled")).toBe(true);
-    expect(query("[data-rolle='ort-gesperrt']").textContent)
-      .toBe("Zählort festgelegt, solange gezählt ist.");
+    expect(ortPille("Ganzer Handlager").disabled).toBe(true);
 
     await click("[data-rolle='zaehlung-verwerfen']");
-    expect(query("[aria-label='Zählort']").hasAttribute("disabled")).toBe(false);
-    expect(queryAll("[data-rolle='ort-gesperrt']")).toHaveLength(0);
+    expect(ortPille("Ganzer Handlager").disabled).toBe(false);
     expect(query('[data-rolle="abschluss"]').hasAttribute("disabled")).toBe(true);
   });
 

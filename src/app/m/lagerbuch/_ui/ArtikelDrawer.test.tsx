@@ -12,9 +12,6 @@ import {
 } from "@/app/m/qr/_lib/test-dom";
 import { ArtikelDrawer } from "./ArtikelDrawer";
 import { HANDLAGER_ID } from "../_lib/konstanten";
-import { optionTrifft } from "@/core/formular/auswahl";
-import { ConfigProvider } from "antd";
-import { AUSWAHL_VORGABEN } from "@/core/formular/auswahl";
 
 /*
  * IDA-235: jeder Fall waehlt jetzt erst Reiter und Buchungsart, und im
@@ -179,17 +176,16 @@ async function submitPortalForm(selector: string): Promise<void> {
   });
 }
 
-async function selectOption(ariaLabel: string, text: string): Promise<void> {
-  const input = queryPortal<HTMLInputElement>(`[aria-label='${ariaLabel}']`);
-  if (!input.closest(".ant-select")) throw new Error(`Select nicht gefunden: ${ariaLabel}`);
-  await act(async () => {
-    input.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  });
-  await warte();
-  const option = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"))
-    .find((element) => (element.textContent ?? "").includes(text));
-  if (!option) throw new Error(`Option nicht gefunden: ${text}`);
-  await clickElement(option);
+/** Die Pillen eines Felds oder einer Umschaltung, über ihren Gruppennamen. */
+const pillen = (name: string): HTMLButtonElement[] =>
+  Array.from(queryPortal(`[role='group'][aria-label='${name}']`).querySelectorAll("button"));
+const moeglich = (name: string): string[] => pillen(name).map((b) => b.textContent ?? "");
+const gewaehlt = (name: string): string[] =>
+  pillen(name).filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent ?? "");
+async function waehle(name: string, text: string): Promise<void> {
+  const pille = pillen(name).find((b) => (b.textContent ?? "").includes(text));
+  if (!pille) throw new Error(`${name}: „${text}“ fehlt`);
+  await clickElement(pille);
   await warte();
 }
 
@@ -205,7 +201,7 @@ async function waehleVerfallsmonat(monat: string): Promise<void> {
 
 async function drawerMounten(): Promise<void> {
   await mount(
-    <ConfigProvider select={AUSWAHL_VORGABEN}><ArtikelDrawer id="a1" onSchliessen={() => {}} fahrzeuge={FAHRZEUGE} /></ConfigProvider>,
+    <ArtikelDrawer id="a1" onSchliessen={() => {}} fahrzeuge={FAHRZEUGE} />,
   );
   await warteAuf(
     () => (document.body.textContent ?? "").includes("Kompressen steril"),
@@ -213,43 +209,18 @@ async function drawerMounten(): Promise<void> {
   );
 }
 
-/** Einen Reiter der Schublade waehlen (IDA-235). */
-async function reiter(name: string): Promise<void> {
-  const tab = Array.from(document.body.querySelectorAll<HTMLElement>("[role='tab']"))
-    .find((element) => element.textContent === name);
-  if (!tab) throw new Error(`Reiter nicht gefunden: ${name}`);
-  await clickElement(tab);
-  await warte();
-}
-
-/** Eine Buchungsart im Reiter „Buchen“ waehlen. */
-async function buchungsart(name: "Zugang" | "Entnahme" | "Umlagern"): Promise<void> {
-  const eintrag = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-segmented-item"))
-    .find((element) => element.textContent === name);
-  const eingabe = eintrag?.querySelector<HTMLInputElement>("input");
-  if (!eingabe) throw new Error(`Buchungsart nicht gefunden: ${name}`);
-  await clickElement(eingabe);
-  await warte();
-}
+const reiter = (name: "Bestand" | "Buchen" | "Angaben" | "Verlauf") => waehle("Ansicht", name);
+const buchungsart = (name: "Zugang" | "Entnahme" | "Umlagern") => waehle("Buchungsart", name);
 
 async function zuBuchen(art?: "Zugang" | "Entnahme" | "Umlagern"): Promise<void> {
   await reiter("Buchen");
   if (art) await buchungsart(art);
 }
 
-async function knopfKlicken(text: string): Promise<void> {
-  const knopf = Array.from(queryPortal(".ant-drawer-body").querySelectorAll<HTMLButtonElement>("button"))
-    .find((element) => (element.textContent ?? "").trim() === text);
-  if (!knopf) throw new Error(`Knopf nicht gefunden: ${text}`);
-  await clickElement(knopf);
-  await warte();
-}
-
-/** „Stammdaten“ → „Bearbeiten“. */
-async function bearbeiten(): Promise<void> {
-  await reiter("Stammdaten");
-  await knopfKlicken("Bearbeiten");
-}
+const bearbeiten = () => reiter("Angaben");
+const gespeichert = () => warteAuf(
+  () => (queryPortal("[data-rolle='stammdaten-form']").textContent ?? "").includes("Gespeichert"), "„Gespeichert“",
+);
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -287,21 +258,15 @@ describe("ArtikelDrawer: Dialog und Reiter", () => {
     const titelId = dialog.getAttribute("aria-labelledby");
     expect(titelId).toBeTruthy();
     expect(document.getElementById(titelId ?? "")?.textContent).toBe("Kompressen steril");
-    // IDA-215 bearbeitete den Namen im Titel und speicherte beim Verlassen;
-    // seit IDA-235 steht er unter „Stammdaten" → „Bearbeiten".
-    expect(existsPortal(".ant-drawer-title [aria-label='Name ändern']")).toBe(false);
-    expect(existsPortal(".ant-drawer-title textarea, .ant-drawer-title input")).toBe(false);
   });
 
-  it("oeffnet auf „Übersicht“, ohne ein einziges Eingabefeld", async () => {
+  it("oeffnet auf dem Bestand, ohne ein einziges Eingabefeld", async () => {
     await drawerMounten();
 
-    expect(queryPortal("[role='tab'][aria-selected='true']").textContent).toBe("Übersicht");
+    expect(gewaehlt("Ansicht")).toEqual(["Bestand"]);
     expect(queryPortal(".ant-drawer-body")
       .querySelectorAll("input:not([type='hidden']), textarea, [role='switch']")).toHaveLength(0);
-    expect(queryPortal("table[aria-label='Chargen']")).toBeTruthy();
-    expect(queryPortal("[data-rolle='kennzahlen']").textContent)
-      .toBe("Mindestbestand 20 Stk · Fach A1");
+    expect(queryPortal("[data-rolle='artikel-kopf']").textContent).toBe("7 Stkmindestens 20, Fach A1");
   });
 
   it("zeigt unter „Buchen“ immer nur EIN Formular, umschaltbar ueber die Buchungsart", async () => {
@@ -320,12 +285,12 @@ describe("ArtikelDrawer: Dialog und Reiter", () => {
     expect(queryPortal(".ant-drawer-body").textContent).toContain("keinen zweiten aktiven Ort");
   });
 
-  it("verlinkt den Verlauf ins Journal, gefiltert nach der Artikel-Kennung", async () => {
+  it("führt aus dem Verlauf zu allen Buchungen des Artikels", async () => {
     await drawerMounten();
     await reiter("Verlauf");
 
     const link = Array.from(queryPortal(".ant-drawer-body").querySelectorAll<HTMLAnchorElement>("a"))
-      .find((a) => a.textContent === "Im Journal anzeigen");
+      .find((a) => a.textContent === "Alle Buchungen");
     expect(link?.getAttribute("href")).toBe("/verwaltung/journal?artikel=a1");
   });
 
@@ -355,7 +320,7 @@ describe("ArtikelDrawer: Dialog und Reiter", () => {
     });
     expect(mocks.bucheEntnahme).not.toHaveBeenCalled();
     expect(
-      queryPortal("[data-rolle='entnahme-form'] button")
+      queryPortal("[data-rolle='entnahme-form'] button[type='submit']")
         .classList.contains("ant-btn-loading"),
     ).toBe(true);
 
@@ -373,33 +338,14 @@ describe("ArtikelDrawer: Dialog und Reiter", () => {
       "Fehler am Entnahmeformular",
     );
     expect(
-      queryPortal("[data-rolle='entnahme-form'] button")
+      queryPortal("[data-rolle='entnahme-form'] button[type='submit']")
         .classList.contains("ant-btn-loading"),
     ).toBe(false);
   });
 });
 
-/**
- * IDA-235 — STAMMDATEN: LESEN, BEARBEITEN, AUSDRUECKLICH SPEICHERN.
- *
- * Vorher speicherte jedes Feld beim Verlassen, der Mindestbestand nach 400 ms
- * — ein Tippfehler war ohne Rueckweg in der Datenbank. Die Faelle hier halten
- * die Kehrtwende fest: Tippen schreibt nichts, „Abbrechen" verwirft, und
- * „Speichern" schickt genau das, was sich geaendert hat.
- */
+/** IDA-235 — Tippen schreibt nichts; „Speichern" schickt genau das, was sich geaendert hat. */
 describe("ArtikelDrawer: Stammdaten", () => {
-  it("zeigt die Stammdaten im Lesemodus als Liste, ohne Eingabefeld", async () => {
-    await drawerMounten();
-    await reiter("Stammdaten");
-
-    const liste = queryPortal("[data-rolle='stammdaten-liste']");
-    expect(liste.textContent).toContain("20 Stk");
-    expect(liste.textContent).toContain("A1");
-    expect(liste.textContent).toContain("aktiv");
-    expect(existsPortal("[data-rolle='stammdaten-form']")).toBe(false);
-    expect(existsPortal("[aria-label='Mindestbestand']")).toBe(false);
-  });
-
   it("speichert beim Tippen nichts und schickt auf „Speichern“ nur das Geaenderte", async () => {
     await drawerMounten();
     await bearbeiten();
@@ -414,7 +360,7 @@ describe("ArtikelDrawer: Stammdaten", () => {
     await warteAuf(() => mocks.updateArtikel.mock.calls.length === 1, "gespeicherter Mindestbestand");
     expect(mocks.updateArtikel).toHaveBeenCalledWith("a1", { mindestbestand: 37 });
     expect(mocks.setArtikelAktiv).not.toHaveBeenCalled();
-    await warteAuf(() => existsPortal("[data-rolle='stammdaten-liste']"), "zurueck im Lesemodus");
+    await gespeichert();
   });
 
   it("zeigt die Feldsätze der Action an ihren Feldern (IDA-537)", async () => {
@@ -445,16 +391,14 @@ describe("ArtikelDrawer: Stammdaten", () => {
     );
   });
 
-  it("verwirft einen Tippfehler mit „Abbrechen“", async () => {
+  it("verwirft einen Tippfehler, wenn die Schublade ohne Speichern zugeht", async () => {
     await drawerMounten();
     await bearbeiten();
-
     await fillPortal("[aria-label='Mindestbestand']", "200");
-    await knopfKlicken("Abbrechen");
-
+    await unmount();
+    await drawerMounten();
+    await bearbeiten();
     expect(mocks.updateArtikel).not.toHaveBeenCalled();
-    expect(queryPortal("[data-rolle='stammdaten-liste']").textContent).toContain("20 Stk");
-    await knopfKlicken("Bearbeiten");
     expect(queryPortal<HTMLInputElement>("[aria-label='Mindestbestand']").value).toBe("20");
   });
 
@@ -463,7 +407,8 @@ describe("ArtikelDrawer: Stammdaten", () => {
     await bearbeiten();
 
     await submitPortalForm("[data-rolle='stammdaten-form']");
-    await warteAuf(() => existsPortal("[data-rolle='stammdaten-liste']"), "zurueck im Lesemodus");
+    await warte();
+    await warte();
     expect(mocks.updateArtikel).not.toHaveBeenCalled();
     expect(mocks.setArtikelAktiv).not.toHaveBeenCalled();
   });
@@ -522,140 +467,42 @@ describe("ArtikelDrawer: Stammdaten", () => {
     expect(mocks.setArtikelAktiv).toHaveBeenCalledWith({ id: "a1", aktiv: false });
     expect(mocks.updateArtikel).not.toHaveBeenCalled();
   });
-
-  /**
-   * FALLE 24 — der Fokus folgt dem Moduswechsel, aber nur, wenn er verloren ist.
-   * jsdom kennt keine Animation; was hier geprueft wird, ist die REGEL, nicht
-   * das Timing der Schublade.
-   */
-  it("setzt den Fokus nach „Bearbeiten“ ins Namensfeld und nach „Abbrechen“ zurueck", async () => {
-    await drawerMounten();
-    await bearbeiten();
-    expect(document.activeElement).toBe(queryPortal("[aria-label='Name']"));
-
-    await knopfKlicken("Abbrechen");
-    expect(document.activeElement?.textContent).toContain("Bearbeiten");
-  });
-
-  it("nimmt nach einem langsamen Speichern niemandem den Fokus, der inzwischen weitergeht", async () => {
-    let speichernBeenden!: (ergebnis: { ok: true }) => void;
-    mocks.updateArtikel.mockReturnValueOnce(new Promise((fertig) => {
-      speichernBeenden = fertig;
-    }));
-    await drawerMounten();
-    await bearbeiten();
-    await fillPortal("[aria-label='Mindestbestand']", "37");
-    await submitPortalForm("[data-rolle='stammdaten-form']");
-    await warteAuf(() => mocks.updateArtikel.mock.calls.length === 1, "laufendes Speichern");
-
-    // Die Buchungsformulare sind waehrend des Speicherns gesperrt (`busy`);
-    // erreichbar bleibt etwa der Link im Verlauf.
-    await reiter("Verlauf");
-    const link = Array.from(queryPortal(".ant-drawer-body").querySelectorAll<HTMLAnchorElement>("a"))
-      .find((a) => a.textContent === "Im Journal anzeigen")!;
-    await act(async () => { link.focus(); });
-    expect(document.activeElement).toBe(link);
-
-    await act(async () => { speichernBeenden({ ok: true }); });
-    await warteAuf(() => mocks.getDetail.mock.calls.length === 2, "neu geladen");
-    await warte();
-    expect(document.activeElement).toBe(link);
-  });
 });
 
-describe("ArtikelDrawer: drei suchbare Auswahlfelder", () => {
-  it("rendert genau Fahrzeug-, Charge- und Zielort-Select und filtert jeweils label plus keywords", async () => {
-    await drawerMounten();
-
-    // DRK-297 fuegt "Wohin" als drittes hinzu (Charge, Wohin, Ziel-Einheit).
-    // Seit IDA-235 steht je Buchungsart nur EIN Formular da: Charge und Wohin
-    // am Zugang, Ziel-Einheit an der Entnahme.
-    await zuBuchen("Zugang");
-    expect(queryPortal("[data-rolle='zugang-form']")
-      .querySelectorAll(".ant-select")).toHaveLength(2);
-    await buchungsart("Entnahme");
-    expect(queryPortal("[data-rolle='entnahme-form']")
-      .querySelectorAll(".ant-select")).toHaveLength(1);
-    expect(optionTrifft("UE-RK", { label: "RTW 1", keywords: "UE-RK 1234" })).toBe(true);
-    expect(optionTrifft("ZZZ", { label: "Charge 12/26", keywords: "ZZZ-ALT" })).toBe(true);
-    expect(optionTrifft("MTW", { label: "RTW 1", keywords: "UE-RK 1234" })).toBe(false);
-  });
-
-  /**
-   * DRK-309 — DIE ART STEHT IN DEN SUCHWORTEN DER ZIELWAHL.
-   *
-   * ⚠️ UEBER DAS ECHTE FELD, nicht ueber selbstgebaute `keywords`. Dass
-   * `zielFilter` Suchworte beachtet, sagt der Fall darueber; dass die
-   * Schublade die Art auch WIRKLICH hineinschreibt, sagt er nicht — und genau
-   * diese Luecke war ein Reviewbefund an der Geschwisterstelle
-   * (`checks/ChecksFilter.tsx`): ein Kommentar versprach die Suche, waehrend
-   * `keywords` allein aus `kennung` entstand. Die Tasche der Fixture traegt
-   * weder das Wort im Namen noch eine Kennung.
-   */
-  it("findet eine Tasche ueber ihre ART, nicht nur ueber Name und Kennung", async () => {
+describe("ArtikelDrawer: was zur Wahl steht", () => {
+  it("nennt die Ziele der Entnahme mit Namen und fängt beim Verbrauch an", async () => {
     await drawerMounten();
     await zuBuchen("Entnahme");
-
-    const ziel = queryPortal<HTMLInputElement>("[aria-label='Ziel-Einheit']");
-    await act(async () => {
-      ziel.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    });
-    await warte();
-
-    const setter = Object.getOwnPropertyDescriptor(
-      Object.getPrototypeOf(ziel), "value")?.set;
-    if (!setter) throw new Error("Kein value-Setter am Zielfeld");
-    await act(async () => {
-      setter.call(ziel, "tasche");
-      ziel.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await warte();
-
-    const optionen = Array.from(
-      document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"),
-    ).map((option) => option.textContent);
-    /*
-     * ⚠️ DIE ART STEHT AUCH IM LABEL (DRK-309, Reviewrunde 4), nicht nur in
-     * den Suchworten. `lagerorte.name` trägt keinen Eindeutigkeitsschlüssel:
-     * ein Fahrzeug und eine Tasche dürfen gleich heißen, und eine Liste aus
-     * bloßen Namen könnte sie dann nicht auseinanderhalten. Die Zusicherung
-     * hält deshalb BEIDES fest — dass „tasche" trifft (die Suchworte) und
-     * dass die Zeile es zeigt (das Label).
-     */
-    expect(optionen).toEqual(["Rucksack Betreuung · Tasche"]);
+    expect(moeglich("Wohin")).toEqual(["Verbrauch", "RTW 1", "MTW Bereitschaft", "Rucksack Betreuung"]);
+    expect(gewaehlt("Wohin")).toEqual(["Verbrauch"]);
   });
 
-  it("bewahrt NEUE_CHARGE plus die serverseitige FEFO-Reihenfolge und blendet Neufelder bei Bestandscharge aus", async () => {
+  /** `lagerorte.name` ist nicht eindeutig (DRK-309): gleich heißende Einheiten bleiben unterscheidbar. */
+  it("unterscheidet zwei gleich heißende Einheiten", async () => {
+    await mount(<ArtikelDrawer
+      id="a1" onSchliessen={() => {}} startReiter="buchen"
+      fahrzeuge={[
+        { id: "f1", name: "Betreuung", kennung: "UE-RK 1", einheitenart: "fahrzeug" },
+        { id: "t1", name: "Betreuung", kennung: null, einheitenart: "tasche" },
+      ]}
+    />);
+    await warteAuf(() => existsPortal("[data-rolle='zugang-form']"), "geladener Artikel");
+    await buchungsart("Entnahme");
+    expect(new Set(moeglich("Wohin")).size).toBe(3);
+  });
+
+  it("bewahrt die FEFO-Reihenfolge des Servers und blendet Neufelder bei Bestandscharge aus", async () => {
     await drawerMounten();
     await zuBuchen();
     expect(existsPortal("[aria-label='Chargennummer']")).toBe(true);
     expect(existsPortal("[aria-label='Verfallsmonat']")).toBe(true);
+    expect(moeglich("Charge")).toEqual(["Neue Charge", "ZZZ-ALT, 12/26", "AAA-NEU, 03/27"]);
 
-    const chargeInput = queryPortal<HTMLInputElement>("[aria-label='Charge']");
-    if (!chargeInput.closest(".ant-select")) throw new Error("Charge-Select fehlt");
-    await act(async () => {
-      chargeInput.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    });
-    await warte();
-
-    const optionen = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"))
-      .map((element) => element.textContent ?? "");
-    expect(optionen).toEqual([
-      "+ Neue Charge",
-      "ZZZ-ALT · 12/26 · Rest gesamt 4",
-      "AAA-NEU · 03/27 · Rest gesamt 3",
-    ]);
-
-    const bestand = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"))
-      .find((element) => (element.textContent ?? "").includes("ZZZ-ALT"));
-    if (!bestand) throw new Error("Bestandscharge fehlt");
-    await clickElement(bestand);
-    await warte();
+    await waehle("Charge", "ZZZ-ALT");
     expect(existsPortal("[aria-label='Chargennummer']")).toBe(false);
     expect(existsPortal("[aria-label='Verfallsmonat']")).toBe(false);
   });
 });
-
 
 /**
  * DRK-294. Die Kategorie DARF leer werden — und leer heisst `null`, nie ein
@@ -683,8 +530,7 @@ describe("ArtikelDrawer: Kategorie", () => {
     await warteAuf(() => mocks.updateArtikel.mock.calls.length === 1, "gespeicherte Aenderung");
     expect(mocks.updateArtikel).toHaveBeenCalledWith("a1", { kategorie: "Technik" });
 
-    await warteAuf(() => existsPortal("[data-rolle='stammdaten-liste']"), "Lesemodus");
-    await knopfKlicken("Bearbeiten");
+    await gespeichert();
     await fillPortal("[aria-label='Kategorie']", "   ");
     await submitPortalForm("[data-rolle='stammdaten-form']");
     await warteAuf(() => mocks.updateArtikel.mock.calls.length === 2, "geleerte Kategorie");
@@ -707,15 +553,14 @@ describe("ArtikelDrawer: Zugang mit exklusiver Charge", () => {
 
     await drawerMounten();
     await zuBuchen();
-    await selectOption("Charge", "AAA-NEU");
+    await waehle("Charge", "AAA-NEU");
     await fillPortal("[aria-label='Zugangsmenge']", "5");
     await submitPortalForm("[data-rolle='zugang-form']");
     await warteAuf(() => mocks.bucheZugang.mock.calls.length === 1, "laufender Zugang");
 
     expect(queryPortal<HTMLInputElement>("[aria-label='Zugangsmenge']").disabled)
       .toBe(true);
-    expect(queryPortal<HTMLInputElement>("[aria-label='Charge']").disabled)
-      .toBe(true);
+    expect(pillen("Charge").every((b) => b.disabled)).toBe(true);
 
     await act(async () => {
       zugangBeenden({ ok: true });
@@ -736,12 +581,12 @@ describe("ArtikelDrawer: Zugang mit exklusiver Charge", () => {
       .mockResolvedValueOnce({ ok: true, wert: DETAIL_NACH_ZUGANG });
     await drawerMounten();
     await zuBuchen();
-    await selectOption("Charge", "AAA-NEU");
+    await waehle("Charge", "AAA-NEU");
     await fillPortal("[aria-label='Zugangsmenge']", "5");
 
     await submitPortalForm("[data-rolle='zugang-form']");
     await warteAuf(
-      () => (queryPortal(".ant-drawer-body").textContent ?? "").includes("Bestand 12 Stk"),
+      () => (queryPortal(".ant-drawer-body").textContent ?? "").includes("12 Stk"),
       "neu geladener Bestand",
     );
 
@@ -792,10 +637,10 @@ describe("ArtikelDrawer: Zugang mit exklusiver Charge", () => {
     });
     await drawerMounten();
     await zuBuchen();
-    expect(queryPortal<HTMLInputElement>("[aria-label='Wohin']").value).toBe("");
+    expect(gewaehlt("Wohin")).toEqual([]);
 
-    await selectOption("Charge", "AAA-NEU");
-    await selectOption("Wohin", "Schrank 1");
+    await waehle("Charge", "AAA-NEU");
+    await waehle("Wohin", "Schrank 1");
     await fillPortal("[aria-label='Zugangsmenge']", "3");
 
     await submitPortalForm("[data-rolle='zugang-form']");
@@ -816,7 +661,7 @@ describe("ArtikelDrawer: Zugang mit exklusiver Charge", () => {
     });
     await drawerMounten();
     await zuBuchen();
-    await selectOption("Charge", "AAA-NEU");
+    await waehle("Charge", "AAA-NEU");
     await fillPortal("[aria-label='Zugangsmenge']", "2");
 
     await submitPortalForm("[data-rolle='zugang-form']");
@@ -929,7 +774,7 @@ describe("ArtikelDrawer: Wareneingang (IDA-378)", () => {
   it("fragt bei einer abgelaufenen Bestandscharge nach und bucht erst nach „Trotzdem buchen“", async () => {
     await drawerMounten();
     await zuBuchen();
-    await selectOption("Charge", "ZZZ-ALT");
+    await waehle("Charge", "ZZZ-ALT");
     await submitPortalForm("[data-rolle='zugang-form']");
     await warteAuf(
       () => (document.body.textContent ?? "")
@@ -991,8 +836,7 @@ describe("ArtikelDrawer: Entnahme und Fahrzeugziel", () => {
 
     expect(queryPortal<HTMLInputElement>("[aria-label='Entnahmemenge']").disabled)
       .toBe(true);
-    expect(queryPortal<HTMLInputElement>("[aria-label='Ziel-Einheit']").disabled)
-      .toBe(true);
+    expect(pillen("Wohin").every((b) => b.disabled)).toBe(true);
     expect(queryPortal<HTMLTextAreaElement>("[aria-label='Entnahmekommentar']").disabled)
       .toBe(true);
 
@@ -1012,7 +856,7 @@ describe("ArtikelDrawer: Entnahme und Fahrzeugziel", () => {
   it("sendet das ausgewaehlte Fahrzeug mit Menge und Kommentar", async () => {
     await drawerMounten();
     await zuBuchen("Entnahme");
-    await selectOption("Ziel-Einheit", "RTW 1");
+    await waehle("Wohin", "RTW 1");
     await fillPortal("[aria-label='Entnahmemenge']", "2");
     await fillPortal("[aria-label='Entnahmekommentar']", "Nachfüllung RTW");
 
@@ -1067,7 +911,7 @@ describe("ArtikelDrawer: ein deaktivierter Artikel nimmt keinen Zugang mehr an",
     await zuBuchen("Zugang");
 
     expect(queryPortal<HTMLInputElement>("[aria-label='Zugangsmenge']").disabled).toBe(true);
-    expect(queryPortal<HTMLInputElement>("[aria-label='Charge']").disabled).toBe(true);
+    expect(pillen("Charge").every((b) => b.disabled)).toBe(true);
   });
 
   it("laesst Entnahme und Umlagerung offen — der Restbestand bleibt abbuchbar", async () => {
@@ -1081,14 +925,10 @@ describe("ArtikelDrawer: ein deaktivierter Artikel nimmt keinen Zugang mehr an",
     expect(queryPortal<HTMLInputElement>("[aria-label='Entnahmemenge']").disabled).toBe(false);
   });
 
-  it("nennt die Folge, nicht nur die Lage — sonst erklaert nichts das gesperrte Feld", async () => {
+  it("sagt im Kopf, dass der Artikel außer Dienst ist", async () => {
     mocks.getDetail.mockResolvedValue({ ok: true, wert: DETAIL_INAKTIV });
     await drawerMounten();
-
-    const text = queryPortal(".ant-drawer-body").textContent ?? "";
-    expect(text).toContain("deaktiviert");
-    expect(text).toContain("kein Material mehr zu");
-    expect(text).toContain("Entnahme und Umlagerung");
+    expect(queryPortal("[data-rolle='artikel-kopf']").textContent).toContain("außer Dienst");
   });
 
   it("laesst die Zugangsform auf einem AKTIVEN Artikel offen", async () => {
@@ -1129,99 +969,52 @@ describe("ArtikelDrawer: Loeschen und Deaktivieren", () => {
   });
 });
 
-describe("ArtikelDrawer: Chargen und begrenzte Historie", () => {
-  it("zeigt die Chargen in FEFO-Reihenfolge mit Plakette, Rest und Status", async () => {
-    await drawerMounten();
-    const zeilen = Array.from(
-      queryPortal("table[aria-label='Chargen']")
-        .querySelectorAll<HTMLElement>("tbody tr[data-row-key]"),
-    ).map((zeile) => zeile.textContent ?? "");
+describe("ArtikelDrawer: Bestand und Verlauf", () => {
+  const zeilen = () => Array.from(queryPortal(".ant-drawer-body").querySelectorAll<HTMLElement>("[data-zeile]"));
 
-    expect(zeilen[0]).toContain("ZZZ-ALT");
-    expect(zeilen[0]).toContain("4");
-    expect(zeilen[0]).toContain("fällig 12/26");
-    expect(zeilen[1]).toContain("AAA-NEU");
-    expect(queryPortal("table[aria-label='Chargen'] svg[role='img']")).toBeTruthy();
+  it("zeigt je Charge eine Zeile, die älteste zuerst, und Abgelaufenes rot", async () => {
+    await drawerMounten();
+    expect(zeilen().map((z) => z.textContent)).toEqual(["HandlagerZZZ-ALT4 Stk12/26", "HandlagerAAA-NEU3 Stk03/27"]);
   });
 
-  /**
-   * ⚠️ DER BEWEIS, DASS DIE REST-SPALTE UEBER DIE ZAHL SORTIERT.
-   * Gezeigt wird „4 Stk"; als Zeichenkette stuende „3 Stk" vor „4 Stk" — hier
-   * zufaellig richtig, bei zweistelligen Mengen nicht mehr. Ohne Klick bleibt
-   * die FEFO-Reihenfolge des Servers stehen.
-   */
-  it("hält FEFO und sortiert den Rest auf Klick über die Zahl", async () => {
-    await drawerMounten();
-    const chargen = queryPortal("table[aria-label='Chargen']");
-    const schluessel = () => Array.from(
-      chargen.querySelectorAll("tbody tr[data-row-key]"),
-      (zeile) => zeile.getAttribute("data-row-key"),
-    );
-    expect(schluessel()).toEqual(["c-fefo-1", "c-fefo-2"]);
-
-    const kopf = Array.from(chargen.querySelectorAll<HTMLElement>("thead th"))
-      .find((th) => (th.textContent ?? "").includes("Rest"));
-    await clickElement(kopf!.querySelector<HTMLElement>(".ant-table-column-sorters")!);
-    expect(schluessel()).toEqual(["c-fefo-2", "c-fefo-1"]);
-  });
-
-  it("zeigt den festen Begrenzungshinweis nur wenn mehrVorhanden wahr ist", async () => {
-    await drawerMounten();
-    await reiter("Verlauf");
-    expect(queryPortal("table[aria-label='Buchungshistorie des Artikels']"))
-      .toBeTruthy();
-    expect(queryPortal(".ant-drawer-body").textContent)
-      .toContain("Es werden nur die neuesten Buchungen angezeigt.");
-
-    await unmount();
-    mocks.getDetail.mockResolvedValueOnce({
-      ok: true,
-      wert: { ...DETAIL, mehrVorhanden: false },
-    });
-    await drawerMounten();
-    await reiter("Verlauf");
-    expect(queryPortal(".ant-drawer-body").textContent)
-      .not.toContain("Es werden nur die neuesten Buchungen angezeigt.");
-  });
-});
-
-/**
- * DRK-297, Aufgabe 11, Schritt 6 — `detail.chargen` enthaelt ab jetzt auch
- * Chargen, die NUR im Fahrzeug liegen. Die Ablauf-Plakette am Artikel bleibt
- * trotzdem auf den Handlager-Bereich gescopet: der Mindestbestand, die
- * Verfallsliste und die Kacheln beziehen sich auf ihn, und Fahrzeug-Chargen
- * werden ueber den naechsten Fahrzeug-Check bereinigt (§5.2.1).
- */
-describe("ArtikelDrawer: Ablauf-Plakette am Artikel (DRK-297, Aufgabe 11)", () => {
-  it("zeigt die Plakette weiterhin fuer eine faellige Charge mit Handlager-Rest", async () => {
-    await drawerMounten();
-    expect(queryPortal(".ant-drawer-body").textContent).toContain("Charge fällig 12/26");
-  });
-
-  it("die Ablauf-Plakette springt nicht auf reinen Fahrzeugbestand an", async () => {
-    // CHARGE_NUR_RTW ist abgelaufen und liegt ausschliesslich im RTW.
+  /** DRK-297: eine Charge, die nur im Fahrzeug liegt, steht nicht beim Handlager. */
+  it("trennt das Handlager von anderen Orten und führt zum Fahrzeug", async () => {
     mocks.getDetail.mockResolvedValue({
       ok: true,
       wert: {
         ...DETAIL,
         chargen: [
+          ...DETAIL.chargen,
           {
-            id: "c-nur-rtw",
-            chargenNr: "NUR-RTW",
-            verfall: "2026-01",
-            rest: 0,
-            restGesamt: 5,
-            orte: [{ id: "f1", name: "RTW 1", menge: 5, zugangshinweis: null }],
-            ampel: "rot" as const,
-            text: "abgelaufen",
+            id: "c-nur-rtw", chargenNr: "NUR-RTW", verfall: "2026-01", rest: 0, restGesamt: 5,
+            orte: [{ id: "f 1", name: "RTW 1", menge: 5, zugangshinweis: null, typ: "fahrzeug" }],
+            ampel: "rot" as const, text: "abgelaufen",
           },
         ],
       },
     });
-
     await drawerMounten();
+    const titel = Array.from(queryPortal(".ant-drawer-body").querySelectorAll("h2")).map((h) => h.textContent);
+    expect(titel).toEqual(["Im Handlager", "An anderen Orten"]);
+    const rtw = zeilen().find((z) => (z.textContent ?? "").includes("NUR-RTW"))!;
+    expect((rtw.matches("a") ? rtw : rtw.querySelector("a"))?.getAttribute("href")).toBe("/verwaltung/fahrzeuge/f%201");
+  });
 
-    expect(queryPortal(".ant-drawer-body").textContent).not.toContain("Charge abgelaufen");
+  it("sagt, wenn nichts da ist und nichts gebucht wurde", async () => {
+    mocks.getDetail.mockResolvedValue({ ok: true, wert: { ...DETAIL, chargen: [], historie: [], mehrVorhanden: false } });
+    await drawerMounten();
+    expect(drawerText()).toContain("Kein Bestand");
+    await reiter("Verlauf");
+    expect(drawerText()).toContain("Noch keine Buchungen");
+  });
+
+  it("nennt den Weg „Alle Buchungen“ nur, wenn es mehr als die gezeigten gibt", async () => {
+    mocks.getDetail.mockResolvedValue({ ok: true, wert: { ...DETAIL, mehrVorhanden: false } });
+    await drawerMounten();
+    await reiter("Verlauf");
+    expect(zeilen()).toHaveLength(1);
+    expect(zeilen()[0]!.textContent).toContain("RTW 1 Karte");
+    expect(drawerText()).not.toContain("Alle Buchungen");
   });
 });
 
@@ -1287,97 +1080,6 @@ describe("ArtikelDrawer: Umlagern im Handlager (DRK-338)", () => {
     mocks.getDetail.mockResolvedValue({ ok: true, wert: DETAIL_MIT_SCHRAENKEN });
     await drawerMounten();
     await zuBuchen("Umlagern");
-  }
-
-  /**
-   * ⚠️ GESUCHT WIRD IN DER SICHTBAREN LISTE, nicht im ganzen Body.
-   *
-   * Zwei Fallen liegen hier dicht beieinander, und beide machen den Test
-   * GRUEN, ohne zu pruefen, was er behauptet:
-   *
-   * 1. antd laesst ein einmal geoeffnetes Auswahlfeld samt Liste im DOM
-   *    stehen und markiert sie nur mit `ant-select-dropdown-hidden`. Ein
-   *    Suchlauf ueber `document.body` trifft deshalb auch die Optionen der
-   *    zuvor geoeffneten Felder — und die Zugangsform fuehrt unter „Wohin"
-   *    dieselben Ortsnamen.
-   * 2. `aria-controls` zeigt NICHT auf die sichtbare Liste, sondern auf die
-   *    versteckte Hilfsliste von rc-select, die die ROHEN WERTE traegt
-   *    (gemessen: `schrank-gf` statt „GF-Schrank · 3 Stk"). Ein Greifer
-   *    darauf findet die Beschriftungen nie.
-   *
-   * Es kann immer nur EIN Feld offen sein — das Oeffnen des naechsten
-   * schliesst das vorige. Die sichtbare Liste ist damit eindeutig.
-   */
-  function offeneListe(): HTMLElement {
-    const listen = document.body
-      .querySelectorAll<HTMLElement>(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
-    if (listen.length !== 1) {
-      throw new Error(`Genau eine offene Auswahlliste erwartet, ${listen.length} gefunden`);
-    }
-    return listen[0]!;
-  }
-
-  /**
-   * ⚠️ AUF DIE LISTE WIRD GEWARTET, nicht auf einen festen Takt. antd baut das
-   * Aufklappfenster beim ERSTEN Oeffnen und laesst es danach stehen; der erste
-   * Griff braucht deshalb einen Durchlauf mehr als jeder spaetere. Ein fester
-   * `warte()` ist mal genug und mal nicht — und der Ausfall traefe immer den
-   * Test, der als erster ein Feld anfasst.
-   */
-  async function oeffne(ariaLabel: string): Promise<void> {
-    const input = queryPortal<HTMLInputElement>(`[aria-label='${ariaLabel}']`);
-    if (input.disabled) throw new Error(`Auswahlfeld ist gesperrt: ${ariaLabel}`);
-    // ⚠️ EIN ZWEITES `mousedown` SCHLIESST WIEDER. `optionenVon` und `waehle`
-    // oeffnen beide; nacheinander auf DEMSELBEN Feld gerufen klappte das
-    // zweite die Liste zu, und der Test wartete danach auf etwas, das er
-    // gerade selbst weggeklickt hat. `aria-expanded` sagt, ob schon offen ist.
-    if (input.getAttribute("aria-expanded") !== "true") {
-      await act(async () => {
-        input.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-      });
-    }
-    await warteAuf(
-      () => document.body
-        .querySelectorAll(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").length === 1,
-      `offene Auswahlliste an ${ariaLabel}`,
-    );
-  }
-
-  /** Die Beschriftungen der Optionen GENAU dieses Auswahlfelds. */
-  async function optionenVon(ariaLabel: string): Promise<string[]> {
-    await oeffne(ariaLabel);
-    return Array.from(offeneListe().querySelectorAll<HTMLElement>(".ant-select-item-option"))
-      .map((element) => element.textContent ?? "");
-  }
-
-  /**
-   * Was in einem Auswahlfeld GEWAEHLT dasteht — leer, wenn nichts gewaehlt ist.
-   *
-   * ⚠️ Es gibt keinen Weg an die Form-Instanz der Insel; geprueft wird also
-   * das, was auch die Bedienende sieht. Das ist hier sogar die schaerfere
-   * Probe: ein stehengebliebener Wert ohne passende Option zeigt antd als
-   * NACKTE KENNUNG an, und genau das soll nicht passieren.
-   */
-  function auswahlText(ariaLabel: string): string {
-    const feld = queryPortal<HTMLInputElement>(`[aria-label='${ariaLabel}']`).closest(".ant-select");
-    // ⚠️ `.ant-select-content-has-value` UND NICHT `.ant-select-selection-item`.
-    // antd 6 rendert die gewaehlte Beschriftung in `.ant-select-content` und
-    // setzt die zweite Klasse nur, wenn wirklich etwas gewaehlt ist; der aus
-    // aelteren Fassungen bekannte Greifer findet HIER GAR NICHTS — und ein
-    // Test, der auf „leer" zusichert, waere damit gruen, ohne je etwas
-    // gemessen zu haben. Gemessen am offenen Drawer, nicht vermutet.
-    return feld?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
-  }
-
-  /** Wie `selectOption`, aber auf die sichtbare Liste eingegrenzt. */
-  async function waehle(ariaLabel: string, text: string): Promise<void> {
-    await oeffne(ariaLabel);
-    const option = Array
-      .from(offeneListe().querySelectorAll<HTMLElement>(".ant-select-item-option"))
-      .find((element) => (element.textContent ?? "").includes(text));
-    if (!option) throw new Error(`Option nicht gefunden an ${ariaLabel}: ${text}`);
-    await clickElement(option);
-    await warte();
   }
 
   it("sagt bei nur einem Ort im Handlager, warum es nichts zu tun gibt", async () => {
@@ -1448,18 +1150,18 @@ describe("ArtikelDrawer: Umlagern im Handlager (DRK-338)", () => {
     await zuBuchen("Umlagern");
 
     expect(existsPortal("[data-rolle='umlager-form']")).toBe(true);
-    await waehle("Umlagerung Charge", "ZZZ-ALT");
-    expect(await optionenVon("Von")).toEqual(["Schrank alt · 4 Stk"]);
+    await waehle("Charge", "ZZZ-ALT");
+    expect(moeglich("Von")).toEqual(["Schrank alt, 4 Stk"]);
     await waehle("Von", "Schrank alt");
     // ⚠️ DER PUNKT DER GEGENPROBE: „Nach" steht NICHT leer da.
-    expect(await optionenVon("Nach")).toEqual(["Handlager (ohne Schrank)"]);
+    expect(moeglich("Nach")).toEqual(["Handlager (ohne Schrank)"]);
   });
 
   it("bietet als Quelle nur die Handlager-Orte DIESER Charge — kein Fahrzeug", async () => {
     await mitSchraenken();
-    await waehle("Umlagerung Charge", "ZZZ-ALT");
+    await waehle("Charge", "ZZZ-ALT");
 
-    const quellen = await optionenVon("Von");
+    const quellen = moeglich("Von");
     expect(quellen.some((text) => text.includes("Schrank 1"))).toBe(true);
     expect(quellen.some((text) => text.includes("GF-Schrank"))).toBe(true);
     // ⚠️ DER KERN DES FILTERS: das Fahrzeug traegt 5 Stueck derselben Charge
@@ -1472,16 +1174,16 @@ describe("ArtikelDrawer: Umlagern im Handlager (DRK-338)", () => {
 
   it("bietet als Quelle nichts an, was zur anderen Charge nicht passt", async () => {
     await mitSchraenken();
-    await waehle("Umlagerung Charge", "AAA-NEU");
+    await waehle("Charge", "AAA-NEU");
 
-    const quellen = await optionenVon("Von");
+    const quellen = moeglich("Von");
     expect(quellen.some((text) => text.includes("GF-Schrank"))).toBe(true);
     expect(quellen.some((text) => text.includes("Schrank 1"))).toBe(false);
   });
 
   it("schickt Charge, Quelle, Ziel und Menge genau so, wie sie gewaehlt wurden", async () => {
     await mitSchraenken();
-    await waehle("Umlagerung Charge", "ZZZ-ALT");
+    await waehle("Charge", "ZZZ-ALT");
     await waehle("Von", "Schrank 1");
     await waehle("Nach", "GF-Schrank");
     await fillPortal("[aria-label='Umlagerungsmenge']", "3");
@@ -1501,16 +1203,14 @@ describe("ArtikelDrawer: Umlagern im Handlager (DRK-338)", () => {
 
   it("setzt die Quelle zurueck, wenn die Charge wechselt", async () => {
     await mitSchraenken();
-    await waehle("Umlagerung Charge", "ZZZ-ALT");
+    await waehle("Charge", "ZZZ-ALT");
     await waehle("Von", "Schrank 1");
-    expect(queryPortal<HTMLInputElement>("[aria-label='Von']")
-      .closest(".ant-select")?.textContent).toContain("Schrank 1");
+    expect(gewaehlt("Von")).toEqual(["Schrank 1, 4 Stk"]);
 
-    await waehle("Umlagerung Charge", "AAA-NEU");
+    await waehle("Charge", "AAA-NEU");
     // ⚠️ „Schrank 1" fuehrt von der neuen Charge nichts — bliebe die Wahl
     // stehen, waere sie eine Quelle, die der Server ablehnen MUSS.
-    expect(queryPortal<HTMLInputElement>("[aria-label='Von']")
-      .closest(".ant-select")?.textContent).not.toContain("Schrank 1");
+    expect(gewaehlt("Von")).toEqual([]);
   });
 
   /**
@@ -1524,12 +1224,12 @@ describe("ArtikelDrawer: Umlagern im Handlager (DRK-338)", () => {
    */
   it("leert das Ziel, wenn es zur neu gewaehlten Quelle wird", async () => {
     await mitSchraenken();
-    await waehle("Umlagerung Charge", "ZZZ-ALT");
+    await waehle("Charge", "ZZZ-ALT");
     // ZIEL ZUERST — in dieser Reihenfolge steht „GF-Schrank" noch zur Wahl.
     await waehle("Nach", "GF-Schrank");
     await waehle("Von", "GF-Schrank");
 
-    expect(auswahlText("Nach"), "das Ziel muss leer sein").toBe("");
+    expect(gewaehlt("Nach")).toEqual([]);
 
     // Und das Absenden laeuft in die FELDpruefung, nicht in die Action: ein
     // stehengebliebenes Ziel haette `bucheUmlagerung` mit von === nach
@@ -1542,11 +1242,11 @@ describe("ArtikelDrawer: Umlagern im Handlager (DRK-338)", () => {
   /** Die Gegenprobe: ein Ziel, das NICHT die neue Quelle ist, bleibt stehen. */
   it("laesst ein Ziel stehen, das nicht die neue Quelle ist", async () => {
     await mitSchraenken();
-    await waehle("Umlagerung Charge", "ZZZ-ALT");
+    await waehle("Charge", "ZZZ-ALT");
     await waehle("Nach", "Handlager (ohne Schrank)");
     await waehle("Von", "GF-Schrank");
 
-    expect(auswahlText("Nach")).toBe("Handlager (ohne Schrank)");
+    expect(gewaehlt("Nach")).toEqual(["Handlager (ohne Schrank)"]);
   });
 
   /**
@@ -1584,13 +1284,13 @@ describe("ArtikelDrawer: Umlagern im Handlager (DRK-338)", () => {
 
     // Die Charge KANN wandern — aus dem stillgelegten Schrank an die Wurzel.
     expect(existsPortal("[data-rolle='umlager-form']")).toBe(true);
-    await waehle("Umlagerung Charge", "ZZZ-ALT");
+    await waehle("Charge", "ZZZ-ALT");
 
     // ⚠️ ABER NUR VON DORT. Die Wurzel als Quelle liefe ins Leere.
-    expect(await optionenVon("Von")).toEqual(["Schrank alt · 2 Stk"]);
+    expect(moeglich("Von")).toEqual(["Schrank alt, 2 Stk"]);
 
     await waehle("Von", "Schrank alt");
-    expect(await optionenVon("Nach")).toEqual(["Handlager (ohne Schrank)"]);
+    expect(moeglich("Nach")).toEqual(["Handlager (ohne Schrank)"]);
   });
 
   it("zeigt den Fehlersatz der Action AM Umlagerungsformular", async () => {
@@ -1599,7 +1299,7 @@ describe("ArtikelDrawer: Umlagern im Handlager (DRK-338)", () => {
       fehler: "In „Schrank 1“ liegen nur 4 Stück dieser Charge.",
     });
     await mitSchraenken();
-    await waehle("Umlagerung Charge", "ZZZ-ALT");
+    await waehle("Charge", "ZZZ-ALT");
     await waehle("Von", "Schrank 1");
     await waehle("Nach", "GF-Schrank");
 
@@ -1609,34 +1309,6 @@ describe("ArtikelDrawer: Umlagern im Handlager (DRK-338)", () => {
     const formular = queryPortal("[data-rolle='umlager-form']");
     expect(formular.textContent).toContain("liegen nur 4 Stück");
   });
-
-  /**
-   * IDA-235 — die Chargentabelle steht nicht mehr unter dem Formular, sondern
-   * im Reiter „Übersicht". Wo eine Charge im Handlager liegt, sagt deshalb die
-   * Option selbst — und zwar nach DERSELBEN Regel wie „Von": kein Fahrzeug.
-   */
-  it("nennt in der Chargenwahl, wo die Charge im Handlager liegt", async () => {
-    await mitSchraenken();
-
-    expect(await optionenVon("Umlagerung Charge")).toEqual([
-      "ZZZ-ALT · 12/26 · Schrank 1: 4, GF-Schrank: 2",
-      "AAA-NEU · 03/27 · GF-Schrank: 3",
-    ]);
-  });
-
-  it("summiert in der Übersicht den Bestand je Ort ueber alle Chargen", async () => {
-    await mitSchraenken();
-    await reiter("Übersicht");
-
-    const abschnitt = Array.from(queryPortal(".ant-drawer-body").querySelectorAll("section"))
-      .find((element) => element.querySelector("h3")?.textContent === "Bestand je Ort");
-    const chips = Array.from(abschnitt?.querySelectorAll("span") ?? [])
-      .map((element) => element.textContent ?? "");
-    // GF-Schrank traegt 2 von ZZZ-ALT und 3 von AAA-NEU.
-    expect(chips.some((text) => text.includes("GF-Schrank") && text.endsWith(": 5 Stk"))).toBe(true);
-    expect(chips.some((text) => text.includes("Schrank 1") && text.endsWith(": 4 Stk"))).toBe(true);
-    expect(chips.some((text) => text.includes("RTW 1") && text.endsWith(": 5 Stk"))).toBe(true);
-  });
 });
 
 describe("ArtikelDrawer: Packung und Stück (IDA-445)", () => {
@@ -1645,18 +1317,17 @@ describe("ArtikelDrawer: Packung und Stück (IDA-445)", () => {
     artikel: { ...DETAIL.artikel, einheit: "Stk.", packungEinheit: "Dose", packungMenge: 50 },
   };
 
-  it("zeigt die Packung und bietet „Auf Stück umstellen“ dann nicht mehr an", async () => {
+  it("bietet „Auf Stück umstellen“ nur ohne Packung an", async () => {
     mocks.getDetail.mockResolvedValue({ ok: true, wert: MIT_PACKUNG });
     await drawerMounten();
-    await reiter("Stammdaten");
-    expect(queryPortal("[data-rolle='stammdaten-liste']").textContent).toContain("1 Dose = 50 Stk.");
+    await bearbeiten();
+    expect(queryPortal<HTMLInputElement>("[aria-label='Packung']").value).toBe("Dose");
     expect(existsPortal("[data-rolle='auf-stueck-oeffnen']")).toBe(false);
-  });
 
-  it("ohne Packung: „–“ und der Knopf „Auf Stück umstellen“", async () => {
+    await unmount();
+    mocks.getDetail.mockResolvedValue({ ok: true, wert: DETAIL });
     await drawerMounten();
-    await reiter("Stammdaten");
-    expect(queryPortal("[data-rolle='stammdaten-liste']").textContent).toContain("Packung–");
+    await bearbeiten();
     expect(existsPortal("[data-rolle='auf-stueck-oeffnen']")).toBe(true);
   });
 
@@ -1686,7 +1357,7 @@ describe("ArtikelDrawer: Packung und Stück (IDA-445)", () => {
   it("der Dialog nennt die Folgen mit den Zahlen des Artikels und stellt um", async () => {
     mocks.stelleAufStueckUm.mockResolvedValue({ ok: true, wert: { umgebucht: 2, soll: 3 } });
     await drawerMounten();
-    await reiter("Stammdaten");
+    await bearbeiten();
     await clickPortal("[data-rolle='auf-stueck-oeffnen']");
     await warteAuf(() => existsPortal("[data-rolle='auf-stueck-form']"), "Dialog offen");
     await fillPortal("[aria-label='Stück je Packung']", "10");

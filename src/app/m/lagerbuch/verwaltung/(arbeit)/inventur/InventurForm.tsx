@@ -490,8 +490,6 @@ export function InventurForm({ zeilen, ortId, orte, lagerId = HANDLAGER_ID }: {
           onZustand={setSpaltenFilter}
         />
       </Zaehlleiste>
-      {/* Nur in der schmalen Darstellung — dort gibt es keine Spaltenkoepfe,
-          und ohne ihn gar keinen Filter (Begruendung in `Schmalfilter.tsx`). */}
       <Schmalkarten
         zeilen={sichtbar}
         schluessel={(zeile) => zeile.id}

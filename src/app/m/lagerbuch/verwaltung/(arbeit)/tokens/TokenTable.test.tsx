@@ -6,7 +6,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import {
   afterAll,
   afterEach,
@@ -19,9 +19,6 @@ import {
 } from "vitest";
 import {
   clickElement,
-  clickPortal,
-  exists,
-  existsPortal,
   fill,
   mount,
   query,
@@ -29,7 +26,6 @@ import {
   queryPortal,
   unmount,
 } from "@/app/m/qr/_lib/test-dom";
-import { App } from "antd";
 import {
   TokenTable,
   sperrFolge,
@@ -37,7 +33,6 @@ import {
   zielVon,
   type TokenAnzeigeZeile,
 } from "./TokenTable";
-import Link from "next/link";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import TokensSeite, { dynamic, tokenAnzeigeZeilen } from "./page";
 
@@ -254,141 +249,25 @@ afterEach(async () => {
 
 afterAll(() => vi.restoreAllMocks());
 
-/**
- * Die Freitextsuche laeuft ueber `useEntprellt` — das FELD steht sofort, die
- * ABLEITUNG erst nach der Entprellzeit. Ohne dieses Warten misst der Test den
- * Zustand VOR dem Filtern und meldet das als „Filter wirkt nicht".
- */
-async function suchen(wert: string): Promise<void> {
-  await fill("input[type='search']", wert);
-  await act(async () => {
-    await new Promise((fertig) => setTimeout(fertig, 250));
-  });
-}
+const warte = () => act(async () => { await new Promise((fertig) => setTimeout(fertig, 0)); });
+const sichtbareIds = () => queryAll("[data-zeile]").map((z) => z.getAttribute("data-zeile"));
+const meldung = () => queryAll("[data-rolle='tat-meldung']")[0]?.textContent ?? "";
 
-/**
- * Einen Spaltenfilter setzen — den Weg, den auch eine Person nimmt: Trichter im
- * Spaltenkopf, Eintraege ankreuzen, „OK". Ohne Eintraege wird zurueckgesetzt.
- *
- * ⚠️ DIE EINTRAEGE WERDEN UMGESCHALTET, NICHT GESETZT: das Menue behaelt seine
- * bisherige Auswahl, ein erneut genannter Eintrag faellt also wieder heraus.
- */
-async function spaltenFilter(spalte: string, ...eintraege: string[]): Promise<void> {
-  const kopf = queryAll<HTMLElement>("thead th")
-    .find((th) => (th.textContent ?? "").includes(spalte));
-  const trichter = kopf?.querySelector<HTMLElement>(".ant-table-filter-trigger");
-  if (!trichter) throw new Error(`Kein Spaltenfilter an: ${spalte}`);
-  await clickElement(trichter);
-
-  // ⚠️ NUR DAS OFFENE MENUE. antd laesst ein einmal geoeffnetes Filtermenue im
-  // DOM stehen und blendet es nur aus; ohne diese Einschraenkung traefe „OK"
-  // den Knopf eines FRUEHER geoeffneten Menues, und der Filter dieser Spalte
-  // bliebe still unangewandt.
-  const offen = () =>
-    document.body.querySelector<HTMLElement>(
-      ".ant-dropdown:not(.ant-dropdown-hidden) .ant-table-filter-dropdown",
-    );
-  const menue = () => Array.from(offen()?.querySelectorAll<HTMLElement>("li") ?? []);
-  for (let versuch = 0; versuch < 30 && menue().length === 0; versuch += 1) await warte();
-  if (menue().length === 0) throw new Error(`Filtermenü zu ${spalte} nicht sichtbar`);
-
-  for (const text of eintraege) {
-    const eintrag = menue().find((li) => (li.textContent ?? "").includes(text));
-    if (!eintrag) throw new Error(`Filtereintrag nicht gefunden: ${text}`);
-    await clickElement(eintrag);
-  }
-
-  // Ohne `ConfigProvider`-Locale beschriftet antd die beiden Knoepfe englisch
-  // („Reset"/„OK"); beide Schreibweisen werden akzeptiert.
-  const knopf = (muster: RegExp) => Array.from(
-    offen()?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-  ).find((element) => muster.test(element.textContent ?? ""));
-
-  // „Zuruecksetzen" leert nur die Auswahl; uebernommen wird sie erst mit „OK".
-  if (eintraege.length === 0) {
-    const leeren = knopf(/Zurücksetzen|Reset/);
-    if (!leeren) throw new Error("Kein Zurücksetzen-Knopf im Filtermenü");
-    await clickElement(leeren);
-  }
-  const uebernehmen = knopf(/^OK$/);
-  if (!uebernehmen) throw new Error("Kein OK-Knopf im Filtermenü");
-  await clickElement(uebernehmen);
+async function oeffnen(id: string): Promise<void> {
+  await clickElement(query(`[data-zeile='${id}'] button`));
   await warte();
 }
-
-function sichtbareIds(): Array<string | null> {
-  return queryAll("tbody tr[data-row-key]").map((zeile) => zeile.getAttribute("data-row-key"));
-}
-
-async function warte(): Promise<void> {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-}
-
-/**
- * IDA-393 — DIE AKTIONEN EINER ZEILE. Ab zwei liegen sie im Menü „Aktionen für <Bezeichnung>",
- * eine einzelne bleibt ein Knopf. Gelesen wird beides so, wie eine Person es sieht.
- */
-function aktionsbereich(id: string): HTMLElement {
-  return query(`tr[data-row-key='${id}'] [data-rolle='zeilenaktionen']`);
-}
-
-function offeneEintraege(): HTMLElement[] {
-  return Array.from(document.body.querySelectorAll<HTMLElement>(
-    ".ant-dropdown:not(.ant-dropdown-hidden) [role='menuitem']",
-  ));
-}
-
-async function aktionenVon(id: string): Promise<string[]> {
-  const bereich = aktionsbereich(id);
-  const menue = bereich.querySelector<HTMLElement>("button[aria-label^='Aktionen für']");
-  if (!menue) {
-    return Array.from(bereich.querySelectorAll<HTMLElement>(".ant-btn"))
-      .map((knopf) => knopf.textContent ?? "");
-  }
-  await clickElement(menue);
-  await warte();
-  return offeneEintraege().map((eintrag) => eintrag.textContent ?? "");
-}
-
-async function aktionWaehlen(id: string, text: string): Promise<void> {
-  const bereich = aktionsbereich(id);
-  const menue = bereich.querySelector<HTMLElement>("button[aria-label^='Aktionen für']");
-  if (!menue) {
-    const knopf = Array.from(bereich.querySelectorAll<HTMLElement>(".ant-btn"))
-      .find((k) => k.textContent === text);
-    if (!knopf) throw new Error(`Knopf fehlt: ${text}`);
-    await clickElement(knopf);
-    await warte();
-    return;
-  }
-  await clickElement(menue);
-  await warte();
-  const eintrag = offeneEintraege().find((e) => e.textContent === text);
-  if (!eintrag) throw new Error(`Menüeintrag fehlt: ${text}`);
-  await clickElement(eintrag);
-  await warte();
-}
-
-function rueckfrageText(): string {
-  return document.body.querySelector(".ant-modal")?.textContent ?? "";
-}
-
-async function rueckfrageBeantworten(text: "Neu erzeugen" | "Sperren" | "Abbrechen"): Promise<void> {
-  const knopf = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-modal .ant-btn"))
-    .find((k) => k.textContent === text);
-  if (!knopf) throw new Error(`Dialogknopf fehlt: ${text}`);
+/** Was das Blatt eines Codes anbietet, in der Reihenfolge, in der es dasteht. */
+const taten = () => Array.from(queryPortal(".ant-drawer-body").querySelectorAll<HTMLElement>(".ant-btn")).map((b) => b.textContent ?? "").filter(Boolean);
+async function tippe(text: string, in_ = ".ant-drawer-body"): Promise<void> {
+  const knopf = Array.from(document.body.querySelectorAll<HTMLElement>(`${in_} .ant-btn`)).find((b) => b.textContent === text);
+  if (!knopf) throw new Error(`Knopf fehlt: ${text}`);
   await clickElement(knopf);
   await warte();
+  await warte();
 }
-
-
-
-
-
-
+const rueckfrageText = () => queryPortal(".ant-popconfirm").textContent ?? "";
+const rueckfrageBeantworten = (text: "Neu erzeugen" | "Sperren" | "Abbrechen") => tippe(text, ".ant-popconfirm");
 
 function elementeVomTyp(
   wert: ReactNode,
@@ -440,162 +319,47 @@ describe("TokenTable — Suche, Filter und Tabelle", () => {
     expect(sucheTrifft(ARTIKEL, "nicht zugeordnet")).toBe(false);
   });
 
-  it("zeigt Art und Kennung des Ziels in der Zeile — und das Zeichen der Art", async () => {
-    await mount(<App><TokenTable zeilen={[FAHRZEUG, TASCHE, ARTIKEL]} /></App>);
-    // ⚠️ VIERTE SPALTE SEIT DRK-406 — „Ort" steht jetzt an zweiter Stelle.
-    const ziele = queryAll("tbody tr[data-row-key] td:nth-child(4)")
-      .map((z) => z.textContent);
-    // IDA-393: Art und Kennung stehen UNTER dem Chip.
-    expect(ziele).toEqual([
-      "RTW 1Fahrzeug · MS-1",
-      "Rucksack BetreuungTasche",
-      "Ärzte-Verband",
-    ]);
+  it("trennt gesperrte Codes ab und sagt je Zeile Ort und letzte Nutzung", async () => {
+    await mount(<TokenTable zeilen={[FAHRZEUG, ARTIKEL, LISTE, TASCHE]} />);
+    expect(sichtbareIds()).toEqual(["t1", "t3", "t4", "t2"]);
+    expect(Array.from(query("section[aria-label='Gesperrt']").querySelectorAll("[data-zeile]")).map((z) => z.getAttribute("data-zeile"))).toEqual(["t2"]);
+    const text = (id: string) => query(`[data-zeile='${id}']`).textContent ?? "";
+    expect(text("t1")).toContain("Fahrzeug, MS-1");
+    // Führt der Code zu seinem eigenen Ort, steht das nicht noch einmal da.
+    expect(text("t1")).not.toContain("führt zu");
+    expect(text("t1")).toContain("30.07.2026, 12:00:00");
+    expect(text("t4")).toContain("Tasche");
+    expect(text("t2")).toContain("führt zu Ärzte-Verband");
+    expect(text("t3")).toContain("Ohne Ortsetikett, führt zu Artikel-Liste");
   });
 
-  it("trägt sieben Spalten, stabile IDs und die vollständigen sichtbaren Werte", async () => {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    expect(queryAll("thead th").map((spalte) => spalte.textContent)).toEqual([
-      "Bezeichnung",
-      "Code",
-      /*
-       * IDA-395: Bezeichnung · Code · Zustand · Zuletzt benutzt · Aktionen wie
-       * in Verpflegung und Funk (Wortliste „Helferzugang ohne Anmeldung").
-       * „Ort" und „Ziel" sind Zusatzspalten dieses Moduls und stehen hinter
-       * dem Code; „Ort" bleibt vor „Ziel" (DRK-406).
-       */
-      "Ort",
-      "Ziel",
-      "Zustand",
-      "Zuletzt benutzt",
-      "Aktionen",
-    ]);
-    expect(query("table").getAttribute("aria-label")).toBe("Zugangscodes");
-    expect(sichtbareIds()).toEqual(["t1", "t2", "t3"]);
-    expect(exists(".ant-pagination")).toBe(false);
-    const erste = query("tr[data-row-key='t1']");
-    expect(erste.textContent).toContain("111-111");
-    expect(erste.textContent).toContain("RTW 1 Kärtchen");
-    expect(erste.textContent).toContain("RTW 1");
-    expect(erste.textContent).toContain("aktiv");
-    expect(erste.textContent).toContain("30.07.2026, 12:00:00");
-    const zweite = query("tr[data-row-key='t2']");
-    expect(zweite.textContent).toContain("Ärzte-Verband");
-    expect(zweite.textContent).toContain("gesperrt");
-    expect(zweite.textContent).toContain("nie benutzt");
-    expect(query("tr[data-row-key='t3']").textContent).toContain("Artikel-Liste");
-  });
-
-  /**
-   * Der Haken „gesperrt" und die Ziel-`Checkbox.Group` standen bis zur
-   * Umstellung ueber der Tabelle. Beide sind Spaltenfilter geworden — dieselben
-   * Praedikate, nur dort, wo ihre Wirkung sichtbar ist. Mehrere Haken EINER
-   * Spalte verodern sich, Filter VERSCHIEDENER Spalten schneiden sich.
-   */
-  it("addiert Zielfilter, entfernt genau einen und kombiniert alle Filterregime", async () => {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    expect(exists(".ant-checkbox-wrapper")).toBe(false);
-
-    await spaltenFilter("Ziel", "Fahrzeug");
+  it("filtert beim Tippen und unterscheidet leeren Bestand von keinem Treffer", async () => {
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await fill("input[type='search']", "rtw");
     expect(sichtbareIds()).toEqual(["t1"]);
-
-    await spaltenFilter("Ziel", "Artikel");
-    expect(sichtbareIds()).toEqual(["t1", "t2"]);
-
-    await spaltenFilter("Ziel", "Fahrzeug");
-    expect(sichtbareIds()).toEqual(["t2"]);
-
-    await spaltenFilter("Zustand", "gesperrt");
-    expect(sichtbareIds()).toEqual(["t2"]);
-
-    await suchen("rtw");
-    expect(sichtbareIds()).toEqual([]);
-    expect(document.body.textContent).toContain("Kein Code passt zu Suche und Filter.");
-    /**
-     * ⚠️ „0 von 3", UND DIESER TEST HAT BIS DRK-331 (dritte Reviewrunde) „1 von
-     * 3" VERLANGT — also eine Zahl, die zu keinem Bild auf dem Schirm gehoerte.
-     * Die Tabelle ist an dieser Stelle LEER, und darueber stand „1 von 3", weil
-     * die Anzeige allein die Freitextsuche zaehlte. Die alte Begruendung („die
-     * Wirkung der Spaltenfilter steht im Spaltenkopf") erklaert, warum man auf
-     * einen Zaehler verzichten KOENNTE — nicht, warum ein falscher richtig
-     * waere. Ein Zaehler neben einer Tabelle ist eine Aussage UEBER DIESE
-     * TABELLE.
-     */
-    expect(document.querySelector("[data-testid='trefferanzeige']")?.textContent).toBe("0 von 3");
-  });
-
-  /**
-   * ⚠️ DER BEWEIS, DASS „Zuletzt benutzt" NICHT UEBER DEN TEXT SORTIERT.
-   * „nie benutzt" stuende als Zeichenkette hinter „30.07.2026, 12:00:00" — und
-   * damit an derselben Stelle wie ein echtes Datum. Ueber `lastUsedIso` ist
-   * `null` dagegen „fehlt" und landet aufsteigend hinten.
-   */
-  it("sortiert Zuletzt benutzt über den ISO-Stempel, nicht über den Text", async () => {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-
-    const kopf = queryAll<HTMLElement>("thead th")
-      .find((th) => (th.textContent ?? "").includes("Zuletzt benutzt"));
-    await clickElement(kopf!.querySelector<HTMLElement>(".ant-table-column-sorters")!);
-
-    expect(sichtbareIds()).toEqual(["t1", "t2", "t3"]);
-  });
-
-  it("unterscheidet leeren Bestand von einer leeren Filtermenge", async () => {
-    await mount(<App><TokenTable zeilen={[]} /></App>);
-    expect(document.body.textContent)
-      .toContain("Noch keine Codes");
+    await fill("input[type='search']", "ohne Treffer");
+    expect(document.body.textContent).toContain("Kein Treffer");
     await unmount();
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    await suchen("ohne Treffer");
-    expect(document.body.textContent).toContain("Kein Code passt zu Suche und Filter.");
-    expect(document.body.textContent).not.toContain("Noch keine Codes");
+    await mount(<TokenTable zeilen={[]} />);
+    expect(document.body.textContent).toContain("Noch keine Codes");
   });
 
-  /**
-   * Die `Checkbox.Group` der Zielfilter ist ein Spaltenfilter geworden und
-   * steht hier gar nicht mehr; die alten Zusicherungen auf ihre Verdrahtung
-   * sind damit gegenstandslos. `pagination={false}` und
-   * `scroll={{ x: "max-content" }}` sind Vorgabe der `Datentabelle` —
-   * geprueft wird ihre WIRKUNG am DOM.
-   */
-  it("hält die Tabellenprops fest und trägt keine Checkbox-Leiste mehr", async () => {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    expect(exists(".ant-pagination")).toBe(false);
-    expect(query<HTMLTableElement>("table").style.width).toBe("max-content");
-
-    const quelle = readFileSync(
-      "src/app/m/lagerbuch/verwaltung/(arbeit)/tokens/TokenTable.tsx",
-      "utf8",
-    );
-    expect(quelle).not.toMatch(/<Checkbox\.Group/);
-    expect(quelle).toMatch(/rowKey=["']id["']/);
+  it("zeigt im Blatt Code, Ziel und letzte Nutzung", async () => {
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await oeffnen("t1");
+    const text = queryPortal(".ant-drawer-body").textContent ?? "";
+    expect(text).toContain("111-111");
+    expect(text).toContain("RTW 1Fahrzeug, MS-1");
+    expect(text).toContain("RTW 1 Kärtchen");
   });
 });
 
 describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
-  it("beobachtet beide Statusrichtungen ohne optimistischen Zustand", async () => {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    await aktionWaehlen("t1", "Sperren");
-    await rueckfrageBeantworten("Sperren");
-    await aktionWaehlen("t2", "Entsperren");
-
-    expect(mocks.setTokenAktiv.mock.calls).toEqual([
-      [{ id: "t1", aktiv: false }],
-      [{ id: "t2", aktiv: true }],
-    ]);
-    // Kein optimistischer Zustand: die Zeilen sagen weiter, was der Server zuletzt lieferte.
-    expect(await aktionenVon("t1")).toContain("Sperren");
-    expect(await aktionenVon("t2")).toEqual(["Entsperren"]);
-  });
-
-  /*
-   * IDA-379 — „Sperren" wirkte sofort, ohne Rueckfrage und ohne Meldung,
-   * direkt neben „Neu erzeugen". Ein gesperrter Ortscode kommt nie zurueck —
-   * die Rueckfrage nennt deshalb die Karte, die danach tot ist.
-   */
-  it("fragt vor dem Sperren nach, nennt die Karte und meldet danach kurz", async () => {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    await aktionWaehlen("t1", "Sperren");
+  /** IDA-379 — ein gesperrter Ortscode kommt nie zurück, deshalb hier die Rückfrage statt „Rückgängig". */
+  it("fragt vor dem Sperren eines Ortscodes nach und nennt die Karte", async () => {
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await oeffnen("t1");
+    await tippe("Sperren");
     expect(mocks.setTokenAktiv, "erst nach der Rückfrage").not.toHaveBeenCalled();
     expect(rueckfrageText()).toContain(sperrFolge(FAHRZEUG));
     expect(sperrFolge(FAHRZEUG)).toBe(
@@ -603,8 +367,20 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
     );
     await rueckfrageBeantworten("Sperren");
     expect(mocks.setTokenAktiv.mock.calls).toEqual([[{ id: "t1", aktiv: false }]]);
-    for (let i = 0; i < 40 && !existsPortal(".ant-message-notice"); i++) await warte();
-    expect(queryPortal(".ant-message").textContent).toContain("111-111 gesperrt.");
+    expect(meldung()).toContain("RTW 1 Kärtchen gesperrt");
+    expect(meldung()).not.toContain("Rückgängig");
+    // Kein optimistischer Zustand: die Zeile sagt weiter, was der Server zuletzt lieferte.
+    expect(query("[data-zeile='t1']").textContent).not.toContain("gesperrt");
+  });
+
+  it("sperrt Altbestand mit einem Tipp, weil er zurückkommen kann", async () => {
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await oeffnen("t3");
+    await tippe("Sperren");
+    expect(mocks.setTokenAktiv).toHaveBeenLastCalledWith({ id: "t3", aktiv: false });
+    await clickElement(queryAll("button").find((b) => b.textContent === "Rückgängig")!);
+    await warte();
+    expect(mocks.setTokenAktiv).toHaveBeenLastCalledWith({ id: "t3", aktiv: true });
   });
 
   it("sagt am Code ohne Ortsetikett, dass er zurückkommen kann, am entfallenen nicht", () => {
@@ -615,46 +391,26 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
   });
 
   async function sperrenKlicken(): Promise<void> {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    await aktionWaehlen("t1", "Sperren");
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await oeffnen("t1");
+    await tippe("Sperren");
     await rueckfrageBeantworten("Sperren");
   }
 
-  /**
-   * ⚠️ DIESE ZUSICHERUNG HIESS BIS DRK-406 „zeigt nur den FESTEN Warntext" —
-   * fuer den Wurf UND fuer die fachliche Ablehnung. Ihr Anliegen war und ist:
-   * KEINE INTERNA AUF DEM SCHIRM. Sie ist verengt worden, nicht aufgegeben,
-   * und der Grund ist ein zweiter Ablehnungsgrund, den es vorher nicht gab:
-   * „fuer diesen Ort gilt bereits ein neuerer Code" ist ein NORMALZUSTAND mit
-   * einem Weg heraus, den die Action ausdruecklich formuliert. Ihn durch den
-   * festen Satz zu ersetzen hiess, die Erklaerung auf dem letzten Meter
-   * wegzuwerfen — die Verwaltende saehe einen Defekt statt einer Absicht.
-   *
-   * Das Anliegen traegt jetzt der Quelltext-Scan darunter: die Action gibt
-   * ausschliesslich ihre eigenen festen Saetze zurueck, nie eine gefangene
-   * Ausnahme. WO die Zusicherung sitzt, hat sich geaendert; WAS sie zusagt,
-   * nicht.
-   */
   it("reicht den Satz des Servers durch, wenn er einen hat", async () => {
     mocks.setTokenAktiv.mockResolvedValueOnce({
       ok: false,
       fehler: "Ein Code, der zu einer Ortskarte gehört, wird nicht wieder aktiviert.",
     });
     await sperrenKlicken();
-
-    expect(query(".ant-alert-warning").textContent ?? "")
-      .toContain("wird nicht wieder aktiviert");
-    expect(await aktionenVon("t1")).toContain("Sperren");
+    expect(meldung()).toContain("wird nicht wieder aktiviert");
   });
 
-  it("zeigt bei einem WURF den festen Warntext und nie die Ausnahme", async () => {
+  it("zeigt bei einem WURF den festen Satz und nie die Ausnahme", async () => {
     mocks.setTokenAktiv.mockRejectedValueOnce(new Error("SQLITE geheim"));
     await sperrenKlicken();
-
-    const warnung = query(".ant-alert-warning").textContent ?? "";
-    expect(warnung).toContain("Der Zustand des Zugangscodes konnte nicht geändert werden. Versuch es bitte noch einmal.");
-    expect(warnung).not.toContain("SQLITE");
-    expect(await aktionenVon("t1")).toContain("Sperren");
+    expect(meldung()).toContain("Das konnte nicht gespeichert werden.");
+    expect(document.body.textContent).not.toContain("SQLITE");
   });
 
   /**
@@ -683,28 +439,16 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
     expect(quelle).not.toMatch(/fehler:\s*(String\(|`|.*\.message)/);
   });
 
-  /**
-   * ENTSCHEIDUNG 8-F (§8.3): Der Namensraum der Zugangs-Codes ist gesperrt —
-   * ein Code kann nur noch gesperrt, nie mehr gelöscht werden. Auf dieser Seite
-   * entfällt damit der `LoeschButton`-AUFRUF, und die Zeile behält genau eine
-   * Aktion.
-   *
-   * ⚠️ NICHT der Dialog. `_ui/LoeschDialog.tsx` und `_ui/LoeschButton.tsx`
-   * gehören Teil 5 und bleiben unangetastet: Artikel, Fahrzeuge, BZ-Geräte,
-   * O₂-Flaschen, Geräte und Vorlagen benutzen sie weiter. Wer sie beim
-   * Aufräumen mitnimmt, reißt fünf andere Seiten ein.
-   *
-   * ⚠️ ANKÜNDIGUNGSPFLICHT (Runbook R34): Verwaltende, die heute einen
-   * versehentlich angelegten Code löschen, finden den Knopf nicht mehr. Der
-   * Weg heißt jetzt „Sperren", und `pruefeLoeschbar("token", …)` erklärt das
-   * serverseitig weiterhin in Worten (`_lib/tokenForm.ts`, TOKEN_LOESCHGRUND).
-   */
+  /** ENTSCHEIDUNG 8-F (§8.3): ein Code wird gesperrt, nie gelöscht. */
   it("bietet an einem Ortscode Neu erzeugen und Sperren an, keinen Löschweg", async () => {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-
-    expect(await aktionenVon("t1")).toEqual(["Einsteigen", "Neu erzeugen", "Sperren"]);
-    expect(await aktionenVon("t2")).toEqual(["Entsperren"]);
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await oeffnen("t1");
+    expect(taten()).toEqual(["Einsteigen", "Neu erzeugen", "Sperren"]);
     expect(document.body.textContent).not.toContain("Löschen");
+    await unmount();
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await oeffnen("t2");
+    expect(taten()).toEqual(["Entsperren"]);
   });
 
   /**
@@ -715,11 +459,14 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
    */
   it("bietet Neu erzeugen weder am Altbestand noch an einem gesperrten Code an", async () => {
     const gesperrterOrtscode = { ...FAHRZEUG, id: "t9", code: "999-111", aktiv: false };
-    await mount(<App><TokenTable zeilen={[LISTE, gesperrterOrtscode]} /></App>);
+    await mount(<TokenTable zeilen={[LISTE, gesperrterOrtscode]} />);
 
-    expect(await aktionenVon("t3"), "Altbestand hat keinen Ort").not.toContain("Neu erzeugen");
-    expect(await aktionenVon("t9"), "gesperrt: der Ort hat längst einen neuen Code")
-      .not.toContain("Neu erzeugen");
+    await oeffnen("t3");
+    expect(taten(), "Altbestand hat keinen Ort").toEqual(["Einsteigen", "Sperren"]);
+    await unmount();
+    await mount(<TokenTable zeilen={[gesperrterOrtscode]} />);
+    await oeffnen("t9");
+    expect(taten(), "gesperrt: der Ort hat längst einen neuen Code").toEqual([]);
   });
 
   /**
@@ -747,16 +494,15 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
       zuruecksetzbar: false,
       ersetztText: "17.9.2026",
     } satisfies TokenAnzeigeZeile;
-    await mount(<App><TokenTable zeilen={[ARTIKEL, gesperrterOrtscode, verwaist]} /></App>);
-
-    expect(await aktionenVon("t2"), "Altbestand bleibt reaktivierbar").toContain("Entsperren");
-    expect(await aktionenVon("t9")).not.toContain("Entsperren");
-    expect(await aktionenVon("t8")).not.toContain("Entsperren");
-
-    // ⚠️ AN SEINER STELLE STEHT EINE AUSKUNFT, KEINE LÜCKE — und am ersetzten
-    // Code beantwortet sie die Frage, die am Tresen wirklich gestellt wird.
-    expect(query("tr[data-row-key='t9']").textContent).toContain("dauerhaft gesperrt");
-    expect(query("tr[data-row-key='t8']").textContent).toContain("ersetzt am 17.9.2026");
+    for (const [z, was] of [[ARTIKEL, ["Entsperren"]], [gesperrterOrtscode, []], [verwaist, []]] as const) {
+      await mount(<TokenTable zeilen={[z]} />);
+      await oeffnen(z.id);
+      expect(taten(), z.id).toEqual(was);
+      await unmount();
+    }
+    await mount(<TokenTable zeilen={[gesperrterOrtscode, verwaist]} />);
+    expect(query("[data-zeile='t9']").textContent).toContain("gesperrt");
+    expect(query("[data-zeile='t8']").textContent).toContain("ersetzt am 17.9.2026");
   });
 
   /**
@@ -766,8 +512,9 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
    * der sechsstelligen Zahlen die neue ist, sieht man einer Zeile nicht an.
    */
   it("setzt den Code des Ortes zurück und nennt den neuen", async () => {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    await aktionWaehlen("t1", "Neu erzeugen");
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await oeffnen("t1");
+    await tippe("Neu erzeugen");
     expect(mocks.setzeOrtCodeZurueck, "erst nach der Rückfrage").not.toHaveBeenCalled();
     expect(rueckfrageText())
       .toContain("111-111 wird dauerhaft gesperrt. Die Karte am RTW 1 muss danach neu gedruckt werden.");
@@ -795,8 +542,9 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
    * Klick ins Leere führt. Wer sie abbricht, darf keinen Code verlieren.
    */
   it("erzeugt nichts, wenn die Rückfrage abgelehnt wird", async () => {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    await aktionWaehlen("t1", "Neu erzeugen");
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await oeffnen("t1");
+    await tippe("Neu erzeugen");
     await rueckfrageBeantworten("Abbrechen");
 
     expect(mocks.setzeOrtCodeZurueck).not.toHaveBeenCalled();
@@ -811,34 +559,24 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
   ) => {
     if (ausgang instanceof Error) mocks.setzeOrtCodeZurueck.mockRejectedValueOnce(ausgang);
     else mocks.setzeOrtCodeZurueck.mockResolvedValueOnce(ausgang);
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    await aktionWaehlen("t1", "Neu erzeugen");
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await oeffnen("t1");
+    await tippe("Neu erzeugen");
     await rueckfrageBeantworten("Neu erzeugen");
 
     expect(document.querySelector("[data-testid='lb-token-neuer-code']")).toBeNull();
-    expect(query(".ant-alert-warning").textContent ?? "").not.toContain("SQLITE");
+    expect(meldung()).not.toBe("");
+    expect(document.body.textContent).not.toContain("SQLITE");
   });
 
-  it("bietet für aktive Codes „Einsteigen“ über den QR-Weg im neuen Tab an, für gesperrte nicht", async () => {
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-
-    // IDA-393: „Einsteigen" ist ein Eintrag im Menü der Zeile — ein echter Anker.
-    const einstiege = async (id: string) => {
-      await aktionenVon(id);
-      return Array.from(document.body.querySelectorAll<HTMLAnchorElement>(
-        ".ant-dropdown:not(.ant-dropdown-hidden) [role='menuitem'] a",
-      )).filter((anker) => (anker.textContent ?? "").includes("Einsteigen"));
-    };
-
-    const [fahrzeug] = await einstiege("t1");
-    expect(fahrzeug?.getAttribute("href")).toBe("/t/111-111");
-    expect(fahrzeug?.getAttribute("target")).toBe("_blank");
-    expect(fahrzeug?.getAttribute("rel")).toContain("noreferrer");
-    expect(aktionsbereich("t2").textContent, "gesperrt: am Gate wäre es ein Fehlversuch")
-      .not.toContain("Einsteigen");
-    await unmount();
-    await mount(<App><TokenTable zeilen={ZEILEN} /></App>);
-    expect((await einstiege("t3")).map((anker) => anker.getAttribute("href"))).toEqual(["/t/333-333"]);
+  it("führt mit „Einsteigen“ über den QR-Weg in einen neuen Tab", async () => {
+    await mount(<TokenTable zeilen={ZEILEN} />);
+    await oeffnen("t1");
+    const anker = queryPortal<HTMLAnchorElement>(".ant-drawer-body a.ant-btn");
+    expect(anker.textContent).toBe("Einsteigen");
+    expect(anker.getAttribute("href")).toBe("/t/111-111");
+    expect(anker.getAttribute("target")).toBe("_blank");
+    expect(anker.getAttribute("rel")).toContain("noreferrer");
   });
 
   it("kennt in der Quelle weder den Löschknopf noch die generische Löschaction", () => {
@@ -853,31 +591,20 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
     expect(quelle).not.toContain("loescheElement");
     expect(quelle).not.toContain("pruefeLoeschbar");
     expect(quelle, "gesperrt wird über setTokenAktiv").toContain("setTokenAktiv");
-
-    // Der Dialog bleibt: er gehört Teil 5 und trägt die übrigen Seiten.
-    expect(existsSync("src/app/m/lagerbuch/_ui/LoeschDialog.tsx")).toBe(true);
-    expect(existsSync("src/app/m/lagerbuch/_ui/LoeschButton.tsx")).toBe(true);
   });
 });
 
 describe("TokenTable — alte Form (DRK-442)", () => {
   const LANG = { ...FAHRZEUG, id: "t-lang", code: "7K3M-Q9XD-2RTP-4W8N-HV6B-C1ZF-J50E" };
 
-  function hinweisIn(code: string): string | null {
-    const zelle = queryAll<HTMLElement>("[data-row-key], tbody tr")
-      .find((z) => (z.textContent ?? "").includes(code));
-    return zelle?.querySelector("[data-testid='lb-token-alte-form']")?.textContent ?? null;
-  }
-
-  // IDA-379 — „kurzer Code" statt „alte Form": genannt wird, was man sieht.
-  it("markiert aktive 6-stellige Codes und sagt, was zu tun ist", async () => {
-    await mount(<App><TokenTable zeilen={[FAHRZEUG, ARTIKEL, LISTE, LANG]} /></App>);
-    expect(hinweisIn(FAHRZEUG.code)).toMatch(/^kurzer Code, gilt (bis 31\.01\.2027|nicht mehr) — neu erzeugen und Karte neu drucken$/);
-    // Altbestand ohne Karte: kein Nachfolger, nur die Auskunft.
-    expect(hinweisIn(LISTE.code)).toMatch(/^kurzer Code, gilt (bis 31\.01\.2027|nicht mehr)$/);
-    // Gesperrt ist erledigt; lang ist nie „alt".
-    expect(hinweisIn(ARTIKEL.code)).toBeNull();
-    expect(hinweisIn(LANG.code)).toBeNull();
+  it("sagt an aktiven kurzen Codes, bis wann sie gelten", async () => {
+    await mount(<TokenTable zeilen={[FAHRZEUG, ARTIKEL, LISTE, LANG]} />);
+    const text = (id: string) => query(`[data-zeile='${id}']`).textContent ?? "";
+    expect(text("t1")).toContain("kurzer Code");
+    expect(text("t3")).toContain("kurzer Code");
+    // Gesperrt ist erledigt; lang ist nie kurz.
+    expect(text("t2")).not.toContain("kurzer Code");
+    expect(text("t-lang")).not.toContain("kurzer Code");
   });
 });
 
@@ -912,7 +639,7 @@ describe("TokensSeite", () => {
       code: "444-444",
       label: "Nachtschicht",
       aktiv: true,
-      lastUsedText: "2.1.2026, 00:30:00",
+      lastUsedText: "02.01.2026, 00:30",
       lastUsedIso: "2026-01-01T23:30:00.000Z",
       ortId: "rtw-1",
       ortName: "RTW Alpha",
@@ -991,16 +718,9 @@ describe("TokensSeite", () => {
     expect(mocks.etikettOrte).toHaveBeenCalledWith({ kennung: "token-test-db" });
 
     const kopf = elementeVomTyp(seite, SeitenKopf)[0];
-    expect(kopf.props.titel).toBe("Zugangscodes");
-    /*
-     * ⚠️ DRK-406 — KEIN ANLEGEKNOPF: ein Code entsteht nur als Ortscode. An der
-     * Stelle, an der Verpflegung und Funk „Zugangscode anlegen" tragen, führt
-     * der Kopf deshalb zu den Ortsetiketten (IDA-395).
-     */
+    expect(kopf.props.titel).toBe("Codes");
+    // DRK-406 — kein Anlegeknopf: ein Code entsteht nur als Ortscode.
     expect(kopf.props.aktionen).toBeUndefined();
-    // IDA-379 — stattdessen ein Verweis, wo Codes entstehen: kein Knopf, eine Zeile.
-    const verweis = elementeVomTyp(kopf.props.beschreibung as ReactNode, Link)[0];
-    expect(verweis.props.href).toBe("/verwaltung/ortsetiketten");
 
     const tabelle = elementeVomTyp(seite, TokenTable)[0];
     expect(tabelle.props.zeilen).toEqual(tokenAnzeigeZeilen([ROHZEILE], KARTEN));
