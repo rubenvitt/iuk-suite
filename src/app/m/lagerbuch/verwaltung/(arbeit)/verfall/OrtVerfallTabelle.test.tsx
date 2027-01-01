@@ -98,7 +98,7 @@ const getComputedStyleOhnePseudo = window.getComputedStyle.bind(window);
  * antd fragt `getComputedStyle` mit Pseudo-Element ab; jsdom kennt das nicht
  * und schreibt je Aufruf eine „Not implemented"-Zeile ins Protokoll. Der Spy
  * reicht die Anfrage ohne Pseudo-Argument durch — gleiche Stelle, gleicher
- * Grund wie in `FahrzeugeListe.test.tsx`.
+ * Grund wie in `LagerorteListe.test.tsx`.
  */
 beforeAll(() => {
   vi.spyOn(window, "getComputedStyle").mockImplementation((element) =>
@@ -126,7 +126,7 @@ async function warteAuf(pruefen: () => boolean, beschreibung: string): Promise<v
   throw new Error(`Nicht rechtzeitig sichtbar: ${beschreibung}`);
 }
 
-/** Wie in `FahrzeugeListe.test.tsx`: der Weg, den auch eine Person nimmt. */
+/** Der Weg, den auch eine Person nimmt. */
 async function spaltenFilter(spalte: string, ...eintraege: string[]): Promise<void> {
   const kopf = queryAll<HTMLElement>("thead th")
     .find((th) => (th.textContent ?? "").includes(spalte));

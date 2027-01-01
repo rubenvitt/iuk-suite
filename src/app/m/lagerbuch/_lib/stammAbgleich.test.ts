@@ -76,7 +76,7 @@ describe("Abgleich mit der Fahrzeugverwaltung", () => {
   });
 });
 
-describe("stammAuswahl — für „Neue Einheit“", () => {
+describe("stammAuswahl — für „Neues Fahrzeug“", () => {
   it("nur aktive Stammfahrzeuge ohne Einheit", () => {
     t.db.update(lagerorte).set({ stammId: "1" }).where(eq(lagerorte.id, "e1")).run();
     stamm.fahrzeuge = [s("1"), s("2"), s("3", { aktiv: false })];

@@ -158,16 +158,7 @@ test.describe("Lagerbuch UX-Verbesserungen", () => {
   test("Navigation traegt Zeichen und die Seite antwortet", async ({ page }) => {
     const antwort = await page.goto(lagerbuchUrl("/verwaltung"));
     expect(antwort?.status()).toBe(200);
-    // 18 seit DRK-305: „Entnahme“ und „Check durchführen“ führen in den
-    // Helfer-Ast und tragen eigene Zeichen (`pruefen`, `entnahme` in
-    // `core/shell/navIkonen.tsx`). 19 seit DRK-312: „Ortsetiketten“ trägt mit
-    // `ortsetiketten` (PiMapPinArea) ein eigenes — „Etiketten“ steht im selben
-    // Abschnitt, und zwei gleiche Zeichen wären dort nicht auseinanderzuhalten.
-    // 20 seit DRK-313 („Auffüllen“, `auffuellen`/PiHandArrowUp — die Spiegelung
-    // von `entnahme`, die beiden stehen direkt übereinander) und 21 seit DRK-314
-    // („Entnahmebox“, `entnahmebox`), jeweils aus demselben Grund: zwei Einträge
-    // im selben Abschnitt mit demselben Zeichen sind in der Leiste nicht zu
-    // unterscheiden. 22 seit IDA-261 („Statistik“, `statistik`), 23 seit IDA-298 („Mängel“, `maengel`), 24 seit IDA-441 („Fachpläne“, `fachplaene`), 25 seit IDA-450 („Bund-Lager“, `bundlager`), 26 seit IDA-479 („Verbrauch“, `verbrauch`), 27 seit IDA-485 („Zählung erfassen“, `zaehlung`).
+    // Sechs seit IDA-538: fünf Bereiche und „Einrichten“. Was darunter liegt, steht als Reiter auf der Seite.
     // Die Zahl steht in `_lib/nav.test.ts` ausgeschrieben; HIER wird geprüft,
     // dass jedes davon wirklich ein SVG rendert — ein unbekannter Schlüssel
     // rendert stillschweigend NICHTS (`NavIkone`), und genau das sähe kein
@@ -179,7 +170,7 @@ test.describe("Lagerbuch UX-Verbesserungen", () => {
     // stimmte dann aus dem falschen Grund.
     await expect(
       page.getByTestId("modulleiste").getByTestId("nav-link").locator("svg"),
-    ).toHaveCount(27, { timeout: 10_000 });
+    ).toHaveCount(6, { timeout: 10_000 });
   });
 
   /*

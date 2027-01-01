@@ -1,4 +1,4 @@
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
 import {
   E2E_FAHRZEUG_NAME, LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl,
@@ -7,7 +7,7 @@ import {
 /**
  * FAHRZEUG ODER TASCHE — DIE ART DER VERWALTETEN EINHEIT (DRK-309).
  *
- * ⚠️ WARUM DIESER TEST NEBEN `FahrzeugeListe.test.tsx` UND
+ * ⚠️ WARUM DIESER TEST NEBEN `uebersichten.test.tsx` UND
  * `EinheitenartWahl.test.tsx` STEHT. Beide bestaetigen `textContent` in jsdom,
  * und beide koennen die zwei teuersten Ausfaelle dieser Aenderung STRUKTURELL
  * nicht sehen:
@@ -87,81 +87,40 @@ test.describe("Art der Einheit: Fahrzeug oder Tasche", () => {
     });
   });
 
-  test("zeigt Fahrzeug, Tasche und den Zwischenstand in der Liste — und filtert danach", async ({ page }) => {
+  const karte = (page: Page, id: string) => page.locator(`[data-rolle='karte'][href$='/fahrzeuge/${id}']`);
+
+  test("trennt Fahrzeuge und Taschen; der Zwischenstand steht bei den Fahrzeugen und fragt nach", async ({ page }) => {
     const antwort = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge"));
     expect(antwort!.status()).toBe(200);
+    await warteAufGestreamteInhalte(page);
+    await expect(karte(page, "e2e-fahrzeug")).toBeVisible();
+    await expect(karte(page, "e2e-tasche")).toHaveCount(0);
 
-    await expect(page.getByRole("heading", { name: "Fahrzeuge und Taschen" }))
-      .toBeVisible();
-
-    /*
-     * ⚠️ UEBER `[data-row-key]`, NICHT ueber `tbody tr` oder `getByRole("row")`
-     * — eine virtualisierte Tabelle hat ab `VIRTUELL_AB_ZEILEN` weder das eine
-     * noch das andere (Falle 14). Hier bleibt sie zwar unter der Schwelle, aber
-     * ein Greifer, der erst spaeter blind wird, ist der schlechtere.
-     */
-    const zeile = (id: string) => page.locator(`[data-row-key='${id}']`);
-    await expect(zeile("e2e-tasche")).toContainText("Tasche");
-    await expect(zeile("e2e-fahrzeug")).toContainText("Fahrzeug");
-    await expect(zeile("e2e-ohne-art")).toContainText("nicht zugeordnet");
-
-    // Der Filter, dessen eigentlicher Zweck der Zwischenstand ist: die nicht
-    // zugeordneten Einheiten stehen sonst verstreut und tragen kein
-    // gemeinsames Wort im Namen.
-    // IDA-393: die Art steht unter dem Namen, ihr Filter im Kopf „Einheit".
-    await klickeWennRuhig(page.locator("th", { hasText: "Einheit" }).locator(".ant-table-filter-trigger"));
-    const menue = page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-table-filter-dropdown");
-    await menue.getByText("nicht zugeordnet", { exact: true }).click();
-    await menue.getByRole("button", { name: "OK" }).click();
-
-    await expect(zeile("e2e-ohne-art")).toBeVisible();
-    await expect(zeile("e2e-tasche")).toHaveCount(0);
-    await expect(zeile("e2e-fahrzeug")).toHaveCount(0);
+    const taschen = await page.goto(lagerbuchUrl("/verwaltung/taschen"));
+    expect(taschen!.status()).toBe(200);
+    await warteAufGestreamteInhalte(page);
+    await expect(karte(page, "e2e-tasche")).toBeVisible();
+    await expect(karte(page, "e2e-fahrzeug")).toHaveCount(0);
   });
 
-  test("verlangt die Art beim Anlegen und legt eine Tasche an", async ({ page }) => {
-    const antwort = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge"));
+  test("legt unter „Taschen“ eine Tasche an und öffnet sie", async ({ page }) => {
+    const antwort = await page.goto(lagerbuchUrl("/verwaltung/taschen"));
     expect(antwort!.status()).toBe(200);
 
-    await klickeWennRuhig(page.getByRole("button", { name: "Neue Einheit" }));
+    await klickeWennRuhig(page.getByRole("button", { name: "Neue Tasche" }));
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-
-    // ⚠️ ERST OHNE ART ABSENDEN. „Pflichtfeld" ist sonst eine Aussage ueber
-    // eine Fehlermeldung, nicht ueber ein Formular: der Dialog muss offen
-    // bleiben, BEVOR irgendetwas an den Server geht.
     await dialog.getByLabel("Name").fill("E2E Tasche neu");
-    await dialog.getByRole("button", { name: "Anlegen" }).click();
-    await expect(dialog.locator(".ant-form-item-explain-error"))
-      .toContainText("Wähl als Art Fahrzeug oder Tasche.");
-    await expect(dialog).toBeVisible();
 
-    /*
-     * ⚠️ AUF DIE ANTWORT WARTEN, nicht auf eine spaetere Zustandsaenderung
-     * (zweite Testregel aus Falle 10): sonst laeuft eine abgelehnte oder
-     * abgebrochene Anfrage still ins Zeitbudget und meldet sich als „Zeile
-     * nicht gefunden".
-     */
-    await artWaehlen(dialog, "Tasche");
-    // ⚠️ AUF DIE ADRESSE EINGESCHRAENKT: eine Server Action POSTet auf die
-    // aktuelle Seite. Ein blosses `method() === "POST"` faenge auch jede
-    // andere Anfrage, die zufaellig daneben laeuft — und der Fall haenge dann
-    // an etwas, das er gar nicht ausgeloest hat.
+    // Auf die Antwort warten, nicht auf eine spaetere Zustandsaenderung (Falle 10).
     const gespeichert = page.waitForResponse((r) =>
-      r.request().method() === "POST" && r.url().includes("/verwaltung/fahrzeuge"));
+      r.request().method() === "POST" && r.url().includes("/verwaltung/taschen"));
     await dialog.getByRole("button", { name: "Anlegen" }).click();
     expect((await gespeichert).status()).toBe(200);
 
-    /*
-     * ⚠️ `.first()` IST HIER PFLICHT, NICHT BEQUEMLICHKEIT. Dieser Fall LEGT
-     * eine Einheit AN; ein Wiederholungslauf (Playwright faehrt bis zu zwei)
-     * legt gegen denselben laufenden Server eine zweite mit demselben Namen an,
-     * und ein Greifer ueber beide risse im strict mode — mit einer Meldung
-     * ueber zwei Treffer, die wie ein Seedfehler aussieht statt wie ein
-     * zweiter Durchgang.
-     */
-    const neue = page.locator("[data-row-key]", { hasText: "E2E Tasche neu" }).first();
-    await expect(neue).toContainText("Tasche");
+    await page.waitForURL(/\/verwaltung\/fahrzeuge\/[^/]+$/);
+    await expect(page.getByRole("heading", { level: 1, name: "E2E Tasche neu" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Taschen" }).first()).toBeVisible();
   });
 
   /**
@@ -211,8 +170,8 @@ test.describe("Art der Einheit: Fahrzeug oder Tasche", () => {
       .toHaveText(`${E2E_FAHRZEUG_NAME} · Fahrzeug · MS-E2E-1`);
   });
 
-  test("traegt die Art am Einheitenblatt nach und zeigt sie danach im Kopf", async ({ page }) => {
-    // IDA-232: die Wahl der Art steht im Reiter „Einstellungen".
+  test("traegt die Art am Einheitenblatt nach und zeigt sie danach auf der ganzen Seite", async ({ page }) => {
+    // IDA-232: die Wahl der Art steht in den „Einstellungen".
     const pfad = "/verwaltung/fahrzeuge/e2e-ohne-art?reiter=einstellungen";
     const antwort = await page.goto(lagerbuchUrl(pfad));
     expect(antwort!.status()).toBe(200);
@@ -221,8 +180,8 @@ test.describe("Art der Einheit: Fahrzeug oder Tasche", () => {
 
     const abschnitt = page.locator("h2", { hasText: "Art" })
       .locator("xpath=following-sibling::*[1]");
-    const kopf = page.getByRole("heading", { name: "E2E Rucksack ohne Art" })
-      .locator("xpath=..");
+    // Der Schalter am Ende der Seite nennt die Art beim Namen.
+    const schalter = (art: string) => page.getByRole("switch", { name: `${art} aktiv` });
 
     const vorher = await artKnopf(abschnitt, "Fahrzeug")
       .evaluate((el) => el.classList.contains("ant-radio-button-wrapper-checked"));
@@ -271,7 +230,7 @@ test.describe("Art der Einheit: Fahrzeug oder Tasche", () => {
     /*
      * ⚠️ UND DAS GANZE BLATT ZIEHT MIT — OHNE NEULADEN (Reviewrunde 7).
      *
-     * Bis hierher prüfte dieser Fall den Kopf erst nach einem `goto`, und
+     * Bis hierher prüfte dieser Fall die Seite erst nach einem `goto`, und
      * genau das VERDECKTE den Fehler: die Insel setzte nur ihren eigenen
      * Zustand, während Kopfchip, Löschknopf, Vorlagenfläche und
      * Verfallsüberschrift die alte Art als Prop behielten. Dieselbe Seite
@@ -280,9 +239,9 @@ test.describe("Art der Einheit: Fahrzeug oder Tasche", () => {
      * beweist nur, dass die Datenbank stimmt; niemand lädt im Betrieb neu,
      * weil er gerade etwas gespeichert hat.
      */
-    await expect(kopf).toContainText(ziel);
+    await expect(schalter(ziel)).toBeVisible();
 
-    // Der Kopf liest den Wert aus der Datenbank — hier als Beleg, dass die
+    // Die Seite liest den Wert aus der Datenbank — hier als Beleg, dass die
     // Angabe den Seitenwechsel ueberlebt und nicht nur im Speicher stand.
     const zurueck = page.waitForResponse((r) =>
       r.request().method() === "POST" && r.url().includes("/verwaltung/fahrzeuge"));
@@ -293,7 +252,7 @@ test.describe("Art der Einheit: Fahrzeug oder Tasche", () => {
 
     const erneut = await page.goto(lagerbuchUrl(pfad));
     expect(erneut!.status()).toBe(200);
-    await expect(kopf).toContainText(gegenprobe);
+    await expect(schalter(gegenprobe)).toBeVisible();
     await expect(page.locator("body")).not.toContainText("Noch nicht zugeordnet");
   });
 });

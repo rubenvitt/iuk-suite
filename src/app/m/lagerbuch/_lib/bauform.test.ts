@@ -1266,7 +1266,7 @@ describe("§7.1 — die Ansichtsklasse wird nicht still unterlaufen", () => {
       "Suchfeld.tsx", "Trefferanzeige.tsx", "LoeschDialog.tsx", "LoeschButton.tsx",
       "VerwaltungsRahmen.tsx", "ArtikelDrawer.tsx", "DruckRahmen.tsx",
       "KategorieEingabe.tsx", "SammelDrawer.tsx", "OrtVerteilung.tsx", "Verwaltungsluft.tsx",
-      "Fachgruppen.tsx", "Stammdaten.tsx", "LinkKnopf.tsx", "MonatsFeld.tsx", "FachFeld.tsx",
+      "Stammdaten.tsx", "LinkKnopf.tsx", "MonatsFeld.tsx", "FachFeld.tsx",
       "EinheitEingabe.tsx", "AufStueckUmstellen.tsx", "ReihenfolgeDialog.tsx",
       "feldFehler.ts",
       // IDA-538: das Fachblatt der Verwaltung (Fahrzeuge, Taschen, Vorlagen), `_ui/fachblatt/`.

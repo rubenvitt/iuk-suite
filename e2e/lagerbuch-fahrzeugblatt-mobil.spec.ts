@@ -15,7 +15,7 @@ import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/
  * kennt den Unterschied.
  *
  * Gemessen vor der Abhilfe: 210px Ueberlauf bei 375px Breite, 105px bei 480px.
- * `SollEditor` kannte dieselbe Falle seit DRK-315; `VerfallEditor` eine Tuer
+ * Der frühere Solleditor kannte dieselbe Falle seit DRK-315; `VerfallEditor` eine Tuer
  * weiter hatte sie nie behoben.
  *
  * ⚠️ GEPRUEFT WIRD DAS DOKUMENT, NICHT DIE TABELLE. Eine Tabelle DARF breiter
@@ -37,12 +37,11 @@ test.describe("Fahrzeugblatt auf schmalem Schirm", () => {
     test(`scrollt bei ${breite}px nicht waagerecht`, async ({ page }) => {
       await page.setViewportSize({ width: breite, height: 800 });
       const antwort = await page.goto(
-        lagerbuchUrl("/verwaltung/fahrzeuge/e2e-verfall-fahrzeug"));
+        lagerbuchUrl("/verwaltung/fahrzeuge/e2e-verfall-fahrzeug?reiter=liste"));
       expect(antwort!.status()).toBe(200);
 
       // Erst wenn die Liste steht, ist die Tabelle gerendert — sonst misst die
       // Probe eine Seite, auf der das Breite machende Element noch fehlt.
-      // IDA-232: die Bestandsliste ist der Startreiter des Blatts.
       await warteAufGestreamteInhalte(page); await page.locator("[data-rolle='bestandsliste']").waitFor(); await warteAufSpaltenaufteilung(page);
 
       const masse = await page.evaluate(() => ({

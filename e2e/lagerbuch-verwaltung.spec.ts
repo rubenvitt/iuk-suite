@@ -69,15 +69,15 @@ test.describe("lagerbuch — Modulnavigation", () => {
     await page.goto(lagerbuchUrl("/verwaltung/artikel"));
     const markiert = page.getByTestId("modulleiste").locator("a[aria-current]");
     await expect(markiert).toHaveCount(1);
-    await expect(markiert).toHaveText("Artikel");
+    await expect(markiert).toHaveText("Lager");
   });
 
-  test("markiert die Übersicht auf /verwaltung", async ({ page }) => {
+  test("markiert „Heute“ auf /verwaltung", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto(lagerbuchUrl("/verwaltung"));
     const markiert = page.getByTestId("modulleiste").locator("a[aria-current]");
     await expect(markiert).toHaveCount(1);
-    await expect(markiert).toHaveText("Übersicht");
+    await expect(markiert).toHaveText("Heute");
   });
 
   test("markiert auf einer Detailseite den Elterneintrag als Abschnitt (IDA-392)", async ({ page }) => {
@@ -138,19 +138,15 @@ test.describe("lagerbuch — Modulnavigation", () => {
     );
   });
 
-  test("neunzehn Einträge in der Leiste schieben die Seite nicht seitwärts — sie fängt ihren Überlauf senkrecht ab", async ({
+  test("die Leiste schiebt die Seite nicht seitwärts und fängt ihren Überlauf senkrecht ab", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto(lagerbuchUrl("/verwaltung/artikel"));
     const leiste = page.getByTestId("modulleiste");
     await expect(leiste).toBeVisible();
-    // 18 seit DRK-305 („Entnahme“, „Check durchführen“), 19 seit DRK-312
-    // („Ortsetiketten“), 20 seit DRK-313 („Auffüllen“), 21 seit DRK-314
-    // („Entnahmebox“), 22 seit IDA-261 („Statistik“), 23 seit IDA-298 („Mängel“), 24 seit IDA-441 („Fachpläne“), 25 seit IDA-450 („Bund-Lager“), 26 seit IDA-479 („Verbrauch“), 27 seit IDA-485 („Zählung erfassen“). Die Zusage dieses Tests hängt NICHT an der Zahl, sondern
-    // am Satz darunter: mehr Einträge machen die Marge größer, nicht kleiner —
-    // deshalb ist ein neuer Eintrag hier eine Zahl im Diff und kein Befund.
-    await expect(leiste.locator("a")).toHaveCount(27); await warteAufSpaltenaufteilung(page);
+    // Fünf Bereiche und „Einrichten“ (IDA-538); alles Weitere steht in den Bereichsreitern.
+    await expect(leiste.locator("a")).toHaveCount(6); await warteAufSpaltenaufteilung(page);
 
     const masse = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
@@ -159,32 +155,12 @@ test.describe("lagerbuch — Modulnavigation", () => {
     expect(masse.scroll).toBe(masse.client);
 
     /*
-     * ACHSENWECHSEL (Fix-Runde 1). Die fünfzehn Einträge standen bis Task 3
-     * als waagerechte Zeile (`modulnav`) und brachen die Seite seitwärts um,
-     * wenn sie nicht in sich selbst überliefen — der alte Test maß das bei
-     * 1280px (passt) und 900px (überläuft) auf der Breitenachse. Als
-     * Seitenleiste ist die Zusage dieselbe — die Navigation bringt die Seite
-     * nicht zum Scrollen —, nur der Container fängt seinen Überlauf jetzt
-     * senkrecht ab. Seit dem Menue (IDA-347, Etappe 2) ist der Scroller die
-     * Ebene der Seiten (`.ebene` in `menue.module.css`, `overflow-y: auto`,
-     * unmittelbarer Elternknoten von `modulleiste`) in einer fensterhohen
-     * Leiste (`.kopf`, `100dvh`).
-     *
-     * GEMESSEN, nicht angenommen (Fix-Runde 1, vor Aufgabe 9s sechzehntem
-     * Eintrag „Lagerorte“): zwanzig Zeilen (damals fünfzehn 56px-Links plus
-     * fünf Überschriften, siehe `nav.ts`) ergaben eine Inhaltshöhe von
-     * 1116px (`aside.scrollHeight`, in einem Wegwerf-Testlauf gemessen).
-     * Das überschritt `100vh - 64px` schon bei 800px Viewporthöhe
-     * (736px Innenraum) — der Überlauf stand bei jeder realistischen
-     * Desktop-Höhe, nicht erst ab einer knappen Grenze. Mit dem sechzehnten
-     * Eintrag sind es einundzwanzig Zeilen, also NUR MEHR Inhaltshöhe als
-     * die gemessenen 1116px — die Marge wächst, sie schrumpft nicht, und
-     * der Nachweis unten (`scrollHeight > clientHeight`) prüft den Überlauf
-     * ohnehin am tatsächlichen DOM, nicht an dieser Zahl. 900px Breite
-     * bleibt trotzdem der richtige zweite Messpunkt: dieselbe Breite wie im
-     * alten Test, als Gegenprobe gegen eine breitenabhängige Regression.
+     * Der Scroller ist die Ebene der Seiten (`.ebene` in `menue.module.css`,
+     * `overflow-y: auto`, unmittelbarer Elternknoten von `modulleiste`) in einer
+     * fensterhohen Leiste. Sechs Einträge passen auf jeden üblichen Schirm
+     * (IDA-538); ein flaches Fenster stellt den Überlauf her.
      */
-    await page.setViewportSize({ width: 900, height: 720 });
+    await page.setViewportSize({ width: 900, height: 320 });
     await expect(leiste).toBeVisible(); await warteAufSpaltenaufteilung(page);
     const ueberlaeuft = await leiste.evaluate((element) => {
       const ebene = element.parentElement!;
@@ -199,14 +175,7 @@ test.describe("lagerbuch — Modulnavigation", () => {
   });
 
   test("der Container scrollt beim Fokussieren zum letzten Link", async ({ page }) => {
-    /*
-     * ACHSENWECHSEL (Fix-Runde 1). Dieselbe Breite wie im alten Test
-     * (900x720, Desktop, die Leiste ist sichtbar), aber tragend ist jetzt die
-     * Höhe: bei 720px Viewporthöhe überläuft die Leiste senkrecht (gemessen
-     * im vorigen Test: 1116px Inhalt gegen 656px Innenraum bei dieser
-     * Fenstergröße), nicht mehr waagerecht.
-     */
-    await page.setViewportSize({ width: 900, height: 720 });
+    await page.setViewportSize({ width: 900, height: 320 });
     await page.goto(lagerbuchUrl("/verwaltung"));
     const nav = page.getByTestId("modulleiste");
     const ueberlaeuft = await nav.evaluate((element) => {
@@ -214,7 +183,7 @@ test.describe("lagerbuch — Modulnavigation", () => {
       return ebene.scrollHeight > ebene.clientHeight;
     });
     expect(ueberlaeuft).toBe(true);
-    const letzter = nav.getByRole("link", { name: "Import" });
+    const letzter = nav.getByRole("link", { name: "Einrichten" });
     await letzter.focus();
     await expect(letzter).toBeFocused();
     const scrollTop = await nav.evaluate((element) => element.parentElement!.scrollTop);
@@ -238,7 +207,7 @@ test.describe("lagerbuch — Modulnavigation", () => {
     await expect(leiste).toHaveCount(1);
     await expect(leiste).toBeHidden();
     const blatt = await oeffneMenue(page);
-    await expect(blatt.getByRole("link", { name: "Journal" })).toBeVisible();
+    await expect(blatt.getByRole("link", { name: "Verlauf" })).toBeVisible();
   });
 });
 
@@ -552,11 +521,7 @@ test.describe("lagerbuch — Detailrouten antworten auf Unbekanntes mit 404 (DRK
   });
 });
 
-/**
- * DER REITER „Sauerstoff" AM FAHRZEUGBLATT. Die Spalten mit `render` leben in
- * einer Client-Insel; stünden sie in der Server Component, bräche die Seite erst
- * hier (Falle 9) — jsdom sieht das nicht.
- */
+/** IDA-538: die Flasche liegt im Fach ihrer Einheit, und ein alter Link auf den Reiter führt noch zum Blatt. */
 test.describe("lagerbuch — Sauerstoff am Fahrzeugblatt", () => {
   test.beforeEach(async ({ page }) => {
     await devLogin(page, {
@@ -566,19 +531,12 @@ test.describe("lagerbuch — Sauerstoff am Fahrzeugblatt", () => {
     });
   });
 
-  test("zeigt die Flasche der Einheit mit Nenndruck und führt aus der Kennzahl hin", async ({ page }) => {
-    const antwort = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge/e2e-fahrzeug"));
-    expect(antwort!.status()).toBe(200);
-    await warteAufGestreamteInhalte(page);
-    await expect(page.getByRole("tab", { name: /^Sauerstoff/ })).toBeVisible();
-
-    const blatt = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge/e2e-fahrzeug?reiter=sauerstoff"));
-    expect(blatt!.status()).toBe(200);
-    await warteAufGestreamteInhalte(page);
-    const reiter = page.locator("[role='tabpanel']:not([hidden])");
-    await expect(reiter).toContainText("E2E O2 300");
-    await expect(reiter).toContainText("Nenndruck 300 bar");
-    await expect(page.locator("[data-kennzahl]", { hasText: "Sauerstoff: Wechsel fällig" }))
-      .toHaveCount(1);
+  test("zeigt die Flasche der Einheit", async ({ page }) => {
+    for (const pfad of ["/verwaltung/fahrzeuge/e2e-fahrzeug", "/verwaltung/fahrzeuge/e2e-fahrzeug?reiter=sauerstoff"]) {
+      const antwort = await page.goto(lagerbuchUrl(pfad));
+      expect(antwort!.status()).toBe(200);
+      await warteAufGestreamteInhalte(page);
+      await expect(page.locator("[data-rolle='fachblatt']")).toContainText("E2E O2 300");
+    }
   });
 });

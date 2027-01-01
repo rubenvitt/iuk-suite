@@ -138,10 +138,9 @@ test.describe("Abgelaufenes Material je Fahrzeug", () => {
    * „nichts faellig" ist von „nie angesehen" nicht zu unterscheiden. In der
    * Fahrzeugliste hat jedes Fahrzeug eine Zeile, also steht die Antwort dort.
    *
-   * ⚠️ „0 von 1 erfasst" UND NICHT „nichts erfasst": die Spalte misst gegen das
-   * aktive Soll, seit eine einzelne Angabe kein gepflegtes Fahrzeug mehr
-   * beweist (Reviewbefund zu DRK-298). Die Quote ist zugleich der Beleg, dass
-   * hier ueberhaupt etwas zu erfassen WAERE.
+   * ⚠️ DIE KARTE SAGT ROT NUR, WO ETWAS ZU TUN IST (IDA-538). „Verfall fehlt bei
+   * 1 von 1" steht erst da, wenn sonst nichts fehlt; `karten.test.ts` prueft den
+   * Wortlaut.
    */
   test("die Fahrzeugliste trennt abgelaufen von nie angesehen", async ({ page }) => {
     const antwort = await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge"));
@@ -150,9 +149,8 @@ test.describe("Abgelaufenes Material je Fahrzeug", () => {
     await klickeWennRuhig(page.getByRole("searchbox").first());
     await page.getByRole("searchbox").first().fill("E2E ");
 
-    await expect(page.locator("[data-row-key='e2e-verfall-fahrzeug']"))
-      .toContainText("1 abgelaufen");
-    await expect(page.locator("[data-row-key='e2e-ungepflegt-fahrzeug']"))
-      .toContainText("0 von 1 erfasst");
+    const karte = (id: string) => page.locator(`[data-rolle='karte'][href$='/fahrzeuge/${id}']`);
+    await expect(karte("e2e-verfall-fahrzeug")).toContainText("1 abgelaufen");
+    await expect(karte("e2e-ungepflegt-fahrzeug")).not.toContainText("abgelaufen");
   });
 });

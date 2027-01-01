@@ -369,6 +369,14 @@ function vorlagenFixtures(): void {
   }).onConflictDoNothing().run();
 }
 
+/** Eine stillgelegte, leere Einheit, auf der `lagerbuch-fachpflege.spec.ts` schreibt und wieder aufräumt (IDA-538). */
+function fachpflegeFixtures(): void {
+  getDb().insert(lagerorte).values({
+    id: "e2e-fach-fahrzeug", name: "E2E Fach-KTW", typ: "fahrzeug",
+    kennung: null, aktiv: false, templateId: null, einheitenart: "fahrzeug",
+  }).onConflictDoNothing().run();
+}
+
 /**
  * ZWEI EINHEITEN FUER `lagerbuch-einheitenart.spec.ts` (DRK-309): EINE TASCHE
  * und EINE, DIE NOCH NICHT ZUGEORDNET IST.
@@ -1127,6 +1135,7 @@ fahrzeugKaertchenFixtures();
 technikFixtures();
 bestellFixtures();
 vorlagenFixtures();
+fachpflegeFixtures();
 einheitenartFixtures();
 fahrzeugVerfallFixtures();
 aussondernFahrzeugFixtures();

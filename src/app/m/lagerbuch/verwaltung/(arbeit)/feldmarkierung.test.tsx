@@ -29,7 +29,6 @@ const { BundLagerListe } = await import("./bundlager/BundLagerListe");
 const { PlombeDialog } = await import("./fahrzeuge/[id]/Plomben");
 const { RuecklaufDialog } = await import("./fahrzeuge/[id]/RuecklaufDialog");
 const { AussondernDialog } = await import("./fahrzeuge/[id]/AussondernDialog");
-const { NeuePosition } = await import("../../_ui/Fachgruppen");
 
 async function warte(ms = 0): Promise<void> {
   await act(async () => { await new Promise((fertig) => setTimeout(fertig, ms)); });
@@ -197,21 +196,4 @@ it("meldet einen getippten Nicht-Monat der Flasche am Feld, ohne zu senden", asy
 
   expect(satzAm("Verfall vom Etikett")).toContain("13/2027");
   expect(mocks.antwort).not.toHaveBeenCalled();
-});
-
-it("markiert die Felder einer neuen Position", async () => {
-  await mount(
-    <NeuePosition
-      faecher={["1"]} artikel={[{ value: "a1", label: "Mullbinde" } as never]} laeuft={false} onSchliessen={() => {}}
-      onHinzufuegen={async () => ({ ok: false, feldFehler: { fachLabel: "Das Fach ist zu lang.", artikelId: "Wähl einen Artikel." } })}
-    />,
-  );
-  await tippe("Fach", "1");
-  await act(async () => { feld("Artikel").dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
-  await warte();
-  await clickElement(document.body.querySelector<HTMLElement>(".ant-select-item-option[title='Mullbinde']")!);
-  await klicke("Hinzufügen");
-
-  expect(satzAm("Fach")).toBe("Das Fach ist zu lang.");
-  expect(satzAm("Artikel")).toBe("Wähl einen Artikel.");
 });

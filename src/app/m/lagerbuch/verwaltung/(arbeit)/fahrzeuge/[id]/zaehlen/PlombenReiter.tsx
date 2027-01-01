@@ -69,7 +69,7 @@ type AnlegenWerte = { bezeichnung?: string; fachLabel?: string };
 /**
  * „Plombe anlegen" — sofort über `plombeAnlegen` (Stammdaten, Spec 6.5).
  * Das Fach kommt aus den Fächern des Solls und sagt, wo die Plombe sitzt
- * (wie im `PlombenEditor` des Fahrzeugblatts).
+ * (wie in `Plomben.tsx` des Fahrzeugblatts).
  */
 function PlombeAnlegen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; gesperrt: boolean }) {
   const [form] = Form.useForm<AnlegenWerte>();

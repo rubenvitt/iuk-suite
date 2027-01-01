@@ -196,7 +196,7 @@ describe("LagerorteListe", () => {
    * asynchron und liefert keinen `{ container }` zurueck (anders als im
    * Auftragstext skizziert) — gegriffen wird ueber die modul-eigenen
    * `query`/`queryAll`, wie es jede andere Testdatei dieses Moduls tut
-   * (Vorbild `FahrzeugeListe.test.tsx`). „Kein zweites Harness erfinden"
+   * (Vorbild `OrtVerfallTabelle.test.tsx`). „Kein zweites Harness erfinden"
    * heisst hier: das VORHANDENE benutzen, nicht eines nachbauen, das zur
    * Skizze passt.
    */

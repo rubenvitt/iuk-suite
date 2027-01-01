@@ -16,7 +16,7 @@
  *
  * DIE NUTZLAST IST DER PREIS, und er ist hier vertretbar: die Seite steht
  * hinter zwei Riegeln, sieht ausschliesslich angemeldete Lagerbuch-Verwalter
- * und traegt dieselben Daten, die `SollEditor` je Fahrzeug ohnehin schon in den
+ * und traegt dieselben Daten, die das Fachblatt je Fahrzeug ohnehin schon in den
  * Client reicht. Der Grund, aus dem `helfer/check/page.tsx` das Gegenteil tut
  * (§7.9.1, Falle 15), gilt hier ausdruecklich NICHT: dort wandern die Listen
  * der GESAMTEN Organisation in eine Sitzung OHNE Konto auf ein privates

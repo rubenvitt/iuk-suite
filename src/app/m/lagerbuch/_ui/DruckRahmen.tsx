@@ -58,7 +58,7 @@ export function DruckRahmen({ children }: { children: ReactNode }) {
     <div className={s.modul}>
       <MenueRahmen moduleKey="lagerbuch" nav={LAGERBUCH_NAV} druck>
         <Arbeitsdichte>
-          <Bereichsreiter />
+          <div className="lb-nichtDrucken"><Bereichsreiter /></div>
           {children}
         </Arbeitsdichte>
       </MenueRahmen>

@@ -19,7 +19,10 @@ import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST } from "./helpers/lagerbuch";
  * Gruppe den 404 aus §11.5, Zustand 19 bezeugt statt die Seitenleiste.
  */
 
-test("ab 768px steht die Navigation als Leiste mit Abschnitten", async ({ page }) => {
+/** IDA-538: die Bereiche der Lagerbuch-Verwaltung; die Seiten darunter sind Reiter. */
+const BEREICHE = ["Heute", "Fahrzeuge", "Lager", "Geräte", "Verlauf", "Einrichten"];
+
+test("ab 768px steht die Navigation als Leiste mit ihren Bereichen", async ({ page }) => {
   await devLogin(page, {
     host: LAGERBUCH_HOST,
     groups: LAGERBUCH_ADMIN_GRUPPE,
@@ -28,15 +31,7 @@ test("ab 768px steht die Navigation als Leiste mit Abschnitten", async ({ page }
 
   const leiste = page.getByTestId("modulleiste");
   await expect(leiste).toBeVisible();
-  await expect(leiste.getByTestId("nav-abschnitt")).toHaveText([
-    // IDA-380: die drei Handlungen stehen als eigener Abschnitt zuerst.
-    "Am Regal / am Fahrzeug",
-    "Bestand",
-    "Einheiten & Geräte",
-    "Prüfungen",
-    "Protokoll",
-    "Einrichtung",
-  ]);
+  await expect(leiste.getByTestId("nav-link")).toHaveText(BEREICHE);
 });
 
 test("die Aktivmarkierung steht genau einmal und am richtigen Eintrag", async ({ page }) => {
@@ -47,11 +42,13 @@ test("die Aktivmarkierung steht genau einmal und am richtigen Eintrag", async ({
   });
   const leiste = page.getByTestId("modulleiste");
   await expect(leiste.locator("[aria-current]")).toHaveCount(1);
-  await expect(leiste.locator("[aria-current]")).toHaveText("Import");
-  await expect(leiste.locator("[aria-current]")).toHaveAttribute("aria-current", "page");
+  await expect(leiste.locator("[aria-current]")).toHaveText("Einrichten");
+  await expect(leiste.locator("[aria-current]")).toHaveAttribute("aria-current", "true");
+  // Die Seite selbst markiert ihr Reiter.
+  await expect(page.getByRole("navigation", { name: "Bereich", exact: true }).locator("[aria-current='page']")).toHaveText("Import");
 });
 
-test("unter 768px liegt die Navigation im Drawer, mit denselben Abschnitten", async ({ page }) => {
+test("unter 768px liegt die Navigation im Drawer, mit denselben Bereichen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await devLogin(page, {
     host: LAGERBUCH_HOST,
@@ -74,15 +71,7 @@ test("unter 768px liegt die Navigation im Drawer, mit denselben Abschnitten", as
   await expect(leiste).toBeHidden();
 
   const drawer = await oeffneMenue(page);
-  await expect(drawer.getByTestId("modulleiste-drawer").getByTestId("nav-abschnitt")).toHaveText([
-    // IDA-380: die drei Handlungen stehen als eigener Abschnitt zuerst.
-    "Am Regal / am Fahrzeug",
-    "Bestand",
-    "Einheiten & Geräte",
-    "Prüfungen",
-    "Protokoll",
-    "Einrichtung",
-  ]);
+  await expect(drawer.getByTestId("modulleiste-drawer").getByTestId("nav-link")).toHaveText(BEREICHE);
 });
 
 test("ein Modul ohne Navigation bekommt keine Leiste", async ({ page }) => {
@@ -143,7 +132,7 @@ test("„Springen zu“ findet Seiten mitten im Wort und mit ausgeschriebenem Um
 
   const menue = await oeffneMenue(page);
   const vorher = await menue.getByTestId("nav-link").count();
-  expect(vorher).toBeGreaterThan(12);
+  expect(vorher).toBe(BEREICHE.length);
   const feld = menue.getByTestId("befehlspalette-eingabe");
   // Seiten-Treffer sind `next/link` auf einen relativen Pfad; Apps und die
   // suiteweite Suche tragen eine volle Adresse.
@@ -154,8 +143,8 @@ test("„Springen zu“ findet Seiten mitten im Wort und mit ausgeschriebenem Um
    * mitten im Wort sucht und nicht nur am Anfang.
    *
    * ⚠️ „Ortsetiketten" ZUERST, und das ist keine Sortierung, sondern die
-   * QUELLREIHENFOLGE: `befehle` lässt sie unangetastet, und im Abschnitt
-   * „Einrichtung" steht die Ortskarte seit DRK-406 bewusst vor dem
+   * QUELLREIHENFOLGE: `befehle` lässt sie unangetastet, und im Bereich
+   * „Einrichten" steht die Ortskarte seit DRK-406 bewusst vor dem
    * Artikeletikett.
    */
   await feld.fill("etiketten");
@@ -164,11 +153,9 @@ test("„Springen zu“ findet Seiten mitten im Wort und mit ausgeschriebenem Um
   await expect(menue.getByTestId("nav-link")).toHaveCount(0);
 
   // Umlaut ausgeschrieben — die Schreibweise ohne Umlauttaste muss dasselbe
-  // finden wie „Prüfungen" (der Abschnitt der drei Seiten). „Check durchführen"
-  // steht seit IDA-380 unter „Am Regal / am Fahrzeug" und damit vorn; gefunden
-  // wird er über sein Stichwort.
+  // finden wie „prüfen", hier über die Stichworte der drei Seiten.
   await feld.fill("pruef");
-  await expect(seiten).toHaveText([/^Check durchführen/, /^Mängel/, /^Durchgeführte Checks/, /^BZ-Kontrolle/]);
+  await expect(seiten).toHaveText([/^Check durchführen/, /^BZ-Kontrolle/, /^Durchgeführte Checks/]);
 
   // IDA-380: ein Wort, das nicht im Menü steht, findet die Seite dahinter.
   await feld.fill("Wareneingang");

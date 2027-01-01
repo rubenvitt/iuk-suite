@@ -257,7 +257,7 @@ export type Einheitenart = (typeof EINHEITENARTEN)[number];
  * Die Beschriftung je Art — EINE Quelle fuer Liste, Filter, Anlegen-Dialog und
  * Einheitenblatt. Zwei Schreibweisen fuer denselben Zustand lassen den Leser
  * einen dritten vermuten (dieselbe Festlegung wie zwischen Filter- und
- * Chiptext in `FahrzeugeListe.tsx`).
+ * Kartentext in `_lib/lesepfade/karten.ts`).
  */
 export const EINHEITENART_LABEL: Record<Einheitenart, string> = {
   fahrzeug: "Fahrzeug",

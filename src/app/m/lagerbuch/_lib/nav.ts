@@ -43,7 +43,7 @@ export const LAGERBUCH_NAV: SuiteNavItem[] = [
 
   { key: "geraete", title: "Geräte", href: "/verwaltung/geraete", ikon: "geraete", stichworte: ["MTK", "Medizingerät", "Medizinprodukt"] },
   { key: "sauerstoff", title: "Sauerstoff", href: "/verwaltung/sauerstoff", ikon: "sauerstoff", unter: "geraete", stichworte: ["O2", "Flasche", "Fülldruck"] },
-  { key: "bz", title: "BZ-Kontrolle", href: "/verwaltung/bz", ikon: "bz", unter: "geraete", stichworte: ["Blutzucker", "BZ-Gerät"] },
+  { key: "bz", title: "BZ-Kontrolle", href: "/verwaltung/bz", ikon: "bz", unter: "geraete", stichworte: ["Blutzucker", "BZ-Gerät", "prüfen"] },
 
   { key: "journal", title: "Journal", menueTitel: "Verlauf", href: "/verwaltung/journal", ikon: "journal", stichworte: ["Buchungen"] },
   { key: "checks", title: "Durchgeführte Checks", href: "/verwaltung/checks", ikon: "checks", unter: "journal", stichworte: ["Fahrzeugcheck", "Prüfprotokoll"] },

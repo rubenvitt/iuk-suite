@@ -27,7 +27,7 @@ import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/
  * niedriger — die Zusicherungen unten sind so geschrieben, dass sie das
  * aushalten (relativ, nicht absolut).
  */
-const BLATT = "/verwaltung/fahrzeuge/e2e-aussondern-fahrzeug";
+const BLATT = "/verwaltung/fahrzeuge/e2e-aussondern-fahrzeug?reiter=liste";
 
 test.describe("Aussondern aus einem Fahrzeug", () => {
   test.beforeEach(async ({ page }) => {
@@ -50,7 +50,7 @@ test.describe("Aussondern aus einem Fahrzeug", () => {
     await warteAufGestreamteInhalte(page);
 
     // IDA-232: Ist und Aussondern stehen in DERSELBEN Zeile der Bestandsliste
-    // (Startreiter „Bestand & Verfall"), geschluesselt nach Artikel.
+    // (Ansicht „Liste"), geschluesselt nach Artikel.
     const istZelle = page.locator(
       "[data-row-key='e2e-verfall-artikel'] [data-rolle='ist']",
     );

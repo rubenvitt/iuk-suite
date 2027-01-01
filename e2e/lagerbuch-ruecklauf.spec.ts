@@ -13,7 +13,7 @@ import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/
  * Die Spec BUCHT und arbeitet deshalb auf eigenen Zeilen (`ruecklaufFixtures`);
  * die Zusicherungen sind relativ, damit ein zweiter Lauf sie aushaelt.
  */
-const BLATT = "/verwaltung/fahrzeuge/e2e-ruecklauf-fahrzeug";
+const BLATT = "/verwaltung/fahrzeuge/e2e-ruecklauf-fahrzeug?reiter=liste";
 const ARTIKEL = "E2E Rücklauf Wärmepack";
 
 test.describe("Rücklauf vom Fahrzeug", () => {

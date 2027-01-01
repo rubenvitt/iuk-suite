@@ -31,10 +31,10 @@ const GRUPPEN = [
 const SEITEN: Record<string, readonly (string | { pfad: string; klick: string })[]> = {
   lagerbuch: [
     "/verwaltung/artikel", "/verwaltung/bz", { pfad: "/verwaltung/bz", klick: "[data-row-key] a" },
-    "/verwaltung/checks", "/verwaltung/fahrzeuge", { pfad: "/verwaltung/fahrzeuge", klick: "[data-row-key] a" },
+    "/verwaltung/checks", "/verwaltung/fahrzeuge/e2e-verfall-fahrzeug?reiter=liste",
     "/verwaltung/inventur", "/verwaltung/lagerorte", "/verwaltung/sauerstoff", "/verwaltung/tokens",
     "/verwaltung/geraete", "/verwaltung/maengel", "/verwaltung/journal", "/verwaltung/verfall",
-    "/verwaltung/vorlagen", "/verwaltung/checklisten", "/verwaltung/entnahmebox",
+    "/verwaltung/checklisten", "/verwaltung/entnahmebox",
   ],
   gemeinschaft: ["/mitglieder", "/vermietung/anfragen", "/projekte"],
   files: ["/", "/posteingang", "/zugangslinks"],
@@ -58,7 +58,7 @@ const OHNE_TABELLE = new Set<string>([
   "aufgaben/archiv", "einsatzbuch/rechner", "einsatzbuch/stammdaten", "files/",
   "files/posteingang", "files/zugangslinks", "gemeinschaft/mitglieder", "gemeinschaft/projekte",
   "helfer/abgleich", "kommplan/archiv", "lagerbuch/verwaltung/bz",
-  "lagerbuch/verwaltung/checklisten", "lagerbuch/verwaltung/fahrzeuge/e2e-box-fahrzeug",
+  "lagerbuch/verwaltung/checklisten",
   "lagerbuch/verwaltung/maengel", "verpflegung/artikel", "verpflegung/bestand",
   "verpflegung/buchungen", "verpflegung/links", "verpflegung/mhd", "verpflegung/orte",
   "wartung/maengel", "wartung/pruefungen",

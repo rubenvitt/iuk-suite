@@ -22,7 +22,7 @@ import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/
  * `/verwaltung` in jedem zweiten bis vierten. Gegen den alten Stand war dieser
  * Test in drei von drei Läufen rot — ein Netz mit kleinen Maschen, kein Beweis.
  */
-const BLATT = "/verwaltung/fahrzeuge/e2e-ruecklauf-fahrzeug";
+const BLATT = "/verwaltung/fahrzeuge/e2e-ruecklauf-fahrzeug?reiter=liste";
 const AUFRUFE = 8;
 const HOECHSTENS = 100;
 

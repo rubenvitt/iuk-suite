@@ -5,7 +5,7 @@
   },
   {
     "name": "eimer-2",
-    "specs": "e2e/anfrageabbruch.spec.ts e2e/aufgaben-breiten.spec.ts e2e/files-mobil.spec.ts e2e/formularfehler.spec.ts e2e/gemeinschaft-mietvertrag.spec.ts e2e/lagerbuch-auffuellen.spec.ts e2e/lagerbuch-fahrzeugblatt-kennzahlen.spec.ts e2e/lagerbuch-sammelaktionen.spec.ts e2e/lagerbuch-vorlagenfeld.spec.ts e2e/launcher.spec.ts e2e/modulnavigation.spec.ts e2e/renderschleife.spec.ts e2e/select-feldschrift.spec.ts e2e/suite-audit.spec.ts e2e/wiki-api.spec.ts e2e/wiki.spec.ts"
+    "specs": "e2e/anfrageabbruch.spec.ts e2e/aufgaben-breiten.spec.ts e2e/files-mobil.spec.ts e2e/formularfehler.spec.ts e2e/gemeinschaft-mietvertrag.spec.ts e2e/lagerbuch-auffuellen.spec.ts e2e/lagerbuch-fachpflege.spec.ts e2e/lagerbuch-sammelaktionen.spec.ts e2e/lagerbuch-vorlagenfeld.spec.ts e2e/launcher.spec.ts e2e/modulnavigation.spec.ts e2e/renderschleife.spec.ts e2e/select-feldschrift.spec.ts e2e/suite-audit.spec.ts e2e/wiki-api.spec.ts e2e/wiki.spec.ts"
   },
   {
     "name": "eimer-3",
@@ -13,7 +13,7 @@
   },
   {
     "name": "eimer-4",
-    "specs": "e2e/keystone.spec.ts e2e/kommplan-teilen.spec.ts e2e/lagerbuch-check-tablet.spec.ts e2e/lagerbuch-darstellung.spec.ts e2e/lagerbuch-entnahmebox.spec.ts e2e/lagerbuch-hosts.spec.ts e2e/lagerbuch-ist-bestand.spec.ts e2e/lagerbuch-journal-vorgang.spec.ts e2e/lagerbuch-sammelbearbeitung.spec.ts e2e/mobil-admin.spec.ts e2e/portal-anheften.spec.ts e2e/portal-startseite.spec.ts e2e/qr.spec.ts e2e/sitzung-refresh-endgueltig.spec.ts e2e/suche.spec.ts"
+    "specs": "e2e/keystone.spec.ts e2e/kommplan-teilen.spec.ts e2e/lagerbuch-check-tablet.spec.ts e2e/lagerbuch-darstellung.spec.ts e2e/lagerbuch-entnahmebox.spec.ts e2e/lagerbuch-hosts.spec.ts e2e/lagerbuch-journal-vorgang.spec.ts e2e/lagerbuch-sammelbearbeitung.spec.ts e2e/mobil-admin.spec.ts e2e/portal-anheften.spec.ts e2e/portal-startseite.spec.ts e2e/qr.spec.ts e2e/sitzung-refresh-endgueltig.spec.ts e2e/suche.spec.ts"
   },
   {
     "name": "eimer-5",

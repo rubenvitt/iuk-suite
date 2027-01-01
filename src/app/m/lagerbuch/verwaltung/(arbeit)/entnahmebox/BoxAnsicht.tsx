@@ -348,7 +348,7 @@ function Abgabe({
                * „1,5" besteht min und max, der Knopf bleibt aktiv, und erst
                * `BoxSchema` weist es ab — mit „Die Eingabe war unvollständig",
                * einem Satz, der auf ein ausgefülltes Formular nicht passt. Jedes
-               * andere Mengenfeld des Moduls setzt sie (`SollEditor`,
+               * andere Mengenfeld des Moduls setzt sie (`Zaehler`,
                * `AussondernDialog`, `ArtikelDrawer`, `ReferenzEditor`).
                */
               precision={0}
