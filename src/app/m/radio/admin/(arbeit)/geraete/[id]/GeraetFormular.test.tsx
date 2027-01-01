@@ -1197,7 +1197,7 @@ describe("radio-Geraetakte: das Formular im DOM", () => {
     await fill("#issi", "1000099");
     await click('[data-rolle="radio-formular-speichern"]');
     expect(query("#issi").getAttribute("aria-invalid")).toBe("true");
-    expect(query(".ant-form-item-explain").textContent).toBe("Diese ISSI ist schon bei einem anderen Gerät eingetragen.");
+    await vi.waitFor(() => expect(query(".ant-form-item-explain").textContent).toBe("Diese ISSI ist schon bei einem anderen Gerät eingetragen."));
     expect(document.activeElement).toBe(query("#issi"));
   });
 
