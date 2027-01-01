@@ -178,8 +178,8 @@ describe("Kommentaranker zeigen in eine Zeile, die es gibt", () => {
     const quelle = "src/app/m/radio/admin/(arbeit)/page.test.tsx";
 
     // Lokal und eindeutig — der Pfad hat ein Suffix in der verfolgten Liste.
-    expect(aufloesen(quelle, ".../artikel/ArtikelTable.test.tsx"))
-      .toMatch(/lagerbuch\/verwaltung\/\(arbeit\)\/artikel\/ArtikelTable\.test\.tsx$/);
+    expect(aufloesen(quelle, ".../artikel/ArtikelListe.test.tsx"))
+      .toMatch(/lagerbuch\/verwaltung\/\(arbeit\)\/artikel\/ArtikelListe\.test\.tsx$/);
     expect(aufloesen(quelle, ".../versionen/page.tsx"))
       .toMatch(/radio\/admin\/\(arbeit\)\/versionen\/page\.tsx$/);
 

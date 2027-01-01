@@ -9,7 +9,7 @@ const WURZEL = "src/app/m/lagerbuch";
 const IKON_NAMEN = new Set(Object.keys(ZEICHEN));
 // IDA-484: die Lagekarte ist eine Zeichnung des Fahrzeugs, kein Zeichen; Karte und Editor zeichnen sie.
 const ROHE_SVG_QUELLEN = new Set([
-  "_ui/CheckSkizze.tsx", "_ui/fachblatt/Skizze.tsx", "_ui/Plakette.tsx", "_ui/Lagekarte.tsx", "verwaltung/(arbeit)/fachplaene/[id]/GrundrissEditor.tsx",
+  "_ui/CheckSkizze.tsx", "_ui/fachblatt/Skizze.tsx", "_ui/Lagekarte.tsx", "verwaltung/(arbeit)/fachplaene/[id]/GrundrissEditor.tsx",
 ]);
 // Die EINE erlaubte Zeichenquelle des Moduls.
 const ERLAUBTE_ZEICHENQUELLE = "@/core/ikonen/Icons8Ikone";
@@ -337,8 +337,8 @@ function modulBefunde(): Befund[] {
  *
  * `core/ikonen/ikonen.test.ts` verbietet Icon-Pakete repo-weit. Die
  * Lagerbuch-Regel geht weiter: kein Laufzeitname ausserhalb von ZEICHEN, und
- * AST statt Textregex. Genau eine native SVG-Quelle ist
- * fachlich noch vorgesehen: das Zifferblatt der Plakette. `ikonen.tsx` malt
+ * AST statt Textregex. Als native SVG-Quelle sind
+ * fachlich vorgesehen: die Zeichnungen der Fahrzeuge. `ikonen.tsx` malt
  * seit der Umstellung auf ein Zeichenset selbst kein rohes `<svg>` mehr. Jede
  * weitere Quelle bleibt gesperrt.
  */
@@ -360,7 +360,7 @@ describe("Ikonen-Riegel: AST statt Textregex", () => {
 
   it("haelt die SVG-Ausnahme namentlich und vollstaendig fest", () => {
     expect([...ROHE_SVG_QUELLEN].sort()).toEqual([
-      "_ui/CheckSkizze.tsx", "_ui/Lagekarte.tsx", "_ui/Plakette.tsx", "_ui/fachblatt/Skizze.tsx", "verwaltung/(arbeit)/fachplaene/[id]/GrundrissEditor.tsx",
+      "_ui/CheckSkizze.tsx", "_ui/Lagekarte.tsx", "_ui/fachblatt/Skizze.tsx", "verwaltung/(arbeit)/fachplaene/[id]/GrundrissEditor.tsx",
     ]);
     for (const datei of ROHE_SVG_QUELLEN) {
       const quelle = readFileSync(join(WURZEL, datei), "utf8");

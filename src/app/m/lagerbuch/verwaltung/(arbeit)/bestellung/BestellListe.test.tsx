@@ -102,7 +102,7 @@ afterAll(() => vi.restoreAllMocks());
  * Ein `await clickElement(...)` flusht deshalb nicht garantiert bis zur
  * Zustandsaenderung; dass es empirisch klappt, waere ein Zufall der
  * Microtask-Reihenfolge, kein Vertrag (Lehre aus T165s Befund 1). Deshalb
- * hier dasselbe Poll-Idiom wie `ArtikelTable.test.tsx:138-149`.
+ * hier ein Poll-Idiom.
  */
 async function warte(): Promise<void> {
   await act(async () => {

@@ -97,8 +97,8 @@ export default async function RueckgabePage() {
       {zeilen.length === 0 ? (
         /*
           ⛔ `Empty` NACKT, kein `Empty.PRESENTED_IMAGE_SIMPLE` — Compound-Zugriff in einer
-          Server Component ist HTTP 500 (Falle 1). Vorbild:
-          `(ausleihe)/geraete/page.tsx` und `lagerbuch/verwaltung/(arbeit)/page.tsx:130`.
+          Server Component ist HTTP 500 (Falle 1).
+          Vorbild: `(ausleihe)/geraete/page.tsx`.
           ⛔ UND DIE INSEL ERSCHEINT DANN GAR NICHT: eine Suchzeile ueber nichts ist eine
           Bedienflaeche ohne Gegenstand (Spec:3559, `routes/return.tsx:60`).
 

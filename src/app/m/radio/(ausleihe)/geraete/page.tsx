@@ -145,8 +145,8 @@ export default async function GeraeteUebersichtPage({
           dorthin, wo die aufrufende Person nicht hindarf, verletzt die Gegenprobe
           `docs/design/README.md:420`.
           ⛔ `Empty` NACKT, kein `Empty.PRESENTED_IMAGE_SIMPLE` — Compound-Zugriff in einer
-          Server Component ist HTTP 500 (Falle 1). Vorbild:
-          `src/app/m/lagerbuch/verwaltung/(arbeit)/page.tsx:130`.
+          Server Component ist HTTP 500 (Falle 1).
+          Vorbild: `(ausleihe)/rueckgabe/page.tsx`.
           ⛔ UND DIE INSEL ERSCHEINT DANN GAR NICHT: eine Filterleiste ueber nichts ist eine
           Bedienflaeche ohne Gegenstand.
         */

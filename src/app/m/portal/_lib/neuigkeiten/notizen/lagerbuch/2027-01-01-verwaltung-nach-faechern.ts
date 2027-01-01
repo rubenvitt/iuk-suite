@@ -9,8 +9,8 @@ const notiz: Releasenotiz = {
   titel: "Neue Verwaltung im Lagerbuch",
   inhalt: [
     absatz(
-      "Die Verwaltung hat noch fünf Bereiche: Heute, Fahrzeuge, Lager, Geräte und Verlauf, dazu Einrichten. " +
-        "Heute zeigt, was zu tun ist. Auf der Seite eines Fahrzeugs oder einer Tasche tippst du ein Fach an und legst dort Material, Geräte und Plomben ab. " +
+      "Die Verwaltung hat fünf Bereiche: Heute, Fahrzeuge, Lager, Geräte und Verlauf, dazu Einrichten. " +
+        "Heute zeigt, was zu tun ist. In einem Fahrzeug oder einer Tasche tippst du ein Fach an und legst dort Material, Geräte und Plomben ab. " +
         "Die Vorlagen stehen jetzt unter Fahrzeuge, Blutzucker und Sauerstoff unter Geräte.",
     ),
   ],
