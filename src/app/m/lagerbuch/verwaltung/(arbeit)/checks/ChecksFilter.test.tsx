@@ -21,7 +21,10 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/verwaltung/checks",
 }));
 
-import { ChecksFilter, fahrzeugFilter } from "./ChecksFilter";
+import { ChecksFilter } from "./ChecksFilter";
+import { optionTrifft } from "@/core/formular/auswahl";
+import { AUSWAHL_VORGABEN } from "@/core/formular/auswahl";
+import { ConfigProvider } from "antd";
 
 const FAHRZEUGE = [
   { id: "rtw-1", name: "RTW 1", kennung: "UE-RK 1234", einheitenart: "fahrzeug" as const },
@@ -87,13 +90,13 @@ describe("ChecksFilter", () => {
   });
 
   it("filtert das Fahrzeug-Select über Name und Kennzeichen", async () => {
-    expect(fahrzeugFilter("rtw", {
+    expect(optionTrifft("rtw", {
       value: "rtw-1", label: "RTW 1", keywords: "UE-RK 1234",
     })).toBe(true);
-    expect(fahrzeugFilter("ue-rk", {
+    expect(optionTrifft("ue-rk", {
       value: "rtw-1", label: "RTW 1", keywords: "UE-RK 1234",
     })).toBe(true);
-    expect(fahrzeugFilter("mtw", {
+    expect(optionTrifft("mtw", {
       value: "rtw-1", label: "RTW 1", keywords: "UE-RK 1234",
     })).toBe(false);
 
@@ -103,15 +106,15 @@ describe("ChecksFilter", () => {
      * Suche nach dem Namen zu unterscheiden — und eine Tasche ohne Kennung
      * hatte vorher UEBERHAUPT keine Suchworte.
      */
-    expect(fahrzeugFilter("tasche", {
+    expect(optionTrifft("tasche", {
       value: "ta-1", label: "Rucksack Betreuung", keywords: "Tasche",
     })).toBe(true);
-    expect(fahrzeugFilter("tasche", {
+    expect(optionTrifft("tasche", {
       value: "rtw-1", label: "RTW 1", keywords: "UE-RK 1234 Fahrzeug",
     })).toBe(false);
 
     await mount(
-      <ChecksFilter fz="" von="" bis="" mitOffenen={false} fahrzeuge={FAHRZEUGE} hinweise={[]} />,
+      <ConfigProvider select={AUSWAHL_VORGABEN}><ChecksFilter fz="" von="" bis="" mitOffenen={false} fahrzeuge={FAHRZEUGE} hinweise={[]} /></ConfigProvider>,
     );
     const auswahl = query<HTMLInputElement>("[aria-label='Einheit']");
     await act(async () => {

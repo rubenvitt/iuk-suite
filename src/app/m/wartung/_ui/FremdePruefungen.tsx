@@ -39,7 +39,7 @@ export function FremdePruefungen({ g, staende, katalog, onEintragen, laeuft }: {
     aktion.fuehreAus(() => geraetPlanSpeichernAction(g.id, { pruefungen: l }), null, () => {
       melde(was, async () => {
         const r = await geraetPlanSpeichernAction(g.id, { pruefungen: alt }).catch(() => null);
-        if (!r?.ok) message.error(r?.fehler ?? "Das Zurücknehmen ging nicht durch.");
+        if (!r?.ok) message.error(r?.fehler ?? "Das Zurücknehmen ging nicht durch. Bitte noch einmal versuchen.");
       });
     });
   };

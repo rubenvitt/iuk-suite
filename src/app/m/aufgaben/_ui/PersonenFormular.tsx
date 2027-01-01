@@ -11,9 +11,11 @@ import { DatumFeld, WahlFeld } from "./Felder";
 import { useFormularEntwurf, useVerwerfenBeiErfolg, WahlEntwurfKontext } from "./entwurf";
 import { fingerabdruck } from "@/core/entwurf/ablage";
 import { EntwurfHinweis } from "@/core/entwurf/EntwurfHinweis";
-import { FORM_START, feldFehler, feldWert } from "../_lib/formState";
+import { FORM_START, feldWert } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { SPACE } from "@/core/theme/tokens";
 import type { DirectoryPerson, DirectoryStatus } from "@/core/directory";
+import { OHNE_FILTER } from "@/core/formular/auswahl";
 
 /*
  * DIE PERSONENVERWALTUNG — ANLEGEN UND AENDERN (Aufgabe 14, Spec §4). Vorbild `RoutineFormular.tsx`:
@@ -173,18 +175,20 @@ export function PersonenFormular({
       ].join("\0")
     : undefined;
 
-  const nameFehler = feldFehler(state, "name");
-  const initialenFehler = feldFehler(state, "initialen");
-  const rolleFehler = feldFehler(state, "rolle");
-  const sollMinutenFehler = feldFehler(state, "sollStundenTag");
-  const aktivVonFehler = feldFehler(state, "aktivVon");
-  const aktivBisFehler = feldFehler(state, "aktivBis");
-  const subFehler = feldFehler(state, "sub");
+  const marken = useFeldMarken(state, formRef);
+  const nameFehler = marken.fehler("name");
+  const initialenFehler = marken.fehler("initialen");
+  const rolleFehler = marken.fehler("rolle");
+  const sollMinutenFehler = marken.fehler("sollStundenTag");
+  const aktivVonFehler = marken.fehler("aktivVon");
+  const aktivBisFehler = marken.fehler("aktivBis");
+  const subFehler = marken.fehler("sub");
 
   return (
     <WahlEntwurfKontext.Provider value={entwurf.wahl}>
     <form
       ref={formRef}
+      onChange={marken.beiEingabe}
       action={absenden}
       style={{ display: "flex", flexDirection: "column", gap: SPACE.md, maxWidth: 480 }}
     >
@@ -216,6 +220,7 @@ export function PersonenFormular({
               key={`${absendeZaehler}:${entwurf.wahl.start.sub ?? feldWert(state, "sub", "")}`}
               startWert={entwurf.wahl.start.sub ?? feldWert(state, "sub", "")}
               fehler={subFehler}
+              beiAenderung={() => marken.aendern("sub")}
               sucheVerzoegerungMs={sucheVerzoegerungMs}
               onTreffer={setTreffer}
             />
@@ -310,6 +315,7 @@ export function PersonenFormular({
           stand={absendeZaehler}
           optionen={ROLLEN.map((rolle) => ({ wert: rolle, text: ROLLE_TEXT[rolle] }))}
           fehler={rolleFehler}
+          beiAenderung={marken.aendern}
           beschriebenVon={rolleFehler ? "pf-rolle-err" : undefined}
         />
         {rolleFehler ? (
@@ -354,6 +360,7 @@ export function PersonenFormular({
           wert={feldWert(state, "aktivVon", person?.aktivVon ?? "")}
           stand={absendeZaehler}
           fehler={aktivVonFehler}
+          beiAenderung={marken.aendern}
           beschriebenVon={aktivVonFehler ? "pf-aktiv-von-err" : undefined}
         />
         {aktivVonFehler ? (
@@ -373,6 +380,7 @@ export function PersonenFormular({
           wert={feldWert(state, "aktivBis", person?.aktivBis ?? "")}
           stand={absendeZaehler}
           fehler={aktivBisFehler}
+          beiAenderung={marken.aendern}
           beschriebenVon={aktivBisFehler ? "pf-aktiv-bis-err" : undefined}
         />
         {aktivBisFehler ? (
@@ -419,17 +427,20 @@ function Verzeichnisfeld({
   fehler,
   sucheVerzoegerungMs = SUCHE_VERZOEGERUNG_MS,
   onTreffer,
+  beiAenderung,
 }: {
   /** Der Stand, den der Server kennt: leer am Anfang, die Eingabe nach einem Feldfehler. */
   startWert: string;
   fehler: string | undefined;
   sucheVerzoegerungMs?: number;
   onTreffer: (person: DirectoryPerson) => void;
+  beiAenderung: () => void;
 }) {
   const [wert, setzeWert] = useState(startWert);
   const entwurf = useContext(WahlEntwurfKontext);
   const setWert = (neu: string) => {
     setzeWert(neu);
+    beiAenderung();
     entwurf?.setze("sub", neu);
   };
   const [vorschlaege, setVorschlaege] = useState<DirectoryPerson[]>([]);
@@ -495,7 +506,7 @@ function Verzeichnisfeld({
   return (
     <>
       <input type="hidden" name="sub" value={wert} data-testid="pf-sub-wert" />
-      <AutoComplete
+      <AutoComplete showSearch={OHNE_FILTER}
         id="pf-sub"
         data-testid="pf-sub-suche"
         value={wert}

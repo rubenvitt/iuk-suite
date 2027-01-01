@@ -168,7 +168,6 @@ export function AusgabeAnsicht({ p, a, helfer, jetzt }: { p: PlanungDTO; a: Ausw
         <Segmented<Sicht> value={sicht} onChange={(v) => { setSicht(v); setAuswahl(null); }} options={[{ label: "Je Abschnitt", value: "abschnitt" }, { label: "Je Helfer", value: "helfer" }]} />
         <Select
           allowClear
-          showSearch={{ optionFilterProp: "label" }}
           style={{ minWidth: 260 }}
           aria-label="Blatt wählen"
           placeholder={sicht === "helfer" ? "Alle eingeteilten Helfer" : "Alle Abschnitte und Fahrzeuge"}

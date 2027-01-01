@@ -74,7 +74,7 @@ describe("MitgliederVerwaltung", () => {
   });
 
   it("„Mitglied anlegen“ schickt Name und Telefon; Feldfehler stehen am Feld", async () => {
-    aktion.anlegen.mockResolvedValueOnce({ ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { telefon: "Nur Ziffern, Leerzeichen und + ( ) / -." } });
+    aktion.anlegen.mockResolvedValueOnce({ ok: false, fehler: "Die Telefonnummer darf nur Ziffern, Leerzeichen und die Zeichen + ( ) / - enthalten.", feldFehler: { telefon: "Die Telefonnummer darf nur Ziffern, Leerzeichen und die Zeichen + ( ) / - enthalten." } });
     await ansicht();
     await clickElement(knoepfe("Mitglied anlegen")[0]);
     const felder = [...document.querySelectorAll<HTMLInputElement>(".ant-modal input")];
@@ -83,6 +83,6 @@ describe("MitgliederVerwaltung", () => {
     await clickElement(knoepfe("Anlegen")[0]);
     await abwarten();
     expect(aktion.anlegen).toHaveBeenCalledWith({ name: "Paul Engel", telefon: "abc" });
-    expect(document.querySelector(".ant-modal")?.textContent).toContain("Nur Ziffern, Leerzeichen und + ( ) / -.");
+    expect(document.querySelector(".ant-modal")?.textContent).toContain("Die Telefonnummer darf nur Ziffern, Leerzeichen und die Zeichen + ( ) / - enthalten.");
   });
 });

@@ -12,8 +12,9 @@ import type { ChargeZeile } from "../../../../_lib/lesepfade/artikel";
 import { monatAusPicker } from "../../../../_ui/monat";
 import { MonatsFeld, useMonatsPruefung } from "../../../../_ui/MonatsFeld";
 import { Ikone } from "../../../../_ui/ikonen";
+import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
-const ALLGEMEIN = "Aussondern fehlgeschlagen.";
+const ALLGEMEIN = "Das Aussondern hat nicht geklappt. Versuch es bitte noch einmal.";
 
 type Werte = {
   menge: number;
@@ -217,6 +218,7 @@ export function AussondernDialog({
         }
         // Der Satz aus der Action, nicht die Modulkonstante: nur er nennt die
         // tatsächlich vorhandene Menge.
+        markiereFelder(form, ergebnis.feldFehler);
         setFehler(ergebnis.fehler);
       } catch {
         setFehler(ALLGEMEIN);
@@ -267,13 +269,14 @@ export function AussondernDialog({
             menge: 1,
             verfall: verfall ? dayjs(`${verfall}-01`) : null,
           }}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
           onFinish={speichern}
           data-rolle="aussondern"
         >
           <Form.Item
             name="menge"
             label={`Menge (hier liegen ${bestand} ${einheit})`}
-            rules={[{ required: true, message: "Menge angeben" }]}
+            rules={[{ required: true, message: "Die Menge fehlt." }]}
           >
             <InputNumber
               aria-label="Menge"
@@ -316,7 +319,7 @@ export function AussondernDialog({
           <Form.Item
             name="kommentar"
             label="Grund"
-            rules={[{ required: true, whitespace: true, message: "Grund angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Der Grund fehlt." }]}
           >
             <Input aria-label="Kommentar" autoComplete="off" />
           </Form.Item>

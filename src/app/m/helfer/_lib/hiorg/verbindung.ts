@@ -31,7 +31,7 @@ export function verbindungsstand(db: HelferDb): Verbindungsstand | null {
 
 function schluessel(): Buffer {
   const s = schluesselAusUmgebung();
-  if (s.status !== "ok") throw new HiorgFehler("HELFER_SCHLUESSEL ist nicht gesetzt; die Verbindung lässt sich nicht öffnen.", "anmeldung");
+  if (s.status !== "ok") throw new HiorgFehler("Die Verbindung zu HiOrg-Server lässt sich nicht öffnen. Auf dem Server der Suite fehlt der Schlüssel dafür (HELFER_SCHLUESSEL).", "anmeldung");
   return s.schluessel;
 }
 
@@ -78,10 +78,10 @@ export async function accessToken(db: HelferDb, k: HiorgKonfiguration, abruf: Ab
   if (g.__helferErneuerung) return g.__helferErneuerung;
   g.__helferErneuerung = (async () => {
     const v = db.select().from(hiorgVerbindung).where(eq(hiorgVerbindung.id, 1)).get();
-    if (!v) throw new HiorgFehler("Es besteht keine Verbindung zu HiOrg-Server.", "anmeldung");
+    if (!v) throw new HiorgFehler("Es besteht keine Verbindung zu HiOrg-Server. Bitte zuerst verbinden.", "anmeldung");
     const s = schluessel();
     const refresh = entschluessele(v.refreshToken, s);
-    if (refresh === null) throw new HiorgFehler("Das gespeicherte HiOrg-Token lässt sich mit HELFER_SCHLUESSEL nicht öffnen. Bitte neu verbinden.", "anmeldung");
+    if (refresh === null) throw new HiorgFehler("Die gespeicherte Verbindung zu HiOrg-Server lässt sich nicht mehr öffnen. Bitte neu verbinden.", "anmeldung");
     try {
       const t = await erneuere(k, abruf, refresh);
       if (t.refreshToken && t.refreshToken !== refresh) {

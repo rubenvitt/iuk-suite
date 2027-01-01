@@ -195,8 +195,6 @@ export function StatistikFlaeche({
             <Select<string>
               style={{ width: "100%" }}
               allowClear
-              showSearch
-              optionFilterProp="label"
               placeholder="Alle Artikel"
               value={filter.artikelId ?? undefined}
               options={artikelOptionen}

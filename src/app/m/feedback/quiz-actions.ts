@@ -52,8 +52,8 @@ function revalidate(): void {
 }
 
 function titelFehler(titel: string): string | undefined {
-  if (titel === "") return "Titel fehlt";
-  if (titel.length > TITEL_MAX) return `Titel darf höchstens ${TITEL_MAX} Zeichen haben`;
+  if (titel === "") return "Gib dem Quiz einen Titel.";
+  if (titel.length > TITEL_MAX) return `Der Titel darf höchstens ${TITEL_MAX} Zeichen lang sein.`;
   return undefined;
 }
 
@@ -95,7 +95,7 @@ export async function speichereQuizAction(_prev: QuizFormState, formData: FormDa
   if (tf) fieldErrors.titel = tf;
 
   const modus = values.modus;
-  if (modus !== "lagebild" && modus !== "wettbewerb") fieldErrors.modus = "Modus wählen";
+  if (modus !== "lagebild" && modus !== "wettbewerb") fieldErrors.modus = "Wähl einen Modus.";
 
   let fragen: QuizFrage[] = [];
   let roh: unknown;

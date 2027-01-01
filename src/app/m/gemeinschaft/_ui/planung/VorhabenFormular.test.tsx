@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { App } from "antd";
-import { clickElement, exists, fill, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
+import { fillElement, clickElement, exists, fill, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
 import type { BarEintrag } from "../../_lib/vorhabenBar";
 import type { FormularDaten, VorhabenVorlage } from "../../_lib/vorhabenTypen";
 import { zeitpunkt } from "../../_lib/zeit";
@@ -64,13 +64,17 @@ describe("Formular Event/Projekt", () => {
   });
 
   it("zeigt den Fehler des Servers am Feld und bleibt offen", async () => {
-    aktion.speichern.mockResolvedValue({ ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { titel: "Höchstens 120 Zeichen." } });
+    aktion.speichern.mockResolvedValue({ ok: false, fehler: "Der Titel darf höchstens 120 Zeichen lang sein.", feldFehler: { titel: "Der Titel darf höchstens 120 Zeichen lang sein." } });
     await zeige({ id: "p1", art: "projekt", titel: "Bar renovieren", ziel: "2026-12-10" });
     expect((query<HTMLInputElement>(".ant-picker input")).value).toBe("10.12.2026");
     await clickElement(knopf("Speichern"));
     await act(async () => {});
     expect(aktion.speichern).toHaveBeenCalledWith("p1", expect.objectContaining({ art: "projekt", ziel: "2026-12-10" }));
-    expect(query("[role=alert]").textContent).toBe("Höchstens 120 Zeichen.");
+    expect(query("[role=alert]").textContent).toBe("Der Titel darf höchstens 120 Zeichen lang sein.");
+    const titel = query<HTMLInputElement>("input[aria-invalid=true]");
+    expect(titel.value).toBe("Bar renovieren");
+    await fillElement(titel, "Bar");
+    expect(document.querySelector("input[aria-invalid=true]")).toBeNull();
     expect(fertig).not.toHaveBeenCalled();
   });
 });

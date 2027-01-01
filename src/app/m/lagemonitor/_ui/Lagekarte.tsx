@@ -6,7 +6,7 @@ import { App, Button, Card, Input, InputNumber, Popconfirm, Radio, Select, Switc
 import { SCHRIFT } from "@/core/theme/schrift";
 import { SPACE } from "@/core/theme/tokens";
 import { lagekarteAendernAction, lagekarteAnlegenAction, lagekarteLoeschenAction, lagekarteSchaltenAction, lagekarteZeichenAction } from "../_actions/verwaltung";
-import type { FeldFehler } from "../_lib/actionErgebnis";
+import { ohneFeld, type FeldFehler } from "../_lib/actionErgebnis";
 import { farbe as farbeAus, FARBEN, type Farbe } from "../_lib/kategorieRegeln";
 import { ECKEN_MAX, ECKEN_MIN, LAGEKARTE_MAX, LAGEKARTE_NAME_MAX, lagenVon, umriss, type Art, type Lage, type LagekarteEingabe, type LagekarteObjektDTO } from "../_lib/lagekarteRegeln";
 import type { Hintergrund, Start } from "./LagekarteKarte";
@@ -162,6 +162,7 @@ function LagekarteFormular({
   const [aufKarte, setAufKarte] = useState(objekt?.aufKarte ?? true);
   const [fehler, setFehler] = useState<string | null>(null);
   const [feldFehler, setFeldFehler] = useState<FeldFehler>({});
+  const weg = (...felder: string[]) => setFeldFehler((alt) => ohneFeld(alt, ...felder));
   const [laeuft, setLaeuft] = useState(false);
   // Fest beim Öffnen: sonst sprünge die Karte bei jeder Änderung an einem anderen Objekt.
   const [start] = useState(() => startFuer(objekt, alle, standort));
@@ -215,8 +216,11 @@ function LagekarteFormular({
         controls={false}
         decimalSeparator=","
         style={{ width: "100%" }}
-        status={feldFehler[feld] ? "error" : undefined}
-        onChange={(w) => setze(typeof w === "number" ? w : null)}
+        status={feldFehler[feld] ? "error" : undefined} aria-invalid={feldFehler[feld] ? true : undefined} aria-describedby={feldFehler[feld] ? `${basis}-${feld}-fehler` : undefined}
+        onChange={(w) => {
+          setze(typeof w === "number" ? w : null);
+          weg(feld);
+        }}
       />
     </Feld>
   );
@@ -236,17 +240,16 @@ function LagekarteFormular({
         ]}
       />
       <Feld id={`${basis}-name`} label="Name" fehler={feldFehler.name}>
-        <Input id={`${basis}-name`} value={name} maxLength={LAGEKARTE_NAME_MAX} status={feldFehler.name ? "error" : undefined} onChange={(x) => setName(x.target.value)} />
+        <Input id={`${basis}-name`} value={name} maxLength={LAGEKARTE_NAME_MAX} status={feldFehler.name ? "error" : undefined} aria-invalid={feldFehler.name ? true : undefined} aria-describedby={feldFehler.name ? `${basis}-name-fehler` : undefined} onChange={(x) => { setName(x.target.value); weg("name"); }} />
       </Feld>
       {art === "punkt" ? (
         <Feld id={`${basis}-zeichen`} label="Taktisches Zeichen" fehler={feldFehler.zeichen}>
           <Select
             id={`${basis}-zeichen`}
             value={zeichenWahl}
-            onChange={setZeichenWahl}
-            showSearch={{ optionFilterProp: "label" }}
+            onChange={(w) => { setZeichenWahl(w); weg("zeichen"); }}
             options={zeichen.map((z) => ({ value: z.schluessel, label: z.titel }))}
-            status={feldFehler.zeichen ? "error" : undefined}
+            status={feldFehler.zeichen ? "error" : undefined} aria-invalid={feldFehler.zeichen ? true : undefined} aria-describedby={feldFehler.zeichen ? `${basis}-zeichen-fehler` : undefined}
             style={{ width: "100%" }}
           />
         </Feld>
@@ -285,8 +288,9 @@ function LagekarteFormular({
         onPunkt={([x, y]) => {
           setLaenge(x);
           setBreite(y);
+          weg("breite", "laenge");
         }}
-        onEcken={setEcken}
+        onEcken={(e) => { setEcken(e); setFeldFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !k.startsWith("ring")))); }}
       />
 
       {art === "punkt" ? (
@@ -341,7 +345,7 @@ function Feld({ id, label, fehler, children }: { id: string; label: string; fehl
         {label}
       </label>
       {children}
-      {fehler ? <div style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>{fehler}</div> : null}
+      {fehler ? <div id={`${id}-fehler`} style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>{fehler}</div> : null}
     </div>
   );
 }

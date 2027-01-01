@@ -15,6 +15,7 @@ import { revalidiereBestand } from "../_lib/revalidierung";
 import { umlagerungAusBereich } from "../_lib/schreibpfade/umlagerung";
 import { LAGERWECHSEL_PRAEFIX } from "../_lib/vorgang";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { pruefFehler, SEITE_VERALTET } from "@/core/formular/fehler";
 
 /**
  * IDA-450 — DIE LAGER IN DER VERWALTUNG: welches Lager eine Einheit versorgt, Fach und
@@ -26,7 +27,7 @@ import { requireLagerbuchAdmin } from "../_lib/zugang";
 
 function eingabeFehler(e: z.ZodError): Extract<ActionErgebnis, { ok: false }> {
   const feldFehler = zodFehler(e);
-  return { ok: false, fehler: "Bitte die markierten Felder prüfen.", ...(feldFehler ? { feldFehler } : {}) };
+  return pruefFehler(feldFehler);
 }
 
 const VersorgungSchema = z.object({
@@ -45,10 +46,10 @@ export async function versorgungslagerSetzen(eingabe: unknown, db: DB = getDb())
   const viewer = await requireLagerbuchAdmin();
   return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis> => {
     const geparst = VersorgungSchema.safeParse(eingabe);
-    if (!geparst.success) return { ok: false, fehler: "Ungültige Eingabe." };
+    if (!geparst.success) return { ok: false, fehler: SEITE_VERALTET };
     const { einheitId, lagerId } = geparst.data;
     const einheit = db.select({ typ: lagerorte.typ }).from(lagerorte).where(eq(lagerorte.id, einheitId)).get();
-    if (!einheit || einheit.typ !== "fahrzeug") return { ok: false, fehler: "Einheit nicht gefunden." };
+    if (!einheit || einheit.typ !== "fahrzeug") return { ok: false, fehler: "Diese Einheit gibt es nicht mehr. Lade die Seite neu." };
     if (!lagerAus(db, lagerId)) return { ok: false, fehler: "Dieses Lager gibt es nicht." };
     db.update(lagerorte)
       .set({ versorgungslagerId: lagerId === HANDLAGER_ID ? null : lagerId })
@@ -61,10 +62,10 @@ export async function versorgungslagerSetzen(eingabe: unknown, db: DB = getDb())
 }
 
 const LagerArtikelSchema = z.object({
-  lagerId: z.enum(LAGER_IDS).refine((id) => id !== HANDLAGER_ID, "Im Handlager über den Artikel pflegen"),
+  lagerId: z.enum(LAGER_IDS).refine((id) => id !== HANDLAGER_ID, "Im Handlager änderst du das am Artikel."),
   artikelId: z.string().min(1),
-  fach: z.string().trim().max(60, "Höchstens 60 Zeichen"),
-  mindestbestand: z.coerce.number().int().min(0, "Nicht negativ").max(100000),
+  fach: z.string().trim().max(60, "Das Fach darf höchstens 60 Zeichen lang sein."),
+  mindestbestand: z.coerce.number().int("Die Mindestmenge muss eine ganze Zahl sein.").min(0, "Die Mindestmenge darf nicht unter 0 liegen.").max(100000, "Die Mindestmenge darf höchstens 100.000 sein."),
   /** IDA-476 — Stammplatz (Schrank, Ebene) und Nachfüllplatz in diesem Lager. */
   ...PlatzFelder,
 });
@@ -83,7 +84,7 @@ export async function lagerArtikelSpeichern(eingabe: unknown, db: DB = getDb()):
     const art = db.select({ id: artikel.id }).from(artikel).where(eq(artikel.id, v.artikelId)).get();
     if (!art) return { ok: false, fehler: "Diesen Artikel gibt es nicht mehr." };
     const platzFehler = pruefePlatzSchraenke(db, v.lagerId, v);
-    if (platzFehler) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: platzFehler };
+    if (platzFehler) return pruefFehler(platzFehler);
     const platz = platzAenderung(v);
     const zeile = db.select({ id: lagerArtikel.id }).from(lagerArtikel)
       .where(and(eq(lagerArtikel.lagerId, v.lagerId), eq(lagerArtikel.artikelId, v.artikelId))).get();
@@ -106,10 +107,10 @@ const UmbuchenSchema = z.object({
   artikelId: z.string().min(1),
   vonLagerId: z.enum(LAGER_IDS),
   nachLagerId: z.enum(LAGER_IDS),
-  menge: z.coerce.number().int().positive("Mindestens 1"),
-  begruendung: z.string().trim().min(5, "Bitte kurz begründen, warum umgebucht wird").max(500),
+  menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein."),
+  begruendung: z.string().trim().min(5, "Begründe kurz, warum umgebucht wird (mindestens 5 Zeichen).").max(500, "Die Begründung darf höchstens 500 Zeichen lang sein."),
 }).refine((v) => v.vonLagerId !== v.nachLagerId, {
-  message: "Von und nach sind dasselbe Lager", path: ["nachLagerId"],
+  message: "Von und nach müssen verschiedene Lager sein.", path: ["nachLagerId"],
 });
 
 /**
@@ -159,7 +160,7 @@ export async function zwischenLagernUmbuchen(
     } catch (e) {
       return {
         ok: false,
-        fehler: e instanceof BuchungAbgewiesen ? e.message : "Umbuchen hat nicht geklappt.",
+        fehler: e instanceof BuchungAbgewiesen ? e.message : "Das Umbuchen hat nicht geklappt. Versuch es bitte noch einmal.",
       };
     }
     revalidiereBestand();

@@ -32,6 +32,7 @@ import {
   listGroupMembers,
   setGroupMembers,
   listKnownUsers,
+  listGroups,
 } from "./_db/queries";
 import type { FormState } from "./_lib/formState";
 import { assertGroupAccess, auditFeedbackDenied, isFeedbackAdmin } from "./_lib/access";
@@ -160,21 +161,32 @@ async function groupIdOfSurvey(surveyId: number): Promise<number> {
 }
 
 // ---- Gruppen ----
-export async function createGroupAction(formData: FormData) {
+export async function createGroupAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const viewer = viewerFromSession(await auth());
   // Nur Voll-Admin darf Gruppen anlegen (groupleader verwaltet bestehende).
   if (!viewer || !(await import("./_lib/access")).isFeedbackAdmin(viewer)) {
     auditFeedbackDenied(viewer);
     throw new Error("Forbidden");
   }
-  return withAuditContext({ actor: auditActor(viewer) }, async () => {
+  return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<FormState> => {
     const db = getDb();
-    const name = String(formData.get("name") ?? "").trim();
-    const slug = String(formData.get("slug") ?? "").trim();
-    if (!name || !slug) throw new Error("Name und Slug erforderlich");
-    const closeAfterHours = parseHours(formData.get("closeAfterHours"));
+    const values = {
+      name: String(formData.get("name") ?? ""),
+      slug: String(formData.get("slug") ?? ""),
+      closeAfterHours: String(formData.get("closeAfterHours") ?? ""),
+    };
+    const name = values.name.trim();
+    const slug = values.slug.trim();
+    const fieldErrors: Record<string, string> = {};
+    if (!name) fieldErrors.name = "Gib der Gruppe einen Namen.";
+    if (!slug) fieldErrors.slug = "Gib der Gruppe eine Kennung.";
+    else if (listGroups(db).some((g) => g.slug === slug)) fieldErrors.slug = "Diese Kennung hat schon eine andere Gruppe. Nimm eine andere.";
+    const closeAfterHours = parseHours(values.closeAfterHours);
+    if (values.closeAfterHours.trim() !== "" && closeAfterHours === null) fieldErrors.closeAfterHours = "Die Frist muss eine ganze Zahl an Stunden über 0 sein.";
+    if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors, values };
     insertGroup(db, { name, slug, secret: generateSecret(), closeAfterHours, createdAt: new Date() });
     revalidate();
+    return { ok: true };
   });
 }
 /**
@@ -204,7 +216,7 @@ export async function updateGroupAction(
     };
     const name = values.name.trim();
     const fieldErrors: Record<string, string> = {};
-    if (name === "") fieldErrors.name = "Name fehlt";
+    if (name === "") fieldErrors.name = "Gib der Gruppe einen Namen.";
 
     // Leer heißt „Vorgabe benutzen" und ist kein Fehler; alles andere muss eine
     // ganze Zahl über 0 sein. `parseHours` allein würde „x" zu `null` machen —
@@ -214,7 +226,7 @@ export async function updateGroupAction(
     if (rohStunden !== "") {
       const n = Number(rohStunden);
       if (!Number.isInteger(n) || n <= 0) {
-        fieldErrors.closeAfterHours = "Frist ungültig — ganze Stunden über 0";
+        fieldErrors.closeAfterHours = "Die Frist muss eine ganze Zahl an Stunden über 0 sein.";
       } else {
         closeAfterHours = n;
       }
@@ -358,7 +370,7 @@ export async function addGroupLeaderAction(
     const values = { kennung: String(formData.get("kennung") ?? "") };
     const eingabe = values.kennung.trim();
     if (eingabe === "") {
-      return { ok: false, fieldErrors: { kennung: "Kennung oder E-Mail fehlt" }, values };
+      return { ok: false, fieldErrors: { kennung: "Gib eine E-Mail oder eine Kennung an." }, values };
     }
 
     let userId = eingabe;
@@ -888,7 +900,7 @@ export async function startFeedbackAction(
       return {
         ok: false,
         fieldErrors: {
-          date: values.date === "" ? "Datum fehlt" : "Datum ungültig — bitte als Tag auswählen",
+          date: values.date === "" ? "Wähl ein Datum." : "Dieses Datum gibt es nicht. Wähl einen Tag aus.",
         },
         values,
       };
@@ -978,8 +990,8 @@ function parseDateOrNull(s: string): Date | null {
 }
 /** Das Datum eines Formulars — oder die Meldung dazu, als Wert für §4.4. */
 function datumOderFehler(s: string): Date | string {
-  if (s === "") return "Datum fehlt";
-  return parseDateOrNull(s) ?? "Datum ungültig — bitte als Tag auswählen";
+  if (s === "") return "Wähl ein Datum.";
+  return parseDateOrNull(s) ?? "Dieses Datum gibt es nicht. Wähl einen Tag aus.";
 }
 /**
  * WAS AM TAG SCHON STEHT, entscheidet, welchen Weg die Meldung nennt: einen
@@ -989,9 +1001,9 @@ function datumOderFehler(s: string): Date | string {
 function tagBelegtMeldung(e: TagBelegt): string {
   switch (e.abend.status) {
     case "planned":
-      return "An diesem Tag ist schon ein Abend geplant — du findest ihn unter „Kommende Abende“.";
+      return "An diesem Tag ist schon ein Abend geplant. Du findest ihn unter „Kommende Abende“.";
     case "cancelled":
-      return "An diesem Tag steht ein abgesagter Abend — du kannst ihn im Verlauf wieder ansetzen.";
+      return "An diesem Tag steht ein abgesagter Abend. Du kannst ihn im Verlauf wieder ansetzen.";
     case "held":
       return "An diesem Tag hat die Gruppe schon einen Dienstabend.";
   }

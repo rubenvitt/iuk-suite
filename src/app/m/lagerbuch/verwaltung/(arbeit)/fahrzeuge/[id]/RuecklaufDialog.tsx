@@ -8,8 +8,9 @@ import { inDerEinheit, type Einheitenart } from "../../../../_lib/konstanten";
 import type { ChargeZeile } from "../../../../_lib/lesepfade/artikel";
 import type { VerfallWert } from "../../../../_lib/verfallStand";
 import { Ikone } from "../../../../_ui/ikonen";
+import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
-const ALLGEMEIN = "Zurückbuchen fehlgeschlagen.";
+const ALLGEMEIN = "Das Zurückbuchen hat nicht geklappt. Versuch es bitte noch einmal.";
 
 /** Die wählbaren Ziele — `zugangsZiele`: Handlager-Wurzel plus aktive Schränke. */
 export type RuecklaufZiel = { id: string; name: string };
@@ -122,6 +123,7 @@ export function RuecklaufDialog({
           return;
         }
         // Der Satz aus der Action: nur er nennt die tatsächlich vorhandene Menge.
+        markiereFelder(form, ergebnis.feldFehler);
         setFehler(ergebnis.fehler);
       } catch {
         setFehler(ALLGEMEIN);
@@ -164,13 +166,14 @@ export function RuecklaufDialog({
           layout="vertical"
           disabled={laeuft}
           initialValues={{ menge: 1 }}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
           onFinish={speichern}
           data-rolle="ruecklauf"
         >
           <Form.Item
             name="chargeId"
             label="Charge"
-            rules={[{ required: true, message: "Charge wählen" }]}
+            rules={[{ required: true, message: "Wähl eine Charge." }]}
             extra={`Nur Chargen, die ${inDerEinheit(einheitenart)} liegen.`}
           >
             <Select
@@ -185,7 +188,7 @@ export function RuecklaufDialog({
           <Form.Item
             name="menge"
             label={rest === undefined ? "Menge" : `Menge (von dieser Charge liegen hier ${rest} ${einheit})`}
-            rules={[{ required: true, message: "Menge angeben" }]}
+            rules={[{ required: true, message: "Die Menge fehlt." }]}
           >
             <InputNumber
               aria-label="Menge"
@@ -198,7 +201,7 @@ export function RuecklaufDialog({
           <Form.Item
             name="zielLagerortId"
             label="Ziel im Handlager"
-            rules={[{ required: true, message: "Ziel wählen" }]}
+            rules={[{ required: true, message: "Wähl ein Ziel." }]}
           >
             <Select
               aria-label="Ziel"

@@ -65,6 +65,6 @@ const ID = z.string().min(1).max(64);
 export const ausstellenSchema = z.object({
   planId: ID,
   dauer: z.enum(FREIGABE_DAUERN),
-  notiz: z.string().max(FREIGABE_GRENZE.notiz, `Höchstens ${FREIGABE_GRENZE.notiz} Zeichen.`).transform((s) => s.trim()),
+  notiz: z.string().max(FREIGABE_GRENZE.notiz, `Die Notiz darf höchstens ${FREIGABE_GRENZE.notiz} Zeichen lang sein.`).transform((s) => s.trim()),
 }).strict();
 export const widerrufenSchema = z.object({ planId: ID, freigabeId: ID }).strict();

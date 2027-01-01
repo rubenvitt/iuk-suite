@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { AutoComplete, Button, Collapse, Flex, InputNumber, Select, Switch } from "antd";
 import { SPACE } from "@/core/theme/tokens";
 import {
-  fachFilter,
   fachZaehltext,
   positionTrifft,
   type ArtikelOption,
@@ -14,6 +13,9 @@ import {
 import { SCHRIFT } from "../_lib/schrift";
 import { Ikone } from "./ikonen";
 import { Suchfeld } from "./Suchfeld";
+import { vorschlagSuche } from "@/core/formular/auswahl";
+import { FeldSatz } from "./FeldSatz";
+import { fokusNachSpeichern, ohneFelder, useFeldMarkierung } from "./feldFehler";
 
 /**
  * DIE BEDIENTEILE EINER POSITIONSLISTE NACH FACH (IDA-239).
@@ -122,6 +124,9 @@ export function PositionenLeiste({
 
 export type NeuePositionWerte = { fachLabel: string; artikelId: string; soll: number };
 
+/** `feldFehler` nur, wenn die Action ein Feld beanstandet. */
+export type HinzufuegenAusgang = { ok: boolean; feldFehler?: Record<string, string> };
+
 /**
  * Die Zeile für eine neue Position. Ein bestehendes Fach steht zur Wahl, ein
  * neues lässt sich tippen — so entsteht kein zweites Fach aus einem Tippfehler.
@@ -140,27 +145,39 @@ export function NeuePosition({
   faecher: string[];
   artikel: ArtikelOption[];
   laeuft: boolean;
-  onHinzufuegen: (werte: NeuePositionWerte) => Promise<boolean>;
+  onHinzufuegen: (werte: NeuePositionWerte) => Promise<HinzufuegenAusgang>;
   onSchliessen: () => void;
 }) {
   const [fach, setFach] = useState("");
   const [artikelId, setArtikelId] = useState<string>();
   const [soll, setSoll] = useState<number | null>(1);
+  const [feldFehler, setFeldFehler] = useState<Record<string, string>>({});
+  const fachMarke = useFeldMarkierung(feldFehler.fachLabel);
+  const artikelMarke = useFeldMarkierung(feldFehler.artikelId);
+  const sollMarke = useFeldMarkierung(feldFehler.soll);
+  const zeile = useRef<HTMLDivElement>(null);
 
   async function hinzufuegen(): Promise<void> {
-    const erfolgreich = await onHinzufuegen({
+    setFeldFehler({});
+    const ausgang = await onHinzufuegen({
       fachLabel: fach.trim(),
       artikelId: artikelId!,
       soll: soll!,
     });
-    if (erfolgreich) {
+    if (ausgang.ok) {
       setArtikelId(undefined);
       setSoll(1);
+    } else if (ausgang.feldFehler) {
+      setFeldFehler(ausgang.feldFehler);
+      fokusNachSpeichern(() => {
+        zeile.current?.querySelector<HTMLElement>("input[aria-invalid='true']")?.focus();
+      });
     }
   }
 
   return (
     <div
+      ref={zeile}
       data-rolle="neue-position"
       style={{
         display: "grid",
@@ -176,30 +193,38 @@ export function NeuePosition({
           placeholder="Fach"
           aria-label="Fach"
           value={fach}
-          onChange={(wert: string) => setFach(wert)}
+          onChange={(wert: string) => {
+            setFach(wert);
+            setFeldFehler((vorher) => ohneFelder(vorher, { fachLabel: wert }));
+          }}
           options={faecher.map((wert) => ({ value: wert }))}
-          filterOption={(eingabe, option) => String(option?.value ?? "")
-            .toLocaleLowerCase("de")
-            .includes(eingabe.trim().toLocaleLowerCase("de"))}
+          showSearch={vorschlagSuche(faecher)}
           style={{ minWidth: 200 }}
+          {...fachMarke.eingabe}
         />
         <Select<string, ArtikelOption>
-          showSearch
-          filterOption={fachFilter}
           value={artikelId}
-          onChange={setArtikelId}
+          onChange={(wert) => {
+            setArtikelId(wert);
+            setFeldFehler((vorher) => ohneFelder(vorher, { artikelId: wert }));
+          }}
           placeholder="Artikel"
           aria-label="Artikel"
           style={{ minWidth: 240 }}
           options={artikel}
+          {...artikelMarke.eingabe}
         />
         <InputNumber
           min={1}
           max={9999}
           precision={0}
           value={soll}
-          onChange={setSoll}
+          onChange={(wert) => {
+            setSoll(wert);
+            setFeldFehler((vorher) => ohneFelder(vorher, { soll: wert }));
+          }}
           aria-label="Soll"
+          {...sollMarke.eingabe}
         />
         <Button
           type="primary"
@@ -212,6 +237,9 @@ export function NeuePosition({
         </Button>
         <Button onClick={onSchliessen}>Schließen</Button>
       </Flex>
+      <FeldSatz {...fachMarke} />
+      <FeldSatz {...artikelMarke} />
+      <FeldSatz {...sollMarke} />
     </div>
   );
 }

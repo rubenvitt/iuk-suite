@@ -5,7 +5,8 @@ import { Button, Input } from "antd";
 import { aufgabeBearbeitenAction, aufgabeEinstellenAction } from "../actions";
 import { NACHWEIS_ART_TEXT, dauerOptionen } from "../_lib/anzeige";
 import { NACHWEIS_ARTEN, PRIORITAETEN, type AufgabeRow } from "../_db/schema";
-import { FORM_START, feldFehler, feldWert, type FormState } from "../_lib/formState";
+import { FORM_START, feldWert, type FormState } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { FELD_BREIT, Feld, Felder } from "@/core/seite/Seite";
 import { fingerabdruck } from "@/core/entwurf/ablage";
 import { EntwurfHinweis } from "@/core/entwurf/EntwurfHinweis";
@@ -120,11 +121,12 @@ export function AufgabeFormular({
     formAction(daten);
   };
 
-  const titelFehler = feldFehler(state, "titel");
-  const beschreibungFehler = feldFehler(state, "beschreibung");
-  const faelligAmFehler = feldFehler(state, "faelligAm");
-  const faelligUhrzeitFehler = feldFehler(state, "faelligUhrzeit");
-  const dauerFehler = feldFehler(state, "dauerMinuten");
+  const marken = useFeldMarken(state, formRef);
+  const titelFehler = marken.fehler("titel");
+  const beschreibungFehler = marken.fehler("beschreibung");
+  const faelligAmFehler = marken.fehler("faelligAm");
+  const faelligUhrzeitFehler = marken.fehler("faelligUhrzeit");
+  const dauerFehler = marken.fehler("dauerMinuten");
 
   const vorgabePrioritaet = feldWert(state, "prioritaet", bestand?.prioritaet ?? "mittel");
   const vorgabeNachweisArt = feldWert(state, "nachweisArt", bestand?.nachweisArt ?? "text");
@@ -133,7 +135,7 @@ export function AufgabeFormular({
 
   return (
     <WahlEntwurfKontext.Provider value={entwurf.wahl}>
-    <form ref={formRef} action={absenden}>
+    <form ref={formRef} onChange={marken.beiEingabe} action={absenden}>
       {/* Die Breite trägt die Seite (`formular`); Titel, Erklärung und Knöpfe über die ganze Zeile. */}
       <Felder style={{ rowGap: SPACE.md }}>
         {entwurf.wiederhergestellt ? <Feld breit><EntwurfHinweis entwurf={entwurf} /></Feld> : null}
@@ -229,6 +231,7 @@ export function AufgabeFormular({
             wert={feldWert(state, "faelligAm", bestand?.faelligAm ?? "")}
             stand={absendeZaehler}
             fehler={faelligAmFehler}
+            beiAenderung={marken.aendern}
             beschriebenVon={faelligAmFehler ? "af-faelligAm-err" : undefined}
           />
           {faelligAmFehler ? (
@@ -248,6 +251,7 @@ export function AufgabeFormular({
             wert={feldWert(state, "faelligUhrzeit", bestand?.faelligUhrzeit ?? "")}
             stand={absendeZaehler}
             fehler={faelligUhrzeitFehler}
+            beiAenderung={marken.aendern}
             beschriebenVon={faelligUhrzeitFehler ? "af-faelligUhrzeit-err" : undefined}
           />
           {faelligUhrzeitFehler ? (
@@ -270,6 +274,7 @@ export function AufgabeFormular({
             optionen={dauerOptionen(vorgabeDauer)}
             platzhalter="Dauer wählen"
             fehler={dauerFehler}
+            beiAenderung={marken.aendern}
             beschriebenVon={dauerFehler ? "af-dauerMinuten-err" : undefined}
           />
           {dauerFehler ? (

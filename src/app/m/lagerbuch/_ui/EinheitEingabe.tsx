@@ -2,6 +2,7 @@
 
 import { AutoComplete } from "antd";
 import { EINHEITEN } from "../_lib/packung";
+import { vorschlagSuche } from "@/core/formular/auswahl";
 
 type EinheitEingabeProps = {
   id?: string;
@@ -33,9 +34,7 @@ export function EinheitEingabe({
       onChange={onChange}
       onBlur={onBlur}
       options={EINHEITEN.map((einheit) => ({ value: einheit }))}
-      showSearch={{
-        filterOption: (eingabe, option) => falte(String(option?.value ?? "")).includes(falte(eingabe)),
-      }}
+      showSearch={vorschlagSuche(EINHEITEN)}
       aria-label={ariaLabel}
       placeholder={placeholder}
       style={{ width: "100%" }}

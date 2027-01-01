@@ -35,7 +35,7 @@ export function istWebAdresse(adresse: string): boolean {
 }
 
 /** Die eigene Meldung statt der Browserblase — Du-Form wie die übrige Suite. */
-export const KEINE_WEB_ADRESSE = "Das ist keine gültige Web-Adresse.";
+export const KEINE_WEB_ADRESSE = "Das ist keine gültige Web-Adresse. Schreib sie zum Beispiel so: https://www.drk.de";
 
 /**
  * NUR FÜR DEN GENERATOR, der „Link oder Text" annimmt: ein Satz ist dort ein gültiger Inhalt und

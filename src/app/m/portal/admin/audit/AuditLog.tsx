@@ -41,7 +41,7 @@ export function AuditLog({ view, search }: { view: AuditView; search: AuditSearc
     try { parseAuditFilters(fields); setError(null); navigate(fields); }
     catch(error) { setError(error instanceof AuditFilterError ? error : new AuditFilterError(error instanceof Error ? error.message : "Prüfe die Filter.")); }
   }
-  function field(key: string, value: string) { setFields(previous=>({...previous,...(key === "module" && previous.objectRefHash ? {objectRefHash:"",objectType:""} : {}),[key]:value})); }
+  function field(key: string, value: string) { if (error && (!error.field || error.field === key)) setError(null); setFields(previous=>({...previous,...(key === "module" && previous.objectRefHash ? {objectRefHash:"",objectType:""} : {}),[key]:value})); }
   const options = (labels: Record<string,string>) => [{value:"",label:"Alle"},...Object.entries(labels).map(([value,label])=>({value,label}))];
   const ready = view.state === "ready" ? view : null;
   const committed = Object.fromEntries(FILTER_KEYS.map(k=>[k,typeof search[k] === "string" ? search[k] : ""]));
@@ -49,10 +49,10 @@ export function AuditLog({ view, search }: { view: AuditView; search: AuditSearc
     <Card title="Ereignisse eingrenzen">
       <form noValidate aria-describedby={error ? "audit-filter-error" : undefined} onSubmit={event=>{event.preventDefault();apply();}}>
         <div className={css.filters} style={{gap:SPACE.lg}}>
-          <label>Von<Input id="audit-from" aria-invalid={error?.field === "from" || undefined} aria-describedby={error?.field === "from" ? "audit-filter-error" : undefined} value={fields.from} placeholder="JJJJ-MM-TT" maxLength={10} allowClear onChange={e=>field("from",e.target.value)} aria-label="Von" /></label>
-          <label>Bis einschließlich<Input id="audit-to" aria-invalid={error?.field === "to" || undefined} aria-describedby={error?.field === "to" ? "audit-filter-error" : undefined} value={fields.to} placeholder="JJJJ-MM-TT" maxLength={10} allowClear onChange={e=>field("to",e.target.value)} aria-label="Bis einschließlich" /></label>
+          <label>Von<Input id="audit-from" status={error?.field === "from" ? "error" : undefined} aria-invalid={error?.field === "from" || undefined} aria-describedby={error?.field === "from" ? "audit-filter-error" : undefined} value={fields.from} placeholder="JJJJ-MM-TT" maxLength={10} allowClear onChange={e=>field("from",e.target.value)} aria-label="Von" /></label>
+          <label>Bis einschließlich<Input id="audit-to" status={error?.field === "to" ? "error" : undefined} aria-invalid={error?.field === "to" || undefined} aria-describedby={error?.field === "to" ? "audit-filter-error" : undefined} value={fields.to} placeholder="JJJJ-MM-TT" maxLength={10} allowClear onChange={e=>field("to",e.target.value)} aria-label="Bis einschließlich" /></label>
           <label>Modul<Select aria-label="Modul" value={fields.module} options={options(MODULE_LABELS)} onChange={v=>field("module",v)} /></label>
-          <label>Person / Zugang<Input id="audit-actorId" aria-invalid={error?.field === "actorId" || undefined} aria-describedby={error?.field === "actorId" ? "audit-filter-error" : undefined} aria-label="Personenkennung" value={fields.actorId} placeholder="Genaue Kennung aus Details" maxLength={512} allowClear onChange={e=>field("actorId",e.target.value)} /></label>
+          <label>Person / Zugang<Input id="audit-actorId" status={error?.field === "actorId" ? "error" : undefined} aria-invalid={error?.field === "actorId" || undefined} aria-describedby={error?.field === "actorId" ? "audit-filter-error" : undefined} aria-label="Personenkennung" value={fields.actorId} placeholder="Genaue Kennung aus Details" maxLength={512} allowClear onChange={e=>field("actorId",e.target.value)} /></label>
           <label>Aktion<Select aria-label="Aktion" value={fields.action} options={options(ACTION_LABELS)} onChange={v=>field("action",v)} /></label>
           <label>Ergebnis<Select aria-label="Ergebnis" value={fields.result} options={options(RESULT_LABELS)} onChange={v=>field("result",v)} /></label>
         </div>

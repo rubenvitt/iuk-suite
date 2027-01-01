@@ -78,8 +78,12 @@ it("füllt beim Bearbeiten den Stand des Dienstes vor und schickt seine id mit",
   expect(daten.get("description")).toBe("Handbuch");
 });
 
-it("zeigt eine abgelehnte Eingabe und behält die Felder", async () => {
-  vi.mocked(createServiceAction).mockResolvedValue({ ok: false, fehler: "Die Adresse muss mit http:// oder https:// beginnen." });
+it("zeigt eine abgelehnte Eingabe am Feld und behält die Felder", async () => {
+  vi.mocked(createServiceAction).mockResolvedValue({
+    ok: false,
+    fehler: "Die Adresse muss mit http:// oder https:// beginnen.",
+    feldFehler: { url: "Die Adresse muss mit http:// oder https:// beginnen." },
+  });
   const fertig = vi.fn();
   await mount(<ServiceForm gruppen={GRUPPEN} kategorien={[]} onFertig={fertig} />);
   await fill("input[name=name]", "Funk");
@@ -90,4 +94,11 @@ it("zeigt eine abgelehnte Eingabe und behält die Felder", async () => {
   expect(fertig).not.toHaveBeenCalled();
   expect(document.body.textContent).toContain("http:// oder https://");
   expect(query<HTMLInputElement>("input[name=name]").value).toBe("Funk");
+
+  const adresse = query<HTMLInputElement>("input[name=url]");
+  expect(adresse.getAttribute("aria-invalid")).toBe("true");
+  expect(query(`#${adresse.getAttribute("aria-describedby")}`).textContent).toContain("http://");
+  expect(document.activeElement).toBe(adresse);
+  await fill("input[name=url]", "https://funk.example");
+  expect(query("input[name=url]").getAttribute("aria-invalid")).toBeNull();
 });

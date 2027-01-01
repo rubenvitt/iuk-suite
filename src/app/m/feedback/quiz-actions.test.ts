@@ -138,8 +138,8 @@ describe("speichereQuizAction", () => {
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(Array.isArray(r.fieldErrors.fragen)).toBe(true);
-    expect(r.fieldErrors.fragen).toContain("Frage 1: Text muss 1 bis 300 Zeichen haben");
-    expect(r.fieldErrors.fragen).toContain("Frage 1: 2 bis 6 Optionen nötig");
+    expect(r.fieldErrors.fragen).toContain("Frage 1: Gib den Fragetext an. Er darf höchstens 300 Zeichen lang sein.");
+    expect(r.fieldErrors.fragen).toContain("Frage 1: Es müssen 2 bis 6 Antworten zur Wahl stehen.");
     expect(r.values.titel).toBe("Neu");
     expect(stand()).toEqual(vorher);
   });

@@ -35,7 +35,7 @@ import type { BoxPosten } from "../../../_lib/lesepfade/entnahmebox";
 import { SCHRIFT } from "../../../_lib/schrift";
 import { Chip } from "../../../_ui/Chip";
 import { Ikone } from "../../../_ui/ikonen";
-import { fahrzeugFilter, type FahrzeugOption } from "../checks/ChecksFilter";
+import { type FahrzeugOption } from "../checks/ChecksFilter";
 import { useUrlFilter } from "../../../_ui/useUrlFilter";
 
 export type EinheitOption = {
@@ -272,9 +272,7 @@ function Abgabe({
       <Flex vertical gap={SPACE.md}>
         <Flex gap={SPACE.md} wrap align="center">
           <Select<string, FahrzeugOption>
-            showSearch
             allowClear
-            filterOption={fahrzeugFilter}
             value={gewaehlt?.id || undefined}
             onChange={einheitWaehlen}
             placeholder="Einheit wählen"
@@ -292,9 +290,7 @@ function Abgabe({
 
           {gewaehlt && (
             <Select<string>
-              showSearch
               allowClear
-              optionFilterProp="label"
               value={artikelId || undefined}
               onChange={(wert) => {
                 setArtikelId(wert ?? "");

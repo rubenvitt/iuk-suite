@@ -73,6 +73,17 @@ describe("Seite eines Projekts", () => {
     expect(query<HTMLInputElement>("input[aria-label='Neue Aufgabe']").value).toBe("");
   });
 
+  it("markiert bei einer neuen Aufgabe das Feld, das der Server ablehnt", async () => {
+    const satz = "Die Aufgabe darf höchstens 200 Zeichen lang sein.";
+    aktion.anlegen.mockResolvedValue({ ok: false, fehler: satz, feldFehler: { titel: satz } });
+    await zeige();
+    await fill("input[aria-label='Neue Aufgabe']", "Deko holen");
+    await clickElement(knopf("Hinzufügen"));
+    await act(async () => {});
+    expect(query("input[aria-label='Neue Aufgabe']").getAttribute("aria-invalid")).toBe("true");
+    expect(query("[role=alert]").textContent).toBe(satz);
+  });
+
   it("ein leeres Projekt zeigt nur die Leerzustände, ohne Bedienhinweis", async () => {
     await zeige({ ...PROJEKT, aufgabenListe: [], eventKarten: [], verantwortlichId: null, verantwortlich: null });
     const text = document.body.textContent!;

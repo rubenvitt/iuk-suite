@@ -327,7 +327,7 @@ describe("Schrank löschen", () => {
     await portalFuellen("Namen zur Bestätigung eingeben", "Schrank 1");
     await clickElement(queryPortal<HTMLButtonElement>(".ant-modal [data-rolle='loeschen']"));
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Schrank konnte nicht gelöscht werden."),
+      () => (document.body.textContent ?? "").includes("Das Löschen hat nicht geklappt. Versuch es bitte noch einmal."),
       "Fehlermeldung im Dialog",
     );
 
@@ -395,7 +395,7 @@ describe("Neuer Schrank", () => {
   });
 
   it("bleibt bei einem Fehler offen und zeigt ihn an", async () => {
-    mocks.createSchrank.mockResolvedValueOnce({ ok: false, fehler: "Schrank konnte nicht angelegt werden." });
+    mocks.createSchrank.mockResolvedValueOnce({ ok: false, fehler: "Der Schrank konnte nicht angelegt werden. Versuch es bitte noch einmal." });
     await mount(<LagerorteListe zeilen={ZEILEN} />);
     await modalOeffnen("Neuer Schrank", "Neuer Schrank");
     await portalFuellen("Name", "Schrank 3");
@@ -416,8 +416,8 @@ describe("Neuer Schrank", () => {
   it("zeigt einen bereits vergebenen Namen am Namensfeld", async () => {
     mocks.createSchrank.mockResolvedValueOnce({
       ok: false,
-      fehler: "Dieser Name ist bereits vergeben.",
-      feldFehler: { name: "Dieser Name ist bereits vergeben." },
+      fehler: "Diesen Namen gibt es schon. Wähl einen anderen.",
+      feldFehler: { name: "Diesen Namen gibt es schon. Wähl einen anderen." },
     });
     await mount(<LagerorteListe zeilen={ZEILEN} />);
     await modalOeffnen("Neuer Schrank", "Neuer Schrank");
@@ -432,7 +432,7 @@ describe("Neuer Schrank", () => {
     );
     expect(
       queryPortal("[data-rolle='neuer-schrank'] .ant-form-item-explain-error").textContent,
-    ).toBe("Dieser Name ist bereits vergeben.");
+    ).toBe("Diesen Namen gibt es schon. Wähl einen anderen.");
     expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
@@ -492,7 +492,7 @@ describe("Schrank stilllegen / wieder aufnehmen", () => {
   it("zeigt bei einem abgelehnten Umschalten eine Meldung IN DER ZEILE und behält den Status", async () => {
     mocks.setSchrankAktiv.mockResolvedValueOnce({
       ok: false,
-      fehler: "Schrankstatus konnte nicht geändert werden.",
+      fehler: "Der Status des Schranks konnte nicht geändert werden. Versuch es bitte noch einmal.",
     });
     await mount(<LagerorteListe zeilen={ZEILEN} />);
     const zeile = query('[data-row-key="schrank-1"]');
@@ -502,7 +502,7 @@ describe("Schrank stilllegen / wieder aufnehmen", () => {
       "Fehlermeldung an der Zeile",
     );
 
-    expect(zeile.textContent).toContain("Schrankstatus konnte nicht geändert werden.");
+    expect(zeile.textContent).toContain("Der Status des Schranks konnte nicht geändert werden. Versuch es bitte noch einmal.");
     // ⚠️ DIE TRAGENDE ZUSICHERUNG: KEIN Reload auf einen abgelehnten
     // Statuswechsel. Ohne den Fix riefe `statusUmschalten` `router.refresh()`
     // unbedingt auf und quittierte den Fehlschlag damit als Erfolg — genau
@@ -527,7 +527,7 @@ describe("Schrank stilllegen / wieder aufnehmen", () => {
       "Fehlermeldung an der Zeile nach abgelehnter Anfrage",
     );
 
-    expect(zeile.textContent).toContain("Status konnte nicht geändert werden.");
+    expect(zeile.textContent).toContain("Der Status konnte nicht geändert werden. Versuch es bitte noch einmal.");
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,7 @@ import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { loescheVeranstaltung, NichtGefunden, speichereVeranstaltung } from "../_lib/daten";
 import { idSchema, veranstaltungEingabe } from "../_lib/eingabe";
 import { requireVeranstaltungenAktion } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 const UNGUELTIG = "Die Angaben sind unvollständig. Bitte die Seite neu laden.";
 
@@ -27,7 +28,7 @@ export async function veranstaltungSpeichernAction(id: string | null, eingabe: u
   const viewer = await requireVeranstaltungenAktion();
   if (id !== null && !idSchema.safeParse(id).success) return { ok: false, fehler: UNGUELTIG };
   const e = veranstaltungEingabe.safeParse(eingabe);
-  if (!e.success) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: zodFehler(e.error) ?? undefined };
+  if (!e.success) return pruefFehler(e.error);
   return withAuditContext({ actor: auditActor(viewer) }, async () => ergebnis(() => speichereVeranstaltung(getDb(), id, e.data)));
 }
 

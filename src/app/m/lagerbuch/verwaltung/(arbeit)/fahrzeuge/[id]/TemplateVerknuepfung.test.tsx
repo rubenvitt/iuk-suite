@@ -14,9 +14,12 @@ import {
 } from "@/app/m/qr/_lib/test-dom";
 import type { Einheitenart } from "../../../../_lib/konstanten";
 import {
-  templateFilter,
   TemplateVerknuepfung,
 } from "./TemplateVerknuepfung";
+import { optionTrifft } from "@/core/formular/auswahl";
+
+/** Was eine Action bei `ok: false` wirklich schickt: ihr eigener Satz. */
+const ACTION_SATZ = "Diese Vorlage gibt es nicht mehr. Lade die Seite neu.";
 
 const mocks = vi.hoisted(() => ({
   zuweisen: vi.fn(),
@@ -212,8 +215,8 @@ describe("TemplateVerknuepfung — vier Actions und fuenf Bedienelemente", () =>
   });
 
   it("filtert den typed Select explizit ueber sein Label", () => {
-    expect(templateFilter("neu", { value: "tpl-neu", label: "Vorlage Neu" })).toBe(true);
-    expect(templateFilter("alt", { value: "tpl-neu", label: "Vorlage Neu" })).toBe(false);
+    expect(optionTrifft("neu", { value: "tpl-neu", label: "Vorlage Neu" })).toBe(true);
+    expect(optionTrifft("alt", { value: "tpl-neu", label: "Vorlage Neu" })).toBe(false);
   });
 });
 
@@ -307,11 +310,13 @@ describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
   });
 
   it.each([
-    ["ok:false", async () => ({ ok: false as const, fehler: "interner Text" })],
-    ["Reject", async () => { throw new Error("Framework-Text"); }],
-  ])("behaelt bei Zuweisen-%s die Auswahl und zeigt den festen Fehler", async (
+    ["ok:false", async () => ({ ok: false as const, fehler: ACTION_SATZ }), ACTION_SATZ],
+    ["Reject", async () => { throw new Error("Framework-Text"); },
+      "Die Vorlage konnte nicht verknüpft werden. Versuch es bitte noch einmal."],
+  ])("behaelt bei Zuweisen-%s die Auswahl und nennt den Grund", async (
     _fall,
     antwort,
+    satz,
   ) => {
     mocks.zuweisen.mockImplementationOnce(antwort);
     await mounten();
@@ -321,7 +326,7 @@ describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
 
     expect(query(".ant-select").textContent).toContain("Vorlage Neu");
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Vorlage konnte nicht verknüpft werden.");
+      .toContain(satz);
   });
 
   it("ruft Sync und Loesen mit der Fahrzeug-ID", async () => {
@@ -338,28 +343,28 @@ describe("TemplateVerknuepfung — Zuweisen, Sync und Loesen", () => {
     [
       "sync",
       "ok:false",
-      async () => ({ ok: false as const, fehler: "interner Text" }),
-      "Vorlage konnte nicht erneut übertragen werden.",
+      async () => ({ ok: false as const, fehler: ACTION_SATZ }),
+      ACTION_SATZ,
     ],
     [
       "sync",
       "Reject",
       async () => { throw new Error("Framework-Text"); },
-      "Vorlage konnte nicht erneut übertragen werden.",
+      "Die Vorlage konnte nicht erneut übertragen werden. Versuch es bitte noch einmal.",
     ],
     [
       "loesen",
       "ok:false",
-      async () => ({ ok: false as const, fehler: "interner Text" }),
-      "Vorlagenverknüpfung konnte nicht gelöst werden.",
+      async () => ({ ok: false as const, fehler: ACTION_SATZ }),
+      ACTION_SATZ,
     ],
     [
       "loesen",
       "Reject",
       async () => { throw new Error("Framework-Text"); },
-      "Vorlagenverknüpfung konnte nicht gelöst werden.",
+      "Die Verknüpfung mit der Vorlage konnte nicht gelöst werden. Versuch es bitte noch einmal.",
     ],
-  ] as const)("zeigt beim fehlgeschlagenen %s (%s) den festen Warning-Text", async (
+  ] as const)("zeigt beim fehlgeschlagenen %s (%s) den Grund", async (
     aktion,
     _fall,
     antwort,
@@ -419,8 +424,8 @@ describe("TemplateVerknuepfung — Vorlage aus Fahrzeug", () => {
   it("bindet Feldfehler an den Namen und behaelt Modal sowie Werte", async () => {
     mocks.ausFahrzeug.mockResolvedValueOnce({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
-      feldFehler: { name: "Name darf nicht leer sein" },
+      fehler: "Der Name fehlt.",
+      feldFehler: { name: "Der Name fehlt." },
     });
     await mounten();
     await modalOeffnen();
@@ -437,15 +442,16 @@ describe("TemplateVerknuepfung — Vorlage aus Fahrzeug", () => {
       "Feldfehler am Vorlagennamen",
     );
     expect(queryPortal(".ant-form-item-explain-error").textContent)
-      .toBe("Name darf nicht leer sein");
+      .toBe("Der Name fehlt.");
     expect(queryPortal<HTMLInputElement>(".ant-modal input[aria-label='Vorlagenname']").value)
       .toBe(" ");
   });
 
   it.each([
-    ["ok:false", async () => ({ ok: false as const, fehler: "interner Text" })],
-    ["Reject", async () => { throw new Error("Framework-Text"); }],
-  ])("behaelt Modal, Name und Checkbox bei %s offen", async (_fall, antwort) => {
+    ["ok:false", async () => ({ ok: false as const, fehler: ACTION_SATZ }), ACTION_SATZ],
+    ["Reject", async () => { throw new Error("Framework-Text"); },
+      "Die Vorlage konnte nicht aus diesem Fahrzeug erstellt werden. Versuch es bitte noch einmal."],
+  ])("behaelt Modal, Name und Checkbox bei %s offen", async (_fall, antwort, satz) => {
     mocks.ausFahrzeug.mockImplementationOnce(antwort);
     await mounten();
     await modalOeffnen();
@@ -462,7 +468,7 @@ describe("TemplateVerknuepfung — Vorlage aus Fahrzeug", () => {
       ".ant-modal input[aria-label='Neue Vorlage verknüpfen']",
     ).checked).toBe(false);
     expect(queryPortal(".ant-modal .ant-alert-warning").textContent)
-      .toContain("Vorlage konnte nicht aus diesem Fahrzeug erstellt werden.");
+      .toContain(satz);
   });
 });
 
@@ -493,7 +499,7 @@ describe("TemplateVerknuepfung — die Texte folgen der Art", () => {
 
       expect(knopf(`Vorlage ${satz} erstellen`)).toBeTruthy();
 
-      mocks.ausFahrzeug.mockResolvedValue({ ok: false });
+      mocks.ausFahrzeug.mockRejectedValue(new Error("Framework-Text"));
       await clickElement(knopf(`Vorlage ${satz} erstellen`));
       await warte();
       expect(queryPortal(".ant-modal-title").textContent)
@@ -506,7 +512,7 @@ describe("TemplateVerknuepfung — die Texte folgen der Art", () => {
       await modalName("Egal");
       await modalAbsenden();
       expect(queryPortal(".ant-modal .ant-alert-warning").textContent)
-        .toContain(`Vorlage konnte nicht ${satz} erstellt werden.`);
+        .toContain(`Die Vorlage konnte nicht ${satz} erstellt werden. Versuch es bitte noch einmal.`);
     });
   }
 

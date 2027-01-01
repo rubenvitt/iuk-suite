@@ -63,6 +63,6 @@ describe("Lagekarten-Actions", () => {
     expect(listeLagekarte(getDb()).liste).toEqual([expect.objectContaining({ id: r.wert.id, art: "flaeche", aufKarte: false, geaendertVon: "Verwaltung Test" })]);
     expect(await a.lagekarteLoeschenAction(r.wert.id)).toEqual({ ok: true });
     expect(await a.lagekarteLoeschenAction(r.wert.id)).toEqual({ ok: false, fehler: "Dieses Objekt gibt es nicht mehr." });
-    expect(await a.lagekarteAnlegenAction({ ...PUNKT, zeichen: "unbekannt" })).toEqual({ ok: false, fehler: "Dieses Zeichen gibt es nicht (mehr)." });
+    expect(await a.lagekarteAnlegenAction({ ...PUNKT, zeichen: "unbekannt" })).toEqual({ ok: false, fehler: "Dieses Zeichen gibt es nicht mehr. Bitte wähl ein anderes." });
   });
 });

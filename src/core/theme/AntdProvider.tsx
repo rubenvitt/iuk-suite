@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { App, ConfigProvider } from "antd";
 import deDE from "antd/locale/de_DE";
+import { AUSWAHL_VORGABEN } from "@/core/formular/auswahl";
 import { FORMULAR_VORGABEN } from "@/core/formular/vorgaben";
 import { buildTheme, type ThemeMode, type ThemePreference } from "@/core/theme/theme";
 import {
@@ -129,7 +130,7 @@ export function AntdProvider({
 
   return (
     <ThemeModeContext.Provider value={api}>
-      <ConfigProvider theme={buildTheme(mode)} locale={deDE} form={FORMULAR_VORGABEN}>
+      <ConfigProvider theme={buildTheme(mode)} locale={deDE} form={FORMULAR_VORGABEN} select={AUSWAHL_VORGABEN}>
         <App>{children}</App>
       </ConfigProvider>
     </ThemeModeContext.Provider>

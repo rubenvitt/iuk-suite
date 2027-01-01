@@ -8,7 +8,8 @@ import { EntwurfHinweis } from "@/core/entwurf/EntwurfHinweis";
 import { useFeldEntwurf } from "@/core/entwurf/useFeldEntwurf";
 import { SPACE } from "@/core/theme/tokens";
 import { deleteGroupAction, regenerateSecretAction, updateGroupAction } from "../actions";
-import { FORM_START, feldFehler, feldWert } from "../_lib/formState";
+import { FORM_START, feldWert } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { DEFAULT_CLOSE_AFTER_HOURS } from "../_lib/lifecycle";
 import { T } from "./typo";
 import { Zuordnung, type ZuordnungPerson } from "./Zuordnung";
@@ -164,8 +165,9 @@ function GruppenFormular({
   useEffect(() => {
     if (state !== ersterStand.current && state.ok) verwerfen();
   }, [state, verwerfen]);
-  const nameFehler = feldFehler(state, "name");
-  const fristFehler = feldFehler(state, "closeAfterHours");
+  const marken = useFeldMarken(state, formRef);
+  const nameFehler = marken.fehler("name");
+  const fristFehler = marken.fehler("closeAfterHours");
 
   return (
     <form
@@ -182,6 +184,7 @@ function GruppenFormular({
           name="name"
           required
           defaultValue={feldWert(state, "name", name)}
+          onChange={() => marken.aendern("name")}
           status={nameFehler ? "error" : undefined}
           aria-invalid={nameFehler ? true : undefined}
           aria-describedby={nameFehler ? "fb-gruppenname-err" : undefined}
@@ -213,6 +216,7 @@ function GruppenFormular({
               ? (closeAfterHours ?? undefined)
               : fristVorbelegung(feldWert(state, "closeAfterHours", ""))
           }
+          onChange={() => marken.aendern("closeAfterHours")}
           status={fristFehler ? "error" : undefined}
           aria-invalid={fristFehler ? true : undefined}
           aria-describedby={fristFehler ? "fb-frist-err" : undefined}

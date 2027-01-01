@@ -28,6 +28,7 @@ import {
 import { EinheitEingabe } from "../../../_ui/EinheitEingabe";
 import { KategorieEingabe } from "../../../_ui/KategorieEingabe";
 import s from "./zaehlung.module.css";
+import { OHNE_FILTER } from "@/core/formular/auswahl";
 
 const schluesselFuer = (fahrzeugId: string) => `lagerbuch:zaehlzettel:${fahrzeugId}`;
 
@@ -272,7 +273,7 @@ function Erfassen({ fahrzeug, artikel, e, aendere }: {
       <p className={s.kicker}>Zählzettel abtippen</p>
       <div className={s.eingabe}>
         <div className={s.feld}>
-          <AutoComplete
+          <AutoComplete showSearch={OHNE_FILTER}
             ref={nameRef as never}
             value={text}
             options={optionen}
@@ -407,7 +408,6 @@ function Gruppe({ titel, faelle, e, aendere, fahrzeug, daten, artikel }: {
       placeholder="Fach"
       value={e.ziel[key] || undefined}
       options={fachOptionen}
-      showSearch={{ optionFilterProp: "label" }}
       status={e.wahl[key] === "ja" && !e.ziel[key] ? "error" : undefined}
       style={{ width: 160 }}
       onChange={(wert: string) => setzeZiel(key, wert)}
@@ -533,7 +533,6 @@ function NeuZeile({ fall, e, aendere, daten, fachWahl, wahl }: {
           aria-label="Gibt es schon als"
           placeholder="Gibt es schon als …"
           value={null}
-          showSearch={{ optionFilterProp: "label" }}
           options={daten.artikel.map((a) => ({ value: a.id, label: a.name }))}
           popupMatchSelectWidth={320}
           style={{ width: 220 }}

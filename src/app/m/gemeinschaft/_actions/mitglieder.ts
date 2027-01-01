@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auditActor, withAuditContext } from "@/core/audit/server";
+import { pruefFehler } from "@/core/formular/fehler";
 import { getDb } from "../_db/client";
 import {
   aendereMitglied, entferneMitglied, erneuereLink, idSchema, legeMitgliedAn, MitgliedNichtGefunden, mitgliedEingabe,
@@ -33,12 +34,7 @@ async function alsLeitung(viewer: Viewer, schreiben: () => void): Promise<Mitgli
 function pruefe(eingabe: unknown) {
   const e = mitgliedEingabe.safeParse(eingabe);
   if (e.success) return { ok: true as const, wert: e.data };
-  const feldFehler: Record<string, string> = {};
-  for (const p of e.error.issues) {
-    const feld = p.path.join(".") || "_";
-    if (!(feld in feldFehler)) feldFehler[feld] = p.message;
-  }
-  return { ok: false as const, fehler: "Bitte die markierten Felder prüfen.", feldFehler };
+  return pruefFehler(e.error);
 }
 
 export async function mitgliedAnlegenAction(eingabe: unknown): Promise<MitgliederErgebnis> {

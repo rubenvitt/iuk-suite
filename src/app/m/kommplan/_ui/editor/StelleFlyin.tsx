@@ -137,7 +137,6 @@ function AusBibliothek({ uebernimm, titelRef }: { uebernimm: (b: BibStelle) => s
     <div className="kp-aus-bibliothek">
       <label className="kp-feldname" htmlFor={`${basis}-bib`}>Aus Bibliothek</label>
       <Select key={runde} id={`${basis}-bib`} placeholder="Stelle aus der Bibliothek suchen" onChange={waehle}
-        showSearch={{ filterOption: (eingabe, o) => passt(eingabe, [String(o?.label ?? "")]) }}
         options={bib.stellen.map((b) => ({ value: b.id, label: b.leiter ? `${b.titel} · ${b.leiter}` : b.titel }))} />
       {meldung ? <p className="kp-hilfe" role="status">{meldung}</p> : null}
     </div>

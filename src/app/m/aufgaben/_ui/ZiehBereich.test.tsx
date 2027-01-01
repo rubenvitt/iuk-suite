@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
-import { act, Component, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mount, query, unmount } from "@/app/m/qr/_lib/test-dom";
 
@@ -417,44 +417,30 @@ describe("ZiehBereich — Sichtbarkeit vor dem Loslassen (markiere())", () => {
 });
 
 /*
- * FEHLERBEHANDLUNG SYMMETRISCH ZUM TAG-ZWEIG (Review-Fund): `rangVerschiebenAction` liefert kein
- * `FormState`, sondern wirft bei jeder Ablehnung — `onDrop`s Rang-Zweig faengt das jetzt (`try`/
- * `catch`) und wirft mit demselben `"Verschieben fehlgeschlagen: …"`-Praefix wie der Tag-Zweig, statt
- * die rohe Server-Fehlermeldung unformatiert durchzureichen. Eine Error Boundary macht den
- * tatsaechlich geworfenen Fehler pruefbar, statt nur zu behaupten, dass „laut, nicht still“ gilt.
+ * IDA-537: `rangVerschiebenAction` wirft bei jeder Ablehnung. Der Satz steht im Plan, und der Plan
+ * bleibt stehen — ein Wurf aus `onDrop` endete im gebauten Stand als englische Fehlerseite.
  */
-class Fehlergrenze extends Component<{ children: ReactNode }, { fehler: string | null }> {
-  state = { fehler: null as string | null };
-  static getDerivedStateFromError(fehler: unknown) {
-    return { fehler: fehler instanceof Error ? fehler.message : String(fehler) };
-  }
-  render() {
-    if (this.state.fehler !== null) return <div data-testid="ziehfehler">{this.state.fehler}</div>;
-    return this.props.children;
-  }
-}
-
-describe("ZiehBereich — Fehlerbehandlung im Rang-Zweig", () => {
-  it("ein abgelehnter rangVerschiebenAction-Aufruf wirft mit demselben Praefix wie der Tag-Zweig", async () => {
+describe("ZiehBereich — ein abgelehnter Zug", () => {
+  it.each([
+    ["innerhalb des Tages", "a2"],
+    ["auf einen anderen Tag", null],
+  ])("sagt %s, dass es nicht geklappt hat, und laesst den Plan stehen", async (_name, zielId) => {
     rangVerschiebenActionMock.mockRejectedValueOnce(new Error("Kein Nachbar in dieser Richtung."));
-    await mount(
-      <Fehlergrenze>
-        <ZiehBereich interaktiv>{KINDER}</ZiehBereich>
-      </Fehlergrenze>,
-    );
+    einplanenActionMock.mockRejectedValueOnce(new Error("intern"));
+    await mount(<ZiehBereich interaktiv>{KINDER}</ZiehBereich>);
     const a1 = query('[data-aufgabe-id="a1"]');
-    const a2 = query('[data-aufgabe-id="a2"]');
+    const quellTag = a1.closest<HTMLElement>("[data-tag]")!.dataset.tag;
+    const ziel = zielId
+      ? query(`[data-aufgabe-id="${zielId}"]`)
+      : query(`[data-tag]:not([data-tag="${quellTag}"])`);
     a1.dispatchEvent(zugEreignis("dragstart"));
-    a2.dispatchEvent(zugEreignis("dragover"));
+    ziel.dispatchEvent(zugEreignis("dragover"));
     await act(async () => {
-      a2.dispatchEvent(zugEreignis("drop"));
-      // Mehrere Mikrotasks abwarten, bis der geworfene Fehler die Error Boundary erreicht hat.
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
+      ziel.dispatchEvent(zugEreignis("drop"));
     });
-    expect(query('[data-testid="ziehfehler"]').textContent).toBe(
-      "Verschieben fehlgeschlagen: Kein Nachbar in dieser Richtung.",
+    expect(query('[role="alert"]').textContent).toBe(
+      "Das Verschieben hat nicht geklappt. Lade die Seite neu und versuch es noch einmal.",
     );
+    expect(query('[data-aufgabe-id="a1"]')).not.toBeNull();
   });
 });

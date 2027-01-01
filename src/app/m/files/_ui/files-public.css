@@ -302,6 +302,10 @@
   line-height: 1.5;
   transition: border-color 120ms ease-out;
 }
+.fp-feld[aria-invalid="true"] {
+  border-color: var(--fp-hinweis);
+  border-width: 2px;
+}
 
 /*
  * Warnung als Text plus 3px linke Kante, nicht als rote Flaeche: `colorError`

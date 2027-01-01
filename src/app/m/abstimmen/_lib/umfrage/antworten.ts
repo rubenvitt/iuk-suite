@@ -50,7 +50,7 @@ function pruefeEine(f: Frage, v: unknown): { wert: Antwortwert } | { fehler: str
         if (o.option === SONSTIGES && f.sonstiges) {
           const t = typeof o.sonstiges === "string" ? o.sonstiges.trim() : "";
           if (t === "") return { fehler: "Bitte trage ein, was du meinst." };
-          if (t.length > MAX_TEXT_KURZ) return { fehler: `Höchstens ${MAX_TEXT_KURZ} Zeichen.` };
+          if (t.length > MAX_TEXT_KURZ) return { fehler: `Deine Antwort darf höchstens ${MAX_TEXT_KURZ} Zeichen lang sein.` };
           return { wert: { option: SONSTIGES, sonstiges: t } };
         }
         if (typeof o.option === "string" && opt.has(o.option)) return { wert: o.option };
@@ -59,7 +59,7 @@ function pruefeEine(f: Frage, v: unknown): { wert: Antwortwert } | { fehler: str
     }
     case "mehrfach": {
       if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) {
-        return { fehler: "Ungültige Auswahl." };
+        return { fehler: "Diese Auswahl gibt es nicht." };
       }
       const ids = [...new Set(v as string[])];
       if (ids.some((x) => !opt.has(x))) return { fehler: "Diese Auswahl gibt es nicht." };
@@ -77,21 +77,21 @@ function pruefeEine(f: Frage, v: unknown): { wert: Antwortwert } | { fehler: str
     }
     case "kurztext":
     case "langtext": {
-      if (typeof v !== "string") return { fehler: "Ungültige Antwort." };
+      if (typeof v !== "string") return { fehler: "Diese Antwort können wir nicht lesen. Gib sie bitte noch einmal ein." };
       const max = f.art === "kurztext" ? MAX_TEXT_KURZ : MAX_TEXT_LANG;
-      if (v.length > max) return { fehler: `Höchstens ${max} Zeichen.` };
+      if (v.length > max) return { fehler: `Deine Antwort darf höchstens ${max} Zeichen lang sein.` };
       return { wert: v.trim() };
     }
     case "zahl": {
       if (typeof v !== "number" || !Number.isFinite(v)) return { fehler: "Bitte gib eine Zahl ein." };
-      if (f.min !== undefined && v < f.min) return { fehler: `Mindestens ${f.min}.` };
-      if (f.max !== undefined && v > f.max) return { fehler: `Höchstens ${f.max}.` };
+      if (f.min !== undefined && v < f.min) return { fehler: `Die Zahl muss mindestens ${f.min} sein.` };
+      if (f.max !== undefined && v > f.max) return { fehler: `Die Zahl darf höchstens ${f.max} sein.` };
       return { wert: v };
     }
     case "datum":
       return typeof v === "string" && istDatum(v)
         ? { wert: v }
-        : { fehler: "Bitte gib ein Datum als JJJJ-MM-TT ein." };
+        : { fehler: "Bitte wähle ein gültiges Datum." };
     case "abschnitt":
       return { fehler: "Ein Abschnitt hat keine Antwort." };
   }
@@ -104,7 +104,7 @@ function pruefeEine(f: Frage, v: unknown): { wert: Antwortwert } | { fehler: str
  */
 export function pruefeAntworten(fragen: Frage[], roh: unknown): Pruefung {
   if (typeof roh !== "object" || roh === null || Array.isArray(roh)) {
-    return { ok: false, fehler: { _: "Ungültige Antworten." } };
+    return { ok: false, fehler: { _: "Deine Antworten sind nicht angekommen. Bitte lade die Seite neu." } };
   }
   const quelle = roh as Record<string, unknown>;
   const antworten: Record<string, Antwortwert> = Object.create(null);

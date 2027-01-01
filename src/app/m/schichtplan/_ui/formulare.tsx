@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { cloneElement, useId, useState, type ReactElement, type ReactNode } from "react";
 import { App, Button, Checkbox, Input, InputNumber, Radio, Select } from "antd";
 import { fingerabdruck } from "@/core/entwurf/ablage";
 import { EntwurfHinweis } from "@/core/entwurf/EntwurfHinweis";
@@ -21,12 +21,22 @@ const LAENGEN_MIN = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 6
 const laengenOptionen = (aktuell?: number) =>
   [...new Set([...LAENGEN_MIN, ...(aktuell ? [aktuell] : [])])].sort((a, b) => a - b).map((m) => ({ value: m, label: stunden(m * MINUTE) }));
 
-export function Feld({ titel, hilfe, fehler, children }: { titel: string; hilfe?: ReactNode; fehler?: string; children: ReactNode }) {
+export function Feld({ titel, hilfe, fehler, beiAenderung, children }: {
+  titel: string; hilfe?: ReactNode; fehler?: string;
+  /** Nimmt den Fehler des Felds weg, sobald es geändert wird. */
+  beiAenderung?: () => void;
+  children: ReactElement<{ onChange?: (...a: never[]) => void }>;
+}) {
+  const id = useId();
+  const markiert = {
+    status: "error", "aria-invalid": true, "aria-describedby": id,
+    onChange: (...a: never[]) => { beiAenderung?.(); children.props.onChange?.(...a); },
+  };
   return (
     <label className={s.feld}>
       <span className={s.feldTitel}>{titel}</span>
-      {children}
-      {fehler ? <span className={s.feldFehler} role="alert">{fehler}</span> : hilfe ? <span className={s.neben}>{hilfe}</span> : null}
+      {fehler ? cloneElement(children, markiert) : children}
+      {fehler ? <span id={id} className={s.feldFehler} role="alert">{fehler}</span> : hilfe ? <span className={s.neben}>{hilfe}</span> : null}
     </label>
   );
 }
@@ -74,6 +84,7 @@ export function PlanungFormular({ planung, fahrzeuge, veranstaltungen = [], onGe
   const [veranstaltungId, setVeranstaltungId] = useState<string | null>(planung?.veranstaltungId ?? null);
   const [einsatz, setEinsatz] = useState(einsatzText(planung?.einsatz ?? null));
   const [fehler, setFehler] = useState<FeldFehler>({});
+  const an = (feld: string) => ({ fehler: fehler[feld], beiAenderung: () => setFehler((f) => ohne(f, feld)) });
   const [laeuft, setLaeuft] = useState(false);
   // IDA-358: die Eingaben liegen auf dem Gerät, bis das Speichern bestätigt ist.
   const entwurf = useEntwurf({
@@ -126,16 +137,15 @@ export function PlanungFormular({ planung, fahrzeuge, veranstaltungen = [], onGe
     <div>
       <div className={s.entwurf}><EntwurfHinweis entwurf={entwurf} /></div>
       {art === "veranstaltung" ? (
-        <Feld titel="Veranstaltung" fehler={fehler.veranstaltungId}
+        <Feld titel="Veranstaltung" {...an("veranstaltungId")}
           hilfe={veranstaltungen.length ? (planung ? undefined : "Übernimmt die Angaben der Veranstaltung.") : "Im Modul Veranstaltungen ist noch keine eingetragen."}>
-          <Select allowClear value={veranstaltungId ?? undefined} placeholder="Veranstaltung wählen" showSearch={{ optionFilterProp: "label" }}
+          <Select allowClear value={veranstaltungId ?? undefined} placeholder="Veranstaltung wählen"
             options={[
               ...veranstaltungen.map((v) => ({ value: v.id, label: `${v.name}${v.abgesagt ? " (abgesagt)" : ""} · ${zeitspanne(v.von, v.bis, true)}` })),
               ...(veranstaltungId && !veranstaltungen.some((v) => v.id === veranstaltungId) ? [{ value: veranstaltungId, label: "Gelöschte Veranstaltung" }] : []),
             ]}
             onChange={(id?: string) => {
               setVeranstaltungId(id ?? null);
-              setFehler((f) => ohne(f, "veranstaltungId"));
               const v = veranstaltungen.find((x) => x.id === id);
               // Nur beim Anlegen: bei einer bestehenden Planung könnte ein neuer Zeitraum Schichten abschneiden.
               if (!v || planung) return;
@@ -144,29 +154,29 @@ export function PlanungFormular({ planung, fahrzeuge, veranstaltungen = [], onGe
             }} />
         </Feld>
       ) : null}
-      <Feld titel="Name" fehler={fehler.name}><Input value={name} aria-required status={fehler.name ? "error" : undefined} aria-invalid={!!fehler.name} onChange={(e) => { setName(e.target.value); if (e.target.value.trim()) setFehler((f) => (f.name === NAME_FEHLT ? ohne(f, "name") : f)); }} placeholder="z. B. Stadtfest Uelzen" maxLength={120} /></Feld>
+      <Feld titel="Name" {...an("name")}><Input value={name} aria-required onChange={(e) => setName(e.target.value)} placeholder="z. B. Stadtfest Uelzen" maxLength={120} /></Feld>
       <Feld titel="Art">
         <Radio.Group value={art} onChange={(e) => setArt(e.target.value as PlanungArt)} options={[{ value: "veranstaltung", label: "Veranstaltung" }, { value: "lage", label: "Lage" }]} />
       </Feld>
-      <Feld titel="Ort" fehler={fehler.ort}><Input value={ort} onChange={(e) => setOrt(e.target.value)} maxLength={120} /></Feld>
-      <Feld titel="Einsatz in Lifeline Hub" fehler={fehler.einsatz} hilfe="Link aus der Adresszeile des Einsatzes oder nur seine Nummer. Leer lassen, solange es keinen gibt.">
-        <Input value={einsatz} status={fehler.einsatz ? "error" : undefined} aria-invalid={!!fehler.einsatz} maxLength={500} placeholder="https://…/einsaetze/42"
-          onChange={(e) => { setEinsatz(e.target.value); setFehler((f) => ohne(f, "einsatz")); }} />
+      <Feld titel="Ort" {...an("ort")}><Input value={ort} onChange={(e) => setOrt(e.target.value)} maxLength={120} /></Feld>
+      <Feld titel="Einsatz in Lifeline Hub" {...an("einsatz")} hilfe="Link aus der Adresszeile des Einsatzes oder nur seine Nummer. Leer lassen, solange es keinen gibt.">
+        <Input value={einsatz} maxLength={500} placeholder="https://…/einsaetze/42"
+          onChange={(e) => setEinsatz(e.target.value)} />
       </Feld>
       <div className={s.feld} role="group" aria-label="Zeitraum">
         <span className={s.feldTitel}>Zeitraum</span>
-        {/* Nur die eigene „fehlt“-Meldung verschwindet beim Ausfüllen; eine Serverablehnung (z. B. zu lang) bleibt bis zum nächsten Speichern. */}
+        {/* „Fehlt“ verschwindet erst, wenn beides steht; eine Ablehnung des Servers mit der ersten Änderung. */}
         <Zeitfelder wert={zeitraum} raster={RASTER_MIN} pflicht fehlerId={fehler.bis ?? fehler.von ? "planung-zeitraum-fehler" : undefined}
-          onChange={(z) => { setZeitraum(z); if (z.von !== null && z.bis !== null) setFehler((f) => (f.bis === ZEIT_FEHLT ? ohne(f, "bis") : f)); }} />
+          onChange={(z) => { setZeitraum(z); setFehler((f) => (f.bis === ZEIT_FEHLT && (z.von === null || z.bis === null) ? f : ohne(f, "von", "bis"))); }} />
         {fehler.bis ?? fehler.von ? <span id="planung-zeitraum-fehler" className={s.feldFehler} role="alert">{fehler.bis ?? fehler.von}</span> : <span className={s.neben}>{planung ? "Bestehende Schichten müssen im neuen Zeitraum liegen." : "Höchstens 14 Tage."}</span>}
       </div>
       {planung ? null : (
         <>
-          <Feld titel="Abschnitte" fehler={fehler.abschnitte}>
+          <Feld titel="Abschnitte" {...an("abschnitte")}>
             <Select mode="tags" value={abschnitte} onChange={setAbschnitte} open={false} suffixIcon={null} placeholder="Abschnitt eintippen" />
           </Feld>
           <Feld titel="Fahrzeuge" hilfe={fahrzeuge.length ? undefined : "In der Fahrzeugverwaltung ist noch kein Fahrzeug im Dienst."}>
-            <Select mode="multiple" value={gewaehlt} onChange={setGewaehlt} options={fahrzeuge.map((f) => ({ value: f.id, label: f.name }))} placeholder="Fahrzeuge wählen" showSearch={{ optionFilterProp: "label" }} />
+            <Select mode="multiple" value={gewaehlt} onChange={setGewaehlt} options={fahrzeuge.map((f) => ({ value: f.id, label: f.name }))} placeholder="Fahrzeuge wählen" />
           </Feld>
           <Feld titel="Schichtlänge">
             <Select value={laenge} onChange={setLaenge} options={laengenOptionen()} />
@@ -174,10 +184,10 @@ export function PlanungFormular({ planung, fahrzeuge, veranstaltungen = [], onGe
         </>
       )}
       <div className={s.zweiSpalten}>
-        <Feld titel="Höchstens im Dienst" hilfe="Stunden ohne Ruhepause" fehler={fehler.maxDienstMin}>
+        <Feld titel="Höchstens im Dienst" hilfe="Stunden ohne Ruhepause" {...an("maxDienstMin")}>
           <InputNumber min={1} max={24} step={0.5} value={maxDienst} onChange={(v) => setMaxDienst(v ?? 12)} suffix="h" style={{ width: "100%" }} />
         </Feld>
-        <Feld titel="Mindestens Ruhe" hilfe="zwischen zwei Diensten" fehler={fehler.minRuheMin}>
+        <Feld titel="Mindestens Ruhe" hilfe="zwischen zwei Diensten" {...an("minRuheMin")}>
           <InputNumber min={0} max={24} step={0.5} value={minRuhe} onChange={(v) => setMinRuhe(v ?? 8)} suffix="h" style={{ width: "100%" }} />
         </Feld>
       </div>
@@ -204,6 +214,7 @@ export function EinheitFormular({ planId, einheit, fahrzeuge, katalog, einteilun
   const [anf, setAnf] = useState<Anforderung[]>(einheit?.anforderungen ?? []);
   const [neuAufteilen, setNeuAufteilen] = useState(false);
   const [fehler, setFehler] = useState<FeldFehler>({});
+  const an = (feld: string) => ({ fehler: fehler[feld], beiAenderung: () => setFehler((f) => ohne(f, feld)) });
   const [laeuft, setLaeuft] = useState(false);
   // IDA-358: je Zeile ein Entwurf, bis das Speichern bestätigt ist.
   const entwurf = useEntwurf({
@@ -217,6 +228,13 @@ export function EinheitFormular({ planId, einheit, fahrzeuge, katalog, einteilun
   // Ein Fahrzeug, das inzwischen außer Dienst ist, bleibt wählbar, solange es hier steht.
   const wahl = einheit?.fahrzeugId && !fahrzeuge.some((f) => f.id === einheit.fahrzeugId)
     ? [...fahrzeuge, { id: einheit.fahrzeugId, name: einheit.name, kenner: einheit.kenner }] : fahrzeuge;
+  const anfFehlerId = useId();
+  const anfFehler = Object.entries(fehler).find(([k]) => k.split(".")[0] === "anforderungen")?.[1];
+  const zeileMarkiert = (i: number) => (Object.keys(fehler).some((k) => k.startsWith(`anforderungen.${i}.`)) ? { status: "error" as const, "aria-invalid": true, "aria-describedby": anfFehlerId } : {});
+  const aendereAnf = (neu: Anforderung[]) => {
+    setAnf(neu);
+    setFehler((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k.split(".")[0] !== "anforderungen")));
+  };
   const gueltig = art === "abschnitt" ? name.trim() !== "" : fahrzeugId !== null;
   const laengeGeaendert = einheit !== null && laenge !== einheit.schichtMin;
 
@@ -246,15 +264,15 @@ export function EinheitFormular({ planId, einheit, fahrzeuge, katalog, einteilun
       )}
       {art === "abschnitt" ? (
         <div className={s.zweiSpalten}>
-          <Feld titel="Name" fehler={fehler.name}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Sanitätswache Markt" maxLength={80} /></Feld>
-          <Feld titel="Kennung" hilfe="Optional" fehler={fehler.kenner}><Input value={kenner} onChange={(e) => setKenner(e.target.value)} maxLength={40} /></Feld>
+          <Feld titel="Name" {...an("name")}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Sanitätswache Markt" maxLength={80} /></Feld>
+          <Feld titel="Kennung" hilfe="Optional" {...an("kenner")}><Input value={kenner} onChange={(e) => setKenner(e.target.value)} maxLength={40} /></Feld>
         </div>
       ) : (
-        <Feld titel="Fahrzeug" fehler={fehler.name}>
-          <Select value={fahrzeugId} onChange={setFahrzeugId} options={wahl.map((x) => ({ value: x.id, label: x.name }))} placeholder="Fahrzeug wählen" showSearch={{ optionFilterProp: "label" }} />
+        <Feld titel="Fahrzeug" {...an("name")}>
+          <Select value={fahrzeugId} onChange={setFahrzeugId} options={wahl.map((x) => ({ value: x.id, label: x.name }))} placeholder="Fahrzeug wählen" />
         </Feld>
       )}
-      <Feld titel="Schichtlänge" fehler={fehler.schichtMin}>
+      <Feld titel="Schichtlänge" {...an("schichtMin")}>
         <Select value={laenge} onChange={setLaenge} options={laengenOptionen(einheit?.schichtMin)} />
       </Feld>
       {laengeGeaendert ? (
@@ -262,20 +280,20 @@ export function EinheitFormular({ planId, einheit, fahrzeuge, katalog, einteilun
           Alle Schichten neu aufteilen{einteilungen > 0 ? ` (${einteilungen === 1 ? "1 Einteilung fällt" : `${einteilungen} Einteilungen fallen`} weg)` : ""}
         </Checkbox>
       ) : null}
-      <Feld titel="Soll-Besetzung je Schicht" fehler={fehler.soll}>
+      <Feld titel="Soll-Besetzung je Schicht" {...an("soll")}>
         <InputNumber min={1} max={50} value={soll} onChange={(v) => setSoll(v ?? 1)} suffix="Personen" style={{ width: "100%" }} />
       </Feld>
       <div className={s.abschnitt}>
         <span className={s.feldTitel}>Davon mindestens</span>
         {anf.map((a, i) => (
           <div key={i} style={{ display: "flex", gap: 8 }}>
-            <InputNumber aria-label="Anzahl" min={1} max={soll} value={a.anzahl} onChange={(v) => setAnf(anf.map((x, j) => (j === i ? { ...x, anzahl: v ?? 1 } : x)))} style={{ width: 96 }} />
-            <Select aria-label="Qualifikation" style={{ flex: 1, minWidth: 0 }} value={a.quali.kurz} onChange={(k: string) => setAnf(anf.map((x, j) => (j === i ? { ...x, quali: quali(k) } : x)))} options={qualiOptionen} showSearch={{ optionFilterProp: "label" }} />
-            <Button aria-label="Anforderung entfernen" icon={<Icons8Ikone name="trash" groesse={16} />} onClick={() => setAnf(anf.filter((_, j) => j !== i))} />
+            <InputNumber aria-label="Anzahl" min={1} max={soll} value={a.anzahl} {...zeileMarkiert(i)} onChange={(v) => aendereAnf(anf.map((x, j) => (j === i ? { ...x, anzahl: v ?? 1 } : x)))} style={{ width: 96 }} />
+            <Select aria-label="Qualifikation" style={{ flex: 1, minWidth: 0 }} value={a.quali.kurz} {...zeileMarkiert(i)} onChange={(k: string) => aendereAnf(anf.map((x, j) => (j === i ? { ...x, quali: quali(k) } : x)))} options={qualiOptionen} />
+            <Button aria-label="Anforderung entfernen" icon={<Icons8Ikone name="trash" groesse={16} />} onClick={() => aendereAnf(anf.filter((_, j) => j !== i))} />
           </div>
         ))}
-        {fehler.anforderungen ? <span className={s.feldFehler} role="alert">{fehler.anforderungen}</span> : null}
-        <Button disabled={anf.length >= MAX_ANFORDERUNGEN} onClick={() => setAnf([...anf, { quali: quali("San"), anzahl: 1 }])} icon={<Icons8Ikone name="plus" groesse={16} />} style={{ alignSelf: "flex-start" }}>Qualifikation fordern</Button>
+        {anfFehler ? <span id={anfFehlerId} className={s.feldFehler} role="alert">{anfFehler}</span> : null}
+        <Button disabled={anf.length >= MAX_ANFORDERUNGEN} onClick={() => aendereAnf([...anf, { quali: quali("San"), anzahl: 1 }])} icon={<Icons8Ikone name="plus" groesse={16} />} style={{ alignSelf: "flex-start" }}>Qualifikation fordern</Button>
       </div>
       <Button type="primary" loading={laeuft} disabled={!gueltig} onClick={() => void speichern()}>{einheit ? "Speichern" : "Hinzufügen"}</Button>
     </div>
@@ -294,6 +312,7 @@ export function TempFormular({ planId, helfer, katalog, onPlanung }: {
   const [organisation, setOrganisation] = useState(helfer?.organisation ?? "");
   const [qualis, setQualis] = useState<string[]>(helfer?.qualifikationen.map((q) => q.kurz) ?? []);
   const [fehler, setFehler] = useState<FeldFehler>({});
+  const an = (feld: string) => ({ fehler: fehler[feld], beiAenderung: () => setFehler((f) => ohne(f, feld)) });
   const [laeuft, setLaeuft] = useState(false);
   // IDA-358: die Eingaben liegen auf dem Gerät, bis das Speichern bestätigt ist.
   const entwurf = useEntwurf({
@@ -319,13 +338,14 @@ export function TempFormular({ planId, helfer, katalog, onPlanung }: {
     <div>
       <div className={s.entwurf}><EntwurfHinweis entwurf={entwurf} /></div>
       <div className={s.zweiSpalten}>
-        <Feld titel="Vorname" fehler={fehler.vorname}><Input value={vorname} onChange={(e) => setVorname(e.target.value)} maxLength={80} /></Feld>
-        <Feld titel="Nachname" fehler={fehler.nachname}><Input value={nachname} onChange={(e) => setNachname(e.target.value)} maxLength={80} /></Feld>
+        <Feld titel="Vorname" {...an("vorname")}><Input value={vorname} onChange={(e) => setVorname(e.target.value)} maxLength={80} /></Feld>
+        <Feld titel="Nachname" {...an("nachname")}><Input value={nachname} onChange={(e) => setNachname(e.target.value)} maxLength={80} /></Feld>
       </div>
-      <Feld titel="Telefon" fehler={fehler.telefon}><Input value={telefon} onChange={(e) => setTelefon(e.target.value)} inputMode="tel" maxLength={40} /></Feld>
-      <Feld titel="Organisation" fehler={fehler.organisation}><Input value={organisation} onChange={(e) => setOrganisation(e.target.value)} placeholder="z. B. Nachbarkreis" maxLength={120} /></Feld>
-      <Feld titel="Qualifikationen">
-        <Select mode="tags" value={qualis} onChange={setQualis} options={katalog.map((q) => ({ value: q.kurz, label: q.name === q.kurz ? q.kurz : `${q.name} (${q.kurz})` }))} showSearch={{ optionFilterProp: "label" }} />
+      <Feld titel="Telefon" {...an("telefon")}><Input value={telefon} onChange={(e) => setTelefon(e.target.value)} inputMode="tel" maxLength={40} /></Feld>
+      <Feld titel="Organisation" {...an("organisation")}><Input value={organisation} onChange={(e) => setOrganisation(e.target.value)} placeholder="z. B. Nachbarkreis" maxLength={120} /></Feld>
+      <Feld titel="Qualifikationen" fehler={Object.entries(fehler).find(([k]) => k.split(".")[0] === "qualifikationen")?.[1]}
+        beiAenderung={() => setFehler((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k.split(".")[0] !== "qualifikationen")))}>
+        <Select mode="tags" value={qualis} onChange={setQualis} options={katalog.map((q) => ({ value: q.kurz, label: q.name === q.kurz ? q.kurz : `${q.name} (${q.kurz})` }))} />
       </Feld>
       <Button type="primary" loading={laeuft} disabled={!vorname.trim() || !nachname.trim()} onClick={() => void speichern()}>{helfer ? "Speichern" : "Anlegen"}</Button>
     </div>

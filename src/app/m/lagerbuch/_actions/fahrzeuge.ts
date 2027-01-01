@@ -22,6 +22,7 @@ import { bereitgestellteFahrzeuge, zuordnungenFuer } from "@/app/m/fahrzeuge/_li
 import {
   einheitName, planeStammGegenBestand, stammFahrzeug, wendeStammAbgleichAn, type StammErgebnis, type StammPlan,
 } from "../_lib/stammAbgleich";
+import { pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
 const FAHRZEUGE_PFAD = "/m/lagerbuch/verwaltung/fahrzeuge";
 const VERFALL_PFAD = "/m/lagerbuch/verwaltung/verfall";
@@ -32,7 +33,7 @@ function validierungsFehler(
   const feldFehler = zodFehler(e);
   return {
     ok: false,
-    fehler: "Bitte die markierten Felder prüfen.",
+    fehler: pruefSatz(feldFehler),
     ...(feldFehler ? { feldFehler } : {}),
   };
 }
@@ -55,9 +56,9 @@ function validierungsFehler(
  * Die Datenbank traegt den Zwischenstand, der Eingang verbietet neue.
  */
 const FahrzeugSchema = z.object({
-  name: z.string().trim().min(1, "Name darf nicht leer sein"),
+  name: z.string().trim().min(1, "Der Name fehlt."),
   kennung: z.string().trim().optional(),
-  einheitenart: z.enum(EINHEITENARTEN, { message: "Fahrzeug oder Tasche wählen" }),
+  einheitenart: z.enum(EINHEITENARTEN, { message: "Wähl als Art Fahrzeug oder Tasche." }),
 });
 
 /**
@@ -65,8 +66,8 @@ const FahrzeugSchema = z.object({
  * (`einheitName`), nie aus dem Dialog. Taschen gehen weiter über `FahrzeugSchema`.
  */
 const AusStammSchema = z.object({
-  stammId: z.string().min(1, "Fahrzeug wählen").max(64),
-  einheitenart: z.literal("fahrzeug", { message: "Nur Fahrzeuge kommen aus der Fahrzeugverwaltung" }),
+  stammId: z.string().min(1, "Wähl ein Fahrzeug.").max(64),
+  einheitenart: z.literal("fahrzeug", { message: "Aus der Fahrzeugverwaltung kommen nur Fahrzeuge." }),
 });
 
 export async function createFahrzeug(
@@ -109,7 +110,7 @@ export async function createFahrzeug(
         aktiv: true,
       }).run();
     } catch {
-      return { ok: false, fehler: "Einheit konnte nicht angelegt werden." };
+      return { ok: false, fehler: "Die Einheit konnte nicht angelegt werden. Versuch es bitte noch einmal." };
     }
 
     /*
@@ -163,7 +164,7 @@ export async function createFahrzeug(
  * eine Aussage ueber etwas, das die Abfrage gerade NICHT gefunden hat, und
  * schickte die Suche auf die falsche Liste.
  */
-const EINHEIT_FEHLT = "Einheit nicht gefunden.";
+const EINHEIT_FEHLT = "Diese Einheit gibt es nicht mehr. Lade die Seite neu.";
 
 const AktivSchema = z.object({
   id: z.string().min(1),
@@ -181,7 +182,7 @@ export async function setFahrzeugAktiv(
     try {
       v = AktivSchema.parse(eingabe);
     } catch {
-      return { ok: false, fehler: "Ungültige Eingabe." };
+      return { ok: false, fehler: SEITE_VERALTET };
     }
 
     try {
@@ -195,7 +196,7 @@ export async function setFahrzeugAktiv(
     } catch {
       // DRK-309: OHNE Nomen — dieselbe Einheit kann eine Tasche sein, und die
       // Insel daneben sagt denselben Satz.
-      return { ok: false, fehler: "Der Status konnte nicht geändert werden." };
+      return { ok: false, fehler: "Der Status konnte nicht geändert werden. Versuch es bitte noch einmal." };
     }
 
     revalidatePath(FAHRZEUGE_PFAD);
@@ -205,7 +206,7 @@ export async function setFahrzeugAktiv(
 
 const EinheitenartSchema = z.object({
   id: z.string().min(1),
-  einheitenart: z.enum(EINHEITENARTEN, { message: "Fahrzeug oder Tasche wählen" }),
+  einheitenart: z.enum(EINHEITENARTEN, { message: "Wähl als Art Fahrzeug oder Tasche." }),
 });
 
 /**
@@ -238,7 +239,7 @@ export async function setEinheitenart(
 
     try {
       if (!findeFahrzeug(db, v.id)) {
-        return { ok: false, fehler: "Einheit nicht gefunden." };
+        return { ok: false, fehler: "Diese Einheit gibt es nicht mehr. Lade die Seite neu." };
       }
       // Eine Tasche gehört zu keinem Stammfahrzeug (IDA-258): der Verweis fällt mit der Art.
       db.update(lagerorte)
@@ -246,7 +247,7 @@ export async function setEinheitenart(
         .where(and(eq(lagerorte.id, v.id), eq(lagerorte.typ, "fahrzeug")))
         .run();
     } catch {
-      return { ok: false, fehler: "Art konnte nicht gespeichert werden." };
+      return { ok: false, fehler: "Die Art konnte nicht gespeichert werden. Versuch es bitte noch einmal." };
     }
 
     revalidatePath(FAHRZEUGE_PFAD);
@@ -258,9 +259,9 @@ export async function setEinheitenart(
 const SollSchema = z.object({
   id: z.string().min(1).optional(),
   fahrzeugId: z.string().min(1),
-  fachLabel: z.string().trim().min(1, "Fach darf nicht leer sein"),
-  artikelId: z.string().min(1, "Artikel wählen"),
-  soll: z.coerce.number().int().positive("Soll muss größer als 0 sein"),
+  fachLabel: z.string().trim().min(1, "Das Fach fehlt."),
+  artikelId: z.string().min(1, "Wähl einen Artikel."),
+  soll: z.coerce.number().int("Das Soll muss eine ganze Zahl sein.").positive("Das Soll muss mindestens 1 sein."),
   /** IDA-476: fehlt sie bei einer neuen Position, kommt die Position ans Ende ihres Fachs. */
   sort: z.coerce.number().int().optional(),
   /** IDA-223. Fehlt er, bleibt der gespeicherte Wert — das Soll-Feld sendet ihn nicht. */
@@ -270,7 +271,7 @@ const SollSchema = z.object({
    * den Bereich. Gespeichert wird immer `sollMaxNorm` — auch beim Fehlen, weil
    * ein hochgezogenes Soll einen alten Bereich ueberholen kann.
    */
-  sollMax: z.number().int().positive().max(9999).nullable().optional(),
+  sollMax: z.number().int("„OK bis“ muss eine ganze Zahl sein.").positive("„OK bis“ muss mindestens 1 sein.").max(9999, "„OK bis“ darf höchstens 9999 sein.").nullable().optional(),
 });
 
 /**
@@ -301,7 +302,7 @@ export async function sollPositionSetzen(
         const row = db.select().from(sollPositionen)
           .where(eq(sollPositionen.id, v.id)).get();
         if (!row || row.fahrzeugId !== v.fahrzeugId) {
-          return { ok: false, fehler: "Soll-Position nicht gefunden." };
+          return { ok: false, fehler: "Diese Soll-Position gibt es nicht mehr. Lade die Seite neu." };
         }
         const ueberschrieben = row?.templatePositionId
           ? true
@@ -338,7 +339,7 @@ export async function sollPositionSetzen(
         }).run();
       }
     } catch {
-      return { ok: false, fehler: "Soll-Position konnte nicht gespeichert werden." };
+      return { ok: false, fehler: "Die Soll-Position konnte nicht gespeichert werden. Versuch es bitte noch einmal." };
     }
 
     revalidatePath(FAHRZEUGE_PFAD);
@@ -386,7 +387,7 @@ export async function sollPositionenOrdnen(
         });
       });
     } catch {
-      return { ok: false, fehler: "Reihenfolge konnte nicht gespeichert werden." };
+      return { ok: false, fehler: "Die Reihenfolge konnte nicht gespeichert werden. Versuch es bitte noch einmal." };
     }
 
     revalidatePath(FAHRZEUGE_PFAD);
@@ -414,14 +415,14 @@ export async function sollPositionEntfernen(
     try {
       v = PositionIdSchema.parse(eingabe);
     } catch {
-      return { ok: false, fehler: "Ungültige Eingabe." };
+      return { ok: false, fehler: SEITE_VERALTET };
     }
 
     let row: typeof sollPositionen.$inferSelect | undefined;
     try {
       row = db.transaction((tx) => entferneSollPosition(tx, v.id));
     } catch {
-      return { ok: false, fehler: "Soll-Position konnte nicht entfernt werden." };
+      return { ok: false, fehler: "Die Soll-Position konnte nicht entfernt werden. Versuch es bitte noch einmal." };
     }
 
     if (row) revalidatePath(verwaltungDetailPfadIntern("fahrzeuge", row.fahrzeugId));
@@ -443,7 +444,7 @@ export async function sollPositionWiederherstellen(
     try {
       v = PositionIdSchema.parse(eingabe);
     } catch {
-      return { ok: false, fehler: "Ungültige Eingabe." };
+      return { ok: false, fehler: SEITE_VERALTET };
     }
 
     let row: typeof sollPositionen.$inferSelect | undefined;
@@ -457,7 +458,7 @@ export async function sollPositionWiederherstellen(
     } catch {
       return {
         ok: false,
-        fehler: "Soll-Position konnte nicht wiederhergestellt werden.",
+        fehler: "Die Soll-Position konnte nicht wiederhergestellt werden. Versuch es bitte noch einmal.",
       };
     }
 

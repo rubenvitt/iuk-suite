@@ -94,7 +94,9 @@ describe("portal admin actions: authorization boundary", () => {
     authMock.mockResolvedValue({ user: { groups: ["admin"] } } as never);
     await expect(
       createServiceAction(formData({ name: "X", url: "https://x.example" })),
-    ).resolves.toEqual({ ok: false, fehler: expect.stringMatching(/mindestens eine Gruppe/) });
+    ).resolves.toEqual({
+      ok: false, fehler: expect.stringMatching(/mindestens eine Gruppe/), feldFehler: { requiredGroups: expect.any(String) },
+    });
     expect(createServiceMock).not.toHaveBeenCalled();
   });
 
@@ -121,7 +123,7 @@ describe("portal admin actions: authorization boundary", () => {
   it("lehnt eine Adresse ohne http(s) ab, bevor etwas geschrieben ist (IDA-391)", async () => {
     authMock.mockResolvedValue({ user: { groups: ["admin"] } } as never);
     const ergebnis = await createServiceAction(formData({ name: "X", url: "javascript:alert(1)", isPublic: "on" }));
-    expect(ergebnis).toEqual({ ok: false, fehler: expect.stringMatching(/http/) });
+    expect(ergebnis).toEqual({ ok: false, fehler: expect.stringMatching(/http/), feldFehler: { url: expect.stringMatching(/http/) } });
     expect(createServiceMock).not.toHaveBeenCalled();
   });
 

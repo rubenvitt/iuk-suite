@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import { artikel, buchungen, chargen, lagerorte } from "../_db/schema";
@@ -224,7 +225,7 @@ describe("aussondern", () => {
     const erg = await aussondern({ chargeId: "ch-unbekannt", kommentar: "Ablauf" }, t.db);
 
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg)).toMatch(/nicht gefunden/i);
+    expect(fehlerVon(erg)).toMatch(/gibt es nicht mehr/);
     erwarteKeineNebenwirkung(anzahlVorher);
   });
 
@@ -248,7 +249,7 @@ describe("aussondern", () => {
     const erg = await aussondern({ chargeId: "ch-kommentar", kommentar: "   " }, t.db);
 
     expect(erg.ok).toBe(false);
-    expect(feldFehlerVon(erg)?.kommentar).toMatch(/Kommentar erforderlich/);
+    expect(feldFehlerVon(erg)?.kommentar).toMatch(/Der Kommentar fehlt/);
     erwarteKeineNebenwirkung(anzahlVorher);
   });
 
@@ -278,7 +279,7 @@ describe("aussondern", () => {
     const erg = await aussondern({ chargeId: "ch-defekt", kommentar: "Ablauf" }, t.db);
 
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg)).toBe("Aussondern fehlgeschlagen.");
+    expect(fehlerVon(erg)).toBe("Das Aussondern hat nicht geklappt. Versuch es bitte noch einmal.");
     expect(fehlerVon(erg)).not.toContain("db-intern");
     erwarteKeineNebenwirkung(anzahlVorher);
   });
@@ -638,9 +639,9 @@ describe("aussondernSammel", () => {
 
   it.each([
     [{ chargen: [] }, "Bitte mindestens eine Charge auswählen."],
-    [{ chargen: [{ chargeId: "ch-a", lagerortIds: [] }] }, "Ungültige Eingabe."],
-    [{ chargen: [{ chargeId: "ch-a" }] }, "Ungültige Eingabe."],
-    [{}, "Ungültige Eingabe."],
+    [{ chargen: [{ chargeId: "ch-a", lagerortIds: [] }] }, SEITE_VERALTET],
+    [{ chargen: [{ chargeId: "ch-a" }] }, SEITE_VERALTET],
+    [{}, SEITE_VERALTET],
   ])("weist eine ungueltige Eingabe ohne Nebenwirkung ab (%j)", async (eingabe, satz) => {
     const anzahlVorher = alleBuchungen().length;
 
@@ -686,7 +687,7 @@ describe("aussondernSammel", () => {
       ],
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Aussondern fehlgeschlagen." });
+    expect(erg).toEqual({ ok: false, fehler: "Das Aussondern hat nicht geklappt. Versuch es bitte noch einmal." });
     erwarteKeineNebenwirkung(anzahlVorher);
   });
 });

@@ -8,7 +8,7 @@ import { useEntwurf } from "@/core/entwurf/useEntwurf";
 import { SCHRIFT } from "@/core/theme/schrift";
 import { SPACE } from "@/core/theme/tokens";
 import { qualifikationSpeichernAction } from "../../_actions/stammdaten";
-import type { FeldFehler } from "../../_lib/actionErgebnis";
+import { ohneFeld, type FeldFehler } from "../../_lib/actionErgebnis";
 import type { QualifikationDTO } from "../../_lib/stammdaten/typen";
 import { Feld } from "./StammdatenFormular";
 
@@ -37,6 +37,7 @@ export function QualifikationFormular({
   const [rang, setRang] = useState<number | null>(eintrag?.rang ?? vorschlagRang);
   const [fehler, setFehler] = useState<string | null>(null);
   const [feldFehler, setFeldFehler] = useState<FeldFehler>({});
+  const entmarkiere = (feld: string) => setFeldFehler((alt) => ohneFeld(alt, feld));
   const [laeuft, setLaeuft] = useState(false);
   const basis = useId();
   // IDA-358: die Eingaben liegen je Qualifikation auf dem Gerät, bis das Speichern bestätigt ist.
@@ -82,8 +83,9 @@ export function QualifikationFormular({
           id={`${basis}-kurz`}
           value={kurz}
           status={feldFehler.kurz ? "error" : undefined}
+          aria-invalid={feldFehler.kurz ? true : undefined}
           aria-describedby={`${basis}-kurz-hinweis${feldFehler.kurz ? ` ${basis}-kurz-fehler` : ""}`}
-          onChange={(e) => setKurz(e.target.value)}
+          onChange={(e) => { setKurz(e.target.value); entmarkiere("kurz"); }}
         />
         <div id={`${basis}-kurz-hinweis`} style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>
           {kurzGeaendert && anzahl > 0
@@ -97,8 +99,9 @@ export function QualifikationFormular({
           id={`${basis}-lang`}
           value={lang}
           status={feldFehler.lang ? "error" : undefined}
+          aria-invalid={feldFehler.lang ? true : undefined}
           aria-describedby={feldFehler.lang ? `${basis}-lang-fehler` : undefined}
-          onChange={(e) => setLang(e.target.value)}
+          onChange={(e) => { setLang(e.target.value); entmarkiere("lang"); }}
         />
       </Feld>
 
@@ -110,8 +113,9 @@ export function QualifikationFormular({
           precision={0}
           value={rang}
           status={feldFehler.rang ? "error" : undefined}
+          aria-invalid={feldFehler.rang ? true : undefined}
           aria-describedby={`${basis}-rang-hinweis${feldFehler.rang ? ` ${basis}-rang-fehler` : ""}`}
-          onChange={(wert) => setRang(typeof wert === "number" ? wert : null)}
+          onChange={(wert) => { setRang(typeof wert === "number" ? wert : null); entmarkiere("rang"); }}
         />
         <div id={`${basis}-rang-hinweis`} style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>
           1 ist die höchste

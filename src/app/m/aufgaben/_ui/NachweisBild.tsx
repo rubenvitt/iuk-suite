@@ -26,7 +26,7 @@ import { Ikone } from "./ikonen";
 const GRUND_TEXT: Record<string, string> = {
   offen: "Bild wird geprüft…",
   befund: "Das Bild hat die Sicherheitsprüfung nicht bestanden und wird nicht angezeigt.",
-  fehler: "Prüfung gerade nicht möglich, später erneut.",
+  fehler: "Das Bild lässt sich gerade nicht prüfen. Versuch es später noch einmal.",
 };
 
 export interface NachweisBildProps {

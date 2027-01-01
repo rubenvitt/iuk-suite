@@ -31,11 +31,13 @@ export type Frage = {
   skala?: { bis: 5 | 10; links?: string; rechts?: string };
 };
 
+/** Der Baukasten nennt dazu die Nummer der Frage. */
+export const MIN_UEBER_MAX = "Bei einer Frage ist der kleinste Wert größer als der größte.";
 export const MAX_FRAGEN = 100;
 export const MAX_OPTIONEN = 50;
 export const MAX_TEXT = 500;
 
-const text = z.string().max(MAX_TEXT);
+const text = z.string().max(MAX_TEXT, `Ein Text bei den Fragen ist zu lang. Höchstens ${MAX_TEXT} Zeichen sind möglich.`);
 const RESERVIERT = new Set(["__proto__", "constructor", "prototype"]);
 const kennung = z.string().min(1).max(64);
 
@@ -63,7 +65,7 @@ export const frageSchema = z.object({
 
 export const fragenSchema = z
   .array(frageSchema)
-  .max(MAX_FRAGEN)
+  .max(MAX_FRAGEN, `Eine Umfrage kann höchstens ${MAX_FRAGEN} Fragen haben.`)
   .superRefine((fragen, ctx) => {
     const ids = new Set<string>();
     fragen.forEach((f, i) => {
@@ -86,13 +88,13 @@ export const fragenSchema = z
       }
       const braucht = ARTEN_MIT_OPTIONEN.has(f.art);
       if (braucht && (f.optionen?.length ?? 0) === 0) {
-        ctx.addIssue({ code: "custom", message: "Optionen fehlen", path: [i, "optionen"] });
+        ctx.addIssue({ code: "custom", message: "Bei einer Frage fehlen die Optionen zur Auswahl.", path: [i, "optionen"] });
       }
       if (f.art === "skala" && !f.skala) {
-        ctx.addIssue({ code: "custom", message: "Skala fehlt", path: [i, "skala"] });
+        ctx.addIssue({ code: "custom", message: "Bei einer Frage fehlt die Skala.", path: [i, "skala"] });
       }
       if (f.min !== undefined && f.max !== undefined && f.min > f.max) {
-        ctx.addIssue({ code: "custom", message: "min ist größer als max", path: [i, "min"] });
+        ctx.addIssue({ code: "custom", message: MIN_UEBER_MAX, path: [i, "min"] });
       }
     });
   });

@@ -20,23 +20,24 @@ import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
 import { lagerbuchAbgleichen } from "@/app/m/wartung/_lib/lagerbuchLauf";
 import { wartungsakteZuLagerbuch } from "@/app/m/wartung/_lib/bereitstellung";
+import { pruefFehler, pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
 const LISTENPFAD = "/m/lagerbuch/verwaltung/geraete";
-const LAGERORT_FEHLER = "Lagerort nicht gefunden oder inaktiv.";
-const GERAET_FEHLER = "Gerät nicht gefunden oder inaktiv.";
-const BARCODE_FEHLER = "Barcode bereits vergeben.";
+const LAGERORT_FEHLER = "Diesen Standort gibt es nicht mehr, oder er ist stillgelegt. Wähl einen anderen.";
+const GERAET_FEHLER = "Dieses Gerät gibt es nicht mehr, oder es ist deaktiviert. Lade die Seite neu.";
+const BARCODE_FEHLER = "Diesen Barcode hat schon ein anderes Gerät.";
 
 const TagSchema = z.string()
-  .regex(TAG_REGEX, "Datum muss YYYY-MM-DD sein")
-  .refine(istEchterKalendertag, "Datum muss ein echter Kalendertag sein");
+  .regex(TAG_REGEX, "Das Datum ist nicht vollständig. Wähl es im Kalender aus.")
+  .refine(istEchterKalendertag, "Dieses Datum gibt es nicht. Wähl es im Kalender aus.");
 const OptionalerTagSchema = z.union([z.literal(""), TagSchema]).optional();
 
 const GeraetSchema = z.object({
   id: z.string().min(1).optional(),
-  typ: z.enum(GERAETE_TYPEN),
-  name: z.string().trim().min(1, "Name darf nicht leer sein"),
+  typ: z.enum(GERAETE_TYPEN, { message: "Wähl die Klasse des Geräts." }),
+  name: z.string().trim().min(1, "Der Name fehlt."),
   barcode: z.string().trim().optional(),
-  lagerortId: z.string().min(1, "Standort wählen"),
+  lagerortId: z.string().min(1, "Wähl einen Standort."),
   anmerkung: z.string().trim().optional(),
   mtkFaellig: OptionalerTagSchema,
   beschreibung: z.string().trim().optional(),
@@ -58,7 +59,7 @@ const GeraetSchema = z.object({
    * Formular oder Entwurf von vorher kennt es nicht; dann bleibt das Fach, wie es ist (Altdaten
    * ohne Fach bleiben erlaubt, die Verwaltung warnt). Im Handlager gibt es keine Fächer: dort `null`.
    */
-  fachLabel: z.string().trim().max(80, "Höchstens 80 Zeichen").optional(),
+  fachLabel: z.string().trim().max(80, "Das Fach darf höchstens 80 Zeichen lang sein.").optional(),
 });
 
 const AktivSchema = z.object({
@@ -68,12 +69,12 @@ const AktivSchema = z.object({
 
 const UmsetzenSchema = z.object({
   geraetId: z.string().min(1),
-  lagerortId: z.string().min(1, "Standort wählen"),
+  lagerortId: z.string().min(1, "Wähl einen Standort."),
   /** IDA-441: das Fach am neuen Ort; ohne Angabe ist es dort unbekannt (`null`, Warnung). */
-  fachLabel: z.string().trim().max(80).optional(),
+  fachLabel: z.string().trim().max(80, "Das Fach darf höchstens 80 Zeichen lang sein.").optional(),
 });
 
-const FACH_FEHLER = "Fach angeben — wo liegt das Gerät auf der Einheit?";
+const FACH_FEHLER = "Gib das Fach an, in dem das Gerät auf der Einheit liegt.";
 
 type FehlerErgebnis = Extract<ActionErgebnis, { ok: false }>;
 
@@ -81,7 +82,7 @@ function validierungsFehler(e: unknown): FehlerErgebnis {
   const feldFehler = zodFehler(e);
   return {
     ok: false,
-    fehler: "Bitte die markierten Felder prüfen.",
+    fehler: pruefSatz(feldFehler),
     ...(feldFehler ? { feldFehler } : {}),
   };
 }
@@ -137,7 +138,7 @@ export async function geraetSpeichern(
        * wieder eingeräumt wird (`_lib/konstanten.ts`) — kein Platz für einen
        * Gegenstand, der geprüft werden muss.
        */
-      if (istEntnahmebox(v.lagerortId)) return festerFehler(LAGERORT_FEHLER);
+      if (istEntnahmebox(v.lagerortId)) return pruefFehler({ lagerortId: LAGERORT_FEHLER });
 
       const lagerort = db.select({ id: lagerorte.id, typ: lagerorte.typ }).from(lagerorte)
         .where(and(
@@ -145,13 +146,13 @@ export async function geraetSpeichern(
           eq(lagerorte.aktiv, true),
         ))
         .get();
-      if (!lagerort) return festerFehler(LAGERORT_FEHLER);
+      if (!lagerort) return pruefFehler({ lagerortId: LAGERORT_FEHLER });
 
       // IDA-441 — das Fach. Regel am Schema.
       const aufEinheit = lagerort.typ === "fahrzeug";
       const fachGeschickt = v.fachLabel !== undefined;
       if (aufEinheit && (!v.id || fachGeschickt) && !v.fachLabel) {
-        return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { fachLabel: FACH_FEHLER } };
+        return pruefFehler({ fachLabel: FACH_FEHLER });
       }
       const fach = !aufEinheit
         ? { fachLabel: null }
@@ -199,7 +200,7 @@ export async function geraetSpeichern(
       if (e instanceof Error && e.name === "BarcodeKollision") {
         return barcodeFehler();
       }
-      return festerFehler("Gerät konnte nicht gespeichert werden.");
+      return festerFehler("Das Gerät konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
 
     revalidate(id);
@@ -234,11 +235,11 @@ export async function geraetUmsetzen(
       if (!geraet || !geraet.aktiv) return festerFehler(GERAET_FEHLER);
 
       // Die Entnahmebox ist kein Standort (siehe `geraetSpeichern`).
-      if (istEntnahmebox(lagerortId)) return festerFehler(LAGERORT_FEHLER);
+      if (istEntnahmebox(lagerortId)) return pruefFehler({ lagerortId: LAGERORT_FEHLER });
       const ziel = db.select({ id: lagerorte.id, typ: lagerorte.typ }).from(lagerorte)
         .where(and(eq(lagerorte.id, lagerortId), eq(lagerorte.aktiv, true)))
         .get();
-      if (!ziel) return festerFehler(LAGERORT_FEHLER);
+      if (!ziel) return pruefFehler({ lagerortId: LAGERORT_FEHLER });
 
       const alt = db.select({ typ: lagerorte.typ }).from(lagerorte)
         .where(eq(lagerorte.id, geraet.lagerortId))
@@ -260,7 +261,7 @@ export async function geraetUmsetzen(
         revalidatePath(verwaltungDetailPfadIntern("fahrzeuge", lagerortId));
       }
     } catch {
-      return festerFehler("Gerät konnte nicht umgesetzt werden.");
+      return festerFehler("Das Gerät konnte nicht umgesetzt werden. Versuch es bitte noch einmal.");
     }
     return { ok: true, wert: { id: geraetId } };
   });
@@ -274,7 +275,7 @@ export async function setGeraetAktiv(
   return withAuditContext({ actor: auditActor(auditViewer) }, async (): Promise<ActionErgebnis> => {
 
     const geparst = AktivSchema.safeParse(eingabe);
-    if (!geparst.success) return festerFehler("Ungültige Eingabe.");
+    if (!geparst.success) return festerFehler(SEITE_VERALTET);
 
     try {
       db.update(geraete)
@@ -282,7 +283,7 @@ export async function setGeraetAktiv(
         .where(eq(geraete.id, geparst.data.id))
         .run();
     } catch {
-      return festerFehler("Gerätestatus konnte nicht geändert werden.");
+      return festerFehler("Der Status des Geräts konnte nicht geändert werden. Versuch es bitte noch einmal.");
     }
 
     revalidate(geparst.data.id);
@@ -302,7 +303,7 @@ export async function geraetZuBarcode(
       if (!barcode) return { ok: true, wert: null };
       return { ok: true, wert: geraetByBarcode(db, barcode) };
     } catch {
-      return festerFehler("Gerät konnte nicht gesucht werden.");
+      return festerFehler("Das Gerät konnte nicht gesucht werden. Versuch es bitte noch einmal.");
     }
   });
 }

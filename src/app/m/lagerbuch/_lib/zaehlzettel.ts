@@ -301,7 +301,7 @@ export function plane(
       case "fehlt": {
         const ziel = e.ziel[f.key]?.trim() ?? "";
         aus.push({
-          key: f.key, fehlt: ziel ? null : "Fach wählen",
+          key: f.key, fehlt: ziel ? null : "Das Fach fehlt.",
           satz: `${name(f.artikelId)} in ${fach(ziel || "?")} aufs Fahrzeug, Soll ${f.gezaehlt}`,
           aenderungen: ziel ? [{ art: "aufnehmen", artikelId: f.artikelId, fachLabel: ziel, soll: f.gezaehlt }] : [],
         });
@@ -313,7 +313,7 @@ export function plane(
         const nameNeu = n.name.trim();
         const einheit = n.einheit.trim() || STANDARD_EINHEIT;
         const kategorie = n.kategorie?.trim() || null;
-        const fehlt = !nameNeu ? "Name fehlt" : !ziel ? "Fach wählen" : null;
+        const fehlt = !nameNeu ? "Der Name fehlt." : !ziel ? "Das Fach fehlt." : null;
         aus.push({
           key: f.key, fehlt,
           satz: `Artikel ${nameNeu || f.text} anlegen (${einheit}${kategorie ? `, ${kategorie}` : ""}) `

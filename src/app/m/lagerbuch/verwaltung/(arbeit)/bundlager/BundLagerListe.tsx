@@ -23,6 +23,7 @@ import { Chip } from "../../../_ui/Chip";
 import { Suchfeld } from "../../../_ui/Suchfeld";
 import { Trefferanzeige } from "../../../_ui/Trefferanzeige";
 import s from "../../../_ui/verwaltung.module.css";
+import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 export type BundLagerZeile = {
   id: string;
@@ -84,13 +85,14 @@ function Bearbeiten({ zeile, lager, onSchliessen }: {
           nachfuellFach: werte.nachfuellFach ?? null,
         });
         if (!ergebnis.ok) {
-          setFehler(Object.values(ergebnis.feldFehler ?? {})[0] ?? ergebnis.fehler);
+          markiereFelder(form, ergebnis.feldFehler);
+          setFehler(ergebnis.fehler);
           return;
         }
         onSchliessen();
         router.refresh();
       } catch {
-        setFehler("Konnte nicht gespeichert werden.");
+        setFehler("Das Speichern hat nicht geklappt. Versuch es bitte noch einmal.");
       } finally {
         laeuftRef.current = false;
       }
@@ -115,6 +117,7 @@ function Bearbeiten({ zeile, lager, onSchliessen }: {
         form={form}
         layout="vertical"
         disabled={laeuft}
+        onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
         onFinish={speichern}
         initialValues={{
           fach: zeile.fach, mindestbestand: zeile.mindestbestand,
@@ -180,18 +183,14 @@ function Umbuchen({ zeile, lager, handlager, onSchliessen }: {
           menge: werte.menge, begruendung: werte.begruendung,
         });
         if (!ergebnis.ok) {
-          if (ergebnis.feldFehler) {
-            form.setFields(Object.entries(ergebnis.feldFehler)
-              .filter(([name]) => name === "menge" || name === "begruendung")
-              .map(([name, text]) => ({ name: name as keyof UmbuchWerte, errors: [text] })));
-          }
+          markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
           return;
         }
         onSchliessen();
         router.refresh();
       } catch {
-        setFehler("Umbuchen hat nicht geklappt.");
+        setFehler("Das Umbuchen hat nicht geklappt. Versuch es bitte noch einmal.");
       } finally {
         laeuftRef.current = false;
       }
@@ -220,6 +219,7 @@ function Umbuchen({ zeile, lager, handlager, onSchliessen }: {
         form={form}
         layout="vertical"
         disabled={laeuft}
+        onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
         onFinish={buchen}
         initialValues={{ richtung: "hin", menge: 1, begruendung: "" }}
         data-rolle="bund-umbuchen"
@@ -235,14 +235,14 @@ function Umbuchen({ zeile, lager, handlager, onSchliessen }: {
         <Form.Item
           name="menge"
           label={`Menge (${zeile.einheit}, da: ${verfuegbar})`}
-          rules={[{ required: true, message: "Menge angeben" }]}
+          rules={[{ required: true, message: "Die Menge fehlt." }]}
         >
           <InputNumber aria-label="Menge" min={1} precision={0} style={{ width: "100%" }} />
         </Form.Item>
         <Form.Item
           name="begruendung"
           label="Begründung"
-          rules={[{ required: true, whitespace: true, min: 5, message: "Bitte kurz begründen, warum umgebucht wird" }]}
+          rules={[{ required: true, whitespace: true, min: 5, message: "Begründe kurz, warum umgebucht wird (mindestens 5 Zeichen)." }]}
         >
           <Input.TextArea aria-label="Begründung" rows={3} maxLength={500} />
         </Form.Item>

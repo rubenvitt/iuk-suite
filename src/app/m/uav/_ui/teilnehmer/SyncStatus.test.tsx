@@ -66,7 +66,7 @@ describe("SyncStatus", () => {
     await status("offline");
     expect(sichtbarerText()).toContain("Offline");
     await status("fehler");
-    expect(sichtbarerText()).toContain("Sync fehlgeschlagen");
+    expect(sichtbarerText()).toContain("Noch nicht übertragen");
   });
 
   it("bestätigt nach einer Störung und blendet sich danach aus", async () => {
@@ -79,10 +79,10 @@ describe("SyncStatus", () => {
     await status("online");
     expect(sichtbarerText()).toContain("Wieder online");
     await status("syncing");
-    expect(sichtbarerText()).toContain("Synchronisiere");
+    expect(sichtbarerText()).toContain("Wird übertragen");
 
     await status("synced");
-    expect(sichtbarerText()).toContain("Synchronisiert");
+    expect(sichtbarerText()).toContain("Alles übertragen");
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(6500);

@@ -457,7 +457,7 @@ describe("InventurForm — asynchroner Abschluss", () => {
     await warteAuf(() => queryAll(".ant-alert-warning").length === 1, "Inventur-Warnung");
 
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Inventur konnte nicht gebucht werden.");
+      .toContain("Die Inventur konnte nicht gebucht werden. Versuch es bitte noch einmal.");
     expect(document.body.textContent).not.toContain("interner Fachdiensttext");
     expect(document.body.textContent).not.toContain("SQLITE geheim");
     expect(query<HTMLInputElement>("input[aria-label='Ist-Bestand Mullbinde']").value)

@@ -229,7 +229,8 @@ export function ShareDetailAktionen({
               min={1}
               step={1}
               defaultValue={10}
-              status={aufstockFehler === null ? undefined : "warning"}
+              status={aufstockFehler === null ? undefined : "error"}
+              aria-invalid={aufstockFehler === null ? undefined : true}
             />
             <Button
               className={styles.knopf}

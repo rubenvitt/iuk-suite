@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Input, InputNumber, Modal, Segmented } from "antd";
 import { aussondernAction } from "../_actions/verwaltung";
 import { AUSSONDER_GRUENDE, datumLang, mengeText, TEILBAR, type AussonderGrund } from "../_lib/mhd";
 import type { ChargeSicht } from "../_lib/typen";
+import { Feldsatz } from "./teile";
 import { useAktion } from "./useAktion";
 import s from "./verpflegung.module.css";
 
 /** Aussondern aus der Verwaltung: Menge (vorbelegt: alles), Grund, bei „Sonstiges“ ein Satz. */
 export function AussondernDialog({ charge, onClose }: { charge: ChargeSicht | null; onClose: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
+  const { laeuft, feldFehler, geaendert, fuehreAus } = useAktion();
+  const id = useId();
   const [menge, setMenge] = useState<number | null>(null);
   const [grund, setGrund] = useState<AussonderGrund>("abgelaufen");
   const [freitext, setFreitext] = useState("");
@@ -49,15 +51,22 @@ export function AussondernDialog({ charge, onClose }: { charge: ChargeSicht | nu
               precision={TEILBAR.includes(charge.einheit) ? 3 : 0}
               max={charge.menge}
               value={m}
-              onChange={(v) => setMenge(v ?? 0)}
+              onChange={(v) => { setMenge(v ?? 0); geaendert("menge"); }}
               status={feldFehler.menge ? "error" : undefined}
+              aria-invalid={feldFehler.menge ? true : undefined}
+              aria-describedby={feldFehler.menge ? `${id}-menge` : undefined}
             />
+            <Feldsatz id={`${id}-menge`} text={feldFehler.menge} />
           </label>
           <div className={s.stapel} style={{ gap: 6 }}>
             <span id="grund-titel">Grund</span>
             <Segmented<AussonderGrund> aria-labelledby="grund-titel" block value={grund} onChange={setGrund} options={AUSSONDER_GRUENDE.map((g) => ({ value: g, label: g }))} />
             {grund === "Sonstiges" && (
-              <Input aria-label="Was ist passiert?" placeholder="Was ist passiert?" maxLength={200} value={freitext} onChange={(e) => setFreitext(e.target.value)} />
+              <>
+                <Input aria-label="Was ist passiert?" placeholder="Was ist passiert?" maxLength={200} value={freitext} onChange={(e) => { setFreitext(e.target.value); geaendert("freitext"); }}
+                  status={feldFehler.freitext ? "error" : undefined} aria-invalid={feldFehler.freitext ? true : undefined} aria-describedby={feldFehler.freitext ? `${id}-freitext` : undefined} />
+                <Feldsatz id={`${id}-freitext`} text={feldFehler.freitext} />
+              </>
             )}
           </div>
         </div>

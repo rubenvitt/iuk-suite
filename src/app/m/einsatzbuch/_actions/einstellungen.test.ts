@@ -33,6 +33,6 @@ describe("einstellungenSpeichernAction", () => {
     gruppen = ["einsatzbuch-nutzer"];
     const { einstellungenSpeichernAction } = await import("./einstellungen");
     const ergebnis = await einstellungenSpeichernAction({ fristMinuten: 121, besatzung: false, bereitschaft: "X" });
-    expect(ergebnis.ok ? null : ergebnis.feldFehler?.fristMinuten).toBe("Höchstens 120 Minuten");
+    expect(ergebnis.ok ? null : ergebnis.feldFehler?.fristMinuten).toBe("Die Änderungsfrist darf höchstens 120 Minuten lang sein.");
   });
 });

@@ -470,7 +470,7 @@ describe("ReferenzFelder", () => {
   it("zeigt bei ok:false den Satz der Action und bleibt im Bearbeiten", async () => {
     mocks.speichern.mockResolvedValueOnce({
       ok: false as const,
-      fehler: "Lagerort nicht gefunden.",
+      fehler: "Diesen Lagerort gibt es nicht mehr. Lade die Seite neu.",
     });
     await mounten();
     await bearbeiten();
@@ -478,7 +478,7 @@ describe("ReferenzFelder", () => {
     await speichern();
 
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Lagerort nicht gefunden.");
+      .toContain("Diesen Lagerort gibt es nicht mehr. Lade die Seite neu.");
     expect(query<HTMLInputElement>("input[aria-label='Name']").value).toBe("O2 Reserve");
   });
 
@@ -489,7 +489,7 @@ describe("ReferenzFelder", () => {
     await speichern();
 
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Sauerstoffflasche konnte nicht gespeichert werden.");
+      .toContain("Die Sauerstoffflasche konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     expect(document.body.textContent).not.toContain("Pfad geheim");
   });
 });
@@ -519,7 +519,7 @@ describe("FlascheAktivToggle", () => {
 
     expect(schalter.getAttribute("aria-checked")).toBe("true");
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Flaschenstatus konnte nicht geändert werden.");
+      .toContain("Der Status der Flasche konnte nicht geändert werden. Versuch es bitte noch einmal.");
     expect(document.body.textContent).not.toContain("interne Einzelheit");
   });
 
@@ -546,13 +546,13 @@ describe("FlascheAktivToggle", () => {
     mocks.pruefen.mockResolvedValueOnce({ ok: false, fehler: "intern" });
     await expect(props.pruefen()).resolves.toEqual({
       loeschbar: false,
-      grund: "Löschbarkeit konnte nicht geprüft werden.",
+      grund: "Ob sich das löschen lässt, konnte nicht geprüft werden. Versuch es bitte noch einmal.",
       kannDeaktivieren: false,
     });
 
     mocks.loeschen.mockResolvedValueOnce({ ok: false, fehler: "intern" });
     await expect(props.onLoeschen()).rejects.toThrow(
-      "Sauerstoffflasche konnte nicht gelöscht werden.",
+      "Die Sauerstoffflasche konnte nicht gelöscht werden. Versuch es bitte noch einmal.",
     );
     expect(mocks.push).not.toHaveBeenCalled();
 
@@ -563,7 +563,7 @@ describe("FlascheAktivToggle", () => {
 
     mocks.deaktivieren.mockRejectedValueOnce(new Error("Pfad geheim"));
     await expect(props.onDeaktivieren?.()).rejects.toThrow(
-      "Sauerstoffflasche konnte nicht deaktiviert werden.",
+      "Die Sauerstoffflasche konnte nicht deaktiviert werden. Versuch es bitte noch einmal.",
     );
     expect(mocks.push).toHaveBeenCalledTimes(1);
 
@@ -588,7 +588,7 @@ describe("FlascheAktivToggle", () => {
     await clickPortal("[data-rolle='loeschen']");
     await warteAuf(
       () => (queryPortal(".ant-modal").textContent ?? "")
-        .includes("Sauerstoffflasche konnte nicht gelöscht werden."),
+        .includes("Das Löschen hat nicht geklappt. Versuch es bitte noch einmal."),
       "sichtbarer Löschfehler",
     );
 

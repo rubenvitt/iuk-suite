@@ -6,6 +6,7 @@ import { kommplanPerson, plan, planMitglied } from "../_db/schema";
 import { PLAN_WEG } from "./planverwaltung";
 import { NICHT_ERLAUBT, rechteAn, type Person } from "./rechte";
 import type { Bearbeiter } from "./speichern";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 
 /**
  * TEILEN IN DER ORGANISATION UND EINLADEN (`_lib/rechte.ts`) — nur Server. Jede Funktion löst Plan und Recht selbst
@@ -32,7 +33,7 @@ export const MITGLIEDER_GRENZE = 50;
 
 const ID = z.string().min(1).max(64);
 const NUTZER = z.string().trim().min(1).max(200);
-const UNGUELTIG = { ok: false, fehler: "Ungültige Anfrage." } as const;
+const UNGUELTIG = { ok: false, fehler: SEITE_VERALTET } as const;
 
 export function mitgliederVon(db: KommplanDb, planId: string): Mitglied[] {
   return db.select().from(planMitglied).where(eq(planMitglied.planId, planId)).orderBy(asc(planMitglied.name), planMitglied.nutzer).all()
@@ -108,7 +109,7 @@ export function ladeEin(db: KommplanDb, eingabe: unknown, wer: Bearbeiter, perso
   if (nutzer === p.eigentuemer) return { ok: false, fehler: "Wem der Plan gehört, der bearbeitet ihn ohnehin." };
   const mitglieder = mitgliederVon(db, planId);
   if (mitglieder.some((m) => m.nutzer === nutzer)) return { ok: true, mitglieder };
-  if (mitglieder.length >= MITGLIEDER_GRENZE) return { ok: false, fehler: `Höchstens ${MITGLIEDER_GRENZE} Eingeladene je Plan.` };
+  if (mitglieder.length >= MITGLIEDER_GRENZE) return { ok: false, fehler: `Mehr als ${MITGLIEDER_GRENZE} Personen lassen sich nicht zu einem Plan einladen.` };
   const name = nameZu(db, nutzer, verzeichnis);
   if (name === null) return { ok: false, fehler: "Diese Person ist unbekannt. Sie muss die Kommunikationspläne einmal geöffnet haben." };
   db.insert(planMitglied).values({ planId, nutzer, name, eingeladenAm: new Date(jetzt), eingeladenVon: wer.name }).onConflictDoNothing().run();

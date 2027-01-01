@@ -127,7 +127,7 @@ describe("BeachtungEditor mit laufender Beachtung", () => {
   });
 
   it("zeigt den Satz der Action, wenn das Speichern scheitert", async () => {
-    mocks.beachtungSetzen.mockResolvedValue({ ok: false, fehler: "BZ-Gerät nicht gefunden." });
+    mocks.beachtungSetzen.mockResolvedValue({ ok: false, fehler: "Dieses BZ-Gerät gibt es nicht mehr. Lade die Seite neu." });
     await mount(
       <BeachtungEditor geraetId="bz-1" hinweis="Display flackert" seitText={null} />,
     );
@@ -135,7 +135,7 @@ describe("BeachtungEditor mit laufender Beachtung", () => {
     await click("button.ant-btn-primary");
     await warteAufAction();
 
-    expect(query("[role='alert']").textContent).toContain("BZ-Gerät nicht gefunden.");
+    expect(query("[role='alert']").textContent).toContain("Dieses BZ-Gerät gibt es nicht mehr. Lade die Seite neu.");
   });
 
   it("meldet auch einen geworfenen Fehler als Satz statt als leere Fläche", async () => {
@@ -148,7 +148,7 @@ describe("BeachtungEditor mit laufender Beachtung", () => {
     await warteAufAction();
 
     const meldung = query("[role='alert']").textContent ?? "";
-    expect(meldung).toContain("Beachtung konnte nicht gespeichert werden.");
+    expect(meldung).toContain("Die Beachtung konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     // Der interne Fehlertext gehört nicht auf den Schirm.
     expect(meldung).not.toContain("Netz weg");
   });

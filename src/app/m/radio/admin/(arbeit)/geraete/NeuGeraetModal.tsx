@@ -60,13 +60,14 @@ export type NeuGeraetModalProps = {
 export function NeuGeraetModal({ aufSchliessen }: NeuGeraetModalProps) {
   const [issi, setIssi] = useState("");
   const [fehler, setFehler] = useState<string | null>(null);
+  const [amFeld, setAmFeld] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
 
   const anlegen = async () => {
     const sauber = issi.trim();
     if (!sauber) {
-      // 1:1 aus `DeviceFields.tsx:64` — der Text der Pflichtfeldregel des Bestands.
-      setFehler("ISSI ist erforderlich");
+      setFehler("Gib die ISSI ein.");
+      setAmFeld(true);
       return;
     }
     setLaeuft(true);
@@ -78,6 +79,7 @@ export function NeuGeraetModal({ aufSchliessen }: NeuGeraetModalProps) {
       return;
     }
     setFehler(ergebnis.fehler);
+    setAmFeld(ergebnis.feld === "issi");
   };
 
   return (
@@ -97,7 +99,13 @@ export function NeuGeraetModal({ aufSchliessen }: NeuGeraetModalProps) {
         <Input
           id="radio-neu-issi"
           value={issi}
-          onChange={(e) => setIssi(e.target.value)}
+          onChange={(e) => {
+            setIssi(e.target.value);
+            setFehler(null);
+          }}
+          status={fehler !== null && amFeld ? "error" : undefined}
+          aria-invalid={fehler !== null && amFeld ? true : undefined}
+          aria-describedby={fehler !== null ? "radio-neu-fehler" : undefined}
           data-rolle="radio-neu-issi"
         />
       </div>
@@ -107,7 +115,7 @@ export function NeuGeraetModal({ aufSchliessen }: NeuGeraetModalProps) {
           (`src/core/theme/theme.ts:32-33`) — ein roter Kasten saehe aus wie die
           Primaeraktion (Falle 3). Dieselbe Form wie `_ui/RueckgabeDialog.tsx:320-322`.
         */
-        <p className={s.dialogFehler} role="alert" data-rolle="radio-neu-fehler">
+        <p id="radio-neu-fehler" className={s.dialogFehler} role="alert" data-rolle="radio-neu-fehler">
           {fehler}
         </p>
       )}

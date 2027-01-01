@@ -85,8 +85,9 @@ export function SuchlageVerbindung({ start }: { start: { adresse: string; sperre
                 placeholder="https://…/kiosk#…"
                 autoComplete="off"
                 status={feldFehler ? "error" : undefined}
+                aria-invalid={feldFehler ? true : undefined}
                 aria-describedby={feldFehler ? "einstellung-suchlage-link-fehler" : undefined}
-                onChange={(e) => setLink(e.target.value)}
+                onChange={(e) => { setLink(e.target.value); setFeldFehler(undefined); }}
               />
             </Feld>
             <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>

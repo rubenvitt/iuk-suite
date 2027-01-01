@@ -30,7 +30,7 @@ function Anzeige({ link, ansichten }: { link: HallenlinkDTO; ansichten: Ansichte
   return (
     <div className={s.anzeige}>
       <label htmlFor={id} className={s.klein}>Zeigt</label>
-      <Select id={id} aria-label={`Ansichten für ${link.bezeichnung}`} mode="multiple" value={wahl} options={ansichten} loading={laeuft} optionFilterProp="label" placeholder="wie am Bildschirm geöffnet" onChange={setze} />
+      <Select id={id} aria-label={`Ansichten für ${link.bezeichnung}`} mode="multiple" value={wahl} options={ansichten} loading={laeuft} placeholder="wie am Bildschirm geöffnet" onChange={setze} />
     </div>
   );
 }

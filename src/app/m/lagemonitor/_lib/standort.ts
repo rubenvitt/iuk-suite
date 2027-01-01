@@ -105,12 +105,14 @@ export function listeStandorte(db: LagemonitorDb, q: Quellen = QUELLEN): { je: R
   };
 }
 
-const koordinate = (grenze: number) =>
-  z.number({ error: "Bitte eine Zahl angeben." }).min(-grenze, `Zwischen -${grenze} und ${grenze}.`).max(grenze, `Zwischen -${grenze} und ${grenze}.`);
+const koordinate = (feld: string, grenze: number) => {
+  const satz = `Der ${feld} muss zwischen -${grenze} und ${grenze} liegen.`;
+  return z.number({ error: `Bitte den ${feld} als Zahl angeben.` }).min(-grenze, satz).max(grenze, satz);
+};
 
 const gemeinsam = {
   zugangId: z.string().min(1).max(64),
-  name: z.string().trim().min(1, "Bitte einen Namen angeben.").max(60, "Höchstens 60 Zeichen."),
+  name: z.string().trim().min(1, "Bitte einen Namen angeben.").max(60, "Der Name darf höchstens 60 Zeichen lang sein."),
 };
 
 export const standortEingabe = z.discriminatedUnion("art", [
@@ -118,14 +120,14 @@ export const standortEingabe = z.discriminatedUnion("art", [
     ...gemeinsam,
     art: z.literal("gps"),
     fahrzeugId: z.string({ error: "Bitte ein Fahrzeug wählen." }).min(1, "Bitte ein Fahrzeug wählen.").max(64),
-    breite: koordinate(90).nullable(),
-    laenge: koordinate(180).nullable(),
+    breite: koordinate("Breitengrad", 90).nullable(),
+    laenge: koordinate("Längengrad", 180).nullable(),
   }).strict(),
   z.object({
     ...gemeinsam,
     art: z.literal("fest"),
-    breite: koordinate(90),
-    laenge: koordinate(180),
+    breite: koordinate("Breitengrad", 90),
+    laenge: koordinate("Längengrad", 180),
     zeichen: z.string({ error: "Bitte ein Zeichen wählen." }).min(1, "Bitte ein Zeichen wählen.").max(80),
   }).strict(),
 ]);
@@ -140,7 +142,7 @@ export function setzeStandort(db: LagemonitorDb, e: StandortEingabe, q: Quellen 
   if (!db.select({ id: zugang.id }).from(zugang).where(eq(zugang.id, e.zugangId)).get()) return { ok: false, fehler: "Diesen Zugang gibt es nicht mehr." };
   if (e.art === "gps") {
     const f = db.select().from(fahrzeug).where(eq(fahrzeug.id, e.fahrzeugId)).get();
-    if (!f) return { ok: false, fehler: "Dieses Fahrzeug steht nicht (mehr) auf der Karte." };
+    if (!f) return { ok: false, fehler: "Dieses Fahrzeug steht nicht mehr auf der Karte. Bitte wähl ein anderes." };
     if (f.zugangId !== null && f.zugangId !== e.zugangId) return { ok: false, fehler: "Dieses Fahrzeug meldet schon über einen anderen Zugang." };
     db.transaction((tx) => {
       tx.update(fahrzeug).set({ zugangId: null }).where(and(eq(fahrzeug.zugangId, e.zugangId), ne(fahrzeug.id, f.id))).run();
@@ -150,7 +152,7 @@ export function setzeStandort(db: LagemonitorDb, e: StandortEingabe, q: Quellen 
     });
     return { ok: true };
   }
-  if (!sicher(() => q.svg([e.zeichen]), {})[e.zeichen]) return { ok: false, fehler: "Dieses Zeichen gibt es nicht (mehr)." };
+  if (!sicher(() => q.svg([e.zeichen]), {})[e.zeichen]) return { ok: false, fehler: "Dieses Zeichen gibt es nicht mehr. Bitte wähl ein anderes." };
   db.transaction((tx) => {
     tx.update(fahrzeug).set({ zugangId: null }).where(eq(fahrzeug.zugangId, e.zugangId)).run();
     tx.update(zugang).set({ ortName: e.name, ortBreite: e.breite, ortLaenge: e.laenge, ortZeichen: e.zeichen }).where(eq(zugang.id, e.zugangId)).run();

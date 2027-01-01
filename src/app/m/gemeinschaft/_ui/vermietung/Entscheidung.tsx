@@ -121,9 +121,10 @@ export function useEntscheidung(): Entscheidung {
       okButtonProps={{ disabled: grund.trim().length < 5, loading: laeuft }} onCancel={() => setOffen(null)} onOk={bestaetigen} destroyOnHidden>
       {offen ? <p style={{ marginTop: 0 }}><b>{offen.a.anlass}</b> · {zeitraumText(offen.a.von, offen.a.bis)}</p> : null}
       <label htmlFor="begruendung" style={{ display: "block", marginBottom: 6 }}>Begründung <span className={s.neben}>(sieht die anfragende Person)</span></label>
-      <Input.TextArea id="begruendung" rows={4} maxLength={1000} value={grund} onChange={(ev) => setGrund(ev.target.value)}
-        placeholder="Zum Beispiel: An dem Abend ist die Bar schon vergeben. Frag gern für einen anderen Tag an." status={fehler ? "warning" : undefined} />
-      {fehler ? <p className={s.neben} role="alert" style={{ marginBottom: 0 }}>{fehler}</p> : null}
+      <Input.TextArea id="begruendung" rows={4} maxLength={1000} value={grund} onChange={(ev) => { setGrund(ev.target.value); setFehler(null); }}
+        placeholder="Zum Beispiel: An dem Abend ist die Bar schon vergeben. Frag gern für einen anderen Tag an." status={fehler ? "error" : undefined}
+        aria-invalid={fehler ? true : undefined} aria-describedby={fehler ? "begruendung-fehler" : undefined} />
+      {fehler ? <p id="begruendung-fehler" className={s.neben} role="alert" style={{ marginBottom: 0 }}>{fehler}</p> : null}
     </Modal>
   );
   return { zusagen, begruenden, dialog };

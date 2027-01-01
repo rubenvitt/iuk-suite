@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { cloneElement, useId, useState, type ReactElement, type ReactNode } from "react";
 import { App, Button, Input, Radio, Select } from "antd";
 import { Zeitfelder, type Zeitraum } from "@/core/formular/Zeitfelder";
 import { veranstaltungLoeschenAction, veranstaltungSpeichernAction } from "../_actions/veranstaltung";
@@ -8,12 +8,22 @@ import type { FeldFehler } from "../_lib/actionErgebnis";
 import { ARTEN, ART_TITEL, STATUS, STATUS_TITEL, type VeranstaltungArt, type VeranstaltungDTO, type VeranstaltungStatus } from "../_lib/typen";
 import s from "./veranstaltungen.module.css";
 
-function Feld({ titel, fehler, hilfe, children }: { titel: string; fehler?: string; hilfe?: ReactNode; children: ReactNode }) {
+function Feld({ titel, hilfe, fehler, beiAenderung, children }: {
+  titel: string; hilfe?: ReactNode; fehler?: string;
+  /** Nimmt den Fehler des Felds weg, sobald es geändert wird. */
+  beiAenderung?: () => void;
+  children: ReactElement<{ onChange?: (...a: never[]) => void }>;
+}) {
+  const id = useId();
+  const markiert = {
+    status: "error", "aria-invalid": true, "aria-describedby": id,
+    onChange: (...a: never[]) => { beiAenderung?.(); children.props.onChange?.(...a); },
+  };
   return (
     <label className={s.feld}>
       <span className={s.feldTitel}>{titel}</span>
-      {children}
-      {fehler ? <span className={s.feldFehler} role="alert">{fehler}</span> : hilfe ? <span className={s.neben}>{hilfe}</span> : null}
+      {fehler ? cloneElement(children, markiert) : children}
+      {fehler ? <span id={id} className={s.feldFehler} role="alert">{fehler}</span> : hilfe ? <span className={s.neben}>{hilfe}</span> : null}
     </label>
   );
 }
@@ -34,6 +44,7 @@ export function VeranstaltungFormular({ veranstaltung, darfLoeschen, onFertig }:
   const [zeitraum, setZeitraum] = useState<Zeitraum>({ von: veranstaltung?.von ?? null, bis: veranstaltung?.bis ?? null });
   const [bemerkung, setBemerkung] = useState(veranstaltung?.bemerkung ?? "");
   const [fehler, setFehler] = useState<FeldFehler>({});
+  const an = (feld: string) => ({ fehler: fehler[feld], beiAenderung: () => setFehler((f) => ({ ...f, [feld]: "" })) });
   const [laeuft, setLaeuft] = useState(false);
 
   async function speichern() {
@@ -64,17 +75,17 @@ export function VeranstaltungFormular({ veranstaltung, darfLoeschen, onFertig }:
       onOk: async () => {
         const r = await veranstaltungLoeschenAction(veranstaltung.id).catch(() => null);
         if (r?.ok) onFertig();
-        else void message.warning(r?.fehler ?? "Die Veranstaltung ließ sich nicht löschen.");
+        else void message.warning(r?.fehler ?? "Die Veranstaltung ließ sich nicht löschen. Bitte noch einmal versuchen.");
       },
     });
   }
 
-  const zeitFehler = fehler.bis ?? fehler.von;
+  const zeitFehler = fehler.bis || fehler.von;
   return (
     <div>
-      <Feld titel="Name" fehler={fehler.name}>
-        <Input value={name} aria-required status={fehler.name ? "error" : undefined} aria-invalid={!!fehler.name} maxLength={120} placeholder="z. B. Stadtfest Uelzen"
-          onChange={(e) => { setName(e.target.value); if (e.target.value.trim()) setFehler((f) => (f.name === NAME_FEHLT ? { ...f, name: "" } : f)); }} />
+      <Feld titel="Name" {...an("name")}>
+        <Input value={name} aria-required maxLength={120} placeholder="z. B. Stadtfest Uelzen"
+          onChange={(e) => setName(e.target.value)} />
       </Feld>
       <Feld titel="Art">
         <Select value={art} onChange={setArt} options={ARTEN.map((a) => ({ value: a, label: ART_TITEL[a] }))} />
@@ -85,12 +96,12 @@ export function VeranstaltungFormular({ veranstaltung, darfLoeschen, onFertig }:
       <div className={s.feld} role="group" aria-label="Zeitraum">
         <span className={s.feldTitel}>Zeitraum</span>
         <Zeitfelder wert={zeitraum} pflicht fehlerId={zeitFehler ? "veranstaltung-zeitraum-fehler" : undefined}
-          onChange={(z) => { setZeitraum(z); if (z.von !== null && z.bis !== null) setFehler((f) => (f.bis === ZEIT_FEHLT ? { ...f, bis: "" } : f)); }} />
+          onChange={(z) => { setZeitraum(z); setFehler((f) => (f.bis === ZEIT_FEHLT && (z.von === null || z.bis === null) ? f : { ...f, von: "", bis: "" })); }} />
         {zeitFehler ? <span id="veranstaltung-zeitraum-fehler" className={s.feldFehler} role="alert">{zeitFehler}</span> : <span className={s.neben}>Höchstens 14 Tage.</span>}
       </div>
-      <Feld titel="Ort" fehler={fehler.ort}><Input value={ort} onChange={(e) => setOrt(e.target.value)} maxLength={120} /></Feld>
-      <Feld titel="Veranstalter" fehler={fehler.veranstalter}><Input value={veranstalter} onChange={(e) => setVeranstalter(e.target.value)} maxLength={120} /></Feld>
-      <Feld titel="Bemerkung" fehler={fehler.bemerkung}>
+      <Feld titel="Ort" {...an("ort")}><Input value={ort} onChange={(e) => setOrt(e.target.value)} maxLength={120} /></Feld>
+      <Feld titel="Veranstalter" {...an("veranstalter")}><Input value={veranstalter} onChange={(e) => setVeranstalter(e.target.value)} maxLength={120} /></Feld>
+      <Feld titel="Bemerkung" {...an("bemerkung")}>
         <Input.TextArea value={bemerkung} onChange={(e) => setBemerkung(e.target.value)} maxLength={2000} autoSize={{ minRows: 3, maxRows: 8 }} />
       </Feld>
       <div className={s.knoepfe}>

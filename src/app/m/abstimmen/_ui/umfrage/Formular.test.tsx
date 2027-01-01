@@ -243,12 +243,12 @@ describe("Absenden", () => {
   });
 
   it("Server meldet eine Frage, die hier nicht steht: allgemeine Meldung statt Zähler ohne Ziel", async () => {
-    abgeben.mockResolvedValue({ ok: false, fehler: "Bitte prüfe deine Antworten.", felder: { "f-weg": "Bitte beantworte diese Frage." } });
+    abgeben.mockResolvedValue({ ok: false, fehler: "Die Fragen haben sich inzwischen geändert.", felder: { "f-weg": "Bitte beantworte diese Frage." } });
     await mount(formular());
     await waehle("f-abend", "Gut");
     await waehle("f-wieder", "Ja");
     await submitForm();
-    expect(query('[role="alert"]').textContent).toContain("Bitte prüfe deine Antworten.");
+    expect(query('[role="alert"]').textContent).toContain("Die Fragen haben sich inzwischen geändert.");
     expect(document.body.textContent).not.toContain("fehlt noch etwas");
   });
 
@@ -269,7 +269,7 @@ describe("Absenden", () => {
   });
 
   it("Meldungen des Servers je Frage landen an der Frage; die Eingaben bleiben stehen", async () => {
-    abgeben.mockResolvedValue({ ok: false, fehler: "Bitte prüfe deine Antworten.", felder: { "f-wieder": "Bitte wähle Ja oder Nein." } });
+    abgeben.mockResolvedValue({ ok: false, fehler: "Die Fragen haben sich inzwischen geändert.", felder: { "f-wieder": "Bitte wähle Ja oder Nein." } });
     await mount(formular());
     await waehle("f-abend", "Gut");
     await waehle("f-wieder", "Ja");

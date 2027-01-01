@@ -17,6 +17,7 @@ import {
 } from "../_lib/sammelAenderung";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { HANDLAGER_ID } from "../_lib/konstanten";
+import { pruefFehler, pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
 const ARTIKEL_PFAD = "/m/lagerbuch/verwaltung/artikel";
 
@@ -32,7 +33,7 @@ const KategorieFeld = z
   .transform((wert) => (wert === undefined ? undefined : kategorieNormalisieren(wert)))
   .refine(
     (wert) => wert == null || wert.length <= KATEGORIE_MAX_LAENGE,
-    `Kategorie darf höchstens ${KATEGORIE_MAX_LAENGE} Zeichen haben`,
+    `Die Kategorie darf höchstens ${KATEGORIE_MAX_LAENGE} Zeichen lang sein.`,
   );
 
 /**
@@ -47,13 +48,13 @@ const PackungMengeFeld = z.preprocess(
   (w) => (w === "" ? null : w), z.union([z.null(), z.coerce.number()]).optional());
 
 const CreateSchema = z.object({
-  name: z.string().trim().min(1, "Name darf nicht leer sein"),
-  einheit: z.string().trim().min(1, "Einheit darf nicht leer sein"),
-  fach: z.string().trim().min(1, "Fach darf nicht leer sein"),
+  name: z.string().trim().min(1, "Der Name fehlt."),
+  einheit: z.string().trim().min(1, "Die Einheit fehlt."),
+  fach: z.string().trim().min(1, "Das Fach fehlt."),
   mindestbestand: z.coerce
     .number()
-    .int()
-    .min(0, "Mindestbestand darf nicht negativ sein"),
+    .int("Der Mindestbestand muss eine ganze Zahl sein.")
+    .min(0, "Der Mindestbestand darf nicht unter 0 liegen."),
   kategorie: KategorieFeld,
   packungEinheit: PackungEinheitFeld,
   packungMenge: PackungMengeFeld,
@@ -84,14 +85,14 @@ function dublettenSatz(treffer: { name: string; aktiv: boolean }[]): string {
 }
 
 const UpdateSchema = z.object({
-  name: z.string().trim().min(1, "Name darf nicht leer sein").optional(),
+  name: z.string().trim().min(1, "Der Name fehlt.").optional(),
   mindestbestand: z.coerce
     .number()
-    .int()
-    .min(0, "Mindestbestand darf nicht negativ sein")
+    .int("Der Mindestbestand muss eine ganze Zahl sein.")
+    .min(0, "Der Mindestbestand darf nicht unter 0 liegen.")
     .optional(),
-  fach: z.string().trim().min(1, "Fach darf nicht leer sein").optional(),
-  einheit: z.string().trim().min(1, "Einheit darf nicht leer sein").optional(),
+  fach: z.string().trim().min(1, "Das Fach fehlt.").optional(),
+  einheit: z.string().trim().min(1, "Die Einheit fehlt.").optional(),
   kategorie: KategorieFeld,
   packungEinheit: PackungEinheitFeld,
   packungMenge: PackungMengeFeld,
@@ -109,7 +110,7 @@ function validierungsFehler(
   const feldFehler = zodFehler(e);
   return {
     ok: false,
-    fehler: "Bitte die markierten Felder prüfen.",
+    fehler: pruefSatz(feldFehler),
     ...(feldFehler ? { feldFehler } : {}),
   };
 }
@@ -117,7 +118,7 @@ function validierungsFehler(
 function packungsFehler(
   f: { feld: "packungEinheit" | "packungMenge"; fehler: string },
 ): Extract<ActionErgebnis, { ok: false }> {
-  return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { [f.feld]: f.fehler } };
+  return pruefFehler({ [f.feld]: f.fehler });
 }
 
 /**
@@ -146,7 +147,7 @@ export async function createArtikel(
     const packung = pruefePackung(v, v.einheit);
     if (!packung.ok) return packungsFehler(packung);
     const platzFehler = pruefePlatzSchraenke(db, HANDLAGER_ID, v);
-    if (platzFehler) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: platzFehler };
+    if (platzFehler) return pruefFehler(platzFehler);
 
     if (!v.dublettBestaetigt) {
       const treffer = gleichnamige(db, v.name);
@@ -199,7 +200,7 @@ export async function updateArtikel(
     if (v.einheit !== undefined) aenderung.einheit = v.einheit;
     if (v.kategorie !== undefined) aenderung.kategorie = v.kategorie;
     const platzFehler = pruefePlatzSchraenke(db, HANDLAGER_ID, v);
-    if (platzFehler) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: platzFehler };
+    if (platzFehler) return pruefFehler(platzFehler);
     Object.assign(aenderung, platzAenderung(v));
 
     /*
@@ -241,7 +242,7 @@ export async function setArtikelAktiv(
     try {
       v = AktivSchema.parse(eingabe);
     } catch {
-      return { ok: false, fehler: "Ungültige Eingabe." };
+      return { ok: false, fehler: SEITE_VERALTET };
     }
 
     db.update(artikel).set({ aktiv: v.aktiv }).where(eq(artikel.id, v.id)).run();
@@ -276,10 +277,10 @@ const SammelSchema = z.object({
   ids: z
     .array(z.string().min(1))
     .min(1, "Bitte mindestens einen Artikel auswählen.")
-    .max(SAMMEL_MAX_ARTIKEL, "Zu viele Artikel auf einmal."),
+    .max(SAMMEL_MAX_ARTIKEL, "Das sind zu viele Artikel auf einmal. Wähl weniger aus."),
   aenderung: z.object({
     kategorie: KategorieFeld,
-    fach: z.string().trim().min(1, "Fach darf nicht leer sein").optional(),
+    fach: z.string().trim().min(1, "Das Fach fehlt.").optional(),
     aktiv: z.boolean().optional(),
   }),
 });

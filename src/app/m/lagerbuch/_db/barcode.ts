@@ -8,7 +8,7 @@ export type BarcodeBesitzer = {
 };
 
 function wirfBarcodeKollision(): never {
-  const fehler = new Error("Barcode bereits vergeben.");
+  const fehler = new Error("Diesen Barcode hat schon ein anderes Gerät.");
   fehler.name = "BarcodeKollision";
   throw fehler;
 }

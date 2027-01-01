@@ -43,6 +43,10 @@ async function dateiSchritt<T>(schritt: "vorschau" | "uebernehmen", datei: File,
   return (await antwort.json()) as ActionErgebnis<T>;
 }
 
+function Feldsatz({ id, text }: { id: string; text?: string }) {
+  return text ? <div id={id} role="alert" style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>{text}</div> : null;
+}
+
 /**
  * Der Abgleich mit der Quelle in zwei Schritten: „Vorschau“ liest und plant (schreibt nichts),
  * „Übernehmen“ speichert den Filter, liest neu und schreibt. Wer am Filter scheitert, erscheint nur
@@ -55,11 +59,19 @@ export function Abgleich({ start, quelle }: { start: Importfilter; quelle: Quell
   const [filter, setFilter] = useState<Importfilter>(start);
   const [plan, setPlan] = useState<Abgleichplan | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Ein Fehler an einer einzelnen Gruppe heißt `gruppenEin.3`; markiert wird das Feld davor. */
+  const [feldFehler, setFeldFehler] = useState<Record<string, string>>({});
+  const zeigeFehler = (e: { fehler: string; feldFehler?: Record<string, string> }) => {
+    setFehler(e.fehler);
+    setFeldFehler(Object.fromEntries(Object.entries(e.feldFehler ?? {}).map(([k, satz]) => [k.split(".")[0], satz])));
+  };
   const [laeuft, setLaeuft] = useState<"vorschau" | "uebernehmen" | null>(null);
 
   function aendere(neu: Importfilter): void {
     setFilter(neu);
     setPlan(null);
+    setFeldFehler({});
+    setFehler(null);
   }
 
   async function vorschau(f: Importfilter = filter): Promise<void> {
@@ -70,7 +82,7 @@ export function Abgleich({ start, quelle }: { start: Importfilter; quelle: Quell
         ? datei ? await dateiSchritt<Abgleichplan>("vorschau", datei, f) : { ok: false as const, fehler: "Bitte zuerst eine Excel-Datei wählen." }
         : await vorschauAction(f);
       if (e.ok) setPlan(e.wert);
-      else setFehler(e.fehler);
+      else zeigeFehler(e);
     } catch {
       setFehler("Die Vorschau ist fehlgeschlagen. Bitte noch einmal versuchen.");
     } finally {
@@ -90,7 +102,7 @@ export function Abgleich({ start, quelle }: { start: Importfilter; quelle: Quell
         setPlan(null);
         // Die Server Action frischt die Seite selbst auf, der Route Handler nicht.
         if (quelle === "datei") router.refresh();
-      } else setFehler(e.fehler);
+      } else zeigeFehler(e);
     } catch {
       setFehler("Der Abgleich ist fehlgeschlagen. Bitte noch einmal versuchen.");
     } finally {
@@ -155,13 +167,14 @@ export function Abgleich({ start, quelle }: { start: Importfilter; quelle: Quell
 
       <section aria-labelledby="importfilter" style={{ display: "grid", gap: SPACE.md, maxWidth: 640 }}>
         <h2 id="importfilter" style={{ ...SCHRIFT.unterTitel, margin: 0 }}>Importfilter</h2>
-        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset style={{ border: 0, padding: 0, margin: 0 }} aria-describedby={feldFehler.status ? "status-fehler" : undefined}>
           <legend style={{ ...SCHRIFT.neben, marginBlockEnd: SPACE.xs }}>{quelle === "hiorg" ? "Kontostatus in HiOrg" : "Kontostatus"}</legend>
           <Checkbox.Group
             value={filter.status}
             onChange={(werte) => aendere({ ...filter, status: werte as Importfilter["status"] })}
             options={WAEHLBARE_STATUS.map((s) => ({ value: s, label: STATUS_TEXT[s], style: { minHeight: 44, alignItems: "center" } }))}
           />
+          <Feldsatz id="status-fehler" text={feldFehler.status} />
         </fieldset>
         <div>
           <label htmlFor="gruppen-ein" style={{ ...SCHRIFT.neben, display: "block", marginBlockEnd: SPACE.xs }}>
@@ -169,6 +182,9 @@ export function Abgleich({ start, quelle }: { start: Importfilter; quelle: Quell
           </label>
           <Select
             id="gruppen-ein"
+            status={feldFehler.gruppenEin ? "error" : undefined}
+            aria-invalid={feldFehler.gruppenEin ? true : undefined}
+            aria-describedby={feldFehler.gruppenEin ? "gruppen-ein-fehler" : undefined}
             mode="tags"
             style={{ width: "100%" }}
             value={filter.gruppenEin}
@@ -176,6 +192,7 @@ export function Abgleich({ start, quelle }: { start: Importfilter; quelle: Quell
             onChange={(werte: string[]) => aendere({ ...filter, gruppenEin: werte })}
             placeholder="z. B. Bereitschaft"
           />
+          <Feldsatz id="gruppen-ein-fehler" text={feldFehler.gruppenEin} />
         </div>
         <div>
           <label htmlFor="gruppen-aus" style={{ ...SCHRIFT.neben, display: "block", marginBlockEnd: SPACE.xs }}>
@@ -183,6 +200,9 @@ export function Abgleich({ start, quelle }: { start: Importfilter; quelle: Quell
           </label>
           <Select
             id="gruppen-aus"
+            status={feldFehler.gruppenAus ? "error" : undefined}
+            aria-invalid={feldFehler.gruppenAus ? true : undefined}
+            aria-describedby={feldFehler.gruppenAus ? "gruppen-aus-fehler" : undefined}
             mode="tags"
             style={{ width: "100%" }}
             value={filter.gruppenAus}
@@ -190,6 +210,7 @@ export function Abgleich({ start, quelle }: { start: Importfilter; quelle: Quell
             onChange={(werte: string[]) => aendere({ ...filter, gruppenAus: werte })}
             placeholder="z. B. Passive, Fördermitglieder"
           />
+          <Feldsatz id="gruppen-aus-fehler" text={feldFehler.gruppenAus} />
         </div>
         <div>
           <Button

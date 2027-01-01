@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { cloneElement, useEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { Alert, Button, Card, Space } from "antd";
 import { SPACE } from "@/core/theme/tokens";
 import { SCHRIFT } from "../_lib/schrift";
 import { Ikone } from "./ikonen";
 import s from "./verwaltung.module.css";
+import { FeldSatz } from "./FeldSatz";
+import { fokusNachSpeichern, useFeldMarkierung } from "./feldFehler";
 
 export type StammdatenFeld = { name: string; wert: ReactNode };
 
@@ -66,6 +68,14 @@ export function Stammdaten({
     if (bearbeiten) formular.current?.querySelector<HTMLElement>("input")?.focus();
     else bearbeitenKnopf.current?.focus();
   }, [bearbeiten]);
+
+  // Nach einem Fehler zum ersten markierten Feld.
+  useEffect(() => {
+    if (!fehler) return;
+    fokusNachSpeichern(() => {
+      formular.current?.querySelector<HTMLElement>("input[aria-invalid='true']")?.focus();
+    });
+  }, [fehler]);
 
   function umschalten(an: boolean): void {
     umgeschaltet.current = true;
@@ -148,13 +158,24 @@ export function Stammdaten({
   );
 }
 
-/** Feldname über der Eingabe — die Beschriftung umschliesst das Feld. */
-export function StammdatenEingabe({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * Feldname über der Eingabe — die Beschriftung umschliesst das Feld. Mit `fehler` steht der Satz
+ * darunter, und die Eingabe ist markiert (IDA-537).
+ */
+export function StammdatenEingabe({ label, fehler, children }: {
+  label: string;
+  fehler?: string;
+  children: ReactElement;
+}) {
+  const marke = useFeldMarkierung(fehler);
   return (
     // 4 = SPACE.xs — enger Abstand zwischen Feldname und Eingabe.
-    <label style={{ display: "grid", gap: SPACE.xs }}>
-      <span style={SCHRIFT.feldname}>{label}</span>
-      {children}
-    </label>
+    <div style={{ display: "grid", gap: SPACE.xs, alignContent: "start" }}>
+      <label style={{ display: "grid", gap: SPACE.xs }}>
+        <span style={SCHRIFT.feldname}>{label}</span>
+        {cloneElement(children, marke.eingabe)}
+      </label>
+      <FeldSatz {...marke} />
+    </div>
   );
 }

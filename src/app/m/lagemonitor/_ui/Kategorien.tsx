@@ -6,7 +6,7 @@ import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { SCHRIFT } from "@/core/theme/schrift";
 import { SPACE } from "@/core/theme/tokens";
 import { kategorieAendernAction, kategorieAnlegenAction, kategorieLoeschenAction } from "../_actions/verwaltung";
-import type { FeldFehler } from "../_lib/actionErgebnis";
+import { ohneFeld, type FeldFehler } from "../_lib/actionErgebnis";
 import { FARBEN, KATEGORIE_NAME_MAX, KATEGORIEN_MAX, VERSCHWINDEN, VORLAEUFE, ZEICHEN, ZEICHEN_TEXT, type KategorieDTO, type KategorieEingabe } from "../_lib/kategorieRegeln";
 import { KategorieMarke } from "./KategorieMarke";
 import v from "./verwaltung.module.css";
@@ -169,10 +169,10 @@ function KategorieFormular({
           maxLength={KATEGORIE_NAME_MAX}
           showCount
           placeholder="zum Beispiel Lagemeldung"
-          status={feldFehler.name ? "error" : undefined}
-          onChange={(x) => setE({ ...e, name: x.target.value })}
+          status={feldFehler.name ? "error" : undefined} aria-invalid={feldFehler.name ? true : undefined} aria-describedby={feldFehler.name ? `${basis}-name-fehler` : undefined}
+          onChange={(x) => { setE({ ...e, name: x.target.value }); setFeldFehler((alt) => ohneFeld(alt, "name")); }}
         />
-        {feldFehler.name ? <div style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>{feldFehler.name}</div> : null}
+        {feldFehler.name ? <div id={`${basis}-name-fehler`} style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>{feldFehler.name}</div> : null}
       </div>
       <div style={{ display: "grid", gap: SPACE.xs }}>
         <span style={SCHRIFT.neben} id={`${basis}-zeichen`}>

@@ -240,8 +240,6 @@ function Filterleiste({
       <Select
         data-rolle="radio-ausleihen-geraetefeld"
         allowClear
-        showSearch
-        optionFilterProp="label"
         aria-label="Gerät"
         placeholder="Alle Geräte"
         className={s.suchfeld}

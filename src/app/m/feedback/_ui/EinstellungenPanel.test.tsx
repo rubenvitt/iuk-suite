@@ -184,7 +184,7 @@ describe("EinstellungenPanel — Gruppe bearbeiten (§2.6 Punkt 1)", () => {
     useActionStateMock.mockImplementation(() => [
       {
         ok: false,
-        fieldErrors: { name: "Name fehlt" },
+        fieldErrors: { name: "Gib der Gruppe einen Namen." },
         values: { name: "", closeAfterHours: "72" },
       } satisfies FormState,
       () => {},
@@ -194,7 +194,7 @@ describe("EinstellungenPanel — Gruppe bearbeiten (§2.6 Punkt 1)", () => {
     await aufklappen();
 
     const inhalt = query(".ant-collapse-body");
-    expect(inhalt.textContent).toContain("Name fehlt");
+    expect(inhalt.textContent).toContain("Gib der Gruppe einen Namen.");
     expect(query('input[name="name"]').getAttribute("aria-invalid")).toBe("true");
     // Eingaben gehen nicht verloren.
     expect(query<HTMLInputElement>('input[name="closeAfterHours"]').value).toBe("72");
@@ -208,7 +208,7 @@ describe("EinstellungenPanel — Leitung (§2.6 Punkt 2)", () => {
     useActionStateMock.mockImplementation(() => [
       {
         ok: false,
-        fieldErrors: { closeAfterHours: "Frist ungültig — ganze Stunden über 0" },
+        fieldErrors: { closeAfterHours: "Die Frist muss eine ganze Zahl an Stunden über 0 sein." },
         values: { name: "Bereitschaft Mitte", closeAfterHours: "0" },
       } satisfies FormState,
       () => {},
@@ -218,7 +218,7 @@ describe("EinstellungenPanel — Leitung (§2.6 Punkt 2)", () => {
     await aufklappen();
 
     expect(query<HTMLInputElement>('input[name="closeAfterHours"]').value).toBe("0");
-    expect(query(".ant-collapse-body").textContent).toContain("Frist ungültig");
+    expect(query(".ant-collapse-body").textContent).toContain("Die Frist muss eine ganze Zahl");
   });
 });
 

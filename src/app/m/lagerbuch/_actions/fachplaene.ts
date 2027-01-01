@@ -32,9 +32,10 @@ import { stammTypen } from "../_lib/stammTypen";
 import { naechsteSortierung, REIHENFOLGE_VERALTET, vollstaendigeReihenfolge } from "../_lib/reihenfolge";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
+import { pruefFehler } from "@/core/formular/fehler";
 
 const LISTENPFAD = "/m/lagerbuch/verwaltung/fachplaene";
-const NAME_VERGEBEN = "Dieser Name ist bereits vergeben.";
+const NAME_VERGEBEN = "Diesen Namen gibt es schon. Wähl einen anderen.";
 const FACH_VERGEBEN = "Dieses Fach gibt es in diesem Plan schon.";
 
 type FehlerErgebnis = Extract<ActionErgebnis, { ok: false }>;
@@ -42,7 +43,7 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 function validierungsFehler(e: unknown): FehlerErgebnis {
   const feldFehler = zodFehler(e);
-  return { ok: false, fehler: "Bitte die markierten Felder prüfen.", ...(feldFehler ? { feldFehler } : {}) };
+  return pruefFehler(feldFehler);
 }
 const festerFehler = (fehler: string): FehlerErgebnis => ({ ok: false, fehler });
 const istEindeutigkeit = (e: unknown) => e instanceof Error && /UNIQUE constraint failed/.test(e.message);
@@ -54,7 +55,7 @@ function revalidate(planId?: string, einheiten: string[] = []) {
   for (const id of einheiten) revalidatePath(verwaltungDetailPfadIntern("fahrzeuge", id));
 }
 
-const NameSchema = z.string().trim().min(1, "Name darf nicht leer sein").max(80, "Höchstens 80 Zeichen");
+const NameSchema = z.string().trim().min(1, "Der Name fehlt.").max(80, "Der Name darf höchstens 80 Zeichen lang sein.");
 
 const PlanSchema = z.object({ name: NameSchema });
 
@@ -68,7 +69,7 @@ export async function fachplanAnlegen(eingabe: unknown, db: DB = getDb()): Promi
       db.insert(fachplaene).values({ id, name: geparst.data.name, createdAt: new Date() }).run();
     } catch (e) {
       if (istEindeutigkeit(e)) return { ok: false, fehler: NAME_VERGEBEN, feldFehler: { name: NAME_VERGEBEN } };
-      return festerFehler("Fachplan konnte nicht angelegt werden.");
+      return festerFehler("Der Fachplan konnte nicht angelegt werden. Versuch es bitte noch einmal.");
     }
     revalidate(id);
     return { ok: true, wert: { id } };
@@ -85,10 +86,10 @@ export async function fachplanUmbenennen(eingabe: unknown, db: DB = getDb()): Pr
     try {
       const r = db.update(fachplaene).set({ name: geparst.data.name })
         .where(eq(fachplaene.id, geparst.data.id)).run();
-      if (r.changes === 0) return festerFehler("Fachplan nicht gefunden.");
+      if (r.changes === 0) return festerFehler("Diesen Fachplan gibt es nicht mehr. Lade die Seite neu.");
     } catch (e) {
       if (istEindeutigkeit(e)) return { ok: false, fehler: NAME_VERGEBEN, feldFehler: { name: NAME_VERGEBEN } };
-      return festerFehler("Fachplan konnte nicht umbenannt werden.");
+      return festerFehler("Der Fachplan konnte nicht umbenannt werden. Versuch es bitte noch einmal.");
     }
     revalidate(geparst.data.id);
     return { ok: true };
@@ -127,8 +128,8 @@ const FachSchema = z.object({
   fachplanId: z.string().min(1),
   id: z.string().min(1).optional(),
   name: NameSchema,
-  seite: z.enum(SEITEN, { message: "Seite wählen" }),
-  reihenfolge: z.coerce.number().int("Ganze Zahl").min(1, "Ab 1").max(99, "Höchstens 99"),
+  seite: z.enum(SEITEN, { message: "Wähl die Seite, auf der das Fach liegt." }),
+  reihenfolge: z.coerce.number().int("Die Reihenfolge muss eine ganze Zahl sein.").min(1, "Die Reihenfolge beginnt bei 1.").max(99, "Die Reihenfolge darf höchstens 99 sein."),
 });
 
 /**
@@ -169,7 +170,7 @@ export async function fachSpeichern(eingabe: unknown, db: DB = getDb()): Promise
     if (!geparst.success) return validierungsFehler(geparst.error);
     const v = geparst.data;
     const plan = db.select({ id: fachplaene.id }).from(fachplaene).where(eq(fachplaene.id, v.fachplanId)).get();
-    if (!plan) return festerFehler("Fachplan nicht gefunden.");
+    if (!plan) return festerFehler("Diesen Fachplan gibt es nicht mehr. Lade die Seite neu.");
     const id = v.id ?? newId();
     let einheiten: string[] = [];
     try {
@@ -195,9 +196,9 @@ export async function fachSpeichern(eingabe: unknown, db: DB = getDb()): Promise
         }
       });
     } catch (e) {
-      if (e instanceof FachFehlt) return festerFehler("Fach nicht gefunden.");
+      if (e instanceof FachFehlt) return festerFehler("Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
       if (istEindeutigkeit(e)) return { ok: false, fehler: FACH_VERGEBEN, feldFehler: { name: FACH_VERGEBEN } };
-      return festerFehler("Fach konnte nicht gespeichert werden.");
+      return festerFehler("Das Fach konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
     revalidate(v.fachplanId, einheiten);
     return { ok: true, wert: { id } };
@@ -228,7 +229,7 @@ export async function faecherOrdnen(eingabe: unknown, db: DB = getDb()): Promise
         v.ids.forEach((id, i) => tx.update(faecher).set({ schritt: i + 1 }).where(eq(faecher.id, id)).run());
       });
     } catch {
-      return festerFehler("Reihenfolge konnte nicht gespeichert werden.");
+      return festerFehler("Die Reihenfolge konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
     const einheiten = db.select({ id: lagerorte.id }).from(lagerorte)
       .where(eq(lagerorte.fachplanId, v.fachplanId)).all().map((e) => e.id);
@@ -261,7 +262,7 @@ export async function grundrissSpeichern(eingabe: unknown, db: DB = getDb()): Pr
     if (!geparst.success) return validierungsFehler(geparst.error);
     const v = geparst.data;
     const plan = db.select({ id: fachplaene.id }).from(fachplaene).where(eq(fachplaene.id, v.fachplanId)).get();
-    if (!plan) return festerFehler("Fachplan nicht gefunden.");
+    if (!plan) return festerFehler("Diesen Fachplan gibt es nicht mehr. Lade die Seite neu.");
     const vorhanden = new Set(db.select({ id: faecher.id }).from(faecher).where(eq(faecher.fachplanId, v.fachplanId)).all().map((f) => f.id));
     if (v.kaesten.some((k) => !vorhanden.has(k.id))) return festerFehler(REIHENFOLGE_VERALTET);
     try {
@@ -272,7 +273,7 @@ export async function grundrissSpeichern(eingabe: unknown, db: DB = getDb()): Pr
         }
       });
     } catch {
-      return festerFehler("Lagekarte konnte nicht gespeichert werden.");
+      return festerFehler("Die Lagekarte konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
     const einheiten = db.select({ id: lagerorte.id }).from(lagerorte)
       .where(eq(lagerorte.fachplanId, v.fachplanId)).all().map((e) => e.id);
@@ -287,7 +288,7 @@ export async function fachLoeschen(eingabe: unknown, db: DB = getDb()): Promise<
     const geparst = IdSchema.safeParse(eingabe);
     if (!geparst.success) return validierungsFehler(geparst.error);
     const fach = db.select({ fachplanId: faecher.fachplanId }).from(faecher).where(eq(faecher.id, geparst.data.id)).get();
-    if (!fach) return festerFehler("Fach nicht gefunden.");
+    if (!fach) return festerFehler("Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
     db.delete(faecher).where(eq(faecher.id, geparst.data.id)).run();
     revalidate(fach.fachplanId);
     return { ok: true };
@@ -308,11 +309,11 @@ export async function fachplanZuweisen(eingabe: unknown, db: DB = getDb()): Prom
     if (!geparst.success) return validierungsFehler(geparst.error);
     const { einheitId, fachplanId } = geparst.data;
     const einheit = db.select({ typ: lagerorte.typ }).from(lagerorte).where(eq(lagerorte.id, einheitId)).get();
-    if (!einheit || einheit.typ !== "fahrzeug") return festerFehler("Einheit nicht gefunden.");
+    if (!einheit || einheit.typ !== "fahrzeug") return festerFehler("Diese Einheit gibt es nicht mehr. Lade die Seite neu.");
     if (fachplanId) {
       const plan = db.select({ id: fachplaene.id, einheitId: fachplaene.einheitId }).from(fachplaene)
         .where(eq(fachplaene.id, fachplanId)).get();
-      if (!plan) return festerFehler("Fachplan nicht gefunden.");
+      if (!plan) return festerFehler("Diesen Fachplan gibt es nicht mehr. Lade die Seite neu.");
       if (plan.einheitId !== null && plan.einheitId !== einheitId) {
         return festerFehler("Dieser Fachplan gehört zu einer anderen Einheit.");
       }
@@ -343,7 +344,7 @@ export async function eigenenFachplanAnlegen(eingabe: unknown, db: DB = getDb())
     const { einheitId, art } = geparst.data;
     const einheit = db.select({ name: lagerorte.name, typ: lagerorte.typ }).from(lagerorte)
       .where(eq(lagerorte.id, einheitId)).get();
-    if (!einheit || einheit.typ !== "fahrzeug") return festerFehler("Einheit nicht gefunden.");
+    if (!einheit || einheit.typ !== "fahrzeug") return festerFehler("Diese Einheit gibt es nicht mehr. Lade die Seite neu.");
     const vorschlaege = eigenerPlanVorschlaegeFuerEinheit(db, einheitId, stammTypen());
     if (!vorschlaege) return festerFehler("Diese Einheit hat schon einen eigenen Fachplan.");
     const vorschlag = vorschlaege.find((v) => v.art === art);
@@ -362,7 +363,7 @@ export async function eigenenFachplanAnlegen(eingabe: unknown, db: DB = getDb())
       });
     } catch (e) {
       if (istEindeutigkeit(e)) return festerFehler("Diese Einheit hat schon einen eigenen Fachplan.");
-      return festerFehler("Fachplan konnte nicht angelegt werden.");
+      return festerFehler("Der Fachplan konnte nicht angelegt werden. Versuch es bitte noch einmal.");
     }
     revalidate(id, [einheitId]);
     return { ok: true, wert: { id } };

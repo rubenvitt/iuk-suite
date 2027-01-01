@@ -16,6 +16,7 @@ import type {
 import type { UpdateStand } from "../../../_lib/updateStand";
 import { VIkone } from "../../../_ui/verwaltungIkonen";
 import u from "../../../_ui/update.module.css";
+import { vorschlagSuche } from "@/core/formular/auswahl";
 
 /**
  * INSEL 7 — DER UPDATE-MODUS (`Spec:4509`, §5.6.1; Aufgabe V17).
@@ -139,7 +140,7 @@ const UPDATE_TEXTE = {
   fehlerPlatzhalter: "Was ist schiefgegangen? z. B. Gerät startet nicht",
   fehlerSpeichern: "Fehler speichern",
   /** Ein Wurf der Action (Funkloch, neuer Stand ausgerollt) — sonst dreht der Knopf ewig. */
-  keineVerbindung: "Nicht gespeichert: keine Verbindung. Bitte nochmal versuchen.",
+  keineVerbindung: "Nicht gespeichert, keine Verbindung. Versuch es bitte noch einmal.",
 } as const;
 
 const FORTSCHRITT_WORT: Record<FahrzeugFortschritt, string> = {
@@ -348,6 +349,7 @@ export function UpdateSuche({
             onChange={(wert) => setZiel(wert ?? "")}
             placeholder={UPDATE_TEXTE.zielPlatzhalter}
             options={versionen.map((v) => ({ value: v }))}
+                showSearch={vorschlagSuche(versionen)}
             /* jsdom kennt keine Elementhoehen; mit Virtualisierung rendert die Liste in Tests nie
                (`_ui/EntleiherFeld.tsx`, derselbe Grund). */
             virtual={false}
@@ -732,7 +734,10 @@ function UpdateKarte({ zeile, ziel }: { zeile: UpdateKarteZeile; ziel: string })
     /* 1:1 `UpdateDeviceCard.tsx:32`, `:34`: leerer Text laeuft nicht los, gesendet wird der
        getrimmte. Die Wahrheit ist die Pruefung in `notizAnfuegenAction`. */
     const sauber = text.trim();
-    if (sauber === "") return;
+    if (sauber === "") {
+      setFehler("Schreib zuerst eine Anmerkung.");
+      return;
+    }
     setLaeuft(true);
     setFehler(null);
     const ergebnis = await sicher(() => notizAnfuegenAction(zeile.id, sauber));

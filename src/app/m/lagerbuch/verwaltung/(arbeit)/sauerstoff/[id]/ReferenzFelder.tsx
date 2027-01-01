@@ -11,10 +11,12 @@ import {
 } from "../../../../_lib/domain/o2";
 import { Stammdaten, StammdatenEingabe } from "../../../../_ui/Stammdaten";
 import { MonatsFeld } from "../../../../_ui/MonatsFeld";
-import { monatAusPicker } from "../../../../_ui/monat";
+import { keinMonat, monatAusPicker } from "../../../../_ui/monat";
 import { fmtVerfallLang } from "../../../../_lib/format";
+import { vorschlagSuche } from "@/core/formular/auswahl";
+import { ohneFelder } from "../../../../_ui/feldFehler";
 
-const SPEICHER_FEHLER = "Sauerstoffflasche konnte nicht gespeichert werden.";
+const SPEICHER_FEHLER = "Die Sauerstoffflasche konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
 
 type ReferenzWerte = {
   id: string;
@@ -63,12 +65,14 @@ export function ReferenzFelder({
   const [bearbeiten, setBearbeiten] = useState(false);
   const [entwurf, setEntwurf] = useState<ReferenzWerte>(start);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [feldFehler, setFeldFehler] = useState<Record<string, string>>({});
   /** IDA-448: getippter Text im Monatsfeld, der kein Monat ist (s. `MonatsFeld`). */
   const [verfallUngueltig, setVerfallUngueltig] = useState<string | null>(null);
   const [laeuft, starten] = useTransition();
 
   function umschalten(an: boolean): void {
     setFehler(null);
+    setFeldFehler({});
     setVerfallUngueltig(null);
     setEntwurf(start);
     setBearbeiten(an);
@@ -76,12 +80,16 @@ export function ReferenzFelder({
 
   function aendern(aenderung: Partial<ReferenzWerte>): void {
     setEntwurf((vorher) => ({ ...vorher, ...aenderung }));
+    setFeldFehler((vorher) => ohneFelder(vorher, aenderung));
   }
 
   function speichern(): void {
     setFehler(null);
+    setFeldFehler({});
     if (verfallUngueltig) {
-      setFehler(`„${verfallUngueltig}“ ist kein Monat. Bitte als MM/JJJJ eintragen.`);
+      const satz = keinMonat(verfallUngueltig);
+      setFehler(satz);
+      setFeldFehler({ verfall: satz });
       return;
     }
     starten(async () => {
@@ -105,6 +113,7 @@ export function ReferenzFelder({
           // unterscheidet „Lagerort nicht gefunden." von einem Schreibfehler
           // und sagt der Person, ob neu laden oder erneut versuchen hilft.
           setFehler(ergebnis.fehler);
+          setFeldFehler(ergebnis.feldFehler ?? {});
           return;
         }
         setBearbeiten(false);
@@ -148,25 +157,29 @@ export function ReferenzFelder({
       eingaben={(
         <>
           {faecher !== null ? (
-            <StammdatenEingabe label="Fach">
+            <StammdatenEingabe label="Fach" fehler={feldFehler.fachLabel}>
               <AutoComplete
                 aria-label="Fach"
                 value={entwurf.fachLabel ?? ""}
                 options={faecher.map((f) => ({ value: f }))}
+                showSearch={vorschlagSuche(faecher)}
                 onChange={(fachLabel: string) => aendern({ fachLabel })}
                 style={{ width: "100%" }}
               />
             </StammdatenEingabe>
           ) : null}
-          <StammdatenEingabe label="Verfall (vom Etikett)">
+          <StammdatenEingabe label="Verfall (vom Etikett)" fehler={feldFehler.verfall}>
             <MonatsFeld
               aria-label="Verfall vom Etikett"
               value={entwurf.verfall ? dayjs(`${entwurf.verfall}-01`) : null}
               onChange={(wert) => aendern({ verfall: monatAusPicker(wert) ?? null })}
-              onUngueltig={setVerfallUngueltig}
+              onUngueltig={(text) => {
+                setVerfallUngueltig(text);
+                setFeldFehler((vorher) => ohneFelder(vorher, { verfall: null }));
+              }}
             />
           </StammdatenEingabe>
-          <StammdatenEingabe label="Name">
+          <StammdatenEingabe label="Name" fehler={feldFehler.name}>
             <Input
               aria-label="Name"
               autoComplete="off"
@@ -174,7 +187,7 @@ export function ReferenzFelder({
               onChange={(ereignis) => aendern({ name: ereignis.target.value })}
             />
           </StammdatenEingabe>
-          <StammdatenEingabe label="Größe (l)">
+          <StammdatenEingabe label="Größe (l)" fehler={feldFehler.groesseLiter}>
             <InputNumber<number>
               min={1}
               precision={0}
@@ -184,7 +197,7 @@ export function ReferenzFelder({
               style={{ width: "100%" }}
             />
           </StammdatenEingabe>
-          <StammdatenEingabe label="Nennfülldruck (bar)">
+          <StammdatenEingabe label="Nennfülldruck (bar)" fehler={feldFehler.nennfuelldruckBar}>
             <InputNumber<number>
               min={1}
               precision={0}
@@ -196,7 +209,7 @@ export function ReferenzFelder({
               style={{ width: "100%" }}
             />
           </StammdatenEingabe>
-          <StammdatenEingabe label="Wechselhinweis ab (%)">
+          <StammdatenEingabe label="Wechselhinweis ab (%)" fehler={feldFehler.wechselAbProzent}>
             <InputNumber<number>
               min={O2_WECHSEL_MIN_PROZENT}
               max={O2_WECHSEL_MAX_PROZENT}

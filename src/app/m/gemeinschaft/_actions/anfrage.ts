@@ -19,6 +19,7 @@ import { scanneVertrag, scanSatz } from "../_lib/vertragScan";
 import { unterschriftAusDataUrl } from "../_lib/vertragUnterschrift";
 import { pruefeAnfrage, type Ergebnis } from "../_lib/vermietungEingabe";
 import { requireGemeinschaftHostAktion } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 /*
  * Die Actions ohne Anmeldung: Bar anfragen und Anfrage zurückziehen (IDA-315).
@@ -66,7 +67,7 @@ export async function anfrageSendenAction(eingabe: unknown): Promise<Ergebnis<{ 
   const viewer = await auth().then((s) => s?.user ?? null, () => null);
   const jetzt = Date.now();
   const p = pruefeAnfrage(eingabe, jetzt);
-  if (!p.ok) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: p.feldFehler };
+  if (!p.ok) return pruefFehler(p.feldFehler);
   if (p.wert.webseite.trim() !== "") return { ok: true, wert: { code: neuerLinkCode() } };
   const sendung = sendungAus(eingabe);
   const frueher = sendung ? codeDerSendung(getDb(), sendung) : null;

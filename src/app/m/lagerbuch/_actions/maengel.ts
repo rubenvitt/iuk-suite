@@ -14,7 +14,7 @@ import { requireLagerbuchAdmin } from "../_lib/zugang";
 
 const ErledigenSchema = z.object({
   id: z.string().min(1),
-  vermerk: z.string().max(VERMERK_MAX).transform((v) => v.trim() || null),
+  vermerk: z.string().max(VERMERK_MAX, `Der Vermerk darf höchstens ${VERMERK_MAX} Zeichen lang sein.`).transform((v) => v.trim() || null),
 });
 
 const IdSchema = z.object({ id: z.string().min(1) });
@@ -30,7 +30,7 @@ export async function mangelErledigen(eingabe: unknown, db: DB = getDb()): Promi
     const v = ErledigenSchema.safeParse(eingabe);
     if (!v.success) return { ok: false, fehler: `Der Vermerk darf höchstens ${VERMERK_MAX} Zeichen lang sein.` };
     if (!erledigeMangel(db, v.data.id, viewer.sub, v.data.vermerk, new Date())) {
-      return { ok: false, fehler: "Dieser Mangel ist schon erledigt oder existiert nicht mehr." };
+      return { ok: false, fehler: "Dieser Mangel ist schon erledigt oder existiert nicht mehr. Lade die Seite neu." };
     }
     aktualisiere();
     return { ok: true };
@@ -42,7 +42,7 @@ export async function mangelWiederOeffnen(eingabe: unknown, db: DB = getDb()): P
   return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionAusgang> => {
     const v = IdSchema.safeParse(eingabe);
     if (!v.success || !oeffneMangelWieder(db, v.data.id)) {
-      return { ok: false, fehler: "Dieser Mangel ist schon offen oder existiert nicht mehr." };
+      return { ok: false, fehler: "Dieser Mangel ist schon offen oder existiert nicht mehr. Lade die Seite neu." };
     }
     aktualisiere();
     return { ok: true };

@@ -185,7 +185,7 @@ describe("LoeschDialog: die Vorpruefung", () => {
     );
     await warte();
     expect(queryPortal(".ant-modal").textContent).toContain(
-      "Die Prüfung ist fehlgeschlagen — bitte erneut versuchen.",
+      "Ob sich das löschen lässt, konnte nicht geprüft werden. Versuch es bitte noch einmal.",
     );
     expect(existsPortal("[data-rolle='loeschen']")).toBe(false);
   });
@@ -356,7 +356,7 @@ describe("LoeschDialog: Actions", () => {
     await fillPortal(".ant-modal input", "X");
     await clickPortal("[data-rolle='loeschen']");
     await warte();
-    expect(queryPortal(".ant-modal").textContent).toContain("konnte nicht gelöscht werden");
+    expect(queryPortal(".ant-modal").textContent).toContain("Das Löschen hat nicht geklappt");
     expect(fertig).not.toHaveBeenCalled();
     expect(schliessen).not.toHaveBeenCalled();
   });
@@ -380,7 +380,7 @@ describe("LoeschDialog: Actions", () => {
     await clickPortal("[data-rolle='deaktivieren']");
     await warte();
     expect(queryPortal(".ant-modal").textContent).toContain(
-      "Zugangscode konnte nicht deaktiviert werden.",
+      "Das Sperren hat nicht geklappt. Versuch es bitte noch einmal.",
     );
   });
 
@@ -548,7 +548,7 @@ describe("LoeschDialog: Actions", () => {
       neueMeldungSichtbar: textNachAltemReject.includes(
         "Neue Öffnung ohne alten Action-Fehler",
       ),
-      alterFehlerSichtbar: textNachAltemReject.includes("konnte nicht gelöscht werden"),
+      alterFehlerSichtbar: textNachAltemReject.includes("Das Löschen hat nicht geklappt"),
     }).toEqual({
       actionAufrufe: 1,
       fertigAufrufe: 0,
@@ -563,7 +563,7 @@ describe("LoeschDialog: Actions", () => {
     await warte();
     expect(loeschen).toHaveBeenCalledTimes(2);
     expect(queryPortal(".ant-modal").textContent).toContain(
-      "Artikel konnte nicht gelöscht werden.",
+      "Das Löschen hat nicht geklappt. Versuch es bitte noch einmal.",
     );
   });
 

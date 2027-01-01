@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { and, eq } from "drizzle-orm";
 import { readFileSync } from "node:fs";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
@@ -380,7 +381,7 @@ describe("Action-Vertrag", () => {
     ["loescheElement", () => loescheElement("ungueltig" as ElementArt, "", t.db)],
     ["deaktiviereElement", () => deaktiviereElement("ungueltig" as ElementArt, "", t.db)],
   ])("%s weist ungueltige Nutzlast ohne Revalidierung zurueck", async (_name, aufruf) => {
-    expect(await aufruf()).toEqual({ ok: false, fehler: "Ungültige Anfrage." });
+    expect(await aufruf()).toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(revalidiert).toEqual([]);
   });
 });

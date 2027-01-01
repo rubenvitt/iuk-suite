@@ -1,7 +1,7 @@
 "use client";
 
 import { AutoComplete } from "antd";
-import { kategorieSchluessel } from "../_lib/kategorie";
+import { vorschlagSuche } from "@/core/formular/auswahl";
 
 type KategorieEingabeProps = {
   /** Die schon vergebenen Kategorien, je eine Schreibweise (`kategorieOptionen`). */
@@ -11,6 +11,9 @@ type KategorieEingabeProps = {
   onChange?: (wert: string) => void;
   onBlur?: () => void;
   "aria-label"?: string;
+  status?: "error";
+  "aria-invalid"?: boolean | "true" | "false";
+  "aria-describedby"?: string;
 };
 
 /**
@@ -26,20 +29,17 @@ type KategorieEingabeProps = {
  * Kein `size` (CLAUDE.md, Falle 4).
  */
 export function KategorieEingabe({
-  kategorien, id, value, onChange, onBlur, "aria-label": ariaLabel,
+  kategorien, id, value, onChange, onBlur, "aria-label": ariaLabel, ...rest
 }: KategorieEingabeProps) {
   return (
     <AutoComplete
+      {...rest}
       id={id}
       value={value}
       onChange={onChange}
       onBlur={onBlur}
       options={kategorien.map((kategorie) => ({ value: kategorie }))}
-      showSearch={{
-        filterOption: (eingabe, option) => (
-          kategorieSchluessel(String(option?.value ?? "")).includes(kategorieSchluessel(eingabe))
-        ),
-      }}
+      showSearch={vorschlagSuche(kategorien)}
       aria-label={ariaLabel}
       style={{ width: "100%" }}
     />

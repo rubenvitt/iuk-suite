@@ -46,7 +46,7 @@ export function GegenbuchenAktion({
         if (r.ok) beiErfolg(r.wert.ids);
         else setFehler(r.fehler);
       } catch {
-        setFehler("Keine Verbindung — nichts gegengebucht.");
+        setFehler("Keine Verbindung. Es wurde nichts gegengebucht. Versuch es bitte noch einmal.");
       } finally {
         sperre.current = false;
       }

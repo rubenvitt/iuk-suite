@@ -120,7 +120,7 @@ describe("ZaehlzettelErfassung", () => {
     await clickElement(knopf("Aufs Fahrzeug, Soll 2"));
     await clickElement(knopf("1 Änderung speichern"));
     await ruhe();
-    expect(queryPortal(".ant-modal").textContent).toContain("Fach wählen");
+    expect(queryPortal(".ant-modal").textContent).toContain("Das Fach fehlt.");
     expect(queryPortal<HTMLButtonElement>(".ant-modal .ant-btn-primary").disabled).toBe(true);
   });
 

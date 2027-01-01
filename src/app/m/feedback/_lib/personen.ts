@@ -66,7 +66,7 @@ export const SUCHE_MIN_ZEICHEN = 2;
  * Auskunft — das Konto existiert schlicht nicht mit dieser Adresse.
  */
 export const FEHLER_EMAIL_UNBEKANNT =
-  "Diese E-Mail ist unbekannt — bitte die Schreibweise prüfen oder den Namen eintippen.";
+  "Diese E-Mail kennen wir nicht. Prüf die Schreibweise oder tipp den Namen ein.";
 
 /**
  * Dieselbe Lage OHNE Verzeichnis (nicht konfiguriert oder nicht erreichbar):
@@ -74,7 +74,7 @@ export const FEHLER_EMAIL_UNBEKANNT =
  * Quelle und die fuellt sich nur durch Anmelden.
  */
 export const FEHLER_EMAIL_UNBEKANNT_OHNE_VERZEICHNIS =
-  "Diese E-Mail ist unbekannt — die Person muss die Verwaltung einmal geöffnet haben.";
+  "Diese E-Mail kennen wir nicht. Die Person muss die Verwaltung einmal geöffnet haben.";
 
 /**
  * Mehrere Konten auf einer Adresse. Die E-Mail ist im Verzeichnis weder
@@ -89,7 +89,7 @@ export const FEHLER_EMAIL_UNBEKANNT_OHNE_VERZEICHNIS =
  * Fehlzuordnung kostet eine Fehlersuche.
  */
 export const FEHLER_EMAIL_MEHRDEUTIG =
-  "Diese E-Mail gehört zu mehreren Konten — bitte die Person aus der Liste wählen.";
+  "Diese E-Mail gehört zu mehreren Konten. Wähl die Person aus der Liste.";
 
 function suchfeld(p: { userId: string; name: string | null; email: string | null }): string {
   return `${p.name ?? ""} ${p.email ?? ""} ${p.userId}`.toLowerCase();

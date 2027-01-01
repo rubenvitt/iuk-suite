@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Button, Input, Modal } from "antd";
 import { freigebenAction, zurueckweisenAction } from "../actions";
 import type { FreigabeZeile } from "../_db/queries";
 import { NACHWEIS_ART_TEXT } from "../_lib/anzeige";
-import { FORM_START, feldFehler, feldWert } from "../_lib/formState";
+import { FORM_START, feldWert } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { SCHRIFT } from "@/core/theme/schrift";
 import { SPACE } from "@/core/theme/tokens";
 import { AufgabenZeile } from "./AufgabenZeile";
@@ -310,11 +311,13 @@ function ZurueckweisenModal({
   onClose: () => void;
 }) {
   const [state, formAction, isPending] = useActionState(zurueckweisenAction, FORM_START);
-  const begruendungFehler = feldFehler(state, "begruendung");
+  const formRef = useRef<HTMLFormElement>(null);
+  const marken = useFeldMarken(state, formRef);
+  const begruendungFehler = marken.fehler("begruendung");
 
   return (
     <Modal open onCancel={onClose} footer={null} title={`„${aufgabe.titel}“ zurückweisen`}>
-      <form action={formAction} style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
+      <form ref={formRef} onChange={marken.beiEingabe} action={formAction} style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <input type="hidden" name="aufgabeId" value={feldWert(state, "aufgabeId", aufgabe.id)} />
 
         <div>

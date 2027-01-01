@@ -16,6 +16,7 @@ import { monatAusPicker } from "../../../../../_ui/monat";
 import { MonatsFeld, useMonatsPruefung } from "../../../../../_ui/MonatsFeld";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { EntwurfZeile } from "../../../../../_ui/EntwurfZeile";
+import { loescheMarkierung, markiereFelder } from "../../../../../_ui/feldFehler";
 
 export type KontrolleLevelDto = {
   label: string | null;
@@ -60,11 +61,6 @@ const FORM_FELDER = new Set<keyof KontrolleWerte>([
  */
 const SCHMALES_FELD: CSSProperties = { width: "100%", maxWidth: 200 };
 
-const ANZAHL_FEHLT = "Bitte eine Anzahl eingeben.";
-
-function istFormFeld(name: string): name is keyof KontrolleWerte {
-  return FORM_FELDER.has(name as keyof KontrolleWerte);
-}
 
 function bereich(level: KontrolleLevelDto): string {
   if (!level || (level.min === null && level.max === null)) return "";
@@ -109,13 +105,7 @@ export function KontrolleForm({
     senden: (nutzlast, sendungId) => kontrolleErfassen({ ...nutzlast, sendungId }),
     antwort: (ergebnis) => {
       if (!ergebnis.ok) {
-        if (ergebnis.feldFehler) {
-          form.setFields(Object.entries(ergebnis.feldFehler)
-            .filter((eintrag): eintrag is [keyof KontrolleWerte, string] => (
-              istFormFeld(eintrag[0])
-            ))
-            .map(([name, text]) => ({ name, errors: [text] })));
-        }
+        markiereFelder(form, ergebnis.feldFehler);
         setFehler(ergebnis.fehler);
         return false;
       }
@@ -168,7 +158,10 @@ export function KontrolleForm({
       form={form}
       layout="vertical"
       disabled={laeuft}
-      onValuesChange={entwurf.onValuesChange}
+      onValuesChange={(geaendert, alle) => {
+        loescheMarkierung(form, geaendert);
+        entwurf.onValuesChange(geaendert, alle);
+      }}
       initialValues={{
         sticks: 0,
         lanzetten: 0,
@@ -238,7 +231,7 @@ export function KontrolleForm({
       <Form.Item
         name="sticks"
         label="Teststreifen"
-        rules={[{ required: true, message: ANZAHL_FEHLT }]}
+        rules={[{ required: true, message: "Die Anzahl der Teststreifen fehlt." }]}
       >
         <InputNumber
           data-rolle="sticks"
@@ -252,7 +245,7 @@ export function KontrolleForm({
       <Form.Item
         name="lanzetten"
         label="Lanzetten"
-        rules={[{ required: true, message: ANZAHL_FEHLT }]}
+        rules={[{ required: true, message: "Die Anzahl der Lanzetten fehlt." }]}
       >
         <InputNumber
           data-rolle="lanzetten"

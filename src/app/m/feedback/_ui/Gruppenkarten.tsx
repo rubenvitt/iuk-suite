@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Card, Col, Input, Modal, Row } from "antd";
 import { createGroupAction } from "../actions";
+import { FORM_START, feldWert } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { Notenpille } from "./Noten";
 import { T } from "./typo";
 
@@ -175,28 +177,53 @@ export function Gruppenkarten({
          * alten Oberfläche — der E2E-Ablauf klickt künftig erst „+ Neue Gruppe"
          * und tippt dann in dieselben Felder (§4.16).
          */}
-        <form action={createGroupAction} className="fb-form">
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <label style={T.kicker}>
-              NAME
-              <Input name="name" placeholder="Name" required />
-            </label>
-            <label style={T.kicker}>
-              SLUG
-              <Input name="slug" placeholder="slug" required />
-            </label>
-            <label style={T.kicker}>
-              FRIST (STUNDEN)
-              <Input name="closeAfterHours" placeholder="Frist (h)" type="number" inputMode="numeric" />
-            </label>
-            <div>
-              <Button htmlType="submit" type="primary">
-                Gruppe anlegen
-              </Button>
-            </div>
-          </div>
-        </form>
+        <GruppeAnlegen />
       </Modal>
     </div>
+  );
+}
+
+function GruppeAnlegen() {
+  const [state, formAction, isPending] = useActionState(createGroupAction, FORM_START);
+  const formular = useRef<HTMLFormElement>(null);
+  const marken = useFeldMarken(state, formular);
+  const feld = (name: string) => {
+    const fehler = marken.fehler(name);
+    return {
+      name,
+      defaultValue: feldWert(state, name, ""),
+      onChange: () => marken.aendern(name),
+      ...(fehler ? { status: "error" as const, "aria-invalid": true, "aria-describedby": `fb-neue-gruppe-${name}-err` } : {}),
+    };
+  };
+  const satz = (name: string) => {
+    const fehler = marken.fehler(name);
+    return fehler ? <span id={`fb-neue-gruppe-${name}-err`} style={{ ...T.meta, display: "block" }}>{fehler}</span> : null;
+  };
+  return (
+    <form ref={formular} action={formAction} className="fb-form">
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <label style={T.kicker}>
+          NAME
+          <Input placeholder="Name" required {...feld("name")} />
+          {satz("name")}
+        </label>
+        <label style={T.kicker}>
+          KENNUNG
+          <Input placeholder="slug" required {...feld("slug")} />
+          {satz("slug")}
+        </label>
+        <label style={T.kicker}>
+          FRIST (STUNDEN)
+          <Input placeholder="Frist (h)" type="number" inputMode="numeric" {...feld("closeAfterHours")} />
+          {satz("closeAfterHours")}
+        </label>
+        <div>
+          <Button htmlType="submit" type="primary" loading={isPending}>
+            Gruppe anlegen
+          </Button>
+        </div>
+      </div>
+    </form>
   );
 }

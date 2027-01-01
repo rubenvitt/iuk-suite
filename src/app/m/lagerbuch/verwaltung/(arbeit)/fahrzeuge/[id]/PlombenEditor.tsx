@@ -15,6 +15,7 @@ import { SCHRIFT } from "../../../../_lib/schrift";
 import { Chip } from "../../../../_ui/Chip";
 import { Ikone } from "../../../../_ui/ikonen";
 import { LoeschDialog } from "../../../../_ui/LoeschDialog";
+import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
 /**
  * Plomben einer Einheit — IDA-222, als Liste seit IDA-429.
@@ -40,10 +41,10 @@ export type PlombeVerwaltungZeile = {
   gesetzt: string | null;
 };
 
-const FEHLER = "Plombe konnte nicht gespeichert werden.";
-const PRUEF_FEHLER = "Löschbarkeit konnte nicht geprüft werden.";
-const LOESCH_FEHLER = "Plombe konnte nicht gelöscht werden.";
-const STILLLEGE_FEHLER = "Plombe konnte nicht stillgelegt werden.";
+const FEHLER = "Die Plombe konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
+const PRUEF_FEHLER = "Ob sich das löschen lässt, konnte nicht geprüft werden. Versuch es bitte noch einmal.";
+const LOESCH_FEHLER = "Die Plombe konnte nicht gelöscht werden. Versuch es bitte noch einmal.";
+const STILLLEGE_FEHLER = "Die Plombe konnte nicht stillgelegt werden. Versuch es bitte noch einmal.";
 
 /**
  * Fachwahl als Combo-Feld: tippen filtert, die Liste ist so breit wie der
@@ -51,7 +52,6 @@ const STILLLEGE_FEHLER = "Plombe konnte nicht stillgelegt werden.";
  * „Kindernotfallrucksac…" da. Genau ein Fach je Plombe.
  */
 const FACHWAHL = {
-  showSearch: { optionFilterProp: "label" },
   popupMatchSelectWidth: false,
 } as const;
 
@@ -107,6 +107,7 @@ function PlombeDialog({
           })
           : await plombeAnlegen({ lagerortId, bezeichnung, fachLabel });
         if (!r.ok) {
+          markiereFelder(form, r.feldFehler);
           setFehler(r.fehler ?? FEHLER);
           return;
         }
@@ -138,6 +139,7 @@ function PlombeDialog({
         form={form}
         layout="vertical"
         disabled={laeuft}
+        onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
         onFinish={speichern}
         initialValues={{
           bezeichnung: zeile?.bezeichnung,
@@ -148,7 +150,7 @@ function PlombeDialog({
         <Form.Item
           name="bezeichnung"
           label="Behälter"
-          rules={[{ required: true, whitespace: true, message: "Behälter angeben." }]}
+          rules={[{ required: true, whitespace: true, message: "Der Behälter fehlt." }]}
         >
           <Input
             aria-label="Behälter"
@@ -206,7 +208,7 @@ function PlombeAktionen({
         }
         router.refresh();
       } catch {
-        setFehler("Status konnte nicht geändert werden.");
+        setFehler("Der Status konnte nicht geändert werden. Versuch es bitte noch einmal.");
       } finally {
         laeuftRef.current = false;
       }

@@ -136,6 +136,18 @@ describe("Sperrzeitenliste", () => {
     const ok = Array.from(document.querySelectorAll<HTMLButtonElement>(".ant-modal button")).find((b) => b.textContent === "Eintragen")!;
     expect(ok.disabled).toBe(true);
   });
+
+  it("markiert das Feld, das der Server ablehnt, bis es geändert wird", async () => {
+    aktion.sperreAnlegen.mockResolvedValueOnce({ ok: false, fehler: "Eine Sperrzeit dauert höchstens 92 Tage.", feldFehler: { bisTag: "Eine Sperrzeit dauert höchstens 92 Tage." } });
+    await mount(<App><RueckgaengigRahmen><Sperrzeitenliste anfragen={[]} sperren={[]} heute="2026-11-01" /></RueckgaengigRahmen></App>);
+    await clickElement(knopfIn(document, "Sperrzeit eintragen")!);
+    await fillElement(queryPortal<HTMLInputElement>('.ant-modal input[placeholder^="Zum Beispiel"]'), "Wartung");
+    await clickElement(Array.from(document.querySelectorAll<HTMLButtonElement>(".ant-modal button")).find((b) => b.textContent === "Eintragen")!);
+    const ende = queryPortal<HTMLInputElement>('.ant-modal input[aria-invalid="true"]');
+    expect(document.getElementById(ende.getAttribute("aria-describedby")!)?.textContent).toBe("Eine Sperrzeit dauert höchstens 92 Tage.");
+    await fillElement(ende, "2026-11-02");
+    expect(document.querySelector('.ant-modal input[aria-invalid="true"]')).toBeNull();
+  });
 });
 
 describe("Belegungsansicht", () => {

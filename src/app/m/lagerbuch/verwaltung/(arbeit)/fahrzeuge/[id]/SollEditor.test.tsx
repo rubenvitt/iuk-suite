@@ -12,13 +12,13 @@ import {
 } from "@/app/m/qr/_lib/test-dom";
 import type { SollZeile } from "../../../../_lib/lesepfade/fahrzeuge";
 import {
-  fachFilter,
   faecherJeArtikelZaehlen,
   OFFEN_BIS_POSITIONEN,
   sollNachFach,
   sollTrifft,
   SollEditor,
 } from "./SollEditor";
+import { optionTrifft } from "@/core/formular/auswahl";
 
 /**
  * DER RAHMEN UM DIE BREITE DARSTELLUNG (DRK-451).
@@ -378,11 +378,11 @@ describe("SollEditor — Fachgruppen (IDA-232)", () => {
   });
 
   it("filtert den typed Artikel-Select ueber Name und Handlager-Fach", () => {
-    expect(fachFilter("pflast", { value: "a-neu", label: "Pflaster", keywords: "C3" }))
+    expect(optionTrifft("pflast", { value: "a-neu", label: "Pflaster", keywords: "C3" }))
       .toBe(true);
-    expect(fachFilter("c3", { value: "a-neu", label: "Pflaster", keywords: "C3" }))
+    expect(optionTrifft("c3", { value: "a-neu", label: "Pflaster", keywords: "C3" }))
       .toBe(true);
-    expect(fachFilter("z9", { value: "a-neu", label: "Pflaster", keywords: "C3" }))
+    expect(optionTrifft("z9", { value: "a-neu", label: "Pflaster", keywords: "C3" }))
       .toBe(false);
   });
 });
@@ -503,13 +503,13 @@ describe("SollEditor — auto-committende Sollmenge", () => {
   it.each([
     [
       "ok:false",
-      async () => ({ ok: false as const, fehler: "Soll-Position nicht gefunden." }),
-      "Soll-Position nicht gefunden.",
+      async () => ({ ok: false as const, fehler: "Diese Soll-Position gibt es nicht mehr. Lade die Seite neu." }),
+      "Diese Soll-Position gibt es nicht mehr. Lade die Seite neu.",
     ],
     [
       "Reject",
       async () => { throw new Error("Framework-Text"); },
-      "Soll-Position konnte nicht gespeichert werden.",
+      "Die Soll-Position konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
     ],
   ] as const)("behaelt bei Edit-%s den lokalen Wert und zeigt eine Warning", async (
     _fall,
@@ -588,13 +588,13 @@ describe("SollEditor — Hinzufuegen, Entfernen und Wiederherstellen", () => {
   it.each([
     [
       "ok:false",
-      async () => ({ ok: false as const, fehler: "Einheit nicht gefunden." }),
-      "Einheit nicht gefunden.",
+      async () => ({ ok: false as const, fehler: "Diese Einheit gibt es nicht mehr. Lade die Seite neu." }),
+      "Diese Einheit gibt es nicht mehr. Lade die Seite neu.",
     ],
     [
       "Reject",
       async () => { throw new Error("Framework-Text"); },
-      "Soll-Position konnte nicht gespeichert werden.",
+      "Die Soll-Position konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
     ],
   ] as const)("behaelt Add-Felder bei %s und zeigt den Fehler", async (
     _fall,
@@ -633,29 +633,29 @@ describe("SollEditor — Hinzufuegen, Entfernen und Wiederherstellen", () => {
       "Entfernen",
       "entfernen",
       "ok:false",
-      async () => ({ ok: false as const, fehler: "Soll-Position nicht gefunden." }),
-      "Soll-Position nicht gefunden.",
+      async () => ({ ok: false as const, fehler: "Diese Soll-Position gibt es nicht mehr. Lade die Seite neu." }),
+      "Diese Soll-Position gibt es nicht mehr. Lade die Seite neu.",
     ],
     [
       "Entfernen",
       "entfernen",
       "Reject",
       async () => { throw new Error("Framework-Text"); },
-      "Soll-Position konnte nicht entfernt werden.",
+      "Die Soll-Position konnte nicht entfernt werden. Versuch es bitte noch einmal.",
     ],
     [
       "Wiederherstellen",
       "wiederherstellen",
       "ok:false",
-      async () => ({ ok: false as const, fehler: "Soll-Position nicht gefunden." }),
-      "Soll-Position nicht gefunden.",
+      async () => ({ ok: false as const, fehler: "Diese Soll-Position gibt es nicht mehr. Lade die Seite neu." }),
+      "Diese Soll-Position gibt es nicht mehr. Lade die Seite neu.",
     ],
     [
       "Wiederherstellen",
       "wiederherstellen",
       "Reject",
       async () => { throw new Error("Framework-Text"); },
-      "Soll-Position konnte nicht wiederhergestellt werden.",
+      "Die Soll-Position konnte nicht wiederhergestellt werden. Versuch es bitte noch einmal.",
     ],
     // Bei `ok:false` der Satz aus der Action, im Wurf die Modulkonstante.
   ] as const)("zeigt bei fehlgeschlagenem %s (%s) den passenden Warning-Text", async (

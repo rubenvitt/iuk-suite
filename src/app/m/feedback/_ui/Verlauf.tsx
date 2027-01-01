@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Button, Dropdown, Input, Modal, Popconfirm, Tag } from "antd";
 import {
@@ -18,7 +18,8 @@ import {
   wiederAnsetzenAction,
 } from "../actions";
 import { NOTEN_FENSTER, fensterMittel, notenSatz } from "../_lib/noten";
-import { FORM_START, feldFehler, feldWert, type FormState } from "../_lib/formState";
+import { FORM_START, feldWert, type FormState } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { Altbestandsfussnote, Notenfunke, Notenpille } from "./Noten";
 import { AbendBearbeiten } from "./AbendBearbeiten";
 import { formatDatumLang, formatWochentag } from "./datum";
@@ -953,10 +954,13 @@ function NachtragenFormular({
     },
     FORM_START,
   );
-  const datumsFehler = feldFehler(state, "date");
+  const formular = useRef<HTMLFormElement>(null);
+  const marken = useFeldMarken(state, formular);
+  const datumsFehler = marken.fehler("date");
 
   return (
     <form
+      ref={formular}
       data-testid="verlauf-nachtragen"
       action={formAction}
       className="fb-form"
@@ -969,6 +973,7 @@ function NachtragenFormular({
           type="date"
           name="date"
           defaultValue={feldWert(state, "date", heute)}
+          onChange={() => marken.aendern("date")}
           required
           status={datumsFehler ? "error" : undefined}
           aria-invalid={datumsFehler ? true : undefined}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useId, useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { App, Button, Card, Checkbox, DatePicker, Input, Popconfirm, Progress, Select } from "antd";
@@ -107,8 +107,7 @@ export function VorhabenSeite({ v, heute, daten }: { v: VorhabenDetailDTO; heute
           )}
           <div>
             <span className={s.neben} id="vorhaben-verantwortlich">Verantwortlich</span>
-            <Select value={verantwortlichId ?? undefined} variant="borderless" allowClear placeholder="Niemand" aria-labelledby="vorhaben-verantwortlich"
-              showSearch={{ optionFilterProp: "label" }} options={personen} style={{ minWidth: 200, marginInlineStart: -11 }}
+            <Select value={verantwortlichId ?? undefined} variant="borderless" allowClear placeholder="Niemand" aria-labelledby="vorhaben-verantwortlich" options={personen} style={{ minWidth: 200, marginInlineStart: -11 }}
               onChange={(w?: string) => ausfuehren(() => setzeVerantwortlichOptimistisch(w ?? null), () => verantwortlichSetzenAction(v.id, w ?? null))} />
           </div>
           {v.projekt ? <div><span className={s.neben}>Gehört zu</span><Link href={vorhabenPfad("projekt", v.projekt.id)}>{v.projekt.titel}</Link></div> : null}
@@ -175,8 +174,7 @@ function AufgabeZeile({ a, heute, personen, erledigen, zuweisen, loeschen }: {
       </div>
       <div className={s.aWer}>
         <Select mode="multiple" value={a.zustaendig} variant="borderless" aria-label={`Zuständig für „${a.titel}“`}
-          placeholder={<span className={s.nochNiemand}>Noch niemand · zuweisen</span>} maxTagCount="responsive"
-          showSearch={{ optionFilterProp: "label" }} options={personen} style={{ width: "100%" }} onChange={zuweisen} />
+          placeholder={<span className={s.nochNiemand}>Noch niemand · zuweisen</span>} maxTagCount="responsive" options={personen} style={{ width: "100%" }} onChange={zuweisen} />
       </div>
       <Popconfirm title="Aufgabe löschen?" okText="Löschen" cancelText="Abbrechen" onConfirm={loeschen}>
         <Button type="text" aria-label={`Aufgabe „${a.titel}“ löschen`} icon={<Icons8Ikone name="trash" groesse={18} />} />
@@ -191,6 +189,11 @@ function NeueAufgabe({ vorhabenId, personen }: { vorhabenId: string; personen: O
   const [wer, setWer] = useState<string[]>([]);
   const [faellig, setFaellig] = useState<Dayjs | null>(null);
   const [laeuft, setLaeuft] = useState(false);
+  const [feldFehler, setFeldFehler] = useState<Record<string, string>>({});
+  const fehlerId = useId();
+  const satz = ["titel", "zustaendig", "faellig"].map((k) => feldFehler[k]).filter(Boolean).join(" ");
+  const markiert = (k: string) => (feldFehler[k] ? { status: "error" as const, "aria-invalid": true, "aria-describedby": fehlerId } : {});
+  const entmarkiere = (k: string) => setFeldFehler((alt) => ({ ...alt, [k]: "" }));
   const bereit = titel.trim().length >= 2 && !laeuft;
 
   async function hinzu() {
@@ -198,8 +201,12 @@ function NeueAufgabe({ vorhabenId, personen }: { vorhabenId: string; personen: O
     setLaeuft(true);
     try {
       const r = await aufgabeAnlegenAction(vorhabenId, { titel, zustaendig: wer, faellig: faellig ? tagAusDayjs(faellig) : null });
-      if (!r.ok) { void message.warning(r.fehler); return; }
-      setTitel(""); setWer([]); setFaellig(null);
+      if (!r.ok) {
+        setFeldFehler(r.feldFehler ?? {});
+        if (!r.feldFehler) void message.warning(r.fehler);
+        return;
+      }
+      setFeldFehler({}); setTitel(""); setWer([]); setFaellig(null);
     } catch {
       void message.warning("Das ging nicht. Bitte die Seite neu laden.");
     } finally {
@@ -209,13 +216,13 @@ function NeueAufgabe({ vorhabenId, personen }: { vorhabenId: string; personen: O
 
   return (
     <div className={s.neueAufgabe}>
-      <Input value={titel} onChange={(e) => setTitel(e.target.value)} onPressEnter={() => void hinzu()} maxLength={200}
+      <Input value={titel} {...markiert("titel")} onChange={(e) => { setTitel(e.target.value); entmarkiere("titel"); }} onPressEnter={() => void hinzu()} maxLength={200}
         placeholder="Neue Aufgabe, zum Beispiel Getränke kaufen" aria-label="Neue Aufgabe" />
-      <Select mode="multiple" value={wer} onChange={setWer} placeholder="Wer? (freiwillig)" aria-label="Wer übernimmt die neue Aufgabe"
-        showSearch={{ optionFilterProp: "label" }} maxTagCount="responsive" options={personen} />
-      <DatePicker value={faellig} onChange={setFaellig} format={["DD.MM.YYYY", "YYYY-MM-DD"]} placeholder="Bis wann? (freiwillig)"
+      <Select mode="multiple" value={wer} {...markiert("zustaendig")} onChange={(w: string[]) => { setWer(w); entmarkiere("zustaendig"); }} placeholder="Wer? (freiwillig)" aria-label="Wer übernimmt die neue Aufgabe" maxTagCount="responsive" options={personen} />
+      <DatePicker value={faellig} {...markiert("faellig")} onChange={(d) => { setFaellig(d); entmarkiere("faellig"); }} format={["DD.MM.YYYY", "YYYY-MM-DD"]} placeholder="Bis wann? (freiwillig)"
         popupAlign={WAEHLER_IM_BILD} aria-label="Bis wann" />
       <Button onClick={() => void hinzu()} disabled={!bereit} loading={laeuft} icon={<Icons8Ikone name="plus" groesse={18} />}>Hinzufügen</Button>
+      {satz ? <span id={fehlerId} className={s.feldFehler} style={{ gridColumn: "1 / -1" }} role="alert">{satz}</span> : null}
     </div>
   );
 }

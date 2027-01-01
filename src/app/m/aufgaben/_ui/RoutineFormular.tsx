@@ -3,7 +3,8 @@
 import { useActionState, useRef, useState } from "react";
 import { Button, Input } from "antd";
 import { routineAendernAction, routineAnlegenAction } from "../actions";
-import { FORM_START, feldFehler, feldWert, type FormState } from "../_lib/formState";
+import { FORM_START, feldWert, type FormState } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import type { RoutineRow } from "../_db/schema";
 import { WOCHENTAG_BIT, dauerOptionen } from "../_lib/anzeige";
 import { WahlFeld, ZeitFeld } from "./Felder";
@@ -95,16 +96,18 @@ export function RoutineFormular({ routine }: { routine?: RoutineRow }) {
 
   const indizes = gewaehlteIndizes(state, routine ? indizesAusMaske(routine.wochentage) : []);
 
-  const titelFehler = feldFehler(state, "titel");
-  const wochentageFehler = feldFehler(state, "wochentage");
-  const uhrzeitFehler = feldFehler(state, "uhrzeit");
-  const dauerFehler = feldFehler(state, "dauerMinuten");
+  const marken = useFeldMarken(state, formRef);
+  const titelFehler = marken.fehler("titel");
+  const wochentageFehler = marken.fehler("wochentage");
+  const uhrzeitFehler = marken.fehler("uhrzeit");
+  const dauerFehler = marken.fehler("dauerMinuten");
   const vorgabeDauer = feldWert(state, "dauerMinuten", routine?.dauerMinuten?.toString() ?? "");
 
   return (
     <WahlEntwurfKontext.Provider value={entwurf.wahl}>
     <form
       ref={formRef}
+      onChange={marken.beiEingabe}
       action={absenden}
       style={{ display: "flex", flexDirection: "column", gap: SPACE.md, maxWidth: 480 }}
     >
@@ -170,6 +173,7 @@ export function RoutineFormular({ routine }: { routine?: RoutineRow }) {
           wert={feldWert(state, "uhrzeit", routine?.uhrzeit ?? "")}
           stand={absendeZaehler}
           fehler={uhrzeitFehler}
+          beiAenderung={marken.aendern}
           beschriebenVon={uhrzeitFehler ? "rt-uhrzeit-err" : undefined}
         />
         {uhrzeitFehler ? (
@@ -192,6 +196,7 @@ export function RoutineFormular({ routine }: { routine?: RoutineRow }) {
           optionen={dauerOptionen(vorgabeDauer)}
           platzhalter="Dauer wählen"
           fehler={dauerFehler}
+          beiAenderung={marken.aendern}
           beschriebenVon={dauerFehler ? "rt-dauer-err" : undefined}
         />
         {dauerFehler ? (

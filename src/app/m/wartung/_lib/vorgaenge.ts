@@ -16,6 +16,7 @@ import type { z } from "zod";
 import { auditActor, withAuditContext } from "@/core/audit/server";
 import { pruefeUpload } from "@/core/av/upload";
 import type { DirectoryResult } from "@/core/directory";
+import { pruefSatz } from "@/core/formular/fehler";
 import { bereitgestellteFahrzeuge } from "@/app/m/fahrzeuge/_lib/bereitstellung";
 import { getDb } from "../_db/client";
 import { geraet } from "../_db/schema";
@@ -76,7 +77,7 @@ function geprueft<T>(schema: z.ZodType<T>, eingabe: unknown): T {
 
 /** Wie `Abgelehnt`, aber mit allen Feldmeldungen — `ausfuehren` reicht sie unverändert durch. */
 class UngueltigeEingabe extends Abgelehnt {
-  constructor(readonly felder: Record<string, string>) { super("Bitte die markierten Felder prüfen."); }
+  constructor(readonly felder: Record<string, string>) { super(pruefSatz(felder)); }
 }
 
 function pruefeId(id: unknown): asserts id is string {
@@ -103,7 +104,7 @@ function kontext(viewer: Viewer) {
 export const stundenEintragenVorgang = (z: Akteur, geraetId: unknown, eingabe: unknown) => ausfuehren(z, ({ viewer, rechte }) => {
   const e = stundenEingabe.safeParse(eingabe);
   if (!idSchema.safeParse(geraetId).success || !e.success) {
-    return { ok: false, fehler: "Bitte ganze Stunden eingeben.", feldFehler: { stunden: "Bitte ganze Stunden eingeben." } };
+    return { ok: false, fehler: "Bitte ganze Betriebsstunden eingeben.", feldFehler: { stunden: "Bitte ganze Betriebsstunden eingeben." } };
   }
   if (e.data.korrektur) eigenesGeraet(rechte, geraetId as string);
   stundenEintragen(getDb(), geraetId as string, e.data.stunden, kontext(viewer), e.data.sendung, e.data.korrektur);

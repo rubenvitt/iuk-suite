@@ -1,8 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { FormInstance } from "antd";
 import { useRouter } from "next/navigation";
 import type { ActionAusgang } from "../../../../../_lib/actionErgebnis";
+import { markiereFelder } from "../../../../../_ui/feldFehler";
 
 /**
  * SOFORT WIRKENDE EINRICHTUNG der Zählseite (Spec 6.5–6.7): Plombe anlegen,
@@ -12,9 +14,9 @@ import type { ActionAusgang } from "../../../../../_lib/actionErgebnis";
  * bleibt, er liegt im Entwurf).
  *
  * Die Absage der Action steht als Text in `fehler`; der Aufrufer zeigt ihn im
- * Dialog, der dann offen bleibt.
+ * Dialog, der dann offen bleibt; die Feldsätze stehen an ihren Feldern.
  */
-export function useSofort(allgemein: string) {
+export function useSofort<W>(allgemein: string, form: FormInstance<W>) {
   const router = useRouter();
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -29,6 +31,7 @@ export function useSofort(allgemein: string) {
     try {
       const r = await aufruf();
       if (!r.ok) {
+        markiereFelder(form, r.feldFehler);
         setFehler(r.fehler);
         return false;
       }

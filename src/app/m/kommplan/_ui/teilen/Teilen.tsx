@@ -47,6 +47,7 @@ export function TeilenFlyin({ offen, onSchliessen, nachSchliessen, ...p }: Props
 export function Teilen({ planId, basis, freigaben, onFreigaben, qr, organisation }: Props) {
   const [dauer, setDauer] = useState<FreigabeDauer>(DAUER_VORGABE);
   const [notiz, setNotiz] = useState("");
+  const [notizFehler, setNotizFehler] = useState(false);
   const [laeuft, setLaeuft] = useState<string | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
   const [neu, setNeu] = useState<string | null>(null);
@@ -71,7 +72,7 @@ export function Teilen({ planId, basis, freigaben, onFreigaben, qr, organisation
     setLaeuft(schluessel); setMeldung(null); setManuell(null); setKopiert(null);
     const r = await tu().catch((): FreigabeErgebnis => ({ ok: false, fehler: NETZFEHLER, feldFehler: {} }));
     setLaeuft(null);
-    if (!r.ok) { setMeldung(r.feldFehler.notiz ?? r.fehler); return; }
+    if (!r.ok) { setMeldung(r.feldFehler.notiz ?? r.fehler); setNotizFehler(r.feldFehler.notiz !== undefined); return; }
     erfolg(r);              // vor onFreigaben: die Fokusregel nach dem Widerrufen hängt an der neuen Liste
     onFreigaben(r.freigaben);
   }
@@ -131,12 +132,13 @@ export function Teilen({ planId, basis, freigaben, onFreigaben, qr, organisation
         <Radio.Group className="kp-dauer" aria-labelledby="kp-teilen-dauer" value={dauer} onChange={(e) => setDauer(e.target.value as FreigabeDauer)}
           options={FREIGABE_DAUERN.map((d) => ({ value: d, label: DAUER_NAME[d], className: "kp-dauer-wahl" }))} />
         <label className="kp-feldname" htmlFor="kp-teilen-notiz">Notiz (wofür, für wen)</label>
-        <Input id="kp-teilen-notiz" autoFocus={basis !== null} value={notiz} maxLength={FREIGABE_GRENZE.notiz} showCount onChange={(e) => setNotiz(e.target.value)}
+        <Input id="kp-teilen-notiz" autoFocus={basis !== null} value={notiz} maxLength={FREIGABE_GRENZE.notiz} showCount onChange={(e) => { setNotiz(e.target.value); setNotizFehler(false); }}
+          status={notizFehler ? "error" : undefined} aria-invalid={notizFehler || undefined} aria-describedby={notizFehler ? "kp-teilen-meldung" : undefined}
           onPressEnter={() => { if (basis) void ausstellen(); }} />
         {basis ? null : <p className="kp-hilfe" data-keine-adresse="">{KEINE_ADRESSE}</p>}
         <Button type="primary" onClick={() => void ausstellen()} loading={laeuft === "neu"} disabled={!basis}>Link ausstellen</Button>
       </fieldset>
-      <p className="kp-teilen-meldung" role="status">{meldung ?? ""}</p>
+      <p id="kp-teilen-meldung" className="kp-teilen-meldung" role="status">{meldung ?? ""}</p>
       <fieldset className="kp-abschnitt" ref={gueltigeListe} data-gueltige="">
         <legend tabIndex={-1}>{`Gültige Links (${gueltig.length})`}</legend>
         {gueltig.length === 0 ? <p className="kp-hilfe">Noch kein gültiger Link.</p> : <ul className="kp-freigaben">{gueltig.map(eintrag)}</ul>}

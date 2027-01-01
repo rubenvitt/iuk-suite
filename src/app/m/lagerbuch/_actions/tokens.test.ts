@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
@@ -213,7 +214,7 @@ describe("setTokenAktiv", () => {
 
     const ergebnis = await setTokenAktiv({ id: "", aktiv: "nein" }, t.db);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Ungültige Eingabe." });
+    expect(ergebnis).toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(t.db.select().from(tokens).where(eq(tokens.id, "token-1")).get()?.aktiv)
       .toBe(true);
     expect(revalidiert).toEqual([]);
@@ -233,7 +234,7 @@ describe("setTokenAktiv", () => {
 
     expect(ergebnis).toEqual({
       ok: false,
-      fehler: "Zustand des Zugangscodes konnte nicht geändert werden.",
+      fehler: "Der Zustand des Zugangscodes konnte nicht geändert werden. Versuch es bitte noch einmal.",
     });
     expect(fehlerVon(ergebnis).fehler).not.toContain("STATUS_SQL_GEHEIMNIS");
     expect(t.db.select().from(tokens).where(eq(tokens.id, "token-1")).get()?.aktiv)

@@ -1,12 +1,13 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import "@/core/formular/fehler";
 import { einstellung } from "../_db/schema";
 import { stammdatenVersion, type Db } from "./stammdaten/daten";
 
 export const einstellungenSchema = z.object({
-  fristMinuten: z.number().int("Die Frist ist eine ganze Zahl von Minuten").min(1, "Mindestens 1 Minute").max(120, "Höchstens 120 Minuten"),
+  fristMinuten: z.number({ error: "Die Änderungsfrist muss eine Zahl sein." }).int("Die Änderungsfrist muss eine ganze Zahl sein.").min(1, "Die Änderungsfrist muss mindestens 1 Minute lang sein.").max(120, "Die Änderungsfrist darf höchstens 120 Minuten lang sein."),
   besatzung: z.boolean(),
-  bereitschaft: z.string().trim().min(1, "Name der Bereitschaft fehlt").max(80, "Höchstens 80 Zeichen"),
+  bereitschaft: z.string().trim().min(1, "Name der Bereitschaft fehlt").max(80, "Der Name der Bereitschaft darf höchstens 80 Zeichen lang sein."),
 });
 export type Einstellungen = z.infer<typeof einstellungenSchema>;
 export const EINSTELLUNG_VORGABEN: Einstellungen = { fristMinuten: 15, besatzung: true, bereitschaft: "DRK-Bereitschaft Uelzen" };

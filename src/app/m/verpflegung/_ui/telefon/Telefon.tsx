@@ -17,7 +17,7 @@ import {
 import { zustandAus } from "../../_lib/bestand";
 import type { ArtikelDTO, ChargeSicht, Ergebnis, OrtDTO } from "../../_lib/typen";
 import { Kamera } from "./Kamera";
-import { Ampel, ArtikelListe, Fehler, Menge, Stepper, Zurueck, Dringend, type ListenZeile, type Treffer } from "./teile";
+import { Ampel, ArtikelListe, Fehler, markierung, Menge, Stepper, Zurueck, Dringend, type ListenZeile, type Treffer } from "./teile";
 import s from "./telefon.module.css";
 
 /**
@@ -57,6 +57,7 @@ function useBuchung<S, N extends object>({ schluessel, stand, wiederherstellen, 
 }) {
   const router = useRouter();
   const [fehler, setFehler] = useState<string | null>(null);
+  const [abgelehnt, setAbgelehnt] = useState<{ felder: Record<string, string>; stand: S } | null>(null);
   const [erfolg, setErfolg] = useState<string | null>(null);
   const entwurf = useEntwurf<S, N, Ergebnis>({
     schluessel,
@@ -66,6 +67,7 @@ function useBuchung<S, N extends object>({ schluessel, stand, wiederherstellen, 
     antwort: (r) => {
       if (!r.ok) {
         setFehler(r.fehler);
+        setAbgelehnt({ felder: r.feldFehler ?? {}, stand });
         return false;
       }
       setErfolg(erfolgText(r));
@@ -78,6 +80,7 @@ function useBuchung<S, N extends object>({ schluessel, stand, wiederherstellen, 
   const buche = (n: N) => {
     if (laeuft) return;
     setFehler(null);
+    setAbgelehnt(null);
     setErfolg(null);
     entwurf.sende(n);
   };
@@ -89,7 +92,9 @@ function useBuchung<S, N extends object>({ schluessel, stand, wiederherstellen, 
       )}
     </div>
   );
-  return { laeuft, fehler, erfolg, setErfolg, buche, status };
+  /** Abgelehnt und seitdem nicht geändert. */
+  const fehlerhaft = (feld: keyof S & string) => !!abgelehnt?.felder[feld] && abgelehnt.stand[feld] === stand[feld];
+  return { laeuft, fehler, fehlerhaft, erfolg, setErfolg, buche, status };
 }
 
 function Erfolg({ text }: { text: string | null }) {
@@ -182,7 +187,7 @@ function Ausgeben({ art, chargen, ort, onZurueck }: { art: ArtikelDTO; chargen: 
   const [wahl, setWahl] = useState<string | null>(null);
   const [menge, setMenge] = useState(1);
   const [ziel, setZiel] = useState<string>("Dienstabend");
-  const { laeuft, fehler, erfolg, buche, status } = useBuchung({
+  const { laeuft, fehler, fehlerhaft, erfolg, buche, status } = useBuchung({
     schluessel: `verpflegung:ausgeben:${art.id}`,
     stand: { wahl, menge, ziel },
     wiederherstellen: (w) => { setWahl(w.wahl); setMenge(w.menge); setZiel(w.ziel); },
@@ -204,7 +209,7 @@ function Ausgeben({ art, chargen, ort, onZurueck }: { art: ArtikelDTO; chargen: 
           <>
             <div className={s.mengenband}>
               <span className={s.label} style={{ margin: 0 }}>Menge</span>
-              <Stepper wert={m} setWert={setMenge} max={gewaehlt.menge} einheit={art.einheit} />
+              <Stepper wert={m} setWert={setMenge} max={gewaehlt.menge} einheit={art.einheit} fehlerhaft={fehlerhaft("menge")} />
             </div>
             <div className={s.block}>
               <span className={s.label}>Wofür?</span>
@@ -241,7 +246,7 @@ function Einbuchen({ art, chargen, ort, orte, heute, onZurueck }: {
   const [mhd, setMhd] = useState("");
   const [menge, setMenge] = useState(1);
   const [wohin, setWohin] = useState<string | null>(ort?.id ?? (orte.length === 1 ? orte[0].id : null));
-  const { laeuft, fehler, erfolg, setErfolg, buche, status } = useBuchung({
+  const { laeuft, fehler, fehlerhaft, erfolg, setErfolg, buche, status } = useBuchung({
     schluessel: `verpflegung:einbuchen:${art.id}`,
     stand: { mhd, menge, wohin },
     wiederherstellen: (w) => { setMhd(w.mhd); setMenge(w.menge); setWohin(w.wohin); },
@@ -261,13 +266,13 @@ function Einbuchen({ art, chargen, ort, orte, heute, onZurueck }: {
       <ArtikelKopf art={art} chargen={chargen} ort={ort} onZurueck={onZurueck} />
       <Karte titel="Eingang" className={`${s.karte} ${s.block}`}>
         <label className={s.label} htmlFor="e-mhd">{MHD_ART_TEXT[art.mhdArt]}</label>
-        <input id="e-mhd" type="date" className={`${s.feld} ${s.datum}`} value={mhd} min={heute} onChange={(e) => { setMhd(e.target.value); setErfolg(null); }} />
+        <input id="e-mhd" type="date" {...markierung(fehlerhaft("mhd"))} className={`${s.feld} ${s.datum}`} value={mhd} min={heute} onChange={(e) => { setMhd(e.target.value); setErfolg(null); }} />
         {tage !== null && tage < 0 && <div className={`${s.hinweis} ${s.rot}`}>Datum liegt in der Vergangenheit. Abgelaufene Ware nicht einbuchen.</div>}
         {tage !== null && tage >= 0 && tage <= art.rotTage && <div className={`${s.hinweis} ${s.gelb}`}>Läuft {restKurz(tage)} ab.</div>}
         {vorhanden && <div className={`${s.hinweis} ${s.grau}`}>Mit diesem MHD liegen schon {mengeText(vorhanden.menge, art.einheit)} da.</div>}
         <div className={`${s.mengenband} ${s.block}`}>
           <span className={s.label} style={{ margin: 0 }}>Menge</span>
-          <Stepper wert={menge} setWert={setMenge} einheit={art.einheit} />
+          <Stepper wert={menge} setWert={setMenge} einheit={art.einheit} fehlerhaft={fehlerhaft("menge")} />
         </div>
         {orte.length === 0 && <div className={`${s.hinweis} ${s.grau}`}>Noch keine Lagerorte.</div>}
         {!ort && orte.length > 1 && (
@@ -304,7 +309,7 @@ function Aussondern({ art, chargen, ort, onZurueck }: { art: ArtikelDTO; chargen
   const [menge, setMenge] = useState(gewaehlt?.menge ?? 1);
   const [grund, setGrund] = useState<AussonderGrund>(gewaehlt?.status.abgelaufen ? "abgelaufen" : "beschädigt");
   const [freitext, setFreitext] = useState("");
-  const { laeuft, fehler, erfolg, buche, status } = useBuchung({
+  const { laeuft, fehler, fehlerhaft, erfolg, buche, status } = useBuchung({
     schluessel: `verpflegung:aussondern:${art.id}`,
     stand: { wahl, menge, grund, freitext },
     wiederherstellen: (w) => { setWahl(w.wahl); setMenge(w.menge); setGrund(w.grund); setFreitext(w.freitext); },
@@ -325,10 +330,10 @@ function Aussondern({ art, chargen, ort, onZurueck }: { art: ArtikelDTO; chargen
           <>
             <span className={s.label}>Warum?</span>
             <div className={s.chips}>{AUSSONDER_GRUENDE.map((g) => <button type="button" key={g} className={s.wahlchip} aria-pressed={grund === g} onClick={() => setGrund(g)}>{g}</button>)}</div>
-            {grund === "Sonstiges" && <input className={s.feld} style={{ marginTop: 10 }} aria-label="Was ist passiert?" placeholder="Was ist passiert?" maxLength={200} value={freitext} onChange={(e) => setFreitext(e.target.value)} />}
+            {grund === "Sonstiges" && <input className={s.feld} {...markierung(fehlerhaft("freitext"))} style={{ marginTop: 10 }} aria-label="Was ist passiert?" placeholder="Was ist passiert?" maxLength={200} value={freitext} onChange={(e) => setFreitext(e.target.value)} />}
             <div className={`${s.mengenband} ${s.block}`}>
               <span className={s.label} style={{ margin: 0 }}>Menge</span>
-              <Stepper wert={m} setWert={setMenge} max={gewaehlt.menge} einheit={art.einheit} />
+              <Stepper wert={m} setWert={setMenge} max={gewaehlt.menge} einheit={art.einheit} fehlerhaft={fehlerhaft("menge")} />
             </div>
             <Fehler text={fehler} />
             {status}
@@ -383,6 +388,7 @@ function VorlaeufigAnlegen({ ean, onZurueck, onAngelegt }: { ean: string; onZuru
   const router = useRouter();
   const [laeuft, starte] = useTransition();
   const [fehler, setFehler] = useState<string | null>(null);
+  const [nameFalsch, setNameFalsch] = useState(false);
   const [name, setName] = useState("");
   const [einheit, setEinheit] = useState<string>("Stück");
   const [kategorie, setKategorie] = useState<string | null>(null);
@@ -408,7 +414,7 @@ function VorlaeufigAnlegen({ ean, onZurueck, onAngelegt }: { ean: string; onZuru
         <div><span className={s.label}>Strichcode</span><span className={s.mono}>{ean}</span></div>
         <div>
           <label className={s.label} htmlFor="v-name">Bezeichnung</label>
-          <input id="v-name" className={s.feld} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={sucht ? "…" : undefined} />
+          <input id="v-name" className={s.feld} value={name} maxLength={120} {...markierung(nameFalsch)} onChange={(e) => { setName(e.target.value); setNameFalsch(false); }} placeholder={sucht ? "…" : undefined} />
         </div>
         <div>
           <span className={s.label}>Einheit</span>
@@ -423,7 +429,7 @@ function VorlaeufigAnlegen({ ean, onZurueck, onAngelegt }: { ean: string; onZuru
             setFehler(null);
             try {
               const r = await vorlaeufigAnlegenAction({ name, ean, einheit }, kategorie);
-              if (!r.ok) { setFehler(r.fehler); return; }
+              if (!r.ok) { setFehler(r.fehler); setNameFalsch(!!r.feldFehler?.name); return; }
               onAngelegt({
                 id: r.id!, name: name.trim(), ean, kategorie: kategorie ?? "Sonstiges", einheit, mhdArt: "mhd", rotTage: 7, gelbTage: 30,
                 mindest: null, vorlaeufig: true, aktiv: true,

@@ -233,13 +233,16 @@ describe("GeraeteReiter", () => {
   });
 
   it("„An anderen Ort“ setzt das Gerät um und meldet eine Absage", async () => {
-    mocks.geraetUmsetzen.mockResolvedValue({ ok: false, fehler: "Standort nicht gefunden." });
+    mocks.geraetUmsetzen.mockResolvedValue({
+      ok: false, fehler: "Standort nicht gefunden.", feldFehler: { lagerortId: "Standort nicht gefunden." },
+    });
     await mount(<Huelle Reiter={GeraeteReiter} />);
     await klicke(geraet("g2").querySelector('button[data-rolle="umsetzen"]'));
     await waehle("Neuer Standort", "Schrank 1");
     await klicke(knopf("Umsetzen", dialog()));
     expect(mocks.geraetUmsetzen).toHaveBeenCalledWith({ geraetId: "g2", lagerortId: "sch-1" });
     expect(dialog().textContent).toContain("Standort nicht gefunden.");
+    expect(dialog().querySelector(".ant-form-item-explain-error")?.textContent).toBe("Standort nicht gefunden.");
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
 });

@@ -659,7 +659,7 @@ describe("StartFormular — Fehler am Feld statt technischer Fehlerseite (§4.4)
     useActionStateMock.mockImplementation(() => [
       {
         ok: false,
-        fieldErrors: { date: "Datum fehlt" },
+        fieldErrors: { date: "Wähl ein Datum." },
         values: { date: "", topic: "Funkübung", participantCount: "18" },
       } satisfies FormState,
       () => {},
@@ -670,7 +670,7 @@ describe("StartFormular — Fehler am Feld statt technischer Fehlerseite (§4.4)
     const feld = wirt.querySelector('input[name="date"]')!;
     expect(feld.getAttribute("aria-invalid")).toBe("true");
     const meldungsId = feld.getAttribute("aria-describedby")!;
-    expect(wirt.querySelector(`#${meldungsId}`)?.textContent).toContain("Datum fehlt");
+    expect(wirt.querySelector(`#${meldungsId}`)?.textContent).toContain("Wähl ein Datum.");
     // 1px-Rahmen von antd ist der vierte, farbige Kanal — erlaubt (§4.4).
     expect(feld.className).toContain("ant-input-status-error");
     // Eingaben gehen nie verloren.

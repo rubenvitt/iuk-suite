@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Input, InputNumber, Popconfirm, Select, Switch } from "antd";
+import { Alert, Button, Input, InputNumber, Popconfirm, Select, Switch, Typography } from "antd";
 import { aufgabeAendernAction, aufgabeAnlegenAction, aufgabeLoeschenAction } from "../../_actions/katalog";
 import type { TaskDTO, Teil } from "../../_lib/typen";
 import { SCHRIFT } from "@/core/theme/schrift";
@@ -74,6 +74,7 @@ export function AufgabeFormular({
 }) {
   const [zustand, setZustand] = useState<FormZustand>(() => zustandAus(aufgabe));
   const [fehler, setFehler] = useState<string | null>(null);
+  const [titelFehler, setTitelFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   function eingabe() {
@@ -100,7 +101,8 @@ export function AufgabeFormular({
      * mit dem allgemeinen „konnte nicht gespeichert werden" ab. Hier steht, warum.
      */
     if (titelZuLang(zustand.titel.trim())) {
-      setFehler(`Der Titel darf höchstens ${TITEL_MAX_LAENGE} Zeichen haben.`);
+      setTitelFehler(`Der Titel darf höchstens ${TITEL_MAX_LAENGE} Zeichen lang sein.`);
+      document.getElementById("af-titel")?.focus();
       return;
     }
     setFehler(null);
@@ -108,7 +110,7 @@ export function AufgabeFormular({
     void (aufgabe ? aufgabeAendernAction(aufgabe.id, eingabe()) : aufgabeAnlegenAction(eingabe()))
       .then((ergebnis) => onGespeichert(ergebnis))
       .catch(() => {
-        setFehler(aufgabe ? "Aufgabe konnte nicht gespeichert werden." : "Aufgabe konnte nicht angelegt werden.");
+        setFehler(`Das ${aufgabe ? "Speichern" : "Anlegen"} hat nicht geklappt. Versuch es bitte noch einmal.`);
       })
       .finally(() => setBusy(false));
   }
@@ -120,7 +122,7 @@ export function AufgabeFormular({
     void aufgabeLoeschenAction(aufgabe.id)
       .then(() => onGeloescht?.(aufgabe.id))
       .catch(() => {
-        setFehler("Aufgabe konnte nicht gelöscht werden.");
+        setFehler("Das Löschen hat nicht geklappt. Versuch es bitte noch einmal.");
         setBusy(false);
       });
   }
@@ -179,8 +181,12 @@ export function AufgabeFormular({
           id="af-titel"
           maxLength={TITEL_MAX_LAENGE}
           value={zustand.titel}
-          onChange={(ereignis) => setZustand({ ...zustand, titel: ereignis.target.value })}
+          status={titelFehler ? "error" : undefined}
+          aria-invalid={titelFehler ? true : undefined}
+          aria-describedby={titelFehler ? "af-titel-fehler" : undefined}
+          onChange={(ereignis) => { setTitelFehler(null); setZustand({ ...zustand, titel: ereignis.target.value }); }}
         />
+        {titelFehler ? <Typography.Text type="danger" id="af-titel-fehler" role="alert">{titelFehler}</Typography.Text> : null}
       </div>
 
       <div>

@@ -1,5 +1,3 @@
-import { ZodError } from "zod";
-
 /**
  * Rückgabetyp der Planungs-Actions (`_actions/vorhaben.ts`), Bauart wie `schichtplan/_lib/actionErgebnis.ts`:
  * Rückgabewert statt Wurf, weil Next Fehlertexte aus Server Actions im Produktionsbau durch einen englischen
@@ -14,13 +12,5 @@ export type ActionErgebnis<T = undefined> =
 /** Der gemeinsame Nenner für Aufrufer, die nur Erfolg oder Fehlersatz brauchen. */
 export type ActionAusgang = { ok: true } | { ok: false; fehler: string; feldFehler?: FeldFehler };
 
-/** Erster Fehler je Feld, als Karte für die Anzeige am Feld. */
-export function zodFehler(e: unknown): FeldFehler | null {
-  if (!(e instanceof ZodError)) return null;
-  const karte: FeldFehler = {};
-  for (const problem of e.issues) {
-    const feld = problem.path.join(".") || "_";
-    if (!(feld in karte)) karte[feld] = problem.message;
-  }
-  return karte;
-}
+/** Die Prüfung selbst steht für alle Module in `core/formular/fehler.ts` (IDA-537). */
+export { pruefFehler, zodFehler } from "@/core/formular/fehler";

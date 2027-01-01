@@ -16,6 +16,7 @@ import { pruefeFelder, pruefeWerte } from "../_lib/vertragFeld";
 import { scanneVertrag, scanSatz } from "../_lib/vertragScan";
 import { unterschriftAusDataUrl } from "../_lib/vertragUnterschrift";
 import { requireLeitungAktion, type Viewer } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 /*
  * Die Actions der Leitung für die Vermietung der Bar (IDA-315). Jede prüft Host, Sitzung und Recht selbst
@@ -86,7 +87,7 @@ export async function vertragEntfernenAction(id: string, art: unknown): Promise<
 export async function sperrzeitAnlegenAction(eingabe: unknown): Promise<Ergebnis<string>> {
   const viewer = await requireLeitungAktion();
   const p = pruefeSperrzeit(eingabe);
-  if (!p.ok) { return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: p.feldFehler }; }
+  if (!p.ok) { return pruefFehler(p.feldFehler); }
   return alsLeitung(viewer, (db, jetzt) => legeSperrzeitAn(db, p.wert, jetzt));
 }
 

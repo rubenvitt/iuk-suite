@@ -90,6 +90,8 @@ describe("Das Drahtformat gegen `POST /api/s/<id>/verify`", () => {
     // Ein leeres Passwort ist beim Handler ein Fehlversuch und zaehlt gegen die
     // Notbremse — zehn Leerklicks sperrten den Share fuer zehn Minuten.
     expect(ABRUFE).toHaveLength(0);
+    expect(query('input[type="password"]').getAttribute("aria-invalid")).toBe("true");
+    expect(query("[data-testid='files-passwort-fehler']").textContent).toBe("Bitte geben Sie das Passwort ein.");
   });
 });
 

@@ -9,6 +9,7 @@ import type { EinfachErgebnis, LogoErgebnis } from "./ergebnis";
 import { LOGO_MAX_BYTES, pruefeLogoDatei, type LogoTyp } from "./logo/logoTyp";
 import { bereinigeSvg } from "./logo/svg";
 import type { Bearbeiter } from "./speichern";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 
 /**
  * BRIEFKOPF (Spec §4.4; Umsetzungsplan Phase 4, Entscheidungen 2, 4–6) — nur Server. Organisationsname
@@ -26,7 +27,7 @@ export const LOGO_MELDUNG = {
   befund: "Der Virenscanner hat in der Datei etwas gefunden. Sie wurde nicht übernommen.",
   pruefung: "Die Virenprüfung ist gerade nicht möglich. Versuch es später noch einmal.",
   svg: (grund: string) => `Das SVG lässt sich nicht sicher übernehmen: ${grund}`,
-  grossNachBereinigung: "Das bereinigte SVG ist größer als 1 MB.",
+  grossNachBereinigung: "Die SVG-Datei ist nach der Prüfung größer als 1 MB. Nimm bitte ein kleineres Logo.",
 } as const;
 
 type Leser = Pick<KommplanDb, "select">;
@@ -59,12 +60,12 @@ function schreibe(db: Schreiber, werte: Partial<typeof briefkopf.$inferInsert>, 
 
 const organisationSchema = z.object({
   organisation: z.preprocess((v) => (typeof v === "string" ? (v.trim() === "" ? null : v.trim()) : v),
-    z.string().max(LAENGE_ORGANISATION, `Höchstens ${LAENGE_ORGANISATION} Zeichen.`).nullable()),
+    z.string().max(LAENGE_ORGANISATION, `Die Organisation darf höchstens ${LAENGE_ORGANISATION} Zeichen lang sein.`).nullable()),
 }).strict();
 
 export function setzeOrganisation(db: Schreiber, eingabe: unknown, wer: Bearbeiter, jetzt: number): EinfachErgebnis {
   const r = organisationSchema.safeParse(eingabe);
-  if (!r.success) return { ok: false, fehler: r.error.issues[0]?.message ?? "Ungültige Anfrage." };
+  if (!r.success) return { ok: false, fehler: r.error.issues[0]?.message ?? SEITE_VERALTET };
   schreibe(db, { organisation: r.data.organisation }, wer, jetzt);
   return { ok: true };
 }

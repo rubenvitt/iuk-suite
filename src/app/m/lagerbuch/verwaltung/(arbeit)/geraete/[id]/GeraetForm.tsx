@@ -16,6 +16,7 @@ import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { fingerabdruck } from "@/core/entwurf/ablage";
 import { EntwurfZeile } from "../../../../_ui/EntwurfZeile";
 import { FachFeld } from "../../../../_ui/FachFeld";
+import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
 export type GeraetInitial = {
   id: string;
@@ -74,15 +75,6 @@ function optionalerText(wert: string | undefined): string | undefined {
   return wert?.trim() || undefined;
 }
 
-export function lagerortFilter(
-  eingabe: string,
-  option?: LagerortSelectOption,
-): boolean {
-  return (option?.label ?? "")
-    .toLocaleLowerCase("de")
-    .includes(eingabe.trim().toLocaleLowerCase("de"));
-}
-
 export function GeraetForm({
   initial,
   lagerorte,
@@ -120,11 +112,8 @@ export function GeraetForm({
   const laeuft = entwurf.zustand !== "ruhe";
 
   useEffect(() => {
-    const feldFehler = zustand && !zustand.ok ? zustand.feldFehler ?? {} : {};
-    form.setFields(FORM_FELDER.map((name) => ({
-      name,
-      errors: feldFehler[name] ? [feldFehler[name]] : [],
-    })));
+    form.setFields(FORM_FELDER.map((name) => ({ name, errors: [] })));
+    if (zustand && !zustand.ok) markiereFelder(form, zustand.feldFehler);
   }, [form, zustand]);
 
   const typ = Form.useWatch("typ", form) ?? initial.typ;
@@ -186,7 +175,10 @@ export function GeraetForm({
         fachLabel: initial.fachLabel ?? "",
       }}
       onFinish={speichern}
-      onValuesChange={entwurf.onValuesChange}
+      onValuesChange={(geaendert, alle) => {
+        loescheMarkierung(form, geaendert);
+        entwurf.onValuesChange(geaendert, alle);
+      }}
       // 20 liegt nicht auf der SPACE-Skala (4/8/12/16/24/32) und hat keine
       // Geschwisterzeile in dieser Datei; bleibt Literal. Die Breite trägt die Seite (`formular`).
       style={{ marginBlockStart: 20 }}
@@ -210,10 +202,8 @@ export function GeraetForm({
         <Form.Item name="lagerortId" label="Standort">
           <Select<string, LagerortSelectOption>
             aria-label="Standort"
-            showSearch
             placeholder="Standort wählen…"
             options={standorte}
-            filterOption={lagerortFilter}
           />
         </Form.Item>
         <FachFeld lagerorte={lagerorte} lagerortId={lagerortId} />

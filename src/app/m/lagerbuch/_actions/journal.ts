@@ -141,7 +141,7 @@ export async function gegenbucheVorgang(
       if (e instanceof BuchungAbgewiesen) return { ok: false, fehler: e.message };
       // Ein Defekt, keine erwartbare Lage: die Ursache gehoert ins Serverlog.
       console.error("[lagerbuch] Gegenbuchung fehlgeschlagen", e);
-      return { ok: false, fehler: "Gegenbuchung konnte nicht gebucht werden." };
+      return { ok: false, fehler: "Die Gegenbuchung konnte nicht gebucht werden. Versuch es bitte noch einmal." };
     }
     revalidiereBestand();
     return { ok: true, wert: { gegengebucht, ids: zeilen.map((z) => z.id) } };

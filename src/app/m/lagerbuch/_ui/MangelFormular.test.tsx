@@ -97,6 +97,16 @@ describe("MangelFormular — IDA-358", () => {
     expect(exists("[data-rolle='mangel-fertig']")).toBe(true);
   });
 
+  it("ohne Punkt und ohne Text ist die Beschreibung markiert, bis jemand tippt (IDA-537)", async () => {
+    await mount(formular());
+    await click(SENDEN);
+    expect(fetchSpion).not.toHaveBeenCalled();
+    expect(query(BESCHREIBUNG).getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(query(BESCHREIBUNG));
+    await fill(BESCHREIBUNG, "Tür klemmt");
+    expect(query(BESCHREIBUNG).getAttribute("aria-invalid")).toBeNull();
+  });
+
   it("eine Ablehnung der Route zeigt ihren Satz und wird nicht wiederholt", async () => {
     antwortet(401, { ok: false, fehler: "Die Sitzung ist abgelaufen. Bitte das Etikett noch einmal scannen." });
     await mount(formular());

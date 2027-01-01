@@ -38,7 +38,7 @@ describe("Gerät", () => {
     expect(geraetNeuEingabe.safeParse({ ...geraet, vorlage: "gibt-es-nicht" }).success).toBe(false);
     expect(geraetNeuEingabe.safeParse({ ...geraet, artId: punkt, vorlage: "computer" }).success).toBe(false);
     const nichts = geraetNeuEingabe.safeParse(geraet);
-    expect(nichts.success ? null : feldFehlerAus(nichts.error)).toEqual({ artId: "Was ist es für ein Gerät?" });
+    expect(nichts.success ? null : feldFehlerAus(nichts.error)).toEqual({ artId: "Wähl einen Wartungsplan oder eine Vorlage." });
   });
 
   it("die Kurzadresse ist klein, kurz und keine Adresse der App", () => {

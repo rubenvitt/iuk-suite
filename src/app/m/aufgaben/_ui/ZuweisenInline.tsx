@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Popover } from "antd";
 import { umverteilenAction, verteilenAction } from "../actions";
 import type { AuslastungZeile } from "../_db/queries";
 import type { AufgabeRow, PersonRow } from "../_db/schema";
 import { fmtStunden } from "../_lib/anzeige";
-import { FORM_START, feldFehler } from "../_lib/formState";
+import { FORM_START } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { DatumFeld, ZeitFeld } from "./Felder";
 import { Ikone } from "./ikonen";
 import s from "./aufgaben.module.css";
@@ -180,9 +181,11 @@ export function ZuweisenInline({
   const traeger = aufgabe.zugewiesenAn ?? "";
   const offen = offenFuer !== null && offenFuer === traeger;
   const [state, formAction, isPending] = useActionState(setzung.aktion, FORM_START);
-  const zielFehler = feldFehler(state, "zielId");
-  const vorschlagDatumFehler = feldFehler(state, "vorschlagDatum");
-  const vorschlagUhrzeitFehler = feldFehler(state, "vorschlagUhrzeit");
+  const formRef = useRef<HTMLFormElement>(null);
+  const marken = useFeldMarken(state, formRef);
+  const zielFehler = marken.fehler("zielId");
+  const vorschlagDatumFehler = marken.fehler("vorschlagDatum");
+  const vorschlagUhrzeitFehler = marken.fehler("vorschlagUhrzeit");
 
   const lastFuer = (personId: string): string => {
     const zeile = auslastung.find((z) => z.person.id === personId);
@@ -197,7 +200,7 @@ export function ZuweisenInline({
      * Wert SEINES AUSLOESERS — es braucht also weder ein Radiofeld noch einen zweiten Knopf. Genau
      * das macht aus vier Schritten einen.
      */
-    <form action={formAction} className={s.zuweisenFeld}>
+    <form ref={formRef} onChange={marken.beiEingabe} action={formAction} className={s.zuweisenFeld}>
       <input type="hidden" name="aufgabeId" value={aufgabe.id} />
       {/*
        * DIE FOLGE ZUERST, UEBER DER LISTE — sie betrifft die ENTSCHEIDUNG, nicht die Eingabe, und
@@ -226,6 +229,7 @@ export function ZuweisenInline({
             id={`zi-${aufgabe.id}-datum`}
             name="vorschlagDatum"
             fehler={vorschlagDatumFehler}
+            beiAenderung={marken.aendern}
             beschriebenVon={vorschlagDatumFehler ? `zi-${aufgabe.id}-datum-err` : undefined}
             imPortal
           />
@@ -239,6 +243,7 @@ export function ZuweisenInline({
             id={`zi-${aufgabe.id}-zeit`}
             name="vorschlagUhrzeit"
             fehler={vorschlagUhrzeitFehler}
+            beiAenderung={marken.aendern}
             beschriebenVon={vorschlagUhrzeitFehler ? `zi-${aufgabe.id}-zeit-err` : undefined}
             imPortal
           />

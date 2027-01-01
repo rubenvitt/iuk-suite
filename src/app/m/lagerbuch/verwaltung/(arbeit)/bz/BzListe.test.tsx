@@ -25,8 +25,11 @@ import { migrierteTestDb } from "../../../_db/testdb";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { BzListe } from "./BzListe";
 import type { BzAnzeigeZeile } from "./bzAnzeige";
-import { lagerortFilter, NeuBzGeraet } from "./NeuBzGeraet";
+import { NeuBzGeraet } from "./NeuBzGeraet";
 import { bzSeitenInhalt, dynamic } from "./page";
+import { optionTrifft } from "@/core/formular/auswahl";
+import { AUSWAHL_VORGABEN } from "@/core/formular/auswahl";
+import { ConfigProvider } from "antd";
 
 const mocks = vi.hoisted(() => ({
   geraetSpeichern: vi.fn(),
@@ -437,10 +440,10 @@ describe("NeuBzGeraet", () => {
     await submitPortalForm();
 
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Level-1-Bezeichnung angeben"),
+      () => (document.body.textContent ?? "").includes("Die Bezeichnung für Level 1 fehlt."),
       "Pflichtfehler für Level 1",
     );
-    expect(document.body.textContent).toContain("Level-2-Bezeichnung angeben");
+    expect(document.body.textContent).toContain("Die Bezeichnung für Level 2 fehlt.");
     expect(mocks.geraetSpeichern).not.toHaveBeenCalled();
     expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
   });
@@ -489,7 +492,6 @@ describe("NeuBzGeraet", () => {
     ]);
     expect(quelle.split(/\r?\n/, 1)[0]).toBe('"use client";');
     expect(quelle).toMatch(/<Select<string,\s*LagerortOption>/);
-    expect(quelle).toMatch(/filterOption=\{lagerortFilter\}/);
     expect(quelle).not.toMatch(/\bsize\s*=/);
     expect(quelle).not.toMatch(/initialValue/);
     expect(quelle).toMatch(/<Alert[\s\S]*?title=\{fehler\}/);
@@ -498,12 +500,12 @@ describe("NeuBzGeraet", () => {
   });
 
   it("filtert Standortoptionen über den sichtbaren Namen", async () => {
-    expect(lagerortFilter("rtw nord", { value: "rtw-nord", label: "RTW Nord" }))
+    expect(optionTrifft("rtw nord", { value: "rtw-nord", label: "RTW Nord" }))
       .toBe(true);
-    expect(lagerortFilter("rtw nord", { value: "handlager", label: "Handlager" }))
+    expect(optionTrifft("rtw nord", { value: "handlager", label: "Handlager" }))
       .toBe(false);
 
-    await mount(<NeuBzGeraet lagerorte={LAGERORTE} />);
+    await mount(<ConfigProvider select={AUSWAHL_VORGABEN}><NeuBzGeraet lagerorte={LAGERORTE} /></ConfigProvider>);
     await oeffneDialog();
     await standortAuswaehlen("RTW Nord", "rtw nord");
     expect(queryPortal("[aria-label='Standort']").closest(".ant-select")?.textContent)
@@ -575,9 +577,9 @@ describe("NeuBzGeraet", () => {
   it("bindet bekannte Feldfehler ans Feld und erhält Dialog sowie Werte", async () => {
     mocks.geraetSpeichern.mockResolvedValueOnce({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
+      fehler: "Diesen Barcode hat schon ein anderes Gerät.",
       feldFehler: {
-        barcode: "Barcode bereits vergeben.",
+        barcode: "Diesen Barcode hat schon ein anderes Gerät.",
         unbekannt: "darf nicht als Phantomfeld erscheinen",
       },
     });
@@ -588,10 +590,10 @@ describe("NeuBzGeraet", () => {
     await submitPortalForm();
 
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Barcode bereits vergeben."),
+      () => (document.body.textContent ?? "").includes("Diesen Barcode hat schon ein anderes Gerät."),
       "Barcode-Feldfehler",
     );
-    expect(document.body.textContent).toContain("Bitte die markierten Felder prüfen.");
+    expect(document.body.textContent).toContain("Diesen Barcode hat schon ein anderes Gerät.");
     expect(document.body.textContent).not.toContain("Phantomfeld");
     expect(queryPortal<HTMLInputElement>("[aria-label='Barcode']").value).toBe("DOPPELT");
     expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
@@ -607,7 +609,7 @@ describe("NeuBzGeraet", () => {
 
     await warteAuf(
       () => (document.body.textContent ?? "").includes(
-        "BZ-Gerät konnte nicht angelegt werden.",
+        "Das BZ-Gerät konnte nicht angelegt werden. Versuch es bitte noch einmal.",
       ),
       "fester Laufzeitfehler",
     );

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { eq, sql } from "drizzle-orm";
 import type { DirectoryResult } from "@/core/directory";
 import { kommplanPerson, plan, planMitglied } from "../_db/schema";
@@ -49,7 +50,7 @@ describe("in der Organisation teilen", () => {
     const { db, id } = aufbau();
     expect(archiviere(db, id, T0, ALS_ANNA)).toEqual({ ok: true });
     expect(teileInOrganisation(db, id, ALS_ANNA)).toMatchObject({ ok: false });
-    expect(teileInOrganisation(db, { id }, ALS_ANNA)).toEqual({ ok: false, fehler: "Ungültige Anfrage." });
+    expect(teileInOrganisation(db, { id }, ALS_ANNA)).toEqual({ ok: false, fehler: SEITE_VERALTET });
   });
 });
 

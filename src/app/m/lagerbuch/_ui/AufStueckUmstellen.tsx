@@ -5,6 +5,7 @@ import { Alert, App, Button, Form, InputNumber, Modal } from "antd";
 import { stelleAufStueckUm } from "../_actions/packung";
 import { PACKUNG_MENGE_MAX, PACKUNG_MENGE_MIN, STUECK } from "../_lib/packung";
 import { EinheitEingabe } from "./EinheitEingabe";
+import { loescheMarkierung, markiereFelder } from "./feldFehler";
 
 type Werte = { faktor: number | null; einheit: string };
 
@@ -41,11 +42,7 @@ export function AufStueckUmstellen({
       try {
         const r = await stelleAufStueckUm({ artikelId: artikel.id, faktor: werte.faktor, einheit: werte.einheit });
         if (!r.ok) {
-          if (r.feldFehler) {
-            form.setFields(Object.entries(r.feldFehler)
-              .filter(([name]) => name === "faktor" || name === "einheit")
-              .map(([name, text]) => ({ name: name as keyof Werte, errors: [text] })));
-          }
+          markiereFelder(form, r.feldFehler);
           setFehler(r.fehler);
           return;
         }
@@ -84,6 +81,7 @@ export function AufStueckUmstellen({
           layout="vertical"
           disabled={laeuft}
           initialValues={{ faktor: null, einheit: STUECK }}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
           onFinish={umstellen}
           data-rolle="auf-stueck-form"
         >
@@ -94,7 +92,7 @@ export function AufStueckUmstellen({
           <Form.Item
             name="faktor"
             label={`Wie viele Stück sind in einer ${artikel.einheit}?`}
-            rules={[{ required: true, message: "Bitte die Zahl angeben." }]}
+            rules={[{ required: true, message: "Gib an, wie viele Stück in einer Packung sind." }]}
           >
             <InputNumber
               min={PACKUNG_MENGE_MIN}
@@ -107,7 +105,7 @@ export function AufStueckUmstellen({
           <Form.Item
             name="einheit"
             label="Neue Einheit"
-            rules={[{ required: true, whitespace: true, message: "Bitte eine Einheit angeben." }]}
+            rules={[{ required: true, whitespace: true, message: "Die Einheit fehlt." }]}
           >
             <EinheitEingabe aria-label="Neue Einheit" />
           </Form.Item>

@@ -111,7 +111,7 @@ describe("plane", () => {
     const e = erfassung([["guedel-3", "", 1]]);
     e.wahl = { "f:guedel-3": "ja" };
     const [g] = plane(e, vergleich(e, soll), NACH_ID);
-    expect(g).toMatchObject({ fehlt: "Fach wählen", aenderungen: [] });
+    expect(g).toMatchObject({ fehlt: "Das Fach fehlt.", aenderungen: [] });
   });
 
   it("zählt offene Fälle ohne die stimmenden", () => {

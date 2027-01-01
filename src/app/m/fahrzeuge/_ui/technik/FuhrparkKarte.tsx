@@ -51,8 +51,8 @@ export function FuhrparkKarte({ stammId, stand, zusatz, darfVerwalten }: {
 }
 
 function TerminDialog({ stammId, termin, schliessen }: { stammId: string; termin: string | null; schliessen: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   const [w, setW] = useState(termin);
+  const { laeuft, feldFehler, fuehreAus } = useAktion({ termin: w }, () => "fz-fuhrpark-termin");
   return (
     <Modal
       open title="Erster Termin für den Fuhrparkcheck" okText="Speichern" cancelText="Abbrechen" confirmLoading={laeuft} onCancel={schliessen} destroyOnHidden
@@ -93,9 +93,10 @@ function Zeile({ wort, name, wert, index, anzahl, fehler, aendern, schieben, ent
       <div className={s.zusatzFeld}>
         <Input
           aria-label={name} placeholder={wort} maxLength={ZUSATZ_TITEL_MAX} value={wert.titel} status={fehler ? "error" : undefined}
+          aria-invalid={fehler ? true : undefined} aria-describedby={fehler ? `${wert.schluessel}-fehler` : undefined}
           onChange={(e) => aendern({ titel: e.target.value })}
         />
-        {fehler ? <span className={s.fehlertext} role="alert">{fehler}</span> : null}
+        {fehler ? <span id={`${wert.schluessel}-fehler`} className={s.fehlertext} role="alert">{fehler}</span> : null}
       </div>
       <div className={s.zusatzKnoepfe}>
         <Switch aria-label={`${bezug}: im Check`} checked={wert.aktiv} checkedChildren="an" unCheckedChildren="aus" onChange={(aktiv) => aendern({ aktiv })} />
@@ -108,8 +109,8 @@ function Zeile({ wort, name, wert, index, anzahl, fehler, aendern, schieben, ent
 }
 
 function PunkteFlyin({ stammId, zusatz, schliessen }: { stammId: string; zusatz: ZusatzKategorie[]; schliessen: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   const [liste, setListe] = useState<ZusatzKategorie[]>(zusatz);
+  const { laeuft, feldFehler, fuehreAus } = useAktion({ kategorien: liste });
   const aendereKategorie = (i: number, patch: Partial<ZusatzKategorie>) => setListe((alt) => alt.map((k, j) => (j === i ? { ...k, ...patch } : k)));
 
   return (
@@ -123,6 +124,7 @@ function PunkteFlyin({ stammId, zusatz, schliessen }: { stammId: string; zusatz:
       }
     >
       <div className={s.zusatz}>
+        {feldFehler.kategorien ? <span className={s.fehlertext} role="alert">{feldFehler.kategorien}</span> : null}
         {liste.map((k, i) => (
           <section key={k.schluessel} className={s.zusatzKategorie} aria-label={k.titel || `Kategorie ${i + 1}`}>
             <Zeile

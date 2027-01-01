@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auditActor, withAuditContext } from "@/core/audit/server";
 import { getDb } from "../_db/client";
-import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
+import { type ActionErgebnis } from "../_lib/actionErgebnis";
 import { gibtVeranstaltung, stammKennungen } from "../_lib/bestand";
 import {
   Abgelehnt, entferneEinheit, ladePlanung, legeSchichtAn, loeschePlanung, loescheSchicht, loescheTempHelfer, NichtGefunden,
@@ -13,6 +13,7 @@ import {
 import { einheitEingabe, idSchema, planungEingabe, quelleSchema, schichtZeitEingabe, tempHelferEingabe } from "../_lib/eingabe";
 import type { PlanungDTO } from "../_lib/typen";
 import { requireSchichtplanAktion } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 /*
  * Jede Änderung an einer Planung gibt die ganze Planung frisch zurück: die Seite hat optimistisch
@@ -28,6 +29,7 @@ function ergebnis<T>(schreiben: () => T): ActionErgebnis<T> {
     revalidatePath("/m/schichtplan", "layout");
     return { ok: true, wert } as ActionErgebnis<T>;
   } catch (e) {
+    if (e instanceof Abgelehnt && e.feld) return pruefFehler({ [e.feld]: e.message });
     if (e instanceof NichtGefunden || e instanceof Abgelehnt) return { ok: false, fehler: e.message };
     throw e;
   }
@@ -49,7 +51,7 @@ async function aendere(planId: unknown, schreiben: (planId: string) => void): Pr
 
 function felder<T>(schema: z.ZodType<T>, eingabe: unknown): { ok: true; wert: T } | { ok: false; fehler: string; feldFehler?: Record<string, string> } {
   const e = schema.safeParse(eingabe);
-  return e.success ? { ok: true, wert: e.data } : { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: zodFehler(e.error) ?? undefined };
+  return e.success ? { ok: true, wert: e.data } : pruefFehler(e.error);
 }
 
 // ── Planung ────────────────────────────────────────────────────────────────
@@ -63,7 +65,7 @@ export async function planungSpeichernAction(planId: string | null, eingabe: unk
   // Nur ein NEU gewählter Verweis muss bestehen: ist die Veranstaltung inzwischen gelöscht, bleibt die Planung speicherbar.
   const bisher = planId === null ? null : ladePlanung(getDb(), planId)?.veranstaltungId ?? null;
   if (e.wert.veranstaltungId !== null && e.wert.veranstaltungId !== bisher && !gibtVeranstaltung(e.wert.veranstaltungId)) {
-    return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { veranstaltungId: "Diese Veranstaltung gibt es nicht mehr." } };
+    return pruefFehler({ veranstaltungId: "Diese Veranstaltung gibt es nicht mehr." });
   }
   return withAuditContext({ actor: auditActor(viewer) }, async () => ergebnis(() => speicherePlanung(getDb(), planId, e.wert)));
 }

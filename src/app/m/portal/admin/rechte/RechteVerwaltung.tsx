@@ -84,14 +84,12 @@ export function RechteVerwaltung({
           Person wählen
         </h2>
         <Select
-          showSearch
           allowClear
           style={{ width: "100%", maxWidth: 480 }}
           placeholder="Name oder E-Mail eintippen"
           aria-label="Person"
           value={gewaehlt ?? undefined}
           onChange={(wert) => (wert ? waehle(wert) : setGewaehlt(null))}
-          optionFilterProp="suche"
           options={personen.map((p) => ({
             value: p.id,
             label: p.email ? `${p.name} · ${p.email}` : p.name,

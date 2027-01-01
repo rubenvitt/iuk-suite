@@ -132,7 +132,7 @@ function lies(roh: () => Sign): Gelesen {
     const sign = zeichen as BodySign;
     return { ok: true, zeichen: sign.color && ALTE_FUELLUNGEN.has(sign.color) ? { ...sign, color: "schwarz" } : sign };
   } catch (e) {
-    if (e instanceof SpecParseError) return { ok: false, fehler: `Die Zusammenstellung lässt sich nicht lesen (${e.message}).` };
+    if (e instanceof SpecParseError) return { ok: false, fehler: "Die Zusammenstellung lässt sich nicht lesen. Setz das Zeichen bitte noch einmal neu zusammen." };
     throw e;
   }
 }

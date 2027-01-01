@@ -44,9 +44,9 @@ const kmFeld = { min: 0, precision: 0, suffix: "km", style: { width: "100%" } } 
 /* ---------- Erledigt ---------- */
 
 export function ErledigtDialog({ akte, pruefung, heute, schliessen }: { akte: AkteDTO; pruefung: PruefungDTO; heute: string; schliessen: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   const mitKm = fuehrtKilometer(akte);
   const [w, setW] = useState<ErledigtEingabe>({ am: heute, km: mitKm ? akte.km : null, vonHand: null, bemerkung: "" });
+  const { laeuft, feldFehler, fuehreAus } = useAktion(w, (feld) => `fz-erledigt-${feld.toLowerCase()}`);
   const [vonHand, setVonHand] = useState(false);
   const vorschau = dayjs(w.am).add(pruefung.monate, "month").format("YYYY-MM-DD");
 
@@ -106,12 +106,12 @@ function fehlendeArt(akte: AkteDTO): PruefArt {
 }
 
 export function PruefungDialog({ akte, pruefung, heute, schliessen }: { akte: AkteDTO; pruefung: PruefungDTO | null; heute: string; schliessen: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   const [w, setW] = useState<PruefungEingabe>(() => {
     if (pruefung) return { art: pruefung.art, name: pruefung.name, monate: pruefung.monate, kmAbstand: pruefung.kmAbstand, zuletzt: pruefung.zuletzt, vonHand: pruefung.vonHand };
     const art = fehlendeArt(akte);
     return { art, ...ART_VORGABE[art], kmAbstand: null, zuletzt: null, vonHand: null };
   });
+  const { laeuft, feldFehler, fuehreAus } = useAktion(w, (feld) => `fz-pruefung-${feld === "kmAbstand" ? "km" : feld.toLowerCase()}`);
   /** Ein Artwechsel zieht Namen und Abstand nach, solange der Name noch ein Vorschlag ist. */
   const waehleArt = (art: PruefArt) => setW((alt) => (VORGABE_NAMEN.has(alt.name.trim()) ? { ...alt, art, ...ART_VORGABE[art] } : { ...alt, art }));
 
@@ -167,8 +167,8 @@ export function PruefungDialog({ akte, pruefung, heute, schliessen }: { akte: Ak
 /* ---------- Kilometerstand ---------- */
 
 export function KilometerDialog({ akte, schliessen }: { akte: AkteDTO; schliessen: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   const [km, setKm] = useState<number | null>(akte.km);
+  const { laeuft, feldFehler, fuehreAus } = useAktion({ km }, () => "fz-km");
   const [fehlt, setFehlt] = useState(false);
   const fehler = fehlt ? "Gib den Kilometerstand an." : feldFehler.km;
 
@@ -205,12 +205,12 @@ export function KilometerDialog({ akte, schliessen }: { akte: AkteDTO; schliesse
 /* ---------- Reifensatz ---------- */
 
 export function ReifensatzDialog({ akte, satz, schliessen }: { akte: AkteDTO; satz: ReifensatzDTO | null; schliessen: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   const [w, setW] = useState<ReifensatzEingabe>(() => {
     if (satz) return { art: satz.art, dot: satz.dot, lager: satz.lager, groesse: satz.groesse };
     const da = new Set(akte.reifensaetze.map((x) => x.art));
     return { art: REIFEN_ARTEN.find((a) => !da.has(a)) ?? REIFEN_ARTEN[0], dot: "", lager: "", groesse: "" };
   });
+  const { laeuft, feldFehler, fuehreAus } = useAktion(w, (feld) => `fz-satz-${feld}`);
 
   return (
     <Modal
@@ -255,10 +255,10 @@ export function ReifensatzDialog({ akte, satz, schliessen }: { akte: AkteDTO; sa
 /* ---------- Reifenwechsel ---------- */
 
 export function ReifenwechselDialog({ akte, schliessen }: { akte: AkteDTO; schliessen: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   // Je Art ein Eintrag: gewechselt wird auf eine Art, nicht auf einen einzelnen Satz.
   const andere = akte.reifensaetze.filter((x, i, alle) => x.art !== akte.aufgezogen && alle.findIndex((y) => y.art === x.art) === i);
   const [art, setArt] = useState<ReifenArt | null>(andere[0]?.art ?? null);
+  const { laeuft, feldFehler, fuehreAus } = useAktion({ aufgezogen: art });
 
   if (andere.length === 0) {
     return (

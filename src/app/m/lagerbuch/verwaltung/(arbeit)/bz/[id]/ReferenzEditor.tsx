@@ -6,8 +6,10 @@ import { geraetSpeichern } from "../../../../_actions/bz";
 import { standortMeta } from "../../../../_lib/konstanten";
 import type { LagerortOption } from "../../../../_lib/lesepfade/bz";
 import { Stammdaten, StammdatenEingabe } from "../../../../_ui/Stammdaten";
+import { vorschlagSuche } from "@/core/formular/auswahl";
+import { ohneFelder } from "../../../../_ui/feldFehler";
 
-const SPEICHER_FEHLER = "BZ-Gerät konnte nicht gespeichert werden.";
+const SPEICHER_FEHLER = "Das BZ-Gerät konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
 
 export type BzEditorWerte = {
   id: string;
@@ -37,15 +39,6 @@ type LagerortSelectOption = LagerortSuchOption & {
   value: string;
   label: ReactNode;
 };
-
-export function lagerortFilter(
-  eingabe: string,
-  option?: LagerortSuchOption,
-): boolean {
-  const nadel = eingabe.trim().toLocaleLowerCase("de");
-  const label = typeof option?.label === "string" ? option.label : "";
-  return `${label} ${option?.keywords ?? ""}`.toLocaleLowerCase("de").includes(nadel);
-}
 
 function optionalerText(wert: string | null): string | undefined {
   const normalisiert = wert?.trim() ?? "";
@@ -126,14 +119,17 @@ export function ReferenzEditor({
   const [bearbeiten, setBearbeiten] = useState(false);
   const [entwurf, setEntwurf] = useState(geraet);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [feldFehler, setFeldFehler] = useState<Record<string, string>>({});
   const [laeuft, starten] = useTransition();
 
   function aendern(aenderung: Partial<BzEditorWerte>): void {
     setEntwurf((vorher) => ({ ...vorher, ...aenderung }));
+    setFeldFehler((vorher) => ohneFelder(vorher, aenderung));
   }
 
   function umschalten(an: boolean): void {
     setFehler(null);
+    setFeldFehler({});
     setEntwurf(geraet);
     setBearbeiten(an);
   }
@@ -141,11 +137,13 @@ export function ReferenzEditor({
   function speichern(): void {
     const werte = { ...entwurf, name: entwurf.name.trim() };
     setFehler(null);
+    setFeldFehler({});
     starten(async () => {
       try {
         const ergebnis = await geraetSpeichern(payload(werte));
         if (!ergebnis.ok) {
           setFehler(ergebnis.fehler);
+          setFeldFehler(ergebnis.feldFehler ?? {});
           return;
         }
         setBearbeiten(false);
@@ -175,7 +173,7 @@ export function ReferenzEditor({
 
   function textFeld(feld: TextFeld, label: string) {
     return (
-      <StammdatenEingabe label={label}>
+      <StammdatenEingabe label={label} fehler={feldFehler[feld]}>
         <Input
           aria-label={label}
           autoComplete="off"
@@ -188,7 +186,7 @@ export function ReferenzEditor({
 
   function zahlFeld(feld: ZahlFeld, label: string) {
     return (
-      <StammdatenEingabe label={label}>
+      <StammdatenEingabe label={label} fehler={feldFehler[feld]}>
         <InputNumber<number>
           aria-label={label}
           value={entwurf[feld]}
@@ -222,23 +220,21 @@ export function ReferenzEditor({
         <>
           {textFeld("name", "Name")}
           {textFeld("barcode", "Barcode")}
-          <StammdatenEingabe label="Standort">
+          <StammdatenEingabe label="Standort" fehler={feldFehler.lagerortId}>
             <Select<string, LagerortSelectOption>
               aria-label="Standort"
               value={entwurf.lagerortId}
               options={standortOptionen}
-              showSearch
-              optionFilterProp="label"
-              filterOption={lagerortFilter}
               onChange={(lagerortId) => aendern({ lagerortId })}
               style={{ width: "100%" }}
             />
           </StammdatenEingabe>
-          <StammdatenEingabe label="Fach">
+          <StammdatenEingabe label="Fach" fehler={feldFehler.fachLabel}>
             <AutoComplete
               aria-label="Fach"
               value={entwurf.fachLabel ?? ""}
               options={(faecher[entwurf.lagerortId] ?? []).map((f) => ({ value: f }))}
+              showSearch={vorschlagSuche(faecher[entwurf.lagerortId] ?? [])}
               onChange={(fachLabel: string) => aendern({ fachLabel })}
               style={{ width: "100%" }}
             />

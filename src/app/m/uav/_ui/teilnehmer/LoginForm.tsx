@@ -74,7 +74,7 @@ export function LoginForm({ code }: { code?: string }) {
         spellCheck={false}
         autoFocus
         value={eingabe}
-        onChange={(e) => setEingabe(e.target.value)}
+        onChange={(e) => { setEingabe(e.target.value); setFehler(null); }}
         disabled={laden}
         aria-invalid={fehler ? true : undefined}
         aria-describedby={fehler ? "login-fehler" : undefined}
@@ -98,10 +98,15 @@ export function LoginForm({ code }: { code?: string }) {
   );
 }
 
+const CODE_GILT_NICHT =
+  "Dieser Code gilt nicht oder nicht mehr. Prüf deine Eingabe oder frag nach einem neuen Code.";
+
 function fehlermeldungAus(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.code === "invalid_code") return "Ungültiger oder inaktiver Code.";
-    return e.message;
+    if (e.code === "rate_limited") return e.message;
+    if (e.code === "network_error") return "Keine Verbindung. Prüf dein Netz und versuch es noch einmal.";
+    // `validation_error` ist ein Code, der für jeden echten zu lang ist.
+    if (e.code === "invalid_code" || e.code === "validation_error") return CODE_GILT_NICHT;
   }
-  return "Anmeldung fehlgeschlagen. Bitte erneut versuchen.";
+  return "Die Anmeldung hat nicht geklappt. Versuch es bitte noch einmal.";
 }

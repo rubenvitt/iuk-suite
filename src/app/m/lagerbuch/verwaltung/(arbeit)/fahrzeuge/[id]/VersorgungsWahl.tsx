@@ -34,7 +34,7 @@ export function VersorgungsWahl({
         if (!ergebnis.ok) setFehler(ergebnis.fehler);
         else router.refresh();
       } catch {
-        setFehler("Konnte nicht gespeichert werden.");
+        setFehler("Das Speichern hat nicht geklappt. Versuch es bitte noch einmal.");
       }
     });
   }

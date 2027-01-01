@@ -8,7 +8,7 @@ import { useEntwurf } from "@/core/entwurf/useEntwurf";
 import { SCHRIFT } from "@/core/theme/schrift";
 import { SPACE } from "@/core/theme/tokens";
 import { standortSetzenAction } from "../_actions/verwaltung";
-import type { FeldFehler } from "../_lib/actionErgebnis";
+import { ohneFeld, type FeldFehler } from "../_lib/actionErgebnis";
 import type { StandortAuswahl, StandortDTO } from "../_lib/standort";
 import v from "./verwaltung.module.css";
 
@@ -54,6 +54,7 @@ export function StandortFormular({
   const [fahrzeugId, setFahrzeugId] = useState<string | null>(standort?.fahrzeugId ?? null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [feldFehler, setFeldFehler] = useState<FeldFehler>({});
+  const weg = (...felder: string[]) => setFeldFehler((alt) => ohneFeld(alt, ...felder));
   const [laeuft, setLaeuft] = useState(false);
   const basis = useId();
   // IDA-358: die Eingaben liegen je Zugang auf dem Gerät, bis das Speichern bestätigt ist.
@@ -94,8 +95,11 @@ export function StandortFormular({
         controls={false}
         decimalSeparator=","
         style={{ width: "100%" }}
-        status={feldFehler[feld] ? "error" : undefined}
-        onChange={(w) => setze(typeof w === "number" ? w : null)}
+        status={feldFehler[feld] ? "error" : undefined} aria-invalid={feldFehler[feld] ? true : undefined} aria-describedby={feldFehler[feld] ? `${basis}-${feld}-fehler` : undefined}
+        onChange={(w) => {
+          setze(typeof w === "number" ? w : null);
+          weg(feld);
+        }}
       />
     </Feld>
   );
@@ -114,18 +118,18 @@ export function StandortFormular({
         optionType="button"
       />
       <Feld id={`${basis}-name`} label="Name" fehler={feldFehler.name}>
-        <Input id={`${basis}-name`} value={name} placeholder="zum Beispiel Unterkunft Uelzen" status={feldFehler.name ? "error" : undefined} onChange={(e) => setName(e.target.value)} />
+        <Input id={`${basis}-name`} value={name} placeholder="zum Beispiel Unterkunft Uelzen" status={feldFehler.name ? "error" : undefined} aria-invalid={feldFehler.name ? true : undefined} aria-describedby={feldFehler.name ? `${basis}-name-fehler` : undefined} onChange={(e) => { setName(e.target.value); weg("name"); }} />
       </Feld>
       {art === "gps" ? (
         <Feld id={`${basis}-fahrzeug`} label="Fahrzeug" fehler={feldFehler.fahrzeugId}>
           <Select
             id={`${basis}-fahrzeug`}
             value={fahrzeugId}
-            onChange={setFahrzeugId}
+            onChange={(w) => { setFahrzeugId(w); weg("fahrzeugId"); }}
             placeholder="Fahrzeug auf der Karte"
             options={fahrzeuge.map((f) => ({ value: f.id, label: f.funkrufname }))}
             notFoundContent="Kein freies Fahrzeug auf der Karte."
-            status={feldFehler.fahrzeugId ? "error" : undefined}
+            status={feldFehler.fahrzeugId ? "error" : undefined} aria-invalid={feldFehler.fahrzeugId ? true : undefined} aria-describedby={feldFehler.fahrzeugId ? `${basis}-fahrzeug-fehler` : undefined}
             style={{ width: "100%" }}
           />
         </Feld>
@@ -134,11 +138,10 @@ export function StandortFormular({
           <Select
             id={`${basis}-zeichen`}
             value={zeichen}
-            onChange={setZeichen}
+            onChange={(w) => { setZeichen(w); weg("zeichen"); }}
             placeholder="Taktisches Zeichen"
-            showSearch={{ optionFilterProp: "label" }}
             options={auswahl.zeichen.map((z) => ({ value: z.schluessel, label: z.titel }))}
-            status={feldFehler.zeichen ? "error" : undefined}
+            status={feldFehler.zeichen ? "error" : undefined} aria-invalid={feldFehler.zeichen ? true : undefined} aria-describedby={feldFehler.zeichen ? `${basis}-zeichen-fehler` : undefined}
             style={{ width: "100%" }}
           />
         </Feld>
@@ -165,7 +168,7 @@ function Feld({ id, label, fehler, children }: { id: string; label: string; fehl
         {label}
       </label>
       {children}
-      {fehler ? <div style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>{fehler}</div> : null}
+      {fehler ? <div id={`${id}-fehler`} style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>{fehler}</div> : null}
     </div>
   );
 }

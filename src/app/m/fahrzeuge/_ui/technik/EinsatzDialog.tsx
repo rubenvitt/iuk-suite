@@ -22,8 +22,8 @@ const GROSS: Record<(typeof EINSATZ_STATUS)[number], string> = {
 export function EinsatzDialog({ fahrzeugId, fahrzeugName, einsatz, name, vorschlag, schliessen }: {
   fahrzeugId: string; fahrzeugName: string; einsatz: EinsatzStand; name: string; vorschlag?: { status: EinsatzStatus; text: string | null }; schliessen: () => void;
 }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   const [w, setW] = useState<EinsatzEingabe>({ status: (vorschlag ?? einsatz).status, text: (vorschlag ?? einsatz).text ?? "", name, bestaetigt: false });
+  const { laeuft, feldFehler, fuehreAus } = useAktion(w, (feld) => `fz-einsatz-${feld}`);
   const feld = EINSATZ_TEXT_FELD[w.status];
   const freigabe = einsatz.status === "nicht_einsatzbereit" && w.status !== "nicht_einsatzbereit";
 

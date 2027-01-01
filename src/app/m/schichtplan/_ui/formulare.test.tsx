@@ -45,13 +45,16 @@ describe("TempFormular (Modus 2)", () => {
   });
 
   it("ein abgelehntes Speichern laesst den Entwurf liegen", async () => {
-    helferSpeichern.mockResolvedValue({ ok: false, fehler: "Nachname fehlt.", feldFehler: {} });
+    helferSpeichern.mockResolvedValue({ ok: false, fehler: "Nachname fehlt.", feldFehler: { nachname: "Nachname fehlt." } });
     await formular();
     await fillElement(felder()[0]!, "Rosa");
     await fillElement(felder()[1]!, "B");
     const knopf = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "Anlegen")!;
     await clickElement(knopf);
     expect(ladeEntwurf("schichtplan:helfer:p1:neu")).not.toBeNull();
+    expect(felder().map((f) => f.getAttribute("aria-invalid"))).toEqual([null, "true", null, null]);
+    await fillElement(felder()[1]!, "Braun");
+    expect(felder()[1]!.getAttribute("aria-invalid")).toBeNull();
   });
 });
 

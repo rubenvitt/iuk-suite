@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auditActor, withAuditContext } from "@/core/audit/server";
 import { getDb } from "../_db/client";
-import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
+import { type ActionErgebnis } from "../_lib/actionErgebnis";
 import { listeFahrzeuge, loescheFahrzeug, NichtGefunden, NochImDienst, SchonVergeben, setzeAktiv, speichereFahrzeug, type FahrzeugDTO } from "../_lib/daten";
 import { fahrzeugEingabe } from "../_lib/eingabe";
 import { legeHallenlinkAn, setzeHallenlinkAnzeige, widerrufeHallenlink } from "../_lib/hallenlink";
@@ -14,6 +14,7 @@ import { entscheidungenSchema, wendeErstimportAn, zugeordneteSchluessel, type Er
 import { planeErstimport } from "../_lib/erstimport/plan";
 import { leseKandidaten } from "../_lib/erstimport/quellen";
 import { anzeigeName, requireFahrzeugeVerwaltenAktion } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 /** Nach jedem Schreiben: alle Seiten des Moduls mit neuem Bestand. */
 function neuLaden(): void {
@@ -38,16 +39,16 @@ const idSchema = z.string().min(1).max(64);
 /** Anlegen (`id === null`) oder ändern. */
 export async function fahrzeugSpeichernAction(id: string | null, eingabe: unknown): Promise<ActionErgebnis<FahrzeugDTO>> {
   const viewer = await requireFahrzeugeVerwaltenAktion();
-  if (id !== null && !idSchema.safeParse(id).success) return { ok: false, fehler: "Unbekanntes Fahrzeug." };
+  if (id !== null && !idSchema.safeParse(id).success) return { ok: false, fehler: "Dieses Fahrzeug gibt es nicht mehr. Lad die Seite neu." };
   const e = fahrzeugEingabe.safeParse(eingabe);
-  if (!e.success) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: zodFehler(e.error) ?? undefined };
+  if (!e.success) return pruefFehler(e.error);
   return withAuditContext({ actor: auditActor(viewer) }, async () => alsErgebnis(() => speichereFahrzeug(getDb(), id, e.data)));
 }
 
 /** Aktivieren oder deaktivieren. */
 export async function aktivSetzenAction(id: string, aktiv: boolean): Promise<ActionErgebnis> {
   const viewer = await requireFahrzeugeVerwaltenAktion();
-  if (!idSchema.safeParse(id).success || typeof aktiv !== "boolean") return { ok: false, fehler: "Unbekanntes Fahrzeug." };
+  if (!idSchema.safeParse(id).success || typeof aktiv !== "boolean") return { ok: false, fehler: "Dieses Fahrzeug gibt es nicht mehr. Lad die Seite neu." };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const r = alsErgebnis(() => setzeAktiv(getDb(), id, aktiv));
     return r.ok ? { ok: true } : r;
@@ -57,7 +58,7 @@ export async function aktivSetzenAction(id: string, aktiv: boolean): Promise<Act
 /** Löscht ein Fahrzeug außer Dienst; ein Fahrzeug im Dienst lehnt die Action ab. */
 export async function fahrzeugLoeschenAction(id: string): Promise<ActionErgebnis> {
   const viewer = await requireFahrzeugeVerwaltenAktion();
-  if (!idSchema.safeParse(id).success) return { ok: false, fehler: "Unbekanntes Fahrzeug." };
+  if (!idSchema.safeParse(id).success) return { ok: false, fehler: "Dieses Fahrzeug gibt es nicht mehr. Lad die Seite neu." };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const r = alsErgebnis(() => loescheFahrzeug(getDb(), id));
     return r.ok ? { ok: true } : r;
@@ -80,7 +81,7 @@ export async function erstimportAction(eingabe: unknown): Promise<ActionErgebnis
   });
 }
 
-const hallenlinkBezeichnung = z.string().trim().min(1, "Bitte eine Bezeichnung angeben, etwa „Bildschirm Halle“.").max(60, "Höchstens 60 Zeichen.");
+const hallenlinkBezeichnung = z.string().trim().min(1, "Bitte eine Bezeichnung angeben, etwa „Bildschirm Halle“.").max(60, "Die Bezeichnung darf höchstens 60 Zeichen lang sein.");
 
 /** Legt einen Hallenlink an (IDA-409). Den Schlüssel gibt es nur in dieser Antwort; den Link baut der Browser. */
 export async function hallenlinkAnlegenAction(bezeichnung: unknown): Promise<ActionErgebnis<{ schluessel: string }>> {
@@ -108,7 +109,7 @@ export async function hallenlinkAnzeigeAction(id: unknown, anzeige: unknown): Pr
 
 export async function hallenlinkWiderrufenAction(id: unknown): Promise<ActionErgebnis> {
   const viewer = await requireFahrzeugeVerwaltenAktion();
-  if (!idSchema.safeParse(id).success) return { ok: false, fehler: "Unbekannter Link." };
+  if (!idSchema.safeParse(id).success) return { ok: false, fehler: "Diesen Link gibt es nicht mehr. Lad die Seite neu." };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     if (!widerrufeHallenlink(getDb(), id as string)) return { ok: false, fehler: "Diesen Link gibt es nicht mehr." };
     neuLaden();
@@ -116,7 +117,7 @@ export async function hallenlinkWiderrufenAction(id: unknown): Promise<ActionErg
   });
 }
 
-const meldelinkBezeichnung = z.string().trim().min(1, "Bitte eine Bezeichnung angeben, etwa „Aushang Halle“.").max(60, "Höchstens 60 Zeichen.");
+const meldelinkBezeichnung = z.string().trim().min(1, "Bitte eine Bezeichnung angeben, etwa „Aushang Halle“.").max(60, "Die Bezeichnung darf höchstens 60 Zeichen lang sein.");
 
 /** Legt einen Meldelink an (IDA-490). Den Schlüssel gibt es nur in dieser Antwort; Link und QR-Code baut der Browser. */
 export async function meldelinkAnlegenAction(bezeichnung: unknown): Promise<ActionErgebnis<{ schluessel: string }>> {
@@ -132,7 +133,7 @@ export async function meldelinkAnlegenAction(bezeichnung: unknown): Promise<Acti
 
 export async function meldelinkWiderrufenAction(id: unknown): Promise<ActionErgebnis> {
   const viewer = await requireFahrzeugeVerwaltenAktion();
-  if (!idSchema.safeParse(id).success) return { ok: false, fehler: "Unbekannter Link." };
+  if (!idSchema.safeParse(id).success) return { ok: false, fehler: "Diesen Link gibt es nicht mehr. Lad die Seite neu." };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     if (!widerrufeMeldelink(getDb(), id as string)) return { ok: false, fehler: "Diesen Link gibt es nicht mehr." };
     neuLaden();

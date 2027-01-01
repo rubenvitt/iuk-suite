@@ -59,17 +59,19 @@ function StelleFlyin({ eintrag, zeichenIndex, symbole, ladeSymbole, onSchliessen
   return (
     <BibFlyin offen={eintrag !== null} titel={alt ? "Stelle bearbeiten" : "Neue Stelle"} formName="Stelle der Bibliothek" fehler={fm.fehler} laeuft={fm.laeuft}
       onSchliessen={onSchliessen} onSpeichern={() => void speichern(false)} onWeiter={alt ? undefined : () => void speichern(true)}
-      onLoeschen={alt ? () => void loeschen() : undefined} onGeoeffnet={fm.onGeoeffnet}>
+      onLoeschen={alt ? () => void loeschen() : undefined} onGeoeffnet={fm.onGeoeffnet} onFeld={fm.geaendert}>
       <label className="kp-feldname" htmlFor={`${basis}-titel`}>Titel</label>
       <Input ref={erstesFeld} id={`${basis}-titel`} name="titel" value={titel} maxLength={LAENGE.titel} onChange={(e) => setTitel(e.target.value)} {...f("titel").attr} />
       {f("titel").text}
       <fieldset className="kp-abschnitt"><legend>Zeichen</legend>
-        <ZeichenWahl wert={zeichen} index={zeichenIndex} symbole={symbole} ladeSymbole={ladeSymbole} planZeichen={[]} onWahl={setZeichen} />
+        <ZeichenWahl wert={zeichen} index={zeichenIndex} symbole={symbole} ladeSymbole={ladeSymbole} planZeichen={[]} onWahl={(z) => { setZeichen(z); fm.geaendert("zeichen"); }} />
+        {f("zeichen").text}
       </fieldset>
       <label className="kp-feldname" htmlFor={`${basis}-leiter`}>Leiter</label>
       <Input id={`${basis}-leiter`} name="leiter" value={leiter} maxLength={LAENGE.leiter} onChange={(e) => setLeiter(e.target.value)} {...f("leiter").attr} />
       {f("leiter").text}
-      <KontaktZeilen kontakte={kontakte} onAendere={(neu) => setKontakte(neu)} />
+      <KontaktZeilen kontakte={kontakte} onAendere={(neu) => { setKontakte(neu); fm.geaendert("kontakte"); }} />
+      {f("kontakte").text}
       <label className="kp-feldname" htmlFor={`${basis}-notiz`}>Notiz</label>
       <Input.TextArea id={`${basis}-notiz`} name="notiz" value={notiz} maxLength={BIB_GRENZE.notiz} autoSize={{ minRows: 2, maxRows: 6 }} onChange={(e) => setNotiz(e.target.value)} {...f("notiz").attr} />
       {f("notiz").text}

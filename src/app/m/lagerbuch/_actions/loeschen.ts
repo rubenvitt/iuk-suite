@@ -34,6 +34,7 @@ import { loescheVerfallFuer } from "../_lib/schreibpfade/lagerortVerfall";
 import { sperreToken } from "../_lib/schreibpfade/tokenSperre";
 import { TOKEN_LOESCHGRUND } from "../_lib/tokenForm";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 
 const ArtSchema = z.enum(ELEMENT_ARTEN);
 const IdSchema = z.string().min(1);
@@ -302,7 +303,7 @@ export async function pruefeLoeschbar(
     if (status.loeschbar) return { ok: true, wert: status };
     return { ok: true, wert: status };
   } catch {
-    return { ok: false, fehler: "Ungültige Anfrage." };
+    return { ok: false, fehler: SEITE_VERALTET };
   }
 }
 
@@ -320,7 +321,7 @@ export async function loescheElement(
       a = ArtSchema.parse(art);
       i = IdSchema.parse(id);
     } catch {
-      return { ok: false, fehler: "Ungültige Anfrage." };
+      return { ok: false, fehler: SEITE_VERALTET };
     }
 
     let status: Loeschbarkeit;
@@ -450,7 +451,7 @@ export async function deaktiviereElement(
       a = ArtSchema.parse(art);
       i = IdSchema.parse(id);
     } catch {
-      return { ok: false, fehler: "Ungültige Anfrage." };
+      return { ok: false, fehler: SEITE_VERALTET };
     }
 
     if (a === "lagerort" && i === HANDLAGER_ID) {

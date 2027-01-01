@@ -275,7 +275,7 @@ export function klassifiziereZeile(args: {
 
   // 1) Die ISSI ist der Pflicht-Schluessel.
   if (typeof eingehend.issi !== "string" || eingehend.issi.trim() === "") {
-    return { klasse: "error", aenderungen: [], fehler: "Leere ISSI" };
+    return { klasse: "error", aenderungen: [], fehler: "In dieser Zeile fehlt die ISSI." };
   }
 
   // 2) + 3) `issi` faellt heraus, dann die Rollen-Allowlist.
@@ -336,7 +336,7 @@ export function klassifiziereZeilen(args: {
 
     if (issi !== "" && gesehen.has(issi)) {
       zusammenfassung.error += 1;
-      return { zeilenNummer, issi, klasse: "error", aenderungen: [], fehler: "Duplikat in Datei" };
+      return { zeilenNummer, issi, klasse: "error", aenderungen: [], fehler: "Diese ISSI steht mehrfach in der Datei." };
     }
     if (issi !== "") gesehen.add(issi);
 

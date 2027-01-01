@@ -41,4 +41,17 @@ describe("ArtikelVerwaltung (Modus 2)", () => {
     expect(queryPortal<HTMLInputElement>("#name").value).toBe("Erbsensuppe");
     expect(queryPortal("[data-rolle='entwurf-hinweis']").textContent).toContain("Eingaben wiederhergestellt.");
   });
+
+  it("setzt den Satz des Servers ans Feld und in die Meldung, bis es geändert wird (IDA-537)", async () => {
+    const satz = "Diesen Strichcode trägt schon „Erbsensuppe“.";
+    anlegen.mockResolvedValue({ ok: false, fehler: satz, feldFehler: { ean: satz } });
+    await ansicht();
+    await clickElement(knopf("Artikel anlegen"));
+    await fillElement(queryPortal<HTMLInputElement>("#name"), "Linsensuppe");
+    await clickElement(knopf("Speichern"));
+    await vi.waitFor(() => expect(queryPortal("#ean").getAttribute("aria-invalid")).toBe("true"));
+    await vi.waitFor(() => expect(document.querySelector(".ant-form-item-explain-error")?.textContent).toBe(satz));
+    await fillElement(queryPortal<HTMLInputElement>("#ean"), "40084963");
+    await vi.waitFor(() => expect(queryPortal("#ean").getAttribute("aria-invalid")).not.toBe("true"));
+  });
 });

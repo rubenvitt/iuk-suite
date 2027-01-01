@@ -37,7 +37,7 @@ export type BzLogbuchAnzeigeZeile = {
   storniertText: string | null;
 };
 
-const STORNO_FEHLER = "Kontrolle konnte nicht storniert werden.";
+const STORNO_FEHLER = "Die Kontrolle konnte nicht storniert werden. Versuch es bitte noch einmal.";
 
 /** Durchgestrichen statt ausgeblendet: der Nachweis bleibt lesbar. */
 const DURCH: CSSProperties = { textDecoration: "line-through" };

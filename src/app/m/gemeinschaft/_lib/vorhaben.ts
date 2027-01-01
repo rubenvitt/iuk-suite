@@ -222,7 +222,7 @@ export function legeAufgabeAn(db: GemeinschaftDb, vorhabenId: string, e: Aufgabe
     vorhabenZeile(tx, vorhabenId);
     pruefeMitglieder(tx, e.zustaendig);
     const stand = tx.select({ n: max(aufgabe.position), anzahl: count() }).from(aufgabe).where(eq(aufgabe.vorhabenId, vorhabenId)).get();
-    if ((stand?.anzahl ?? 0) >= MAX_AUFGABEN) throw new Abgelehnt(`Höchstens ${MAX_AUFGABEN} Aufgaben je Event oder Projekt.`);
+    if ((stand?.anzahl ?? 0) >= MAX_AUFGABEN) throw new Abgelehnt(`Mehr als ${MAX_AUFGABEN} Aufgaben passen nicht in ein Event oder Projekt. Lösch zuerst alte Aufgaben.`);
     const id = neueId();
     tx.insert(aufgabe).values({ id, vorhabenId, titel: e.titel, faellig: e.faellig, position: (stand?.n ?? -1) + 1, angelegtAm: jetzt }).run();
     if (e.zustaendig.length) tx.insert(zustaendig).values(e.zustaendig.map((mitgliedId) => ({ aufgabeId: id, mitgliedId }))).run();

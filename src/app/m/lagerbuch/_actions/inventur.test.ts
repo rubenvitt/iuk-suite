@@ -179,13 +179,13 @@ describe("inventurKorrektur — Riegel, Validierung und Fehlergrenze", () => {
 
     expect(ohneKommentar).toMatchObject({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
-      feldFehler: { kommentar: "Kommentar erforderlich" },
+      fehler: "Der Kommentar fehlt.",
+      feldFehler: { kommentar: "Der Kommentar fehlt." },
     });
     expect(ohnePosition).toMatchObject({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
-      feldFehler: { positionen: "Keine Zählung erfasst" },
+      fehler: "Es ist noch nichts gezählt.",
+      feldFehler: { positionen: "Es ist noch nichts gezählt." },
     });
     expect(t.db.select().from(buchungen).all()).toHaveLength(0);
     expect(revalidiert).toEqual([]);
@@ -206,7 +206,7 @@ describe("inventurKorrektur — Riegel, Validierung und Fehlergrenze", () => {
       ],
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Inventur konnte nicht gebucht werden." });
+    expect(erg).toEqual({ ok: false, fehler: "Die Inventur konnte nicht gebucht werden. Versuch es bitte noch einmal." });
     expect((erg as { ok: false; fehler: string }).fehler).not.toMatch(/foreign key|sqlite/i);
     expect(t.db.select().from(chargen).all()).toHaveLength(chargenVorher);
     expect(t.db.select().from(buchungen).all()).toHaveLength(buchungenVorher);
@@ -606,15 +606,15 @@ describe("inventurKorrektur — Zaehlung je Charge", () => {
 
 describe("inventurKorrektur — Schema der Chargenposition", () => {
   it.each([
-    ["ohne Charge und ohne Ergaenzung", { artikelId: "a", chargen: [], neu: [] }],
-    ["mit ist UND chargen", { artikelId: "a", ist: 1, chargen: [{ chargeId: "c", ist: 1 }], neu: [] }],
-    ["mit doppelter chargeId", { artikelId: "a", chargen: [{ chargeId: "c", ist: 1 }, { chargeId: "c", ist: 2 }], neu: [] }],
-    ["mit Ergaenzung ist 0", { artikelId: "a", chargen: [], neu: [{ verfall: "2027-01", ist: 0 }] }],
-    ["mit ungueltigem Monat", { artikelId: "a", chargen: [], neu: [{ verfall: "2027-13", ist: 1 }] }],
-    ["mit zwei gleichen Ergaenzungen", { artikelId: "a", chargen: [], neu: [{ verfall: "2027-01", ist: 1 }, { verfall: "2027-01", chargenNr: "", ist: 2 }] }],
-  ])("weist eine Position %s ab", async (_fall, position) => {
+    ["ohne Charge und ohne Ergaenzung", { artikelId: "a", chargen: [], neu: [] }, "Zu einem Artikel ist keine Charge gezählt."],
+    ["mit ist UND chargen", { artikelId: "a", ist: 1, chargen: [{ chargeId: "c", ist: 1 }], neu: [] }, "Diese Angabe passt hier nicht."],
+    ["mit doppelter chargeId", { artikelId: "a", chargen: [{ chargeId: "c", ist: 1 }, { chargeId: "c", ist: 2 }], neu: [] }, "Eine Charge ist doppelt gezählt."],
+    ["mit Ergaenzung ist 0", { artikelId: "a", chargen: [], neu: [{ verfall: "2027-01", ist: 0 }] }, "Die Menge muss mindestens 1 sein."],
+    ["mit ungueltigem Monat", { artikelId: "a", chargen: [], neu: [{ verfall: "2027-13", ist: 1 }] }, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027."],
+    ["mit zwei gleichen Ergaenzungen", { artikelId: "a", chargen: [], neu: [{ verfall: "2027-01", ist: 1 }, { verfall: "2027-01", chargenNr: "", ist: 2 }] }, "Eine Charge ist doppelt ergänzt."],
+  ])("weist eine Position %s ab", async (_fall, position, satz) => {
     const erg = await inventurKorrektur({ kommentar: "Schema", positionen: [position] }, t.db);
-    expect(erg).toMatchObject({ ok: false, fehler: "Bitte die markierten Felder prüfen." });
+    expect(erg).toMatchObject({ ok: false, fehler: satz });
     expect(laeufe()).toEqual([]);
   });
 
@@ -623,7 +623,7 @@ describe("inventurKorrektur — Schema der Chargenposition", () => {
       kommentar: "Schema",
       positionen: [{ artikelId: "a", ist: 1 }, { artikelId: "a", chargen: [{ chargeId: "c", ist: 1 }], neu: [] }],
     }, t.db);
-    expect(erg).toMatchObject({ ok: false, fehler: "Bitte die markierten Felder prüfen." });
+    expect(erg).toMatchObject({ ok: false, fehler: "Ein Artikel ist doppelt gezählt." });
   });
 });
 

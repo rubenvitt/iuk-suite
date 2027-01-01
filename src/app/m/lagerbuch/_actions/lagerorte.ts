@@ -17,6 +17,7 @@ import {
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { etikettOrt } from "../_lib/lesepfade/ortEtiketten";
 import { stelleOrtCodeSicher } from "../_lib/schreibpfade/ortCodes";
+import { pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
 const LAGERORTE_PFAD = "/m/lagerbuch/verwaltung/lagerorte";
 const ARTIKEL_PFAD = "/m/lagerbuch/verwaltung/artikel";
@@ -25,7 +26,7 @@ function validierungsFehler(e: unknown): Extract<ActionErgebnis, { ok: false }> 
   const feldFehler = zodFehler(e);
   return {
     ok: false,
-    fehler: "Bitte die markierten Felder prüfen.",
+    fehler: pruefSatz(feldFehler),
     ...(feldFehler ? { feldFehler } : {}),
   };
 }
@@ -41,9 +42,9 @@ function nameVergebenFehler(): Extract<ActionErgebnis, { ok: false }> {
 }
 
 const SchrankSchema = z.object({
-  name: z.string().trim().min(1, "Name darf nicht leer sein"),
+  name: z.string().trim().min(1, "Der Name fehlt."),
   zugangshinweis: z.string().trim().optional(),
-  sortierung: z.coerce.number().int().default(0),
+  sortierung: z.coerce.number().int("Die Reihenfolge muss eine ganze Zahl sein.").default(0),
 });
 
 /** IDA-450: ein neuer Schrank nennt sein Lager; ohne Angabe der Handlager (Verhalten davor). */
@@ -85,7 +86,7 @@ export async function createSchrank(
       }).run();
     } catch (e) {
       if (istNamensKollision(e)) return nameVergebenFehler();
-      return { ok: false, fehler: "Schrank konnte nicht angelegt werden." };
+      return { ok: false, fehler: "Der Schrank konnte nicht angelegt werden. Versuch es bitte noch einmal." };
     }
 
     /*
@@ -136,7 +137,7 @@ export async function updateSchrank(
     }
 
     const schrank = findeSchrank(db, v.id);
-    if (!schrank) return { ok: false, fehler: "Schrank nicht gefunden." };
+    if (!schrank) return { ok: false, fehler: "Diesen Schrank gibt es nicht mehr. Lade die Seite neu." };
 
     // `v.id` als Ausnahme: ein Schrank, der seinen eigenen Namen behaelt und nur
     // die Reihenfolge aendert, kollidierte sonst mit sich selbst.
@@ -149,7 +150,7 @@ export async function updateSchrank(
         .run();
     } catch (e) {
       if (istNamensKollision(e)) return nameVergebenFehler();
-      return { ok: false, fehler: "Schrank konnte nicht gespeichert werden." };
+      return { ok: false, fehler: "Der Schrank konnte nicht gespeichert werden. Versuch es bitte noch einmal." };
     }
 
     revalidatePath(LAGERORTE_PFAD);
@@ -176,7 +177,7 @@ export async function setSchrankAktiv(
     try {
       v = AktivSchema.parse(eingabe);
     } catch {
-      return { ok: false, fehler: "Ungültige Eingabe." };
+      return { ok: false, fehler: SEITE_VERALTET };
     }
 
     // Der Riegel deckt Wurzel UND Fahrzeug ab, weil beide `parent_id IS NULL`
@@ -186,12 +187,12 @@ export async function setSchrankAktiv(
       const name = v.id === HANDLAGER_ID ? "Das Handlager" : `Das ${lagerAus(db, v.id)?.name ?? "Lager"}`;
       return { ok: false, fehler: `${name} ist der feste Bezugspunkt jeder Buchung und kann nicht stillgelegt werden.` };
     }
-    if (!findeSchrank(db, v.id)) return { ok: false, fehler: "Schrank nicht gefunden." };
+    if (!findeSchrank(db, v.id)) return { ok: false, fehler: "Diesen Schrank gibt es nicht mehr. Lade die Seite neu." };
 
     try {
       db.update(lagerorte).set({ aktiv: v.aktiv }).where(eq(lagerorte.id, v.id)).run();
     } catch {
-      return { ok: false, fehler: "Schrankstatus konnte nicht geändert werden." };
+      return { ok: false, fehler: "Der Status des Schranks konnte nicht geändert werden. Versuch es bitte noch einmal." };
     }
 
     revalidatePath(LAGERORTE_PFAD);

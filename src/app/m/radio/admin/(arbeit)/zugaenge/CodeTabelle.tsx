@@ -151,8 +151,9 @@ const CODE_TEXTE = {
    * `{ ok, fehler }` zum Durchreichen — und die gefangene Meldung darf nicht auf den
    * Bildschirm, siehe den Kopf dieser Datei.
    */
-  fehlerAnlegen: "Der Zugangscode konnte nicht angelegt werden.",
-  fehlerSchalten: "Der Zustand konnte nicht gespeichert werden.",
+  fehlerLeer: "Gib eine Bezeichnung ein.",
+  fehlerAnlegen: "Der Zugangscode wurde nicht angelegt. Versuch es bitte noch einmal.",
+  fehlerSchalten: "Das Umschalten hat nicht geklappt. Versuch es bitte noch einmal.",
 } as const;
 
 /**
@@ -216,7 +217,11 @@ export function CodeTabelle({ zeilen, titel, children }: CodeTabelleProps) {
      * `_actions/` ohnehin oeffnet.
      */
     const sauber = name.trim();
-    if (sauber === "" || anlegenLaeuft.current) return;
+    if (anlegenLaeuft.current) return;
+    if (sauber === "") {
+      setAnlegeFehler(CODE_TEXTE.fehlerLeer);
+      return;
+    }
     anlegenLaeuft.current = true; setLegtAn(true);
     setAnlegeFehler(null);
     try {
@@ -466,12 +471,18 @@ export function CodeTabelle({ zeilen, titel, children }: CodeTabelleProps) {
           id="radio-neucode-bezeichnung"
           maxLength={60}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            setAnlegeFehler(null);
+          }}
+          status={anlegeFehler !== null && name.trim() === "" ? "error" : undefined}
+          aria-invalid={anlegeFehler !== null && name.trim() === "" ? true : undefined}
+          aria-describedby={anlegeFehler !== null ? "radio-neucode-fehler" : undefined}
           onPressEnter={anlegen}
           data-rolle="radio-neucode-eingabe"
         />
         {offen && anlegeFehler !== null && (
-          <p className={s.dialogFehler} role="alert" data-rolle="radio-zugaenge-fehler">
+          <p id="radio-neucode-fehler" className={s.dialogFehler} role="alert" data-rolle="radio-zugaenge-fehler">
             {anlegeFehler}
           </p>
         )}

@@ -22,6 +22,7 @@ import {
   deletePreset,
   reorderPresets,
 } from "@/app/m/qr/_lib/presets";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import {
   createPresetAction,
   updatePresetAction,
@@ -128,7 +129,9 @@ describe("qr admin actions: Autorisierungsgrenze", () => {
 
   it("ungültige Eingabe wird abgelehnt, ohne zu schreiben", async () => {
     asAdmin();
-    await expect(createPresetAction(fd({ label: "", kind: "url", value: "x" }))).rejects.toThrow();
+    expect(await createPresetAction(fd({ label: "", kind: "url", value: "x" }))).toEqual({
+      ok: false, fehler: "Gib eine Bezeichnung an.", feldFehler: { label: "Gib eine Bezeichnung an." },
+    });
     expect(createPreset).not.toHaveBeenCalled();
   });
 
@@ -138,7 +141,7 @@ describe("qr admin actions: Autorisierungsgrenze", () => {
     asAdmin();
     await expect(
       createPresetAction(fd({ label: "L", kind: "text", value: "a".repeat(1274) })),
-    ).rejects.toThrow(/überschreitet/);
+    ).resolves.toMatchObject({ ok: false, fehler: expect.stringContaining("zu lang für einen QR-Code") });
     expect(createPreset).not.toHaveBeenCalled();
   });
 });
@@ -163,7 +166,7 @@ describe("qr admin actions: Web-Adresse ohne Schema (IDA-390)", () => {
     asAdmin();
     await expect(
       createPresetAction(fd({ label: "L", kind: "url", value: "drk de" })),
-    ).rejects.toThrow("Das ist keine gültige Web-Adresse.");
+    ).resolves.toMatchObject({ ok: false, feldFehler: { value: expect.stringContaining("keine gültige Web-Adresse") } });
     expect(createPreset).not.toHaveBeenCalled();
   });
 });
@@ -253,7 +256,7 @@ describe("qr admin actions: JSON-Nutzlast aus dem Formular", () => {
     asAdmin();
     await expect(
       createPresetAction(fd({ label: "WLAN", kind: "wifi", value: "{kaputt" })),
-    ).rejects.toThrow(/kein gültiges JSON/);
+    ).resolves.toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(createPreset).not.toHaveBeenCalled();
   });
 });

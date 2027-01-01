@@ -533,7 +533,7 @@ describe("radio-Import: die vier Schritte", () => {
     await legeDateiAb();
 
     expect(schritt()).toBe("upload");
-    expect(text("radio-import-fehler")).toBe("Datei konnte nicht gelesen werden");
+    expect(text("radio-import-fehler")).toBe("Die Datei ließ sich nicht lesen. Versuch es bitte noch einmal.");
   });
 
   it("ein Fehlschlag der Action zeigt IHREN Text, nicht einen erfundenen", async () => {
@@ -544,13 +544,13 @@ describe("radio-Import: die vier Schritte", () => {
      * fehlt; „ISSI-Spalte muss zugeordnet sein" (`admin/actions.ts:153`, 1:1
      * `ImportWizard.tsx:109`) ist die, die es am haeufigsten ist.
      */
-    schreibenMock.mockResolvedValue({ ok: false, fehler: "ISSI-Spalte muss zugeordnet sein" });
+    schreibenMock.mockResolvedValue({ ok: false, fehler: "Wähl aus, in welcher Spalte die ISSI steht." });
     await mount(<ImportAssistent />);
     await legeDateiAb();
     await click('[data-rolle="radio-import-weiter"]');
 
     expect(schritt(), "ein Fehlschlag hat die Vorschau geoeffnet").toBe("mapping");
-    expect(text("radio-import-fehler")).toBe("ISSI-Spalte muss zugeordnet sein");
+    expect(text("radio-import-fehler")).toBe("Wähl aus, in welcher Spalte die ISSI steht.");
   });
   it("das Ablegefeld und die Schrittknoepfe tragen ihre Zeichen", async () => {
     /*
@@ -649,7 +649,7 @@ describe("radio-Import: die Vorschau und der Abschluss", () => {
     await ueberfahre(marken[1]!);
     const erklaerung = document.body.querySelector('[role="tooltip"]');
     expect(erklaerung?.textContent, "die Erklaerung fehlt am uebersprungenen Tag").toBe(
-      "updater darf keine neuen Geräte anlegen",
+      "Neue Geräte darf nur die Verwaltung anlegen.",
     );
     /*
      * ⛔ UND SIE HAENGT AN DIESEM TAG, nicht irgendwo im Dokument: antd verknuepft beide ueber
@@ -845,7 +845,7 @@ describe("radio-Import: Sortierung und Filter in der Vorschau", () => {
     await bisZurVorschau({
       zusammenfassung: leereBilanz(),
       zeilen: [
-        zeile({ zeilenNummer: 0, issi: "1000003", klasse: "error", fehler: "Duplikat in Datei" }),
+        zeile({ zeilenNummer: 0, issi: "1000003", klasse: "error", fehler: "Diese ISSI steht mehrfach in der Datei." }),
         zeile({ zeilenNummer: 1, issi: "1000001", klasse: "created" }),
       ],
     });
@@ -864,7 +864,7 @@ describe("radio-Import: Sortierung und Filter in der Vorschau", () => {
     await bisZurVorschau({
       zusammenfassung: leereBilanz(),
       zeilen: [
-        zeile({ zeilenNummer: 0, issi: "1000003", klasse: "error", fehler: "Duplikat in Datei" }),
+        zeile({ zeilenNummer: 0, issi: "1000003", klasse: "error", fehler: "Diese ISSI steht mehrfach in der Datei." }),
         zeile({ zeilenNummer: 1, issi: "1000001", klasse: "created" }),
       ],
     });
@@ -897,7 +897,7 @@ describe("radio-Import: Sortierung und Filter in der Vorschau", () => {
       zusammenfassung: leereBilanz(),
       zeilen: [
         zeile({ zeilenNummer: 0, issi: "1000001", klasse: "created" }),
-        zeile({ zeilenNummer: 1, issi: "1000002", klasse: "error", fehler: "Duplikat in Datei" }),
+        zeile({ zeilenNummer: 1, issi: "1000002", klasse: "error", fehler: "Diese ISSI steht mehrfach in der Datei." }),
         zeile({ zeilenNummer: 2, issi: "1000003", klasse: "created" }),
       ],
     });

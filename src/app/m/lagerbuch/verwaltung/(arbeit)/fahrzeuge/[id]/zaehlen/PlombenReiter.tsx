@@ -19,6 +19,7 @@ import { Ikone } from "../../../../../_ui/ikonen";
 import type { ReiterProps } from "./reiter";
 import { useSofort } from "./useSofort";
 import k from "./zaehlen.module.css";
+import { loescheMarkierung } from "../../../../../_ui/feldFehler";
 
 function mitNummer(z: ZaehlZustand, plombeId: string, nummer: string): ZaehlZustand {
   const plomben = { ...z.plomben };
@@ -73,7 +74,7 @@ type AnlegenWerte = { bezeichnung?: string; fachLabel?: string };
 function PlombeAnlegen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; gesperrt: boolean }) {
   const [form] = Form.useForm<AnlegenWerte>();
   const [offen, setOffen] = useState(false);
-  const sofort = useSofort("Plombe konnte nicht angelegt werden.");
+  const sofort = useSofort("Die Plombe konnte nicht angelegt werden. Versuch es bitte noch einmal.", form);
   const faecher = [...new Set(daten.positionen.flatMap((p) => (p.fachLabel === null ? [] : [p.fachLabel])))];
 
   function schliessen() {
@@ -107,18 +108,19 @@ function PlombeAnlegen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; gesp
         onCancel={schliessen}
         destroyOnHidden
       >
-        <Form<AnlegenWerte> form={form} layout="vertical" onFinish={anlegen} disabled={sofort.laeuft}>
+        <Form<AnlegenWerte> form={form}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
+          layout="vertical" onFinish={anlegen} disabled={sofort.laeuft}>
           <Form.Item
             name="bezeichnung"
             label="Bezeichnung"
-            rules={[{ required: true, whitespace: true, message: "Bezeichnung fehlt." }]}
+            rules={[{ required: true, whitespace: true, message: "Die Bezeichnung fehlt." }]}
           >
             <Input aria-label="Bezeichnung" placeholder="Behälter, z. B. Medizinkoffer" maxLength={120} />
           </Form.Item>
           <Form.Item name="fachLabel" label="Fach">
             <Select
               aria-label="Fach"
-              showSearch={{ optionFilterProp: "label" }}
               popupMatchSelectWidth={false}
               allowClear
               placeholder="Kein Fach"

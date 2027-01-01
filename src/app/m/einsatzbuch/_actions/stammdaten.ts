@@ -19,6 +19,7 @@ import { qualiRegelnSchema, schreibeQualiRegeln } from "../_lib/stammdaten/quali
 import { bereitgestellteFahrzeuge, zuordnungenFuer } from "@/app/m/fahrzeuge/_lib/bereitstellung";
 import { planeFahrzeugeGegenBestand, wendeFahrzeugAbgleichAn, type FahrzeugErgebnis, type FahrzeugPlan } from "../_lib/stammdaten/fahrzeugAbgleich";
 import { STAMMDATENARTEN, type FahrzeugDTO, type PersonDTO, type QualifikationDTO, type Stammdatenart, type StichwortDTO } from "../_lib/stammdaten/typen";
+import { pruefFehler, SEITE_VERALTET } from "@/core/formular/fehler";
 
 /** Nach jeder Schreibaktion: die Übersicht und die Stammdatenseite laufen mit neuem Bestand. */
 function neuLaden() {
@@ -38,7 +39,7 @@ function alsErgebnis<T>(tun: () => T): ActionErgebnis<T> {
     return { ok: true, wert } as ActionErgebnis<T>;
   } catch (e) {
     const feldFehler = zodFehler(e);
-    if (feldFehler) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler };
+    if (feldFehler) return pruefFehler(feldFehler);
     if (e instanceof SchonVergeben) return { ok: false, fehler: e.message, feldFehler: { [e.feld]: e.message } };
     if (e instanceof NichtGefunden || e instanceof ImportUeberholt || e instanceof QualiFehler) return { ok: false, fehler: e.message };
     throw e;
@@ -66,14 +67,14 @@ export async function stichwortSpeichernAction(id: string | null, eingabe: unkno
 /** Anlegen und Ändern einer Qualifikation (IDA-282); eine neue Kurzform zieht das Personal mit. */
 export async function qualifikationSpeichernAction(id: string | null, eingabe: unknown): Promise<ActionErgebnis<QualifikationDTO>> {
   const viewer = await requireEinsatzbuchAktion();
-  if (id !== null && typeof id !== "string") return { ok: false, fehler: "Eintrag nicht gefunden" };
+  if (id !== null && typeof id !== "string") return { ok: false, fehler: SEITE_VERALTET };
   return withAuditContext({ actor: auditActor(viewer) }, async () =>
     alsErgebnis(() => speichereQualifikation(getDb(), id, qualifikationEingabe.parse(eingabe))));
 }
 /** Entfernt eine Qualifikation, die niemand im Personal trägt. */
 export async function qualifikationEntfernenAction(id: string): Promise<ActionAusgang> {
   const viewer = await requireEinsatzbuchAktion();
-  if (typeof id !== "string") return { ok: false, fehler: "Eintrag nicht gefunden" };
+  if (typeof id !== "string") return { ok: false, fehler: SEITE_VERALTET };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const e = alsErgebnis(() => entferneQualifikation(getDb(), id));
     return e.ok ? { ok: true } : e;
@@ -81,7 +82,7 @@ export async function qualifikationEntfernenAction(id: string): Promise<ActionAu
 }
 export async function aktivSetzenAction(art: Stammdatenart, id: string, aktiv: boolean): Promise<ActionAusgang> {
   const viewer = await requireEinsatzbuchAktion();
-  if (!STAMMDATENARTEN.includes(art) || typeof id !== "string" || typeof aktiv !== "boolean") return { ok: false, fehler: "Unbekannte Art" };
+  if (!STAMMDATENARTEN.includes(art) || typeof id !== "string" || typeof aktiv !== "boolean") return { ok: false, fehler: SEITE_VERALTET };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const e = alsErgebnis(() => setzeAktiv(getDb(), art, id, aktiv));
     return e.ok ? { ok: true } : e;
@@ -90,7 +91,7 @@ export async function aktivSetzenAction(art: Stammdatenart, id: string, aktiv: b
 /** Probelauf: plant gegen den aktuellen Bestand und schreibt nichts. */
 export async function csvVorschauAction(art: Stammdatenart, text: string): Promise<ActionErgebnis<Vorschauzeile[]>> {
   await requireEinsatzbuchAktion();
-  if (!STAMMDATENARTEN.includes(art) || typeof text !== "string") return { ok: false, fehler: "Unbekannte Art" };
+  if (!STAMMDATENARTEN.includes(art) || typeof text !== "string") return { ok: false, fehler: SEITE_VERALTET };
   const ablehnung = await pruefeUpload(Buffer.from(text, "utf8"), "einsatzbuch");
   if (ablehnung) return { ok: false, fehler: ablehnung.fehler };
   const plan = planeImport(art, text, bestandFuerImport(getDb()));
@@ -99,7 +100,7 @@ export async function csvVorschauAction(art: Stammdatenart, text: string): Promi
 /** Plant serverseitig neu (der Bestand kann sich seit der Vorschau geändert haben) und schreibt. */
 export async function csvUebernehmenAction(art: Stammdatenart, text: string): Promise<ActionErgebnis<{ neu: number; geaendert: number; unveraendert: number; fehler: number }>> {
   const viewer = await requireEinsatzbuchAktion();
-  if (!STAMMDATENARTEN.includes(art) || typeof text !== "string") return { ok: false, fehler: "Unbekannte Art" };
+  if (!STAMMDATENARTEN.includes(art) || typeof text !== "string") return { ok: false, fehler: SEITE_VERALTET };
   const ablehnung = await pruefeUpload(Buffer.from(text, "utf8"), "einsatzbuch");
   if (ablehnung) return { ok: false, fehler: ablehnung.fehler };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {

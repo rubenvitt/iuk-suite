@@ -91,7 +91,7 @@ const GANZZAHL = /^\d+$/;
  * Feld vorbei — oder als Bestandstitel, der beim naechsten Speichern mitgeht.
  * Deshalb eine Meldung statt eines Wurfs: gekuerzt wird von Hand, nie still.
  */
-const TITEL_ZU_LANG = `Der Titel darf höchstens ${TITEL_MAX_LAENGE} Zeichen haben.`;
+const TITEL_ZU_LANG = `Der Titel darf höchstens ${TITEL_MAX_LAENGE} Zeichen lang sein.`;
 
 /**
  * Mindestlaenge eines NEU gesetzten Share-Passworts (§7.1: „Passwort optional,
@@ -189,7 +189,7 @@ export async function anlegenAction(formData: FormData): Promise<AnlegenErgebnis
     let tage = 0;
     const gemeldeteTage = ganzzahl(werte.expiryDays);
     if (gemeldeteTage === null || gemeldeteTage < 1 || gemeldeteTage > grenze.maxAblaufTage) {
-      feldFehler.expiryDays = `Laufzeit in ganzen Tagen, 1 bis ${grenze.maxAblaufTage}.`;
+      feldFehler.expiryDays = `Die Laufzeit muss eine ganze Zahl von 1 bis ${grenze.maxAblaufTage} Tagen sein.`;
     } else {
       tage = gemeldeteTage;
     }
@@ -206,7 +206,7 @@ export async function anlegenAction(formData: FormData): Promise<AnlegenErgebnis
       const zahl = ganzzahl(gemeldetesLimit);
       if (zahl === null || zahl < 1) {
         feldFehler.maxDownloads =
-          "Download-Limit als ganze Zahl ab 1 — leer lassen heisst unbegrenzt.";
+          "Das Download-Limit muss eine ganze Zahl ab 1 sein. Ohne Limit lässt du das Feld leer.";
       } else {
         maxDownloads = zahl;
       }
@@ -228,11 +228,11 @@ export async function anlegenAction(formData: FormData): Promise<AnlegenErgebnis
     if (namen.length === 0) {
       feldFehler.dateien = "Bitte mindestens eine Datei auswählen.";
     } else if (namen.some((name) => name === "")) {
-      feldFehler.dateien = "Eine gemeldete Datei hat keinen Namen.";
+      feldFehler.dateien = "Eine der Dateien hat keinen Namen. Wähl die Dateien bitte noch einmal aus.";
     } else if (namen.length > grenze.maxDateienProShare) {
       feldFehler.dateien =
-        `Höchstens ${grenze.maxDateienProShare} Dateien je Freigabe ` +
-        `(gemeldet: ${namen.length}).`;
+        `Du hast ${namen.length} Dateien ausgewählt. Je Freigabe sind höchstens ` +
+        `${grenze.maxDateienProShare} erlaubt.`;
     }
 
     if (Object.keys(feldFehler).length > 0) return { ok: false, feldFehler, werte };
@@ -390,7 +390,7 @@ function shareExistiert(id: string): boolean {
   );
 }
 
-const UNBEKANNT = "Diese Freigabe gibt es nicht (mehr).";
+const UNBEKANNT = "Diese Freigabe gibt es nicht mehr.";
 
 /**
  * EINE FREIGABE BEARBEITEN.
@@ -478,7 +478,7 @@ export async function bearbeitenAction(
     if (gemeldeteTage !== "") {
       const tage = ganzzahl(gemeldeteTage);
       if (tage === null || tage < 1 || tage > grenze.maxAblaufTage) {
-        feldFehler.expiryDays = `Laufzeit in ganzen Tagen, 1 bis ${grenze.maxAblaufTage}.`;
+        feldFehler.expiryDays = `Die Laufzeit muss eine ganze Zahl von 1 bis ${grenze.maxAblaufTage} Tagen sein.`;
       } else {
         // Wie beim Anlegen: ein `Date` an Drizzle, das die SEKUNDEN setzt — hier
         // wird nichts selbst gerechnet (`_db/schema.ts:4-13`).
@@ -494,7 +494,7 @@ export async function bearbeitenAction(
         const zahl = ganzzahl(gemeldetesLimit);
         if (zahl === null || zahl < 1) {
           feldFehler.maxDownloads =
-            "Download-Limit als ganze Zahl ab 1 — leer lassen heisst unbegrenzt.";
+            "Das Download-Limit muss eine ganze Zahl ab 1 sein. Ohne Limit lässt du das Feld leer.";
         } else {
           aenderung.maxDownloads = zahl;
         }
@@ -509,7 +509,7 @@ export async function bearbeitenAction(
     if (entfernen && passwort !== "") {
       // Kein stiller Vorrang: welche der beiden Absichten gewaenne, waere geraten.
       feldFehler.password =
-        "Bitte entweder ein neues Passwort setzen ODER den Schutz entfernen, nicht beides.";
+        "Setz entweder ein neues Passwort oder entferne den Passwortschutz, nicht beides.";
     } else if (entfernen) {
       aenderung.passwordHash = null;
     } else if (passwort !== "") {
@@ -576,7 +576,7 @@ export async function downloadsAufstockenAction(
 
     const zusatz = ganzzahl(feld(formData, "zusatzDownloads"));
     if (zusatz === null || zusatz < 1) {
-      feldFehler.zusatzDownloads = "Bitte eine ganze Zahl ab 1 angeben.";
+      feldFehler.zusatzDownloads = "Die Zahl zusätzlicher Downloads muss eine ganze Zahl ab 1 sein.";
     }
 
     if (Object.keys(feldFehler).length > 0) return { ok: false, feldFehler, werte };
@@ -595,8 +595,8 @@ export async function downloadsAufstockenAction(
         ok: false,
         feldFehler: {
           id:
-            "Diese Freigabe hat kein Download-Limit (oder es gibt sie nicht mehr) — " +
-            "aufstocken laesst sich nur ein gesetztes Limit.",
+            "Diese Freigabe hat kein Download-Limit mehr, oder es gibt sie nicht mehr. " +
+            "Lade die Seite neu.",
         },
         werte,
       };
@@ -710,7 +710,7 @@ export async function shareLoeschenAction(
       return {
         ok: false,
         feldFehler: {
-          id: "Eine Datei dieser Freigabe wird gerade hochgeladen — bitte in einem Moment erneut löschen.",
+          id: "Eine Datei dieser Freigabe wird gerade hochgeladen. Versuch das Löschen gleich noch einmal.",
         },
         werte,
       };

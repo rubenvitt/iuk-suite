@@ -72,6 +72,7 @@ import {
   clickElement,
   exists,
   existsPortal,
+  fill,
   mount,
   query,
   queryAll,
@@ -496,6 +497,44 @@ describe("Punkt 4 — Kontingent aufstocken steht am Restbudget", () => {
     expect(exists("input[name='zusatzDateien']")).toBe(true);
     expect(query("[data-testid='files-zugangslink-aufstocken-absenden-zl-aaaaaaaa']").closest("form")!
       .textContent).toContain("nicht (mehr) gültig");
+  });
+
+  /** IDA-537: bis dahin stand ein gesammelter Satz unter dem Formular, und kein Feld war markiert. */
+  it("markiert beim Anlegen JEDES gemeldete Feld, bis es geändert wird", async () => {
+    const saetze: Record<string, string> = {
+      name: "Bitte eine Bezeichnung angeben.",
+      laufzeitStunden: "Die Laufzeit muss eine ganze Zahl sein.",
+      budgetDateien: "Die Höchstzahl der Dateien muss eine ganze Zahl sein.",
+      budgetMib: "Der Speicherplatz muss eine ganze Zahl sein.",
+    };
+    await zeige();
+    await click("[data-testid='files-zugangslink-anlegen']");
+    zustaende.set(anlegenMock, { ok: false, fieldErrors: saetze, values: {} });
+    await erneut();
+
+    for (const [name, satz] of Object.entries(saetze)) {
+      const feld = query(`input[name='${name}']`);
+      expect(feld.getAttribute("aria-invalid"), name).toBe("true");
+      expect(query(`#${feld.getAttribute("aria-describedby")}`).textContent).toBe(satz);
+    }
+    expect(document.activeElement).toBe(query("input[name='name']"));
+
+    await fill("input[name='name']", "Übung Nord");
+    expect(query("input[name='name']").getAttribute("aria-invalid")).toBeNull();
+    expect(query("input[name='budgetMib']").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("markiert beim Aufstocken das gemeldete Feld", async () => {
+    await zeige();
+    await click("[data-testid='files-zugangslink-aufstocken-zl-aaaaaaaa']");
+    zustaende.set(aufstockenMock, {
+      ok: false,
+      fieldErrors: { zusatzMib: "Der zusätzliche Speicherplatz muss eine ganze Zahl sein." },
+      values: {},
+    });
+    await erneut();
+    expect(query("input[name='zusatzMib']").getAttribute("aria-invalid")).toBe("true");
+    expect(query("input[name='zusatzDateien']").getAttribute("aria-invalid")).toBeNull();
   });
 });
 

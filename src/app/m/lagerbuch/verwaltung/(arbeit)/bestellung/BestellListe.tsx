@@ -147,7 +147,7 @@ export function BestellListe({
     }
     schreiben.call(navigator.clipboard, text)
       .then(() => setMeldung("Bestellliste kopiert"))
-      .catch(() => setFehler("Kopieren fehlgeschlagen"));
+      .catch(() => setFehler("Das Kopieren hat nicht geklappt. Markier den Text und kopier ihn von Hand."));
   }
 
   /**
@@ -211,7 +211,7 @@ export function BestellListe({
           ? `${artikelText} als bestellt markiert.`
           : `Markierung an ${artikelText} zurückgenommen.`);
       } catch {
-        setFehler("Bestellmarkierung konnte nicht gespeichert werden.");
+        setFehler("Die Bestellmarkierung konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
       }
     });
   }

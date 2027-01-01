@@ -5,6 +5,7 @@ import { AutoComplete } from "antd";
 import { entleiherVorschlaege } from "../_actions/ausleihe";
 import { ENTLEIHER_MAX } from "../_lib/meldungen";
 import s from "./ausleihe.module.css";
+import { OHNE_FILTER } from "@/core/formular/auswahl";
 
 /**
  * DAS NAMENSFELD MIT VORSCHLAEGEN (§4.3.4, Spec:3490-3516).
@@ -134,7 +135,7 @@ export function EntleiherFeld({
   }
 
   return (
-    <AutoComplete
+    <AutoComplete showSearch={OHNE_FILTER}
       id="radio-entleiher"
       className={s.entleiherFeld}
       value={wert}
@@ -157,18 +158,14 @@ export function EntleiherFeld({
        */
       maxLength={ENTLEIHER_MAX}
       /*
-       * ⛔ KEINE FILTERUNG IM BROWSER, UND SIE IST HIER AUCH NICHT ABZUSCHALTEN. Gemessen
-       * an der installierten Fassung
-       * (`node_modules/.pnpm/@rc-component+select@1.8.2_.../es/Select.js:117-121`): im
-       * Combobox-Modus — und `AutoComplete` setzt genau den
-       * (`node_modules/antd/es/auto-complete/AutoComplete.js:152`) — ist `filterOption`
-       * `false`, sobald niemand sie setzt. Das ist wichtig, weil der Server UMLAUTFALTEND
-       * sucht (`normalisiereSuchtext`, `_lib/filter.ts:108`: „muller" findet „Müller") und
-       * eine Zeichenkettenfilterung im Browser genau diese Treffer wieder wegwuerfe.
-       * ⚠️ EIN AUSDRUECKLICHES `filterOption={false}` GIBT ES IN ANTD 6 NICHT MEHR als
-       * eigenstaendige Eigenschaft — sie ist in `showSearch` gewandert
-       * (`node_modules/antd/es/auto-complete/AutoComplete.d.ts:51-54`). Deshalb steht hier
-       * die Messung statt der Zeile.
+       * ⛔ KEINE FILTERUNG IM BROWSER (`showSearch={OHNE_FILTER}` oben), denn der Server sucht
+       * UMLAUTFALTEND (`normalisiereSuchtext`, `_lib/filter.ts:108`: „muller" findet „Müller"),
+       * und eine Zeichenkettenfilterung im Browser wuerfe genau diese Treffer wieder weg.
+       *
+       * Bis IDA-537 stand hier nur die Messung, dass antd im Combobox-Modus ungefiltert ist,
+       * solange niemand `showSearch` setzt. Seitdem setzt es der `ConfigProvider` der Suite fuer
+       * JEDES Auswahlfeld (`core/formular/auswahl.ts`), und die Vorschlagsliste erbt das mit.
+       * Wer die Zeile oben entfernt, bekommt also wieder einen Filter nach der Beschriftung.
        */
       /*
        * jsdom kennt keine Elementhoehen; mit Virtualisierung rendert die Liste in Tests nie

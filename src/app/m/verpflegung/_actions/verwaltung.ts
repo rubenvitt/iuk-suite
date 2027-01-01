@@ -17,6 +17,7 @@ import {
 } from "../_lib/schreiben";
 import type { Ergebnis, Fund } from "../_lib/typen";
 import { anzeigename, requireAktion, type Stufe, type Viewer } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 /*
  * Die Schreibwege der Verwaltung. Jede Action prüft Host, Sitzung und Stufe selbst (`requireAktion`). Geschrieben
@@ -43,7 +44,7 @@ async function schreibe(stufe: Stufe, arbeit: (viewer: Viewer) => Ergebnis | voi
 function geprueft<T>(schema: z.ZodType<T>, eingabe: unknown): { ok: true; wert: T } | { ok: false; ergebnis: Ergebnis } {
   const r = schema.safeParse(eingabe);
   if (r.success) return { ok: true, wert: r.data };
-  return { ok: false, ergebnis: { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: feldFehlerAus(r.error) } };
+  return { ok: false, ergebnis: pruefFehler(r.error) };
 }
 
 // ---------------------------------------------------------------- Artikel

@@ -1,5 +1,3 @@
-import { ZodError } from "zod";
-
 /**
  * DER GEMEINSAME RUECKGABETYP ALLER VERWALTUNGS-ACTIONS.
  *
@@ -40,21 +38,5 @@ export type ActionAusgang =
   | { ok: true }
   | { ok: false; fehler: string; feldFehler?: FeldFehler };
 
-/**
- * Uebersetzt einen `ZodError` in eine Feldkarte, damit die Insel den Text am
- * FELD anzeigen kann statt in einem Kasten daneben. Der erste Fehler je Feld
- * gewinnt: zwei Meldungen an einem Eingabefeld sind eine mehr, als jemand
- * lesen wird.
- *
- * Liefert `null`, wenn `e` kein `ZodError` ist — der Aufrufer entscheidet dann
- * auf einen allgemeinen Fehler.
- */
-export function zodFehler(e: unknown): FeldFehler | null {
-  if (!(e instanceof ZodError)) return null;
-  const karte: FeldFehler = {};
-  for (const problem of e.issues) {
-    const feld = problem.path.join(".") || "_";
-    if (!(feld in karte)) karte[feld] = problem.message;
-  }
-  return karte;
-}
+/** Die Prüfung selbst steht für alle Module in `core/formular/fehler.ts` (IDA-537). */
+export { pruefFehler, zodFehler } from "@/core/formular/fehler";

@@ -821,6 +821,10 @@
   border-block-end-color: var(--wk-stahl);
 }
 
+.titelFeld[aria-invalid="true"] {
+  border-block-end-color: var(--wk-rot);
+}
+
 .titelFeld::placeholder {
   color: var(--wk-stahl);
   opacity: 0.6;

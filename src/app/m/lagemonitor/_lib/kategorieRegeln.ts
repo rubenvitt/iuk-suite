@@ -140,7 +140,7 @@ export const kategorieEingabe = z.object({
     .string()
     .trim()
     .min(1, "Bitte einen Namen angeben, etwa „Lagemeldung“.")
-    .max(KATEGORIE_NAME_MAX, `Höchstens ${KATEGORIE_NAME_MAX} Zeichen, sonst passt es nicht vor die Meldung.`),
+    .max(KATEGORIE_NAME_MAX, `Der Name darf höchstens ${KATEGORIE_NAME_MAX} Zeichen lang sein, sonst passt es nicht vor die Meldung.`),
   zeichen: z.enum(ZEICHEN, { message: "Bitte ein Zeichen wählen." }),
   farbe: z.enum(FARB_WERTE, { message: "Bitte eine Farbe wählen." }),
   vorlaufMinuten: z

@@ -9,6 +9,7 @@ import { fertigMeldenAction } from "../actions";
 import type { NachweisArt } from "../_db/schema";
 import { alsMegabyte } from "../_lib/anzeige";
 import { FORM_START, feldFehler, type FormState } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { SPACE } from "@/core/theme/tokens";
 import { randomId } from "@/core/zufallsId";
 
@@ -150,13 +151,13 @@ export function NachweisFormular({
         return false;
       }
       if (a.art === "anmeldung") {
-        setHarterFehler("Die Anmeldung ist abgelaufen. Bitte neu anmelden — es wurde nichts gespeichert.");
+        setHarterFehler("Deine Anmeldung ist abgelaufen, der Nachweis wurde nicht gespeichert. Melde dich neu an und versuch es noch einmal.");
       } else if (a.art === "abgelehnt") {
-        setHarterFehler("Fertig melden ging gerade nicht. Bitte die Seite neu laden.");
+        setHarterFehler("Das Fertigmelden hat nicht geklappt. Lade die Seite neu und versuch es noch einmal.");
       } else {
         // Zugriffsablehnung (404, `route.ts`s `keinZugriff()`) — ueber die Oberflaeche nicht
         // erreichbar, aber LAUT statt STILL, falls doch.
-        setHarterFehler(`Der Nachweis konnte nicht gespeichert werden (HTTP ${a.status}).`);
+        setHarterFehler("Der Nachweis wurde nicht gespeichert. Lade die Seite neu und versuch es noch einmal.");
       }
       return false;
     },
@@ -165,8 +166,9 @@ export function NachweisFormular({
   const fotoSendung = useRef<FotoSendung | null>(null);
   const laeuft = entwurf.zustand === "sendet";
 
-  const textFehler = feldFehler(zustand, "text") ?? feldFehler(zustand, "nachweisText");
-  const dateiFehler = zuGross ?? feldFehler(zustand, "datei") ?? feldFehler(zustand, "nachweis");
+  const marken = useFeldMarken(zustand, formularRef);
+  const textFehler = marken.fehler("text") ?? marken.fehler("nachweisText");
+  const dateiFehler = zuGross ?? marken.fehler("datei") ?? marken.fehler("nachweis");
 
   function absenden(ereignis: FormEvent<HTMLFormElement>): void {
     ereignis.preventDefault();
@@ -187,6 +189,7 @@ export function NachweisFormular({
   return (
     <form
       ref={formularRef}
+      onChange={marken.beiEingabe}
       onSubmit={absenden}
       style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, maxWidth: 480, minWidth: 0 }}
     >
@@ -204,7 +207,10 @@ export function NachweisFormular({
             type="file"
             name="datei"
             accept="image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif"
-            onChange={() => setZuGross(null)}
+            onChange={() => {
+              setZuGross(null);
+              marken.aendern("nachweis");
+            }}
             style={{ maxWidth: "100%" }}
             aria-invalid={dateiFehler ? true : undefined}
             aria-describedby={dateiFehler ? "nf-datei-err" : undefined}
@@ -226,7 +232,10 @@ export function NachweisFormular({
           name="text"
           autoSize={{ minRows: 2, maxRows: 6 }}
           value={text}
-          onChange={(ereignis) => setText(ereignis.target.value)}
+          onChange={(ereignis) => {
+            setText(ereignis.target.value);
+            marken.aendern("nachweisText");
+          }}
           status={textFehler ? "error" : undefined}
           aria-invalid={textFehler ? true : undefined}
           aria-describedby={textFehler ? "nf-text-err" : undefined}

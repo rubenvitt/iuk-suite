@@ -216,6 +216,7 @@ export function Handy({ anfang }: { anfang: HandySicht | null }) {
   }
   const dabei = sicht.dabei || beigetreten;
   const fragePos = sicht.frage ? `Frage ${sicht.frage.index + 1} von ${sicht.fragenAnzahl}` : sicht.titel;
+  const nameAbgelehnt = meldung === BEITRITT_FEHLER.spitzname_vergeben || meldung === BEITRITT_FEHLER.spitzname_fehlt;
   const eigenerName = sicht.spitzname ? <span className={s.rechts}>{sicht.spitzname}</span> : null;
 
   if (!dabei) {
@@ -243,7 +244,9 @@ export function Handy({ anfang }: { anfang: HandySicht | null }) {
                 id="quiz-spitzname"
                 name="spitzname"
                 value={spitzname}
-                onChange={(e) => setSpitzname(e.target.value)}
+                aria-invalid={nameAbgelehnt || undefined}
+                aria-describedby={nameAbgelehnt ? "quiz-meldung" : undefined}
+                onChange={(e) => { setSpitzname(e.target.value); if (nameAbgelehnt) setMeldung(null); }}
                 maxLength={20}
                 autoComplete="off"
                 autoCapitalize="words"
@@ -259,7 +262,7 @@ export function Handy({ anfang }: { anfang: HandySicht | null }) {
             </div>
           )}
           {meldung && (
-            <p className={s.meldung} role="status">
+            <p className={s.meldung} id="quiz-meldung" role="status">
               {meldung}
             </p>
           )}

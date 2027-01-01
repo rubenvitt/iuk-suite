@@ -9,7 +9,7 @@ import { Kartentabelle } from "@/core/tabelle";
 import { ortAendernAction, ortAktivAction, ortAnlegenAction } from "../_actions/verwaltung";
 import type { OrtDTO } from "../_lib/typen";
 import { Chip } from "./teile";
-import { useAktion } from "./useAktion";
+import { useAktion, useFormFehler } from "./useAktion";
 import s from "./verpflegung.module.css";
 
 interface Werte { name: string; kurz: string; gekuehlt: boolean }
@@ -19,6 +19,7 @@ export function OrteVerwaltung({ orte }: { orte: OrtDTO[] }) {
   const { laeuft, feldFehler, setFeldFehler, fuehreAus } = useAktion();
   const [offen, setOffen] = useState<OrtDTO | "neu" | null>(null);
   const [form] = Form.useForm<Werte>();
+  const entmarkiere = useFormFehler(form, feldFehler);
   const oeffne = (o: OrtDTO | "neu") => {
     setFeldFehler({});
     form.setFieldsValue(o === "neu" ? { name: "", kurz: "", gekuehlt: false } : { name: o.name, kurz: o.kurz, gekuehlt: o.gekuehlt });
@@ -32,7 +33,6 @@ export function OrteVerwaltung({ orte }: { orte: OrtDTO[] }) {
       () => setOffen(null),
     );
   };
-  const fehler = (feld: keyof Werte) => (feldFehler[feld] ? { validateStatus: "error" as const, help: feldFehler[feld] } : {});
   return (
     <>
       <Seitenkopf
@@ -79,11 +79,11 @@ export function OrteVerwaltung({ orte }: { orte: OrtDTO[] }) {
         onCancel={() => setOffen(null)}
         forceRender
       >
-        <Form<Werte> form={form} layout="vertical" onFinish={speichern} requiredMark={false}>
-          <Form.Item name="name" label="Name" rules={[{ required: true, message: "Bitte ausfüllen." }]} {...fehler("name")}>
+        <Form<Werte> form={form} layout="vertical" onFinish={speichern} requiredMark={false} onValuesChange={entmarkiere}>
+          <Form.Item name="name" label="Name" rules={[{ required: true, message: "Der Name fehlt." }]}>
             <Input maxLength={80} />
           </Form.Item>
-          <Form.Item name="kurz" label="Kürzel" rules={[{ required: true, message: "Bitte ausfüllen." }]} {...fehler("kurz")}>
+          <Form.Item name="kurz" label="Kürzel" rules={[{ required: true, message: "Das Kürzel fehlt." }]}>
             <Input maxLength={30} />
           </Form.Item>
           <Form.Item name="gekuehlt" label="Gekühlt" valuePropName="checked">

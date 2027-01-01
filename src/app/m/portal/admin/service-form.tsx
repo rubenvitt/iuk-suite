@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Alert, AutoComplete, Button, Checkbox, Input } from "antd";
+import { Alert, AutoComplete, Button, Checkbox, Input, Typography } from "antd";
+import type { FeldFehler } from "@/core/formular/fehler";
 import { bearbeiteServiceAction, createServiceAction } from "@/app/m/portal/actions";
 import type { GruppenOption } from "@/app/m/portal/_lib/gruppen";
 import {
@@ -12,6 +13,7 @@ import {
 import type { ServiceRow } from "@/app/m/portal/admin/service-table";
 
 import { SPACE } from "@/core/theme/tokens";
+import { vorschlagSuche } from "@/core/formular/auswahl";
 const field: React.CSSProperties = { display: "flex", flexDirection: "column", gap: SPACE.xs, minInlineSize: 0 };
 
 /**
@@ -43,8 +45,21 @@ export function ServiceForm({
   );
   const [kategorie, setKategorie] = useState(dienst?.category ?? "");
   const [fehler, setFehler] = useState<string | null>(null);
+  const [feldFehler, setFeldFehler] = useState<FeldFehler>({});
   const [laeuft, starte] = useTransition();
   const praefix = dienst ? `svc-${dienst.id}` : "svc";
+  // Die Markierung hält bis zur nächsten Änderung des Felds.
+  const geaendert = (feld: string) => {
+    if (!(feld in feldFehler)) return;
+    setFeldFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([f]) => f !== feld)));
+    setFehler(null);
+  };
+  const marke = (feld: string) => ({
+    onChange: () => geaendert(feld),
+    ...(feldFehler[feld] ? { status: "error" as const, "aria-invalid": true, "aria-describedby": `${praefix}-${feld}-fehler` } : {}),
+  });
+  const satz = (feld: string) =>
+    feldFehler[feld] ? <Typography.Text type="danger" id={`${praefix}-${feld}-fehler`}>{feldFehler[feld]}</Typography.Text> : null;
 
   return (
     <form
@@ -52,14 +67,19 @@ export function ServiceForm({
       aria-label={dienst ? "Dienst bearbeiten" : "Dienst anlegen"}
       onSubmit={(e) => {
         e.preventDefault();
-        const daten = new FormData(e.currentTarget);
+        const formular = e.currentTarget;
+        const daten = new FormData(formular);
         starte(async () => {
           const ergebnis = dienst ? await bearbeiteServiceAction(daten) : await createServiceAction(daten);
           if (ergebnis.ok) {
             setFehler(null);
+            setFeldFehler({});
             onFertig?.();
           } else {
             setFehler(ergebnis.fehler);
+            setFeldFehler(ergebnis.feldFehler ?? {});
+            const erstes = Object.keys(ergebnis.feldFehler ?? {})[0];
+            if (erstes) formular.querySelector<HTMLElement>(`input[name="${erstes}"]`)?.focus();
           }
         });
       }}
@@ -69,11 +89,13 @@ export function ServiceForm({
       {fehler ? <Alert type="error" showIcon title={fehler} /> : null}
       <label htmlFor={`${praefix}-name`} style={field}>
         Name
-        <Input id={`${praefix}-name`} name="name" required defaultValue={dienst?.name} autoComplete="off" />
+        <Input id={`${praefix}-name`} name="name" required defaultValue={dienst?.name} autoComplete="off" {...marke("name")} />
+        {satz("name")}
       </label>
       <label htmlFor={`${praefix}-url`} style={field}>
         Adresse
-        <Input id={`${praefix}-url`} name="url" type="url" required defaultValue={dienst?.url} placeholder="https://" />
+        <Input id={`${praefix}-url`} name="url" type="url" required defaultValue={dienst?.url} placeholder="https://" {...marke("url")} />
+        {satz("url")}
       </label>
       <label htmlFor={`${praefix}-beschreibung`} style={field}>
         Beschreibung
@@ -93,16 +115,14 @@ export function ServiceForm({
           value={kategorie}
           onChange={(wert) => setKategorie(wert ?? "")}
           options={kategorien.map((k) => ({ value: k }))}
-          showSearch={{
-            filterOption: (eingabe, option) =>
-              String(option?.value ?? "").toLowerCase().includes(eingabe.toLowerCase()),
-          }}
+          showSearch={vorschlagSuche(kategorien)}
           style={{ inlineSize: "100%" }}
         />
       </label>
       <label htmlFor={`${praefix}-bild`} style={field}>
         Bildadresse
-        <Input id={`${praefix}-bild`} name="iconUrl" type="url" defaultValue={dienst?.iconUrl ?? undefined} placeholder="https://" />
+        <Input id={`${praefix}-bild`} name="iconUrl" type="url" defaultValue={dienst?.iconUrl ?? undefined} placeholder="https://" {...marke("iconUrl")} />
+        {satz("iconUrl")}
       </label>
       <Checkbox name="openInNewTab" defaultChecked={dienst?.openInNewTab ?? true}>
         In neuem Tab öffnen

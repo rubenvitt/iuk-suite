@@ -53,7 +53,7 @@ export function TeilnehmerAnlegen() {
         await teilnehmerAnlegenAction(fd);
         entwurf.verwerfen();
       } catch {
-        setFehler("Teilnehmer konnte nicht angelegt werden.");
+        setFehler("Das Anlegen hat nicht geklappt. Versuch es bitte noch einmal.");
       }
     });
   }

@@ -8,12 +8,12 @@ import { fragenSchema } from "./fragen";
 export const MAX_TITEL = 200;
 export const MAX_RAHMENTEXT = 5000;
 
-export const umfrageTitel = z.string().trim().min(1, "Bitte einen Titel angeben.").max(MAX_TITEL, `Höchstens ${MAX_TITEL} Zeichen im Titel.`);
+export const umfrageTitel = z.string().trim().min(1, "Gib einen Titel an.").max(MAX_TITEL, `Der Titel darf höchstens ${MAX_TITEL} Zeichen lang sein.`);
 
 export const umfrageEingabe = z.object({
   titel: umfrageTitel,
-  einleitung: z.string().trim().max(MAX_RAHMENTEXT, `Höchstens ${MAX_RAHMENTEXT} Zeichen.`),
-  abschluss: z.string().trim().max(MAX_RAHMENTEXT, `Höchstens ${MAX_RAHMENTEXT} Zeichen.`),
+  einleitung: z.string().trim().max(MAX_RAHMENTEXT, `Die Einleitung darf höchstens ${MAX_RAHMENTEXT} Zeichen lang sein.`),
+  abschluss: z.string().trim().max(MAX_RAHMENTEXT, `Der Abschluss darf höchstens ${MAX_RAHMENTEXT} Zeichen lang sein.`),
   fragen: fragenSchema,
   frist: z.number().int().positive().nullish(),
 });

@@ -2,6 +2,7 @@
 import { withAuditContext, auditActor, auditDenied } from "@/core/audit/server";
 import { revalidatePath } from "next/cache";
 import { requireModuleAdmin } from "@/core/auth/guards";
+import { pruefFehler, type FeldFehler } from "@/core/formular/fehler";
 import { deleteService, DienstEingabeFehler, dienstFelderAusFormular, legeDienstAn, updateService } from "@/app/m/portal/_lib/services";
 import { OHNE_GRUPPE_FEHLER, sichtbarkeitAusFormular } from "@/app/m/portal/_lib/gruppen";
 import { setzeAnsprechpartner, setzeWartungshinweis, setzeZeitzone } from "@/app/m/portal/_lib/einstellungen";
@@ -21,16 +22,15 @@ const assertAdmin = () => requireModuleAdmin("portal");
 
 /** Antwort der beiden Dienst-Formulare: eine abgelehnte Eingabe kommt als Text zurück, nicht als Wurf —
  *  ein geworfener Fehler erreichte im gebauten Stand nur als „An error occurred" das Formular. */
-export type DienstErgebnis = { ok: true } | { ok: false; fehler: string };
+export type DienstErgebnis = { ok: true } | { ok: false; fehler: string; feldFehler?: FeldFehler };
 
 /** Liest das Formular; jede Ablehnung hier liegt VOR dem Schreiben. */
 function dienstAusFormular(formData: FormData) {
   try {
     return { ok: true as const, felder: { ...dienstFelderAusFormular(formData), ...sichtbarkeitAusFormular(formData) } };
   } catch (fehler) {
-    if (fehler instanceof DienstEingabeFehler || (fehler instanceof Error && fehler.message === OHNE_GRUPPE_FEHLER)) {
-      return { ok: false as const, fehler: fehler.message };
-    }
+    if (fehler instanceof DienstEingabeFehler) return pruefFehler({ [fehler.feld]: fehler.message });
+    if (fehler instanceof Error && fehler.message === OHNE_GRUPPE_FEHLER) return pruefFehler({ requiredGroups: fehler.message });
     throw fehler;
   }
 }
@@ -54,7 +54,7 @@ export async function bearbeiteServiceAction(formData: FormData): Promise<Dienst
   if (!eingabe.ok) return eingabe;
   return withAuditContext({ actor: auditActor(auditViewer) }, async () => {
     const dienst = await updateService(String(formData.get("id") ?? ""), eingabe.felder);
-    if (!dienst) return { ok: false as const, fehler: "Diesen Dienst gibt es nicht mehr." };
+    if (!dienst) return { ok: false as const, fehler: "Diesen Dienst gibt es nicht mehr. Lade die Seite neu." };
     revalidatePath("/m/portal");
     return { ok: true as const };
   });

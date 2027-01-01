@@ -164,10 +164,10 @@ function meldungZu(status: number, code: string | null): Meldung {
       return code === "hinweis"
         ? { text: `Der Hinweis ist länger als ${FILES_HINWEIS_MAX_ZEICHEN} Zeichen.`, wiederholbar: false }
         : code === "kategorie"
-          ? { text: "Diese Kategorie gibt es nicht.", wiederholbar: false }
+          ? { text: "Diese Kategorie gibt es nicht mehr. Bitte laden Sie die Seite neu.", wiederholbar: false }
           : code === "name"
-            ? { text: "Diese Datei hat keinen brauchbaren Namen.", wiederholbar: false }
-            : { text: "Die Übertragung ist aus dem Tritt geraten.", wiederholbar: true };
+            ? { text: "Der Dateiname lässt sich nicht verwenden. Bitte benennen Sie die Datei um.", wiederholbar: false }
+            : { text: "Die Übertragung wurde unterbrochen. Bitte versuchen Sie es erneut.", wiederholbar: true };
     case 401:
       return {
         text:
@@ -179,7 +179,7 @@ function meldungZu(status: number, code: string | null): Meldung {
     case 409:
       // Der Server nennt in `erwartetesAb`, wo er steht — genau dort setzt eine
       // Wiederholung an (siehe `uebertrage`).
-      return { text: "Die Übertragung ist aus dem Tritt geraten.", wiederholbar: true };
+      return { text: "Die Übertragung wurde unterbrochen. Bitte versuchen Sie es erneut.", wiederholbar: true };
     case 413:
       return { text: "Diese Datei ist zu groß für die Abgabe.", wiederholbar: false };
     case 415:
@@ -193,7 +193,7 @@ function meldungZu(status: number, code: string | null): Meldung {
       };
     default:
       return status >= 500
-        ? { text: "Der Server konnte die Datei nicht annehmen.", wiederholbar: true }
+        ? { text: "Die Datei ließ sich nicht speichern. Bitte versuchen Sie es erneut.", wiederholbar: true }
         : { text: "Die Datei wurde nicht angenommen.", wiederholbar: false };
   }
 }
@@ -417,8 +417,8 @@ export function AbgabeFormular({ token }: { token: string }) {
     // `.length` wiese genau die Abgabe ab, die die Grenze einhält (§8.3).
     if (hinweisZeichen > FILES_HINWEIS_MAX_ZEICHEN) {
       setHinweisFehler(
-        `Der Hinweis ist ${hinweisZeichen} Zeichen lang — erlaubt sind ${FILES_HINWEIS_MAX_ZEICHEN}. ` +
-          "Bitte kürzen Sie ihn; abgeschnitten wird nichts.",
+        `Der Hinweis ist ${hinweisZeichen} Zeichen lang, erlaubt sind ${FILES_HINWEIS_MAX_ZEICHEN}. ` +
+          "Bitte kürzen Sie ihn.",
       );
       return;
     }
@@ -600,13 +600,18 @@ export function AbgabeFormular({ token }: { token: string }) {
             className="fp-feld"
             rows={3}
             value={hinweis}
-            onChange={(e) => setHinweis(e.target.value)}
+            aria-invalid={hinweisFehler !== null ? true : undefined}
+            aria-describedby={hinweisFehler !== null ? "abgabe-hinweis-fehler" : undefined}
+            onChange={(e) => {
+              setHinweis(e.target.value);
+              setHinweisFehler(null);
+            }}
           />
           <p className={s.zaehler} data-testid="hinweis-zaehler">
             {hinweisZeichen} von {FILES_HINWEIS_MAX_ZEICHEN} Zeichen
           </p>
           {hinweisFehler !== null && (
-            <p className="fp-fehler" data-testid="hinweis-fehler" role="alert">
+            <p id="abgabe-hinweis-fehler" className="fp-fehler" data-testid="hinweis-fehler" role="alert">
               {hinweisFehler}
             </p>
           )}

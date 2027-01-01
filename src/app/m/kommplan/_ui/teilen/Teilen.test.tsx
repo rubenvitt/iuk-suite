@@ -138,6 +138,18 @@ describe("Teilen (Spec §8.2; Entscheidung 17)", () => {
     expect(neue).not.toHaveBeenCalled();
     expect(exists('[data-freigabe="f1"]')).toBe(true);
   });
+  it("Fehler an der Notiz: das Feld ist markiert, bis es geändert wird", async () => {
+    const satz = "Die Notiz darf höchstens 200 Zeichen lang sein.";
+    aktion.aus.mockResolvedValue({ ok: false, fehler: satz, feldFehler: { notiz: satz } });
+    await mount(<Teilen planId="p1" basis={BASIS} freigaben={[Z({})]} onFreigaben={neue} />);
+    await clickElement(knopf("Link ausstellen"));
+    await act(async () => {});
+    const feld = query<HTMLInputElement>("#kp-teilen-notiz");
+    expect(feld.getAttribute("aria-invalid")).toBe("true");
+    expect(query(`#${feld.getAttribute("aria-describedby")}`).textContent).toBe(satz);
+    await fill("#kp-teilen-notiz", "Aushang");
+    expect(feld.getAttribute("aria-invalid")).toBeNull();
+  });
   it("QR-Schalter im Teilen-Flyin: dieselbe Option; an mit Link → der Satz zum besten Link", async () => {
     const aendern = vi.fn();
     await mount(<Teilen planId="p1" basis={BASIS} onFreigaben={neue} qr={{ an: true, onAendern: aendern }}

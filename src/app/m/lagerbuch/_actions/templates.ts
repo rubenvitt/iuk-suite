@@ -23,6 +23,7 @@ import {
 import { bereinigeVerfallOhneAktivesSoll } from "../_lib/schreibpfade/lagerortVerfall";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
+import { pruefSatz } from "@/core/formular/fehler";
 
 const VERFALL_PFAD = "/m/lagerbuch/verwaltung/verfall";
 
@@ -41,7 +42,7 @@ function validierungsFehler(e: unknown): FehlerErgebnis {
   const feldFehler = zodFehler(e);
   return {
     ok: false,
-    fehler: "Bitte die markierten Felder prüfen.",
+    fehler: pruefSatz(feldFehler),
     ...(feldFehler ? { feldFehler } : {}),
   };
 }
@@ -78,7 +79,7 @@ function loeseFahrzeugVonTemplate(tx: Tx, fahrzeugId: string) {
 }
 
 const TemplateSchema = z.object({
-  name: z.string().trim().min(1, "Name darf nicht leer sein"),
+  name: z.string().trim().min(1, "Der Name fehlt."),
 });
 
 export async function createTemplate(
@@ -100,7 +101,7 @@ export async function createTemplate(
         createdAt: new Date(),
       }).run();
     } catch {
-      return festerFehler("Vorlage konnte nicht angelegt werden.");
+      return festerFehler("Die Vorlage konnte nicht angelegt werden. Versuch es bitte noch einmal.");
     }
 
     revalidate();
@@ -110,7 +111,7 @@ export async function createTemplate(
 
 const RenameSchema = z.object({
   id: z.string().min(1),
-  name: z.string().trim().min(1, "Name darf nicht leer sein"),
+  name: z.string().trim().min(1, "Der Name fehlt."),
 });
 
 export async function renameTemplate(
@@ -129,7 +130,7 @@ export async function renameTemplate(
         .where(eq(fahrzeugTemplates.id, geparst.data.id))
         .run();
     } catch {
-      return festerFehler("Vorlage konnte nicht umbenannt werden.");
+      return festerFehler("Die Vorlage konnte nicht umbenannt werden. Versuch es bitte noch einmal.");
     }
 
     revalidate();
@@ -158,7 +159,7 @@ export async function setTemplateAktiv(
         .where(eq(fahrzeugTemplates.id, geparst.data.id))
         .run();
     } catch {
-      return festerFehler("Vorlagenstatus konnte nicht geändert werden.");
+      return festerFehler("Der Status der Vorlage konnte nicht geändert werden. Versuch es bitte noch einmal.");
     }
 
     revalidate();
@@ -194,7 +195,7 @@ export async function deleteTemplate(
           .where(eq(fahrzeugTemplates.id, geparst.data.id)).run();
       });
     } catch {
-      return festerFehler("Vorlage konnte nicht gelöscht werden.");
+      return festerFehler("Die Vorlage konnte nicht gelöscht werden. Versuch es bitte noch einmal.");
     }
 
     revalidate();
@@ -205,15 +206,15 @@ export async function deleteTemplate(
 const TemplatePosSchema = z.object({
   id: z.string().min(1).optional(),
   templateId: z.string().min(1),
-  fachLabel: z.string().trim().min(1, "Fach darf nicht leer sein"),
-  artikelId: z.string().min(1, "Artikel wählen"),
-  soll: z.coerce.number().int().positive("Soll muss größer als 0 sein"),
+  fachLabel: z.string().trim().min(1, "Das Fach fehlt."),
+  artikelId: z.string().min(1, "Wähl einen Artikel."),
+  soll: z.coerce.number().int("Das Soll muss eine ganze Zahl sein.").positive("Das Soll muss mindestens 1 sein."),
   /** IDA-476: fehlt sie bei einer neuen Position, kommt die Position ans Ende ihres Fachs. */
   sort: z.coerce.number().int().optional(),
   /** IDA-223. Fehlt er, bleibt der gespeicherte Wert — das Soll-Feld sendet ihn nicht. */
   immerZaehlen: z.boolean().optional(),
   /** IDA-247: „OK bis" — dieselbe Regel wie in `sollPositionSetzen`. */
-  sollMax: z.number().int().positive().max(9999).nullable().optional(),
+  sollMax: z.number().int("„OK bis“ muss eine ganze Zahl sein.").positive("„OK bis“ muss mindestens 1 sein.").max(9999, "„OK bis“ darf höchstens 9999 sein.").nullable().optional(),
 });
 
 export async function templatePositionSetzen(
@@ -256,7 +257,7 @@ export async function templatePositionSetzen(
           .values({ id, ...felder, sort, sollMax: sollMaxNorm(v.soll, v.sollMax) }).run();
       }
     } catch {
-      return festerFehler("Vorlagenposition konnte nicht gespeichert werden.");
+      return festerFehler("Die Vorlagenposition konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
 
     revalidate();
@@ -303,7 +304,7 @@ export async function templatePositionenOrdnen(
         });
       });
     } catch {
-      return festerFehler("Reihenfolge konnte nicht gespeichert werden.");
+      return festerFehler("Die Reihenfolge konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
 
     revalidate();
@@ -346,7 +347,7 @@ export async function templatePositionEntfernen(
           .where(eq(templatePositionen.id, geparst.data.id)).run();
       });
     } catch {
-      return festerFehler("Vorlagenposition konnte nicht entfernt werden.");
+      return festerFehler("Die Vorlagenposition konnte nicht entfernt werden. Versuch es bitte noch einmal.");
     }
 
     revalidate();
@@ -364,7 +365,7 @@ export async function templatePositionEntfernen(
  * eine Aussage ueber etwas, das die Abfrage gerade NICHT gefunden hat, und
  * schickte die Suche auf die falsche Liste.
  */
-const EINHEIT_FEHLT = "Einheit nicht gefunden.";
+const EINHEIT_FEHLT = "Diese Einheit gibt es nicht mehr. Lade die Seite neu.";
 
 const ZuweisenSchema = z.object({
   fahrzeugId: z.string().min(1),
@@ -426,7 +427,7 @@ export async function fahrzeugTemplateSync(
       ergebnis = db.transaction((tx) =>
         syncFahrzeugTemplate(tx, geparst.data.fahrzeugId));
     } catch {
-      return festerFehler("Fahrzeugvorlage konnte nicht synchronisiert werden.");
+      return festerFehler("Die Vorlage konnte nicht auf die Einheiten übertragen werden. Versuch es bitte noch einmal.");
     }
 
     revalidate(geparst.data.fahrzeugId);
@@ -473,7 +474,7 @@ export async function templateAufFahrzeugeSyncen(
         return { fahrzeuge: fahrzeuge.length, ...summe };
       });
     } catch {
-      return festerFehler("Vorlage konnte nicht synchronisiert werden.");
+      return festerFehler("Die Vorlage konnte nicht auf die Einheiten übertragen werden. Versuch es bitte noch einmal.");
     }
 
     revalidate();
@@ -501,7 +502,7 @@ export async function fahrzeugTemplateLoesen(
       db.transaction((tx) =>
         loeseFahrzeugVonTemplate(tx, geparst.data.fahrzeugId));
     } catch {
-      return festerFehler("Vorlagenverknüpfung konnte nicht gelöst werden.");
+      return festerFehler("Die Verknüpfung mit der Vorlage konnte nicht gelöst werden. Versuch es bitte noch einmal.");
     }
 
     revalidate(geparst.data.fahrzeugId);
@@ -511,7 +512,7 @@ export async function fahrzeugTemplateLoesen(
 
 const AusFahrzeugSchema = z.object({
   fahrzeugId: z.string().min(1),
-  name: z.string().trim().min(1, "Name darf nicht leer sein"),
+  name: z.string().trim().min(1, "Der Name fehlt."),
   verknuepfen: z.boolean().default(true),
 });
 
@@ -570,7 +571,7 @@ export async function templateAusFahrzeug(
         }
       });
     } catch {
-      return festerFehler("Vorlage konnte nicht aus dem Fahrzeug erstellt werden.");
+      return festerFehler("Die Vorlage konnte nicht aus dem Fahrzeug erstellt werden. Versuch es bitte noch einmal.");
     }
 
     revalidate(v.fahrzeugId);

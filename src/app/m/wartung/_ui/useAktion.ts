@@ -37,5 +37,8 @@ export function useAktion() {
       }
     });
   };
-  return { laeuft, feldFehler, setFeldFehler, fuehreAus };
+  /** Geänderte Felder tragen ihre Markierung nicht weiter. */
+  const geaendert = (felder: string[]) => setFeldFehler((alt) =>
+    (felder.some((f) => f in alt) ? Object.fromEntries(Object.entries(alt).filter(([k]) => !felder.includes(k))) : alt));
+  return { laeuft, feldFehler, setFeldFehler, geaendert, fuehreAus };
 }

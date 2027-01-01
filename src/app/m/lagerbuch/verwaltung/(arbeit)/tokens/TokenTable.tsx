@@ -30,7 +30,7 @@ import { Chip } from "../../../_ui/Chip";
 import { Suchfeld } from "../../../_ui/Suchfeld";
 import { Trefferanzeige } from "../../../_ui/Trefferanzeige";
 
-const STATUS_FEHLER = "Zustand des Zugangscodes konnte nicht geändert werden.";
+const STATUS_FEHLER = "Der Zustand des Zugangscodes konnte nicht geändert werden. Versuch es bitte noch einmal.";
 
 export type ZielFilter = "fahrzeug" | "artikel" | "liste";
 
@@ -296,7 +296,7 @@ export function TokenTable({ zeilen }: { zeilen: TokenAnzeigeZeile[] }) {
         }
         setNeuerCode({ ort, code: ergebnis.wert.code });
       } catch {
-        setFehler("Der Code konnte nicht neu erzeugt werden.");
+        setFehler("Der Code konnte nicht neu erzeugt werden. Versuch es bitte noch einmal.");
       }
     });
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import s from "../(oeffentlich-share)/s/[id]/share.module.css";
 
@@ -56,6 +56,7 @@ export function PasswortMaske({
   const [passwort, setPasswort] = useState("");
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  const feldRef = useRef<HTMLInputElement>(null);
 
   async function absenden(ereignis: React.FormEvent) {
     ereignis.preventDefault();
@@ -63,7 +64,12 @@ export function PasswortMaske({
     // Fehlversuch und zaehlt gegen die Notbremse (10 Versuche / 10 min), und
     // ein zweites Absenden waehrend des ersten kostete einen weiteren Versuch
     // samt bcrypt-Rechnung fuer dieselbe Eingabe.
-    if (passwort === "" || laeuft) return;
+    if (laeuft) return;
+    if (passwort === "") {
+      setFehler("Bitte geben Sie das Passwort ein.");
+      feldRef.current?.focus();
+      return;
+    }
 
     setLaeuft(true);
     setFehler(null);
@@ -97,7 +103,7 @@ export function PasswortMaske({
     } catch {
       // Ausdruecklich ANDERS benannt als die Ablehnung: wer bei einem Funkloch
       // „Passwort falsch" liest, tippt ein richtiges Passwort neu ein.
-      setFehler("Die Verbindung ist fehlgeschlagen. Bitte erneut versuchen.");
+      setFehler("Die Verbindung ist abgebrochen. Bitte versuchen Sie es erneut.");
     }
     setLaeuft(false);
   }
@@ -115,12 +121,18 @@ export function PasswortMaske({
           type="password"
           autoComplete="current-password"
           value={passwort}
-          onChange={(e) => setPasswort(e.target.value)}
+          ref={feldRef}
+          aria-invalid={fehler !== null ? true : undefined}
+          aria-describedby={fehler !== null ? `${feldId}-fehler` : undefined}
+          onChange={(e) => {
+            setPasswort(e.target.value);
+            setFehler(null);
+          }}
         />
       </div>
 
       {fehler !== null && (
-        <p className="fp-fehler" data-testid="files-passwort-fehler" role="alert">
+        <p id={`${feldId}-fehler`} className="fp-fehler" data-testid="files-passwort-fehler" role="alert">
           {fehler}
         </p>
       )}

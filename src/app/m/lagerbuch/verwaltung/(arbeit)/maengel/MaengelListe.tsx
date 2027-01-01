@@ -85,7 +85,7 @@ export function OffeneMaengel({ maengel }: { maengel: MangelKarte[] }) {
   function erledigen(): void {
     if (!offen) return;
     start(async () => {
-      const r = await mangelErledigen({ id: offen.id, vermerk }).catch(() => ({ ok: false as const, fehler: "Keine Verbindung." }));
+      const r = await mangelErledigen({ id: offen.id, vermerk }).catch(() => ({ ok: false as const, fehler: "Keine Verbindung. Prüf dein Netz und versuch es noch einmal." }));
       if (r.ok) {
         void message.success(`Mangel an ${offen.ort} erledigt.`);
         setOffen(null);
@@ -141,7 +141,7 @@ export function ErledigteMaengel({ maengel }: { maengel: MangelKarte[] }) {
 
   function wiederOeffnen(m: MangelKarte): void {
     start(async () => {
-      const r = await mangelWiederOeffnen({ id: m.id }).catch(() => ({ ok: false as const, fehler: "Keine Verbindung." }));
+      const r = await mangelWiederOeffnen({ id: m.id }).catch(() => ({ ok: false as const, fehler: "Keine Verbindung. Prüf dein Netz und versuch es noch einmal." }));
       if (r.ok) void message.success(`Mangel an ${m.ort} ist wieder offen.`);
       else void message.warning(r.fehler);
     });

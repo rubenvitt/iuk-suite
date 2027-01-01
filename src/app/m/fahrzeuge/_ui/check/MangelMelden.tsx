@@ -228,7 +228,7 @@ export function MangelMelden({ kontext, name: namensVorschlag, fahrzeuge, meldel
           {fahrzeuge && fahrzeuge.length > 1 && schritt === "wahl" && (
             <div className={s.ortZusatz}>
               <Select
-                aria-label="Fahrzeug" value={kontext.stammId} showSearch optionFilterProp="label"
+                aria-label="Fahrzeug" value={kontext.stammId}
                 options={fahrzeuge.map((f) => ({ value: f.id, label: f.titel }))}
                 onChange={(id: string) => router.push(`/melden?${new URLSearchParams({ ...(meldelink ? { k: meldelink } : {}), fahrzeug: id })}`)}
               />

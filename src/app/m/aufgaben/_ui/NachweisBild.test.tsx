@@ -79,7 +79,7 @@ describe("NachweisBild — nur sauber zeigt, sonst steht die Begruendung an sein
     );
     expect(document.querySelector("img")).toBeNull();
     expect(query("[data-testid='nachweis-bild-grund']").textContent).toContain(
-      "Prüfung gerade nicht möglich",
+      "lässt sich gerade nicht prüfen",
     );
     expect(query("[data-testid='nachweis-bild-grund']").textContent).not.toMatch(/neues/i);
   });

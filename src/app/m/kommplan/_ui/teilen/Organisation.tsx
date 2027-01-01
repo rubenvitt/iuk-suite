@@ -6,6 +6,7 @@ import { entferneMitgliedAction, ladeEinAction, suchePersonenAction, teileInOrga
 import { NETZFEHLER } from "../../_lib/ergebnis";
 import type { Mitglied, PersonVorschlag, TeilenErgebnis } from "../../_lib/mitglieder";
 import type { Sichtbarkeit } from "../../_lib/rechte";
+import { OHNE_FILTER } from "@/core/formular/auswahl";
 
 export interface OrganisationProps {
   planId: string; sichtbarkeit: Sichtbarkeit; mitglieder: Mitglied[];
@@ -82,7 +83,7 @@ export function Organisation({ planId, sichtbarkeit, mitglieder, onSichtbarkeit,
       <legend>Sichtbarkeit</legend>
       <p className="kp-hilfe">In der Organisation geteilt</p>
       <span className="kp-feldname" id={`kp-einladen-${planId}`}>Zum Bearbeiten einladen</span>
-      <AutoComplete aria-labelledby={`kp-einladen-${planId}`} value={begriff} options={optionen} placeholder="Name eintippen"
+      <AutoComplete showSearch={OHNE_FILTER} aria-labelledby={`kp-einladen-${planId}`} value={begriff} options={optionen} placeholder="Name eintippen"
         onSearch={(q) => { setBegriff(q); if (q.trim().length < MIN_ZEICHEN) setVorschlaege([]); }}
         onSelect={(nutzer: string) => { const v = vorschlaege.find((x) => x.nutzer === nutzer); if (v) void einladen(v); }}
         notFoundContent={begriff.trim().length < MIN_ZEICHEN ? null : gebremst ? "Zu viele Suchen. Warte kurz und tippe dann weiter." : "Niemand gefunden. Wer eingeladen werden soll, muss die Kommunikationspläne einmal geöffnet haben."} />

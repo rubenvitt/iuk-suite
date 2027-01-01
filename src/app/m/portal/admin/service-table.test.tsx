@@ -169,7 +169,7 @@ it("lässt den Dialog offen und meldet es, wenn das Löschen scheitert", async (
     (b) => (b.textContent ?? "").trim() === "Löschen",
   )!;
   await zeigerfolge(bestaetigen);
-  await vi.waitFor(() => expect(queryPortal(".ant-modal").textContent).toContain("Der Dienst ließ sich nicht löschen."));
+  await vi.waitFor(() => expect(queryPortal(".ant-modal").textContent).toContain("Das Löschen hat nicht geklappt."));
   // antd behält einen geschlossenen Dialog im DOM; offen heißt: die Hülle ist nicht ausgeblendet.
   const huelle = queryPortal(".ant-modal").closest<HTMLElement>(".ant-modal-wrap")!;
   expect(huelle.style.display).not.toBe("none");

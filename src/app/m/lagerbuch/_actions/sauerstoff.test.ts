@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pruefFehler, SEITE_VERALTET } from "@/core/formular/fehler";
 import { eq } from "drizzle-orm";
 import { lagerorte, o2Flaschen, o2Messungen } from "../_db/schema";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
@@ -22,6 +23,8 @@ vi.mock("../_db/client", () => ({
 }));
 
 import { flascheSpeichern, flascheUmsetzen, messungErfassen, setFlascheAktiv } from "./sauerstoff";
+
+const LAGERORT_FEHLER = "Diesen Standort gibt es nicht mehr, oder er ist stillgelegt. Wähl einen anderen.";
 
 const VIEWER = {
   sub: "u-admin",
@@ -172,7 +175,7 @@ describe("flascheSpeichern", () => {
       groesseLiter: 2,
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Lagerort nicht gefunden oder inaktiv." });
+    expect(erg).toEqual(pruefFehler({ lagerortId: LAGERORT_FEHLER }));
     expect(t.db.select().from(o2Flaschen).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -195,7 +198,7 @@ describe("flascheSpeichern", () => {
       groesseLiter: 2,
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Lagerort nicht gefunden oder inaktiv." });
+    expect(erg).toEqual(pruefFehler({ lagerortId: LAGERORT_FEHLER }));
     expect(t.db.select().from(o2Flaschen).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -216,7 +219,7 @@ describe("flascheSpeichern", () => {
       nennfuelldruckBar: 200,
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Lagerort nicht gefunden oder inaktiv." });
+    expect(erg).toEqual(pruefFehler({ lagerortId: LAGERORT_FEHLER }));
     expect(flasche()).toMatchObject({
       name: "O2 Bestand",
       lagerortId: AKTIVER_ORT_ID,
@@ -234,7 +237,7 @@ describe("flascheSpeichern", () => {
       nennfuelldruckBar: 200,
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Sauerstoffflasche nicht gefunden." });
+    expect(erg).toEqual({ ok: false, fehler: "Diese Sauerstoffflasche gibt es nicht mehr. Lade die Seite neu." });
     expect(t.db.select().from(o2Flaschen).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -242,7 +245,7 @@ describe("flascheSpeichern", () => {
   it.each([
     {
       eingabe: { name: " ", lagerortId: AKTIVER_ORT_ID },
-      feldFehler: { name: "Name darf nicht leer sein" },
+      feldFehler: { name: "Der Name fehlt." },
       beschreibung: "leeren Namen",
     },
     {
@@ -251,7 +254,7 @@ describe("flascheSpeichern", () => {
         lagerortId: AKTIVER_ORT_ID,
         nennfuelldruckBar: 0,
       },
-      feldFehler: { nennfuelldruckBar: "Nennfülldruck muss größer als 0 sein" },
+      feldFehler: { nennfuelldruckBar: "Der Nennfülldruck muss größer als 0 sein." },
       beschreibung: "nichtpositiven Nennfülldruck",
     },
   ])("meldet einen $beschreibung als festen Feldfehler", async ({ eingabe, feldFehler }) => {
@@ -259,7 +262,7 @@ describe("flascheSpeichern", () => {
 
     expect(erg).toEqual({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
+      fehler: Object.values(feldFehler)[0],
       feldFehler,
     });
     expect(t.db.select().from(o2Flaschen).all()).toEqual([]);
@@ -281,14 +284,14 @@ describe("setFlascheAktiv", () => {
   it("lehnt eine unbekannte Flasche fest und ohne Revalidierung ab", async () => {
     const erg = await setFlascheAktiv({ id: "flasche-fehlt", aktiv: false }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Sauerstoffflasche nicht gefunden." });
+    expect(erg).toEqual({ ok: false, fehler: "Diese Sauerstoffflasche gibt es nicht mehr. Lade die Seite neu." });
     expect(revalidiert).toEqual([]);
   });
 
   it("weist ungültige Eingaben mit festem Text zurück", async () => {
     const erg = await setFlascheAktiv({ id: "", aktiv: "nein" }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Ungültige Eingabe." });
+    expect(erg).toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(revalidiert).toEqual([]);
   });
 });
@@ -350,8 +353,8 @@ describe("messungErfassen", () => {
 
     expect(erg).toEqual({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
-      feldFehler: { druckBar: "Druck darf nicht negativ sein" },
+      fehler: "Der Druck darf nicht unter 0 liegen.",
+      feldFehler: { druckBar: "Der Druck darf nicht unter 0 liegen." },
     });
     expect(t.db.select().from(o2Messungen).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -360,7 +363,7 @@ describe("messungErfassen", () => {
   it("lehnt eine unbekannte Flasche fest statt mit Fremdschlüsselfehler ab", async () => {
     const erg = await messungErfassen({ flascheId: "flasche-fehlt", druckBar: 150 }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Sauerstoffflasche nicht gefunden." });
+    expect(erg).toEqual({ ok: false, fehler: "Diese Sauerstoffflasche gibt es nicht mehr. Lade die Seite neu." });
     expect(t.db.select().from(o2Messungen).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -424,7 +427,7 @@ describe("flascheUmsetzen", () => {
 
     for (const ziel of [ENTNAHMEBOX_ID, INAKTIVER_ORT_ID, "gibt-es-nicht"]) {
       const erg = await flascheUmsetzen({ flascheId: FLASCHE_ID, lagerortId: ziel }, t.db);
-      expect(erg).toEqual({ ok: false, fehler: "Lagerort nicht gefunden oder inaktiv." });
+      expect(erg).toEqual(pruefFehler({ lagerortId: LAGERORT_FEHLER }));
     }
     expect(flasche()?.lagerortId).toBe(AKTIVER_ORT_ID);
     expect(revalidiert).toEqual([]);
@@ -435,7 +438,7 @@ describe("flascheUmsetzen", () => {
 
     for (const id of [FLASCHE_ID, "flasche-fehlt"]) {
       const erg = await flascheUmsetzen({ flascheId: id, lagerortId: "ort-lager" }, t.db);
-      expect(erg).toEqual({ ok: false, fehler: "Sauerstoffflasche nicht gefunden oder inaktiv." });
+      expect(erg).toEqual({ ok: false, fehler: "Diese Sauerstoffflasche gibt es nicht mehr, oder sie ist deaktiviert. Lade die Seite neu." });
     }
     expect(flasche()?.lagerortId).toBe(AKTIVER_ORT_ID);
     expect(revalidiert).toEqual([]);
@@ -445,7 +448,7 @@ describe("flascheUmsetzen", () => {
 describe("IDA-441 — das Fach einer Flasche auf ihrer Einheit", () => {
   it("verlangt ein Fach für eine neue Flasche auf einer Einheit", async () => {
     const erg = await flascheSpeichern({ name: "O2", lagerortId: AKTIVER_ORT_ID }, t.db);
-    expect(erg).toMatchObject({ ok: false, feldFehler: { fachLabel: expect.stringMatching(/Fach angeben/) } });
+    expect(erg).toMatchObject({ ok: false, feldFehler: { fachLabel: expect.stringMatching(/Gib das Fach an/) } });
     expect(t.db.select().from(o2Flaschen).all()).toEqual([]);
   });
 

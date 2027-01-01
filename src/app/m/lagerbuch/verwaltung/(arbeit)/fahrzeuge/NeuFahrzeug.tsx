@@ -13,6 +13,7 @@ import type { StammAuswahl } from "../../../_lib/stammAbgleich";
 import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
+import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 type FahrzeugWerte = {
   name: string;
@@ -24,10 +25,6 @@ type FahrzeugWerte = {
 const FORM_FELDER = new Set<keyof FahrzeugWerte>([
   "name", "kennung", "einheitenart", "stammId",
 ]);
-
-function istFormFeld(name: string): name is keyof FahrzeugWerte {
-  return FORM_FELDER.has(name as keyof FahrzeugWerte);
-}
 
 /**
  * IDA-258: Mit `stammAuswahl` kommt ein FAHRZEUG aus der Fahrzeugverwaltung — Name und Kennzeichen
@@ -71,13 +68,7 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
           ? { stammId: werte.stammId, einheitenart: "fahrzeug" }
           : { name: werte.name, kennung: werte.kennung, einheitenart: werte.einheitenart });
         if (!ergebnis.ok) {
-          if (ergebnis.feldFehler) {
-            form.setFields(Object.entries(ergebnis.feldFehler)
-              .filter((eintrag): eintrag is [keyof FahrzeugWerte, string] => (
-                istFormFeld(eintrag[0])
-              ))
-              .map(([name, text]) => ({ name, errors: [text] })));
-          }
+          markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
           return;
         }
@@ -87,7 +78,7 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
         entwurf.verwerfen();
         router.refresh();
       } catch {
-        setFehler("Einheit konnte nicht angelegt werden.");
+        setFehler("Die Einheit konnte nicht angelegt werden. Versuch es bitte noch einmal.");
       } finally {
         laeuftRef.current = false;
       }
@@ -121,7 +112,10 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
           layout="vertical"
           disabled={laeuft}
           onFinish={speichern}
-          onValuesChange={entwurf.onValuesChange}
+          onValuesChange={(geaendert, alle) => {
+        loescheMarkierung(form, geaendert);
+        entwurf.onValuesChange(geaendert, alle);
+      }}
           data-rolle="neues-fahrzeug"
         >
           <EntwurfZeile entwurf={entwurf} />
@@ -144,7 +138,7 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
           <Form.Item
             name="einheitenart"
             label="Art"
-            rules={[{ required: true, message: "Fahrzeug oder Tasche wählen" }]}
+            rules={[{ required: true, message: "Wähl als Art Fahrzeug oder Tasche." }]}
           >
             <Radio.Group
               optionType="button"
@@ -159,11 +153,10 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
             <Form.Item
               name="stammId"
               label="Fahrzeug aus der Fahrzeugverwaltung"
-              rules={[{ required: true, message: "Fahrzeug wählen" }]}
+              rules={[{ required: true, message: "Wähl ein Fahrzeug." }]}
             >
               <Select
                 aria-label="Fahrzeug aus der Fahrzeugverwaltung"
-                showSearch={{ optionFilterProp: "label" }}
                 options={stammAuswahl.map((s) => ({
                   value: s.id,
                   label: s.kennzeichen ? `${s.name} · ${s.kennzeichen}` : s.name,
@@ -175,7 +168,7 @@ export function NeuFahrzeug({ stammAuswahl = [] }: { stammAuswahl?: StammAuswahl
               <Form.Item
                 name="name"
                 label="Name"
-                rules={[{ required: true, whitespace: true, message: "Name angeben" }]}
+                rules={[{ required: true, whitespace: true, message: "Der Name fehlt." }]}
               >
                 <Input aria-label="Name" autoComplete="off" />
               </Form.Item>

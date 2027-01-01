@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { rmSync } from "node:fs";
 import { migriereModule } from "@/core/test-datenbank";
 
@@ -55,6 +56,6 @@ describe("Actions der Token-Links", () => {
     gruppen = ["kommplan-admin"];
     const a = await import("./freigabe");
     expect(await a.stelleFreigabeAusAction("x")).toMatchObject({ ok: false });
-    expect(await a.widerrufeFreigabeAction({ planId: 5 })).toEqual({ ok: false, fehler: "Ungültige Anfrage.", feldFehler: {} });
+    expect(await a.widerrufeFreigabeAction({ planId: 5 })).toEqual({ ok: false, fehler: SEITE_VERALTET, feldFehler: {} });
   });
 });

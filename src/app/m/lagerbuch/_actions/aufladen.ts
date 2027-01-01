@@ -14,6 +14,7 @@ import { revalidiereBestand } from "../_lib/revalidierung";
 import { aufladenVonOrtTx } from "../_lib/schreibpfade/einheitBewegung";
 import { zugangAnEinheitBuchen } from "../_lib/schreibpfade/zugang";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { pruefSatz } from "@/core/formular/fehler";
 
 /**
  * MATERIAL AUF EINE EINHEIT PACKEN — DRK-485.
@@ -51,22 +52,22 @@ import { requireLagerbuchAdmin } from "../_lib/zugang";
 const AufladenSchema = z.object({
   /** Die Einheit, AUF die gepackt wird — Fahrzeug oder Tasche. */
   fahrzeugId: z.string().min(1),
-  artikelId: z.string().min(1, "Artikel wählen"),
-  menge: z.coerce.number().int().positive("Menge muss größer als 0 sein").max(BUCHUNG_MENGE_MAX),
+  artikelId: z.string().min(1, "Wähl einen Artikel."),
+  menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein.").max(BUCHUNG_MENGE_MAX, `Die Menge darf höchstens ${BUCHUNG_MENGE_MAX} sein.`),
   herkunft: z.discriminatedUnion("art", [
     z.object({
       art: z.literal("ort"),
-      vonLagerortId: z.string().min(1, "Herkunft wählen"),
-      chargeId: z.string().min(1, "Charge wählen"),
+      vonLagerortId: z.string().min(1, "Wähl aus, woher das Material kommt."),
+      chargeId: z.string().min(1, "Wähl eine Charge."),
     }),
     z.object({
       art: z.literal("neu"),
       charge: z.discriminatedUnion("art", [
-        z.object({ art: z.literal("vorhanden"), chargeId: z.string().min(1, "Charge wählen") }),
+        z.object({ art: z.literal("vorhanden"), chargeId: z.string().min(1, "Wähl eine Charge.") }),
         z.object({
           art: z.literal("neu"),
-          chargenNr: z.string().trim().min(1, "Chargennummer darf nicht leer sein"),
-          verfall: z.string().regex(MONAT_REGEX, "Verfall muss YYYY-MM sein"),
+          chargenNr: z.string().trim().min(1, "Die Chargennummer fehlt."),
+          verfall: z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027."),
         }),
       ]),
     }),
@@ -88,7 +89,7 @@ export async function bucheAufladen(
         const feldFehler = zodFehler(geparst.error);
         return {
           ok: false,
-          fehler: "Bitte die markierten Felder prüfen.",
+          fehler: pruefSatz(feldFehler),
           ...(feldFehler ? { feldFehler } : {}),
         };
       }
@@ -113,7 +114,7 @@ export async function bucheAufladen(
         return {
           ok: false,
           fehler: "Herkunft und Ziel müssen verschieden sein.",
-          feldFehler: { herkunft: "Herkunft und Ziel müssen verschieden sein" },
+          feldFehler: { herkunft: "Herkunft und Ziel müssen verschieden sein." },
         };
       }
 

@@ -7,6 +7,7 @@ import type { AnlageErgebnis, SpeicherErgebnis, Speicherstand } from "../_lib/er
 import { rechteAn } from "../_lib/rechte";
 import { ladeStand, legePlanAn, speichereAngaben, speichereInhalt } from "../_lib/speichern";
 import { bearbeiterAus, personAus, requireKommplanAktion } from "../_lib/zugang";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 
 // Server Actions des Editors (Spec §6.6). Jede prüft selbst (eine Action ist per POST direkt
 // erreichbar): Modulzugang, dann das Recht am Plan aus der Datenbank (`_lib/rechte.ts`, IDOR).
@@ -14,7 +15,7 @@ import { bearbeiterAus, personAus, requireKommplanAktion } from "../_lib/zugang"
 // Kein revalidatePath: die Editor-Insel ist bis zum Neuladen die Quelle der Wahrheit.
 
 const kopf = z.object({ id: z.string().min(1).max(64), version: z.number().int().min(1) });
-const UNGUELTIG = { ok: false, grund: "ungueltig", fehler: "Ungültige Anfrage." } as const;
+const UNGUELTIG = { ok: false, grund: "ungueltig", fehler: SEITE_VERALTET } as const;
 
 const WEG = { ok: false, grund: "weg" } as const;
 

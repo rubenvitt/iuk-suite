@@ -9,7 +9,7 @@ import { linkAnlegenAction, linkSperrenAction } from "../_actions/verwaltung";
 import { zeitText } from "../_lib/heute";
 import type { LinkZeile } from "../_lib/typen";
 import { Chip } from "./teile";
-import { useAktion } from "./useAktion";
+import { useAktion, useFormFehler } from "./useAktion";
 import s from "./verpflegung.module.css";
 
 /** Ein Link pro Anlass: für einen Abend reicht ein halber Tag, für ein Wochenende drei Tage. */
@@ -39,6 +39,7 @@ export function LinksVerwaltung({ links }: { links: LinkZeile[] }) {
   const [anlegen, setAnlegen] = useState(false);
   const [zeige, setZeige] = useState<string | null>(null);
   const [form] = Form.useForm<Werte>();
+  const entmarkiere = useFormFehler(form, feldFehler);
   const gezeigt = links.find((l) => l.id === zeige && l.adresse) ?? null;
 
   const kopiere = async (adresse: string) => {
@@ -103,13 +104,13 @@ export function LinksVerwaltung({ links }: { links: LinkZeile[] }) {
           form={form}
           layout="vertical"
           requiredMark={false}
+          onValuesChange={entmarkiere}
           onFinish={(w) => fuehreAus(() => linkAnlegenAction(w), "Zugangscode angelegt.", (r) => { setAnlegen(false); if (r.id) setZeige(r.id); })}
         >
           <Form.Item
             name="name"
             label="Bezeichnung"
-            rules={[{ required: true, message: "Bitte ausfüllen." }]}
-            {...(feldFehler.name ? { validateStatus: "error" as const, help: feldFehler.name } : {})}
+            rules={[{ required: true, message: "Die Bezeichnung fehlt." }]}
           >
             <Input maxLength={60} />
           </Form.Item>

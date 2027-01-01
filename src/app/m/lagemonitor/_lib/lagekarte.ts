@@ -79,7 +79,7 @@ export function legeObjektAn(db: LagemonitorDb, e: LagekarteDaten, von: string, 
   if ((db.select({ n: count() }).from(kartenobjekt).get()?.n ?? 0) >= LAGEKARTE_MAX) {
     return { ok: false, fehler: `Es stehen schon ${LAGEKARTE_MAX} Objekte auf der Lagekarte. Bitte erst eines löschen.` };
   }
-  if (!zeichenBekannt(e, q)) return { ok: false, fehler: "Dieses Zeichen gibt es nicht (mehr)." };
+  if (!zeichenBekannt(e, q)) return { ok: false, fehler: "Dieses Zeichen gibt es nicht mehr. Bitte wähl ein anderes." };
   const id = `${LAGEKARTE_PRAEFIX}${nanoid(12)}`;
   db.insert(kartenobjekt).values({ id, ...spalten(e), angelegtAm: jetzt, angelegtVon: von, geaendertAm: jetzt, geaendertVon: von }).run();
   return { ok: true, id };
@@ -88,7 +88,7 @@ export function legeObjektAn(db: LagemonitorDb, e: LagekarteDaten, von: string, 
 /** Ändert ein Objekt; auch die Art darf wechseln (aus einem Punkt wird eine Fläche). */
 export function aendereObjekt(db: LagemonitorDb, id: string, e: LagekarteDaten, von: string, jetzt = new Date(), q: Pick<Quellen, "svg"> = QUELLEN): LagekarteErgebnis {
   if (!db.select({ id: kartenobjekt.id }).from(kartenobjekt).where(eq(kartenobjekt.id, id)).get()) return { ok: false, fehler: "Dieses Objekt gibt es nicht mehr." };
-  if (!zeichenBekannt(e, q)) return { ok: false, fehler: "Dieses Zeichen gibt es nicht (mehr)." };
+  if (!zeichenBekannt(e, q)) return { ok: false, fehler: "Dieses Zeichen gibt es nicht mehr. Bitte wähl ein anderes." };
   db.update(kartenobjekt).set({ ...spalten(e), geaendertAm: jetzt, geaendertVon: von }).where(eq(kartenobjekt.id, id)).run();
   return { ok: true, id };
 }

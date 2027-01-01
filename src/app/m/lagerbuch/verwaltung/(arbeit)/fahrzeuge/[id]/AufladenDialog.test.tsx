@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clickElement, mount, queryPortal, unmount } from "@/app/m/qr/_lib/test-dom";
 import { HANDLAGER_ID } from "../../../../_lib/konstanten";
 import { AufladenDialog } from "./AufladenDialog";
+import { ConfigProvider } from "antd";
+import { AUSWAHL_VORGABEN } from "@/core/formular/auswahl";
 
 /**
  * DER DIALOG „MATERIAL AUFLADEN" — DRK-485.
@@ -112,11 +114,11 @@ async function absenden(): Promise<void> {
 
 async function oeffnen(): Promise<void> {
   await mount(
-    <AufladenDialog
+    <ConfigProvider select={AUSWAHL_VORGABEN}><AufladenDialog
       fahrzeugId="fz-1"
       einheitenart="fahrzeug"
       artikel={[{ id: "a1", name: "Mullbinde", fach: "A1" }]}
-    />,
+    /></ConfigProvider>,
   );
   const knopf = Array.from(document.body.querySelectorAll<HTMLButtonElement>("button"))
     .find((b) => (b.textContent ?? "").includes("Material aufladen"));
@@ -186,12 +188,18 @@ describe("AufladenDialog", () => {
   });
 
   it("zeigt den Satz der Action, wenn sie abweist", async () => {
-    mocks.aufladen.mockResolvedValue({ ok: false, fehler: "In „Schrank 1“ liegen von dieser Charge nur 4 Pkg." });
+    mocks.aufladen.mockResolvedValue({
+      ok: false, fehler: "In „Schrank 1“ liegen von dieser Charge nur 4 Pkg.",
+      feldFehler: { "herkunft.vonLagerortId": "Diesen Ort gibt es nicht mehr.", "herkunft.chargeId": "Wähl eine Charge." },
+    });
     await oeffnen();
     await waehle("Woher", "Schrank 1");
     await absenden();
 
     expect(document.body.textContent).toContain("In „Schrank 1“ liegen von dieser Charge nur 4 Pkg.");
+    // IDA-537: die Pfade der Action landen an „Woher“ und „Charge“.
+    expect(queryPortal("[aria-label='Woher']").getAttribute("aria-invalid")).toBe("true");
+    expect(queryPortal("[aria-label='Charge']").getAttribute("aria-invalid")).toBe("true");
   });
 });
 

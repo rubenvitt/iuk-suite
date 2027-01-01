@@ -77,7 +77,7 @@ describe("standNachAntwort — der einzige Weg in den Stand", () => {
     const gesendet = standVorweg(LEERER_STAND, "a1", "2027-09");
     const danach = standNachAntwort(gesendet, "a1", {
       ok: false,
-      fehler: "Artikel steht an diesem Lagerort nicht im Soll.",
+      fehler: "Dieser Artikel steht an diesem Ort nicht mehr im Soll. Lade die Seite neu.",
     });
     expect(verfallVon(danach, ZEILE)).toBe("2027-09");
   });

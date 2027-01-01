@@ -122,15 +122,15 @@ export function OeffentlicheLinks({ liste, online }: { liste: LinkDTO[]; online:
                 id={id}
                 value={bezeichnung}
                 placeholder="zum Beispiel Rechner Wache"
-                status={fehler ? "error" : undefined}
+                status={fehler ? "error" : undefined} aria-invalid={fehler ? true : undefined} aria-describedby={fehler ? `${id}-fehler` : undefined}
                 style={{ flex: "1 1 220px" }}
-                onChange={(e) => setBezeichnung(e.target.value)}
+                onChange={(e) => { setBezeichnung(e.target.value); setFehler(null); }}
               />
               <Button htmlType="submit" loading={laeuft === "neu"}>
                 Link anlegen
               </Button>
             </div>
-            {fehler ? <span style={SCHRIFT.neben}>{fehler}</span> : null}
+            {fehler ? <span id={`${id}-fehler`} role="alert" style={SCHRIFT.neben}>{fehler}</span> : null}
           </form>
         ) : null}
       </div>

@@ -73,7 +73,7 @@ export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
       await navigator.clipboard.writeText(adresse(f.token));
       message.success("Link kopiert");
     } catch {
-      message.error("Kopieren nicht möglich");
+      message.error("Kopieren ging nicht. Bitte den Link markieren und kopieren.");
     }
   }
 
@@ -177,7 +177,6 @@ export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
                   <Select
                     id="wiki-zugriff-lesen"
                     mode="multiple"
-                    optionFilterProp="label"
                     value={zugriff.lesen}
                     options={optionen}
                     placeholder={zugriff.lesenAlle ? "Alle mit Zugang zum Wiki" : "Nur Admins des Wikis"}
@@ -190,7 +189,6 @@ export function BereichFlyin({ bereich, reiter, zu, gruppen, setzeReiter }: {
                   <Select
                     id="wiki-zugriff-schreiben"
                     mode="multiple"
-                    optionFilterProp="label"
                     value={zugriff.schreiben}
                     options={optionen}
                     placeholder="Nur Admins des Wikis"

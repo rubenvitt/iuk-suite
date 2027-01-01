@@ -30,7 +30,7 @@ import type {
 } from "../../../../../_lib/verwaltungscheck";
 import { useMonatsPruefung } from "../../../../../_ui/MonatsFeld";
 import {
-  HANDLAGER_ZUERST, HerkunftFelder, NEU, restAmOrt, suchFilter, type HerkunftWerte,
+  HANDLAGER_ZUERST, HerkunftFelder, NEU, restAmOrt, type HerkunftWerte,
 } from "../HerkunftFelder";
 import { verfallAusPicker } from "./BestandZellen";
 
@@ -42,8 +42,8 @@ const AUSSONDERN_GRUND_VORGABE = "Beim Zählen ausgesondert";
  * auf, statt es zu melden.
  */
 const MENGE_REGELN: FormRule[] = [
-  { required: true, message: "Menge fehlt." },
-  { type: "integer", min: 1, max: BUCHUNG_MENGE_MAX, message: "Menge: eine ganze Zahl ab 1." },
+  { required: true, message: "Die Menge fehlt." },
+  { type: "integer", min: 1, max: BUCHUNG_MENGE_MAX, message: "Die Menge muss eine ganze Zahl ab 1 sein." },
 ];
 
 function MengeFeld({ einheit, rest }: {
@@ -57,7 +57,7 @@ function MengeFeld({ einheit, rest }: {
    */
   const regeln: FormRule[] = rest === undefined
     ? MENGE_REGELN
-    : [...MENGE_REGELN, { type: "integer", max: rest, message: `Höchstens ${rest} — mehr liegt dort nicht.` }];
+    : [...MENGE_REGELN, { type: "integer", max: rest, message: `Dort liegen nur ${rest}. Trag höchstens so viele ein.` }];
   return (
     <Form.Item
       name="menge"
@@ -151,7 +151,7 @@ function herkunftAus(w: AuffuellenWerte): Herkunft | null {
  */
 export function AuffuellenDialog({ zeile, daten, vorher, onUebernehmen, onSchliessen }: DialogProps<AuffuellenAbsicht>) {
   const [form] = Form.useForm<AuffuellenWerte>();
-  const verfallPruefung = useMonatsPruefung(form, "verfall", "Bitte Verfallsmonat auswählen.");
+  const verfallPruefung = useMonatsPruefung(form, "verfall", "Der Verfallsmonat fehlt.");
   const [detail, setDetail] = useState<ArtikelDetailResult | null>(null);
   const [laedt, setLaedt] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -170,7 +170,7 @@ export function AuffuellenDialog({ zeile, daten, vorher, onUebernehmen, onSchlie
         if (ergebnis.ok) setDetail(ergebnis.wert);
         else setFehler(ergebnis.fehler);
       } catch {
-        if (gilt) setFehler("Der Artikel konnte nicht geladen werden.");
+        if (gilt) setFehler("Der Artikel konnte nicht geladen werden. Versuch es bitte noch einmal.");
       } finally {
         if (gilt) setLaedt(false);
       }
@@ -298,7 +298,7 @@ export function ZuruecklegenDialog({ zeile, daten, chargen, vorher, onUebernehme
         data-rolle="zuruecklegen-form"
       >
         <MengeFeld einheit={zeile.einheit} />
-        <Form.Item name="zielLagerortId" label="Wohin" rules={[{ required: true, message: "Ziel wählen" }]}>
+        <Form.Item name="zielLagerortId" label="Wohin" rules={[{ required: true, message: "Wähl ein Ziel." }]}>
           <Select
             aria-label="Wohin"
             placeholder={zielOptionen.length === 0 ? "Kein Schrank und keine Entnahmebox aktiv" : "Ziel wählen"}
@@ -312,7 +312,7 @@ export function ZuruecklegenDialog({ zeile, daten, chargen, vorher, onUebernehme
           dependencies={["zielLagerortId"]}
           rules={[({ getFieldValue }) => ({
             validator: async (_regel, wert: string | undefined) => {
-              if (!wert && getFieldValue("zielLagerortId") !== ENTNAHMEBOX_ID) throw new Error("Charge wählen");
+              if (!wert && getFieldValue("zielLagerortId") !== ENTNAHMEBOX_ID) throw new Error("Wähl eine Charge.");
             },
           })]}
           extra={inDieBox
@@ -323,8 +323,6 @@ export function ZuruecklegenDialog({ zeile, daten, chargen, vorher, onUebernehme
             aria-label="Charge"
             placeholder="Charge wählen"
             allowClear
-            showSearch
-            filterOption={suchFilter}
             options={chargenOptionen(daten, zeile, chargen, vorher?.chargeId)}
           />
         </Form.Item>

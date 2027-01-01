@@ -50,7 +50,7 @@ describe("Bibliothek", () => {
     expect(query('section[aria-label="Stellen der Bibliothek"]').textContent).toContain("Keine Stelle passt zur Suche.");
   });
   it("Neue Stelle: Flyin, Speichern ruft die Action mit id null; Feldfehler stehen am Feld", async () => {
-    aktion.stelle.mockResolvedValueOnce({ ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { titel: "„Leitstelle Uelzen“ steht schon in der Bibliothek." } })
+    aktion.stelle.mockResolvedValueOnce({ ok: false, fehler: "„Leitstelle Uelzen“ steht schon in der Bibliothek.", feldFehler: { titel: "„Leitstelle Uelzen“ steht schon in der Bibliothek." } })
       .mockResolvedValueOnce({ ok: true, eintrag: { id: "s3", titel: "EAL Süd", zeichen: null, leiter: null, kontakte: [], notiz: null } });
     await zeige();
     await clickElement(knopf("Neue Stelle"));
@@ -61,7 +61,10 @@ describe("Bibliothek", () => {
     const titel = queryPortal<HTMLInputElement>('.kp-flyin input[name="titel"]');
     expect(titel.getAttribute("aria-invalid")).toBe("true");
     expect(document.body.textContent).toContain("„Leitstelle Uelzen“ steht schon in der Bibliothek.");
+    expect(document.activeElement).toBe(titel);
     await fillPortal('.kp-flyin input[name="titel"]', "EAL Süd");
+    expect(titel.getAttribute("aria-invalid")).toBeNull();
+    expect(document.body.textContent).not.toContain("steht schon in der Bibliothek.");
     await submitPortal('.kp-flyin form[aria-label="Stelle der Bibliothek"]');
     await abwarten();
     expect(query('section[aria-label="Stellen der Bibliothek"] [role="status"]').textContent).toBe("„EAL Süd“ gespeichert.");

@@ -253,7 +253,7 @@ describe("bucheAufladen — neu angeliefert", () => {
       herkunft: { art: "neu", charge: { art: "vorhanden", chargeId: "ch-fremd" } },
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Charge gehört nicht zu diesem Artikel" });
+    expect(erg).toEqual({ ok: false, fehler: "Diese Charge gehört nicht zu diesem Artikel. Lade die Seite neu." });
     expect(neueZeilen()).toHaveLength(0);
   });
 });
@@ -310,7 +310,7 @@ describe("bucheAufladen — was es ablehnt", () => {
   it("weist eine unvollstaendige Eingabe mit Feldkarte ab", async () => {
     const erg = await bucheAufladen({ fahrzeugId: "fz-1", artikelId: "", menge: 0 }, t.db);
 
-    expect(erg).toMatchObject({ ok: false, fehler: "Bitte die markierten Felder prüfen." });
+    expect(erg).toMatchObject({ ok: false, feldFehler: expect.objectContaining({ artikelId: expect.any(String), menge: expect.any(String) }) });
     expect(neueZeilen()).toHaveLength(0);
   });
 

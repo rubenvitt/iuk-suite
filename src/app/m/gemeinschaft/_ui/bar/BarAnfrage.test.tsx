@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
-import { clickElement, exists, fill, mount, query, queryAll, submitForm, unmount } from "@/app/m/qr/_lib/test-dom";
+import { fillElement, clickElement, exists, fill, mount, query, queryAll, submitForm, unmount } from "@/app/m/qr/_lib/test-dom";
 import { ladeEntwurf, vergissFluechtig } from "@/core/entwurf/ablage";
 import { zeitpunkt } from "../../_lib/zeit";
 import { BarAnfrage } from "./BarAnfrage";
@@ -58,11 +58,15 @@ describe("Bar anfragen", () => {
     await mount(<BarAnfrage belegt={[]} heute="2026-11-03" vorbelegung={null} anmeldeHref="/login" />);
     await clickElement(knopf("Bar anfragen"));
     await fill('input[autocomplete="name"]', "Erika Sommer");
-    aktion.senden.mockResolvedValueOnce({ ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { bisTag: "Das Ende liegt vor dem Beginn. Prüf bitte Datum und Uhrzeit." } });
+    aktion.senden.mockResolvedValueOnce({ ok: false, fehler: "Das Ende liegt vor dem Beginn. Prüf bitte Datum und Uhrzeit.", feldFehler: { bisTag: "Das Ende liegt vor dem Beginn. Prüf bitte Datum und Uhrzeit." } });
     await submitForm();
     expect(aktion.senden).toHaveBeenCalledWith(expect.objectContaining({ person: "Erika Sommer", vonUhr: "18:00", bisUhr: "23:00", webseite: "" }));
     expect(query("#fehler-bisTag").textContent).toContain("Das Ende liegt vor dem Beginn");
-    expect(query('input[type="date"][aria-describedby="fehler-bisTag"]')).toBeTruthy();
+    const ende = query<HTMLInputElement>('input[type="date"][aria-describedby="fehler-bisTag"]');
+    expect(ende.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(ende);
+    await fillElement(ende, "2026-11-20");
+    expect(document.querySelector("#fehler-bisTag")).toBeNull();
 
     aktion.senden.mockResolvedValueOnce({ ok: true, wert: { code: "abcdefghijklmnopqrstuv" } });
     await act(async () => { window.scrollTo = () => {}; });

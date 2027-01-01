@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "antd";
-import { exists, fillElement, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
+import { clickElement, exists, fillElement, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
 import { speichereEntwurf, vergissFluechtig } from "@/core/entwurf/ablage";
 import { flach, mitNachkommen, slugsAusPfad } from "../_lib/baum";
 import type { BereichMitBaum } from "../_lib/rahmen";
@@ -17,6 +17,7 @@ vi.mock("../_actions/wiki", () => ({
 }));
 
 const { dateiSchnipsel, einfuegen, Editor } = await import("./Editor");
+const { seiteAendernAction } = await import("../_actions/wiki");
 const { verdichte } = await import("./Verlauf");
 const { Seitenleiste } = await import("./Seitenleiste");
 
@@ -101,6 +102,18 @@ describe("Editor", () => {
     expect(query<HTMLTextAreaElement>("#wiki-inhalt").value).toBe("# Alt");
     await fillElement(query<HTMLTextAreaElement>("#wiki-inhalt"), "# Neu");
     expect(query('[aria-label="Vorschau"]').textContent).toContain("Neu");
+  });
+
+  it("markiert das Feld, das der Server ablehnt, bis es geändert wird (IDA-537)", async () => {
+    const satz = "Die Änderungsnotiz darf höchstens 300 Zeichen lang sein.";
+    vi.mocked(seiteAendernAction).mockResolvedValueOnce({ ok: false, code: "ungueltig", fehler: satz, felder: { notiz: satz } });
+    await mount(<App><Editor {...props} /></App>);
+    await clickElement(query("[data-testid='wiki-speichern']"));
+    expect(query("#wiki-notiz").getAttribute("aria-invalid")).toBe("true");
+    expect(query("#wiki-titel").getAttribute("aria-invalid")).toBeNull();
+    expect(query("#wiki-fehler").textContent).toBe(satz);
+    await fillElement(query<HTMLInputElement>("#wiki-notiz"), "Kürzer");
+    expect(exists("#wiki-fehler")).toBe(false);
   });
 
   it("stellt einen Entwurf vom Gerät wieder her", async () => {

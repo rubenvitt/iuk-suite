@@ -75,7 +75,7 @@ export function OrtsetikettenChrome({
           ? { ok: true, text: `${r.wert.neu === 1 ? "Ein neuer Code ist" : `${r.wert.neu} neue Codes sind`} entstanden. Drucke jetzt die Karten und tausche sie aus.` }
           : { ok: false, text: r.fehler });
       } catch {
-        setErgebnis({ ok: false, text: "Die alten Codes konnten nicht neu erzeugt werden." });
+        setErgebnis({ ok: false, text: "Die alten Codes konnten nicht neu erzeugt werden. Versuch es bitte noch einmal." });
       }
     });
   }

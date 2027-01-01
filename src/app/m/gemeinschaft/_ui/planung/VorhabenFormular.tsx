@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { cloneElement, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { App, Button, DatePicker, Drawer, Input, Select, Switch, type InputRef } from "antd";
 import type { Dayjs } from "dayjs";
@@ -54,13 +54,14 @@ export function VorhabenFlyin({ zustand, schliesse, daten }: { zustand: FlyinZus
   );
 }
 
-function Feld({ titel, hilfe, fehler, children }: { titel: string; hilfe?: ReactNode; fehler?: string; children: ReactNode }) {
+function Feld({ titel, hilfe, fehler, children }: { titel: string; hilfe?: ReactNode; fehler?: string; children: ReactElement }) {
+  const id = useId();
   return (
     <label className={s.feld}>
       <span className={s.feldTitel}>{titel}</span>
       {hilfe ? <span className={s.neben}>{hilfe}</span> : null}
-      {children}
-      {fehler ? <span className={s.feldFehler} role="alert">{fehler}</span> : null}
+      {fehler ? cloneElement(children, { status: "error", "aria-invalid": true, "aria-describedby": id } as object) : children}
+      {fehler ? <span id={id} className={s.feldFehler} role="alert">{fehler}</span> : null}
     </label>
   );
 }
@@ -85,6 +86,8 @@ export function VorhabenFormular({ vorlage, daten, titelRef, onFertig }: {
   const [ziel, setZiel] = useState<Dayjs | null>(vorlage.ziel ? tagAlsDayjs(vorlage.ziel) : null);
   const [fehler, setFehler] = useState<FeldFehler>({});
   const [laeuft, setLaeuft] = useState(false);
+  /** Eine Änderung nimmt die Markierung des Felds weg. */
+  const entmarkiere = (...felder: string[]) => setFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !felder.includes(k))));
 
   const entwurf = von && bis ? { von: ausDayjs(von), bis: ausDayjs(bis) } : null;
   const konflikte = art === "event" && barBelegen && entwurf && entwurf.bis > entwurf.von
@@ -94,6 +97,7 @@ export function VorhabenFormular({ vorlage, daten, titelRef, onFertig }: {
   /** Beginn gesetzt und Ende leer oder davor: Ende zwei Stunden später vorschlagen. */
   function setzeBeginn(d: Dayjs | null) {
     setVon(d);
+    entmarkiere("von", "bis");
     if (d && (!bis || ausDayjs(bis) <= ausDayjs(d))) setBis(alsDayjs(ausDayjs(d) + ZWEI_STUNDEN));
   }
 
@@ -127,7 +131,7 @@ export function VorhabenFormular({ vorlage, daten, titelRef, onFertig }: {
   return (
     <div className={s.formular}>
       <Feld titel="Titel" fehler={fehler.titel}>
-        <Input ref={titelRef} value={titel} onChange={(e) => setTitel(e.target.value)} maxLength={120}
+        <Input ref={titelRef} value={titel} onChange={(e) => { setTitel(e.target.value); entmarkiere("titel"); }} maxLength={120}
           placeholder={art === "event" ? "Zum Beispiel Spieleabend" : "Zum Beispiel Bar renovieren"} />
       </Feld>
       {art === "event" ? (
@@ -138,12 +142,12 @@ export function VorhabenFormular({ vorlage, daten, titelRef, onFertig }: {
                 popupAlign={WAEHLER_IM_BILD} style={{ width: "100%" }} placeholder="Datum und Uhrzeit" />
             </Feld>
             <Feld titel="Ende" fehler={fehler.bis}>
-              <DatePicker showTime={{ format: "HH:mm", minuteStep: 15 }} format={ZEITFORMAT} value={bis} onChange={setBis}
+              <DatePicker showTime={{ format: "HH:mm", minuteStep: 15 }} format={ZEITFORMAT} value={bis} onChange={(d) => { setBis(d); entmarkiere("von", "bis"); }}
                 popupAlign={WAEHLER_IM_BILD} style={{ width: "100%" }} placeholder="Datum und Uhrzeit" />
             </Feld>
           </div>
           <Feld titel="Ort" fehler={fehler.ort}>
-            <Input value={ort} onChange={(e) => setOrt(e.target.value)} maxLength={120} placeholder="Zum Beispiel Bar, Marktplatz" />
+            <Input value={ort} onChange={(e) => { setOrt(e.target.value); entmarkiere("ort"); }} maxLength={120} placeholder="Zum Beispiel Bar, Marktplatz" />
           </Feld>
           <div className={s.schalterZeile}>
             <Switch id="vorhaben-bar-belegen" checked={barBelegen} onChange={setBarBelegen} aria-describedby="vorhaben-bar-hilfe" />
@@ -163,22 +167,20 @@ export function VorhabenFormular({ vorlage, daten, titelRef, onFertig }: {
             </div>
           ) : null}
           <Feld titel="Gehört zu Projekt" hilfe="Freiwillig" fehler={fehler.projektId}>
-            <Select allowClear value={projektId ?? undefined} onChange={(w?: string) => setProjektId(w ?? null)} placeholder="Kein Projekt"
-              showSearch={{ optionFilterProp: "label" }} options={daten.projekte.map((p) => ({ value: p.id, label: p.titel }))} />
+            <Select allowClear value={projektId ?? undefined} onChange={(w?: string) => { setProjektId(w ?? null); entmarkiere("projektId"); }} placeholder="Kein Projekt" options={daten.projekte.map((p) => ({ value: p.id, label: p.titel }))} />
           </Feld>
         </>
       ) : (
         <Feld titel="Fertig bis" hilfe="Freiwillig. Ein Projekt hat keinen festen Tag, höchstens ein Ziel." fehler={fehler.ziel}>
-          <DatePicker value={ziel} onChange={setZiel} format={["DD.MM.YYYY", "YYYY-MM-DD"]} popupAlign={WAEHLER_IM_BILD}
+          <DatePicker value={ziel} onChange={(d) => { setZiel(d); entmarkiere("ziel"); }} format={["DD.MM.YYYY", "YYYY-MM-DD"]} popupAlign={WAEHLER_IM_BILD}
             style={{ width: "100%" }} placeholder="Ohne Zieltermin" />
         </Feld>
       )}
       <Feld titel="Verantwortlich" hilfe="Behält den Überblick und ist Ansprechperson." fehler={fehler.verantwortlichId}>
-        <Select allowClear value={verantwortlichId ?? undefined} onChange={(w?: string) => setVerantwortlichId(w ?? null)} placeholder="Niemand"
-          showSearch={{ optionFilterProp: "label" }} options={personen} />
+        <Select allowClear value={verantwortlichId ?? undefined} onChange={(w?: string) => { setVerantwortlichId(w ?? null); entmarkiere("verantwortlichId"); }} placeholder="Niemand" options={personen} />
       </Feld>
       <Feld titel="Beschreibung" hilfe="Freiwillig" fehler={fehler.beschreibung}>
-        <Input.TextArea rows={4} value={beschreibung} onChange={(e) => setBeschreibung(e.target.value)} maxLength={2000} />
+        <Input.TextArea rows={4} value={beschreibung} onChange={(e) => { setBeschreibung(e.target.value); entmarkiere("beschreibung"); }} maxLength={2000} />
       </Feld>
       <div className={s.knoepfe}>
         <Button type="primary" disabled={!gueltig} loading={laeuft} onClick={() => void speichern()}>{vorlage.id ? "Speichern" : "Anlegen"}</Button>

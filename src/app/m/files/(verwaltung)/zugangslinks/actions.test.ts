@@ -511,7 +511,7 @@ describe("kontingentAufstockenAction — dieselbe Zeile, nur gueltige Links (§8
     await legeLink({ id: "zl00000003", budgetDateien: 10, budgetBytes: 1024 * 1024 + 1 });
     const ergebnis = await aufstocken({ id: "zl00000003", zusatzMib: String(Math.floor(Number.MAX_SAFE_INTEGER / (1024 * 1024))) });
     expect(ergebnis.ok).toBe(false);
-    if (!ergebnis.ok) expect(ergebnis.fieldErrors.zusatzMib).toBe("Der Wert ist zu groß.");
+    if (!ergebnis.ok) expect(ergebnis.fieldErrors.zusatzMib).toBe("Der zusätzliche Speicherplatz ist zu groß.");
     expect(rohZeile("zl00000003").budget_bytes).toBe(1024 * 1024 + 1);
 
     expect((await aufstocken({ id: "zl00000003", zusatzDateien: "5" })).ok).toBe(true);
@@ -527,7 +527,7 @@ describe("kontingentAufstockenAction — dieselbe Zeile, nur gueltige Links (§8
     });
     expect(ergebnis.ok).toBe(false);
     if (!ergebnis.ok) {
-      expect(ergebnis.fieldErrors.zusatzMib).toBe("Der Wert ist zu groß.");
+      expect(ergebnis.fieldErrors.zusatzMib).toBe("Der zusätzliche Speicherplatz ist zu groß.");
       expect(ergebnis.fieldErrors.zusatzDateien).toBeUndefined();
     }
     expect(rohZeile("zl00000003").budget_dateien).toBe(10);

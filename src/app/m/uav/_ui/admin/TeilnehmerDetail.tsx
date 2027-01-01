@@ -98,7 +98,7 @@ export function TeilnehmerDetail({
         loescheEntwurf(schluessel);
         setGesichert(true);
       } catch {
-        setFehler("Speichern fehlgeschlagen.");
+        setFehler("Das Speichern hat nicht geklappt. Versuch es bitte noch einmal.");
       }
     });
   }
@@ -113,7 +113,7 @@ export function TeilnehmerDetail({
         url.searchParams.set("code", aktualisiert.loginCode);
         setLink(url.toString());
       } catch {
-        setFehler("Neuer Code konnte nicht erzeugt werden.");
+        setFehler("Ein neuer Code ließ sich nicht erzeugen. Versuch es bitte noch einmal.");
       }
     });
   }
@@ -125,7 +125,7 @@ export function TeilnehmerDetail({
         await teilnehmerLoeschenAction(teilnehmer.id);
         router.push("/admin");
       } catch {
-        setFehler("Löschen fehlgeschlagen.");
+        setFehler("Das Löschen hat nicht geklappt. Versuch es bitte noch einmal.");
       }
     });
   }

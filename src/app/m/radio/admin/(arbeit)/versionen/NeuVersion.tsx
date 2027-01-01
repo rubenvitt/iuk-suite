@@ -59,6 +59,7 @@ const NEUVERSION_TEXTE = {
   feldName: "Neue Version",
   /** ⛔ Woertlich `SoftwareVersionsPage.tsx:197`. */
   anlegen: "Anlegen",
+  leer: "Gib eine Version ein.",
 } as const;
 
 export function NeuVersion() {
@@ -74,7 +75,10 @@ export function NeuVersion() {
      * (`Spec:3583-3585`). Diese hier spart den Rundlauf.
      */
     const sauber = wert.trim();
-    if (sauber === "") return;
+    if (sauber === "") {
+      setFehler(NEUVERSION_TEXTE.leer);
+      return;
+    }
     setLaeuft(true);
     setFehler(null);
     const ergebnis = await versionAnlegenAction(sauber);
@@ -97,7 +101,13 @@ export function NeuVersion() {
           placeholder={NEUVERSION_TEXTE.platzhalter}
           aria-label={NEUVERSION_TEXTE.feldName}
           value={wert}
-          onChange={(e) => setWert(e.target.value)}
+          onChange={(e) => {
+            setWert(e.target.value);
+            setFehler(null);
+          }}
+          status={fehler !== null ? "error" : undefined}
+          aria-invalid={fehler !== null ? true : undefined}
+          aria-describedby={fehler !== null ? "radio-neuversion-fehler" : undefined}
           onPressEnter={anlegen}
           data-rolle="radio-neuversion-eingabe"
         />
@@ -124,7 +134,7 @@ export function NeuVersion() {
           (`src/core/theme/theme.ts:32-33`) — ein roter Kasten saehe aus wie die
           Primaeraktion (Falle 3). Dieselbe Form wie `geraete/NeuGeraetModal.tsx`.
         */
-        <p className={s.dialogFehler} role="alert" data-rolle="radio-neuversion-fehler">
+        <p id="radio-neuversion-fehler" className={s.dialogFehler} role="alert" data-rolle="radio-neuversion-fehler">
           {fehler}
         </p>
       )}

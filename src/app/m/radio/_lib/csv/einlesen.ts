@@ -70,7 +70,7 @@ export type LeseErgebnis = { ok: true; daten: EingeleseneCsv } | { ok: false; fe
  * Die eine Meldung fuer eine leere oder unlesbare Datei, zeichengleich aus
  * `radio-admin/server/src/routes/import.ts:28`.
  */
-export const LESE_FEHLER = "Leere oder ungültige Datei";
+export const LESE_FEHLER = "Die Datei ist leer oder lässt sich nicht lesen. Nimm eine CSV- oder Excel-Datei.";
 
 /**
  * Erkennt das Trennzeichen an der ERSTEN NICHT-LEEREN Zeile.

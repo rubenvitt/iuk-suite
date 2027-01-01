@@ -3,6 +3,7 @@ import { withAuditContext, auditActor } from "@/core/audit/server";
 
 import { revalidatePath } from "next/cache";
 import { requireModuleAdmin } from "@/core/auth/guards";
+import { pruefFehler, type FeldFehler } from "@/core/formular/fehler";
 import { validatePresetInput } from "@/app/m/qr/_lib/validator";
 import {
   createPreset,
@@ -26,6 +27,10 @@ function revalidateQr(): void {
   revalidatePath("/m/qr/admin");
 }
 
+/** Eine abgelehnte Eingabe kommt als Antwort zurück, nicht als Wurf: einen Wurf zeigt der gebaute Stand
+ *  nur als englische Fehlerseite. */
+export type PresetErgebnis = { ok: true } | { ok: false; fehler: string; feldFehler?: FeldFehler };
+
 function parse(formData: FormData) {
   const raw = String(formData.get("value") ?? "");
   const kind = String(formData.get("kind") ?? "");
@@ -35,9 +40,8 @@ function parse(formData: FormData) {
     try {
       value = JSON.parse(raw);
     } catch {
-      // Ohne diesen Zweig traegt der Fehler eine englische SyntaxError-Meldung
-      // aus der Laufzeit nach aussen — sichtbar fuer den Admin im Formular.
-      throw new Error(`Feld value enthält kein gültiges JSON (kind=${kind})`);
+      // So schickt es kein Formular ab.
+      return pruefFehler(null);
     }
   }
   const result = validatePresetInput({
@@ -47,29 +51,35 @@ function parse(formData: FormData) {
     value,
     id: formData.get("id") || undefined,
   });
-  if (!result.ok) throw new Error(result.error);
-  return result.value;
+  if (!result.ok) return pruefFehler(result.feld ? { [result.feld]: result.error } : null);
+  return result;
 }
 
-export async function createPresetAction(formData: FormData) {
+export async function createPresetAction(formData: FormData): Promise<PresetErgebnis> {
   const { userId, actor } = await adminUserId();
   return withAuditContext({ actor }, async () => {
-    await createPreset(parse(formData), userId);
+    const parsed = parse(formData);
+    if (!parsed.ok) return parsed;
+    await createPreset(parsed.value, userId);
     revalidateQr();
+    return { ok: true };
   });
 }
 
-export async function updatePresetAction(formData: FormData) {
+export async function updatePresetAction(formData: FormData): Promise<PresetErgebnis> {
   const { userId, actor } = await adminUserId();
   return withAuditContext({ actor }, async () => {
     const id = String(formData.get("id"));
-    const parsed = parse(formData);
+    const geprueft = parse(formData);
+    if (!geprueft.ok) return geprueft;
+    const parsed = geprueft.value;
     // Die Zeile wird ueber das Formularfeld `id` adressiert. Die mitvalidierte
     // `id` aus der Nutzlast wird verworfen, damit ein Aktualisieren nie die
     // Identitaet der Zeile verschiebt.
     delete parsed.id;
     await updatePreset(id, parsed, userId);
     revalidateQr();
+    return { ok: true };
   });
 }
 

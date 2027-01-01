@@ -7,7 +7,8 @@ import type { AuslastungZeile } from "../_db/queries";
 import type { AufgabeRow, PersonRow } from "../_db/schema";
 import { fmtStunden } from "../_lib/anzeige";
 import { fmtTagKurz } from "../_lib/datum";
-import { FORM_START, feldFehler, feldWert, type FormState } from "../_lib/formState";
+import { FORM_START, feldWert, type FormState } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { DatumFeld, ZeitFeld } from "./Felder";
 import { useFormularEntwurf, WahlEntwurfKontext } from "./entwurf";
 import { fingerabdruck } from "@/core/entwurf/ablage";
@@ -235,9 +236,10 @@ function VerteilenModal({
   };
   const [state, formAction, isPending] = useActionState(aktion, FORM_START);
 
-  const zielFehler = feldFehler(state, "zielId");
-  const vorschlagDatumFehler = feldFehler(state, "vorschlagDatum");
-  const vorschlagUhrzeitFehler = feldFehler(state, "vorschlagUhrzeit");
+  const marken = useFeldMarken(state, formRef);
+  const zielFehler = marken.fehler("zielId");
+  const vorschlagDatumFehler = marken.fehler("vorschlagDatum");
+  const vorschlagUhrzeitFehler = marken.fehler("vorschlagUhrzeit");
   const gewaehltesZiel = feldWert(state, "zielId", "");
 
   // ERSTER/LETZTER TAG DER ANGEZEIGTEN WOCHE — DIE UEBERSCHRIFT NENNT DIE WOCHE, DAMIT DIE
@@ -252,6 +254,7 @@ function VerteilenModal({
       <WahlEntwurfKontext.Provider value={entwurf.wahl}>
       <form
         ref={formRef}
+        onChange={marken.beiEingabe}
         action={formAction}
         style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}
       >
@@ -268,7 +271,7 @@ function VerteilenModal({
          */}
         {ZUWEISUNG[art].folge !== null ? <p style={{ margin: 0 }}>{ZUWEISUNG[art].folge}</p> : null}
 
-        <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
+        <fieldset role="radiogroup" aria-invalid={zielFehler ? true : undefined} style={{ border: "none", padding: 0, margin: 0 }}>
           <legend style={{ padding: 0, marginBlockEnd: SPACE.xs }}>Zuweisen an</legend>
           <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
             {/*
@@ -319,6 +322,7 @@ function VerteilenModal({
             name="vorschlagDatum"
             wert={feldWert(state, "vorschlagDatum", "")}
             fehler={vorschlagDatumFehler}
+            beiAenderung={marken.aendern}
             beschriebenVon={vorschlagDatumFehler ? "vd-vorschlag-datum-err" : undefined}
           />
           {vorschlagDatumFehler ? (
@@ -340,6 +344,7 @@ function VerteilenModal({
             name="vorschlagUhrzeit"
             wert={feldWert(state, "vorschlagUhrzeit", "")}
             fehler={vorschlagUhrzeitFehler}
+            beiAenderung={marken.aendern}
             beschriebenVon={vorschlagUhrzeitFehler ? "vd-vorschlag-uhrzeit-err" : undefined}
           />
           {vorschlagUhrzeitFehler ? (

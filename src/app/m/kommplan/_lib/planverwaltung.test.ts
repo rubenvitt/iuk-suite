@@ -134,7 +134,7 @@ describe("Vorlagen (Entscheidungen 7, 8)", () => {
     expect(ladePlan(db, r.id)!.titel).toBe("Übung");
     archiviere(db, vorlage.id, NACH_MITTERNACHT, TEST_ADMIN);
     expect(legePlanAn(db, { titel: "Übung", typ: "fernmeldeskizze", anlass: "", datum: null, vorlage: vorlage.id }, WER, NACH_MITTERNACHT, TEST_ADMIN))
-      .toEqual({ ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { vorlage: "Diese Vorlage gibt es nicht mehr." } });
+      .toEqual({ ok: false, fehler: "Diese Vorlage gibt es nicht mehr. Wähl bitte eine andere.", feldFehler: { vorlage: "Diese Vorlage gibt es nicht mehr. Wähl bitte eine andere." } });
     expect(legePlanAn(db, { titel: "Übung", typ: "kommunikationsplan", anlass: "", datum: null, vorlage: OPENR }, WER, NACH_MITTERNACHT, TEST_ADMIN).ok).toBe(false); // keine Vorlage
   });
 });

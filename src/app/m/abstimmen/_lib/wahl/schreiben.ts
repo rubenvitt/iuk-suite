@@ -17,14 +17,16 @@ import { WAHL_REIHENFOLGE } from "./zustand";
 
 export const MAX_KANDIDIERENDE = 20;
 
+const PLAETZE_FEHLER = "Trag bei den Plätzen eine Zahl von 1 bis 100 ein.";
+
 export const wahlEingabe = z.object({
-  titel: z.string().trim().min(1, "Bitte einen Titel angeben.").max(200),
-  beschreibung: z.string().trim().max(2000).optional(),
-  plaetze: z.number().int().min(1, "Es muss mindestens einen Platz geben.").max(100),
+  titel: z.string().trim().min(1, "Gib einen Titel an.").max(200, "Der Titel darf höchstens 200 Zeichen lang sein."),
+  beschreibung: z.string().trim().max(2000, "Die Beschreibung darf höchstens 2000 Zeichen lang sein.").optional(),
+  plaetze: z.number(PLAETZE_FEHLER).int(PLAETZE_FEHLER).min(1, PLAETZE_FEHLER).max(100, PLAETZE_FEHLER),
   reihenfolge: z.enum(WAHL_REIHENFOLGE),
   kandidaten: z
-    .array(z.object({ name: z.string().trim().min(1, "Jede Person braucht einen Namen.").max(120), zusatz: z.string().trim().max(200).nullish() }))
-    .max(MAX_KANDIDIERENDE, `Höchstens ${MAX_KANDIDIERENDE} Kandidierende.`),
+    .array(z.object({ name: z.string().trim().min(1, "Jede Person braucht einen Namen.").max(120, "Ein Name darf höchstens 120 Zeichen lang sein."), zusatz: z.string().trim().max(200, "Ein Zusatz darf höchstens 200 Zeichen lang sein.").nullish() }))
+    .max(MAX_KANDIDIERENDE, `Auf den Stimmzettel passen höchstens ${MAX_KANDIDIERENDE} Kandidierende.`),
   frist: z.number().int().positive().nullish(),
 });
 export type WahlEingabe = z.infer<typeof wahlEingabe>;
@@ -34,7 +36,7 @@ export type WahlEingabeRoh = z.input<typeof wahlEingabe>;
 /** Die Transaktion von `db.transaction`. */
 export type Tx = Parameters<Parameters<AbstimmenDb["transaction"]>[0]>[0];
 
-export const ZU_GROSS = "Zu viele oder zu lange Einträge für einen Stimmzettel.";
+export const ZU_GROSS = "Der Stimmzettel wird zu lang. Kürz Namen und Zusätze oder nimm weniger Personen auf.";
 
 const beamerGeheimnis = customAlphabet("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", BEAMER_GEHEIMNIS_ZEICHEN);
 

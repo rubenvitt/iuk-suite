@@ -67,9 +67,11 @@ export function BereichDialog({ offen, zu, bereich }: { offen: boolean; zu: () =
       ]}
     >
       <Form layout="vertical" onFinish={absenden}>
-        <Form.Item label="Name" required validateStatus={fehler ? "error" : undefined} help={fehler ?? undefined} htmlFor="wiki-bereich-name">
+        <Form.Item label="Name" required validateStatus={fehler ? "error" : undefined} help={fehler ? <span id="wiki-bereich-name-fehler">{fehler}</span> : undefined} htmlFor="wiki-bereich-name">
           <Input
             id="wiki-bereich-name"
+            aria-invalid={fehler ? true : undefined}
+            aria-describedby={fehler ? "wiki-bereich-name-fehler" : undefined}
             autoFocus
             value={name}
             maxLength={NAME_MAX}
@@ -80,9 +82,11 @@ export function BereichDialog({ offen, zu, bereich }: { offen: boolean; zu: () =
           />
         </Form.Item>
         {bereich && (
-          <Form.Item label="Adresse" required validateStatus={adressFehler ? "error" : undefined} help={adressFehler ?? undefined} htmlFor="wiki-bereich-adresse">
+          <Form.Item label="Adresse" required validateStatus={adressFehler ? "error" : undefined} help={adressFehler ? <span id="wiki-bereich-adresse-fehler">{adressFehler}</span> : undefined} htmlFor="wiki-bereich-adresse">
             <Input
               id="wiki-bereich-adresse"
+            aria-invalid={adressFehler ? true : undefined}
+            aria-describedby={adressFehler ? "wiki-bereich-adresse-fehler" : undefined}
               prefix="/b/"
               value={adresse}
               maxLength={SLUG_MAX}

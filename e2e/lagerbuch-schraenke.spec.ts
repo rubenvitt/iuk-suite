@@ -148,7 +148,7 @@ test.describe("Lagerbuch Schraenke — Zugangsziel und Zugangshinweis (DRK-297)"
     await expect(
       dublettenDialog.locator(".ant-form-item-explain-error"),
       "der abgelehnte Name muss AM FELD stehen, nicht nur daneben",
-    ).toHaveText("Dieser Name ist bereits vergeben.");
+    ).toHaveText("Diesen Namen gibt es schon. Wähl einen anderen.");
     await klickeWennRuhig(dublettenDialog.getByRole("button", { name: "Abbrechen" }));
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(

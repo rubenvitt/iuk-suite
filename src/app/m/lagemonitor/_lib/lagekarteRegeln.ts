@@ -47,9 +47,9 @@ export interface LagekarteObjektDTO {
   geaendertVon: string;
 }
 
-const breite = z.number({ error: "Bitte eine Zahl angeben." }).min(-90, "Zwischen -90 und 90.").max(90, "Zwischen -90 und 90.");
-const laenge = z.number({ error: "Bitte eine Zahl angeben." }).min(-180, "Zwischen -180 und 180.").max(180, "Zwischen -180 und 180.");
-const name = z.string().trim().min(1, "Bitte einen Namen angeben.").max(LAGEKARTE_NAME_MAX, `Höchstens ${LAGEKARTE_NAME_MAX} Zeichen.`);
+const breite = z.number({ error: "Bitte den Breitengrad als Zahl angeben." }).min(-90, "Der Breitengrad muss zwischen -90 und 90 liegen.").max(90, "Der Breitengrad muss zwischen -90 und 90 liegen.");
+const laenge = z.number({ error: "Bitte den Längengrad als Zahl angeben." }).min(-180, "Der Längengrad muss zwischen -180 und 180 liegen.").max(180, "Der Längengrad muss zwischen -180 und 180 liegen.");
+const name = z.string().trim().min(1, "Bitte einen Namen angeben.").max(LAGEKARTE_NAME_MAX, `Der Name darf höchstens ${LAGEKARTE_NAME_MAX} Zeichen lang sein.`);
 
 /** Ein geschlossen übergebener Ring (erster == letzter) verliert den Schlusspunkt; danach zählen die Ecken. */
 const ring = z
@@ -58,7 +58,7 @@ const ring = z
   .pipe(
     z.array(z.tuple([z.number(), z.number()]))
       .min(ECKEN_MIN, `Eine Fläche braucht mindestens ${ECKEN_MIN} Eckpunkte.`)
-      .max(ECKEN_MAX, `Höchstens ${ECKEN_MAX} Eckpunkte.`),
+      .max(ECKEN_MAX, `Eine Fläche darf höchstens ${ECKEN_MAX} Eckpunkte haben.`),
   )
   .transform((r) => r.map(([x, y]): Lage => [runde(x), runde(y)]));
 

@@ -230,7 +230,7 @@ describe("AusgleichReiter", () => {
     await tippe("Menge", "5");
     await uebernehmen();
     expect(stand.ausgleich.a1).toBeUndefined();
-    expect(dialog().textContent).toContain("Höchstens 4 — mehr liegt dort nicht.");
+    expect(dialog().textContent).toContain("Dort liegen nur 4. Trag höchstens so viele ein.");
 
     await tippe("Menge", "4");
     await uebernehmen();
@@ -261,7 +261,7 @@ describe("AusgleichReiter", () => {
     await waehle("Wohin", "Schrank 1");
     await uebernehmen();
     expect(stand.ausgleich.a2).toBeUndefined();
-    expect(dialog().textContent).toContain("Charge wählen");
+    expect(dialog().textContent).toContain("Wähl eine Charge.");
 
     await waehle("Wohin", "Entnahmebox");
     await uebernehmen();
@@ -386,7 +386,7 @@ describe("AusgleichReiter", () => {
     await tippe("Menge", menge);
     await uebernehmen();
     expect(stand.ausgleich.a2).toBeUndefined();
-    expect(dialog().textContent).toMatch(/Menge fehlt\.|Menge: eine ganze Zahl ab 1\./);
+    expect(dialog().textContent).toMatch(/Menge fehlt\.|Die Menge muss eine ganze Zahl ab 1 sein\./);
   });
 
   it("Aussondern mit Grund-Vorgabe; der Chip nimmt die Absicht wieder heraus", async () => {

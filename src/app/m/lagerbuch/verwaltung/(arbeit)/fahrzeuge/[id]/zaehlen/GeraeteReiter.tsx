@@ -28,6 +28,7 @@ import { NeuGeraet } from "../../../geraete/NeuGeraet";
 import type { ReiterProps } from "./reiter";
 import { useSofort } from "./useSofort";
 import k from "./zaehlen.module.css";
+import { loescheMarkierung } from "../../../../../_ui/feldFehler";
 
 type Antwort = Zustand | "fehlt";
 
@@ -130,7 +131,7 @@ function GeraetVerknuepfen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; 
   const [offen, setOffen] = useState(false);
   /** Der Scanner hält nach einem Treffer still, bis er neu gemountet wird — nach einer Absage soll er wieder lesen. */
   const [scanRunde, setScanRunde] = useState(0);
-  const sofort = useSofort("Gerät konnte nicht verknüpft werden.");
+  const sofort = useSofort("Das Gerät konnte nicht verknüpft werden. Versuch es bitte noch einmal.", form);
 
   function schliessen() {
     if (sofort.laeuft) return;
@@ -174,6 +175,7 @@ function GeraetVerknuepfen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; 
         />
         <Form<{ geraetId?: string }>
           form={form}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
           layout="vertical"
           disabled={sofort.laeuft}
           onFinish={(w) => { if (w.geraetId) void verknuepfe(w.geraetId); }}
@@ -181,13 +183,11 @@ function GeraetVerknuepfen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; 
           <Form.Item
             name="geraetId"
             label="Oder aus der Liste"
-            rules={[{ required: true, message: "Gerät wählen" }]}
+            rules={[{ required: true, message: "Wähl ein Gerät." }]}
           >
             <Select
               aria-label="Gerät an anderem Ort"
               placeholder={daten.geraeteWoanders.length === 0 ? "Kein Gerät an einem anderen Ort" : "Gerät suchen"}
-              showSearch
-              optionFilterProp="label"
               options={daten.geraeteWoanders.map((g) => ({ value: g.id, label: `${g.name} · ${g.ortLabel}` }))}
             />
           </Form.Item>
@@ -205,7 +205,7 @@ function GeraetUmsetzen({ daten, geraet, onSchliessen }: {
   onSchliessen: () => void;
 }) {
   const [form] = Form.useForm<{ lagerortId?: string }>();
-  const sofort = useSofort("Gerät konnte nicht umgesetzt werden.");
+  const sofort = useSofort("Das Gerät konnte nicht umgesetzt werden. Versuch es bitte noch einmal.", form);
   const orte = daten.lagerorte.filter((o) => o.id !== daten.fahrzeug.id);
 
   return (
@@ -221,6 +221,7 @@ function GeraetUmsetzen({ daten, geraet, onSchliessen }: {
     >
       <Form<{ lagerortId?: string }>
         form={form}
+        onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
         layout="vertical"
         disabled={sofort.laeuft}
         onFinish={(w) => {
@@ -229,11 +230,9 @@ function GeraetUmsetzen({ daten, geraet, onSchliessen }: {
           void sofort.ausfuehren(() => geraetUmsetzen({ geraetId: geraet.id, lagerortId }), onSchliessen);
         }}
       >
-        <Form.Item name="lagerortId" label="Neuer Standort" rules={[{ required: true, message: "Standort wählen" }]}>
+        <Form.Item name="lagerortId" label="Neuer Standort" rules={[{ required: true, message: "Wähl einen Standort." }]}>
           <Select
             aria-label="Neuer Standort"
-            showSearch
-            optionFilterProp="label"
             options={orte.map((o) => ({ value: o.id, label: `${o.name} · ${standortMeta(o)}` }))}
           />
         </Form.Item>

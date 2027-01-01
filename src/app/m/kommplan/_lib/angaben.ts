@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zodFehler } from "@/core/formular/fehler";
 import type { FeldFehler } from "./ergebnis";
 import { LAENGE } from "./plan/schema";
 
@@ -26,23 +27,18 @@ export function msZuTag(ms: number | null): string | null {
 const leerZuNull = (v: unknown) => (typeof v === "string" ? (v.trim() === "" ? null : v.trim()) : v);
 
 export const angabenSchema = z.object({
-  titel: z.string().trim().min(1, "Bitte einen Titel eintragen.").max(LAENGE.titel, `Höchstens ${LAENGE.titel} Zeichen.`),
+  titel: z.string({ error: "Bitte einen Titel eintragen." }).trim().min(1, "Bitte einen Titel eintragen.").max(LAENGE.titel, `Der Titel darf höchstens ${LAENGE.titel} Zeichen lang sein.`),
   typ: z.enum(PLAN_TYPEN, { error: "Bitte eine Art wählen." }),
-  anlass: z.preprocess(leerZuNull, z.string().max(LAENGE_ANLASS, `Höchstens ${LAENGE_ANLASS} Zeichen.`).nullable()),
+  anlass: z.preprocess(leerZuNull, z.string().max(LAENGE_ANLASS, `Der Anlass darf höchstens ${LAENGE_ANLASS} Zeichen lang sein.`).nullable()),
   datum: z.preprocess(leerZuNull, z.string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Bitte ein Datum wählen.")
     // Nur wohlgeformte Tage prüfen: zod 4 läuft nach einem gescheiterten `regex` weiter, und
     // `new Date(NaN).toISOString()` würfe — die Formatmeldung oben gewinnt (erste je Feld).
-    .refine((t) => !/^\d{4}-\d{2}-\d{2}$/.test(t) || msZuTag(tagZuMs(t)) === t, "Diesen Tag gibt es nicht.")
+    .refine((t) => !/^\d{4}-\d{2}-\d{2}$/.test(t) || msZuTag(tagZuMs(t)) === t, "Diesen Tag gibt es nicht. Prüf bitte das Datum.")
     .nullable()),
 }).strict();
 
 /** Erster Fehler je Feld (Vorbild `einsatzbuch/_lib/actionErgebnis.ts`, `zodFehler`). */
 export function feldFehlerAus(e: z.ZodError): FeldFehler {
-  const karte: FeldFehler = {};
-  for (const p of e.issues) {
-    const feld = p.path.join(".") || "_";
-    if (!(feld in karte)) karte[feld] = p.message;
-  }
-  return karte;
+  return zodFehler(e) ?? {};
 }

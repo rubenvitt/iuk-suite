@@ -12,6 +12,7 @@
  * Gruppennamen werden ohne Groß-/Kleinschreibung und ohne Rand-Leerraum verglichen.
  */
 import { z } from "zod";
+import "@/core/formular/fehler";
 import type { QuellPerson } from "./hiorg/person";
 
 /** Wählbare Kontostatus. „gesperrt“ fehlt absichtlich: gesperrte Konten kommen nie hinein. */
@@ -20,10 +21,13 @@ export const STATUS_TEXT: Record<string, string> = {
   aktiv: "aktiv", eingeschraenkt: "eingeschränkt", extern: "extern", gesperrt: "gesperrt",
 };
 
+const gruppen = z.array(z.string().trim().min(1, "Bitte keinen leeren Gruppennamen eingeben.").max(80, "Ein Gruppenname darf höchstens 80 Zeichen lang sein."))
+  .max(50, "Bitte höchstens 50 Gruppen angeben.");
+
 export const filterSchema = z.object({
-  status: z.array(z.enum(WAEHLBARE_STATUS)).min(1, "Mindestens einen Kontostatus wählen").max(WAEHLBARE_STATUS.length),
-  gruppenEin: z.array(z.string().trim().min(1).max(80)).max(50),
-  gruppenAus: z.array(z.string().trim().min(1).max(80)).max(50),
+  status: z.array(z.enum(WAEHLBARE_STATUS)).min(1, "Bitte mindestens einen Kontostatus wählen.").max(WAEHLBARE_STATUS.length),
+  gruppenEin: gruppen,
+  gruppenAus: gruppen,
 });
 export type Importfilter = z.infer<typeof filterSchema>;
 

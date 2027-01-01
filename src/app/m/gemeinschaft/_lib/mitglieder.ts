@@ -22,10 +22,10 @@ export class MitgliedNichtGefunden extends Error {
 export const mitgliedEingabe = z.object({
   name: z.string().trim()
     .min(2, "Bitte einen Namen eingeben.")
-    .max(MITGLIED_NAME_MAX, `Höchstens ${MITGLIED_NAME_MAX} Zeichen.`),
+    .max(MITGLIED_NAME_MAX, `Der Name darf höchstens ${MITGLIED_NAME_MAX} Zeichen lang sein.`),
   telefon: z.string().trim()
-    .max(MITGLIED_TELEFON_MAX, `Höchstens ${MITGLIED_TELEFON_MAX} Zeichen.`)
-    .regex(/^[0-9+()/\- ]*$/, "Nur Ziffern, Leerzeichen und + ( ) / -."),
+    .max(MITGLIED_TELEFON_MAX, `Die Telefonnummer darf höchstens ${MITGLIED_TELEFON_MAX} Zeichen lang sein.`)
+    .regex(/^[0-9+()/\- ]*$/, "Die Telefonnummer darf nur Ziffern, Leerzeichen und die Zeichen + ( ) / - enthalten."),
 });
 export type MitgliedEingabe = z.infer<typeof mitgliedEingabe>;
 

@@ -6,13 +6,14 @@ import { getDb } from "../_db/client";
 import { requireEinsatzbuchAktion } from "../_lib/zugang";
 import { type ActionErgebnis, zodFehler } from "../_lib/actionErgebnis";
 import { leseSuchlage, suchlageEingabe, trenneSuchlage, verbindeSuchlage, type SuchlageVerbindung } from "../_lib/umsysteme";
+import { pruefFehler } from "@/core/formular/fehler";
 
 /** Verbindet das Einsatztagebuch mit Suchlage (IDA-359); der Großbild-Link ersetzt einen alten. */
 export async function suchlageVerbindenAction(eingabe: unknown): Promise<ActionErgebnis<SuchlageVerbindung>> {
   const viewer = await requireEinsatzbuchAktion();
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const geprueft = suchlageEingabe.safeParse(eingabe);
-    if (!geprueft.success) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: zodFehler(geprueft.error) ?? {} };
+    if (!geprueft.success) return pruefFehler(geprueft.error);
     const verbindung = verbindeSuchlage(getDb(), geprueft.data.link, viewer.name ?? "Verwaltung", new Date());
     revalidatePath("/m/einsatzbuch/einstellungen");
     return { ok: true, wert: verbindung };

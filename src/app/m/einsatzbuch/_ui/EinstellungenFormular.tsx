@@ -9,7 +9,7 @@ import { Felder } from "@/core/seite/Seite";
 import { SCHRIFT } from "@/core/theme/schrift";
 import { SPACE } from "@/core/theme/tokens";
 import { einstellungenSpeichernAction } from "../_actions/einstellungen";
-import type { FeldFehler } from "../_lib/actionErgebnis";
+import { ohneFeld, type FeldFehler } from "../_lib/actionErgebnis";
 import type { Einstellungen } from "../_lib/einstellungen";
 import { Feld } from "./stammdaten/StammdatenFormular";
 
@@ -43,6 +43,7 @@ function Formular({ start, onGespeichert }: { start: Einstellungen; onGespeicher
   const [bereitschaft, setBereitschaft] = useState(start.bereitschaft);
   const [fehler, setFehler] = useState<string | null>(null);
   const [feldFehler, setFeldFehler] = useState<FeldFehler>({});
+  const entmarkiere = (feld: string) => setFeldFehler((alt) => ohneFeld(alt, feld));
   const [laeuft, setLaeuft] = useState(false);
   const entwurf = useEntwurf({
     schluessel: `einsatzbuch:einstellungen:${fingerabdruck(start)}`,
@@ -89,8 +90,9 @@ function Formular({ start, onGespeichert }: { start: Einstellungen; onGespeicher
               precision={0}
               value={frist}
               status={feldFehler.fristMinuten ? "error" : undefined}
+          aria-invalid={feldFehler.fristMinuten ? true : undefined}
               aria-describedby={feldFehler.fristMinuten ? "einstellung-frist-fehler" : undefined}
-              onChange={(wert) => setFrist(typeof wert === "number" ? wert : null)}
+              onChange={(wert) => { setFrist(typeof wert === "number" ? wert : null); entmarkiere("fristMinuten"); }}
             />
             <span>Minuten</span>
           </div>
@@ -102,8 +104,9 @@ function Formular({ start, onGespeichert }: { start: Einstellungen; onGespeicher
             id="einstellung-bereitschaft"
             value={bereitschaft}
             status={feldFehler.bereitschaft ? "error" : undefined}
+          aria-invalid={feldFehler.bereitschaft ? true : undefined}
             aria-describedby={feldFehler.bereitschaft ? "einstellung-bereitschaft-fehler" : undefined}
-            onChange={(e) => setBereitschaft(e.target.value)}
+            onChange={(e) => { setBereitschaft(e.target.value); entmarkiere("bereitschaft"); }}
           />
         </Feld>
 

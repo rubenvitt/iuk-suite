@@ -12,13 +12,14 @@ import { setzeVerfall } from "../_lib/schreibpfade/lagerortVerfall";
 import type { VerfallWert } from "../_lib/verfallStand";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
+import { pruefSatz } from "@/core/formular/fehler";
 
 const VerfallSchema = z.object({
   lagerortId: z.string().min(1),
   artikelId: z.string().min(1),
   verfall: z
     .union([
-      z.string().regex(MONAT_REGEX, "Verfall muss das Format YYYY-MM haben"),
+      z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027."),
       z.literal(""),
     ])
     .nullable()
@@ -51,7 +52,7 @@ export async function verfallSetzen(
       const feldFehler = zodFehler(geparst.error);
       return {
         ok: false,
-        fehler: "Bitte die markierten Felder prüfen.",
+        fehler: pruefSatz(feldFehler),
         ...(feldFehler ? { feldFehler } : {}),
       };
     }
@@ -62,7 +63,7 @@ export async function verfallSetzen(
       .where(eq(lagerorte.id, v.lagerortId))
       .get();
     if (!ort) {
-      return { ok: false, fehler: "Lagerort nicht gefunden." };
+      return { ok: false, fehler: "Diesen Lagerort gibt es nicht mehr. Lade die Seite neu." };
     }
 
     const imSoll = db.select({ id: sollPositionen.id })
@@ -74,7 +75,7 @@ export async function verfallSetzen(
       ))
       .get();
     if (!imSoll) {
-      return { ok: false, fehler: "Artikel steht an diesem Lagerort nicht im Soll." };
+      return { ok: false, fehler: "Dieser Artikel steht an diesem Ort nicht mehr im Soll. Lade die Seite neu." };
     }
 
     /*

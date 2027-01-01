@@ -98,7 +98,7 @@ import { ausleihenParameterAus, geraeteParameterAus } from "../_lib/suchparamete
  * faellt in der Schnittmenge weg, und `Ergebnis` ohne Argument ist damit zeichengleich das,
  * was `Spec:4650-4651` schreibt.
  */
-export type Ergebnis<T = unknown> = ({ ok: true } & T) | { ok: false; fehler: string };
+export type Ergebnis<T = unknown> = ({ ok: true } & T) | { ok: false; fehler: string; feld?: "issi" };
 
 /**
  * Die Felder, die ein Formular an einem Geraet setzen darf — ABGELEITET aus dem Schema, nicht
@@ -138,31 +138,33 @@ export type ImportBilanz = { zusammenfassung: Zusammenfassung; zeilen: Klassifiz
  *
  * ⛔ SIE TRAGEN IHRE UMLAUTE: es sind Bildschirmtexte, keine Bezeichner.
  *
- * ⛔ JEDER SATZ IST GEMESSEN, KEINER IST NEU FORMULIERT. Der Alt-Bestand bildet die
- * HTTP-Antwort auf genau diese Saetze ab; ein 404 (`not_found`) faellt dort in den
- * ALLGEMEINEN Zweig — deshalb tragen „Geraet fehlt" und „Schreiben fehlgeschlagen" hier
- * denselben Text, statt einen dritten zu erfinden.
+ * Die Anlaesse sind die des Alt-Bestands (die Anker dahinter), die Saetze seit IDA-537 eigene:
+ * was nicht geklappt hat und was zu tun ist. „Geraet fehlt" und „Schreiben fehlgeschlagen"
+ * teilen sich einen Satz — neu laden hilft in beiden Faellen. `feld` sagt der Oberflaeche,
+ * dass der Satz an die ISSI gehoert.
  */
-const ANLEGEN_FEHLER = "Anlegen fehlgeschlagen"; // DeviceFormModal.tsx:80
-const ISSI_VERGEBEN = "ISSI bereits vergeben"; // DeviceEditForm.tsx:98, DeviceFormModal.tsx:78
-const SPEICHERN_FEHLER = "Speichern fehlgeschlagen"; // DeviceEditForm.tsx:100
-const LOESCHEN_FEHLER = "Löschen fehlgeschlagen"; // DeviceDetailDrawer.tsx:57
-const ANMERKUNG_FEHLER = "Anmerkung fehlgeschlagen"; // UpdateNotePanel.tsx:23
-const UPDATE_FEHLER_FEHLER = "Fehler konnte nicht gespeichert werden";
-const VERSION_VORHANDEN = "Diese Version existiert bereits"; // SoftwareVersionsPage.tsx:37
-const VERSION_ANLEGEN_FEHLER = "Version konnte nicht angelegt werden"; // SoftwareVersionsPage.tsx:38
-const ZIEL_FEHLER = "Zielversion konnte nicht gesetzt werden"; // SoftwareVersionsPage.tsx:48
-const VERSION_LOESCHEN_FEHLER = "Version konnte nicht gelöscht werden"; // SoftwareVersionsPage.tsx:61
-const REIHENFOLGE_FEHLER = "Reihenfolge konnte nicht gespeichert werden"; // SoftwareVersionsPage.tsx:80
-const ISSI_SPALTE_FEHLT = "ISSI-Spalte muss zugeordnet sein"; // ImportWizard.tsx:109
-const IMPORT_FEHLER = "Import fehlgeschlagen"; // ImportWizard.tsx:131
+const ANLEGEN_FEHLER = "Das Anlegen hat nicht geklappt. Lade die Seite neu und versuch es noch einmal."; // DeviceFormModal.tsx:80
+const ISSI_LEER = "Gib die ISSI ein.";
+const ISSI_VERGEBEN = "Diese ISSI ist schon bei einem anderen Gerät eingetragen."; // DeviceEditForm.tsx:98, DeviceFormModal.tsx:78
+const SPEICHERN_FEHLER = "Das Speichern hat nicht geklappt. Lade die Seite neu und versuch es noch einmal."; // DeviceEditForm.tsx:100
+const LOESCHEN_FEHLER = "Das Löschen hat nicht geklappt. Lade die Seite neu und versuch es noch einmal."; // DeviceDetailDrawer.tsx:57
+const ANMERKUNG_FEHLER = "Die Anmerkung wurde nicht gespeichert. Lade die Seite neu und versuch es noch einmal."; // UpdateNotePanel.tsx:23
+const UPDATE_FEHLER_FEHLER = "Der Grund wurde nicht gespeichert. Lade die Seite neu und versuch es noch einmal.";
+const VERSION_VORHANDEN = "Diese Version gibt es schon."; // SoftwareVersionsPage.tsx:37
+const VERSION_ANLEGEN_FEHLER = "Die Version wurde nicht angelegt. Versuch es bitte noch einmal."; // SoftwareVersionsPage.tsx:38
+const ZIEL_FEHLER = "Die Zielversion wurde nicht geändert. Lade die Seite neu und versuch es noch einmal."; // SoftwareVersionsPage.tsx:48
+const VERSION_LOESCHEN_FEHLER = "Die Version wurde nicht gelöscht. Lade die Seite neu und versuch es noch einmal."; // SoftwareVersionsPage.tsx:61
+const REIHENFOLGE_FEHLER = "Die Reihenfolge wurde nicht gespeichert. Lade die Seite neu und versuch es noch einmal."; // SoftwareVersionsPage.tsx:80
+const ISSI_SPALTE_FEHLT = "Wähl aus, in welcher Spalte die ISSI steht."; // ImportWizard.tsx:109
+const IMPORT_FEHLER = "Der Import hat nicht geklappt, es wurde nichts übernommen. Versuch es bitte noch einmal."; // ImportWizard.tsx:131
 
 /**
  * ⛔ WOERTLICH, MIT DER ZAHL DAZWISCHEN — `SoftwareVersionsPage.tsx:60`. Die Klammerform
  * „Gerät(en)" ist der Alt-Text und wird NICHT zu einem Plural aufgeloest.
  */
 function versionInBenutzung(anzahl: number): string {
-  return `Version wird noch von ${anzahl} Gerät(en) genutzt`;
+  const wo = anzahl === 1 ? "einem Gerät" : `${anzahl} Geräten`;
+  return `Diese Version ist noch auf ${wo}. Löschen geht erst, wenn kein Gerät sie mehr hat.`;
 }
 
 /**
@@ -474,7 +476,7 @@ export async function geraetAnlegenAction(werte: GeraetEingabe): Promise<Ergebni
   const viewer = await requireRadioAdmin();
   return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<Ergebnis<{ id: string }>> => {
 
-    if (issiUnbrauchbar(werte.issi)) return { ok: false, fehler: ANLEGEN_FEHLER };
+    if (issiUnbrauchbar(werte.issi)) return { ok: false, fehler: ISSI_LEER, feld: "issi" };
     const sauber = { ...nurSchreibbareFelder(werte), issi: werte.issi };
     // ⛔ DIE TYPPRAEDIKATE DES ANLEGESCHEMAS (`schemas.ts:50-73`), siehe `artFalsch`. Sie
     // stehen NACH dem Feldschnitt: was `.strip()` ohnehin entfernt, braucht keine Artpruefung.
@@ -506,7 +508,9 @@ export async function geraetAnlegenAction(werte: GeraetEingabe): Promise<Ergebni
         return zeile.id;
       });
     } catch (fehler) {
-      return { ok: false, fehler: istUniqueVerletzung(fehler) ? ISSI_VERGEBEN : ANLEGEN_FEHLER };
+      return istUniqueVerletzung(fehler)
+        ? { ok: false, fehler: ISSI_VERGEBEN, feld: "issi" }
+        : { ok: false, fehler: ANLEGEN_FEHLER };
     }
 
     revalidatePath(GERAETELISTE);
@@ -541,7 +545,7 @@ export async function geraetAendernAction(id: string, patch: GeraetPatch): Promi
     // ⛔ `issi` DARF FEHLEN, ABER NICHT LEER SEIN (`schemas.ts:78`) — deshalb `!== undefined`
     // vor der Pruefung und nicht statt ihr.
     if (patch.issi !== undefined && issiUnbrauchbar(patch.issi)) {
-      return { ok: false, fehler: SPEICHERN_FEHLER };
+      return { ok: false, fehler: ISSI_LEER, feld: "issi" };
     }
 
     // ⛔ DIE TYPPRAEDIKATE DES PATCHSCHEMAS (`schemas.ts:76-99`), siehe `artFalsch`. Sie stehen
@@ -579,7 +583,9 @@ export async function geraetAendernAction(id: string, patch: GeraetPatch): Promi
         schreibeEreignisse(tx, id, diffs, viewer.sub, "manual");
       });
     } catch (fehler) {
-      return { ok: false, fehler: istUniqueVerletzung(fehler) ? ISSI_VERGEBEN : SPEICHERN_FEHLER };
+      return istUniqueVerletzung(fehler)
+        ? { ok: false, fehler: ISSI_VERGEBEN, feld: "issi" }
+        : { ok: false, fehler: SPEICHERN_FEHLER };
     }
 
     revalidatePath(`${GERAETELISTE}/${id}`);

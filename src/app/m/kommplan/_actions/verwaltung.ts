@@ -6,12 +6,13 @@ import { getDb } from "../_db/client";
 import type { DuplikatErgebnis, EinfachErgebnis, VorlageErgebnis } from "../_lib/ergebnis";
 import { archiviere, dupliziere, loescheEndgueltig, loescheOhneArchiv, speichereAlsVorlage, stelleWiederHer } from "../_lib/planverwaltung";
 import { bearbeiterAus, personAus, requireKommplanAktion } from "../_lib/zugang";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 
 // Planverwaltung (Spec §6.7, §8.3): jede Action prüft selbst, die ID und das Recht daran werden in
 // `_lib/planverwaltung.ts` gegen die Datenbank aufgelöst (`_lib/rechte.ts`). Kein revalidatePath: die Liste ruft `router.refresh()`.
 
 const ID = z.string().min(1).max(64);
-const UNGUELTIG = { ok: false, fehler: "Ungültige Anfrage." } as const;
+const UNGUELTIG = { ok: false, fehler: SEITE_VERALTET } as const;
 
 export async function dupliziereAction(id: unknown): Promise<DuplikatErgebnis> {
   const viewer = await requireKommplanAktion();

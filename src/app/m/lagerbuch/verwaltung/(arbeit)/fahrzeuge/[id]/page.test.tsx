@@ -779,7 +779,7 @@ describe("FahrzeugAktivToggle und echter Loeschdialog", () => {
     expect(query(".ant-alert-warning").textContent)
       // DRK-309: OHNE Nomen — derselbe Satz gilt für Fahrzeug und Tasche, und
       // die Art steht im selben Block schon am Schalter daneben.
-      .toContain("Der Status konnte nicht geändert werden.");
+      .toContain("Der Status konnte nicht geändert werden. Versuch es bitte noch einmal.");
   });
 
   /**
@@ -846,7 +846,7 @@ describe("FahrzeugAktivToggle und echter Loeschdialog", () => {
     const loeschen = queryPortal<HTMLButtonElement>("button[data-rolle='loeschen']");
     await clickElement(loeschen);
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Fahrzeug konnte nicht gelöscht werden."),
+      () => (document.body.textContent ?? "").includes("Das Löschen hat nicht geklappt."),
       "Loeschfehler",
     );
 
@@ -881,7 +881,7 @@ describe("FahrzeugAktivToggle und echter Loeschdialog", () => {
     );
     await clickElement(queryPortal("button[data-rolle='deaktivieren']"));
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Fahrzeug konnte nicht deaktiviert werden."),
+      () => (document.body.textContent ?? "").includes("Das Deaktivieren hat nicht geklappt."),
       "Deaktivierfehler",
     );
 
@@ -907,7 +907,7 @@ describe("FahrzeugAktivToggle und echter Loeschdialog", () => {
     await mount(<FahrzeugAktivToggle id="fz-1" name="RTW 1" aktiv einheitenart="fahrzeug" />);
     await clickElement(hostKnopf("Fahrzeug löschen"));
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Löschbarkeit konnte nicht geprüft werden."),
+      () => (document.body.textContent ?? "").includes("Ob sich das löschen lässt, konnte nicht geprüft werden. Versuch es bitte noch einmal."),
       "fester Pruefstatus",
     );
     expect(mocks.pruefen).toHaveBeenCalledWith("lagerort", "fz-1");

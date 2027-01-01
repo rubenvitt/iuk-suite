@@ -11,6 +11,10 @@ import type { KopieTitelArt } from "./tagesfassung";
  * Zurückgegeben statt geworfen, weil Next Fehlermeldungen aus Actions im Produktionsbau ersetzt.
  */
 export type FeldFehler = Record<string, string>;
+/** Die Karte ohne ein Feld, das gerade geändert wurde — seine Markierung verschwindet. */
+export function ohneFeld(karte: FeldFehler, name: string): FeldFehler {
+  return name in karte ? Object.fromEntries(Object.entries(karte).filter(([k]) => k !== name)) : karte;
+}
 /** Was die Oberfläche zeigt, wenn ein Action-Aufruf gar nicht ankommt (`.catch`) — ein Text für alle Flächen. */
 export const NETZFEHLER = "Das ging nicht durch. Prüfe die Verbindung und versuche es noch einmal.";
 export interface Speicherstand { version: number; inhalt: PlanInhalt | null; angaben: Planangaben; aktualisiertAm: number; aktualisiertVon: string }

@@ -33,13 +33,6 @@ export type HerkunftWerte = {
 
 type Quelle = { id: string; label: string; menge: number };
 
-/** Sucht in Beschriftung UND Stichwort (Fach bzw. Chargennummer). */
-export function suchFilter(eingabe: string, option?: { label?: unknown; keywords?: string }): boolean {
-  const nadel = eingabe.trim().toLocaleLowerCase("de");
-  const label = typeof option?.label === "string" ? option.label : "";
-  return `${label} ${option?.keywords ?? ""}`.toLocaleLowerCase("de").includes(nadel);
-}
-
 /** Die Orte, an denen der Artikel liegt — ohne die Einheit selbst. */
 function quellenAus(detail: ArtikelDetailResult, fahrzeugId: string): Quelle[] {
   const jeOrt = new Map<string, Quelle>();
@@ -169,7 +162,7 @@ export function HerkunftFelder({
       <Form.Item
         name="herkunft"
         label="Woher"
-        rules={[{ required: true, message: "Herkunft wählen" }]}
+        rules={[{ required: true, message: "Wähl aus, woher das Material kommt." }]}
         extra={herkunft === HANDLAGER_ZUERST ? `Die zuerst ablaufenden Chargen aus dem ${lagerName}.` : undefined}
       >
         <Select
@@ -185,14 +178,12 @@ export function HerkunftFelder({
         <Form.Item
           name="chargeId"
           label="Charge"
-          rules={[{ required: true, message: "Charge wählen" }]}
+          rules={[{ required: true, message: "Wähl eine Charge." }]}
           extra={vonOrt ? "Nur Chargen, die an diesem Ort liegen — genau diese wandert mit." : undefined}
         >
           <Select
             aria-label="Charge"
             placeholder="Charge wählen"
-            showSearch
-            filterOption={suchFilter}
             disabled={!herkunft}
             options={chargeOptionen}
           />
@@ -203,7 +194,7 @@ export function HerkunftFelder({
           <Form.Item
             name="chargenNr"
             label="Chargennummer"
-            rules={[{ required: true, whitespace: true, message: "Chargennummer angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Die Chargennummer fehlt." }]}
           >
             <Input aria-label="Chargennummer" autoComplete="off" maxLength={64} />
           </Form.Item>

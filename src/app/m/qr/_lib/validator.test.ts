@@ -43,8 +43,8 @@ describe("validatePresetInput", () => {
     fails(null, "Objekt");
   });
   it("verlangt ein nicht-leeres label", () => {
-    fails({ kind: "url", value: "x" }, "label");
-    fails({ label: "  ", kind: "url", value: "x" }, "label");
+    fails({ kind: "url", value: "x" }, "Bezeichnung");
+    fails({ label: "  ", kind: "url", value: "x" }, "Bezeichnung");
   });
   it("begrenzt label auf 80 Zeichen", () => {
     fails({ label: "a".repeat(81), kind: "url", value: "x" }, "80");
@@ -63,9 +63,9 @@ describe("validatePresetInput", () => {
     fails({ label: "L", kind: "url", value: "x", id: "a".repeat(61) }, "id");
   });
   it("url/tel/text brauchen einen nicht-leeren String", () => {
-    fails({ label: "L", kind: "url", value: "" }, "value");
-    fails({ label: "L", kind: "tel", value: 42 }, "value");
-    fails({ label: "L", kind: "text", value: "" }, "value");
+    fails({ label: "L", kind: "url", value: "" }, "Web-Adresse");
+    fails({ label: "L", kind: "tel", value: 42 }, "Telefonnummer");
+    fails({ label: "L", kind: "text", value: "" }, "Text");
     expect(ok({ label: "L", kind: "text", value: "Freitext" }).value).toBe("Freitext");
     expect(ok({ label: "L", kind: "tel", value: "+49 30 1234" }).value).toBe("+49 30 1234");
   });
@@ -85,10 +85,10 @@ describe("validatePresetInput", () => {
   });
   it("url: lehnt eine Fehleingabe mit eigener Meldung ab", () => {
     fails({ label: "L", kind: "url", value: "drk de" }, "Das ist keine gültige Web-Adresse.");
-    fails({ label: "L", kind: "url", value: "   " }, "value");
+    fails({ label: "L", kind: "url", value: "   " }, "Gib die Web-Adresse an.");
   });
   it("wifi: ssid Pflicht, encryption aus der Liste", () => {
-    fails({ label: "L", kind: "wifi", value: { encryption: "WPA" } }, "ssid");
+    fails({ label: "L", kind: "wifi", value: { encryption: "WPA" } }, "SSID");
     fails({ label: "L", kind: "wifi", value: { ssid: "S", encryption: "WPA3" } }, "encryption");
     ok({ label: "L", kind: "wifi", value: { ssid: "S", encryption: "nopass" } });
   });
@@ -120,7 +120,7 @@ describe("validatePresetInput", () => {
     });
   });
   it("vcard: name Pflicht, Optionalfelder müssen Strings sein", () => {
-    fails({ label: "L", kind: "vcard", value: {} }, "name");
+    fails({ label: "L", kind: "vcard", value: {} }, "Namen");
     fails({ label: "L", kind: "vcard", value: { name: "N", tel: 1 } }, "tel");
     expect(ok({ label: "L", kind: "vcard", value: { name: "N" } }).value).toEqual({ name: "N" });
   });
@@ -139,19 +139,19 @@ describe("validatePresetInput", () => {
       );
     });
     it("lehnt ein Byte darueber ab", () => {
-      fails({ label: "L", kind: "text", value: "a".repeat(QR_MAX_LENGTH + 1) }, "überschreitet");
+      fails({ label: "L", kind: "text", value: "a".repeat(QR_MAX_LENGTH + 1) }, "zu lang für einen QR-Code");
     });
     // Byte-Laenge, nicht text.length: nach Zeichen gezaehlt waeren diese
     // Umlaute laengst erlaubt, waehrend die Erzeugung sie bereits ablehnt.
     it("zaehlt Umlaute doppelt", () => {
       const umlauts = "ä".repeat(QR_MAX_LENGTH / 2 + 1);
       expect(umlauts.length).toBeLessThan(QR_MAX_LENGTH);
-      fails({ label: "L", kind: "text", value: umlauts }, "überschreitet");
+      fails({ label: "L", kind: "text", value: umlauts }, "zu lang für einen QR-Code");
     });
     // Gemessen wird die fertige Nutzlast: das tel:-Praefix zaehlt mit, sonst
     // rutschte eine Nummer durch, die als QR-Text vier Bytes zu lang ist.
     it("rechnet das tel:-Praefix mit ein", () => {
-      fails({ label: "L", kind: "tel", value: "1".repeat(QR_MAX_LENGTH - 3) }, "überschreitet");
+      fails({ label: "L", kind: "tel", value: "1".repeat(QR_MAX_LENGTH - 3) }, "zu lang für einen QR-Code");
       ok({ label: "L", kind: "tel", value: "1".repeat(QR_MAX_LENGTH - 4) });
     });
     // Gegenprobe fuer die Grenze: dieselbe SSID ist als Rohwert kurz genug,
@@ -159,7 +159,7 @@ describe("validatePresetInput", () => {
     it("rechnet den WIFI-Rumpf mit ein", () => {
       const ssid = "s".repeat(QR_MAX_LENGTH - 10);
       expect(ssid.length).toBeLessThan(QR_MAX_LENGTH);
-      fails({ label: "L", kind: "wifi", value: { ssid, encryption: "nopass" } }, "überschreitet");
+      fails({ label: "L", kind: "wifi", value: { ssid, encryption: "nopass" } }, "zu lang für einen QR-Code");
     });
   });
 });

@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { KommplanDb } from "../_db/client";
 import { plan } from "../_db/schema";
-import { angabenSchema, msZuTag, tagZuMs, type Planangaben } from "./angaben";
+import { angabenSchema, feldFehlerAus, msZuTag, tagZuMs, type Planangaben } from "./angaben";
 import { AUSTAUSCH_ENDUNG } from "./austauschGrenzen";
 import { asciiTeil } from "./dateiname";
 import type { LesbarerPlan } from "./plaene";
-import { leseInhalt, type PlanInhalt } from "./plan/schema";
+import { leseInhalt, ZU_GROSS, ZU_TIEF, type PlanInhalt } from "./plan/schema";
 import type { Bearbeiter } from "./speichern";
 import { heuteIso } from "./tagesfassung";
+import { pruefSatz } from "@/core/formular/fehler";
 
 /**
  * DAS AUSTAUSCHFORMAT EINES PLANS (`.kommplan.json`) — Export und Import, nur Server.
@@ -59,14 +60,14 @@ export function lesePlanDatei(roh: unknown): ImportLesung {
   const h = huelle.safeParse(roh);
   if (!h.success) {
     const format = typeof roh === "object" && roh !== null ? (roh as Record<string, unknown>).format : undefined;
-    return { ok: false, fehler: format === AUSTAUSCH_FORMAT ? "Die Datei ist unvollständig." : "Das ist keine Plandatei der Kommunikationspläne." };
+    return { ok: false, fehler: format === AUSTAUSCH_FORMAT ? "Die Datei ist unvollständig. Exportiere den Plan bitte noch einmal." : "Das ist keine Plandatei der Kommunikationspläne." };
   }
   if (h.data.version > AUSTAUSCH_VERSION) return { ok: false, fehler: "Die Datei stammt aus einer neueren Fassung der Kommunikationspläne und lässt sich hier noch nicht lesen." };
   const { inhalt, vorlage, ...angaben } = h.data.plan;
   const a = angabenSchema.safeParse(angaben);
-  if (!a.success) return { ok: false, fehler: `Die Planangaben in der Datei sind ungültig: ${a.error.issues[0]?.message ?? "unbekannter Fehler"}` };
+  if (!a.success) return { ok: false, fehler: `Die Planangaben in der Datei passen nicht: ${pruefSatz(feldFehlerAus(a.error))}` };
   const i = leseInhalt(inhalt);
-  if (!i.ok) return { ok: false, fehler: `Der Planinhalt in der Datei ist ungültig: ${i.fehler}` };
+  if (!i.ok) return { ok: false, fehler: [ZU_GROSS, ZU_TIEF].find((s) => i.fehler.includes(s)) ?? "Der Planinhalt in der Datei ist beschädigt. Exportiere den Plan bitte noch einmal." };
   return { ok: true, angaben: a.data, vorlage: vorlage ?? false, inhalt: i.inhalt };
 }
 

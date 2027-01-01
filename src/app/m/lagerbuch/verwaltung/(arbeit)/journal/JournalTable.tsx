@@ -240,7 +240,7 @@ function aktionsSpalte(
 const JOURNAL_SCROLL = { x: 960 } as const;
 
 /** Fester Satz statt `e.message` (§11.2 d). */
-const NACHLADE_FEHLER = "Weitere Buchungen konnten nicht geladen werden.";
+const NACHLADE_FEHLER = "Weitere Buchungen konnten nicht geladen werden. Versuch es bitte noch einmal.";
 
 export function JournalTable({
   ersteZeilen,

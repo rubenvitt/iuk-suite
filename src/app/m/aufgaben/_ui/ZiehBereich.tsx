@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useTransition, type DragEvent, type ReactNode } from "react";
+import { useRef, useState, useTransition, type DragEvent, type ReactNode } from "react";
 import { einplanenAction, rangVerschiebenAction } from "../actions";
 import { FORM_START } from "../_lib/formState";
 import s from "./aufgaben.module.css";
@@ -130,6 +130,8 @@ function alsIndex(wert: string | undefined): number | null {
   return Number.isInteger(n) && n >= 0 ? n : null;
 }
 
+const NICHT_VERSCHOBEN = "Das Verschieben hat nicht geklappt. Lade die Seite neu und versuch es noch einmal.";
+
 export function ZiehBereich({
   interaktiv,
   children,
@@ -140,6 +142,7 @@ export function ZiehBereich({
   children: ReactNode;
 }) {
   const [, startTransition] = useTransition();
+  const [meldung, setMeldung] = useState<string | null>(null);
   const gezogenRef = useRef<GezogeneAufgabe | null>(null);
   const markiertRef = useRef<HTMLElement | null>(null);
 
@@ -219,6 +222,7 @@ export function ZiehBereich({
     });
     if (!wirkung) return;
 
+    setMeldung(null);
     startTransition(async () => {
       if (wirkung.art === "tag") {
         const formData = new FormData();
@@ -226,34 +230,22 @@ export function ZiehBereich({
         formData.set("planDatum", wirkung.planDatum);
         formData.set("planUhrzeit", gezogen.planUhrzeit);
         formData.set("dauerMinuten", "");
-        const ergebnis = await einplanenAction(FORM_START, formData);
-        // WIRFT STATT STILL ZU VERWERFEN (Vorbild `einplanenAnnehmenAction`, `actions.ts`): unter
-        // den heute gueltigen Regeln unerreichbar (Zieltag kommt aus `wochenTage()`, die Uhrzeit war
-        // beim Setzen schon gueltig), aber laut ist besser als still, falls doch.
-        if (!ergebnis.ok) {
-          throw new Error(
-            `Verschieben fehlgeschlagen: ${Object.values(ergebnis.fieldErrors).join(" ")}`,
-          );
-        }
+        const ergebnis = await einplanenAction(FORM_START, formData).catch(() => null);
+        // LAUT STATT STILL: als Feldfehler heute unerreichbar (Zieltag aus `wochenTage()`, Uhrzeit schon geprueft),
+        // aber ein Zug ohne Wirkung und ohne Wort waere der schlechteste Fall.
+        if (!ergebnis?.ok) setMeldung(NICHT_VERSCHOBEN);
       } else {
         for (let i = 0; i < wirkung.schritte; i++) {
           const formData = new FormData();
           formData.set("aufgabeId", gezogen.id);
           formData.set("richtung", wirkung.richtung);
-          // FEHLERBEHANDLUNG SYMMETRISCH ZUM TAG-ZWEIG (Review-Fund): `rangVerschiebenAction`
-          // liefert kein `FormState` (kein `.ok` zum Pruefen) — sie WIRFT bei jeder Ablehnung
-          // (Berechtigung, kein Nachbar in dieser Richtung). Ohne dieses `try`/`catch` waere das
-          // trotzdem laut (der Wurf propagiert durch `startTransition` hinaus), aber INKONSISTENT
-          // zum Tag-Zweig formuliert — dieselbe Nachricht/dasselbe Praefix wie dort, statt einer
-          // rohen, unformatierten Server-Fehlermeldung. Laut statt still war in diesem Modul
-          // wiederholt die richtige Antwort; ein fehlgeschlagener Rangwechsel, der nichts sagt,
-          // waere derselbe stille No-Op wie „Klick, nichts passiert“ (Aufgabe 13).
+          // `rangVerschiebenAction` wirft bei jeder Ablehnung; derselbe Satz wie beim Tageswechsel
+          // (IDA-537: ein Wurf von hier endete als englische Fehlerseite).
           try {
             await rangVerschiebenAction(formData);
-          } catch (fehler) {
-            throw new Error(
-              `Verschieben fehlgeschlagen: ${fehler instanceof Error ? fehler.message : String(fehler)}`,
-            );
+          } catch {
+            setMeldung(NICHT_VERSCHOBEN);
+            return;
           }
         }
       }
@@ -270,6 +262,11 @@ export function ZiehBereich({
       onDragEnd={aufraeumen}
     >
       {children}
+      {meldung ? (
+        <p role="alert" style={{ gridColumn: "1 / -1", margin: 0 }}>
+          {meldung}
+        </p>
+      ) : null}
     </div>
   );
 }

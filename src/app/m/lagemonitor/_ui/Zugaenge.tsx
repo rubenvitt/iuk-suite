@@ -135,15 +135,15 @@ export function Zugaenge({ liste, standorte, auswahl }: { liste: ZugangDTO[]; st
               id={id}
               value={bezeichnung}
               placeholder="zum Beispiel FüKw Uelzen"
-              status={fehler ? "error" : undefined}
+              status={fehler ? "error" : undefined} aria-invalid={fehler ? true : undefined} aria-describedby={fehler ? `${id}-fehler` : undefined}
               style={{ flex: "1 1 220px" }}
-              onChange={(e) => setBezeichnung(e.target.value)}
+              onChange={(e) => { setBezeichnung(e.target.value); setFehler(null); }}
             />
             <Button htmlType="submit" loading={laeuft === "neu"}>
               Zugang anlegen
             </Button>
           </div>
-          {fehler ? <span style={SCHRIFT.neben}>{fehler}</span> : null}
+          {fehler ? <span id={`${id}-fehler`} role="alert" style={SCHRIFT.neben}>{fehler}</span> : null}
         </form>
       </div>
     </Card>

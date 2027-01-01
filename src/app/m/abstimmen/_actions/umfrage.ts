@@ -17,6 +17,7 @@ import { STRUKTUR_GESPERRT } from "../_lib/umfrage/oberflaeche";
 import { strukturSignatur, type Frage } from "../_lib/umfrage/fragen";
 import { antwortZeile, legeUmfrageAn, leereFrage, MAX_TITEL, umfrageEingabe, umfrageTitel } from "../_lib/umfrage/schreiben";
 import { effektiverUmfrageStatus } from "../_lib/umfrage/zustand";
+import { pruefFehler } from "@/core/formular/fehler";
 import { darfVerwalten, requireAbstimmenAktion, type Akteur } from "../_lib/zugang";
 
 /*
@@ -74,17 +75,13 @@ function verwaltbar(db: AbstimmenDb, akteur: Akteur, id: unknown): UmfrageDaten 
   return u;
 }
 
-function ersteMeldung(issues: { message: string }[]): string {
-  return issues[0]?.message ?? "Bitte die Angaben prüfen.";
-}
-
 // ---- Verwaltung ----
 
 /** Neuer Entwurf mit einer leeren Einfachauswahl-Frage. */
 export async function umfrageAnlegen(eingabe: { titel: string }): Promise<ActionErgebnis<{ id: string }>> {
   const akteur = await requireAbstimmenAktion();
   const r = umfrageTitel.safeParse(eingabe?.titel);
-  if (!r.success) return fehler(ersteMeldung(r.error.issues));
+  if (!r.success) return pruefFehler(r.error);
   return withAuditContext({ actor: auditActor(akteur) }, async (): Promise<ActionErgebnis<{ id: string }>> => {
     const id = legeUmfrageAn(getDb(), akteur.sub, { titel: r.data, fragen: [leereFrage()] });
     revalidatePath(PFAD, "layout");
@@ -109,7 +106,7 @@ export async function umfrageSpeichern(
     const u = verwaltbar(db, akteur, id);
     if (!u) return fehler(NICHT_GEFUNDEN);
     const r = umfrageEingabe.safeParse(eingabe);
-    if (!r.success) return fehler(ersteMeldung(r.error.issues));
+    if (!r.success) return pruefFehler(r.error);
     const e = r.data;
     const fragen = e.fragen as Frage[];
     // Offen ist, was NACH dem Speichern gilt: die neue Frist kann eine abgelaufene Umfrage wieder öffnen.
@@ -148,7 +145,7 @@ export async function umfrageOeffnen(id: string): Promise<ActionErgebnis<null>> 
     if (u.status === "offen") return fehler("Die Umfrage ist schon offen.");
     const problem = bereitZumOeffnen(u.fragen)[0];
     if (problem) return fehler(problem.text);
-    if (u.frist !== null && u.frist <= Date.now()) return fehler("Die Frist liegt in der Vergangenheit.");
+    if (u.frist !== null && u.frist <= Date.now()) return fehler("Die Frist ist schon vorbei. Wähl einen späteren Zeitpunkt oder nimm die Frist heraus.");
     db.update(umfragen).set({ status: "offen" })
       .where(and(eq(umfragen.id, u.id), inArray(umfragen.status, ["entwurf", "geschlossen"]))).run();
     revalidatePath(PFAD, "layout");
@@ -240,7 +237,7 @@ export async function antwortAbgeben(geheimnis: string, formular: FormData): Pro
       const stand = tx.select({ status: umfragen.status, frist: umfragen.frist, fragen: umfragen.fragen }).from(umfragen).where(eq(umfragen.id, u.id)).get();
       if (!stand || effektiverUmfrageStatus(stand, jetzt) !== "offen") return "beendet";
       const geprueft = pruefeAntworten(JSON.parse(stand.fragen) as Frage[], roh);
-      if (!geprueft.ok) return { ok: false, fehler: "Bitte prüfe deine Antworten.", felder: { ...geprueft.fehler } };
+      if (!geprueft.ok) return { ok: false, fehler: "Die Fragen haben sich inzwischen geändert. Bitte lade die Seite neu und antworte noch einmal.", felder: { ...geprueft.fehler } };
       if (Object.keys(geprueft.antworten).length === 0) return fehler(NICHTS_BEANTWORTET);
       tx.insert(umfrageAntworten).values(antwortZeile(u.id, geprueft.antworten, jetzt)).run();
       return { ok: true, daten: null };

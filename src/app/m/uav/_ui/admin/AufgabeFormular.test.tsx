@@ -67,6 +67,7 @@ describe("AufgabeFormular — Titelgrenze", () => {
 
     expect(aendernMock).not.toHaveBeenCalled();
     expect(query("form").textContent).toContain(`höchstens ${TITEL_MAX_LAENGE} Zeichen`);
+    expect(query("#af-titel").getAttribute("aria-invalid")).toBe("true");
   });
 
   it("ein Bestandstitel genau an der Grenze wird abgeschickt", async () => {

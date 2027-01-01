@@ -21,6 +21,7 @@ import {
 import { pruefeStimmzettel, type Stimmzettel } from "../_lib/wahl/stimmzettel";
 import { mitSicheremLoeschen } from "../_lib/wahl/urne/sicherLoeschen";
 import { istOeffentlicherSchluessel, oeffneMitZettelSchluessel, passtInUrne, pruefeUrnenChiffre } from "../_lib/wahl/urne/krypto";
+import { pruefFehler, SEITE_VERALTET } from "@/core/formular/fehler";
 import { darfVerwalten, requireAbstimmenAktion, type Akteur } from "../_lib/zugang";
 
 /*
@@ -78,9 +79,9 @@ function schreibeStatusFest(db: AbstimmenDb, w: WahlDaten): void {
   }
 }
 
-function eingabeFehler(eingabe: unknown): { ok: false; fehler: string } | { ok: true; e: ReturnType<typeof wahlEingabe.parse> } {
+function eingabeFehler(eingabe: unknown): ReturnType<typeof pruefFehler> | { ok: true; e: ReturnType<typeof wahlEingabe.parse> } {
   const r = wahlEingabe.safeParse(eingabe);
-  if (!r.success) return fehler(r.error.issues[0]?.message ?? "Bitte die Angaben prüfen.");
+  if (!r.success) return pruefFehler(r.error);
   return { ok: true, e: r.data };
 }
 
@@ -146,9 +147,9 @@ export async function wahlOeffnen(id: string, oeffentlich: string, anzahlCodes: 
     if (w.gespeicherterStatus !== "entwurf") return fehler("Die Wahl ist schon offen.");
     if (w.kandidaten.length < 1) return fehler("Die Wahl braucht mindestens eine kandidierende Person.");
     if (!Number.isInteger(anzahlCodes) || anzahlCodes < 1 || anzahlCodes > MAX_CODES_JE_SCHRITT) {
-      return fehler(`Bitte zwischen 1 und ${MAX_CODES_JE_SCHRITT} Codes erzeugen.`);
+      return fehler(`Du kannst auf einmal 1 bis ${MAX_CODES_JE_SCHRITT} Codes erzeugen.`);
     }
-    if (w.frist !== null && w.frist <= Date.now()) return fehler("Die Frist liegt in der Vergangenheit.");
+    if (w.frist !== null && w.frist <= Date.now()) return fehler("Die Frist ist schon vorbei. Wähl einen späteren Zeitpunkt oder nimm die Frist heraus.");
     if (!passtInUrne(wahlRahmen(w))) return fehler(ZU_GROSS);
     if (!istText(oeffentlich, 200) || !(await istOeffentlicherSchluessel(oeffentlich))) {
       return fehler("Der Auszählschlüssel ist beschädigt. Bitte erzeuge ihn neu.");
@@ -177,7 +178,7 @@ export async function codesNachlegen(id: string, anzahl: number): Promise<Action
     schreibeStatusFest(db, w);
     if (w.status !== "offen") return fehler("Codes lassen sich nur nachlegen, solange die Wahl offen ist.");
     if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > MAX_CODES_JE_SCHRITT) {
-      return fehler(`Bitte zwischen 1 und ${MAX_CODES_JE_SCHRITT} Codes erzeugen.`);
+      return fehler(`Du kannst auf einmal 1 bis ${MAX_CODES_JE_SCHRITT} Codes erzeugen.`);
     }
     const schreibeCodes = await neueCodes(w.id, anzahl);
     // Zählen und Schreiben in EINER Transaktion: zwei gleichzeitige Klicks überschreiten die Grenze nicht.
@@ -187,7 +188,7 @@ export async function codesNachlegen(id: string, anzahl: number): Promise<Action
       schreibeCodes(tx);
       return true;
     });
-    if (!passt) return fehler(`Höchstens ${MAX_CODES_GESAMT} Codes je Wahl.`);
+    if (!passt) return fehler(`Eine Wahl kann höchstens ${MAX_CODES_GESAMT} Codes haben. Nimm eine kleinere Zahl.`);
     revalidatePath(PFAD, "layout");
     return { ok: true, daten: null };
   });
@@ -317,7 +318,7 @@ export async function ergebnisOeffentlichSetzen(id: string, an: boolean): Promis
     const db = getDb();
     const w = verwaltbar(db, akteur, id);
     if (!w) return fehler(NICHT_GEFUNDEN);
-    if (typeof an !== "boolean") return fehler("Bitte an oder aus wählen.");
+    if (typeof an !== "boolean") return fehler(SEITE_VERALTET);
     if (w.status !== "ausgezaehlt") return fehler("Das Ergebnis lässt sich erst nach der Auszählung teilen.");
     db.update(wahlen).set({ ergebnisOeffentlich: an }).where(and(eq(wahlen.id, w.id), eq(wahlen.status, "ausgezaehlt"))).run();
     revalidatePath(PFAD, "layout");

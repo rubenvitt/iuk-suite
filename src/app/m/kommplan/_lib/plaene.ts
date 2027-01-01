@@ -22,7 +22,7 @@ export interface GeladenerPlan {
 
 export function lies(zeile: PlanZeile): { inhalt: PlanInhalt | null; fehler: string | null } {
   let roh: unknown;
-  try { roh = JSON.parse(zeile.inhalt); } catch { return { inhalt: null, fehler: "Der gespeicherte Inhalt ist kein JSON." }; }
+  try { roh = JSON.parse(zeile.inhalt); } catch { return { inhalt: null, fehler: "Der gespeicherte Inhalt ist beschädigt." }; }
   const r = leseInhalt(roh);
   return r.ok ? { inhalt: r.inhalt, fehler: null } : { inhalt: null, fehler: r.fehler };
 }

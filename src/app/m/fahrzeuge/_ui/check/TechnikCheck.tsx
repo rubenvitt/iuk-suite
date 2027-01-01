@@ -319,7 +319,7 @@ export function TechnikCheck({ kontext, name: namensVorschlag, fahrzeuge, angeme
         {kontext.einsatz.text ? <p className={s.einsatzText} data-rolle="einsatz-text">{kontext.einsatz.text}</p> : null}
         {fahrzeuge && fahrzeuge.length > 1 && (
           <Select
-            aria-label="Fahrzeug" value={kontext.stammId} showSearch optionFilterProp="label"
+            aria-label="Fahrzeug" value={kontext.stammId}
             options={fahrzeuge.map((f) => ({ value: f.id, label: f.titel }))}
             onChange={(id: string) => router.push(`/technik?${new URLSearchParams({ fahrzeug: id, ...(kontext.art === "fuhrpark" ? { art: "fuhrpark" } : {}) })}`)}
           />

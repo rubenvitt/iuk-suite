@@ -114,7 +114,7 @@ export async function getDetail(
   await requireLagerbuchAdmin();
 
   const detail = artikelDetail(db, id);
-  if (!detail) return { ok: false, fehler: "Artikel nicht gefunden." };
+  if (!detail) return { ok: false, fehler: "Diesen Artikel gibt es nicht mehr. Lade die Seite neu." };
 
   const jetzt = new Date();
   const schwellen = verfallSchwellen();

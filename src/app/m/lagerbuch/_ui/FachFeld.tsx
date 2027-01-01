@@ -1,6 +1,7 @@
 "use client";
 
 import { AutoComplete, Form } from "antd";
+import { vorschlagSuche } from "@/core/formular/auswahl";
 
 /**
  * IDA-441 — DAS FACH EINES GERÄTS ODER EINER FLASCHE auf ihrer Einheit. Steht nur da, wenn der
@@ -28,14 +29,13 @@ export function FachFeld({
     <Form.Item
       name={name}
       label="Fach"
-      rules={[{ required: true, whitespace: true, message: "Fach angeben" }]}
+      rules={[{ required: true, whitespace: true, message: "Das Fach fehlt." }]}
       extra={`Wo ${wo} auf der Einheit liegt — danach richtet sich der Laufweg im Check.`}
     >
       <AutoComplete
         aria-label="Fach"
         options={(ort.faecher ?? []).map((f) => ({ value: f }))}
-        filterOption={(eingabe, option) => String(option?.value ?? "")
-          .toLocaleLowerCase("de-DE").includes(eingabe.trim().toLocaleLowerCase("de-DE"))}
+        showSearch={vorschlagSuche(ort.faecher ?? [])}
       />
     </Form.Item>
   );

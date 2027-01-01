@@ -281,7 +281,7 @@ describe("Zustände, Duplizieren, Löschen, Zugriff", () => {
   it("öffnen mit Frist in der Vergangenheit wird abgelehnt", async () => {
     const { id } = daten(await umfrageAnlegen({ titel: "X" }));
     daten(await umfrageSpeichern(id, { titel: "X", einleitung: "", abschluss: "", fragen: FRAGEN, frist: Date.now() - 1000 }));
-    expect(await umfrageOeffnen(id)).toEqual({ ok: false, fehler: "Die Frist liegt in der Vergangenheit." });
+    expect(await umfrageOeffnen(id)).toEqual({ ok: false, fehler: "Die Frist ist schon vorbei. Wähl einen späteren Zeitpunkt oder nimm die Frist heraus." });
   });
 
   it("Duplizieren: neuer Entwurf mit neuem Geheimnis, ohne Antworten", async () => {

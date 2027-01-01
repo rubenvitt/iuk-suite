@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { rmSync } from "node:fs";
 import { migriereModule } from "@/core/test-datenbank";
 
@@ -49,8 +50,8 @@ describe("Actions der Planverwaltung", () => {
     expect(await a.archiviereAction("beispiel-openr-2022-07-01")).toEqual({ ok: true });
     expect(await a.loescheEndgueltigAction("beispiel-openr-2022-07-01")).toEqual({ ok: true });
     expect(listePlaene(getDb(), "archiv", { nutzer: "u1", admin: true }).map((z) => z.id)).not.toContain("beispiel-openr-2022-07-01");
-    expect(await a.loescheEndgueltigAction(5)).toEqual({ ok: false, fehler: "Ungültige Anfrage." });
-    expect(await a.loescheOhneArchivAction("")).toEqual({ ok: false, fehler: "Ungültige Anfrage." });
+    expect(await a.loescheEndgueltigAction(5)).toEqual({ ok: false, fehler: SEITE_VERALTET });
+    expect(await a.loescheOhneArchivAction("")).toEqual({ ok: false, fehler: SEITE_VERALTET });
   });
   it("duplizieren, archivieren, wiederherstellen, Vorlage — ungültige Eingaben ohne Wurf", async () => {
     gruppen = ["kommplan-admin"];
@@ -63,9 +64,9 @@ describe("Actions der Planverwaltung", () => {
     expect(v).toMatchObject({ ok: true, id: expect.any(String) });
     expect(await a.speichereAlsVorlageAction("beispiel-openr-2022-07-01")).toMatchObject({ ok: false, vorhanden: v.ok ? v.id : "" });
     expect(await a.speichereAlsVorlageAction("beispiel-openr-2022-07-01", true)).toMatchObject({ ok: true });
-    expect(await a.speichereAlsVorlageAction("beispiel-openr-2022-07-01", "ja")).toEqual({ ok: false, fehler: "Ungültige Anfrage.", feldFehler: {} });
-    expect(await a.speichereAlsVorlageAction({ id: "x" })).toEqual({ ok: false, fehler: "Ungültige Anfrage.", feldFehler: {} });
-    expect(await a.archiviereAction(5)).toEqual({ ok: false, fehler: "Ungültige Anfrage." });
+    expect(await a.speichereAlsVorlageAction("beispiel-openr-2022-07-01", "ja")).toEqual({ ok: false, fehler: SEITE_VERALTET, feldFehler: {} });
+    expect(await a.speichereAlsVorlageAction({ id: "x" })).toEqual({ ok: false, fehler: SEITE_VERALTET, feldFehler: {} });
+    expect(await a.archiviereAction(5)).toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(await a.dupliziereAction({})).toMatchObject({ ok: false });
   });
 });

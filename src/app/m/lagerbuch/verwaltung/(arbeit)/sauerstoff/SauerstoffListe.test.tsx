@@ -20,8 +20,9 @@ import {
   sucheTrifft,
   type SauerstoffAnzeigeZeile,
 } from "./SauerstoffListe";
-import { NeuFlasche, lagerortFilter } from "./NeuFlasche";
+import { NeuFlasche } from "./NeuFlasche";
 import { sauerstoffAnzeigeZeilen } from "./page";
+import { optionTrifft } from "@/core/formular/auswahl";
 
 const mocks = vi.hoisted(() => ({
   flascheSpeichern: vi.fn(),
@@ -390,7 +391,7 @@ describe("NeuFlasche", () => {
 
     await submitPortalForm();
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Nennfülldruck angeben"),
+      () => (document.body.textContent ?? "").includes("Der Nennfülldruck fehlt."),
       "Pflichtfehler fuer Nennfuelldruck",
     );
     expect(mocks.flascheSpeichern).not.toHaveBeenCalled();
@@ -432,10 +433,9 @@ describe("NeuFlasche", () => {
     besuche(source);
     expect(felder)
       .toEqual(["name", "lagerortId", "groesseLiter", "nennfuelldruckBar", "wechselAbProzent"]);
-    expect(quelle).toMatch(/<Select[\s\S]*?filterOption=\{lagerortFilter\}/);
     expect(quelle).toMatch(/<Select<string,\s*LagerortOption>/);
-    expect(lagerortFilter("rtw", { label: "RTW 1", value: "rtw-1" })).toBe(true);
-    expect(lagerortFilter("lager", { label: "RTW 1", value: "rtw-1" })).toBe(false);
+    expect(optionTrifft("rtw", { label: "RTW 1", value: "rtw-1" })).toBe(true);
+    expect(optionTrifft("lager", { label: "RTW 1", value: "rtw-1" })).toBe(false);
   });
 
   it("verwendet fuer allgemeine Fehler die antd-v6-Prop title statt message", () => {
@@ -485,8 +485,8 @@ describe("NeuFlasche", () => {
   it("zeigt Feldfehler am Feld und den allgemeinen Action-Fehler", async () => {
     mocks.flascheSpeichern.mockResolvedValueOnce({
       ok: false,
-      fehler: "Flasche konnte nicht gespeichert werden.",
-      feldFehler: { name: "Dieser Name ist bereits vergeben." },
+      fehler: "Die Flasche konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
+      feldFehler: { name: "Diesen Namen gibt es schon. Wähl einen anderen." },
     });
     await mount(<NeuFlasche lagerorte={LAGERORTE} />);
     await oeffneDialog();
@@ -497,12 +497,12 @@ describe("NeuFlasche", () => {
     await submitPortalForm();
 
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Dieser Name ist bereits vergeben."),
+      () => (document.body.textContent ?? "").includes("Diesen Namen gibt es schon. Wähl einen anderen."),
       "Feldfehler",
     );
-    expect(document.body.textContent).toContain("Flasche konnte nicht gespeichert werden.");
+    expect(document.body.textContent).toContain("Die Flasche konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     expect(queryPortal("[data-rolle='neue-o2-flasche'] .ant-form-item-explain-error").textContent)
-      .toBe("Dieser Name ist bereits vergeben.");
+      .toBe("Diesen Namen gibt es schon. Wähl einen anderen.");
   });
 
   it("zeigt bei einem verworfenen Action-Promise nur den festen Laufzeitfehler", async () => {
@@ -517,7 +517,7 @@ describe("NeuFlasche", () => {
 
     await warteAuf(
       () => (document.body.textContent ?? "").includes(
-        "Sauerstoffflasche konnte nicht angelegt werden.",
+        "Die Sauerstoffflasche konnte nicht angelegt werden. Versuch es bitte noch einmal.",
       ),
       "fester Laufzeitfehler",
     );

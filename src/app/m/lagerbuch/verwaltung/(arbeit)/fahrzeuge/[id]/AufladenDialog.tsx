@@ -9,9 +9,10 @@ import { dieseEinheit, type Einheitenart } from "../../../../_lib/konstanten";
 import { Ikone } from "../../../../_ui/ikonen";
 import { monatAusPicker } from "../../../../_ui/monat";
 import { useMonatsPruefung } from "../../../../_ui/MonatsFeld";
-import { HerkunftFelder, NEU, restAmOrt, suchFilter } from "./HerkunftFelder";
+import { HerkunftFelder, NEU, restAmOrt } from "./HerkunftFelder";
+import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
-const ALLGEMEIN = "Aufladen fehlgeschlagen.";
+const ALLGEMEIN = "Das Aufladen hat nicht geklappt. Versuch es bitte noch einmal.";
 
 export type AufladenArtikel = { id: string; name: string; fach: string };
 
@@ -54,7 +55,7 @@ export function AufladenDialog({
   artikel: AufladenArtikel[];
 }) {
   const [form] = Form.useForm<Werte>();
-  const verfallPruefung = useMonatsPruefung(form, "verfall", "Bitte Verfallsmonat auswählen.");
+  const verfallPruefung = useMonatsPruefung(form, "verfall", "Der Verfallsmonat fehlt.");
   const [offen, setOffen] = useState(false);
   const [detail, setDetail] = useState<ArtikelDetailResult | null>(null);
   const [laedt, setLaedt] = useState(false);
@@ -110,7 +111,7 @@ export function AufladenDialog({
       if (ergebnis.ok) setDetail(ergebnis.wert);
       else setFehler(ergebnis.fehler);
     } catch {
-      if (angefragt.current === id) setFehler("Der Artikel konnte nicht geladen werden.");
+      if (angefragt.current === id) setFehler("Der Artikel konnte nicht geladen werden. Versuch es bitte noch einmal.");
     } finally {
       if (angefragt.current === id) setLaedt(false);
     }
@@ -144,6 +145,7 @@ export function AufladenDialog({
         });
         if (!ergebnis.ok) {
           // Der Satz aus der Action: nur er nennt die tatsaechlich vorhandene Menge.
+          markiereFelder(form, ergebnis.feldFehler, { "herkunft.vonLagerortId": "herkunft" });
           setFehler(ergebnis.fehler);
           return;
         }
@@ -198,20 +200,19 @@ export function AufladenDialog({
           layout="vertical"
           disabled={laeuft}
           initialValues={{ menge: 1 }}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
           onFinish={speichern}
           data-rolle="aufladen"
         >
           <Form.Item
             name="artikelId"
             label="Artikel"
-            rules={[{ required: true, message: "Artikel wählen" }]}
+            rules={[{ required: true, message: "Wähl einen Artikel." }]}
           >
             <Select
               aria-label="Artikel"
               placeholder="Artikel suchen"
-              showSearch
               allowClear
-              filterOption={suchFilter}
               options={artikel.map((a) => ({ value: a.id, label: a.name, keywords: a.fach }))}
               onChange={(id?: string) => { void artikelGewaehlt(id); }}
             />
@@ -225,7 +226,7 @@ export function AufladenDialog({
           <Form.Item
             name="menge"
             label={rest === undefined ? "Menge" : `Menge (von dieser Charge liegen dort ${rest} ${einheit})`.trimEnd()}
-            rules={[{ required: true, message: "Menge angeben" }]}
+            rules={[{ required: true, message: "Die Menge fehlt." }]}
           >
             <InputNumber aria-label="Menge" min={1} max={rest} precision={0} style={{ width: "100%" }} />
           </Form.Item>

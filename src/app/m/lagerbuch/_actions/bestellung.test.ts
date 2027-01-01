@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { eq } from "drizzle-orm";
 import { artikel } from "../_db/schema";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
@@ -171,7 +172,7 @@ describe("markiereBestellt", () => {
 
     const erg = await markiereBestellt(eingabe, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Ungültige Eingabe." });
+    expect(erg).toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(artikelMitId("art-1")).toEqual(vorher);
     expect(revalidiert).toEqual([]);
   });

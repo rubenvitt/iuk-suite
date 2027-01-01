@@ -31,16 +31,17 @@ import {
   NeuePosition,
   PositionenLeiste,
   useFachgruppen,
+  type HinzufuegenAusgang,
   type NeuePositionWerte,
 } from "../../../../_ui/Fachgruppen";
 import { Ikone } from "../../../../_ui/ikonen";
 import { ReihenfolgeDialog } from "../../../../_ui/ReihenfolgeDialog";
 
-export { fachFilter, type ArtikelOption } from "../../../../_lib/positionen";
+export { type ArtikelOption } from "../../../../_lib/positionen";
 
 const SOLL_DEBOUNCE_MS = 400;
-const SPEICHER_FEHLER = "Vorlagenposition konnte nicht gespeichert werden.";
-const ENTFERNEN_FEHLER = "Vorlagenposition konnte nicht entfernt werden.";
+const SPEICHER_FEHLER = "Die Vorlagenposition konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
+const ENTFERNEN_FEHLER = "Die Vorlagenposition konnte nicht entfernt werden. Versuch es bitte noch einmal.";
 
 /**
  * ⚠️ FESTE BREITEN, DAMIT DIE TABELLEN DER FÄCHER UNTEREINANDER FLUCHTEN —
@@ -83,6 +84,8 @@ export function TemplatePosEditor({
   const [pflicht, setPflicht] = useState<Record<string, boolean>>({});
   const [fehler, setFehler] = useState<string | null>(null);
   const [ordnen, setOrdnen] = useState<string | null>(null);
+  /** Die Zeile, deren Soll oder „OK bis“ die Action beanstandet hat. */
+  const [zeilenFehler, setZeilenFehler] = useState<{ id: string; felder: Record<string, string> } | null>(null);
   const [laeuft, startTransition] = useTransition();
   // Zum Timer gehoert sein Rumpf: nur so kann `onBlur` den ausstehenden
   // Schreibvorgang VORZIEHEN, statt ihn nur abzuraeumen. Ohne das verliert das
@@ -131,11 +134,13 @@ export function TemplatePosEditor({
   async function sicherAusfuehren(
     aktion: () => Promise<ActionAusgang>,
     fehlerText: string,
+    beiFeldFehler?: (feldFehler: Record<string, string>) => void,
   ): Promise<boolean> {
     try {
       const ergebnis = await aktion();
       if (!ergebnis.ok) {
         setFehler(ergebnis.fehler);
+        if (ergebnis.feldFehler) beiFeldFehler?.(ergebnis.feldFehler);
         return false;
       }
       setFehler(null);
@@ -145,6 +150,11 @@ export function TemplatePosEditor({
       return false;
     }
   }
+
+  const markiert = (positionId: string, feld: string) => (
+    zeilenFehler?.id === positionId && zeilenFehler.felder[feld]
+      ? { status: "error" as const, "aria-invalid": true }
+      : {});
 
   const maxWert = (position: TemplatePositionZeile): number | null =>
     position.id in spiegelMax ? spiegelMax[position.id] : position.sollMax;
@@ -178,10 +188,12 @@ export function TemplatePosEditor({
       sort: position.sort,
     };
     const sofort = () => {
+      setZeilenFehler(null);
       delete timer.current[position.id];
       void sicherAusfuehren(
         () => templatePositionSetzen(payload),
         SPEICHER_FEHLER,
+        (felder) => setZeilenFehler({ id: position.id, felder }),
       );
     };
     timer.current[position.id] = {
@@ -224,17 +236,19 @@ export function TemplatePosEditor({
     setBearbeiten(an);
   }
 
-  function hinzufuegen(werte: NeuePositionWerte): Promise<boolean> {
+  function hinzufuegen(werte: NeuePositionWerte): Promise<HinzufuegenAusgang> {
     return new Promise((fertig) => {
       startTransition(async () => {
+        let feldFehler: HinzufuegenAusgang["feldFehler"];
         const erfolgreich = await sicherAusfuehren(
           () => templatePositionSetzen({ templateId, ...werte }),
           SPEICHER_FEHLER,
+          (felder) => { feldFehler = felder; },
         );
         // Das Fach der neuen Position aufklappen — sonst landete sie
         // unsichtbar in einer zugeklappten Gruppe.
         if (erfolgreich) fach.oeffnen(werte.fachLabel);
-        fertig(erfolgreich);
+        fertig({ ok: erfolgreich, feldFehler });
       });
     });
   }
@@ -301,6 +315,7 @@ export function TemplatePosEditor({
           onChange={(neu) => sollGeaendert(position, neu)}
           onBlur={() => timerVorziehen(position.id)}
           aria-label={`Soll für ${position.artikelName}`}
+          {...markiert(position.id, "soll")}
           style={{ width: "100%" }}
         />
       ),
@@ -322,6 +337,7 @@ export function TemplatePosEditor({
           onChange={(neu) => maxGeaendert(position, neu)}
           onBlur={() => timerVorziehen(position.id)}
           aria-label={`OK bis für ${position.artikelName}`}
+          {...markiert(position.id, "sollMax")}
           style={{ width: "100%" }}
         />
       ),
@@ -459,7 +475,7 @@ export function TemplatePosEditor({
             const ergebnis = await templatePositionenOrdnen({ templateId, fachLabel: ordnen, ids });
             return ergebnis.ok ? null : ergebnis.fehler;
           } catch {
-            return "Reihenfolge konnte nicht gespeichert werden.";
+            return "Die Reihenfolge konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
           }
         }}
       />

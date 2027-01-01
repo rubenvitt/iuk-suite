@@ -12,6 +12,7 @@ import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { FachFeld } from "../../../_ui/FachFeld";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { WAEHLER_IM_BILD } from "@/core/theme/waehlerImBild";
+import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 type Werte = {
   typ: "medizin" | "objekt";
@@ -27,33 +28,10 @@ type Werte = {
   fachLabel?: string;
 };
 
-const FORM_FELDER = new Set<keyof Werte>([
-  "typ",
-  "name",
-  "barcode",
-  "lagerortId",
-  "anmerkung",
-  "mtkFaellig",
-  "beschreibung",
-  "ablaufdatum",
-  "fachLabel",
-]);
-
-function istFormFeld(name: string): name is keyof Werte {
-  return FORM_FELDER.has(name as keyof Werte);
-}
-
 export type LagerortOption = {
   value: string;
   label: string;
 };
-
-/** Das Select sucht explizit in der sichtbaren Standortbezeichnung. */
-export function lagerortFilter(eingabe: string, option?: LagerortOption): boolean {
-  return (option?.label ?? "")
-    .toLocaleLowerCase("de-DE")
-    .includes(eingabe.trim().toLocaleLowerCase("de-DE"));
-}
 
 function tag(datum: Dayjs | null | undefined): string | undefined {
   return datum ? datum.format("YYYY-MM-DD") : undefined;
@@ -134,11 +112,7 @@ export function NeuGeraet({
             };
         const ergebnis = await geraetSpeichern(payload);
         if (!ergebnis.ok) {
-          if (ergebnis.feldFehler) {
-            form.setFields(Object.entries(ergebnis.feldFehler)
-              .filter((eintrag): eintrag is [keyof Werte, string] => istFormFeld(eintrag[0]))
-              .map(([name, text]) => ({ name, errors: [text] })));
-          }
+          markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
           return;
         }
@@ -146,7 +120,7 @@ export function NeuGeraet({
         entwurf.verwerfen();
         router.refresh();
       } catch {
-        setFehler("Gerät konnte nicht angelegt werden.");
+        setFehler("Das Gerät konnte nicht angelegt werden. Versuch es bitte noch einmal.");
       } finally {
         submitLaeuft.current = false;
         setLaeuft(false);
@@ -186,14 +160,17 @@ export function NeuGeraet({
           disabled={laeuft}
           initialValues={{ typ: "medizin", lagerortId: vorgabeOrt }}
           onFinish={speichern}
-          onValuesChange={entwurf.onValuesChange}
+          onValuesChange={(geaendert, alle) => {
+        loescheMarkierung(form, geaendert);
+        entwurf.onValuesChange(geaendert, alle);
+      }}
           data-rolle="neues-geraet"
         >
           <EntwurfZeile entwurf={entwurf} />
           <Form.Item
             name="typ"
             label="Klasse"
-            rules={[{ required: true, message: "Klasse wählen" }]}
+            rules={[{ required: true, message: "Wähl die Klasse des Geräts." }]}
           >
             <Radio.Group options={[
               { value: "medizin", label: "Medizinisches Gerät" },
@@ -203,7 +180,7 @@ export function NeuGeraet({
           <Form.Item
             name="name"
             label="Bezeichnung"
-            rules={[{ required: true, whitespace: true, message: "Bezeichnung angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Die Bezeichnung fehlt." }]}
           >
             <Input placeholder="z. B. Corpuls C3" autoComplete="off" />
           </Form.Item>
@@ -213,12 +190,10 @@ export function NeuGeraet({
           <Form.Item
             name="lagerortId"
             label="Standort"
-            rules={[{ required: true, message: "Standort wählen" }]}
+            rules={[{ required: true, message: "Wähl einen Standort." }]}
           >
             <Select<string, LagerortOption>
               aria-label="Standort"
-              showSearch
-              filterOption={lagerortFilter}
               // DRK-309: Art (bzw. „Lager") und Kennung hinter dem Namen —
               // Namen sind in `lagerorte` nicht eindeutig.
               options={lagerorte.map((lagerort) => ({

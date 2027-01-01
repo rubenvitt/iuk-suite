@@ -23,6 +23,7 @@ import { NeuFlasche } from "../../../sauerstoff/NeuFlasche";
 import type { ReiterProps } from "./reiter";
 import { useSofort } from "./useSofort";
 import k from "./zaehlen.module.css";
+import { loescheMarkierung } from "../../../../../_ui/feldFehler";
 
 type Flasche = VerwaltungscheckDaten["flaschen"][number];
 
@@ -96,7 +97,7 @@ export function SauerstoffReiter({ daten, zustand, aendere, gesperrt }: ReiterPr
 function FlascheVerknuepfen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; gesperrt: boolean }) {
   const [form] = Form.useForm<{ flascheId?: string }>();
   const [offen, setOffen] = useState(false);
-  const sofort = useSofort("Flasche konnte nicht verknüpft werden.");
+  const sofort = useSofort("Die Flasche konnte nicht verknüpft werden. Versuch es bitte noch einmal.", form);
 
   function schliessen() {
     if (sofort.laeuft) return;
@@ -122,6 +123,7 @@ function FlascheVerknuepfen({ daten, gesperrt }: { daten: VerwaltungscheckDaten;
       >
         <Form<{ flascheId?: string }>
           form={form}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
           layout="vertical"
           disabled={sofort.laeuft}
           onFinish={(w) => {
@@ -133,12 +135,10 @@ function FlascheVerknuepfen({ daten, gesperrt }: { daten: VerwaltungscheckDaten;
             );
           }}
         >
-          <Form.Item name="flascheId" label="Flasche" rules={[{ required: true, message: "Flasche wählen" }]}>
+          <Form.Item name="flascheId" label="Flasche" rules={[{ required: true, message: "Wähl eine Flasche." }]}>
             <Select
               aria-label="Flasche an anderem Ort"
               placeholder={daten.flaschenWoanders.length === 0 ? "Keine Flasche an einem anderen Ort" : "Flasche suchen"}
-              showSearch
-              optionFilterProp="label"
               options={daten.flaschenWoanders.map((f) => ({ value: f.id, label: `${f.name} · ${f.ortLabel}` }))}
             />
           </Form.Item>

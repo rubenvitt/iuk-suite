@@ -101,7 +101,7 @@ describe("EinheitenartWahl — der Weg aus dem Zwischenstand (DRK-309)", () => {
 
   it("behält den alten Stand und zeigt den Fachtext, wenn die Action ablehnt", async () => {
     mocks.setEinheitenart.mockResolvedValueOnce({
-      ok: false, fehler: "Einheit nicht gefunden.",
+      ok: false, fehler: "Diese Einheit gibt es nicht mehr. Lade die Seite neu.",
     });
     await mount(<EinheitenartWahl id="weg" einheitenart="fahrzeug" />);
 
@@ -110,7 +110,7 @@ describe("EinheitenartWahl — der Weg aus dem Zwischenstand (DRK-309)", () => {
 
     expect(istGewaehlt("Fahrzeug")).toBe(true);
     expect(istGewaehlt("Tasche")).toBe(false);
-    expect(document.body.textContent).toContain("Einheit nicht gefunden.");
+    expect(document.body.textContent).toContain("Diese Einheit gibt es nicht mehr. Lade die Seite neu.");
     // ⚠️ UND KEINE AUFFRISCHUNG: es gibt nichts Neues zu holen, und ein
     // `refresh()` hier holte den ALTEN Stand — was wie ein Zurückspringen
     // aussähe und die Fehlermeldung daneben Lügen strafte.
@@ -124,7 +124,7 @@ describe("EinheitenartWahl — der Weg aus dem Zwischenstand (DRK-309)", () => {
     await clickElement(artKnopf("Tasche"));
     await warte();
 
-    expect(document.body.textContent).toContain("Art konnte nicht gespeichert werden.");
+    expect(document.body.textContent).toContain("Die Art konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     expect(document.body.textContent).not.toContain("SQLITE intern und geheim");
     expect(istGewaehlt("Fahrzeug")).toBe(true);
     expect(mocks.refresh).not.toHaveBeenCalled();

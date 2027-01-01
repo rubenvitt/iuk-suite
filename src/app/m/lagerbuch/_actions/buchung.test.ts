@@ -315,7 +315,7 @@ describe("bucheZugang", () => {
     // ebenfalls `ok:false`. Der Traeger ist der FELDFEHLER.
     const ohne = await bucheZugang({ artikelId: "art-1", menge: 1 }, t.db);
     expect(ohne.ok).toBe(false);
-    expect(feldFehlerVon(ohne)?.chargeId).toBe("Genau eine Charge angeben");
+    expect(feldFehlerVon(ohne)?.chargeId).toBe("Wähl genau eine Charge.");
 
     const beides = await bucheZugang(
       { artikelId: "art-1", menge: 1, chargeId: "ch-1",
@@ -323,7 +323,7 @@ describe("bucheZugang", () => {
       t.db,
     );
     expect(beides.ok).toBe(false);
-    expect(feldFehlerVon(beides)?.chargeId).toBe("Genau eine Charge angeben");
+    expect(feldFehlerVon(beides)?.chargeId).toBe("Wähl genau eine Charge.");
 
     expect(geschrieben()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -335,7 +335,7 @@ describe("bucheZugang", () => {
       t.db,
     );
     expect(erg.ok).toBe(false);
-    expect(feldFehlerVon(erg)?.["neueCharge.verfall"]).toMatch(/YYYY-MM/);
+    expect(feldFehlerVon(erg)?.["neueCharge.verfall"]).toMatch(/muss ein Monat sein/);
     // Ohne die Regex laege jetzt eine Charge mit unlesbarem Verfall in der DB —
     // und mit ihr eine kaputte Ampel und eine kaputte FEFO-Sortierung.
     expect(t.db.select().from(chargen).all()).toHaveLength(1);
@@ -348,7 +348,7 @@ describe("bucheZugang", () => {
         t.db,
       );
       expect(erg.ok).toBe(false);
-      expect(feldFehlerVon(erg)?.menge).toMatch(/größer als 0/);
+      expect(feldFehlerVon(erg)?.menge).toMatch(/mindestens 1/);
     }
     expect(geschrieben()).toEqual([]);
   });
@@ -476,7 +476,7 @@ describe("bucheEntnahme", () => {
   it("lehnt ein INAKTIVES Fahrzeug als Ziel ab", async () => {
     const erg = await bucheEntnahme({ artikelId: "art-1", menge: 1, zielLagerortId: "fz-alt" }, t.db);
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg)).toMatch(/Fahrzeug/);
+    expect(fehlerVon(erg)).toMatch(/Das Ziel gibt es nicht mehr/);
     expect(geschrieben()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -488,7 +488,7 @@ describe("bucheEntnahme", () => {
     const erg = await bucheEntnahme(
       { artikelId: "art-1", menge: 1, zielLagerortId: "gibtsnicht" }, t.db);
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg)).toMatch(/Fahrzeug/);
+    expect(fehlerVon(erg)).toMatch(/Das Ziel gibt es nicht mehr/);
     expect(geschrieben()).toEqual([]);
   });
 
@@ -496,7 +496,7 @@ describe("bucheEntnahme", () => {
     const erg = await bucheEntnahme(
       { artikelId: "art-1", menge: 1, zielLagerortId: "lager-2" }, t.db);
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg)).toMatch(/Fahrzeug/);
+    expect(fehlerVon(erg)).toMatch(/Das Ziel gibt es nicht mehr/);
     expect(geschrieben()).toEqual([]);
   });
 
@@ -1495,7 +1495,7 @@ describe("DRK-193 — Treiberfehler gegen fachlichen Satz", () => {
       t.db,
     );
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg)).toBe("Zugang konnte nicht gebucht werden.");
+    expect(fehlerVon(erg)).toBe("Der Zugang konnte nicht gebucht werden. Versuch es bitte noch einmal.");
     expect(geschrieben()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -1513,7 +1513,7 @@ describe("DRK-193 — Treiberfehler gegen fachlichen Satz", () => {
       t.db,
     );
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg)).toBe("Entnahme konnte nicht gebucht werden.");
+    expect(fehlerVon(erg)).toBe("Die Entnahme konnte nicht gebucht werden. Versuch es bitte noch einmal.");
     expect(revalidiert).toEqual([]);
   });
 
@@ -1538,7 +1538,7 @@ describe("DRK-193 — Treiberfehler gegen fachlichen Satz", () => {
       t.db,
     );
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg)).toBe("Umlagerung konnte nicht gebucht werden.");
+    expect(fehlerVon(erg)).toBe("Die Umlagerung konnte nicht gebucht werden. Versuch es bitte noch einmal.");
     expect(revalidiert).toEqual([]);
   });
 });

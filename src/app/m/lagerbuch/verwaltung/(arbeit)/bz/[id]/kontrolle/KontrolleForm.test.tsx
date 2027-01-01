@@ -309,7 +309,7 @@ describe("KontrolleForm: Pflichtwerte (IDA-379)", () => {
     expect(await fehlertexte()).toEqual([
       "Bitte den Messwert eingeben.",
       "Bitte den Messwert eingeben.",
-      "Bitte Verfallsmonat auswählen.",
+      "Der Verfall der Kompressen fehlt.",
     ]);
     expect(mocks.kontrolleErfassen).not.toHaveBeenCalled();
   });
@@ -345,7 +345,7 @@ describe("KontrolleForm: Pflichtwerte (IDA-379)", () => {
     await fill("input[aria-label='Teststreifen']", "");
 
     await submitForm("form[aria-label='BZ-Kontrolle erfassen']");
-    expect(await fehlertexte()).toEqual(["Bitte eine Anzahl eingeben."]);
+    expect(await fehlertexte()).toEqual(["Die Anzahl der Teststreifen fehlt."]);
     expect(mocks.kontrolleErfassen).not.toHaveBeenCalled();
   });
 
@@ -420,10 +420,10 @@ describe("KontrolleForm: erwartete Action-Fehler", () => {
   it("bindet Feldfehler an die Controls, zeigt den allgemeinen Text und behält Eingaben", async () => {
     mocks.kontrolleErfassen.mockResolvedValueOnce({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
+      fehler: "Der Verfall muss ein Monat sein. Die Anzahl der Teststreifen ist zu groß.",
       feldFehler: {
-        kompresseVerfall: "Verfall muss YYYY-MM sein",
-        sticks: "Teststreifen dürfen höchstens 9999 sein",
+        kompresseVerfall: "Der Verfall muss ein Monat sein, zum Beispiel 03/2027.",
+        sticks: "Die Anzahl der Teststreifen darf höchstens 9999 sein.",
       },
     });
     await mount(<KontrolleForm beachtungAktiv={false} geraetId="bz-1" level1={LEVEL_1} level2={null} />);
@@ -432,18 +432,18 @@ describe("KontrolleForm: erwartete Action-Fehler", () => {
 
     await submitForm("form[aria-label='BZ-Kontrolle erfassen']");
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Bitte die markierten Felder prüfen."),
+      () => (document.body.textContent ?? "").includes("Der Verfall muss ein Monat sein. Die Anzahl der Teststreifen ist zu groß."),
       "allgemeiner Action-Fehler",
     );
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Verfall muss YYYY-MM sein")
+      () => (document.body.textContent ?? "").includes("Der Verfall muss ein Monat sein, zum Beispiel 03/2027.")
         && (document.body.textContent ?? "")
-          .includes("Teststreifen dürfen höchstens 9999 sein"),
+          .includes("Die Anzahl der Teststreifen darf höchstens 9999 sein."),
       "gebundene Feldfehler",
     );
 
-    expect(document.body.textContent).toContain("Verfall muss YYYY-MM sein");
-    expect(document.body.textContent).toContain("Teststreifen dürfen höchstens 9999 sein");
+    expect(document.body.textContent).toContain("Der Verfall muss ein Monat sein, zum Beispiel 03/2027.");
+    expect(document.body.textContent).toContain("Die Anzahl der Teststreifen darf höchstens 9999 sein.");
     expect(query<HTMLInputElement>("input[aria-label='Teststreifen']").value).toBe("42");
     expect(exists(".ant-alert-warning")).toBe(true);
   });
@@ -451,14 +451,14 @@ describe("KontrolleForm: erwartete Action-Fehler", () => {
   it("zeigt einen allgemeinen Action-Fehler ohne erfundene Feldzuordnung", async () => {
     mocks.kontrolleErfassen.mockResolvedValueOnce({
       ok: false,
-      fehler: "Gerät nicht gefunden.",
+      fehler: "Dieses Gerät gibt es nicht mehr. Lade die Seite neu.",
     });
     await mount(<KontrolleForm beachtungAktiv={false} geraetId="bz-verschwunden" level1={LEVEL_1} level2={null} />);
     await fuellePflicht();
 
     await submitForm("form[aria-label='BZ-Kontrolle erfassen']");
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Gerät nicht gefunden."),
+      () => (document.body.textContent ?? "").includes("Dieses Gerät gibt es nicht mehr. Lade die Seite neu."),
       "allgemeiner Fehler ohne Feldfehler",
     );
 

@@ -7,9 +7,9 @@ import styles from "./uav.module.css";
 const STATUS_TEXT: Record<SyncStatusWert, string> = {
   online: "Wieder online",
   offline: "Offline — Änderungen werden gespeichert",
-  syncing: "Synchronisiere …",
-  synced: "Synchronisiert",
-  fehler: "Sync fehlgeschlagen — wird wiederholt",
+  syncing: "Wird übertragen …",
+  synced: "Alles übertragen",
+  fehler: "Noch nicht übertragen. Der nächste Versuch läuft gleich von selbst.",
 };
 
 /** Wie lange die Erfolgsmeldung nach einer Störung stehen bleibt. */
@@ -26,9 +26,9 @@ const BESTAETIGUNG_MS = 6000;
  * verdeckte er beim Scrollen Einträge der Durchführungsliste. Die 96px
  * Bodenpolster von `.app` helfen nur am Seitenende, nicht mittendrin.
  *
- * SICHTBAR IST ER JETZT BEI: „Offline" und „Sync fehlgeschlagen" — den beiden
+ * SICHTBAR IST ER JETZT BEI: „Offline" und „Noch nicht übertragen" — den beiden
  * Zuständen, die jemanden etwas angehen —, und danach für die Dauer der
- * Erholung, bis die Bestätigung „Synchronisiert" nach {@link BESTAETIGUNG_MS}
+ * Erholung, bis die Bestätigung „Alles übertragen" nach {@link BESTAETIGUNG_MS}
  * verschwindet. Wer nie offline war, sieht ihn nie: ein Sync alle 60 Sekunden
  * ist kein Ereignis.
  *

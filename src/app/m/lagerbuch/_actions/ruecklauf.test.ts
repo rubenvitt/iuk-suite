@@ -255,7 +255,7 @@ describe("bucheRuecklauf — was es ablehnt", () => {
 
     expect(erg).toMatchObject({
       ok: false,
-      feldFehler: { chargeId: "Charge wählen", zielLagerortId: "Ziel wählen" },
+      feldFehler: { chargeId: "Wähl eine Charge.", zielLagerortId: "Wähl ein Ziel." },
     });
   });
 

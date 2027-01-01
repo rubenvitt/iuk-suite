@@ -24,7 +24,7 @@ describe("Briefkopf (Spec §4.4)", () => {
     expect(ladeBriefkopf(db)).toMatchObject({ organisation: "Kreisverband Muster", aktualisiertVon: "Jana", aktualisiertAm: T });
     expect(setzeOrganisation(db, { organisation: "   " }, WER, T)).toEqual({ ok: true });
     expect(ladeBriefkopf(db).organisation).toBeNull();
-    expect(setzeOrganisation(db, { organisation: "x".repeat(121) }, WER, T)).toEqual({ ok: false, fehler: "Höchstens 120 Zeichen." });
+    expect(setzeOrganisation(db, { organisation: "x".repeat(121) }, WER, T)).toEqual({ ok: false, fehler: "Die Organisation darf höchstens 120 Zeichen lang sein." });
     expect(setzeOrganisation(db, { organisation: "A", logo: "x" }, WER, T).ok).toBe(false);
   });
   it("PNG: gescannt, gespeichert, im Kopf als data:-URI", async () => {

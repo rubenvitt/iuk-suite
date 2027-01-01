@@ -290,7 +290,7 @@ export function HandlagerVerfallTabelle({
             .join("; ")}`);
         }
       } catch {
-        setFehler("Die Chargen konnten nicht ausgesondert werden.");
+        setFehler("Die Chargen konnten nicht ausgesondert werden. Versuch es bitte noch einmal.");
       } finally {
         sammelLaeuft.current = false;
       }

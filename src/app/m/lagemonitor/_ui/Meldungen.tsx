@@ -180,10 +180,10 @@ export function Meldungen({
                 maxLength={MELDUNG_MAX_ZEICHEN}
                 showCount
                 placeholder="zum Beispiel Nächste Lagebesprechung"
-                status={feldText ? "error" : undefined}
+                status={feldText ? "error" : undefined} aria-invalid={feldText ? true : undefined} aria-describedby={feldText ? `${basis}-text-hilfe` : undefined}
                 onChange={(e) => aendere(e.target.value, uhrzeit)}
               />
-              {feldText ? <div style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>{feldText}</div> : null}
+              {feldText ? <div id={`${basis}-text-hilfe`} style={{ ...SCHRIFT.neben, marginBlockStart: SPACE.xs }}>{feldText}</div> : null}
             </div>
             {/* IDA-396: beide Uhrzeiten nebeneinander, damit „Meldung anlegen" am Telefon ohne Scrollen im Bild steht. */}
             <div className={v.zeitfelder}>
@@ -195,7 +195,7 @@ export function Meldungen({
                   id={`${basis}-uhrzeit`}
                   type="time"
                   value={uhrzeit}
-                  status={feldUhr ? "error" : undefined}
+                  status={feldUhr ? "error" : undefined} aria-invalid={feldUhr ? true : undefined}
                   aria-describedby={feldUhr ? `${basis}-uhrzeit-hilfe` : undefined}
                   onChange={(e) => aendere(text, e.target.value)}
                 />
@@ -213,7 +213,7 @@ export function Meldungen({
                   id={`${basis}-ab`}
                   type="time"
                   value={anzeigenAb}
-                  status={feldAb ? "error" : undefined}
+                  status={feldAb ? "error" : undefined} aria-invalid={feldAb ? true : undefined}
                   aria-describedby={feldAb ? `${basis}-ab-hilfe` : undefined}
                   onChange={(e) => aendere(text, uhrzeit, kategorieId, e.target.value)}
                 />

@@ -38,7 +38,6 @@ export function Filterleiste({ basis, wahl, werte }: { basis: string; wahl: read
           value={werte[w.name] ?? ""}
           onChange={(v: string) => setze(w.name, v || null)}
           options={[{ value: "", label: w.alle }, ...w.optionen]}
-          showSearch={w.optionen.length > 8 ? { optionFilterProp: "label" } : false}
           style={{ width: "100%" }}
         />
       ))}

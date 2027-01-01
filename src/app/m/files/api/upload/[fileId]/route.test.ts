@@ -661,7 +661,7 @@ describe("Der Chunk-Weg", () => {
     const antwort = await put(DATEI_A, inhalt, { ab: 0, ende: true, typ: "image/png" });
 
     expect(antwort.status).toBe(413);
-    expect(((await antwort.json()) as { fehler: string }).fehler).toContain("Virenpruefung");
+    expect(((await antwort.json()) as { fehler: string }).fehler).toContain("Virenprüfung");
 
     expect(existsSync(teilPfad(DATEI_A))).toBe(false);
     expect(existsSync(zielPfad(DATEI_A))).toBe(false);
@@ -749,7 +749,7 @@ describe("Der Abbruch (DELETE)", () => {
     expect(antwort.status).toBe(409);
     // Der Loeschweg fuer fertige Dateien heisst `shareLoeschenAction` (T37) —
     // die Meldung muss den naechsten Schritt benennen.
-    expect(((await antwort.json()) as { fehler: string }).fehler).toMatch(/vollstaendig|abgeschlossen/i);
+    expect(((await antwort.json()) as { fehler: string }).fehler).toMatch(/vollständig übertragen/);
     expect(await holeDatei(DATEI_A)).toBeDefined();
   });
 

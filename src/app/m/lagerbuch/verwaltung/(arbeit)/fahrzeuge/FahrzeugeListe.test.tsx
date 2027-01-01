@@ -794,9 +794,9 @@ describe("NeuFahrzeug", () => {
   it("bindet Feldfehler, zeigt den allgemeinen Fehler und behält Modal sowie Werte", async () => {
     mocks.createFahrzeug.mockResolvedValueOnce({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
+      fehler: "Der Name fehlt. Diese Kennung gibt es schon.",
       feldFehler: {
-        name: "Name darf nicht leer sein",
+        name: "Der Name fehlt.",
         phantom: "Unsichtbar",
       },
     });
@@ -812,9 +812,9 @@ describe("NeuFahrzeug", () => {
       "Feldfehler am Namen",
     );
     expect(queryPortal(".ant-form-item-explain-error").textContent)
-      .toBe("Name darf nicht leer sein");
+      .toBe("Der Name fehlt.");
     expect(queryPortal(".ant-modal .ant-alert-warning").textContent)
-      .toContain("Bitte die markierten Felder prüfen.");
+      .toContain("Der Name fehlt. Diese Kennung gibt es schon.");
     expect(document.body.textContent).not.toContain("Unsichtbar");
     expect(queryPortal<HTMLInputElement>(".ant-modal input[aria-label='Name']").value).toBe(" X ");
     expect(queryPortal<HTMLInputElement>(".ant-modal input[aria-label='Kennung']").value)
@@ -839,7 +839,7 @@ describe("NeuFahrzeug", () => {
     );
     const text = queryPortal(".ant-modal .ant-alert-warning").textContent ?? "";
     expect(text).toContain(
-      _fall === "ok:false" ? "Einheit fachlich abgelehnt." : "Einheit konnte nicht angelegt werden.",
+      _fall === "ok:false" ? "Einheit fachlich abgelehnt." : "Die Einheit konnte nicht angelegt werden. Versuch es bitte noch einmal.",
     );
     expect(text).not.toContain("SQLITE intern und geheim");
     expect(queryPortal<HTMLInputElement>(".ant-modal input[aria-label='Name']").value)
@@ -868,7 +868,7 @@ describe("NeuFahrzeug", () => {
       "Feldfehler an der Art",
     );
     expect(queryPortal(".ant-form-item-explain-error").textContent)
-      .toBe("Fahrzeug oder Tasche wählen");
+      .toBe("Wähl als Art Fahrzeug oder Tasche.");
     expect(mocks.createFahrzeug).not.toHaveBeenCalled();
     expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
   });

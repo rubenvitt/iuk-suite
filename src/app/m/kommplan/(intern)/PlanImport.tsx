@@ -22,9 +22,9 @@ export function PlanImport() {
     e.target.value = ""; // dieselbe Datei noch einmal wählen löst wieder `change` aus
     if (!datei) return;
     setFehler(null);
-    if (datei.size > AUSTAUSCH_MAX_BYTES) { setFehler("Die Datei ist zu groß für einen Plan."); return; }
+    if (datei.size > AUSTAUSCH_MAX_BYTES) { setFehler("Die Datei ist zu groß für einen Plan. Nimm bitte eine Datei, die du hier exportiert hast."); return; }
     let roh: unknown;
-    try { roh = JSON.parse(await datei.text()); } catch { setFehler("Die Datei ist kein JSON und damit keine Plandatei."); return; }
+    try { roh = JSON.parse(await datei.text()); } catch { setFehler("Das ist keine Plandatei. Nimm bitte eine Datei, die du hier exportiert hast."); return; }
     setLaeuft(true);
     const r = await importierePlanAction(roh).catch(() => ({ ok: false as const, fehler: NETZFEHLER }));
     if (r.ok) { router.push(`/p/${r.id}`); return; }

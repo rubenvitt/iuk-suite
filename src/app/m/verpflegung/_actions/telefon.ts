@@ -11,6 +11,7 @@ import { datumLang, KATEGORIEN, mengeText } from "../_lib/mhd";
 import { Abgelehnt, artikelVorlaeufig, ausgabe, aussondern, eingang, type Wer } from "../_lib/schreiben";
 import type { Ergebnis, Fund } from "../_lib/typen";
 import { requireTelefonAktion, telefonAuditActor, type TelefonZugang } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 /*
  * Die Schreibwege am Telefon: per Helfer-Link ohne Anmeldung oder angemeldet mit Zugang (`requireTelefonAktion`).
@@ -20,7 +21,7 @@ import { requireTelefonAktion, telefonAuditActor, type TelefonZugang } from "../
 async function bucheAm(eingabe: unknown, schema: z.ZodType, arbeit: (wert: never, w: Wer) => Ergebnis): Promise<Ergebnis> {
   const z = await requireTelefonAktion();
   const r = schema.safeParse(eingabe);
-  if (!r.success) return { ok: false, fehler: "Bitte die Angaben prüfen.", feldFehler: feldFehlerAus(r.error) };
+  if (!r.success) return pruefFehler(r.error);
   return withAuditContext({ actor: telefonAuditActor(z) }, async (): Promise<Ergebnis> => {
     try {
       const e = arbeit(r.data as never, wer(z));

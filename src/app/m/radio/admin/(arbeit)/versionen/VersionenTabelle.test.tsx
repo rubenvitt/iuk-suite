@@ -712,14 +712,15 @@ describe("radio-Versionen: das Anlegefeld", () => {
      * ⛔ UND DER WERT BLEIBT STEHEN: nur der Erfolgsfall leert (`:32` steht INNERHALB des
      * `try`, hinter dem `await`) — sonst tippt der Bedienende seine Korrektur neu.
      */
-    anlegenMock.mockResolvedValue({ ok: false, fehler: "Diese Version existiert bereits" });
+    anlegenMock.mockResolvedValue({ ok: false, fehler: "Diese Version gibt es schon." });
     await mount(<NeuVersion />);
     await fill('[data-rolle="radio-neuversion-eingabe"]', "FW 12.3");
     await click('[data-rolle="radio-neuversion-anlegen"]');
 
     expect(query('[data-rolle="radio-neuversion-fehler"]').textContent).toBe(
-      "Diese Version existiert bereits",
+      "Diese Version gibt es schon.",
     );
+    expect(query('[data-rolle="radio-neuversion-eingabe"]').getAttribute("aria-invalid")).toBe("true");
     expect(query<HTMLInputElement>('[data-rolle="radio-neuversion-eingabe"]').value).toBe("FW 12.3");
   });
 
@@ -809,7 +810,7 @@ describe("radio-Versionen: die VIER Fehlerpfade der Flaeche", () => {
     {
       action: "versionZielSetzenAction",
       mock: zielMock,
-      fehler: "Zielversion konnte nicht gesetzt werden",
+      fehler: "Die Zielversion wurde nicht geändert. Lade die Seite neu und versuch es noch einmal.",
       griff: '[data-rolle="radio-versionen-fehler"]',
       ausloesen: async () => {
         await mount(<VersionenTabelle zeilen={[zeile({ isTarget: false })]} />);
@@ -821,7 +822,7 @@ describe("radio-Versionen: die VIER Fehlerpfade der Flaeche", () => {
       /** ⛔ Woertlich der Text, den `versionLoeschenAction` bei haengenden Geraeten zurueckgibt
        *  (1:1-Tafel Abschnitt E, `SoftwareVersionsPage.tsx:60`). */
       mock: loeschenMock,
-      fehler: "Version wird noch von 2 Gerät(en) genutzt",
+      fehler: "Diese Version ist noch auf 2 Geräten. Löschen geht erst, wenn kein Gerät sie mehr hat.",
       griff: '[data-rolle="radio-versionen-fehler"]',
       ausloesen: async () => {
         await mount(<VersionenTabelle zeilen={[zeile({ deviceCount: 0 })]} />);
@@ -832,7 +833,7 @@ describe("radio-Versionen: die VIER Fehlerpfade der Flaeche", () => {
     {
       action: "versionenSortierenAction",
       mock: sortierenMock,
-      fehler: "Reihenfolge konnte nicht gespeichert werden",
+      fehler: "Die Reihenfolge wurde nicht gespeichert. Lade die Seite neu und versuch es noch einmal.",
       griff: '[data-rolle="radio-versionen-fehler"]',
       ausloesen: async () => {
         await mount(
@@ -846,7 +847,7 @@ describe("radio-Versionen: die VIER Fehlerpfade der Flaeche", () => {
     {
       action: "versionAnlegenAction",
       mock: anlegenMock,
-      fehler: "Diese Version existiert bereits",
+      fehler: "Diese Version gibt es schon.",
       griff: '[data-rolle="radio-neuversion-fehler"]',
       ausloesen: async () => {
         await mount(<NeuVersion />);

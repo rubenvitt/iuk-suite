@@ -32,6 +32,7 @@ import { cookies } from "next/headers";
 import { restJeChargeFuerArtikelImBereich } from "../_lib/lesepfade/bestand";
 import { gegenbuchen, rueckgaengigBis } from "../_lib/schreibpfade/gegenbuchung";
 import { zeileGegenbuchbar } from "../_lib/vorgang";
+import { pruefSatz } from "@/core/formular/fehler";
 
 /**
  * DIE FUENF BUCHUNGSWEGE — und warum sie in EINER Datei stehen (H7).
@@ -83,7 +84,7 @@ import { zeileGegenbuchbar } from "../_lib/vorgang";
 const ZugangSchema = z
   .object({
     artikelId: z.string().min(1),
-    menge: z.coerce.number().int().positive("Menge muss größer als 0 sein"),
+    menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein."),
     chargeId: z.string().min(1).optional(),
     neueCharge: z
       .object({
@@ -93,7 +94,7 @@ const ZugangSchema = z
          * Regel samt gemeinsamem Topf steht in `zugangBuchen`.
          */
         chargenNr: z.string().trim().default(""),
-        verfall: z.string().regex(MONAT_REGEX, "Verfall muss YYYY-MM sein"),
+        verfall: z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027."),
       })
       .optional(),
     /**
@@ -110,7 +111,7 @@ const ZugangSchema = z
     zielLagerortId: z.string().min(1).optional(),
   })
   .refine((v) => Boolean(v.chargeId) !== Boolean(v.neueCharge), {
-    message: "Genau eine Charge angeben",
+    message: "Wähl genau eine Charge.",
     path: ["chargeId"],
   });
 
@@ -130,7 +131,7 @@ export async function bucheZugang(
       const feldFehler = zodFehler(geparst.error);
       return {
         ok: false,
-        fehler: "Bitte die markierten Felder prüfen.",
+        fehler: pruefSatz(feldFehler),
         ...(feldFehler ? { feldFehler } : {}),
       };
     }
@@ -199,7 +200,7 @@ export async function bucheZugang(
        */
       return {
         ok: false,
-        fehler: e instanceof BuchungAbgewiesen ? e.message : "Zugang konnte nicht gebucht werden.",
+        fehler: e instanceof BuchungAbgewiesen ? e.message : "Der Zugang konnte nicht gebucht werden. Versuch es bitte noch einmal.",
       };
     }
 
@@ -239,7 +240,7 @@ const ZielSchema = z.discriminatedUnion("art", [
 
 const EntnahmeSchema = z.object({
   artikelId: z.string().min(1),
-  menge: z.coerce.number().int().positive("Menge muss größer als 0 sein"),
+  menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein."),
   kommentar: z.string().trim().optional(),
   /*
    * Optionales Ziel-Fahrzeug: gesetzt -> Umlagerung Handlager -> Fahrzeug (der
@@ -261,7 +262,7 @@ export async function bucheEntnahme(
       const feldFehler = zodFehler(geparst.error);
       return {
         ok: false,
-        fehler: "Bitte die markierten Felder prüfen.",
+        fehler: pruefSatz(feldFehler),
         ...(feldFehler ? { feldFehler } : {}),
       };
     }
@@ -288,7 +289,7 @@ export async function bucheEntnahme(
            * zweites LAGER kaemen ueberdies ganz durch: beide existieren.
            */
           if (!istAktivesFahrzeug(tx, zielFahrzeug)) {
-            throw new BuchungAbgewiesen("Ziel ist kein gültiges, aktives Fahrzeug");
+            throw new BuchungAbgewiesen("Das Ziel gibt es nicht mehr, oder es ist stillgelegt. Wähl eine andere Einheit.");
           }
           gebucht = umlagerungAusBereich(tx, {
             artikelId: v.artikelId,
@@ -316,7 +317,7 @@ export async function bucheEntnahme(
       // Sentinel statt `Error` — Begruendung am `catch` von `bucheZugang`.
       return {
         ok: false,
-        fehler: e instanceof BuchungAbgewiesen ? e.message : "Entnahme konnte nicht gebucht werden.",
+        fehler: e instanceof BuchungAbgewiesen ? e.message : "Die Entnahme konnte nicht gebucht werden. Versuch es bitte noch einmal.",
       };
     }
 
@@ -371,11 +372,11 @@ const UmlagerungSchema = z
     chargeId: z.string().min(1),
     vonLagerortId: z.string().min(1),
     nachLagerortId: z.string().min(1),
-    menge: z.coerce.number().int().positive("Menge muss größer als 0 sein"),
+    menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein."),
     kommentar: z.string().trim().optional(),
   })
   .refine((v) => v.vonLagerortId !== v.nachLagerortId, {
-    message: "Quelle und Ziel müssen verschieden sein",
+    message: "Quelle und Ziel müssen verschieden sein.",
     path: ["nachLagerortId"],
   });
 
@@ -409,7 +410,7 @@ export async function bucheUmlagerung(
       const feldFehler = zodFehler(geparst.error);
       return {
         ok: false,
-        fehler: "Bitte die markierten Felder prüfen.",
+        fehler: pruefSatz(feldFehler),
         ...(feldFehler ? { feldFehler } : {}),
       };
     }
@@ -427,7 +428,7 @@ export async function bucheUmlagerung(
          */
         const charge = tx.select().from(chargen).where(eq(chargen.id, v.chargeId)).get();
         if (!charge || charge.artikelId !== v.artikelId) {
-          throw new BuchungAbgewiesen("Charge gehört nicht zu diesem Artikel");
+          throw new BuchungAbgewiesen("Diese Charge gehört nicht zu diesem Artikel. Lade die Seite neu.");
         }
 
         /*
@@ -439,11 +440,11 @@ export async function bucheUmlagerung(
          */
         const bereich = new Set(handlagerOrte(tx));
         if (!bereich.has(v.vonLagerortId) || !bereich.has(v.nachLagerortId)) {
-          throw new BuchungAbgewiesen("Umlagern geht nur zwischen Orten des Handlagers");
+          throw new BuchungAbgewiesen("Umlagern geht nur zwischen Orten des Handlagers.");
         }
         const stamm = ortStamm(tx);
         if (!stamm.get(v.nachLagerortId)?.aktiv) {
-          throw new BuchungAbgewiesen("Das Ziel ist stillgelegt und nimmt kein Material mehr auf");
+          throw new BuchungAbgewiesen("Das Ziel ist stillgelegt und nimmt kein Material mehr auf. Wähl einen anderen Ort.");
         }
 
         umgelagert = umlagerungVonOrt(tx, {
@@ -494,7 +495,7 @@ export async function bucheUmlagerung(
       // Sentinel statt `Error` — Begruendung am `catch` von `bucheZugang`.
       return {
         ok: false,
-        fehler: e instanceof BuchungAbgewiesen ? e.message : "Umlagerung konnte nicht gebucht werden.",
+        fehler: e instanceof BuchungAbgewiesen ? e.message : "Die Umlagerung konnte nicht gebucht werden. Versuch es bitte noch einmal.",
       };
     }
 
@@ -505,7 +506,7 @@ export async function bucheUmlagerung(
 
 const HelferEntnahmeSchema = z.object({
   artikelId: z.string().min(1),
-  menge: z.coerce.number().int().positive(),
+  menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein."),
   /** PFLICHT seit DRK-300 — siehe `ZielSchema`. */
   ziel: ZielSchema,
   /**
@@ -626,7 +627,7 @@ export async function bucheEntnahmeHelfer(
       const frueher = zeilenDerSendung(db, v.sendungId);
       if (frueher.length > 0) {
         if (frueher.some((z) => z.artikelId !== v.artikelId)) {
-          return { ok: false, grund: "eingabe", text: "Diese Buchung passt nicht zu diesem Artikel." };
+          return { ok: false, grund: "eingabe", text: "Diese Buchung gehört zu einem anderen Artikel. Bitte die Seite neu laden." };
         }
         return {
           ok: true,
@@ -860,7 +861,7 @@ export async function bucheEntnahmeHelfer(
  */
 const AuffuellSchema = z.object({
   artikelId: z.string().min(1),
-  menge: z.coerce.number().int().positive(),
+  menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein."),
   /**
    * PFLICHT, anders als in `ZugangSchema`. Dort ist ein fehlendes Ziel der
    * Altbestand („Schrank noch nicht zugeordnet"); hier ist die Wurzel eine
@@ -879,7 +880,7 @@ const AuffuellSchema = z.object({
        * Verfall" bei `PSEUDO_VERFALL`) und nimmt dafuer je Verfall EINEN Topf.
        */
       chargenNr: z.string().trim(),
-      verfall: z.string().regex(MONAT_REGEX),
+      verfall: z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027."),
     }),
   ]),
   /**
@@ -918,7 +919,7 @@ export async function bucheAuffuellung(
         const frueher = zeilenDerSendung(db, v.sendungId)[0];
         if (frueher) {
           if (frueher.artikelId !== v.artikelId) {
-            return { ok: false, grund: "eingabe", text: "Diese Buchung passt nicht zu diesem Artikel." };
+            return { ok: false, grund: "eingabe", text: "Diese Buchung gehört zu einem anderen Artikel. Bitte die Seite neu laden." };
           }
           const name = wareneingangsZiele(db).find((o) => o.id === frueher.lagerortId)?.name
             ?? ortStamm(db).get(frueher.lagerortId)?.name ?? "";

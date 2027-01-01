@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auditActor, withAuditContext } from "@/core/audit/server";
+import { pruefFehler, SEITE_VERALTET } from "@/core/formular/fehler";
 import { getDb } from "../_db/client";
 import type { Abgleichergebnis, Abgleichplan } from "../_lib/abgleich";
 import type { ActionAusgang, ActionErgebnis } from "../_lib/actionErgebnis";
@@ -44,7 +45,7 @@ const freigabeSchema = z.object({ ids: z.array(z.string().min(1).max(64)).max(5_
 export async function freigabeAction(eingabe: unknown): Promise<ActionErgebnis<number>> {
   const viewer = await requireHelferVerwaltenAktion();
   const p = freigabeSchema.safeParse(eingabe);
-  if (!p.success) return { ok: false, fehler: "Unbekannte Auswahl." };
+  if (!p.success) return { ok: false, fehler: SEITE_VERALTET };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const n = setzeFreigabe(getDb(), p.data.ids, p.data.wert);
     neuLaden();
@@ -54,7 +55,7 @@ export async function freigabeAction(eingabe: unknown): Promise<ActionErgebnis<n
 
 export async function neueFreigebenAction(wert: unknown): Promise<ActionAusgang> {
   const viewer = await requireHelferVerwaltenAktion();
-  if (typeof wert !== "boolean") return { ok: false, fehler: "Unbekannter Wert." };
+  if (typeof wert !== "boolean") return { ok: false, fehler: SEITE_VERALTET };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     schreibeEinstellung(getDb(), "neueFreigeben", wert);
     neuLaden();
@@ -65,7 +66,7 @@ export async function neueFreigebenAction(wert: unknown): Promise<ActionAusgang>
 /** Wechselt die Quelle (Demo, HiOrg, Excel-Datei); die Helfer der bisherigen werden gelöscht. */
 export async function quelleAction(quelle: unknown): Promise<ActionErgebnis<number>> {
   const viewer = await requireHelferVerwaltenAktion();
-  if (!(QUELLEN as readonly unknown[]).includes(quelle)) return { ok: false, fehler: "Unbekannte Quelle." };
+  if (!(QUELLEN as readonly unknown[]).includes(quelle)) return { ok: false, fehler: SEITE_VERALTET };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const n = wechsleQuelle(getDb(), quelle as Quelle);
     neuLaden();
@@ -93,13 +94,13 @@ export async function alleLoeschenAction(): Promise<ActionErgebnis<number>> {
   });
 }
 
-const zugangBezeichnung = z.string().trim().min(1, "Bitte eine Bezeichnung angeben, etwa „Lifeline Hub“.").max(80, "Höchstens 80 Zeichen.");
+const zugangBezeichnung = z.string().trim().min(1, "Bitte eine Bezeichnung angeben, etwa „Lifeline Hub“.").max(80, "Die Bezeichnung darf höchstens 80 Zeichen lang sein.");
 
 /** Legt einen Zugang für Lifeline Hub an (LLH-1194). Der Schlüssel steht nur in dieser Antwort. */
 export async function zugangAnlegenAction(bezeichnung: unknown): Promise<ActionErgebnis<{ schluessel: string }>> {
   const viewer = await requireHelferVerwaltenAktion();
   const b = zugangBezeichnung.safeParse(bezeichnung);
-  if (!b.success) return { ok: false, fehler: b.error.issues[0].message, feldFehler: { bezeichnung: b.error.issues[0].message } };
+  if (!b.success) return pruefFehler({ bezeichnung: b.error.issues[0].message });
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const { schluessel } = legeZugangAn(getDb(), b.data, anzeigeName(viewer));
     neuLaden();
@@ -110,7 +111,7 @@ export async function zugangAnlegenAction(bezeichnung: unknown): Promise<ActionE
 /** Widerruft einen Zugang; Lifeline Hub bekommt ab dann 401. */
 export async function zugangWiderrufenAction(id: unknown): Promise<ActionAusgang> {
   const viewer = await requireHelferVerwaltenAktion();
-  if (typeof id !== "string" || id.length === 0 || id.length > 64) return { ok: false, fehler: "Unbekannter Zugang." };
+  if (typeof id !== "string" || id.length === 0 || id.length > 64) return { ok: false, fehler: SEITE_VERALTET };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     if (!widerrufeZugang(getDb(), id)) return { ok: false, fehler: "Diesen Zugang gibt es nicht mehr." };
     neuLaden();
