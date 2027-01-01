@@ -132,7 +132,7 @@ export function PositionBlatt({ daten, position: p, bestand, pflege, onSchliesse
       {eintrag && dialog === "ruecklauf" ? (
         <RuecklaufDialog
           offen onSchliessen={() => setDialog(null)} fahrzeugId={ortId} artikelId={p.artikelId} artikelName={p.name} einheit={p.einheit}
-          chargen={eintrag.chargen} ziele={bestand!.ruecklaufZiele} einheitenart={bestand!.einheitenart} gesperrt={laeuft}
+          chargen={eintrag.chargen} ziele={bestand!.ruecklaufZiele} gesperrt={laeuft}
           schreibe={(aktion) => schreibe(p.artikelId, undefined, aktion)}
         />
       ) : null}

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { getDb, type DB } from "../../../_db/client";
 import { artikel as artikelTabelle } from "../../../_db/schema";
-import { ortZeile } from "../../../_lib/konstanten";
+import type { Pille } from "../../../_ui/Pillen";
+import { standortWerte } from "../../../_lib/standortWerte";
 import { ortStamm } from "../../../_lib/lesepfade/orte";
 import { JOURNAL_GRENZE } from "../../../_lib/grenzen";
 import {
@@ -21,14 +22,14 @@ import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
 
-export type JournalAuswahl = { value: string; label: string };
+
 
 export type JournalSeitenDaten = JournalParameterErgebnis & JournalErgebnis & {
   /** IDA-239 — was die Wahlen „Ort" und „Artikel" anbieten. */
-  optionen: { orte: JournalAuswahl[]; artikel: JournalAuswahl[] };
+  optionen: { orte: Pille[]; artikel: Pille[] };
 };
 
-const NACH_LABEL = (a: JournalAuswahl, b: JournalAuswahl) => a.label.localeCompare(b.label, "de");
+const NACH_LABEL = (a: Pille, b: Pille) => a.text.localeCompare(b.text, "de");
 
 /**
  * IDA-239 — DIE WAHLEN FÜR ORT UND ARTIKEL, mit stillgelegten: das Journal ist
@@ -36,14 +37,11 @@ const NACH_LABEL = (a: JournalAuswahl, b: JournalAuswahl) => a.label.localeCompa
  * sie wählen können. Lager vor Einheiten, je nach Name.
  */
 function journalOptionen(db: DB): JournalSeitenDaten["optionen"] {
-  const orte = [...ortStamm(db).values()]
-    .map((ort) => ({ value: ort.id, label: ortZeile(ort), lager: ort.typ === "lager" }))
-    .sort((a, b) => Number(b.lager) - Number(a.lager) || NACH_LABEL(a, b));
   return {
-    orte: orte.map(({ value, label }) => ({ value, label })),
+    orte: standortWerte([...ortStamm(db).values()]),
     artikel: db.select({ id: artikelTabelle.id, name: artikelTabelle.name })
       .from(artikelTabelle).all()
-      .map((zeile) => ({ value: zeile.id, label: zeile.name }))
+      .map((zeile) => ({ wert: zeile.id, text: zeile.name }))
       .sort(NACH_LABEL),
   };
 }
@@ -64,8 +62,8 @@ export function journalDaten(
 ): JournalSeitenDaten {
   const optionen = journalOptionen(db);
   const normalisiert = journalParameterAus(parameter, {
-    orte: new Set(optionen.orte.map((ort) => ort.value)),
-    artikel: new Set(optionen.artikel.map((eintrag) => eintrag.value)),
+    orte: new Set(optionen.orte.map((ort) => ort.wert)),
+    artikel: new Set(optionen.artikel.map((eintrag) => eintrag.wert)),
   });
   const ergebnis = journalEintraege(db, {
     ...normalisiert.filter,
@@ -102,18 +100,8 @@ function abrufFilterAus(daten: JournalSeitenDaten): JournalAbrufFilter {
 export function journalInhalt(daten: JournalSeitenDaten): ReactNode {
   return (
     <>
-      {/*
-        ⚠️ HIER STEHT KEINE ZAHL MEHR, und das ist der Punkt (DRK-331, vierte
-        Reviewrunde). Die Beschreibung entsteht SERVERSEITIG, EINMAL, aus der
-        ersten Seite — `JournalTable` laedt danach beim Scrollen nach. Der Satz
-        „100 Treffer geladen — weitere beim Scrollen" stand also weiter da,
-        waehrend 300 Zeilen auf dem Schirm waren, und auch noch, wenn es gar
-        keine weiteren mehr gab. Eine Zahl neben einer Tabelle ist eine Aussage
-        UEBER DIESE TABELLE; wer nachlaedt, muss sie dort fuehren, wo der Stand
-        liegt. `deckelText` wird deshalb jetzt in der Insel gerufen.
-      */}
       <SeitenKopf
-        titel="Journal"
+        titel="Buchungen"
       />
       <JournalFilter
         q={daten.werte.q}
@@ -132,9 +120,7 @@ export function journalInhalt(daten: JournalSeitenDaten): ReactNode {
           ? { ts: daten.naechsterCursor.ts.toISOString(), id: daten.naechsterCursor.id }
           : null}
         abrufFilter={abrufFilterAus(daten)}
-        leertext={daten.hatFilter
-          ? "Keine Buchung passt zu Suche, Ort, Artikel, Vorgang und Zeitraum."
-          : "Noch keine Buchung."}
+        leertext={daten.hatFilter ? "Kein Treffer" : "Noch keine Buchung"}
       />
     </>
   );
@@ -149,4 +135,4 @@ export default async function JournalSeite({
   return journalInhalt(journalDaten(getDb(), await searchParams));
 }
 
-export const metadata = { title: "Journal" };
+export const metadata = { title: "Buchungen" };

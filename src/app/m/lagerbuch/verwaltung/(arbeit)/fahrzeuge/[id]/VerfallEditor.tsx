@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Alert, Button, Dropdown, Typography, Flex, Select, type TableProps } from "antd";
+import { Alert, Button, Dropdown, Typography, Flex, type TableProps } from "antd";
 import {
   Kartentabelle,
   nachDatum,
@@ -37,6 +37,7 @@ import {
 import { STATUS_FILTER, STATUS_TEXT, statusAus } from "./reiter";
 import { useAdressParameter } from "./useAdressParameter";
 import { useVerfallStand } from "./useVerfallStand";
+import { Pillen } from "../../../../_ui/Pillen";
 
 const VERFALL_FEHLER = "Der Verfall konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
 
@@ -475,18 +476,11 @@ export function VerfallEditor({
                 onWert={setSuche}
                 platzhalter="Artikel oder Fach suchen…"
               />
-              <Select<string>
-                aria-label="Status filtern"
-                value={status ?? "alle"}
-                onChange={(wert) => setzeStatus(wert === "alle" ? null : wert)}
-                style={{ minWidth: 200 }}
-                virtual={false}
-                options={[
-                  { value: "alle", label: `alle · ${eintraege.length}` },
-                  ...STATUS_FILTER.map((schluessel) => ({
-                    value: schluessel,
-                    label: `${STATUS_TEXT[schluessel]} · ${zahlen[schluessel]}`,
-                  })),
+              <Pillen
+                name="Status filtern" wert={status ?? "alle"} onWert={(wert) => setzeStatus(wert === "alle" ? null : wert)}
+                werte={[
+                  { wert: "alle", text: "Alle", zahl: eintraege.length },
+                  ...STATUS_FILTER.map((schluessel) => ({ wert: schluessel, text: STATUS_TEXT[schluessel], zahl: zahlen[schluessel] })),
                 ]}
               />
               <Trefferanzeige gezeigt={gefiltert.length} gesamt={eintraege.length} />
@@ -588,7 +582,6 @@ export function VerfallEditor({
           einheit={gewaehlt.einheit}
           chargen={gewaehlt.chargen}
           ziele={ruecklaufZiele}
-          einheitenart={einheitenart}
           gesperrt={laeuft}
           // Derselbe Trichter wie beim Aussondern und aus demselben Grund: ob
           // die Verfallsangabe fällt, entscheidet die Transaktion.

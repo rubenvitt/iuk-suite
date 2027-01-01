@@ -2,9 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Form, Input, InputNumber, Modal, Select } from "antd";
+import { Alert, Button, Form, Input, InputNumber, Modal } from "antd";
 import { flascheSpeichern } from "../../../_actions/sauerstoff";
-import { standortMeta } from "../../../_lib/konstanten";
 import type { LagerortOption as Lagerort } from "../../../_lib/lesepfade/bz";
 import {
   wechselGrenzeBar,
@@ -15,6 +14,7 @@ import {
 import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { FachFeld } from "../../../_ui/FachFeld";
+import { PillenFeld, standortWerte } from "../../../_ui/Pillen";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
@@ -27,15 +27,10 @@ type Werte = {
   fachLabel?: string;
 };
 
-type LagerortOption = {
-  label: string;
-  value: string;
-};
-
 export function NeuFlasche({
   lagerorte,
   vorgabeLagerortId,
-  ausloeser = "primaer",
+  ausloeser = "knopf",
   offen: vonAussen = false,
   onSchliessen,
 }: {
@@ -43,7 +38,7 @@ export function NeuFlasche({
   /** Wie bei `NeuGeraet`: belegt den Standort vor, eigener Entwurfsschlüssel je Ort. */
   vorgabeLagerortId?: string;
   /** `neutral`: ein einfacher Knopf statt der Primäraktion; `keiner`: ein Menüeintrag öffnet den Dialog. */
-  ausloeser?: "primaer" | "neutral" | "keiner";
+  ausloeser?: "knopf" | "keiner";
   offen?: boolean;
   onSchliessen?: () => void;
 }) {
@@ -107,11 +102,10 @@ export function NeuFlasche({
     <>
       {ausloeser === "keiner" ? null : (
         <Button
-          type={ausloeser === "primaer" ? "primary" : "default"}
           icon={<Ikone name="plus" groesse={16} />}
           onClick={oeffnen}
         >
-          Neue Sauerstoffflasche
+          Neue Flasche
         </Button>
       )}
       <Modal
@@ -155,18 +149,10 @@ export function NeuFlasche({
             label="Standort"
             rules={[{ required: true, message: "Wähl einen Standort." }]}
           >
-            <Select<string, LagerortOption>
-              aria-label="Standort"
-              // DRK-309: eine Flasche hängt an einer Einheit wie ein Gerät.
-              options={lagerorte.map((lagerort) => ({
-                value: lagerort.id,
-                label: `${lagerort.name} · ${standortMeta(lagerort)}`,
-              }))}
-              virtual={false}
-            />
+            <PillenFeld name="Standort" werte={standortWerte(lagerorte)} />
           </Form.Item>
-          <FachFeld lagerorte={lagerorte} lagerortId={lagerortId} wo="die Flasche" />
-          <Form.Item name="groesseLiter" label="Größe in Litern (optional)">
+          <FachFeld lagerorte={lagerorte} lagerortId={lagerortId} />
+          <Form.Item name="groesseLiter" label="Größe in Litern">
             <InputNumber
               aria-label="Größe in Litern"
               min={1}
@@ -191,7 +177,7 @@ export function NeuFlasche({
           </Form.Item>
           <Form.Item
             name="wechselAbProzent"
-            label="Wechselhinweis ab (% vom Nennfülldruck)"
+            label={typeof nenn === "number" && nenn > 0 && typeof prozent === "number" ? `Wechseln ab ${wechselGrenzeBar(nenn, prozent)} bar` : "Wechseln ab"}
             initialValue={O2_WECHSEL_VORGABE_PROZENT}
             rules={[
               { required: true, message: "Der Grenzwert für den Wechselhinweis fehlt." },
@@ -202,11 +188,6 @@ export function NeuFlasche({
                 message: `Zwischen ${O2_WECHSEL_MIN_PROZENT} und ${O2_WECHSEL_MAX_PROZENT} %`,
               },
             ]}
-            extra={
-              typeof nenn === "number" && nenn > 0 && typeof prozent === "number"
-                ? `Der Hinweis erscheint ab ${wechselGrenzeBar(nenn, prozent)} bar und darunter.`
-                : "Die Vorgabe sind 25 % — bei 200 bar Nennfülldruck sind das 50 bar."
-            }
           >
             <InputNumber
               aria-label="Wechselhinweis ab Prozent vom Nennfülldruck"

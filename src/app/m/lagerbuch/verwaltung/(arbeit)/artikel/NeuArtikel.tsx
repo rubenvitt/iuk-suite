@@ -2,9 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Form, Input, InputNumber, Modal } from "antd";
+import { Alert, App, Form, Input, InputNumber, Modal } from "antd";
 import { createArtikel } from "../../../_actions/artikel";
-import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { KategorieEingabe } from "../../../_ui/KategorieEingabe";
@@ -33,13 +32,15 @@ const FORM_FELDER = new Set<keyof ArtikelWerte>([
 ]);
 
 export function NeuArtikel({
-  kategorien = [], onAngelegt,
+  kategorien = [], offen, onSchliessen, onAngelegt,
 }: {
   kategorien?: readonly string[];
+  /** Der Auslöser steht im Menü der Liste (IDA-538). */
+  offen: boolean;
+  onSchliessen: () => void;
   /** IDA-378 — die Liste oeffnet danach die Schublade des neuen Artikels. */
   onAngelegt?: (id: string) => void;
 }) {
-  const [offen, setOffen] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   /**
    * IDA-378 — der Name, zu dem die Warnung „gibt es schon" steht. Der naechste
@@ -55,16 +56,10 @@ export function NeuArtikel({
   const entwurf = useFormEntwurf(form, "lagerbuch:neu-artikel");
   const router = useRouter();
 
-  function oeffnen(): void {
-    setFehler(null);
-    setDublette(null);
-    setOffen(true);
-  }
-
   function schliessen(): void {
     setFehler(null);
     setDublette(null);
-    setOffen(false);
+    onSchliessen();
     entwurf.verwerfen();
   }
 
@@ -101,13 +96,6 @@ export function NeuArtikel({
 
   return (
     <>
-      <Button
-        type="primary"
-        icon={<Ikone name="plus" groesse={16} />}
-        onClick={oeffnen}
-      >
-        Neuer Artikel
-      </Button>
       <Modal
         open={offen || entwurf.wiederhergestellt}
         title="Neuer Artikel"

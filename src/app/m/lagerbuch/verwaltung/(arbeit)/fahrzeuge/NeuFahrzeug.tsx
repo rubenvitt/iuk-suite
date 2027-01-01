@@ -2,13 +2,14 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Form, Input, Modal, Select } from "antd";
+import { Alert, Button, Form, Input, Modal } from "antd";
 import { createFahrzeug } from "../../../_actions/fahrzeuge";
 import { fahrzeugTemplateZuweisen } from "../../../_actions/templates";
 import type { Einheitenart } from "../../../_lib/konstanten";
 import type { StammAuswahl } from "../../../_lib/stammAbgleich";
 import { verwaltungDetailPfad } from "../../../_lib/verwaltungPfad";
 import { Ikone } from "../../../_ui/ikonen";
+import { PillenFeld } from "../../../_ui/Pillen";
 import p from "../../../_ui/pillen.module.css";
 import modul from "../../../_ui/verwaltung.module.css";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
@@ -137,12 +138,9 @@ export function NeuFahrzeug({ stammAuswahl = [], artVorgabe, vorlagen = [] }: {
               label="Fahrzeug aus der Fahrzeugverwaltung"
               rules={[{ required: true, message: "Wähl ein Fahrzeug." }]}
             >
-              <Select
-                aria-label="Fahrzeug aus der Fahrzeugverwaltung"
-                options={stammAuswahl.map((s) => ({
-                  value: s.id,
-                  label: s.kennzeichen ? `${s.name} · ${s.kennzeichen}` : s.name,
-                }))}
+              <PillenFeld
+                name="Fahrzeug aus der Fahrzeugverwaltung"
+                werte={stammAuswahl.map((s) => ({ wert: s.id, text: s.kennzeichen ? `${s.name}, ${s.kennzeichen}` : s.name }))}
               />
             </Form.Item>
           ) : (

@@ -1270,7 +1270,7 @@ describe("§7.1 — die Ansichtsklasse wird nicht still unterlaufen", () => {
       "EinheitEingabe.tsx", "AufStueckUmstellen.tsx", "ReihenfolgeDialog.tsx",
       "feldFehler.ts",
       // IDA-538: das Fachblatt der Verwaltung (Fahrzeuge, Taschen, Vorlagen), `_ui/fachblatt/`.
-      "FachBlatt.tsx", "FachInhalt.tsx", "PositionBlatt.tsx", "Umlegen.tsx", "VerbundeneEinheiten.tsx",
+      "FachBlatt.tsx", "FachInhalt.tsx", "WeitereTaten.tsx", "Blatt.tsx", "PositionBlatt.tsx", "Umlegen.tsx", "VerbundeneEinheiten.tsx",
     ]);
     //
     // NACHTRAG 16.09.2026 (DRK-313): `auffuellen/` kommt als fuenfter Ast dazu.

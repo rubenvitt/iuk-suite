@@ -43,24 +43,25 @@ export const LAGERBUCH_NAV: SuiteNavItem[] = [
 
   { key: "geraete", title: "Geräte", href: "/verwaltung/geraete", ikon: "geraete", stichworte: ["MTK", "Medizingerät", "Medizinprodukt"] },
   { key: "sauerstoff", title: "Sauerstoff", href: "/verwaltung/sauerstoff", ikon: "sauerstoff", unter: "geraete", stichworte: ["O2", "Flasche", "Fülldruck"] },
-  { key: "bz", title: "BZ-Kontrolle", href: "/verwaltung/bz", ikon: "bz", unter: "geraete", stichworte: ["Blutzucker", "BZ-Gerät", "prüfen"] },
+  { key: "bz", title: "Blutzucker", href: "/verwaltung/bz", ikon: "bz", unter: "geraete", stichworte: ["BZ-Kontrolle", "BZ-Gerät", "prüfen"] },
 
-  { key: "journal", title: "Journal", menueTitel: "Verlauf", href: "/verwaltung/journal", ikon: "journal", stichworte: ["Buchungen"] },
-  { key: "checks", title: "Durchgeführte Checks", href: "/verwaltung/checks", ikon: "checks", unter: "journal", stichworte: ["Fahrzeugcheck", "Prüfprotokoll"] },
+  { key: "journal", title: "Buchungen", menueTitel: "Verlauf", href: "/verwaltung/journal", ikon: "journal", stichworte: ["Journal"] },
+  { key: "checks", title: "Checks", href: "/verwaltung/checks", ikon: "checks", unter: "journal", stichworte: ["Durchgeführte Checks", "Fahrzeugcheck", "Prüfprotokoll"] },
   { key: "maengel", title: "Mängel", href: "/verwaltung/maengel", ikon: "maengel", unter: "journal", stichworte: ["defekt", "Schaden", "Meldung"] },
+  { key: "inventuren", title: "Inventuren", href: "/verwaltung/inventur/verlauf", ikon: "inventur", unter: "journal", stichworte: ["Inventurverlauf", "Differenzen"] },
   { key: "verbrauch", title: "Verbrauch", href: "/verwaltung/verbrauch", ikon: "verbrauch", unter: "journal", stichworte: ["Einsatz", "Fehlmenge", "verbraucht"] },
   { key: "statistik", title: "Statistik", href: "/verwaltung/statistik", ikon: "statistik", unter: "journal", stichworte: ["Auswertung", "Monate"] },
 
-  { key: "lagerorte", title: "Lagerorte", menueTitel: "Einrichten", href: "/verwaltung/lagerorte", ikon: "einstellungen", stichworte: ["Handlager", "Schrank", "Regal"] },
+  { key: "lagerorte", title: "Schränke", menueTitel: "Einrichten", href: "/verwaltung/lagerorte", ikon: "einstellungen", stichworte: ["Lagerorte", "Handlager", "Regal"] },
   // DRK-406: die Ortskarten vor den Artikeletiketten, weil mit ihren Codes der ganze Helfer-Weg anfängt.
   { key: "ortsetiketten", title: "Ortsetiketten", href: "/verwaltung/ortsetiketten", ikon: "ortsetiketten", unter: "lagerorte", stichworte: ["QR-Karte", "Ortskarte"] },
   { key: "etiketten", title: "Artikeletiketten", href: "/verwaltung/etiketten", ikon: "etiketten", unter: "lagerorte", stichworte: ["Barcode", "Aufkleber"] },
-  { key: "tokens", title: "Zugangscodes", href: "/verwaltung/tokens", ikon: "tokens", unter: "lagerorte", stichworte: ["Kärtchen", "Token"] },
+  { key: "tokens", title: "Codes", href: "/verwaltung/tokens", ikon: "tokens", unter: "lagerorte", stichworte: ["Zugangscodes", "Kärtchen", "Token"] },
   { key: "import", title: "Import", href: "/verwaltung/import", ikon: "import", unter: "lagerorte", stichworte: ["CSV", "Excel", "hochladen"] },
 ];
 
-/** Seiten eines Bereichs, die als Knopf oder Menüpunkt erreichbar sind statt als Reiter (Kopf dieser Datei). */
-export const OHNE_REITER: readonly string[] = ["pruefen", "zaehlung", "fachplaene", "entnahme", "auffuellen"];
+/** Seiten eines Bereichs, die als Knopf oder Menüpunkt erreichbar sind statt als Reiter (Kopf dieser Datei). Das Lager hat seinen eigenen Kopf, `LagerKopf.tsx`. */
+export const OHNE_REITER: readonly string[] = ["pruefen", "zaehlung", "fachplaene", "entnahme", "auffuellen", "verfall", "bestellung", "inventur", "entnahmebox", "bundlager"];
 
 /** Die Reiter eines Bereichs; einer allein ist keine Auswahl. */
 export function bereichsreiter(bereich: string): SuiteNavItem[] {

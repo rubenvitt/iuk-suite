@@ -23,7 +23,6 @@
  */
 import { useState, useTransition } from "react";
 import { Alert, Button, Flex } from "antd";
-import Link from "next/link";
 import { SPACE } from "@/core/theme/tokens";
 import { ersetzeAlteOrtCodesAmOrt } from "../../../_actions/ortCodes";
 import { Ikone } from "../../../_ui/ikonen";
@@ -82,14 +81,6 @@ export function OrtsetikettenChrome({
 
   return (
     <div className="lb-nichtDrucken" data-testid="lb-ort-chrome">
-      <Link href="/verwaltung">
-        {/* 6 liegt nicht auf der SPACE-Skala (4/8/12/16/24/32) — enger Abstand
-            zwischen Zeichen und Text, kein Skalenwert ohne sichtbaren Sprung. */}
-        <Flex align="center" gap={6}>
-          <Ikone name="pfeil-links" groesse={15} />
-          Zurück zur Verwaltung
-        </Flex>
-      </Link>
 
       <Flex align="center" justify="space-between" gap={SPACE.md} style={{ marginBlock: SPACE.md }}>
         <div>
@@ -177,9 +168,6 @@ export function OrtsetikettenChrome({
             data-testid="lb-ort-anleitung"
           >
             Helfer-Anleitung (PDF)
-          </Button>
-          <Button type="primary" onClick={() => window.print()} icon={<Ikone name="drucken" groesse={16} />}>
-            Drucken
           </Button>
         </Flex>
       </Flex>

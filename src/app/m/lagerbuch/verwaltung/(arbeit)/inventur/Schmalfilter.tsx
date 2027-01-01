@@ -26,11 +26,13 @@
  * und muss nicht mehr `-1` melden (Falle 14, `aria-rowcount`).
  */
 
-import { Flex, Select } from "antd";
-import { SPACE } from "@/core/theme/tokens";
+import { useState } from "react";
+import { Button } from "antd";
 import type { FilterZustand } from "@/core/tabelle";
 import { NurSchmal } from "@/core/tabelle";
 import type { KategorieOption } from "../../../_lib/kategorie";
+import { Blatt } from "../../../_ui/fachblatt/Blatt";
+import { Gruppe, Zeile } from "../../../_ui/fachblatt/Liste";
 
 export function Schmalfilter({ kategorien, faecher, zustand, onZustand }: {
   kategorien: readonly KategorieOption[];
@@ -39,6 +41,7 @@ export function Schmalfilter({ kategorien, faecher, zustand, onZustand }: {
   zustand: FilterZustand;
   onZustand: (zustand: FilterZustand) => void;
 }) {
+  const [offen, setOffen] = useState(false);
   function setze(spalte: "kategorie" | "fach", werte: string[]): void {
     // ⚠️ LEER HEISST `null`, NICHT `[]`. antd behandelt beides gleich, aber
     // `angezeigteAnzahl` liest `filteredValue` woertlich — ein leeres Feld
@@ -47,38 +50,32 @@ export function Schmalfilter({ kategorien, faecher, zustand, onZustand }: {
     onZustand({ ...zustand, [spalte]: werte.length > 0 ? werte : null });
   }
 
-  return (
-    // ⚠️ DER MANTEL TRAEGT DIE SICHTBARKEIT, NICHT DIE `Flex` SELBST. Die Klasse
-    // direkt an das antd-Bauteil zu haengen war der erste Anlauf, und die
-    // Leiste stand bei 1280px trotzdem da: `.ant-flex { display: flex }` ist
-    // genauso einklassig und kommt zur Laufzeit danach (Falle 5, Begruendung
-    // bei `NurSchmal`). Die Leiste teilt die Sichtbarkeitsregel der Karten —
-    // sie verschwindet mit ihnen, sobald es Spaltenkoepfe gibt.
-    <NurSchmal data-rolle="schmalfilter">
-      <Flex gap={SPACE.sm} wrap style={{ marginBlockEnd: SPACE.md }}>
-        {kategorien.length > 0 ? (
-          <Select<string[]>
-            mode="multiple"
-            aria-label="Kategorie filtern"
-            placeholder="Kategorie"
-            style={{ minWidth: 160, flex: "1 1 160px" }}
-            value={(zustand.kategorie ?? []).map(String)}
-            onChange={(werte) => setze("kategorie", werte)}
-            options={kategorien.map((o) => ({ value: o.schluessel, label: o.label }))}
-            virtual={false}
+  const gewaehlt = (spalte: "kategorie" | "fach") => (zustand[spalte] ?? []).map(String);
+  const gruppe = (titel: string, spalte: "kategorie" | "fach", werte: { wert: string; text: string }[]) => {
+    const an = gewaehlt(spalte);
+    return werte.length === 0 ? null : (
+      <Gruppe titel={titel}>
+        {werte.map((w) => (
+          <Zeile
+            key={w.wert} id={w.wert} name={w.text} an={an.includes(w.wert)}
+            onAn={() => setze(spalte, an.includes(w.wert) ? an.filter((x) => x !== w.wert) : [...an, w.wert])}
           />
-        ) : null}
-        <Select<string[]>
-          mode="multiple"
-          aria-label="Fach filtern"
-          placeholder="Fach"
-          style={{ minWidth: 160, flex: "1 1 160px" }}
-          value={(zustand.fach ?? []).map(String)}
-          onChange={(werte) => setze("fach", werte)}
-          options={faecher.map((f) => ({ value: f, label: f }))}
-          virtual={false}
-        />
-      </Flex>
+        ))}
+      </Gruppe>
+    );
+  };
+  const anzahl = gewaehlt("kategorie").length + gewaehlt("fach").length;
+  return (
+    <NurSchmal data-rolle="schmalfilter">
+      <Button onClick={() => setOffen(true)}>{anzahl > 0 ? `Filter ${anzahl}` : "Filter"}</Button>
+      {offen ? (
+        <Blatt titel="Was wird gezählt?" onZu={() => setOffen(false)}>
+          <div>
+            {gruppe("Kategorie", "kategorie", kategorien.map((o) => ({ wert: o.schluessel, text: o.label })))}
+            {gruppe("Fach", "fach", faecher.map((f) => ({ wert: f, text: f })))}
+          </div>
+        </Blatt>
+      ) : null}
     </NurSchmal>
   );
 }

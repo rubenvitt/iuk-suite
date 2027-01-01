@@ -31,10 +31,8 @@
  * Icons8 (`core/ikonen`) ausschliesslich ueber `_ui/ikonen.tsx`, nicht per Direkt-
  * import. Die Union fuehrt `pfeil-links` und `drucken` bereits.
  */
-import { Button, Flex } from "antd";
-import Link from "next/link";
+import { Flex } from "antd";
 import { SPACE } from "@/core/theme/tokens";
-import { Ikone } from "../../../_ui/ikonen";
 
 export function EtikettenChrome({ basis }: { basis: string }) {
   return (
@@ -47,15 +45,6 @@ export function EtikettenChrome({ basis }: { basis: string }) {
         antd-Klasse, nicht als Inline-Style, und bleibt damit fuer den Scan
         unsichtbar.
       */}
-      <Link href="/verwaltung">
-        {/* 6 liegt nicht auf der SPACE-Skala (4/8/12/16/24/32) -- enger
-            Abstand zwischen Pfeil-Icon und Text, kein Skalenwert ohne
-            sichtbaren Sprung. */}
-        <Flex align="center" gap={6}>
-          <Ikone name="pfeil-links" groesse={15} />
-          Zurück zur Verwaltung
-        </Flex>
-      </Link>
 
       <Flex align="center" justify="space-between" gap={SPACE.md} style={{ marginBlock: SPACE.md }}>
         <div>
@@ -78,9 +67,6 @@ export function EtikettenChrome({ basis }: { basis: string }) {
             Alle QR-Codes zeigen auf {basis}
           </p>
         </div>
-        <Button type="primary" onClick={() => window.print()} icon={<Ikone name="drucken" groesse={16} />}>
-          Drucken
-        </Button>
       </Flex>
     </div>
   );

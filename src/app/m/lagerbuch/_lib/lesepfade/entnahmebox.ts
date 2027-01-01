@@ -35,7 +35,7 @@ import { quelleAufloeser } from "../../_db/quelle";
 import { artikel, buchungen, lagerorte } from "../../_db/schema";
 import { verfallSchwellen, verfallStatus, type Ampel } from "../domain/verfall";
 import { chargeText } from "../format";
-import { ENTNAHMEBOX_ID, standortZeile } from "../konstanten";
+import { ENTNAHMEBOX_ID } from "../konstanten";
 import { ENTNAHMEBOX_PRAEFIX } from "../vorgang";
 import { chargenJeArtikelAmLagerort, type ChargeZeile } from "./artikel";
 import { bestandJeArtikelAnOrt, type Leser } from "./bestand";
@@ -413,7 +413,7 @@ export function letzteBoxZugaenge(db: DB, grenze = 25): BoxZugang[] {
         artikelName: a?.name ?? b.artikelId,
         menge: b.menge,
         einheit: a?.einheit ?? "",
-        herkunft: quelle ? standortZeile(quelle) : null,
+        herkunft: quelle?.name ?? null,
         wer: wer(b.quelleTyp, b.quelleId),
       };
     });

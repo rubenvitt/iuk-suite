@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Form, Input, InputNumber, Modal } from "antd";
+import { Alert, Button, Form, Input, Modal } from "antd";
 import type { LagerId } from "../../../_lib/konstanten";
 import { createSchrank } from "../../../_actions/lagerorte";
 import { Ikone } from "../../../_ui/ikonen";
@@ -16,7 +16,9 @@ import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
  * `fahrzeuge/NeuFahrzeug.tsx` (Modal, Verriegelung gegen Doppelabsenden,
  * Feldfehler am Feld, allgemeiner Fehler daneben, Schliessen nur bei Erfolg).
  */
-export function NeuSchrank({ lagerId }: {
+export function NeuSchrank({ lagerId, sortierung }: {
+  /** Der neue Schrank kommt ans Ende der Reihe. */
+  sortierung?: number;
   /** IDA-450: das Lager, an das der neue Schrank kommt; ohne Angabe der Handlager. */
   lagerId?: LagerId;
 } = {}) {
@@ -50,7 +52,7 @@ export function NeuSchrank({ lagerId }: {
 
     start(async () => {
       try {
-        const ergebnis = await createSchrank(lagerId ? { ...werte, lagerId } : werte);
+        const ergebnis = await createSchrank({ sortierung, ...werte, ...(lagerId ? { lagerId } : {}) });
         if (!ergebnis.ok) {
           markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
@@ -72,7 +74,6 @@ export function NeuSchrank({ lagerId }: {
   return (
     <>
       <Button
-        type="primary"
         icon={<Ikone name="plus" groesse={16} />}
         onClick={oeffnen}
       >
@@ -112,9 +113,6 @@ export function NeuSchrank({ lagerId }: {
           </Form.Item>
           <Form.Item name="zugangshinweis" label="Zugangshinweis">
             <Input aria-label="Zugangshinweis" autoComplete="off" />
-          </Form.Item>
-          <Form.Item name="sortierung" label="Reihenfolge">
-            <InputNumber aria-label="Reihenfolge" style={{ width: "100%" }} />
           </Form.Item>
         </Form>
         {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}

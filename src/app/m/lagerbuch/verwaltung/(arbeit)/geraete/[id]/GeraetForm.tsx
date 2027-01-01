@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Alert, Button, Checkbox, DatePicker, Form, Input, Radio, Select } from "antd";
+import { Alert, Button, Checkbox, DatePicker, Form, Input } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { useRouter } from "next/navigation";
 import { enterUebernimmtNurDasFeld } from "@/core/formular/enter";
-import { Felder } from "@/core/seite/Seite";
+import { FELD_BREIT, Felder } from "@/core/seite/Seite";
 import { SPACE } from "@/core/theme/tokens";
 import { geraetSpeichern } from "../../../../_actions/geraete";
-import { standortMeta } from "../../../../_lib/konstanten";
 import type { LagerortOption as Lagerort } from "../../../../_lib/lesepfade/bz";
 import type { ActionErgebnis } from "../../../../_lib/actionErgebnis";
 import { WAEHLER_IM_BILD } from "@/core/theme/waehlerImBild";
@@ -16,6 +15,7 @@ import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { fingerabdruck } from "@/core/entwurf/ablage";
 import { EntwurfZeile } from "../../../../_ui/EntwurfZeile";
 import { FachFeld } from "../../../../_ui/FachFeld";
+import { GERAET_KLASSEN, PillenFeld, standortWerte } from "../../../../_ui/Pillen";
 import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
 export type GeraetInitial = {
@@ -47,11 +47,6 @@ type Werte = {
   selbsttest?: boolean;
   immerPruefen?: boolean;
   fachLabel?: string;
-};
-
-type LagerortSelectOption = {
-  value: string;
-  label: string;
 };
 
 const FORM_FELDER = [
@@ -127,10 +122,6 @@ export function GeraetForm({
    * Artikelschublade und bei den Zugangs-Codes; das Handlager sagt „Lager"
    * und nicht „nicht zugeordnet" (Begründung an `standortMeta`).
    */
-  const standorte: LagerortSelectOption[] = lagerorte.map((lagerort) => ({
-    value: lagerort.id,
-    label: `${lagerort.name} · ${standortMeta(lagerort)}`,
-  }));
 
   function speichern(werte: Werte): void {
     if (laeuft) return;
@@ -181,37 +172,27 @@ export function GeraetForm({
       }}
       // 20 liegt nicht auf der SPACE-Skala (4/8/12/16/24/32) und hat keine
       // Geschwisterzeile in dieser Datei; bleibt Literal. Die Breite trägt die Seite (`formular`).
-      style={{ marginBlockStart: 20 }}
     >
       <EntwurfZeile entwurf={entwurf} />
       <Felder>
-        <Form.Item name="typ" label="Klasse">
-          <Radio.Group
-            options={[
-              { value: "medizin", label: "Medizinisches Gerät" },
-              { value: "objekt", label: "Objekt" },
-            ]}
-          />
-        </Form.Item>
         <Form.Item name="name" label="Bezeichnung">
           <Input aria-label="Bezeichnung" placeholder="z. B. Corpuls C3" />
         </Form.Item>
-        <Form.Item name="barcode" label="Barcode (optional)">
+        <Form.Item name="barcode" label="Barcode">
           <Input aria-label="Barcode" placeholder="Barcode / Seriennummer" />
         </Form.Item>
-        <Form.Item name="lagerortId" label="Standort">
-          <Select<string, LagerortSelectOption>
-            aria-label="Standort"
-            placeholder="Standort wählen…"
-            options={standorte}
-          />
+        <Form.Item name="typ" label="Klasse" className={FELD_BREIT}>
+          <PillenFeld name="Klasse" werte={GERAET_KLASSEN} />
         </Form.Item>
-        <FachFeld lagerorte={lagerorte} lagerortId={lagerortId} />
+        <Form.Item name="lagerortId" label="Standort" className={FELD_BREIT}>
+          <PillenFeld name="Standort" werte={standortWerte(lagerorte)} />
+        </Form.Item>
+        <FachFeld className={FELD_BREIT} lagerorte={lagerorte} lagerortId={lagerortId} />
 
         {typ === "medizin" ? (
           <Form.Item
             name="mtkFaellig"
-            label={wartungsakte ? "Nächste MTK" : "Nächste MTK (optional)"}
+            label="Nächste MTK"
             extra={wartungsakte ? <a href={wartungsakte}>In der Gerätewartung</a> : undefined}
           >
             <DatePicker
@@ -225,13 +206,13 @@ export function GeraetForm({
           </Form.Item>
         ) : (
           <>
-            <Form.Item name="beschreibung" label="Beschreibung (optional)">
+            <Form.Item name="beschreibung" label="Beschreibung">
               <Input
                 aria-label="Beschreibung"
                 placeholder="z. B. Spineboard mit Gurtspinne"
               />
             </Form.Item>
-            <Form.Item name="ablaufdatum" label="Ablaufdatum (optional)">
+            <Form.Item name="ablaufdatum" label="Ablaufdatum">
               <DatePicker
                 popupAlign={WAEHLER_IM_BILD}
                 aria-label="Ablaufdatum"
@@ -243,7 +224,7 @@ export function GeraetForm({
           </>
         )}
 
-        <Form.Item name="anmerkung" label="Anmerkung (optional)">
+        <Form.Item name="anmerkung" label="Anmerkung">
           <Input aria-label="Anmerkung" placeholder="Freitext" />
         </Form.Item>
         {/* IDA-411: z. B. corpuls C3 oder AED — der Check fragt dann „Selbsttest bestanden?“. */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Alert, Button, Checkbox, Drawer, Flex, Input, Select, Space } from "antd";
+import { Alert, Button, Checkbox, Drawer, Flex, Input, Space } from "antd";
 import { Kartentabelle, nachText, zustandsFilter } from "@/core/tabelle";
 import { flyinBreite } from "@/core/theme/flyin";
 import { SPACE } from "@/core/theme/tokens";
@@ -22,6 +22,7 @@ import { KategorieEingabe } from "./KategorieEingabe";
 import styles from "./verwaltung.module.css";
 import { FeldSatz } from "./FeldSatz";
 import { useFeldMarkierung } from "./feldFehler";
+import { Pillen } from "./Pillen";
 
 /**
  * Die Vorschau traegt dieselbe Aussage zweimal: als Chipliste in der Zeile und
@@ -193,18 +194,9 @@ export function SammelDrawer({
             </FeldZeile>
 
             <FeldZeile an={aktivAn} onAn={setAktivAn} beschriftung={SAMMEL_FELDNAMEN.aktiv}>
-              {/* Zeichenketten statt `true`/`false`: antds Option traegt
-                  `string | number | null`, ein `boolean` faellt am Typ durch. */}
-              <Select<"aktiv" | "inaktiv">
-                value={aktivWert ? "aktiv" : "inaktiv"}
-                onChange={(wert) => setAktivWert(wert === "aktiv")}
-                options={[
-                  { value: "aktiv", label: "aktiv" },
-                  { value: "inaktiv", label: "inaktiv" },
-                ]}
-                aria-label="Status für alle ausgewählten Artikel"
-                virtual={false}
-                style={{ width: "100%" }}
+              <Pillen
+                name="Dienst für alle ausgewählten Artikel" wert={aktivWert ? "aktiv" : "inaktiv"} onWert={(wert) => setAktivWert(wert === "aktiv")}
+                werte={[{ wert: "aktiv", text: "Im Dienst" }, { wert: "inaktiv", text: "Außer Dienst" }]}
               />
             </FeldZeile>
           </div>

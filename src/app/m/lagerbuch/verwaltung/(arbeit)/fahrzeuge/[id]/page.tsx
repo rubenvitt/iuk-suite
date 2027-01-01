@@ -26,7 +26,9 @@ import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { CheckDurchfuehrenKnopf } from "../CheckDurchfuehrenKnopf";
 import { AufladenDialog } from "./AufladenDialog";
 import { EinheitenartWahl } from "./EinheitenartWahl";
-import { FahrzeugAktivToggle } from "./FahrzeugAktivToggle";
+import { einheitNomen } from "../../../../_lib/konstanten";
+import { Dienst } from "../../../../_ui/Dienst";
+import { Abschnitt } from "../../../../_ui/fachblatt/Liste";
 import { TemplateVerknuepfung } from "./TemplateVerknuepfung";
 import { VerfallEditor, type VerfallAnzeigeZeile } from "./VerfallEditor";
 import { WeitereAktionen } from "./WeitereAktionen";
@@ -226,15 +228,6 @@ export function fahrzeugInhalt(
   );
 }
 
-function Abschnitt({ titel, children }: { titel: string; children: ReactNode }): ReactNode {
-  return (
-    <section style={{ marginBlockEnd: SPACE.lg }}>
-      <h2 style={{ ...SCHRIFT.abschnitt, marginBlockStart: 0, marginBlockEnd: SPACE.sm }}>{titel}</h2>
-      <Card>{children}</Card>
-    </section>
-  );
-}
-
 /**
  * Was eine Einheit einmal bekommt und selten ändert: Art, Vorlage, Fachplan, Lager, Status.
  * `typen`: Stammfahrzeug → Typ, für den Fachplan-Vorschlag (IDA-441, `_lib/stammTypen.ts`).
@@ -247,7 +240,16 @@ export function einstellungenInhalt(db: DB, id: string, typen: ReadonlyMap<strin
   const lager = lagerListe(db);
   return (
     <>
-      <SeitenKopf titel="Einstellungen" zurueck={{ titel: fahrzeug.name, href: blattAdresse(id, "faecher") }} />
+      <SeitenKopf
+        titel="Einstellungen" zurueck={{ titel: fahrzeug.name, href: blattAdresse(id, "faecher") }}
+        aktionen={(
+          <Dienst
+            art="lagerort" id={id} name={fahrzeug.name} aktiv={fahrzeug.aktiv} nomen={einheitNomen(fahrzeug.einheitenart)}
+            liste={fahrzeug.einheitenart === "tasche" ? "/verwaltung/taschen" : "/verwaltung/fahrzeuge"}
+          />
+        )}
+        {...(fahrzeug.aktiv ? {} : { beschreibung: "außer Dienst" })}
+      />
       <Abschnitt titel="Art">
         <EinheitenartWahl id={id} einheitenart={fahrzeug.einheitenart} />
       </Abschnitt>
@@ -274,10 +276,6 @@ export function einstellungenInhalt(db: DB, id: string, typen: ReadonlyMap<strin
           <VersorgungsWahl einheitId={id} aktuell={versorgungslager(db, id).id} lager={lager} />
         </Abschnitt>
       ) : null}
-      <Abschnitt titel="Status">
-        {/* DRK-309: die Rückfrage vor dem Löschen nennt die Art der Einheit. */}
-        <FahrzeugAktivToggle id={id} name={fahrzeug.name} aktiv={fahrzeug.aktiv} einheitenart={fahrzeug.einheitenart} />
-      </Abschnitt>
     </>
   );
 }

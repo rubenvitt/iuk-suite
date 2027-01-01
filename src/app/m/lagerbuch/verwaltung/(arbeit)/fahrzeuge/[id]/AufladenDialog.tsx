@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Dayjs } from "dayjs";
-import { Alert, Button, Form, InputNumber, Modal, Select } from "antd";
+import { Alert, Button, Form, InputNumber, Modal } from "antd";
 import { bucheAufladen } from "../../../../_actions/aufladen";
 import { getDetail, type ArtikelDetailResult } from "../../../../_actions/detail";
 import { dieseEinheit, type Einheitenart } from "../../../../_lib/konstanten";
@@ -11,6 +11,7 @@ import { monatAusPicker } from "../../../../_ui/monat";
 import { useMonatsPruefung } from "../../../../_ui/MonatsFeld";
 import { HerkunftFelder, NEU, restAmOrt } from "./HerkunftFelder";
 import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
+import { SuchWahlFeld } from "../../../../_ui/Filter";
 
 const ALLGEMEIN = "Das Aufladen hat nicht geklappt. Versuch es bitte noch einmal.";
 
@@ -215,17 +216,13 @@ export function AufladenDialog({
             label="Artikel"
             rules={[{ required: true, message: "Wähl einen Artikel." }]}
           >
-            <Select
-              aria-label="Artikel"
-              placeholder="Artikel suchen"
-              allowClear
-              options={artikel.map((a) => ({ value: a.id, label: a.name, keywords: a.fach }))}
-              onChange={(id?: string) => { void artikelGewaehlt(id); }}
+            <SuchWahlFeld
+              name="Artikel" werte={artikel.map((a) => ({ wert: a.id, text: a.name }))}
+              onChange={(id) => { void artikelGewaehlt(id); }}
             />
           </Form.Item>
           <HerkunftFelder
             detail={detail}
-            laedt={laedt}
             fahrzeugId={fahrzeugId}
             verfallPruefung={verfallPruefung}
           />

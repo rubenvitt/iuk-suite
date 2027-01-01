@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Alert, Button, Form, Input, InputNumber, Modal, Select } from "antd";
+import { Alert, Button, Form, Input, InputNumber, Modal } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import { aussondernVomLagerort } from "../../../../_actions/aussondernLagerort";
@@ -13,6 +13,7 @@ import { monatAusPicker } from "../../../../_ui/monat";
 import { MonatsFeld, useMonatsPruefung } from "../../../../_ui/MonatsFeld";
 import { Ikone } from "../../../../_ui/ikonen";
 import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
+import { PillenFeld } from "../../../../_ui/Pillen";
 
 const ALLGEMEIN = "Das Aussondern hat nicht geklappt. Versuch es bitte noch einmal.";
 
@@ -290,15 +291,7 @@ export function AussondernDialog({
             name="chargeId"
             label="Charge"
           >
-            <Select
-              aria-label="Charge"
-              allowClear
-              placeholder="alle Chargen, zuerst ablaufende"
-              options={chargen.map((charge) => ({
-                value: charge.id,
-                label: `${charge.chargenNr} · ${charge.verfall} · ${charge.rest} ${einheit}`,
-              }))}
-            />
+            <PillenFeld name="Charge" leer="Zuerst ablaufende" werte={chargen.map((c) => ({ wert: c.id, text: `${c.chargenNr}, ${c.verfall}, ${c.rest} ${einheit}` }))} />
           </Form.Item>
           <Form.Item
             name="verfall"

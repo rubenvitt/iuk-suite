@@ -12,7 +12,8 @@ import { lagerAus } from "../_lib/lesepfade/lager";
 import { HANDLAGER_ID, LAGER_IDS } from "../_lib/konstanten";
 import { verfallSchwellen, verfallStatus, type VerfallSchwellen } from "../_lib/domain/verfall";
 import type { Tx } from "../_lib/schreibpfade/abbuchung";
-import { AUSSONDERN_PRAEFIX } from "../_lib/vorgang";
+import { AUSSONDERN_PRAEFIX, istGegenbuchung } from "../_lib/vorgang";
+import { gegenzeilenId, schonGegengebucht } from "../_lib/schreibpfade/gegenbuchung";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
@@ -50,13 +51,15 @@ type AussonderungsGrund =
  * aus dem Rueckgabewert von `aussondernSammel`.
  */
 type SammelAussonderung = {
+  /** Die geschriebenen Buchungen, für „Rückgängig" (IDA-538). */
+  buchungIds: string[];
   /** Die Chargen, fuer die mindestens eine Buchung geschrieben wurde. */
   ausgesondert: string[];
   uebersprungen: { chargeId: string; grund: string }[];
 };
 
 type Aussonderung =
-  | { ok: true; buchungen: number }
+  | { ok: true; ids: string[] }
   | { ok: false; grund: AussonderungsGrund };
 
 /**
@@ -133,15 +136,18 @@ function sondereChargeAus(
   }
 
   const kommentar = args.kommentar(charge);
+  const ids: string[] = [];
   for (const zeile of ziele) {
+    const id = newId();
+    ids.push(id);
     tx.insert(buchungen).values({
-      id: newId(), ts: args.jetzt, typ: "korrektur", artikelId: charge.artikelId,
+      id, ts: args.jetzt, typ: "korrektur", artikelId: charge.artikelId,
       chargeId: charge.id, lagerortId: zeile.lagerortId, menge: -zeile.summe,
       quelleTyp: "oidc", quelleId: args.quelleId,
       referenz: `${AUSSONDERN_PRAEFIX}${zeile.lagerortId}`, kommentar,
     }).run();
   }
-  return { ok: true, buchungen: ziele.length };
+  return { ok: true, ids };
 }
 
 /** IDA-454 — `{lager}` in den Saetzen unten ist der Name des Lagers der Sicht. */
@@ -201,9 +207,9 @@ const AussondernSchema = z.object({
 export async function aussondern(
   eingabe: unknown,
   db: DB = getDb(),
-): Promise<ActionErgebnis> {
+): Promise<ActionErgebnis<{ buchungIds: string[] }>> {
   const viewer = await requireLagerbuchAdmin();
-  return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis> => {
+  return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis<{ buchungIds: string[] }>> => {
 
     const geparst = AussondernSchema.safeParse(eingabe);
     if (!geparst.success) {
@@ -248,7 +254,7 @@ export async function aussondern(
      * lagerorte`, dessen Postenzaehlung aus eben diesen Zeilen kommt.
      */
     revalidiereBestand();
-    return { ok: true };
+    return { ok: true, wert: { buchungIds: ausgang.ids } };
   });
 }
 
@@ -339,7 +345,7 @@ export async function aussondernSammel(
       wert = db.transaction((tx): SammelAussonderung => {
         const bereich = lagerOrte(tx, geparst.data.lagerId);
         const lager = lagerName(tx, geparst.data.lagerId);
-        const ergebnis: SammelAussonderung = { ausgesondert: [], uebersprungen: [] };
+        const ergebnis: SammelAussonderung = { buchungIds: [], ausgesondert: [], uebersprungen: [] };
         for (const auftrag of auftraege) {
           const ausgang = sondereChargeAus(tx, {
             chargeId: auftrag.chargeId,
@@ -354,7 +360,7 @@ export async function aussondernSammel(
             jetzt,
             schwellen,
           });
-          if (ausgang.ok) ergebnis.ausgesondert.push(auftrag.chargeId);
+          if (ausgang.ok) { ergebnis.ausgesondert.push(auftrag.chargeId); ergebnis.buchungIds.push(...ausgang.ids); }
           else {
             ergebnis.uebersprungen.push({
               chargeId: auftrag.chargeId,
@@ -372,5 +378,48 @@ export async function aussondernSammel(
     // nichts geaendert, was eine neu gerechnete Seite zeigen koennte.
     if (wert.ausgesondert.length > 0) revalidiereBestand();
     return { ok: true, wert };
+  });
+}
+
+const ZuruecknehmenSchema = z.object({ buchungIds: z.array(z.string().min(1).max(64)).min(1).max(5000) });
+
+/**
+ * IDA-538 — DER RÜCKWEG DES AUSSONDERNS. Jede genannte Buchung bekommt ihre Gegenzeile, gelöscht wird
+ * nichts. Nur Aussonderungen, nur einmal: `gegenzeilenId` ist je Original fest, ein zweiter Tipp
+ * findet sie vor. Ganz oder gar nicht, damit „Rückgängig" nicht die Hälfte zurückholt.
+ */
+export async function aussondernZuruecknehmen(
+  eingabe: unknown,
+  db: DB = getDb(),
+): Promise<ActionErgebnis> {
+  const viewer = await requireLagerbuchAdmin();
+  return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis> => {
+    const geparst = ZuruecknehmenSchema.safeParse(eingabe);
+    if (!geparst.success) return { ok: false, fehler: SEITE_VERALTET };
+    const ids = [...new Set(geparst.data.buchungIds)];
+    let fehler: string | null;
+    try {
+      fehler = db.transaction((tx): string | null => {
+        const zeilen = ids.map((id) => tx.select().from(buchungen).where(eq(buchungen.id, id)).get());
+        const gueltig = zeilen.filter((b) => b !== undefined
+          && (b.referenz ?? "").startsWith(AUSSONDERN_PRAEFIX) && b.menge < 0 && !istGegenbuchung(b));
+        if (gueltig.length !== ids.length) return SEITE_VERALTET;
+        if (gueltig.some((b) => schonGegengebucht(tx, [b!]))) return "Das ist schon zurückgenommen.";
+        const ts = new Date();
+        for (const b of gueltig) {
+          tx.insert(buchungen).values({
+            id: gegenzeilenId(b!.id), ts, typ: b!.typ, artikelId: b!.artikelId, chargeId: b!.chargeId,
+            lagerortId: b!.lagerortId, menge: -b!.menge, quelleTyp: "oidc", quelleId: viewer.sub,
+            referenz: gegenzeilenId(b!.id), kommentar: null,
+          }).run();
+        }
+        return null;
+      });
+    } catch {
+      return { ok: false, fehler: "Das hat nicht geklappt. Versuch es bitte noch einmal." };
+    }
+    if (fehler) return { ok: false, fehler };
+    revalidiereBestand();
+    return { ok: true };
   });
 }

@@ -1,11 +1,11 @@
 import { getDb, type DB } from "../../../_db/client";
 import { zeitraumAus } from "../../../_lib/format";
-import { ortZeile } from "../../../_lib/konstanten";
+import { standortWerte, type Pille } from "../../../_lib/standortWerte";
 import { ortStamm } from "../../../_lib/lesepfade/orte";
 import { verbrauchImZeitraum } from "../../../_lib/lesepfade/verbrauch";
 import type { VerbrauchAnzeige } from "../../../_lib/verbrauchExport";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
-import { VerbrauchFlaeche, type OrtOption } from "./VerbrauchFlaeche";
+import { VerbrauchFlaeche } from "./VerbrauchFlaeche";
 import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export type VerbrauchSeitenDaten = {
   ort: string;
   von: string;
   bis: string;
-  orte: OrtOption[];
+  orte: Pille[];
   zeilen: VerbrauchAnzeige[];
   hinweise: string[];
 };
@@ -31,10 +31,7 @@ export type VerbrauchSeitenDaten = {
  */
 export function verbrauchDaten(db: DB, roh: Roh): VerbrauchSeitenDaten {
   const stamm = ortStamm(db);
-  const orte = [...stamm.values()]
-    .map((o) => ({ value: o.id, label: ortZeile(o), lager: o.typ === "lager" }))
-    .sort((a, b) => Number(a.lager) - Number(b.lager) || a.label.localeCompare(b.label, "de"))
-    .map(({ value, label }) => ({ value, label }));
+  const orte = standortWerte([...stamm.values()]);
   const ortRoh = erster(roh.ort).trim();
   const ort = stamm.has(ortRoh) ? ortRoh : "";
   const zeitraum = zeitraumAus(erster(roh.von), erster(roh.bis));
@@ -62,8 +59,8 @@ export default async function VerbrauchSeite({ searchParams }: { searchParams: P
       <VerbrauchFlaeche
         {...daten}
         leertext={daten.ort || daten.von || daten.bis
-          ? "Im gewählten Zeitraum wurde hier nichts verbraucht."
-          : "Noch kein Verbrauch."}
+          ? "Nichts verbraucht"
+          : "Noch kein Verbrauch"}
       />
     </>
   );

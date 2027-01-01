@@ -20,7 +20,7 @@
 
 import dayjs from "dayjs";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, Form, Input, InputNumber, Modal, Select, Switch, type FormRule } from "antd";
+import { Alert, Form, Input, InputNumber, Modal, Switch, type FormRule } from "antd";
 import { getDetail, type ArtikelDetailResult } from "../../../../../_actions/detail";
 import { BUCHUNG_MENGE_MAX } from "../../../../../_lib/grenzen";
 import { ENTNAHMEBOX_ID } from "../../../../../_lib/konstanten";
@@ -33,6 +33,7 @@ import {
   HANDLAGER_ZUERST, HerkunftFelder, NEU, restAmOrt, type HerkunftWerte,
 } from "../HerkunftFelder";
 import { verfallAusPicker } from "./BestandZellen";
+import { PillenFeld } from "../../../../../_ui/Pillen";
 
 const AUSSONDERN_GRUND_VORGABE = "Beim Zählen ausgesondert";
 
@@ -153,7 +154,6 @@ export function AuffuellenDialog({ zeile, daten, vorher, onUebernehmen, onSchlie
   const [form] = Form.useForm<AuffuellenWerte>();
   const verfallPruefung = useMonatsPruefung(form, "verfall", "Der Verfallsmonat fehlt.");
   const [detail, setDetail] = useState<ArtikelDetailResult | null>(null);
-  const [laedt, setLaedt] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
   const herkunft = Form.useWatch("herkunft", form);
   const chargeId = Form.useWatch("chargeId", form);
@@ -171,8 +171,6 @@ export function AuffuellenDialog({ zeile, daten, vorher, onUebernehmen, onSchlie
         else setFehler(ergebnis.fehler);
       } catch {
         if (gilt) setFehler("Der Artikel konnte nicht geladen werden. Versuch es bitte noch einmal.");
-      } finally {
-        if (gilt) setLaedt(false);
       }
     })();
     return () => { gilt = false; };
@@ -196,7 +194,6 @@ export function AuffuellenDialog({ zeile, daten, vorher, onUebernehmen, onSchlie
         <MengeFeld einheit={zeile.einheit} rest={rest} />
         <HerkunftFelder
           detail={detail}
-          laedt={laedt}
           fahrzeugId={daten.fahrzeug.id}
           verfallPruefung={verfallPruefung}
           mitHandlager
@@ -241,7 +238,7 @@ function chargenOptionen(
   daten: VerwaltungscheckDaten, zeile: AusgleichZeile, chargen: ChargeAnEinheit[], gewaehlt: string | undefined,
 ) {
   const optionen = chargen.map((c) => ({
-    value: c.chargeId, label: `${c.label} · nach der Zählung: ${c.menge} ${zeile.einheit}`, keywords: c.label,
+    value: c.chargeId, label: `${c.label}, nach der Zählung ${c.menge} ${zeile.einheit}`, keywords: c.label,
   }));
   if (!gewaehlt || chargen.some((c) => c.chargeId === gewaehlt)) return optionen;
   const bekannt = (daten.chargenAnEinheit[zeile.artikelId] ?? []).find((c) => c.chargeId === gewaehlt)?.label
@@ -249,7 +246,7 @@ function chargenOptionen(
       ? daten.korrekturPlusCharge[zeile.artikelId]!.label
       : null);
   const label = bekannt ?? "Charge nicht mehr an der Einheit";
-  return [...optionen, { value: gewaehlt, label: `${label} · nach der Zählung: 0 ${zeile.einheit}`, keywords: label }];
+  return [...optionen, { value: gewaehlt, label: `${label}, nach der Zählung 0 ${zeile.einheit}`, keywords: label }];
 }
 
 /**
@@ -299,11 +296,7 @@ export function ZuruecklegenDialog({ zeile, daten, chargen, vorher, onUebernehme
       >
         <MengeFeld einheit={zeile.einheit} />
         <Form.Item name="zielLagerortId" label="Wohin" rules={[{ required: true, message: "Wähl ein Ziel." }]}>
-          <Select
-            aria-label="Wohin"
-            placeholder={zielOptionen.length === 0 ? "Kein Schrank und keine Entnahmebox aktiv" : "Ziel wählen"}
-            options={zielOptionen}
-          />
+          <PillenFeld name="Wohin" werte={zielOptionen.map((o) => ({ wert: o.value, text: o.label }))} />
         </Form.Item>
         <Form.Item
           name="chargeId"
@@ -315,15 +308,10 @@ export function ZuruecklegenDialog({ zeile, daten, chargen, vorher, onUebernehme
               if (!wert && getFieldValue("zielLagerortId") !== ENTNAHMEBOX_ID) throw new Error("Wähl eine Charge.");
             },
           })]}
-          extra={inDieBox
-            ? "Ohne Wahl gehen die zuerst ablaufenden in die Box."
-            : "Im Schrank trägt die Charge den Verfall."}
         >
-          <Select
-            aria-label="Charge"
-            placeholder="Charge wählen"
-            allowClear
-            options={chargenOptionen(daten, zeile, chargen, vorher?.chargeId)}
+          <PillenFeld
+            name="Charge" leer={inDieBox ? "Zuerst ablaufende" : undefined}
+            werte={chargenOptionen(daten, zeile, chargen, vorher?.chargeId).map((o) => ({ wert: o.value, text: o.label }))}
           />
         </Form.Item>
       </Form>

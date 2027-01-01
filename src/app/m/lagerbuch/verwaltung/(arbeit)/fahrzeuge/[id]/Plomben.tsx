@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Form, Input, Modal, Select } from "antd";
+import { Alert, Form, Input, Modal } from "antd";
 import { Zeilenaktionen } from "@/core/tabelle";
 import { SPACE } from "@/core/theme/tokens";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../../../../_actions/plomben";
 import { LoeschDialog } from "../../../../_ui/LoeschDialog";
 import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
+import { PillenFeld } from "../../../../_ui/Pillen";
 
 /**
  * Plomben einer Einheit — IDA-222. Sie stehen im Fach, in dem der Behaelter liegt
@@ -38,9 +39,6 @@ const STILLLEGE_FEHLER = "Die Plombe konnte nicht stillgelegt werden. Versuch es
  * längste Fachname (nie schmaler als das Feld) — sonst stand
  * „Kindernotfallrucksac…" da. Genau ein Fach je Plombe.
  */
-const FACHWAHL = {
-  popupMatchSelectWidth: false,
-} as const;
 
 type PlombeWerte = { bezeichnung?: string; fachLabel?: string };
 
@@ -72,7 +70,6 @@ export function PlombeDialog({
   const laeuftRef = useRef(false);
   const router = useRouter();
 
-  const fachOptionen = faecher.map((f) => ({ value: f, label: f }));
 
   function schliessen(): void {
     if (laeuftRef.current) return;
@@ -151,13 +148,7 @@ export function PlombeDialog({
         </Form.Item>
         {fach === undefined ? (
           <Form.Item name="fachLabel" label="Fach">
-            <Select<string>
-              {...FACHWAHL}
-              allowClear
-              aria-label="Fach"
-              placeholder="Kein Fach"
-              options={fachOptionen}
-            />
+            <PillenFeld name="Fach" leer="Kein Fach" werte={faecher.map((f) => ({ wert: f, text: f }))} />
           </Form.Item>
         ) : null}
       </Form>

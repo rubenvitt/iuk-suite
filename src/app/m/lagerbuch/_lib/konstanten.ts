@@ -632,3 +632,11 @@ export function checklisteTitel(art: Einheitenart | null): string {
   if (art === "tasche") return "Taschen-Checkliste";
   return "Checkliste";
 }
+
+/** Kurzform für Knöpfe: der Name allein, nur bei gleichen Namen mit allem, was unterscheidet. */
+export function einheitNamen(einheiten: Parameters<typeof einheitLabels>[0]): Map<string, string> {
+  const lang = einheitLabels(einheiten);
+  return new Map(einheiten.map((e) => [
+    e.id, einheiten.some((x) => x.id !== e.id && x.name === e.name) ? lang.get(e.id)!.label : e.name,
+  ]));
+}

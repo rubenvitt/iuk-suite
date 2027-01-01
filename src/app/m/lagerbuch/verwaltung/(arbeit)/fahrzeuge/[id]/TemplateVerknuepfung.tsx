@@ -9,8 +9,6 @@ import {
   Form,
   Input,
   Modal,
-  Popconfirm,
-  Select,
 } from "antd";
 import { SPACE } from "@/core/theme/tokens";
 import {
@@ -21,19 +19,17 @@ import {
 } from "../../../../_actions/templates";
 import {
   ausDieserEinheit,
-  dieseEinheit,
   einheitNomen,
   type Einheitenart,
 } from "../../../../_lib/konstanten";
 import type { ActionAusgang } from "../../../../_lib/actionErgebnis";
-import { Ikone } from "../../../../_ui/ikonen";
+import { Pillen, type Pille } from "../../../../_ui/Pillen";
 import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
 const ZUWEISEN_FEHLER = "Die Vorlage konnte nicht verknüpft werden. Versuch es bitte noch einmal.";
 const SYNC_FEHLER = "Die Vorlage konnte nicht erneut übertragen werden. Versuch es bitte noch einmal.";
 const LOESEN_FEHLER = "Die Verknüpfung mit der Vorlage konnte nicht gelöst werden. Versuch es bitte noch einmal.";
 
-export type TemplateOption = { value: string; label: string };
 
 type NeueVorlageWerte = {
   name: string;
@@ -81,7 +77,7 @@ export function TemplateVerknuepfung({
   // JSON-Sicherheitspruefung der Inselprops in page.test.tsx.
   const aktuelleId = aktuelleVorlage?.id ?? null;
   const [entwurf, setEntwurf] = useState<{ gegen: string | null; wert: string } | null>(null);
-  const auswahl = entwurf?.gegen === aktuelleId ? entwurf.wert : aktuelleVorlage?.id;
+  const auswahl = entwurf?.gegen === aktuelleId ? entwurf.wert : aktuelleId ?? "";
   const [fehler, setFehler] = useState<string | null>(null);
   const [modalFehler, setModalFehler] = useState<string | null>(null);
   const [offen, setOffen] = useState(false);
@@ -91,14 +87,13 @@ export function TemplateVerknuepfung({
 
   // Die aktuelle Vorlage muss Option sein, sonst zeigt der Select ihre rohe
   // ID statt des Namens. Eine inaktive fehlt in `vorlagen` und kommt nach vorn.
-  const optionen = useMemo<TemplateOption[]>(() => {
-    const liste = vorlagen.map((vorlage) => ({ value: vorlage.id, label: vorlage.name }));
+  const optionen = useMemo<Pille[]>(() => {
+    const liste = vorlagen.map((vorlage) => ({ wert: vorlage.id, text: vorlage.name }));
     if (aktuelleVorlage && !vorlagen.some((vorlage) => vorlage.id === aktuelleVorlage.id)) {
-      liste.unshift({ value: aktuelleVorlage.id, label: aktuelleVorlage.name });
+      liste.unshift({ wert: aktuelleVorlage.id, text: aktuelleVorlage.name });
     }
     return liste;
   }, [aktuelleVorlage, vorlagen]);
-  const auswahlGeaendert = auswahl !== undefined && auswahl !== aktuelleVorlage?.id;
 
   async function actionAusfuehren(
     aktion: () => Promise<ActionAusgang>,
@@ -170,90 +165,32 @@ export function TemplateVerknuepfung({
     });
   }
 
+  const uebernehmen = (): void => starten(
+    () => (auswahl === "" ? fahrzeugTemplateLoesen({ fahrzeugId }) : fahrzeugTemplateZuweisen({ fahrzeugId, templateId: auswahl })),
+    auswahl === "" ? LOESEN_FEHLER : ZUWEISEN_FEHLER,
+  );
+
   return (
-    <div
-      data-rolle="template-verknuepfung"
-      // 10 liegt nicht auf der SPACE-Skala (4/8/12/16/24/32) und hat keine
-      // Geschwisterzeile in diesem Zuschnitt; bleibt Literal.
-      style={{ display: "grid", gap: 10 }}
-    >
-      <div data-rolle="aktuelle-vorlage">
-        Aktuelle Vorlage: <strong>{aktuelleVorlage?.name ?? "keine"}</strong>
-      </div>
+    <div data-rolle="template-verknuepfung" style={{ display: "grid", gap: SPACE.md }}>
+      <Pillen
+        name="Vorlage" wert={auswahl} disabled={laeuft} werte={[{ wert: "", text: "Ohne Vorlage" }, ...optionen]}
+        onWert={(wert) => setEntwurf({ gegen: aktuelleId, wert })}
+      />
       {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
-      <Flex gap={SPACE.sm} wrap align="center">
-        <Select<string, TemplateOption>
-          value={auswahl}
-          onChange={(wert) => setEntwurf({ gegen: aktuelleId, wert })}
-          options={optionen}
-          aria-label="Vorlage"
-          placeholder="Keine Vorlage verknüpft"
-          style={{ minWidth: 240 }}
-          disabled={laeuft}
-        />
-        <Button
-          type="primary"
-          icon={<Ikone name="verketten" groesse={16} />}
-          disabled={!auswahlGeaendert || laeuft}
-          loading={laeuft}
-          onClick={() => starten(
-            () => fahrzeugTemplateZuweisen({ fahrzeugId, templateId: auswahl! }),
-            ZUWEISEN_FEHLER,
-          )}
-        >
-          Verknüpfen
-        </Button>
-        <Button
-          icon={<Ikone name="erneut" groesse={16} />}
-          disabled={!aktuelleVorlage || laeuft}
-          loading={laeuft}
-          onClick={() => starten(
-            () => fahrzeugTemplateSync({ fahrzeugId }),
-            SYNC_FEHLER,
-          )}
-        >
-          Erneut übertragen
-        </Button>
-        <Popconfirm
-          title="Verknüpfung lösen?"
-          description="Die Positionen bleiben als individuelle Bestückung erhalten."
-          okText="Lösen"
-          cancelText="Abbrechen"
-          disabled={!aktuelleVorlage || laeuft}
-          onConfirm={() => new Promise<void>((fertig) => {
-            startTransition(async () => {
-              await actionAusfuehren(
-                () => fahrzeugTemplateLoesen({ fahrzeugId }),
-                LOESEN_FEHLER,
-              );
-              fertig();
-            });
-          })}
-        >
-          <Button
-            icon={<Ikone name="entketten" groesse={16} />}
-            disabled={!aktuelleVorlage || laeuft}
-          >
-            Verknüpfung lösen
-          </Button>
-        </Popconfirm>
-        <Button
-          icon={<Ikone name="plus" groesse={16} />}
-          disabled={!hatPositionen || laeuft}
-          onClick={() => {
-            setModalFehler(null);
-            setOffen(true);
-          }}
-        >
-          {erstellenTitel}
-        </Button>
+      <Flex gap={SPACE.sm} wrap>
+        {auswahl !== (aktuelleId ?? "") ? (
+          <Button type="primary" loading={laeuft} onClick={uebernehmen}>Übernehmen</Button>
+        ) : (
+          <>
+            {aktuelleVorlage ? (
+              <Button loading={laeuft} onClick={() => starten(() => fahrzeugTemplateSync({ fahrzeugId }), SYNC_FEHLER)}>Erneut übertragen</Button>
+            ) : null}
+            {hatPositionen ? (
+              <Button disabled={laeuft} onClick={() => { setModalFehler(null); setOffen(true); }}>{erstellenTitel}</Button>
+            ) : null}
+          </>
+        )}
       </Flex>
-      {!hatPositionen ? (
-        <span data-rolle="keine-positionen">
-          Dafür braucht {dieseEinheit(einheitenart)} mindestens eine aktive
-          Soll-Position.
-        </span>
-      ) : null}
 
       <Modal
         open={offen}

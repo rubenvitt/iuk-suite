@@ -13,30 +13,22 @@ import {
   Alert,
   Button,
   Checkbox,
-  Drawer,
   Form,
   Input,
   InputNumber,
   Popconfirm,
-  Segmented,
-  Select,
   Space,
   Switch,
-  Tabs,
   type FormInstance,
   type FormRule,
-  type InputRef,
 } from "antd";
 import { enterUebernimmtNurDasFeld } from "@/core/formular/enter";
-import { Kartentabelle, nachRang, nachText, nachZahl, Zellentext } from "@/core/tabelle";
-import { flyinBreite } from "@/core/theme/flyin";
 import { SPACE } from "@/core/theme/tokens";
 import { updateArtikel, setArtikelAktiv } from "../_actions/artikel";
-import { EBENE_MAX, hatPlatz, platzText } from "../_lib/domain/lagerplatz";
+import { EBENE_MAX } from "../_lib/domain/lagerplatz";
 import { bucheEntnahme, bucheUmlagerung, bucheZugang } from "../_actions/buchung";
 import {
   getDetail,
-  type ArtikelDetailBuchung,
   type ArtikelDetailCharge,
   type ArtikelDetailResult,
 } from "../_actions/detail";
@@ -46,25 +38,25 @@ import {
   pruefeLoeschbar,
 } from "../_actions/loeschen";
 import { istAbgelaufen } from "../_lib/domain/verfall";
-import { ampelTon, fmtVerfall, fmtVerfallLang } from "../_lib/format";
+import { fmtVerfall, fmtVerfallLang } from "../_lib/format";
 import {
-  einheitenartLabel, einheitLabels, PSEUDO_VERFALL, type Einheitenart,
+  einheitNamen, PSEUDO_VERFALL, type Einheitenart,
 } from "../_lib/konstanten";
 import { journalZeile } from "../_lib/journalZeile";
 import { kategorieNormalisieren } from "../_lib/kategorie";
 import { SCHRIFT } from "../_lib/schrift";
 import { fmtTs } from "../_lib/zeit";
-import { Chip } from "./Chip";
-import { Ikone } from "./ikonen";
 import { KategorieEingabe } from "./KategorieEingabe";
 import { EinheitEingabe } from "./EinheitEingabe";
 import { AufStueckUmstellen } from "./AufStueckUmstellen";
-import { packungText, packungVon, pruefePackung } from "../_lib/packung";
+import { packungVon, pruefePackung } from "../_lib/packung";
 import { LoeschButton } from "./LoeschButton";
 import { keinMonat, monatAusPicker } from "./monat";
 import { MonatsFeld } from "./MonatsFeld";
-import { OrtVerteilung } from "./OrtVerteilung";
-import { Plakette } from "./Plakette";
+import { Blatt } from "./fachblatt/Blatt";
+import { Gruppe, Nichts, Zeile } from "./fachblatt/Liste";
+import blatt from "./fachblatt/fachblatt.module.css";
+import { Pillen, PillenFeld } from "./Pillen";
 import styles from "./verwaltung.module.css";
 import { loescheMarkierung, markiereFelder } from "./feldFehler";
 
@@ -93,10 +85,16 @@ type Meldungsquelle = "allgemein" | "zugang" | "entnahme" | "umlagern" | "stammd
 type Reiter = "uebersicht" | "buchen" | "stammdaten" | "verlauf";
 type Buchungsart = "zugang" | "entnahme" | "umlagern";
 
-const BUCHUNGSARTEN: { value: Buchungsart; label: string }[] = [
-  { value: "zugang", label: "Zugang" },
-  { value: "entnahme", label: "Entnahme" },
-  { value: "umlagern", label: "Umlagern" },
+const REITER: { wert: Reiter; text: string }[] = [
+  { wert: "uebersicht", text: "Bestand" },
+  { wert: "buchen", text: "Buchen" },
+  { wert: "stammdaten", text: "Angaben" },
+  { wert: "verlauf", text: "Verlauf" },
+];
+const BUCHUNGSARTEN: { wert: Buchungsart; text: string }[] = [
+  { wert: "zugang", text: "Zugang" },
+  { wert: "entnahme", text: "Entnahme" },
+  { wert: "umlagern", text: "Umlagern" },
 ];
 
 /**
@@ -112,31 +110,6 @@ const CHARGE_REGELN: FormRule[] = [{ required: true, message: "Bitte eine Charge
 /** Das Journal filtert nach Artikel-Kennung (`?artikel=`, IDA-239). */
 const JOURNAL_PFAD = "/verwaltung/journal";
 
-/** Rot vor gelb vor gruen: was Aufmerksamkeit verlangt, gehoert nach oben. */
-const AMPEL_RANG = ["rot", "gelb", "gruen"] as const;
-
-/**
- * FALLE 24 — DEN FOKUS NUR SETZEN, WENN ER VERLOREN IST.
- *
- * Gesetzt wird er hier nur nach einem Moduswechsel der Stammdaten („Bearbeiten",
- * „Abbrechen", „Speichern"): der geklickte Knopf verschwindet dabei, und der
- * Fokus faellt auf `body`. Speichern ist aber asynchron — wer inzwischen in
- * „Buchen" eine Menge tippt, darf sie nicht an „Bearbeiten" verlieren. Deshalb
- * zaehlt nur `body`, ein abgehaengtes Element oder ein nicht tabbarer Rahmen
- * (`tabindex="-1"`, der Container der Schublade) als verloren. Vorbild:
- * `kommplan/_ui/fokus.ts`; dessen `fokusVerloren` zaehlt jedes Element IN einer
- * Schublade als verloren, weil es dort um eine SCHLIESSENDE geht — hier bleibt
- * sie offen.
- */
-function fokussiereWennVerloren(ziel: HTMLElement | null | undefined): void {
-  if (!ziel || typeof document === "undefined") return;
-  const aktiv = document.activeElement;
-  const verloren = aktiv === null
-    || aktiv === document.body
-    || !aktiv.isConnected
-    || aktiv.getAttribute("tabindex") === "-1";
-  if (verloren) ziel.focus();
-}
 
 type Fahrzeug = {
   id: string;
@@ -275,14 +248,13 @@ export function ArtikelDrawer({
   const [reiter, setReiter] = useState<Reiter>(startReiter);
   /** `null` = noch nicht gewaehlt; dann entscheidet der Artikel (s. `art`). */
   const [buchungsart, setBuchungsart] = useState<Buchungsart | null>(null);
-  const [bearbeiten, setBearbeiten] = useState(false);
+  /** Zählt nach jedem Speichern hoch: das Formular übernimmt dann den frischen Stand. */
+  const [angabenStand, setAngabenStand] = useState(0);
+  const [gespeichert, setGespeichert] = useState(false);
   const [loeschDialogGeneration, setLoeschDialogGeneration] = useState(0);
   const ladeGeneration = useRef(0);
   const mutationsKette = useRef<Promise<void>>(Promise.resolve());
   const offeneMutationen = useRef(0);
-  const fokusNachModuswechsel = useRef(false);
-  const bearbeitenKnopf = useRef<HTMLButtonElement>(null);
-  const nameFeld = useRef<InputRef>(null);
   /** Kein `useForm`: dessen Speicher überlebte das Abbrechen und zeigte beim nächsten Öffnen alte Werte. */
   const stammdatenForm = useRef<FormInstance<StammdatenWerte>>(null);
   const [zugangForm] = Form.useForm<ZugangWerte>();
@@ -346,22 +318,6 @@ export function ArtikelDrawer({
       verworfen = true;
     };
   }, [id]);
-
-  // Falle 24: nur nach einem Moduswechsel, den ein Klick ausgeloest hat — nie
-  // beim Oeffnen (dort fokussiert die Schublade ihren Rahmen selbst).
-  useEffect(() => {
-    if (!fokusNachModuswechsel.current) return;
-    fokusNachModuswechsel.current = false;
-    fokussiereWennVerloren(
-      bearbeiten ? nameFeld.current?.input : bearbeitenKnopf.current,
-    );
-  }, [bearbeiten]);
-
-  function modusWechseln(neu: boolean): void {
-    fokusNachModuswechsel.current = true;
-    if (neu) setFehler(null);
-    setBearbeiten(neu);
-  }
 
   function mutationSerialisieren(arbeit: () => Promise<void>): Promise<void> {
     offeneMutationen.current += 1;
@@ -434,7 +390,6 @@ export function ArtikelDrawer({
     const aktivGeaendert = werte.aktiv !== bisher.aktiv;
 
     if (Object.keys(aenderung).length === 0 && !aktivGeaendert) {
-      modusWechseln(false);
       return;
     }
 
@@ -458,7 +413,8 @@ export function ArtikelDrawer({
           }
         }
         await laden();
-        modusWechseln(false);
+        setAngabenStand((n) => n + 1);
+        setGespeichert(true);
       } catch {
         setFehler("Die Artikeldaten konnten nicht gespeichert werden. Versuch es bitte noch einmal.", "stammdaten");
       }
@@ -630,11 +586,10 @@ export function ArtikelDrawer({
 
   const chargeOptionen = detail
     ? [
-      { value: NEUE_CHARGE, label: "+ Neue Charge", keywords: "neue Charge" },
+      { wert: NEUE_CHARGE, text: "Neue Charge" },
       ...detail.chargen.map((charge) => ({
-        value: charge.id,
-        label: `${charge.chargenNr} · ${fmtVerfall(charge.verfall)} · Rest gesamt ${charge.restGesamt}`,
-        keywords: charge.chargenNr,
+        wert: charge.id,
+        text: `${charge.chargenNr}, ${fmtVerfall(charge.verfall)}`,
       })),
     ]
     : [];
@@ -642,8 +597,8 @@ export function ArtikelDrawer({
   // IDA-450: der Wareneingang darf auch ins Bund-Lager; ältere Antworten ohne das Feld nehmen `zielOrte`.
   const zugangsZiele = detail?.zugangsZielOrte ?? detail?.zielOrte ?? [];
   const zielOrtOptionen = zugangsZiele.map((ort) => ({
-    value: ort.id,
-    label: ort.name,
+    wert: ort.id,
+    text: ort.name,
   }));
 
   /**
@@ -666,16 +621,8 @@ export function ArtikelDrawer({
    * Die Suchworte bleiben daneben bestehen: wer „tasche" tippt, meint die Art
    * und nicht die Schreibweise, und das trifft jetzt Label UND Schluessel.
    */
-  const fahrzeugBeschriftung = einheitLabels(fahrzeuge);
-  const fahrzeugOptionen = fahrzeuge.map((fahrzeug) => ({
-    value: fahrzeug.id,
-    // ⚠️ UND WO AUCH DIE ART NICHT TRENNT, TRENNT DIE ID (Reviewrunde 16):
-    // zwei Taschen duerfen gleich heissen und beide ohne Kennung sein.
-    // `einheitLabels` haengt die ID NUR im Kollisionsfall an.
-    label: fahrzeugBeschriftung.get(fahrzeug.id)!.label,
-    keywords: [fahrzeug.name, fahrzeug.kennung, einheitenartLabel(fahrzeug.einheitenart)]
-      .filter(Boolean).join(" "),
-  }));
+  const fahrzeugNamen = einheitNamen(fahrzeuge);
+  const fahrzeugOptionen = fahrzeuge.map((fahrzeug) => ({ wert: fahrzeug.id, text: fahrzeugNamen.get(fahrzeug.id)! }));
 
   function formularMeldung(quelle: Meldungsquelle): ReactNode {
     return meldung?.quelle === quelle ? (
@@ -749,11 +696,7 @@ export function ArtikelDrawer({
             />
           </Form.Item>
           <Form.Item name="chargeId" label="Charge" rules={CHARGE_REGELN}>
-            <Select
-              aria-label="Charge"
-              options={chargeOptionen}
-              virtual={false}
-            />
+            <PillenFeld name="Charge" werte={chargeOptionen} />
           </Form.Item>
           {/*
             IDA-235: der Satz zu „Handlager ohne Schrank" stand dauerhaft
@@ -763,16 +706,9 @@ export function ArtikelDrawer({
           <Form.Item
             name="zielLagerortId"
             label="Wohin"
-            tooltip={{
-              title: "„Handlager ohne Schrank“ heißt: noch nicht einsortiert.",
-              icon: <Ikone name="info" groesse={14} />,
-            }}
             rules={[{ required: true, message: "Wähl aus, wohin das Material kommt." }]}
           >
-            <Select
-              aria-label="Wohin"
-              options={zielOrtOptionen}
-            />
+            <PillenFeld name="Wohin" werte={zielOrtOptionen} />
           </Form.Item>
           {ausgewaehlteCharge === NEUE_CHARGE ? (
             <>
@@ -885,14 +821,8 @@ export function ArtikelDrawer({
             UND Taschen führt. Welche Art eine einzelne Option hat, sagt
             die Option (`fahrzeugOptionen`).
           */}
-          <Form.Item name="zielLagerortId" label="Ziel-Einheit">
-            <Select
-              aria-label="Ziel-Einheit"
-              placeholder="Handlager (Verbrauch)"
-              allowClear
-              options={fahrzeugOptionen}
-              virtual={false}
-            />
+          <Form.Item name="zielLagerortId" label="Wohin">
+            <PillenFeld name="Wohin" leer="Verbrauch" werte={fahrzeugOptionen} />
           </Form.Item>
           <Form.Item name="kommentar" label="Kommentar">
             <Input.TextArea
@@ -944,31 +874,12 @@ export function ArtikelDrawer({
       >
         <div className={styles.buchungsfelder}>
           <Form.Item name="chargeId" label="Charge" rules={CHARGE_REGELN}>
-            <Select
-              aria-label="Umlagerung Charge"
-              /*
-               * IDA-235 — WO DIE CHARGE LIEGT, STEHT IN DER OPTION. Bis
-               * hierher las man es aus der Chargentabelle unter dem
-               * Formular ab; die steht jetzt im Reiter „Übersicht".
-               * Genannt werden nur die Orte, von denen aus es weitergeht
-               * (`quellenVon`) — dieselbe Regel wie unter „Von".
-               */
-              options={umlagerChargen.map((charge) => ({
-                value: charge.id,
-                label: `${charge.chargenNr} · ${fmtVerfall(charge.verfall)} · `
-                  + quellenVon(charge)
-                    .map((ort) => `${ort.name}: ${ort.menge}`)
-                    .join(", "),
-                keywords: charge.chargenNr,
+            <PillenFeld
+              name="Charge"
+              werte={umlagerChargen.map((charge) => ({
+                wert: charge.id,
+                text: `${charge.chargenNr}, ${fmtVerfall(charge.verfall)}`,
               }))}
-              virtual={false}
-              /*
-               * ⚠️ QUELLE UND MENGE MUESSEN MIT. Beide haengen an der
-               * Charge: ein stehengebliebener Schrank waere nach dem
-               * Wechsel eine Quelle, an der diese Charge gar nicht
-               * liegt — und die Menge eine, die es dort nicht gibt. Der
-               * Server faengt beides ab, aber erst nach dem Absenden.
-               */
               onChange={() => umlagerForm.setFieldsValue({
                 vonLagerortId: undefined, menge: 1,
               })}
@@ -979,25 +890,13 @@ export function ArtikelDrawer({
             label="Von"
             rules={[{ required: true, message: "Wähl den Ort, von dem umgelagert wird." }]}
           >
-            <Select
-              aria-label="Von"
-              disabled={!umlagerCharge}
-              placeholder={umlagerCharge ? undefined : "Erst die Charge wählen"}
-              options={umlagerQuellen.map((ort) => ({
-                value: ort.id,
-                label: `${ort.name} · ${ort.menge} ${artikel.artikel.einheit}`,
+            <PillenFeld
+              name="Von"
+              werte={umlagerQuellen.map((ort) => ({
+                wert: ort.id,
+                text: `${ort.name}, ${ort.menge} ${artikel.artikel.einheit}`,
               }))}
-              /*
-               * ⚠️ DAS ZIEL MUSS MIT — EIN FELD AUS DER AUSWAHL ZU
-               * NEHMEN LOESCHT SEINEN WERT NICHT (Review-Befund Codex
-               * P2 zu PR #161). „Nach" filtert den gewaehlten Quellort
-               * heraus; wer aber ZUERST das Ziel waehlt und danach
-               * denselben Ort als Quelle, behaelt ihn als Formularwert.
-               * Die Auswahl zeigt dann die nackte Kennung an, und das
-               * Absenden laeuft in „Quelle und Ziel muessen verschieden
-               * sein" — an einer Bedienfolge, die nichts Falsches tut.
-               */
-              onChange={(wert: string) => umlagerForm.setFieldsValue({
+              onChange={(wert) => umlagerForm.setFieldsValue({
                 menge: 1,
                 ...(umlagerForm.getFieldValue("nachLagerortId") === wert
                   ? { nachLagerortId: undefined }
@@ -1010,13 +909,11 @@ export function ArtikelDrawer({
             label="Nach"
             rules={[{ required: true, message: "Wähl den Ort, zu dem umgelagert wird." }]}
           >
-            <Select
-              aria-label="Nach"
-              // Der gewaehlte Quellort faellt heraus: „von A nach A" ist
-              // keine Umlagerung, und der Server lehnt sie ohnehin ab.
-              options={artikel.zielOrte
+            <PillenFeld
+              name="Nach"
+              werte={artikel.zielOrte
                 .filter((ort) => ort.id !== umlagerVon)
-                .map((ort) => ({ value: ort.id, label: ort.name }))}
+                .map((ort) => ({ wert: ort.id, text: ort.name }))}
             />
           </Form.Item>
           <Form.Item
@@ -1030,9 +927,6 @@ export function ArtikelDrawer({
              * Umlagerung liesse den Buchstand an beiden Orten falsch
              * stehen, ohne dass es jemand erfaehrt.
              */
-            extra={umlagerQuelle
-              ? `Dort liegen ${umlagerQuelle.menge} ${artikel.artikel.einheit}.`
-              : undefined}
           >
             <InputNumber
               min={1}
@@ -1063,12 +957,11 @@ export function ArtikelDrawer({
     const art = buchungsart ?? (artikel.artikel.aktiv ? "zugang" : "entnahme");
     return (
       <div style={{ display: "grid", gap: SPACE.lg }}>
-        <Segmented<Buchungsart>
-          options={BUCHUNGSARTEN}
-          value={art}
-          onChange={setBuchungsart}
-          aria-label="Buchungsart"
-          style={{ justifySelf: "start" }}
+        <Pillen<Buchungsart>
+          name="Buchungsart"
+          wert={art}
+          werte={BUCHUNGSARTEN}
+          onWert={setBuchungsart}
         />
         {/*
           ⚠️ JEDES FORMULAR TRAEGT EINEN `key` (s. dort). Ohne ihn stehen die
@@ -1089,62 +982,13 @@ export function ArtikelDrawer({
   function stammdatenReiter(artikel: ArtikelDetailResult): ReactNode {
     const a = artikel.artikel;
     const packung = packungVon(a);
-    // IDA-476: ein Schrank, den es nicht mehr gibt, steht wie keiner da.
-    const schrankName = (id: string | null) => (artikel.platzSchraenke ?? []).find((o) => o.id === id)?.name ?? null;
-    const nachfuellPlatz = {
-      schrank: schrankName(a.nachfuellSchrankId), ebene: a.nachfuellEbene, fach: a.nachfuellFach,
-    };
-    const nachfuell = hatPlatz(nachfuellPlatz) ? nachfuellPlatz : null;
-    const schrankOptionen = (artikel.platzSchraenke ?? []).map((o) => ({ value: o.id, label: o.name }));
-    if (!bearbeiten) {
-      return (
-        <Abschnitt
-          titel="Stammdaten"
-          aktion={(
-            <Button
-              ref={bearbeitenKnopf}
-              icon={<Ikone name="stift" groesse={16} />}
-              onClick={() => modusWechseln(true)}
-            >
-              Bearbeiten
-            </Button>
-          )}
-        >
-          <dl className={styles.stammdatenListe} data-rolle="stammdaten-liste">
-            <Feld name="Name" wert={a.name} />
-            <Feld name="Mindestbestand" wert={`${a.mindestbestand} ${a.einheit}`} />
-            <Feld name="Fach im Handlager" wert={a.fach} />
-            <Feld
-              name="Schrank und Ebene"
-              wert={[schrankName(a.schrankId), a.ebene !== null ? `Ebene ${a.ebene}` : null]
-                .filter(Boolean).join(", ") || "–"}
-            />
-            <Feld
-              name="Nachfüllplatz"
-              wert={nachfuell ? platzText("Handlager", nachfuell) : "–"}
-            />
-            <Feld name="Kategorie" wert={a.kategorie ?? "–"} />
-            <Feld name="Einheit" wert={a.einheit} />
-            <Feld name="Packung" wert={packung ? packungText(packung, a.einheit) : "–"} />
-            <Feld name="Status" wert={a.aktiv ? "aktiv" : "deaktiviert"} />
-          </dl>
-          {/*
-            IDA-445 — von Packung auf Stück, je Artikel (Fragebogen 05.12.2026). Nur ohne Packung:
-            ein Artikel mit Packung ist schon umgestellt, ein zweiter Lauf multiplizierte noch einmal.
-          */}
-          {!packung && (
-            <div className={styles.stammdatenAktionen}>
-              <AufStueckUmstellen artikel={a} onFertig={laden} />
-            </div>
-          )}
-        </Abschnitt>
-      );
-    }
+    const schrankOptionen = (artikel.platzSchraenke ?? []).map((o) => ({ wert: o.id, text: o.name }));
     return (
-      <Abschnitt titel="Stammdaten bearbeiten">
+      <>
         <Form<StammdatenWerte>
+          key={angabenStand}
           ref={stammdatenForm}
-          onValuesChange={(geaendert) => loescheMarkierung(stammdatenForm.current, geaendert)}
+          onValuesChange={(geaendert) => { setGespeichert(false); loescheMarkierung(stammdatenForm.current, geaendert); }}
           layout="vertical"
           disabled={busy}
           initialValues={{
@@ -1171,7 +1015,7 @@ export function ArtikelDrawer({
               label="Name"
               rules={[{ required: true, whitespace: true, message: "Bitte einen Namen eingeben." }]}
             >
-              <Input ref={nameFeld} aria-label="Name" autoComplete="off" />
+              <Input aria-label="Name" autoComplete="off" />
             </Form.Item>
             <Form.Item
               name="mindestbestand"
@@ -1195,13 +1039,13 @@ export function ArtikelDrawer({
             </Form.Item>
             {/* IDA-476 — Stammplatz: Schrank und Ebene zum Fach; Nachfüllplatz, wo der Vorrat liegt. */}
             <Form.Item name="schrankId" label="Schrank">
-              <Select aria-label="Schrank" allowClear placeholder="keiner" options={schrankOptionen} />
+              <PillenFeld name="Schrank" leer="Keiner" werte={schrankOptionen} />
             </Form.Item>
             <Form.Item name="ebene" label="Ebene">
               <InputNumber min={1} max={EBENE_MAX} precision={0} aria-label="Ebene" style={{ width: "100%" }} />
             </Form.Item>
             <Form.Item name="nachfuellSchrankId" label="Nachfüllplatz: Schrank">
-              <Select aria-label="Nachfüllplatz Schrank" allowClear placeholder="keiner" options={schrankOptionen} />
+              <PillenFeld name="Nachfüllplatz Schrank" leer="Keiner" werte={schrankOptionen} />
             </Form.Item>
             <Form.Item name="nachfuellEbene" label="Nachfüllplatz: Ebene">
               <InputNumber
@@ -1226,7 +1070,6 @@ export function ArtikelDrawer({
               name="einheit"
               label="Einheit"
               rules={[{ required: true, whitespace: true, message: "Bitte eine Einheit eingeben." }]}
-              extra="Ändern rechnet nichts um. Von Packung auf Stück geht es über „Auf Stück umstellen“."
             >
               <EinheitEingabe aria-label="Einheit" />
             </Form.Item>
@@ -1238,7 +1081,6 @@ export function ArtikelDrawer({
               name="packungEinheit"
               label="Packung"
               dependencies={["einheit", "packungMenge"]}
-              extra="Beim Zählen steht dann „+1 Packung“ neben dem Zähler."
               rules={[packungsRegel("packungEinheit")]}
             >
               <EinheitEingabe aria-label="Packung" placeholder="keine" />
@@ -1258,13 +1100,8 @@ export function ArtikelDrawer({
             </Form.Item>
             <Form.Item
               name="aktiv"
-              label="Aktiv"
+              label="Im Dienst"
               valuePropName="checked"
-              tooltip={{
-                title: "Ein deaktivierter Artikel fehlt in den aktiven Listen und nimmt "
-                  + "keinen Zugang mehr an.",
-                icon: <Ikone name="info" groesse={14} />,
-              }}
             >
               <Switch aria-label="Artikel aktiv" />
             </Form.Item>
@@ -1275,9 +1112,8 @@ export function ArtikelDrawer({
               <Button type="primary" htmlType="submit" loading={busy}>
                 Speichern
               </Button>
-              <Button onClick={() => modusWechseln(false)}>
-                Abbrechen
-              </Button>
+              {packung ? null : <AufStueckUmstellen artikel={a} onFertig={async () => { if (await laden()) setAngabenStand((n) => n + 1); }} />}
+              {gespeichert ? <span role="status">Gespeichert</span> : null}
             </Space>
             {/*
               Die „Gefahrenzone" als eigener roter Kasten ist entfallen
@@ -1314,395 +1150,79 @@ export function ArtikelDrawer({
             />
           </div>
         </Form>
-      </Abschnitt>
+      </>
     );
   }
 
   return (
-    <Drawer
-      open
-      onClose={onSchliessen}
-      /*
-       * IDA-235: der Name ist wieder schlichter Titel. Bearbeitet wird er unter
-       * „Stammdaten" → „Bearbeiten" mit den uebrigen Feldern — der Stift im
-       * Titel (IDA-215) speicherte beim Verlassen, ohne Rueckweg.
-       */
-      title={detail?.artikel.name ?? "Artikeldetails"}
-      /*
-       * 1120 STATT 880 STATT 520 — beide Sprünge kommen aus einer Messung.
-       *
-       * 520 → 880 (13.09.2026, `e2e/flyin-breite.spec.ts`): bei 520 px war
-       * der Inhalt 1862 px hoch, auf 1280x720 davon ein Drittel zu sehen,
-       * während links 760 px abgedunkelter Hintergrund brachlagen.
-       *
-       * 880 → 1120 (21.09.2026): die beiden Tabellen (heute in „Übersicht"
-       * und „Verlauf") fahren `scroll.x: "max-content"`. Schon die Seed-Daten
-       * brauchten für die Chargen 691 px; der Platz darin war 798 px — echte
-       * Chargen mit mehreren Orten und Buchungen mit Kommentar liefen darüber
-       * hinaus und brachten je Tabelle einen eigenen waagerechten
-       * Scrollbalken mit. Die Formulare legen ihre Felder über
-       * `buchungsfelder` nebeneinander, sobald die Breite da ist.
-       *
-       * ⛔ KEIN `size="large"` (das wären antds 736) und keine nackte Zahl:
-       * `flyinBreite` deckelt auf 92 vw — auf 1280 px bleiben damit 160 px
-       * Hintergrund, auf 1024 px greift der Deckel.
-       */
-      size={flyinBreite(1120)}
-      rootClassName={styles.modul}
-      /*
-       * Falle 24: `autoFocus` bleibt an — beim Oeffnen setzt diese Schublade
-       * keinen eigenen Fokus, den der Rahmen danach stehlen koennte, und Esc
-       * wirkt so sofort. Die Rueckgabe beim Schliessen trifft die Zeile, die
-       * die Schublade geoeffnet hat; die Maske verhindert einen Klick
-       * dazwischen. Eigene Fokuswechsel nur ueber `fokussiereWennVerloren`.
-       */
-      destroyOnHidden
-    >
-      {meldung?.quelle === "allgemein" ? (
-        <Alert
-          type="warning"
-          showIcon={false}
-          title={meldung.text}
-          style={{ marginBlockEnd: SPACE.lg }}
-        />
-      ) : null}
-
-      {!detail ? (
-        <div style={SCHRIFT.neben}>Artikeldetails werden geladen …</div>
-      ) : (
-        <div className={styles.artikelRaster}>
+    <Blatt titel={detail?.artikel.name ?? "Artikel"} onZu={onSchliessen} breite={640}>
+      {meldung?.quelle === "allgemein" ? <Alert type="warning" showIcon={false} title={meldung.text} /> : null}
+      {!detail ? <Nichts>Wird geladen …</Nichts> : (
+        <>
           <ArtikelKopf detail={detail} />
-
-          {/*
-            ⚠️ DER SATZ NENNT SEIT DRK-380 AUCH DIE FOLGE, nicht nur die Lage.
-            „Erscheint nicht in den aktiven Listen" allein erklaerte das
-            gesperrte Zugangsformular nicht — und ein gesperrtes Feld ohne
-            Grund ist der Fall, in dem jemand den Schalter sucht und die
-            Verbindung nicht herstellt. Der Zusatz sagt ausserdem, was WEITER
-            geht: Entnahme und Umlagerung bleiben erlaubt, damit der
-            Restbestand abzubuchen ist (Entscheidung zu DRK-380). Er steht UEBER
-            den Reitern, weil er fuer alle gilt.
-          */}
-          {!detail.artikel.aktiv ? (
-            <Alert
-              type="info"
-              showIcon={false}
-              title={
-                "Dieser Artikel ist deaktiviert und erscheint nicht in den aktiven " +
-                "Listen. Auf ihn geht kein Material mehr zu; Entnahme und Umlagerung " +
-                "bleiben möglich."
-              }
-            />
-          ) : null}
-
-          <Tabs
-            activeKey={reiter}
-            // 16 statt antds 32 px zwischen den Reitern: so passen alle vier
-            // auch auf ein Telefon (390 px), ohne im „…"-Menue zu verschwinden.
-            tabBarGutter={SPACE.lg}
-            onChange={(schluessel) => setReiter(schluessel as Reiter)}
-            items={[
-              {
-                key: "uebersicht",
-                label: "Übersicht",
-                children: <UebersichtReiter detail={detail} />,
-              },
-              { key: "buchen", label: "Buchen", children: buchenReiter(detail) },
-              { key: "stammdaten", label: "Stammdaten", children: stammdatenReiter(detail) },
-              {
-                key: "verlauf",
-                label: "Verlauf",
-                children: (
-                  <HistorieTabelle
-                    historie={detail.historie}
-                    mehrVorhanden={detail.mehrVorhanden}
-                    artikelId={detail.artikel.id}
-                  />
-                ),
-              },
-            ]}
-          />
-        </div>
+          <Pillen<Reiter> name="Ansicht" wert={reiter} werte={REITER} onWert={setReiter} />
+          {reiter === "uebersicht" ? <Bestand detail={detail} /> : null}
+          {reiter === "buchen" ? buchenReiter(detail) : null}
+          {reiter === "stammdaten" ? stammdatenReiter(detail) : null}
+          {reiter === "verlauf" ? <Verlauf detail={detail} /> : null}
+        </>
       )}
-    </Drawer>
-  );
-}
-
-function Abschnitt({
-  titel, aktion, children,
-}: {
-  titel: string;
-  aktion?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      style={{
-        border: "1px solid var(--lb-linie)",
-        borderRadius: 6,
-        padding: SPACE.lg,
-        background: "var(--lb-karte)",
-      }}
-    >
-      <div className={styles.abschnittKopf}>
-        <h3 style={{ ...SCHRIFT.abschnitt, margin: 0 }}>{titel}</h3>
-        {aktion}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Feld({ name, wert }: { name: string; wert: ReactNode }) {
-  return (
-    <div>
-      <dt style={SCHRIFT.feldname}>{name}</dt>
-      <dd style={{ ...SCHRIFT.text, margin: 0 }}>{wert}</dd>
-    </div>
+    </Blatt>
   );
 }
 
 function ArtikelKopf({ detail }: { detail: ArtikelDetailResult }) {
-  const unterMindest = detail.artikel.bestand < detail.artikel.mindestbestand;
-  // ⚠️ `rest` ist der Handlager-Bereich, `restGesamt` schliesst Fahrzeuge ein. Der
-  // Chip meint die Nachschub-Sicht des Handlagers und darf NICHT auf Fahrzeug-
-  // bestand anspringen — dafuer ist der Fahrzeug-Check zustaendig (§5.2.1).
-  const faelligeCharge = detail.chargen.find((charge) => charge.ampel !== "gruen" && charge.rest > 0);
-
-  return (
-    <div style={{ display: "grid", gap: SPACE.sm }}>
-      <div style={SCHRIFT.zahl}>
-        Bestand {detail.artikel.bestand} {detail.artikel.einheit}
-      </div>
-      <Space wrap>
-        {!detail.artikel.aktiv ? <Chip ton="grau">inaktiv</Chip> : null}
-        {detail.artikel.aktiv && !unterMindest && !faelligeCharge ? (
-          <Chip ton="ok">ok</Chip>
-        ) : null}
-        {unterMindest ? <Chip ton="rot">unter Mindestbestand</Chip> : null}
-        {faelligeCharge ? (
-          <Chip ton={ampelTon(faelligeCharge.ampel)}>
-            Charge {faelligeCharge.text}
-          </Chip>
-        ) : null}
-      </Space>
-    </div>
-  );
-}
-
-/**
- * IDA-235 — der Lese-Reiter: wo wie viel liegt, und welche Charge zuerst
- * gebraucht wird. Kein Eingabefeld.
- *
- * „Bestand je Ort" ist die Summe der Chargenverteilung (`chargen[].orte`) je
- * Ort; die Reihenfolge der ersten Nennung bleibt stehen (Handlager-Bereich vor
- * Fahrzeugen, so liefert `_actions/detail.ts` jede einzelne Verteilung).
- */
-function UebersichtReiter({ detail }: { detail: ArtikelDetailResult }) {
-  const jeOrt = new Map<string, ArtikelDetailCharge["orte"][number]>();
-  for (const charge of detail.chargen) {
-    for (const ort of charge.orte) {
-      const bisher = jeOrt.get(ort.id);
-      jeOrt.set(ort.id, bisher ? { ...bisher, menge: bisher.menge + ort.menge } : ort);
-    }
-  }
   const { artikel } = detail;
-
+  const zuWenig = artikel.bestand < artikel.mindestbestand;
   return (
-    <div className={styles.artikelRaster}>
-      <Abschnitt titel="Bestand je Ort">
-        <div style={{ display: "grid", gap: SPACE.sm }}>
-          {jeOrt.size > 0 ? (
-            <OrtVerteilung orte={[...jeOrt.values()]} einheit={artikel.einheit} />
-          ) : (
-            <div style={SCHRIFT.neben}>Kein Bestand.</div>
-          )}
-          <div style={SCHRIFT.neben} data-rolle="kennzahlen">
-            Mindestbestand {artikel.mindestbestand} {artikel.einheit} · Fach {artikel.fach}
-          </div>
-        </div>
-      </Abschnitt>
-      <ChargenTabelle chargen={detail.chargen} einheit={artikel.einheit} />
+    <div data-rolle="artikel-kopf">
+      <strong className={`${blatt.gross} ${zuWenig ? blatt.rot : ""}`}>{artikel.bestand} {artikel.einheit}</strong>
+      <div>{[`mindestens ${artikel.mindestbestand}`, `Fach ${artikel.fach}`, artikel.aktiv ? null : "außer Dienst"].filter(Boolean).join(", ")}</div>
     </div>
   );
 }
 
-function ChargenTabelle({
-  chargen,
-  einheit,
-}: {
-  chargen: ArtikelDetailCharge[];
-  einheit: string;
-}) {
+/** Je Charge und Ort eine Zeile, die älteste zuerst; erst das Handlager, dann was draußen liegt. */
+function Bestand({ detail }: { detail: ArtikelDetailResult }) {
+  const imLager = new Set(detail.handlagerOrtIds);
+  const zeilen = detail.chargen.flatMap((charge) => charge.orte.map((ort) => ({ charge, ort })));
+  const gruppe = (titel: string, teil: typeof zeilen) => (teil.length === 0 ? null : (
+    <Gruppe titel={titel}>
+      {teil.map(({ charge, ort }) => (
+        <Zeile
+          key={`${charge.id} ${ort.id}`} id={`${charge.id} ${ort.id}`} name={ort.name} neben={charge.chargenNr}
+          offen={ort.zugangshinweis ?? undefined} wert={`${ort.menge} ${detail.artikel.einheit}`}
+          klein={charge.verfall === PSEUDO_VERFALL ? null : fmtVerfall(charge.verfall)} kleinRot={istAbgelaufen(charge.verfall, new Date())}
+          href={ort.typ === "fahrzeug" ? `/verwaltung/fahrzeuge/${ort.id}` : undefined}
+        />
+      ))}
+    </Gruppe>
+  ));
+  if (zeilen.length === 0) return <Nichts>Kein Bestand</Nichts>;
   return (
-    <Abschnitt titel="Chargen · älteste zuerst (FEFO)">
-      <Kartentabelle<ArtikelDetailCharge>
-        aria-label="Chargen"
-        rowKey="id"
-        dataSource={chargen}
-        leer={{ nichts: "Keine Chargen im Bestand." }}
-        columns={[
-          {
-            title: "Verfall",
-            key: "verfall",
-            // FEFO ist die Vorsortierung der Abfrage; sortiert wird ueber die
-            // Ampel, nicht ueber `charge.text` („in 2 Monaten", „abgelaufen") —
-            // der ordnete als Zeichenkette beliebig.
-            sorter: nachRang<ArtikelDetailCharge, ArtikelDetailCharge["ampel"]>(
-              (charge) => charge.ampel,
-              AMPEL_RANG,
-            ),
-            render: (_, charge) => (
-              <Space>
-                <Plakette
-                  verfall={charge.verfall}
-                  ampel={charge.ampel}
-                  statusText={charge.text}
-                />
-                <Chip ton={ampelTon(charge.ampel)}>{charge.text}</Chip>
-              </Space>
-            ),
-          },
-          {
-            title: "Charge",
-            dataIndex: "chargenNr",
-            key: "chargenNr",
-            sorter: nachText<ArtikelDetailCharge>((charge) => charge.chargenNr),
-          },
-          {
-            title: "Liegt in",
-            key: "orte",
-            render: (_, charge) => <OrtVerteilung orte={charge.orte} einheit={einheit} />,
-          },
-          {
-            // Hieß „Rest" und zeigte den Handlager — das las sich als
-            // Gesamtbestand. Der Name sagt jetzt, was die Zahl ist.
-            title: "Rest gesamt",
-            dataIndex: "restGesamt",
-            key: "restGesamt",
-            align: "right",
-            // Gezeigt wird „3 Stk", sortiert wird ueber die nackte Zahl.
-            sorter: nachZahl<ArtikelDetailCharge>((charge) => charge.restGesamt),
-            render: (rest: number) => `${rest} ${einheit}`,
-          },
-        ]}
-      />
-    </Abschnitt>
+    <div>
+      {gruppe("Im Handlager", zeilen.filter((z) => imLager.has(z.ort.id)))}
+      {gruppe("An anderen Orten", zeilen.filter((z) => !imLager.has(z.ort.id)))}
+    </div>
   );
 }
 
-/**
- * ⛔ KEIN SORTIERER IN DIESER TABELLE — SIE HAELT EINEN AUSSCHNITT, und das
- * sagt ihr eigenes Prop: `mehrVorhanden`.
- *
- * Gezeigt werden die LETZTEN Buchungen, nicht alle. Ein Vergleicher im
- * Spaltenkopf verspraeche ein EXTREM („Zeit aufsteigend" = die erste Buchung
- * dieses Artikels), das genau dann falsch ist, wenn der Deckel greift. Volle
- * Begruendung: `core/tabelle/sortierer.ts` (DRK-331, fuenfte Reviewrunde).
- * Wer alle sehen will, folgt dem Link ins Journal (IDA-235).
- *
- * ⚠️ NICHT AUF `ChargenTabelle` UEBERTRAGEN: die haelt ALLE Chargen des
- * Artikels (`chargenMitRest`, ohne Deckel) und darf deshalb sortieren.
- */
-function HistorieTabelle({
-  historie,
-  mehrVorhanden,
-  artikelId,
-}: {
-  historie: ArtikelDetailBuchung[];
-  mehrVorhanden: boolean;
-  artikelId: string;
-}) {
-  /*
-   * IDA-239 — NACH DER KENNUNG, NICHT NACH DEM NAMEN. Bis hierher kannte das
-   * Journal nur die Freitextsuche `q` ueber Artikelname UND Kommentar; der
-   * Link fand damit auch Artikel, deren Name diesen enthaelt, und Buchungen,
-   * deren Kommentar ihn nennt. `?artikel=` trifft genau diesen einen.
-   */
-  const journalLink = `${JOURNAL_PFAD}?artikel=${encodeURIComponent(artikelId)}`;
+function Verlauf({ detail }: { detail: ArtikelDetailResult }) {
+  const { artikel, historie, mehrVorhanden } = detail;
+  if (historie.length === 0) return <Nichts>Noch keine Buchungen</Nichts>;
   return (
-    <Abschnitt
-      titel="Letzte Buchungen"
-      aktion={<Link href={journalLink}>Im Journal anzeigen</Link>}
-    >
-      <Kartentabelle<ArtikelDetailBuchung>
-        aria-label="Buchungshistorie des Artikels"
-        rowKey="id"
-        dataSource={historie}
-        leer={{ nichts: "Noch keine Buchungen." }}
-        columns={[
-          {
-            title: "Zeit",
-            dataIndex: "ts",
-            key: "ts",
-            // ⚠️ UEBER DAS `Date`, NIE UEBER `fmtTs(ts)`: „14.09. 08:12"
-            // ordnete als Zeichenkette den 2. Oktober vor den 14. September.
-            // Die Zeile traegt hier bereits den Rohwert — sie kommt aus einer
-            // Server Action, nicht ueber die RSC-Grenze.
-            render: (ts: Date) => <span className={styles.jts}>{fmtTs(ts)}</span>,
-          },
-          {
-            /*
-             * ⚠️ DER KOMMENTAR BRAUCHT EINE BREITE (DRK-372), und in einer
-             * Schublade wiegt das doppelt: `buchungen.kommentar` hat keine
-             * Laengengrenze, die Tabelle faehrt `scroll.x: "max-content"` —
-             * und der Platz daneben ist hier nicht das Fenster, sondern der
-             * `flyinBreite`-Deckel der Schublade (Falle 13). Ort, Quelle und
-             * Menge waeren damit schon bei einem Satz aus dem Bild.
-             *
-             * Ohne `zeilen`: gedeckelt wird die Breite, nie die Hoehe —
-             * dieselbe Abwaegung wie im Journal, dort ausgeschrieben.
-             */
-            title: "Buchung",
-            key: "typ",
-            render: (_, buchung) => {
-              const zeile = journalZeile(buchung);
-              return (
-                <Zellentext
-                  text={buchung.kommentar
-                    ? `${zeile.typText} · ${buchung.kommentar}`
-                    : zeile.typText}
-                />
-              );
-            },
-          },
-          // DRK-338 — ohne den Ort stehen die beiden Zeilen einer Umlagerung
-          // ununterscheidbar untereinander: zweimal „Umlagerung", −5 und +5.
-          {
-            title: "Ort",
-            dataIndex: "ortName",
-            key: "ortName",
-          },
-          {
-            title: "Quelle",
-            dataIndex: "quelleName",
-            key: "quelleName",
-          },
-          {
-            title: "Menge",
-            key: "menge",
-            align: "right",
-            render: (_, buchung) => {
-              const zeile = journalZeile(buchung);
-              const farbe = zeile.zustand === "negativ"
-                ? styles.jminus
-                : zeile.zustand === "positiv"
-                  ? styles.jplus
-                  : "";
-              return (
-                <span className={`${styles.jdelta} ${farbe}`}>
-                  {zeile.mengeText}
-                </span>
-              );
-            },
-          },
-        ]}
-      />
-      {mehrVorhanden ? (
-        <div className={styles.footnote} style={{ marginBlockStart: SPACE.sm }}>
-          Es werden nur die neuesten Buchungen angezeigt.
-        </div>
-      ) : null}
-    </Abschnitt>
+    <div>
+      <Gruppe>
+        {historie.map((buchung) => {
+          const zeile = journalZeile(buchung);
+          return (
+            <Zeile
+              key={buchung.id} id={buchung.id} name={zeile.typText} neben={[buchung.ortName, buchung.kommentar, buchung.quelleName].filter(Boolean).join(", ")} wert={zeile.mengeText} klein={fmtTs(buchung.ts)}
+            />
+          );
+        })}
+      </Gruppe>
+      <Link href={`${JOURNAL_PFAD}?artikel=${encodeURIComponent(artikel.id)}`}>{mehrVorhanden ? "Alle Buchungen" : "Im Verlauf öffnen"}</Link>
+    </div>
   );
 }

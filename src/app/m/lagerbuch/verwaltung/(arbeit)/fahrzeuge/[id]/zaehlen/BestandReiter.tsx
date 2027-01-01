@@ -18,7 +18,6 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { Flex, type TableProps } from "antd";
-import { Filterchips } from "@/core/filterchips/Filterchips";
 import {
   Datentabelle,
   nachText,
@@ -32,6 +31,7 @@ import { SPACE } from "@/core/theme/tokens";
 import { sollText } from "../../../../../_lib/domain/sollBereich";
 import type { VerwaltungscheckDaten } from "../../../../../_lib/lesepfade/verwaltungscheck";
 import type { ZaehlZustand } from "../../../../../_lib/verwaltungscheck";
+import { Pillen } from "../../../../../_ui/Pillen";
 import { Suchfeld } from "../../../../../_ui/Suchfeld";
 import { Trefferanzeige } from "../../../../../_ui/Trefferanzeige";
 import s from "../../../../../_ui/verwaltung.module.css";
@@ -65,7 +65,7 @@ const BREITE = {
 
 /** Die Fachbezeichnung zur Anzeige und als Filterwert — dieselbe wie in den Sperrgründen. */
 function fachText(fachLabel: string | null): string {
-  return fachLabel === null ? "ohne Fach" : `Fach ${fachLabel}`;
+  return fachLabel === null ? "ohne Fach" : /^fach\b/i.test(fachLabel) ? fachLabel : `Fach ${fachLabel}`;
 }
 
 function bestandZeilen(daten: VerwaltungscheckDaten): BestandZeile[] {
@@ -223,15 +223,14 @@ export function BestandReiter({ daten, zustand, aendere, gesperrt, rand }: Reite
               // Eine neue Suche ist eine neue Frage — „Offen" gilt dann für jetzt.
               setOffenStand((vorher) => (vorher === null ? null : new Set(Object.keys(ist))));
             }}
-            platzhalter="Artikel oder Fach suchen…"
+            platzhalter="Artikel oder Fach suchen"
             breite={360}
           />
         </div>
-        <Filterchips<"alle" | "offen">
-          aria-label="Positionen"
-          wert={offenStand === null ? "alle" : "offen"}
-          onChange={(wert) => setOffenStand(wert === "offen" ? new Set(Object.keys(ist)) : null)}
-          optionen={[{ wert: "alle", label: "Alle" }, { wert: "offen", label: "Offen" }]}
+        <Pillen<"alle" | "offen">
+          name="Positionen" wert={offenStand === null ? "alle" : "offen"}
+          onWert={(wert) => setOffenStand(wert === "offen" ? new Set(Object.keys(ist)) : null)}
+          werte={[{ wert: "alle", text: "Alle" }, { wert: "offen", text: "Offen" }]}
         />
         <Trefferanzeige gezeigt={sichtbar.length} gesamt={zeilen.length} />
       </Flex>

@@ -30,6 +30,7 @@ import { useState } from "react";
 import { Button } from "antd";
 import { ampelTon, fmtVerfall } from "../../../_lib/format";
 import { naechsteCharge, type InventurZeile } from "../../../_lib/lesepfade/inventur";
+import { falte } from "../../../_lib/suche";
 import { Chip } from "../../../_ui/Chip";
 import { Ikone } from "../../../_ui/ikonen";
 import s from "../../../_ui/verwaltung.module.css";
@@ -54,7 +55,7 @@ export function InventurKarte({ zeile, speicher, gesperrt, ortText }: {
 
       <p className={k.merkmale}>
         <span>{zeile.kategorie ?? "Ohne Kategorie"}</span>
-        <span className={s.fach}>{zeile.fach}</span>
+        {falte(zeile.fach) === falte(zeile.kategorie ?? "") ? null : <span className={s.fach}>{zeile.fach}</span>}
         {naechste ? (
           <Chip ton={ampelTon(naechste.ampel)}>{fmtVerfall(naechste.verfall)}</Chip>
         ) : null}

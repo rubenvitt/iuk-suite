@@ -1,10 +1,8 @@
-import { Button } from "antd";
 import type { ReactNode } from "react";
 import { getDb, type DB } from "../../../_db/client";
 import {
   eindeutigeLabels,
   zaehlOrtAus,
-  zaehlOrtBeschreibung,
   zaehlOrtLabel,
   ZAEHLORT_PARAM,
   zaehlOrtWert,
@@ -14,9 +12,12 @@ import { inventurZeilen } from "../../../_lib/lesepfade/inventur";
 import { lagerAus, lagerListe } from "../../../_lib/lesepfade/lager";
 import { lagerSchraenke, zaehlBereich } from "../../../_lib/lesepfade/orte";
 import { einWert } from "../../../_lib/suchparameter";
+import { HANDLAGER_ID } from "../../../_lib/konstanten";
+import { Wahlen } from "../../../_ui/fachblatt/Liste";
+import { LinkKnopf } from "../../../_ui/LinkKnopf";
+import { LinkPillen } from "../../../_ui/Pillen";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { InventurForm } from "./InventurForm";
-import { LagerWahl } from "../LagerWahl";
 import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +61,6 @@ export function inventurSeitenInhalt(
   const ortId = gewaehlt ? gewuenscht : null;
   const bereich = gewaehlt ?? zaehlBereich(db, null, lager.id)!;
   const schraenke = lagerSchraenke(db, lager.id);
-  const ortName = ortId === null ? undefined : schraenke.find((o) => o.id === ortId)?.name;
   /*
    * ⚠️ STILLGELEGTE SCHRAENKE STEHEN NICHT IN DER AUSWAHL — ABER DER GERADE
    * GEWAEHLTE SCHON. „Inaktiv" heisst allein „taucht in der Zugangsauswahl nicht
@@ -92,32 +92,13 @@ export function inventurSeitenInhalt(
 
   return (
     <>
-      <SeitenKopf
-        titel="Inventur"
-        // IDA-237 — gekuerzt. Dass gegen den LIVE-Bestand gerechnet wird, ist
-        // Sache des Servers (`_actions/inventur.ts`), keine Bedienanleitung;
-        // was gebucht wird, zeigt die Abschlussleiste („x von y erfasst").
-        beschreibung={zaehlOrtBeschreibung(ortId, ortName, lager)}
-        // Wie `BzListe` und `ChecklisteKnopf`: ein antd-`Button` mit `href`, kein
-        // `size` (Falle 4). Aeussere Pfadform wie in der Navigation.
-        aktionen={<>
-          <LagerWahl lager={alle} aktiv={lager.id} />
-          <Button href="/verwaltung/inventur/verlauf">Verlauf</Button>
-        </>}
-      />
-      {/*
-        ⚠️ `key` IST HIER KEINE FORMSACHE, SONDERN DER RIEGEL GEGEN EINE FALSCHE
-        BUCHUNG. Der Zaehlstand lebt als `useState` in der Insel; ein Wechsel des
-        Orts laedt nur neue Props nach, React behaelt den Zustand. Ohne `key`
-        wanderten in Schrank 1 gezaehlte Werte in die Buchung fuer Schrank 2 —
-        gegen dessen Erwartungszahlen, und niemand saehe es. Mit `key` steigt die
-        Insel neu ein: leerer Stand, leerer Kommentar.
-
-        ⚠️ UND ER GEHT DESHALB DURCH `zaehlOrtWert` (DRK-371), statt seinen Wert
-        selbst zu bauen: ein `ortId ?? "alle"` gaebe dem Schrank mit der Kennung
-        `alle` denselben Schluessel wie „ganzer Handlager", und genau dann liefe
-        der Riegel leer, den dieser Absatz beschreibt.
-      */}
+      <SeitenKopf titel="Inventur" aktionen={<LinkKnopf href="/verwaltung/inventur/verlauf">Frühere Inventuren</LinkKnopf>} />
+      <Wahlen>
+        <LinkPillen
+          name="Lager" wert={lager.id}
+          werte={alle.map((l) => ({ wert: l.id, text: l.name, href: l.id === HANDLAGER_ID ? "/verwaltung/inventur" : `/verwaltung/inventur?lager=${l.id}` }))}
+        />
+      </Wahlen>
       <InventurForm
         key={`${lager.id}|${zaehlOrtWert(ortId)}`}
         ortId={ortId}

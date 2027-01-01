@@ -10,7 +10,7 @@
  */
 
 import { useState } from "react";
-import { Alert, Button, Form, Input, Modal, Select } from "antd";
+import { Alert, Button, Form, Input, Modal } from "antd";
 import { plombeAnlegen } from "../../../../../_actions/plomben";
 import type { VerwaltungscheckDaten } from "../../../../../_lib/lesepfade/verwaltungscheck";
 import type { ZaehlZustand } from "../../../../../_lib/verwaltungscheck";
@@ -20,6 +20,7 @@ import type { ReiterProps } from "./reiter";
 import { useSofort } from "./useSofort";
 import k from "./zaehlen.module.css";
 import { loescheMarkierung } from "../../../../../_ui/feldFehler";
+import { PillenFeld } from "../../../../../_ui/Pillen";
 
 function mitNummer(z: ZaehlZustand, plombeId: string, nummer: string): ZaehlZustand {
   const plomben = { ...z.plomben };
@@ -42,7 +43,7 @@ export function PlombenReiter({ daten, zustand, aendere, gesperrt }: ReiterProps
           <div key={pl.id} className={k.karte} data-rolle="plombe" data-plombe={pl.id}>
             <div className={k.name}>{pl.bezeichnung}</div>
             <p className={k.merkmale}>
-              <span>{pl.fachLabel === null ? "kein Fach" : `Fach ${pl.fachLabel}`}</span>
+              <span>{pl.fachLabel ?? "kein Fach"}</span>
               {pl.gesetzt ? <Chip ton="ok">{pl.gesetzt}</Chip> : <Chip ton="gelb">steht nicht</Chip>}
             </p>
             <Input
@@ -119,13 +120,7 @@ function PlombeAnlegen({ daten, gesperrt }: { daten: VerwaltungscheckDaten; gesp
             <Input aria-label="Bezeichnung" placeholder="Behälter, z. B. Medizinkoffer" maxLength={120} />
           </Form.Item>
           <Form.Item name="fachLabel" label="Fach">
-            <Select
-              aria-label="Fach"
-              popupMatchSelectWidth={false}
-              allowClear
-              placeholder="Kein Fach"
-              options={faecher.map((f) => ({ value: f, label: `Fach ${f}` }))}
-            />
+            <PillenFeld name="Fach" leer="Kein Fach" werte={faecher.map((f) => ({ wert: f, text: f }))} />
           </Form.Item>
         </Form>
         {sofort.fehler ? <Alert type="warning" showIcon={false} title={sofort.fehler} /> : null}

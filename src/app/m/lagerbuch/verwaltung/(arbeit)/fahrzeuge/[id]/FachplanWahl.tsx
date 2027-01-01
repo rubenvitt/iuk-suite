@@ -1,14 +1,15 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Alert, Button, Flex, Modal, Radio, Select } from "antd";
-import Link from "next/link";
+import { Alert, Button, Flex, Modal, Radio } from "antd";
 import { useRouter } from "next/navigation";
 import { SPACE } from "@/core/theme/tokens";
 import { eigenenFachplanAnlegen, fachplanZuweisen } from "../../../../_actions/fachplaene";
 import type { EigenerPlanVorschlag, VorschlagArt } from "../../../../_lib/domain/eigenerPlan";
-import { SCHRIFT } from "../../../../_lib/schrift";
 import { verwaltungDetailPfad } from "../../../../_lib/verwaltungPfad";
+import { LinkKnopf } from "../../../../_ui/LinkKnopf";
+import { Pillen } from "../../../../_ui/Pillen";
+import { useTat } from "../../../../_ui/useTat";
 import { Lagekarte } from "../../../../_ui/Lagekarte";
 
 const OHNE = "__ohne__";
@@ -39,6 +40,7 @@ export function FachplanWahl({
   eigeneVorschlaege: EigenerPlanVorschlag[] | null;
 }) {
   const router = useRouter();
+  const tat = useTat();
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, start] = useTransition();
   const [anlegen, setAnlegen] = useState(false);
@@ -48,12 +50,12 @@ export function FachplanWahl({
   const gemeinsame = plaene.filter((p) => !p.eigen);
 
   function setzen(fachplanId: string | null): void {
-    setFehler(null);
-    start(async () => {
-      const ergebnis = await fachplanZuweisen({ einheitId, fachplanId });
-      if (!ergebnis.ok) setFehler(ergebnis.fehler);
-      else router.refresh();
-    });
+    if (fachplanId === aktuell) return;
+    tat.tue(
+      () => fachplanZuweisen({ einheitId, fachplanId }),
+      fachplanId === null ? "Kein Fachplan mehr" : `Fachplan ${plaene.find((p) => p.id === fachplanId)?.name}`,
+      () => () => fachplanZuweisen({ einheitId, fachplanId: aktuell }),
+    );
   }
 
   function oeffnen(): void {
@@ -79,39 +81,27 @@ export function FachplanWahl({
   const gewaehlt = eigeneVorschlaege?.find((v) => v.art === art) ?? null;
 
   return (
-    <Flex vertical gap={SPACE.sm}>
+    <Flex vertical gap={SPACE.md}>
+      <Pillen
+        name="Fachplan" wert={aktuell ?? OHNE} disabled={tat.laeuft} onWert={(wert) => setzen(wert === OHNE ? null : wert)}
+        werte={[
+          { wert: OHNE, text: "Kein Fachplan" },
+          ...(eigener ? [{ wert: eigener.id, text: "Eigener Plan" }] : []),
+          ...gemeinsame.map((p) => ({ wert: p.id, text: p.name })),
+        ]}
+      />
       <Flex gap={SPACE.sm} wrap align="center">
-        <Select
-          aria-label="Fachplan"
-          style={{ minInlineSize: 240 }}
-          value={aktuell ?? OHNE}
-          disabled={laeuft}
-          onChange={(wert: string) => setzen(wert === OHNE ? null : wert)}
-          options={[
-            { value: OHNE, label: "kein Fachplan" },
-            ...(eigener ? [{ value: eigener.id, label: `Eigener Plan: ${eigener.name}` }] : []),
-            ...gemeinsame.map((p) => ({ value: p.id, label: p.name })),
-          ]}
-        />
         {vorschlag && vorschlag.id !== aktuell ? (
-          <Button disabled={laeuft} onClick={() => setzen(vorschlag.id)}>
-            {`„${vorschlag.name}“ übernehmen`}
-          </Button>
+          <Button disabled={tat.laeuft} onClick={() => setzen(vorschlag.id)}>{`Vorschlag „${vorschlag.name}“ übernehmen`}</Button>
         ) : null}
         {eigener ? (
-          <Link href={verwaltungDetailPfad("fachplaene", eigener.id)} data-rolle="eigener-plan-bearbeiten">
-            Eigenen Plan bearbeiten
-          </Link>
+          <LinkKnopf href={verwaltungDetailPfad("fachplaene", eigener.id)}>Eigenen Plan bearbeiten</LinkKnopf>
         ) : eigeneVorschlaege ? (
           <Button disabled={laeuft} onClick={oeffnen} data-rolle="eigener-plan-anlegen">
             Eigenen Plan anlegen
           </Button>
         ) : null}
       </Flex>
-      {vorschlag && vorschlag.id !== aktuell ? (
-        <span style={SCHRIFT.neben}>Vorschlag nach dem Fahrzeugtyp.</span>
-      ) : null}
-      {fehler && !anlegen ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
       <Modal
         open={anlegen}
         title="Eigener Fachplan"
@@ -137,7 +127,7 @@ export function FachplanWahl({
             <Flex vertical gap={SPACE.xs}>
               {(eigeneVorschlaege ?? []).map((v) => (
                 <Radio key={v.art} value={v.art}>
-                  {v.art === "leer" ? v.titel : `${v.titel} · ${faecherText(v.faecher.length)}`}
+                  {v.art === "leer" ? v.titel : `${v.titel}, ${faecherText(v.faecher.length)}`}
                 </Radio>
               ))}
             </Flex>
@@ -148,6 +138,7 @@ export function FachplanWahl({
           {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
         </Flex>
       </Modal>
+      {tat.leiste}
     </Flex>
   );
 }

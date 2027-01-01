@@ -58,3 +58,22 @@ export function kategorieOptionen(werte: readonly (string | null)[]): KategorieO
     return { schluessel, label };
   }).sort((a, b) => a.label.localeCompare(b.label, "de") || a.schluessel.localeCompare(b.schluessel));
 }
+
+const SAMMLER = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
+
+/** IDA-538: Zeilen nach Kategorie, darin nach Namen; was keine hat, steht am Ende. */
+export function nachKategorie<T extends { name: string; kategorie: string | null }>(
+  zeilen: readonly T[],
+): { schluessel: string; titel: string; zeilen: T[] }[] {
+  const titel = new Map(kategorieOptionen(zeilen.map((z) => z.kategorie)).map((o) => [o.schluessel, o.label]));
+  const gruppen = new Map<string, T[]>();
+  for (const z of zeilen) {
+    const k = kategorieNormalisieren(z.kategorie);
+    const s = k === null ? "" : kategorieSchluessel(k);
+    gruppen.set(s, [...(gruppen.get(s) ?? []), z]);
+  }
+  return [...gruppen].map(([schluessel, liste]) => ({
+    schluessel, titel: titel.get(schluessel) ?? "Ohne Kategorie",
+    zeilen: liste.sort((a, b) => SAMMLER.compare(a.name, b.name)),
+  })).sort((a, b) => Number(a.schluessel === "") - Number(b.schluessel === "") || SAMMLER.compare(a.titel, b.titel));
+}

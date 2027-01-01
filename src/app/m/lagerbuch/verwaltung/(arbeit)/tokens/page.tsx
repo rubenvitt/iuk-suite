@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { getDb } from "../../../_db/client";
 import { einheitMeta, standortMeta } from "../../../_lib/konstanten";
 import { etikettOrte } from "../../../_lib/lesepfade/ortEtiketten";
 import { tokenListe, type TokenZeile } from "../../../_lib/lesepfade/tokens";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { TokenTable, type TokenAnzeigeZeile } from "./TokenTable";
+import { fmtDatumZeit } from "../../../_lib/zeit";
 import { zeitzone } from "@/core/zeit";
 import { requireLagerbuchAdmin } from "../../../_lib/zugang";
 
@@ -43,7 +43,7 @@ export function tokenAnzeigeZeilen(
     label: zeile.label,
     aktiv: zeile.aktiv,
     lastUsedText: zeile.lastUsedAt
-      ? zeile.lastUsedAt.toLocaleString("de-DE", { timeZone: zeitzone() })
+      ? fmtDatumZeit(zeile.lastUsedAt)
       : "nie benutzt",
     /**
      * ⚠️ DER ROHWERT REIST MIT, WEIL DIE SPALTE DANACH SORTIERT.
@@ -113,13 +113,10 @@ export default async function TokensSeite() {
         einem neuen Code ueber die Ortsetiketten fuehrt. Ein Verweis, KEINE
         Aktion im Kopf: die stuende wie „Code anlegen" da (DRK-406).
       */}
-      <SeitenKopf
-        titel="Zugangscodes"
-        beschreibung={<>Codes entstehen mit den <Link href="/verwaltung/ortsetiketten">Ortsetiketten</Link>.</>}
-      />
+      <SeitenKopf titel="Codes" />
       <TokenTable zeilen={zeilen} />
     </>
   );
 }
 
-export const metadata = { title: "Zugangscodes" };
+export const metadata = { title: "Codes" };
