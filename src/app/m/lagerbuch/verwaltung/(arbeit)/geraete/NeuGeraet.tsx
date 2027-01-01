@@ -6,6 +6,7 @@ import { Alert, Button, Checkbox, DatePicker, Form, Input, Modal } from "antd";
 import type { Dayjs } from "dayjs";
 import { geraetSpeichern } from "../../../_actions/geraete";
 import type { LagerortOption as Lagerort } from "../../../_lib/lesepfade/bz";
+import { HIORG_ID_MAX } from "../../../_lib/grenzen";
 import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { FachFeld } from "../../../_ui/FachFeld";
@@ -18,6 +19,7 @@ type Werte = {
   typ: "medizin" | "objekt";
   name: string;
   barcode?: string;
+  hiorgId?: string;
   lagerortId: string;
   anmerkung?: string;
   mtkFaellig?: Dayjs | null;
@@ -88,6 +90,7 @@ export function NeuGeraet({
           typ: werte.typ,
           name: werte.name,
           barcode: werte.barcode?.trim() || undefined,
+          hiorgId: werte.hiorgId?.trim() || undefined,
           lagerortId: werte.lagerortId,
           anmerkung: werte.anmerkung?.trim() || undefined,
           selbsttest: werte.selbsttest === true,
@@ -174,6 +177,9 @@ export function NeuGeraet({
           </Form.Item>
           <Form.Item name="barcode" label="Barcode">
             <Input placeholder="Barcode / Seriennummer" autoComplete="off" />
+          </Form.Item>
+          <Form.Item name="hiorgId" label="HiOrg-ID">
+            <Input aria-label="HiOrg-ID" placeholder="z. B. 123K12345" maxLength={HIORG_ID_MAX} autoComplete="off" />
           </Form.Item>
           <Form.Item
             name="lagerortId"

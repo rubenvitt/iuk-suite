@@ -26,7 +26,7 @@ function geraet(id: string, name: string, stufe: Stufe | null, zustand: Zustand)
     ? ({ vorlage: { id: "wartung", name: "Wartung", wer: "intern", monate: null, stunden: null, anlass: null }, letzte: null, faelligAm: null, faelligBeiStunden: null, reststunden: null, stufe, text: "", schritte: ["s"], umfang: "Jahr" } satisfies FristStand)
     : null;
   return {
-    id, name, hersteller: "", typ: "", seriennr: "", gruppeId: "g1", gruppeName: "IuK", artId: "a1", artEinzahl: "Stromerzeuger",
+    id, name, hersteller: "", typ: "", seriennr: "", hiorgId: "", gruppeId: "g1", gruppeName: "IuK", artId: "a1", artEinzahl: "Stromerzeuger",
     ikone: "", stundenPflicht: false, kiste: false, ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null, hinweise: "",
     pruefanleitung: "", aktiv: true, zustand, plan: [], staende: naechste ? [naechste] : [], naechste, offeneMaengel: zustand === "ok" ? 0 : 1, fehlend: 0, schritte: [], kurz: null, unterwegs: false, imEinsatz: false,
   } as unknown as GeraetZeile;

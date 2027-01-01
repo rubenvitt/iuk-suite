@@ -18,7 +18,7 @@ import { GeraetFormular, type GeraetWerte } from "./GeraetFormular";
  * beim nächsten Öffnen wieder da; nach bestätigtem Speichern ist der Entwurf weg.
  */
 const START: GeraetWerte = {
-  gruppeId: "g1", artId: "a1", name: "", hersteller: "", typ: "", seriennr: "", ortArt: "lager", ort: "", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "",
+  gruppeId: "g1", artId: "a1", name: "", hersteller: "", typ: "", seriennr: "", hiorgId: "", ortArt: "lager", ort: "", fahrzeugId: null, fach: "", stunden: null, hinweise: "", pruefanleitung: "",
 };
 
 beforeEach(() => {
@@ -63,13 +63,14 @@ describe("Gerät anlegen (Modus 2)", () => {
     await fillElement(queryPortal<HTMLInputElement>("#gw-name"), "Drucker 1");
     await clickElement(knopf("Drucker"));
     await clickElement(knopf("Lager 1"));
+    await fillElement(queryPortal<HTMLInputElement>("[aria-label='HiOrg-ID']"), "123K12345");
     await unmount();
 
     await ansicht();
     expect(queryPortal<HTMLInputElement>("#gw-name").value).toBe("Drucker 1");
     speichern.mockResolvedValue({ ok: true, id: "neu" });
     await clickElement(knopf("Anlegen"));
-    expect(speichern).toHaveBeenCalledWith(expect.objectContaining({ name: "Drucker 1", artId: null, vorlage: "drucker", ortArt: "lager", ort: "Lager 1" }));
+    expect(speichern).toHaveBeenCalledWith(expect.objectContaining({ name: "Drucker 1", artId: null, vorlage: "drucker", ortArt: "lager", ort: "Lager 1", hiorgId: "123K12345" }));
     expect(ladeEntwurf(NEU_ENTWURF)).toBeNull();
   });
 

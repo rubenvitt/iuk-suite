@@ -24,7 +24,7 @@ function mitStromerzeuger() {
   const db = testDb();
   const id = geraetAnlegen(db, {
     vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "Stromerzeuger 8 kVA", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
-    seriennr: "", ortArt: "fahrzeug", ort: "GW-Technik", fahrzeugId: null, fach: "", stunden: 100,
+    seriennr: "", hiorgId: "", ortArt: "fahrzeug", ort: "GW-Technik", fahrzeugId: null, fach: "", stunden: 100,
   }, K);
   const punkte = db.select().from(checkpunkt).where(eq(checkpunkt.artId, START.art.stromerzeuger)).orderBy(checkpunkt.position).all();
   return { db, id, punkte };
@@ -53,7 +53,7 @@ describe("Prüfanleitung (IDA-372)", () => {
     const db = testDb();
     const id = geraetAnlegen(db, {
       vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name: "X", hersteller: "", typ: "", hinweise: "",
-      seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
+      seriennr: "", hiorgId: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
       pruefanleitung: "Kabel auf Knicke ansehen.\nAlles zählen.",
     }, K);
     expect(ladeGeraet(db, id, HEUTE)!.pruefanleitung).toBe("Kabel auf Knicke ansehen.\nAlles zählen.");
@@ -251,7 +251,7 @@ describe("Verwaltung", () => {
     const db = testDb();
     const neu = (name: string, plan: { artId: string | null; vorlage: string | null }, kurz?: string) => geraetAnlegen(db, {
       ...plan, gruppeId: START.gruppe.iuk, name, hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
-      seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null, kurz,
+      seriennr: "", hiorgId: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null, kurz,
     }, K);
     const a = ladeGeraet(db, neu("PC 01", { artId: null, vorlage: "computer" }), HEUTE)!;
     expect(a).toMatchObject({ kurz: "pc01", artEinzahl: "Computer" });
@@ -265,7 +265,7 @@ describe("Verwaltung", () => {
     const { db, id } = mitStromerzeuger();
     geraetAendern(db, id, {
       gruppeId: START.gruppe.technik, artId: START.art.akku, name: "Powerstation", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
-      seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
+      seriennr: "", hiorgId: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
     }, { jetzt: K.jetzt, heute: "2027-11-03" });
     expect(ladeGeraet(db, id, "2027-11-03")!.staende.find((f) => f.vorlage.id === "wartung")).toMatchObject({ faelligAm: "2028-02-03", stufe: "ok" });
   });
@@ -341,7 +341,7 @@ describe("Endgültig löschen (IDA-372)", () => {
   const kiste = (db: ReturnType<typeof testDb>, artId: string = START.art.kiste) => {
     const id = geraetAnlegen(db, {
       vorlage: null, gruppeId: START.gruppe.iuk, artId, name: "Kiste", hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
-      seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
+      seriennr: "", hiorgId: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
     }, K);
     if (artId === START.art.kiste) inhaltSpeichern(db, id, [{ id: null, text: "Kabel", soll: 2, bemerkung: "" }]);
     return id;

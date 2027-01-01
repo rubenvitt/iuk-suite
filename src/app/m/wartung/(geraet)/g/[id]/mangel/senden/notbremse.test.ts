@@ -20,7 +20,7 @@ let POST: typeof import("./route").POST;
 
 const geraet = (name: string) => geraetAnlegen(db, {
   vorlage: null, gruppeId: START.gruppe.technik, artId: START.art.stromerzeuger, name, hersteller: "", typ: "", hinweise: "", pruefanleitung: "",
-  seriennr: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
+  seriennr: "", hiorgId: "", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "", stunden: null,
 }, K);
 
 async function melde(id: string, foto?: Blob): Promise<number> {

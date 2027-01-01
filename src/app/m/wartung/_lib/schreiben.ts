@@ -318,13 +318,14 @@ export function geraetAendern(db: WartungDb, id: string, e: GeraetEingabe, k: Pi
     // Eine andere Art würde eine offene Entnahme verwaisen lassen (Kiste ↔ Gerät kehrt den Rückweg um).
     const alt = tx.select({
       artId: geraet.artId, lagerbuchId: geraet.lagerbuchId, name: geraet.name, ortArt: geraet.ortArt, ort: geraet.ort, fahrzeugId: geraet.fahrzeugId, fach: geraet.fach,
+      hiorgId: geraet.hiorgId,
     }).from(geraet).where(eq(geraet.id, id)).get();
     if (!alt) throw new Abgelehnt("Dieses Gerät gibt es nicht mehr.");
     const andererPlan = alt.artId !== e.artId;
     if (andererPlan && hatOffeneEntnahme(tx, id)) throw new Abgelehnt("Erst zurücklegen: Es ist noch etwas unterwegs.", "artId");
     pruefeAdresse(tx, e.kurz, id);
-    // IDA-477: aus dem Lagerbuch kommen Name, Ort und Fach von dort (`_lib/lagerbuch.ts`), auch über MCP.
-    const stamm = alt.lagerbuchId ? { name: alt.name, ortArt: alt.ortArt, ort: alt.ort, fahrzeugId: alt.fahrzeugId, fach: alt.fach } : {};
+    // IDA-477: aus dem Lagerbuch kommen Name, Ort, Fach und HiOrg-ID von dort (`_lib/lagerbuch.ts`), auch über MCP.
+    const stamm = alt.lagerbuchId ? { name: alt.name, ortArt: alt.ortArt, ort: alt.ort, fahrzeugId: alt.fahrzeugId, fach: alt.fach, hiorgId: alt.hiorgId } : {};
     tx.update(geraet).set({ ...mitFach(e), ...stamm, ...(andererPlan ? { planSeit: k.heute } : {}), aktualisiertAm: k.jetzt }).where(eq(geraet.id, id)).run();
     if (andererPlan) {
       tx.update(checkpunkt).set({ artId: e.artId }).where(eq(checkpunkt.geraetId, id)).run();

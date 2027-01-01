@@ -1103,7 +1103,7 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
      * Mal (die Entscheidung vom 05.12.2026), von den übrigen sechs vier je Check. Die Handlampen sind
      * Geräte mit eigener Nummer; als Material bleiben sie über die Soll-Bestückung möglich.
      */
-    { id: "ger-c3-rtw1", typ: "medizin" as const, barcode: "4012345678949", name: "corpuls C3", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: tagIso(jetzt, 140), beschreibung: null, ablaufdatum: null, immerPruefen: true },
+    { id: "ger-c3-rtw1", typ: "medizin" as const, barcode: "4012345678949", hiorgId: "123K00201", name: "corpuls C3", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: tagIso(jetzt, 140), beschreibung: null, ablaufdatum: null, immerPruefen: true },
     { id: "ger-lampe1-rtw1", typ: "objekt" as const, barcode: "4012345678956", name: "Handlampe 1", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: "Akkulampe, Ladeschale links", ablaufdatum: null },
     { id: "ger-lampe2-rtw1", typ: "objekt" as const, barcode: "4012345678963", name: "Handlampe 2", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: "Akkulampe, Ladeschale rechts", ablaufdatum: null },
     { id: "ger-spineboard-rtw1", typ: "objekt" as const, barcode: "4012345678970", name: "Spineboard", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: "Mit Kopffixierung und Gurtspinne", ablaufdatum: null },
@@ -1122,7 +1122,7 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
   const bzDa = vorhandeneIds(db.select({ id: bzGeraete.id }).from(bzGeraete).all());
   const bzListe = [
     {
-      id: "bz-rtw1", barcode: "4015630000018", name: "Accu-Chek Guide (RTW 1)", lagerortId: RTW,
+      id: "bz-rtw1", barcode: "4015630000018", hiorgId: "123K00202", name: "Accu-Chek Guide (RTW 1)", lagerortId: RTW,
       // IDA-433: das Fach auf dem Fahrzeug; das KTW-Gerät bleibt ohne, damit „Ohne Fach" lokal zu sehen ist.
       fachLabel: "Fach 5 – Diagnostik" as string | null,
       streifenLot: "L-2026-0815", level1Label: "Kontrolle 1 (niedrig)", level1Min: 40, level1Max: 70,

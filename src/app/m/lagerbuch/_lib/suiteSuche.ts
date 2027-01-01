@@ -5,7 +5,7 @@
  * `verwaltung/` riegelt — dorthin führt jeder Treffer. Helfer-Sitzungen (Token am Schrank) suchen
  * nicht mit; sie haben keine Suite-Sitzung.
  *
- * Gesucht wird in Artikeln (Name, Kategorie, Fach), Geräten und BZ-Geräten (Name, Barcode), O2-Flaschen
+ * Gesucht wird in Artikeln (Name, Kategorie, Fach), Geräten und BZ-Geräten (Name, Barcode, HiOrg-ID), O2-Flaschen
  * (Name) und Lagerorten (Name, Kennung — bei Fahrzeugen das Kennzeichen). Der Bestand ist klein genug für
  * einen Vergleich in JavaScript; so finden sich auch Umlaute unabhängig von der Schreibweise, was
  * SQLites `LIKE` nur für ASCII tut.
@@ -40,22 +40,22 @@ export function suiteSuche(begriff: string, sitzung: Session | null, db?: DB): S
     });
   }
 
-  for (const g of d.select({ id: geraete.id, name: geraete.name, typ: geraete.typ, barcode: geraete.barcode, lagerortId: geraete.lagerortId, aktiv: geraete.aktiv })
+  for (const g of d.select({ id: geraete.id, name: geraete.name, typ: geraete.typ, barcode: geraete.barcode, hiorgId: geraete.hiorgId, lagerortId: geraete.lagerortId, aktiv: geraete.aktiv })
     .from(geraete).orderBy(geraete.name).all()) {
-    if (!trifft(nadel, g.name, g.barcode)) continue;
+    if (!trifft(nadel, g.name, g.barcode, g.hiorgId)) continue;
     treffer.push({
       id: `geraet:${g.id}`, art: g.typ === "medizin" ? "Medizingerät" : "Gerät", titel: g.name,
-      merkmale: merkmale(["Barcode", g.barcode], ["Ort", ortName.get(g.lagerortId)], ["Status", inaktiv(g.aktiv)]),
+      merkmale: merkmale(["Barcode", g.barcode], ["HiOrg-ID", g.hiorgId], ["Ort", ortName.get(g.lagerortId)], ["Status", inaktiv(g.aktiv)]),
       pfad: verwaltungDetailPfad("geraete", g.id),
     });
   }
 
-  for (const b of d.select({ id: bzGeraete.id, name: bzGeraete.name, barcode: bzGeraete.barcode, lagerortId: bzGeraete.lagerortId, aktiv: bzGeraete.aktiv })
+  for (const b of d.select({ id: bzGeraete.id, name: bzGeraete.name, barcode: bzGeraete.barcode, hiorgId: bzGeraete.hiorgId, lagerortId: bzGeraete.lagerortId, aktiv: bzGeraete.aktiv })
     .from(bzGeraete).orderBy(bzGeraete.name).all()) {
-    if (!trifft(nadel, b.name, b.barcode)) continue;
+    if (!trifft(nadel, b.name, b.barcode, b.hiorgId)) continue;
     treffer.push({
       id: `bz:${b.id}`, art: "BZ-Gerät", titel: b.name,
-      merkmale: merkmale(["Barcode", b.barcode], ["Ort", ortName.get(b.lagerortId)], ["Status", inaktiv(b.aktiv)]),
+      merkmale: merkmale(["Barcode", b.barcode], ["HiOrg-ID", b.hiorgId], ["Ort", ortName.get(b.lagerortId)], ["Status", inaktiv(b.aktiv)]),
       pfad: verwaltungDetailPfad("bz", b.id),
     });
   }

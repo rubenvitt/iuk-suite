@@ -9,6 +9,7 @@ import { FELD_BREIT, Felder } from "@/core/seite/Seite";
 import { SPACE } from "@/core/theme/tokens";
 import { geraetSpeichern } from "../../../../_actions/geraete";
 import type { LagerortOption as Lagerort } from "../../../../_lib/lesepfade/bz";
+import { HIORG_ID_MAX } from "../../../../_lib/grenzen";
 import type { ActionErgebnis } from "../../../../_lib/actionErgebnis";
 import { WAEHLER_IM_BILD } from "@/core/theme/waehlerImBild";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
@@ -23,6 +24,7 @@ export type GeraetInitial = {
   typ: "medizin" | "objekt";
   name: string;
   barcode: string | null;
+  hiorgId: string | null;
   lagerortId: string;
   anmerkung: string | null;
   mtkFaellig: string | null;
@@ -39,6 +41,7 @@ type Werte = {
   typ: "medizin" | "objekt";
   name: string;
   barcode?: string;
+  hiorgId?: string;
   lagerortId: string;
   anmerkung?: string;
   mtkFaellig?: Dayjs | null;
@@ -53,6 +56,7 @@ const FORM_FELDER = [
   "typ",
   "name",
   "barcode",
+  "hiorgId",
   "lagerortId",
   "anmerkung",
   "mtkFaellig",
@@ -125,6 +129,8 @@ export function GeraetForm({
       typ: werte.typ,
       name: werte.name.trim(),
       barcode: optionalerText(werte.barcode),
+      // IDA-541: auch leer senden, sonst ließe sich die Nummer nicht entfernen.
+      hiorgId: werte.hiorgId?.trim() ?? "",
       lagerortId: werte.lagerortId,
       anmerkung: optionalerText(werte.anmerkung),
       mtkFaellig: werte.typ === "medizin" ? tag(werte.mtkFaellig) : undefined,
@@ -148,6 +154,7 @@ export function GeraetForm({
         typ: initial.typ,
         name: initial.name,
         barcode: initial.barcode ?? "",
+        hiorgId: initial.hiorgId ?? "",
         lagerortId: initial.lagerortId,
         anmerkung: initial.anmerkung ?? "",
         mtkFaellig: initial.mtkFaellig ? dayjs(initial.mtkFaellig) : null,
@@ -172,6 +179,9 @@ export function GeraetForm({
         </Form.Item>
         <Form.Item name="barcode" label="Barcode">
           <Input aria-label="Barcode" placeholder="Barcode / Seriennummer" />
+        </Form.Item>
+        <Form.Item name="hiorgId" label="HiOrg-ID">
+          <Input aria-label="HiOrg-ID" placeholder="z. B. 123K12345" maxLength={HIORG_ID_MAX} autoComplete="off" />
         </Form.Item>
         <Form.Item name="typ" label="Klasse" className={FELD_BREIT}>
           <PillenFeld name="Klasse" werte={GERAET_KLASSEN} />

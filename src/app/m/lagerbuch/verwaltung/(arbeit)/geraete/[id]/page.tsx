@@ -63,6 +63,7 @@ export function geraetSeitenInhalt(db: DB, id: string, jetzt: Date): ReactNode {
             typ: geraet.typ,
             name: geraet.name,
             barcode: geraet.barcode,
+            hiorgId: geraet.hiorgId,
             lagerortId: geraet.lagerortId,
             anmerkung: geraet.anmerkung,
             mtkFaellig: geraet.mtkFaellig,

@@ -87,7 +87,7 @@ const FLASCHE = (
 const BZ = (
   <ReferenzEditor
     geraet={{
-      id: "bz1", name: "Accu", barcode: null, lagerortId: "fz-1", fachLabel: null, streifenLot: null,
+      id: "bz1", name: "Accu", barcode: null, hiorgId: null, lagerortId: "fz-1", fachLabel: null, streifenLot: null,
       level1Label: null, level1Min: null, level1Max: null, level2Label: null, level2Min: null, level2Max: null,
     }}
     lagerorte={[{ id: "fz-1", name: "RTW 1", typ: "fahrzeug", kennung: null, einheitenart: "fahrzeug" }]}
