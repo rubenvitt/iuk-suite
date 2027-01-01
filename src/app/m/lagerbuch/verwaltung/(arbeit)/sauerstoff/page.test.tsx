@@ -2,7 +2,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { lagerorte, o2Flaschen, o2Messungen } from "../../../_db/schema";
 import { migrierteTestDb } from "../../../_db/testdb";
-import { Kachel } from "../../../_ui/Kachel";
+import { DingListe, type DingZeile } from "../geraete/DingListe";
 import { sauerstoffSeitenInhalt } from "./page";
 
 // elementeVomTyp: wortgleich aus Task 4 Step 1 uebernommen (bz/page.test.tsx).
@@ -16,10 +16,8 @@ function elementeVomTyp(wert: ReactNode, typ: unknown): ReactElement[] {
 
 let t: ReturnType<typeof migrierteTestDb>;
 
-function beschriftungen(seite: ReactNode): ReactNode[] {
-  return elementeVomTyp(seite, Kachel)
-    .map((e) => (e.props as { beschriftung: ReactNode }).beschriftung);
-}
+/** Was die Liste bekommt. */
+const zeilen = (): DingZeile[] => (elementeVomTyp(sauerstoffSeitenInhalt(t.db), DingListe)[0]!.props as { zeilen: DingZeile[] }).zeilen;
 
 function lagerortAnlegen(): void {
   t.db.insert(lagerorte).values({
@@ -46,51 +44,27 @@ afterEach(() => {
   t?.schliessen();
 });
 
-describe("Sauerstoff-Übersicht", () => {
-  it("zeigt zwei Kennzahlen", () => {
-    t = migrierteTestDb("lagerbuch-o2-kpi-");
-    expect(beschriftungen(sauerstoffSeitenInhalt(t.db)))
-      .toEqual(["Aktive Flaschen", "Wechsel fällig"]);
-  });
-
-  /*
-   * `status: null` heisst KEINE Messung, nicht 0 % (lesepfade/o2.ts). Eine
-   * ungemessene Flasche als "niedriger Druck" zu zaehlen erfaende einen
-   * Missstand. Das Original zaehlt sie nicht mit; der Test haelt die
-   * Entscheidung fest, damit ein spaeteres `!f.status?.niedrig === false`
-   * auffaellt.
-   */
-  it("zählt ungemessene Flaschen nicht als niedrigen Druck", () => {
+describe("Sauerstoff-Seite", () => {
+  /* `status: null` heißt keine Messung, nicht 0 % (lesepfade/o2.ts): kein erfundener Wechsel. */
+  it("eine ungemessene Flasche ist zu messen, nicht zu wechseln", () => {
     t = migrierteTestDb("lagerbuch-o2-ungemessen-");
     lagerortAnlegen();
-    flascheAnlegen("f-1");   // aktiv, ohne jede Messung
-
-    const kacheln = elementeVomTyp(sauerstoffSeitenInhalt(t.db), Kachel);
-    expect((kacheln[0]!.props as { zahl: ReactNode }).zahl).toBe(1);
-    expect((kacheln[1]!.props as { zahl: ReactNode }).zahl).toBe(0);
-    expect((kacheln[1]!.props as { ton?: string }).ton).toBe("ok");
+    flascheAnlegen("f-1");
+    expect(zeilen()[0]).toMatchObject({ faellig: false, rot: false, druck: { bar: null, prozent: 0, wechseln: false } });
   });
 
-  it("zählt eine Flasche unter der roten Schwelle und färbt rot", () => {
+  it("eine Flasche unter der Grenze ist zu wechseln", () => {
     t = migrierteTestDb("lagerbuch-o2-niedrig-");
     lagerortAnlegen();
     flascheAnlegen("f-1");
-    // 20 von 200 bar = 10 % — unter O2_WECHSEL_VORGABE_PROZENT.
-    messungAnlegen("m-1", "f-1", 20);
-
-    const kacheln = elementeVomTyp(sauerstoffSeitenInhalt(t.db), Kachel);
-    expect((kacheln[1]!.props as { zahl: ReactNode }).zahl).toBe(1);
-    expect((kacheln[1]!.props as { ton?: string }).ton).toBe("rot");
+    messungAnlegen("m-1", "f-1", 20);   // 10 % von 200 bar
+    expect(zeilen()[0]).toMatchObject({ faellig: true, druck: { bar: 20, prozent: 10, wechseln: true, abBar: 50 } });
   });
 
-  it("zählt inaktive Flaschen in keiner Kachel mit", () => {
+  it("reicht eine Flasche außer Dienst als solche durch", () => {
     t = migrierteTestDb("lagerbuch-o2-inaktiv-");
     lagerortAnlegen();
     flascheAnlegen("f-alt", false);
-    messungAnlegen("m-alt", "f-alt", 20);
-
-    const kacheln = elementeVomTyp(sauerstoffSeitenInhalt(t.db), Kachel);
-    expect((kacheln[0]!.props as { zahl: ReactNode }).zahl).toBe(0);
-    expect((kacheln[1]!.props as { zahl: ReactNode }).zahl).toBe(0);
+    expect(zeilen()[0]).toMatchObject({ aktiv: false, wo: "Lager, außer Dienst" });
   });
 });

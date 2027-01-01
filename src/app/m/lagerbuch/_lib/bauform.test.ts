@@ -1271,6 +1271,8 @@ describe("§7.1 — die Ansichtsklasse wird nicht still unterlaufen", () => {
       "feldFehler.ts",
       // IDA-538: das Fachblatt der Verwaltung (Fahrzeuge, Taschen, Vorlagen), `_ui/fachblatt/`.
       "FachBlatt.tsx", "FachInhalt.tsx", "WeitereTaten.tsx", "Blatt.tsx", "PositionBlatt.tsx", "Umlegen.tsx", "VerbundeneEinheiten.tsx",
+      // IDA-538: die gemeinsame Liste, Auswahl und Filter der Verwaltung.
+      "Liste.tsx", "Pillen.tsx", "Filter.tsx",
     ]);
     //
     // NACHTRAG 16.09.2026 (DRK-313): `auffuellen/` kommt als fuenfter Ast dazu.
@@ -1383,7 +1385,7 @@ describe("§7.8.2 / Falle 63 — nur zwei `usePathname`-Dateien im Modul", () =>
     for (const pfad of dateien) {
       // Die Verwaltungsbausteine im selben `_ui/`-Ordner duerfen beides
       // (`LinkKnopf` seit IDA-239: ein Knopf, der in der Verwaltung navigiert).
-      if (/\/(Suchfeld|Trefferanzeige|useUrlFilter|LoeschDialog|ArtikelDrawer|LinkKnopf)\./.test(pfad)) continue;
+      if (/\/(Suchfeld|Trefferanzeige|useUrlFilter|LoeschDialog|ArtikelDrawer|LinkKnopf|Dienst)\./.test(pfad)) continue;
       if (/useSearchParams|router\.(push|replace)/.test(ohneKommentare(readFileSync(pfad, "utf8")))) {
         verstoesse.push(relative(process.cwd(), pfad));
       }
@@ -1392,31 +1394,11 @@ describe("§7.8.2 / Falle 63 — nur zwei `usePathname`-Dateien im Modul", () =>
   });
 });
 
-describe("B1 / §5.13.2 — `_lib/artikelFilter.ts` faltet ueber `falte()`, nicht selbst", () => {
-  /**
-   * BETREIBERENTSCHEIDUNG vom 05.08.2026 (Uebergabe Teil 3, Punkt 9). Der Plan
-   * kennt diesen Scan nicht; sein einziger `falte`-Scan (T71) liest
-   * `_ui/ArtikelSuche.tsx` und beruehrt `artikelFilter.ts` nirgends.
-   *
-   * WARUM ES EIN NETZ BRAUCHT: die Datei faltet an ZWEI Stellen. Ein Rueckfall
-   * auf `.toLowerCase()` traefe bei den heutigen Zeichen zufaellig dieselbe
-   * Entscheidung und bliebe damit gruen — empirisch belegt. Er liefe aber der
-   * SQL-Haelfte (`lb_falte`, registriert in `_db/client.ts`) auseinander,
-   * sobald sich die Faltung je aendert. Die Praemisse von §5.13.2 heisst „EINE
-   * Faltung, EIN Ort"; sie ist genau dann eingehalten, wenn hier kein zweiter
-   * Ort entsteht.
-   */
-  const FILTER = join(MODUL, "_lib/artikelFilter.ts");
-
-  it("importiert `falte` aus `./suche`, ruft es zweimal und faltet nirgends selbst", () => {
-    if (!existsSync(FILTER)) return;
-    const q = ohneKommentare(readFileSync(FILTER, "utf8"));
-    expect(q, "die eine Faltung des Moduls kommt aus _lib/suche.ts (§5.13.2)")
-      .toMatch(/import\s*\{[^}]*\bfalte\b[^}]*\}\s*from\s*["']\.\/suche["']/);
-    expect([...q.matchAll(/\bfalte\s*\(/g)].length, "beide Faltstellen laufen ueber falte()")
-      .toBeGreaterThanOrEqual(2);
-    expect(q, "ein eigenes toLowerCase() waere der zweite Ort — genau der, den §5.13.2 ausschliesst")
-      .not.toMatch(/\.toLoc(?:ale)?LowerCase\s*\(|\.toLowerCase\s*\(/);
+describe("§5.13.2 — die Artikelliste faltet über `_lib/suche.ts`, nicht selbst", () => {
+  it("sucht mit `trifft` und hat keine eigene Kleinschreibung", () => {
+    const q = ohneKommentare(readFileSync(join(MODUL, "verwaltung/(arbeit)/artikel/ArtikelListe.tsx"), "utf8"));
+    expect(q).toMatch(/import\s*\{[^}]*\btrifft\b[^}]*\}\s*from\s*["'][./]+_lib\/suche["']/);
+    expect(q).not.toMatch(/\.to(?:Locale)?LowerCase\s*\(/);
   });
 });
 

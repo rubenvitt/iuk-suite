@@ -2,7 +2,8 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { bzGeraete, bzKontrollen, lagerorte } from "../../../_db/schema";
 import { migrierteTestDb } from "../../../_db/testdb";
-import { Kachel } from "../../../_ui/Kachel";
+import { SeitenKopf } from "../../../_ui/SeitenKopf";
+import { DingListe, type DingZeile } from "../geraete/DingListe";
 import { bzSeitenInhalt } from "./page";
 
 function elementeVomTyp(wert: ReactNode, typ: unknown): ReactElement[] {
@@ -17,10 +18,8 @@ const NOW = new Date("2026-08-12T12:00:00Z");
 
 let t: ReturnType<typeof migrierteTestDb>;
 
-function beschriftungen(seite: ReactNode): ReactNode[] {
-  return elementeVomTyp(seite, Kachel)
-    .map((e) => (e.props as { beschriftung: ReactNode }).beschriftung);
-}
+/** Was die Liste bekommt. */
+const zeilen = (): DingZeile[] => (elementeVomTyp(bzSeitenInhalt(t.db, NOW), DingListe)[0]!.props as { zeilen: DingZeile[] }).zeilen;
 
 /** Ein Lagerort ist Pflicht — bzGeraete.lagerortId ist ein Fremdschlüssel. */
 function lagerortAnlegen(): void {
@@ -55,63 +54,37 @@ afterEach(() => {
   t?.schliessen();
 });
 
-describe("BZ-Übersicht", () => {
-  it("zeigt vier Kennzahlen in der Reihenfolge des Originals", () => {
-    t = migrierteTestDb("lagerbuch-bz-uebersicht-");
-    expect(beschriftungen(bzSeitenInhalt(t.db, NOW))).toEqual([
-      "Aktive Geräte",
-      "Kontrolle fällig/bald",
-      "Überfällig / nie geprüft",
-      "Ø Akku-Lebensdauer",
-    ]);
-  });
+describe("Blutzucker-Seite", () => {
+  const akku = () => (elementeVomTyp(bzSeitenInhalt(t.db, NOW), SeitenKopf)[0]!.props as { beschreibung?: string }).beschreibung;
 
-  it("zeigt „–\" als Ø Akku, solange weniger als zwei Wechsel erfasst sind", () => {
-    t = migrierteTestDb("lagerbuch-bz-akku-leer-");
-    lagerortAnlegen();
-    bzGeraetAnlegen("bz-1");
-    wechselAnlegen("k-1", "bz-1", new Date("2026-06-01T12:00:00Z"));
-
-    const akku = elementeVomTyp(bzSeitenInhalt(t.db, NOW), Kachel)[3]!;
-    // EIN Wechsel ergibt NULL Intervalle — nichts messbar.
-    expect((akku.props as { zahl: ReactNode }).zahl).toBe("–");
-    // KEIN Warnton: „noch nicht messbar" ist kein Missstand.
-    expect((akku.props as { ton?: string }).ton).toBeUndefined();
-  });
-
-  it("mittelt zwei Wechsel zu ihrem Abstand in Tagen", () => {
+  it("sagt erst ab zwei Wechseln, wie lange ein Akku hält", () => {
     t = migrierteTestDb("lagerbuch-bz-akku-");
     lagerortAnlegen();
     bzGeraetAnlegen("bz-1");
     wechselAnlegen("k-1", "bz-1", new Date("2026-06-01T12:00:00Z"));
+    expect(akku()).toBeUndefined();
     wechselAnlegen("k-2", "bz-1", new Date("2026-07-01T12:00:00Z"));
-
-    const akku = elementeVomTyp(bzSeitenInhalt(t.db, NOW), Kachel)[3]!;
-    expect((akku.props as { zahl: ReactNode }).zahl).toBe("30 T");
+    expect(akku()).toBe("Ein Akku hält im Schnitt 30 Tage");
   });
 
   /*
-   * DIE FALLE DIESER SEITE (domain/bz.ts): `nieGeprueft: true` liefert
-   * `ampel: "rot"` bei `ueberfaellig: FALSE`. Wer nur `ueberfaellig` zaehlt,
-   * meldet das schlechteste Geraet im Bestand als unauffaellig.
+   * DIE FALLE DIESER SEITE (domain/bz.ts): `nieGeprueft: true` liefert `ampel: "rot"` bei
+   * `ueberfaellig: false`. Wer nur `ueberfaellig` fragt, meldet das schlechteste Gerät als unauffällig.
    */
-  it("zählt nie geprüfte Geräte als überfällig mit", () => {
+  it("ein nie geprüftes Gerät ist fällig und steht zuoberst", () => {
     t = migrierteTestDb("lagerbuch-bz-nie-");
     lagerortAnlegen();
-    bzGeraetAnlegen("bz-neu");   // aktiv, ohne jede Kontrolle
-
-    const kacheln = elementeVomTyp(bzSeitenInhalt(t.db, NOW), Kachel);
-    expect((kacheln[2]!.props as { zahl: ReactNode }).zahl).toBe(1);
-    expect((kacheln[2]!.props as { ton?: string }).ton).toBe("rot");
+    bzGeraetAnlegen("bz-neu");
+    expect(zeilen()).toEqual([expect.objectContaining({
+      id: "bz-neu", faellig: true, rot: true, rang: -99_999, termin: "noch nie geprüft", zuletzt: null,
+      kontrolle: "/verwaltung/bz/bz-neu/kontrolle",
+    })]);
   });
 
-  it("zählt inaktive Geräte in keiner Kachel mit", () => {
+  it("reicht ein Gerät außer Dienst als solches durch", () => {
     t = migrierteTestDb("lagerbuch-bz-inaktiv-");
     lagerortAnlegen();
     bzGeraetAnlegen("bz-alt", false);
-
-    const kacheln = elementeVomTyp(bzSeitenInhalt(t.db, NOW), Kachel);
-    expect((kacheln[0]!.props as { zahl: ReactNode }).zahl).toBe(0);
-    expect((kacheln[2]!.props as { zahl: ReactNode }).zahl).toBe(0);
+    expect(zeilen()[0]).toMatchObject({ aktiv: false, wo: "Lager, außer Dienst" });
   });
 });

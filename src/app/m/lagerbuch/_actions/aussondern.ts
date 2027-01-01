@@ -351,11 +351,7 @@ export async function aussondernSammel(
             chargeId: auftrag.chargeId,
             nurOrte: auftrag.lagerortIds,
             bereich,
-            kommentar: (charge) => {
-              const name = tx.select({ name: artikel.name }).from(artikel)
-                .where(eq(artikel.id, charge.artikelId)).get()?.name ?? charge.artikelId;
-              return `Verfallskontrolle — ${charge.chargenNr} · ${name} ausgesondert`;
-            },
+            kommentar: (charge) => `Verfallskontrolle, ${charge.chargenNr}`,
             quelleId: viewer.sub,
             jetzt,
             schwellen,

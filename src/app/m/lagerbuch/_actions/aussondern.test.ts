@@ -23,7 +23,7 @@ vi.mock("../_db/client", () => ({
   getDb: () => { throw new Error("getDb() im Test - jeder Aufruf uebergibt t.db"); },
 }));
 
-import { aussondern, aussondernSammel } from "./aussondern";
+import { aussondern, aussondernSammel, aussondernZuruecknehmen } from "./aussondern";
 
 const JETZT = new Date("2026-08-07T10:00:00Z");
 const VIEWER = {
@@ -498,7 +498,7 @@ describe("aussondernSammel", () => {
 
     expect(erg).toEqual({
       ok: true,
-      wert: { ausgesondert: ["ch-a", "ch-b"], uebersprungen: [] },
+      wert: { buchungIds: expect.any(Array), ausgesondert: ["ch-a", "ch-b"], uebersprungen: [] },
     });
     expect(aussonderungen().map((b) => [b.chargeId, b.lagerortId, b.menge, b.referenz]).sort())
       .toEqual([
@@ -508,8 +508,8 @@ describe("aussondernSammel", () => {
       ].sort());
     // Der Kommentar entsteht auf dem Server, wortgleich mit dem Einzelknopf.
     expect(new Set(aussonderungen().map((b) => b.kommentar))).toEqual(new Set([
-      "Verfallskontrolle — Charge ch-a · Mullbinde ausgesondert",
-      "Verfallskontrolle — Charge ch-b · Mullbinde ausgesondert",
+      "Verfallskontrolle, Charge ch-a",
+      "Verfallskontrolle, Charge ch-b",
     ]));
     expect(aussonderungen().every((b) => b.quelleTyp === "oidc" && b.quelleId === "u-admin"))
       .toBe(true);
@@ -556,6 +556,7 @@ describe("aussondernSammel", () => {
     expect(erg).toEqual({
       ok: true,
       wert: {
+        buchungIds: expect.any(Array),
         ausgesondert: ["ch-b"],
         uebersprungen: [{ chargeId: "ch-a", grund: "bereits ausgesondert" }],
       },
@@ -586,6 +587,7 @@ describe("aussondernSammel", () => {
     expect(erg).toEqual({
       ok: true,
       wert: {
+        buchungIds: expect.any(Array),
         ausgesondert: ["ch-a"],
         uebersprungen: [
           { chargeId: "gibt-es-nicht", grund: "nicht gefunden" },
@@ -608,7 +610,7 @@ describe("aussondernSammel", () => {
       chargen: [{ chargeId: "ch-a", lagerortIds: [HANDLAGER_ID] }],
     }, t.db);
 
-    expect(erg).toEqual({ ok: true, wert: { ausgesondert: ["ch-a"], uebersprungen: [] } });
+    expect(erg).toEqual({ ok: true, wert: { buchungIds: expect.any(Array), ausgesondert: ["ch-a"], uebersprungen: [] } });
     expect(aussonderungen().map((b) => [b.lagerortId, b.menge])).toEqual([[HANDLAGER_ID, -3]]);
     const imFahrzeug = alleBuchungen()
       .filter((b) => b.chargeId === "ch-a" && b.lagerortId === "fz-1")
@@ -731,5 +733,43 @@ describe("IDA-454 — aussondern im Bund-Lager", () => {
     );
     expect(erg.ok).toBe(true);
     expect(oidc().map((b) => [b.lagerortId, b.menge])).toEqual([[BUNDLAGER_ID, -5]]);
+  });
+});
+
+describe("aussondernZuruecknehmen — „Rückgängig“ nach dem Aussondern (IDA-538)", () => {
+  const saldo = (ort: string) => t.db.select().from(buchungen).where(eq(buchungen.lagerortId, ort)).all()
+    .reduce((s, b) => s + b.menge, 0);
+
+  beforeEach(() => {
+    charge("ch-a", "2020-01");
+    buchen({ id: "seed-a", chargeId: "ch-a", lagerortId: HANDLAGER_ID, menge: 3 });
+  });
+
+  async function ausgesondert(): Promise<string[]> {
+    const erg = await aussondernSammel({ chargen: [{ chargeId: "ch-a", lagerortIds: [HANDLAGER_ID] }] }, t.db);
+    if (!erg.ok) throw new Error(erg.fehler);
+    return erg.wert!.buchungIds;
+  }
+
+  it("schreibt je Buchung eine Gegenzeile und löscht nichts", async () => {
+    const ids = await ausgesondert();
+    expect(saldo(HANDLAGER_ID)).toBe(0);
+    expect(await aussondernZuruecknehmen({ buchungIds: ids }, t.db)).toEqual({ ok: true });
+    expect(saldo(HANDLAGER_ID)).toBe(3);
+    expect(t.db.select().from(buchungen).where(eq(buchungen.chargeId, "ch-a")).all()).toHaveLength(3);
+  });
+
+  it("nimmt ein zweites Mal nichts zurück", async () => {
+    const ids = await ausgesondert();
+    await aussondernZuruecknehmen({ buchungIds: ids }, t.db);
+    expect(await aussondernZuruecknehmen({ buchungIds: ids }, t.db)).toEqual({ ok: false, fehler: "Das ist schon zurückgenommen." });
+    expect(saldo(HANDLAGER_ID)).toBe(3);
+  });
+
+  it("fasst nur Aussonderungen an, und nur ganz oder gar nicht", async () => {
+    const ids = await ausgesondert();
+    const erg = await aussondernZuruecknehmen({ buchungIds: [...ids, "seed-a"] }, t.db);
+    expect(erg.ok).toBe(false);
+    expect(saldo(HANDLAGER_ID)).toBe(0);
   });
 });

@@ -21,7 +21,7 @@ export function Stammdaten({ children, laeuft, gespeichert, onSpeichern, fehler 
   useEffect(() => {
     if (!fehler) return;
     fokusNachSpeichern(() => {
-      formular.current?.querySelector<HTMLElement>("input[aria-invalid='true']")?.focus();
+      formular.current?.querySelector<HTMLElement>("input[aria-invalid='true'], [data-ungueltig] button")?.focus();
     });
   }, [fehler]);
 

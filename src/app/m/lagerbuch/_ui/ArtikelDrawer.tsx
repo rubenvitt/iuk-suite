@@ -56,6 +56,7 @@ import { MonatsFeld } from "./MonatsFeld";
 import { Blatt } from "./fachblatt/Blatt";
 import { Gruppe, Nichts, Zeile } from "./fachblatt/Liste";
 import blatt from "./fachblatt/fachblatt.module.css";
+import { verwaltungDetailPfad } from "../_lib/verwaltungPfad";
 import { Pillen, PillenFeld } from "./Pillen";
 import styles from "./verwaltung.module.css";
 import { loescheMarkierung, markiereFelder } from "./feldFehler";
@@ -1193,7 +1194,7 @@ function Bestand({ detail }: { detail: ArtikelDetailResult }) {
           key={`${charge.id} ${ort.id}`} id={`${charge.id} ${ort.id}`} name={ort.name} neben={charge.chargenNr}
           offen={ort.zugangshinweis ?? undefined} wert={`${ort.menge} ${detail.artikel.einheit}`}
           klein={charge.verfall === PSEUDO_VERFALL ? null : fmtVerfall(charge.verfall)} kleinRot={istAbgelaufen(charge.verfall, new Date())}
-          href={ort.typ === "fahrzeug" ? `/verwaltung/fahrzeuge/${ort.id}` : undefined}
+          href={ort.typ === "fahrzeug" ? verwaltungDetailPfad("fahrzeuge", ort.id) : undefined}
         />
       ))}
     </Gruppe>

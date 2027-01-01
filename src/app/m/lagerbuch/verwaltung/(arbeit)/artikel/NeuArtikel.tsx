@@ -156,11 +156,7 @@ export function NeuArtikel({
             <EinheitEingabe aria-label="Einheit" />
           </Form.Item>
           {/* IDA-445 — optional; die Regeln prüft der Server (`pruefePackung`) und meldet am Feld. */}
-          <Form.Item
-            name="packungEinheit"
-            label="Packung"
-            extra="Beim Zählen steht dann „+1 Packung“ neben dem Zähler."
-          >
+          <Form.Item name="packungEinheit" label="Packung">
             <EinheitEingabe aria-label="Packung" placeholder="keine" />
           </Form.Item>
           <Form.Item name="packungMenge" label="Menge je Packung">

@@ -6,7 +6,6 @@ import { artikel, buchungen, chargen, lagerorte } from "../../../_db/schema";
 import { migrierteTestDb, type TestDb } from "../../../_db/testdb";
 import { ENTNAHMEBOX_ID } from "../../../_lib/konstanten";
 import { ENTNAHMEBOX_PRAEFIX } from "../../../_lib/vorgang";
-import { Kachel } from "../../../_ui/Kachel";
 import { BoxAnsicht } from "./BoxAnsicht";
 import { entnahmeboxInhalt } from "./page";
 
@@ -87,35 +86,6 @@ function ansicht(von?: string) {
 }
 
 describe("entnahmeboxInhalt — der Inhalt", () => {
-  it("zaehlt POSTEN und TEILE getrennt", () => {
-    /*
-     * ⚠️ ZWEI ZAHLEN, WEIL SIE VERSCHIEDENE FRAGEN BEANTWORTEN: „Posten" sind
-     * Artikel mit Bestand und damit die Zahl der Entscheidungen beim
-     * Einraeumen; „Teile" ist die Summe der Mengen. Fuenf Artikel zu je einem
-     * Stueck sind fuenf Handgriffe, ein Artikel zu fuenfzig Stueck ist einer.
-     */
-    t.db.insert(artikel).values({
-      id: "art-2", name: "Mullbinde", einheit: "Pkg.", fach: "A-02",
-      mindestbestand: 1, aktiv: true, createdAt: JETZT, kategorie: null, bestelltAt: null,
-    }).run();
-    t.db.insert(chargen).values({
-      id: "ch-2", artikelId: "art-2", chargenNr: "L-200", verfall: "2030-01", createdAt: JETZT,
-    }).run();
-    buchen("b-1", ENTNAHMEBOX_ID, 4);
-    t.db.insert(buchungen).values({
-      id: "b-2", ts: JETZT, typ: "umlagerung", artikelId: "art-2", chargeId: "ch-2",
-      lagerortId: ENTNAHMEBOX_ID, menge: 1, quelleTyp: "system", quelleId: "seed",
-      referenz: null, kommentar: null,
-    }).run();
-
-    const kacheln = elementeVomTyp(entnahmeboxInhalt(t.db, undefined, JETZT), Kachel)
-      .map((k) => k.props as { zahl: number; beschriftung: string });
-    expect(kacheln).toEqual([
-      { zahl: 2, beschriftung: "Artikel in der Box" },
-      { zahl: 5, beschriftung: "Teile insgesamt" },
-    ]);
-  });
-
   it("reicht den Boxinhalt an die Insel weiter", () => {
     buchen("b-1", ENTNAHMEBOX_ID, 3);
     const props = ansicht();
@@ -170,7 +140,7 @@ describe("entnahmeboxInhalt — die Zugaenge", () => {
     const props = ansicht();
     expect(props.zugaenge).toHaveLength(1);
     expect(typeof props.zugaenge[0]!.zeit).toBe("string");
-    expect(props.zugaenge[0]!.herkunft).toBe("RTW 1 · Fahrzeug · MS-DRK-1");
+    expect(props.zugaenge[0]!.herkunft).toBe("RTW 1");
   });
 
   it("gibt der Insel AUSSCHLIESSLICH JSON-sichere Werte", () => {

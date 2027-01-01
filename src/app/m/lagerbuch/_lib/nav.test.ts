@@ -18,7 +18,7 @@ describe("LAGERBUCH_NAV: fünf Bereiche und Einrichten (IDA-538)", () => {
 
   it("führt jede Seite von vorher weiter, unter derselben Adresse", () => {
     expect(new Set(LAGERBUCH_NAV.map((e) => e.key))).toEqual(new Set([
-      "uebersicht", "entnahme", "auffuellen", "pruefen", "artikel", "verfall", "inventur", "bestellung",
+      "uebersicht", "entnahme", "auffuellen", "pruefen", "artikel", "verfall", "inventur", "bestellung", "inventuren",
       "lagerorte", "bundlager", "entnahmebox", "fahrzeuge", "taschen", "vorlagen", "zaehlung", "fachplaene",
       "geraete", "sauerstoff", "maengel", "checks", "bz", "journal", "statistik", "verbrauch",
       "ortsetiketten", "etiketten", "tokens", "import",

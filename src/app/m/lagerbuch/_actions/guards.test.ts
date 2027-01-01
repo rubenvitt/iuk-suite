@@ -631,7 +631,7 @@ describe("Zaehlung (§2.1 a)", () => {
   const SOLL: Record<string, number> = {
     "artikel.ts": 4,
     "aufladen.ts": 1,   // DRK-485, beliebiger Ort oder neu -> Einheit
-    "aussondern.ts": 2,           // IDA-238, dazu `aussondernSammel`
+    "aussondern.ts": 3,           // IDA-238 `aussondernSammel`, IDA-538 `aussondernZuruecknehmen`
     "aussondernLagerort.ts": 1,   // DRK-303, Aussondern je Lagerort
     "bestellung.ts": 1,
     "buchung.ts": 6,   // DRK-338: bucheUmlagerung, DRK-313: bucheAuffuellung, IDA-378: Rückgängig

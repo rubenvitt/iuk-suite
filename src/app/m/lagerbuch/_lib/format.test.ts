@@ -86,9 +86,9 @@ describe("geraetFaelligChip — bei objekt OHNE Datum gibt es KEINEN Chip", () =
 
   it("ueberfaellig nennt den BETRAG der Tage, nicht die negative Zahl", () => {
     expect(geraetFaelligChip("medizin", f({ tageBisFaellig: -7, ueberfaellig: true, ampel: "rot" })))
-      .toEqual({ ton: "rot", text: "MTK überfällig (7 T)" });
+      .toEqual({ ton: "rot", text: "MTK seit 7 Tagen überfällig" });
     expect(geraetFaelligChip("objekt", f({ tageBisFaellig: -3, ueberfaellig: true, ampel: "rot" })))
-      .toEqual({ ton: "rot", text: "abgelaufen (3 T)" });
+      .toEqual({ ton: "rot", text: "seit 3 Tagen abgelaufen" });
   });
 
   it("'heute faellig' ist ein EIGENER Text — 'in 0 T' liest sich falsch", () => {
@@ -100,9 +100,9 @@ describe("geraetFaelligChip — bei objekt OHNE Datum gibt es KEINEN Chip", () =
 
   it("sonst der Tages-Chip mit dem Ton der Ampel", () => {
     expect(geraetFaelligChip("medizin", f({ tageBisFaellig: 12, ampel: "gelb" })))
-      .toEqual({ ton: "gelb", text: "MTK in 12 T" });
+      .toEqual({ ton: "gelb", text: "MTK in 12 Tagen" });
     expect(geraetFaelligChip("objekt", f({ tageBisFaellig: 90, ampel: "gruen" })))
-      .toEqual({ ton: "ok", text: "läuft in 90 T ab" });
+      .toEqual({ ton: "ok", text: "läuft in 90 Tagen ab" });
   });
 });
 

@@ -38,11 +38,14 @@ describe("Chip", () => {
     expect(queryAll("span svg")).toHaveLength(0);
   });
 
-  it("setzt keine Inline-Farbe — die Farbe kommt aus den CSS-Variablen", async () => {
+  it("nimmt die Farbe nur aus CSS-Variablen, nie als festen Wert", async () => {
     // Kaeme sie als Prop, muesste der Server den Hell/Dunkel-Modus kennen. Er
     // kennt ihn nicht: der Moduswechsel ist reines CSS (`data-theme`).
-    await mount(<Chip ton="rot">x</Chip>);
-    expect(query("span").getAttribute("style")).toBeNull();
+    for (const ton of ["rot", "grau", "gelb", "ok"] as const) {
+      await mount(<Chip ton={ton}>x</Chip>);
+      expect(query("span").style.color, ton).toMatch(/^(var\(--lb-[\w-]+\))?$/);
+      await unmount();
+    }
   });
 
   it("die Datei traegt kein \"use client\"", async () => {

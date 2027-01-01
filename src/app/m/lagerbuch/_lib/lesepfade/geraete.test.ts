@@ -32,7 +32,7 @@ describe("geraeteUebersicht — der Chip kommt SERVERSEITIG mit", () => {
   it("medizin mit Datum: gelber Chip mit Tagen", () => {
     const z = geraeteUebersicht(t.db, NOW).find((x) => x.id === "g-med")!;
     expect(z.faelligkeit.tageBisFaellig).toBe(5);
-    expect(z.chip).toEqual({ ton: "gelb", text: "MTK in 5 T" });
+    expect(z.chip).toEqual({ ton: "gelb", text: "MTK in 5 Tagen" });
   });
 
   it("medizin OHNE Datum: GRAUER Chip, nicht rot und nicht gruen", () => {
@@ -54,7 +54,7 @@ describe("geraeteUebersicht — der Chip kommt SERVERSEITIG mit", () => {
     const z = geraeteUebersicht(t.db, NOW).find((x) => x.id === "g-aus")!;
     expect(z.faelligkeit.ueberfaellig).toBe(true);
     expect(z.chip?.ton).toBe("rot");
-    expect(z.chip?.text).toMatch(/^abgelaufen \(\d+ T\)$/);
+    expect(z.chip?.text).toMatch(/^seit \d+ Tagen abgelaufen$/);
   });
 
   it("sortiert aktive nach vorn, dann Typ, dann Name", () => {
@@ -108,7 +108,7 @@ describe("geraetById und geraetByBarcode", () => {
     const d = geraetById(t.db, "g-med", NOW)!;
     expect(d.geraet.name).toBe("Defibrillator");
     expect(d.lagerortName).toBe("RTW 1");
-    expect(d.chip).toEqual({ ton: "gelb", text: "MTK in 5 T" });
+    expect(d.chip).toEqual({ ton: "gelb", text: "MTK in 5 Tagen" });
   });
   it("geraetById liefert null fuer eine unbekannte ID", () => {
     expect(geraetById(t.db, "x", NOW)).toBeNull();

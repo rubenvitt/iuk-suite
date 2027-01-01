@@ -10,8 +10,10 @@ const WARTE_MS = 600;
  * Minus, Zahl, Plus. Gespeichert wird erst, wenn die Finger kurz ruhen: fünfmal Plus ist eine
  * Änderung, nicht fünf. Die Zahl steht sofort da.
  */
-export function Zaehler({ wert, name, min = 1, max = 9999, onWert }: {
-  wert: number; name: string; min?: number; max?: number; onWert: (n: number) => void;
+export function Zaehler({ wert, name, min = 1, max = 9999, sofort = false, onWert }: {
+  wert: number; name: string; min?: number; max?: number;
+  /** Für ein Formular mit eigenem Knopf: die Zahl gilt gleich, nicht erst nach der Ruhezeit. */
+  sofort?: boolean; onWert: (n: number) => void;
 }) {
   const [entwurf, setEntwurf] = useState<string | null>(null);
   const [gesehen, setGesehen] = useState(wert);
@@ -44,7 +46,8 @@ export function Zaehler({ wert, name, min = 1, max = 9999, onWert }: {
     setEntwurf(String(neu));
     offen.current = neu === wert ? null : neu;
     if (uhr.current) clearTimeout(uhr.current);
-    uhr.current = setTimeout(sende, WARTE_MS);
+    if (sofort) sende();
+    else uhr.current = setTimeout(sende, WARTE_MS);
   };
   const fertig = () => {
     if (entwurf === null) return;

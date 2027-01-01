@@ -18,7 +18,7 @@ const zuruecknehmen = (buchungIds: string[]) => (buchungIds.length > 0 ? () => a
 export function AblaufZeilen({ zeilen, lagerId, tat: { laeuft, tue } }: { zeilen: AblaufZeile[]; lagerId: LagerId; tat: Tat }) {
   function eine(z: AblaufZeile): void {
     tue(
-      () => aussondern({ ...z.raus!, lagerId, kommentar: `Verfallskontrolle — ${z.zusatz} · ${z.name} ausgesondert` }),
+      () => aussondern({ ...z.raus!, lagerId, kommentar: ["Verfallskontrolle", z.zusatz].filter(Boolean).join(", ") }),
       `${z.menge} ${z.name} ausgesondert`,
       (w) => zuruecknehmen(w.buchungIds),
     );

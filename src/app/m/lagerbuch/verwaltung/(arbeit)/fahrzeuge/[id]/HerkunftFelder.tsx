@@ -159,6 +159,7 @@ export function HerkunftFelder({
         keywords: charge.chargenNr,
       }));
 
+  if (!detail) return null;
   return (
     <>
       <Form.Item
@@ -167,7 +168,7 @@ export function HerkunftFelder({
         rules={[{ required: true, message: "Wähl aus, woher das Material kommt." }]}
       >
         <PillenFeld
-          name="Woher" disabled={!detail} werte={herkunftOptionen.map((o) => ({ wert: o.value, text: o.label }))}
+          name="Woher" werte={herkunftOptionen.map((o) => ({ wert: o.value, text: o.label }))}
           onChange={(wert) => herkunftGewaehlt(wert ?? undefined)}
         />
       </Form.Item>

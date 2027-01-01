@@ -128,25 +128,14 @@ async function uebernehmen(): Promise<void> {
   for (let i = 0; i < 4; i += 1) await warte();
 }
 
-async function oeffneAuswahl(ariaLabel: string): Promise<HTMLElement> {
-  const input = queryPortal<HTMLInputElement>(`[aria-label='${ariaLabel}']`);
-  await act(async () => {
-    input.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  });
-  await warte();
-  const listen = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-select-dropdown"))
-    .filter((l) => !l.classList.contains("ant-select-dropdown-hidden"));
-  const liste = listen.at(-1);
-  if (!liste) throw new Error(`Keine offene Liste: ${ariaLabel}`);
-  return liste;
-}
+const moeglich = (name: string): string[] =>
+  Array.from(queryPortal(`[role='group'][aria-label='${name}']`).querySelectorAll("button")).map((b) => b.textContent ?? "");
 
-async function waehle(ariaLabel: string, text: string): Promise<void> {
-  const liste = await oeffneAuswahl(ariaLabel);
-  const option = Array.from(liste.querySelectorAll<HTMLElement>(".ant-select-item-option"))
-    .find((o) => (o.textContent ?? "").includes(text));
-  if (!option) throw new Error(`Option nicht gefunden: ${text}`);
-  await clickElement(option);
+async function waehle(name: string, text: string): Promise<void> {
+  const gruppe = queryPortal(`[role='group'][aria-label='${name}']`);
+  const knopf = Array.from(gruppe.querySelectorAll<HTMLElement>("button")).find((b) => (b.textContent ?? "").includes(text));
+  if (!knopf) throw new Error(`${name}: „${text}“ fehlt`);
+  await clickElement(knopf);
   await warte();
 }
 
@@ -282,11 +271,10 @@ describe("AusgleichReiter", () => {
   it("Zurücklegen bietet die Chargen mit ihrem Rest nach der Zählung an", async () => {
     await mount(<Huelle start={GEZAEHLT} />);
     await oeffne("a2", "zuruecklegen");
-    const optionen = Array.from((await oeffneAuswahl("Charge"))
-      .querySelectorAll<HTMLElement>(".ant-select-item-option")).map((o) => o.textContent);
+    const optionen = moeglich("Charge");
     expect(optionen).toEqual([
-      "L-5 · 05/28 · nach der Zählung: 4 Stk",
-      "L-6 · 06/29 · nach der Zählung: 3 Stk",
+      "L-5 · 05/28, nach der Zählung 4 Stk",
+      "L-6 · 06/29, nach der Zählung 3 Stk",
     ]);
     expect(document.body.querySelector('[data-rolle="keine-charge"]')).toBeNull();
   });
@@ -295,9 +283,8 @@ describe("AusgleichReiter", () => {
     // Kompresse gezählt 1 statt 5: die Korrektur nimmt 4 von c5 (zuerst ablaufend).
     await mount(<Huelle start={{ ...leererZustand(), ist: { p1: 1, p2: 1 } }} />);
     await oeffne("a2", "zuruecklegen");
-    const optionen = Array.from((await oeffneAuswahl("Charge"))
-      .querySelectorAll<HTMLElement>(".ant-select-item-option")).map((o) => o.textContent);
-    expect(optionen).toEqual(["L-6 · 06/29 · nach der Zählung: 2 Stk"]);
+    const optionen = moeglich("Charge");
+    expect(optionen).toEqual(["L-6 · 06/29, nach der Zählung 2 Stk"]);
   });
 
   it("Zurücklegen ohne Charge an der Einheit sagt, was stattdessen geht", async () => {
@@ -327,10 +314,9 @@ describe("AusgleichReiter", () => {
     };
     await mount(<Huelle start={start} />);
     await oeffne("a2", "zuruecklegen");
-    expect(dialog().textContent).toContain("L-5 · 05/28 · nach der Zählung: 0 Stk");
-    const optionen = Array.from((await oeffneAuswahl("Charge"))
-      .querySelectorAll<HTMLElement>(".ant-select-item-option")).map((o) => o.textContent);
-    expect(optionen).toEqual(["L-6 · 06/29 · nach der Zählung: 2 Stk", "L-5 · 05/28 · nach der Zählung: 0 Stk"]);
+    expect(dialog().textContent).toContain("L-5 · 05/28, nach der Zählung 0 Stk");
+    const optionen = moeglich("Charge");
+    expect(optionen).toEqual(["L-6 · 06/29, nach der Zählung 2 Stk", "L-5 · 05/28, nach der Zählung 0 Stk"]);
   });
 
   it("Auffüllen bei einem Plus ohne Fehlmenge: das Plus als Menge, schon mitgezählt", async () => {

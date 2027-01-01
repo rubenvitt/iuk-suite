@@ -350,24 +350,12 @@ describe("VerfallEditor — Suche und Statusfilter (IDA-232)", () => {
 
   it("filtert nach Status und zählt je Status in der Auswahl", async () => {
     await mountListe();
-    const feld = query<HTMLInputElement>("input[aria-label='Status filtern']");
-    await act(async () => {
-      feld.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    });
-    await warte();
-    const optionen = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"))
-      .map((option) => option.textContent);
-    expect(optionen).toEqual([
-      "alle · 3",
-      "auffällig · 2",
-      "abgelaufen · 0",
-      "läuft ab · 1",
-      "unter Soll · 1",
-      "nicht erfasst · 1",
+    const pillen = Array.from(document.body.querySelectorAll<HTMLElement>("button[aria-pressed]"));
+    // Eine Null steht nicht da.
+    expect(pillen.map((b) => b.textContent)).toEqual([
+      "Alle3", "auffällig2", "abgelaufen", "läuft ab1", "unter Soll1", "nicht erfasst1",
     ]);
-    const unterSoll = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-select-item-option"))
-      .find((option) => option.textContent === "unter Soll · 1");
-    await clickElement(unterSoll!);
+    await clickElement(pillen.find((b) => b.textContent === "unter Soll1")!);
     await warte();
 
     expect(zeilenFolge()).toEqual(["a2"]);

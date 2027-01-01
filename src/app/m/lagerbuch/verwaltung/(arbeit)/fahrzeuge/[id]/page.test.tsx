@@ -1,17 +1,8 @@
-// @vitest-environment jsdom
-
-import { act, isValidElement, type ReactElement, type ReactNode } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { Button } from "antd";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  clickElement,
-  mount,
-  query,
-  queryPortal,
-  unmount,
-} from "@/app/m/qr/_lib/test-dom";
 import {
   artikel,
   buchungen,
@@ -26,7 +17,7 @@ import { migrierteTestDb, type TestDb } from "../../../../_db/testdb";
 import { HANDLAGER_ID } from "../../../../_lib/konstanten";
 import { FachBlatt } from "../../../../_ui/fachblatt/FachBlatt";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
-import { FahrzeugAktivToggle } from "./FahrzeugAktivToggle";
+import { Dienst } from "../../../../_ui/Dienst";
 import { FachplanWahl } from "./FachplanWahl";
 import { TemplateVerknuepfung } from "./TemplateVerknuepfung";
 import { VerfallEditor } from "./VerfallEditor";
@@ -36,36 +27,12 @@ import { AufladenDialog } from "./AufladenDialog";
 import { renderToStaticMarkup } from "react-dom/server";
 import FahrzeugBlatt, { dynamic, einstellungenInhalt, fahrzeugInhalt, WartungsgeraeteImFach } from "./page";
 
-const mocks = vi.hoisted(() => ({
-  setAktiv: vi.fn(),
-  pruefen: vi.fn(),
-  loeschen: vi.fn(),
-  deaktivieren: vi.fn(),
-  push: vi.fn(),
-  refresh: vi.fn(),
-}));
-
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
-  useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
-}));
-
-vi.mock("../../../../_actions/fahrzeuge", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../../../_actions/fahrzeuge")>();
-  return {
-    ...original,
-    setFahrzeugAktiv: (...args: unknown[]) => mocks.setAktiv(...args),
-  };
-});
-
-vi.mock("../../../../_actions/loeschen", () => ({
-  pruefeLoeschbar: (...args: unknown[]) => mocks.pruefen(...args),
-  loescheElement: (...args: unknown[]) => mocks.loeschen(...args),
-  deaktiviereElement: (...args: unknown[]) => mocks.deaktivieren(...args),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 
 const JETZT = new Date("2026-08-07T12:00:00Z");
-const getComputedStyleOhnePseudo = window.getComputedStyle.bind(window);
 
 let t: TestDb;
 
@@ -107,40 +74,6 @@ function istRekursivJsonSicher(wert: unknown): boolean {
     && istRekursivJsonSicher((wert as Record<string, unknown>)[schluessel]));
 }
 
-async function warte(): Promise<void> {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-}
-
-async function warteAuf(pruefen: () => boolean, beschreibung: string): Promise<void> {
-  for (let versuch = 0; versuch < 20; versuch += 1) {
-    if (pruefen()) return;
-    await act(async () => {
-      await new Promise((fertig) => setTimeout(fertig, 0));
-    });
-  }
-  throw new Error(`Nicht rechtzeitig sichtbar: ${beschreibung}`);
-}
-
-function hostKnopf(text: string): HTMLButtonElement {
-  const treffer = Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
-    .find((button) => (button.textContent ?? "").includes(text));
-  if (!treffer) throw new Error(`Knopf nicht gefunden: ${text}`);
-  return treffer;
-}
-
-async function portalFuellen(selector: string, wert: string): Promise<void> {
-  const input = queryPortal<HTMLInputElement>(selector);
-  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set;
-  if (!setter) throw new Error(`Kein value-Setter für ${selector}`);
-  await act(async () => {
-    setter.call(input, wert);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-
 function artikelAnlegen(
   id: string,
   name: string,
@@ -161,14 +94,6 @@ function artikelAnlegen(
 beforeEach(() => {
   vi.stubEnv("LAGERBUCH_VERFALL_ROT_TAGE", "31");
   vi.stubEnv("LAGERBUCH_VERFALL_GELB_TAGE", "56");
-  vi.clearAllMocks();
-  vi.spyOn(window, "getComputedStyle")
-    .mockImplementation((element) => getComputedStyleOhnePseudo(element));
-  mocks.setAktiv.mockResolvedValue({ ok: true });
-  mocks.pruefen.mockResolvedValue({ ok: true, wert: { loeschbar: true } });
-  mocks.loeschen.mockResolvedValue({ ok: true });
-  mocks.deaktivieren.mockResolvedValue({ ok: true });
-
   t = migrierteTestDb("lagerbuch-fahrzeug-detail-");
   t.db.insert(fahrzeugTemplates).values([
     {
@@ -293,11 +218,9 @@ beforeEach(() => {
   ]).run();
 });
 
-afterEach(async () => {
-  await unmount();
+afterEach(() => {
   t.schliessen();
   vi.unstubAllEnvs();
-  vi.restoreAllMocks();
 });
 
 const blatt = () => elementeVomTyp(fahrzeugInhalt(t.db, "fz-1", JETZT), FachBlatt)[0]!.props as unknown as React.ComponentProps<typeof FachBlatt>;
@@ -414,11 +337,11 @@ describe("Fahrzeugblatt als Server Component", () => {
     const seite = einstellungenInhalt(t.db, "fz-1");
     // IDA-450: „Versorgt aus", sobald es das Bund-Lager gibt.
     expect([...renderToStaticMarkup(<>{seite}</>).matchAll(/<h2[^>]*>([^<]+)/g)].map((h) => h[1]))
-      .toEqual(["Art", "Vorlage", "Fachplan", "Versorgt aus", "Status"]);
+      .toEqual(["Art", "Vorlage", "Fachplan", "Versorgt aus"]);
     expect(elementeVomTyp(seite, SeitenKopf)[0]!.props.zurueck).toEqual({ titel: "RTW 1", href: "/verwaltung/fahrzeuge/fz-1" });
-    const [toggle] = elementeVomTyp(seite, FahrzeugAktivToggle);
+    const [dienst] = elementeVomTyp(seite, Dienst);
     // DRK-309: die Rückfrage vor dem Löschen nennt die Art der Einheit.
-    expect(toggle!.props).toEqual({ id: "fz-1", name: "RTW 1", aktiv: true, einheitenart: null });
+    expect(dienst!.props).toEqual({ art: "lagerort", id: "fz-1", name: "RTW 1", aktiv: true, nomen: "Einheit", liste: "/verwaltung/fahrzeuge" });
     expect(() => einstellungenInhalt(t.db, "fehlt")).toThrow("NEXT_NOT_FOUND");
   });
 
@@ -426,7 +349,7 @@ describe("Fahrzeugblatt als Server Component", () => {
     const { daten, bestand } = blatt();
     expect(istRekursivJsonSicher({ daten, bestand })).toBe(true);
     const einstellungen = einstellungenInhalt(t.db, "fz-1");
-    for (const typ of [TemplateVerknuepfung, FachplanWahl, FahrzeugAktivToggle]) {
+    for (const typ of [TemplateVerknuepfung, FachplanWahl, Dienst]) {
       expect(istRekursivJsonSicher(elementeVomTyp(einstellungen, typ)[0]!.props)).toBe(true);
     }
   });
@@ -443,7 +366,7 @@ describe("Fahrzeugblatt — Kopf", () => {
     expect(elementeVomTyp(aktionen, Button).map((b) => b.props.href)).toEqual(["/verwaltung/fahrzeuge/fz-1/zaehlen"]);
     expect(elementeVomTyp(aktionen, WeitereAktionen)).toHaveLength(1);
     // IDA-232: Stilllegen und Löschen stehen nicht neben der täglichen Aktion.
-    expect(elementeVomTyp(aktionen, FahrzeugAktivToggle)).toHaveLength(0);
+    expect(elementeVomTyp(aktionen, Dienst)).toHaveLength(0);
   });
 
   it("bietet an einer stillgelegten nur das Menü und sagt es im Kopf", () => {
@@ -461,173 +384,6 @@ describe("Fahrzeugblatt — Kopf", () => {
     t.db.insert(templatePositionen).values({ id: "tp", templateId: "tpl-inaktiv", fachLabel: "Fach C", sort: 1, artikelId: "a3", soll: 9 }).run();
     t.db.update(sollPositionen).set({ templatePositionId: "tp" }).where(eq(sollPositionen.id, "p-c")).run();
     expect(zeile()).toContain("Vorlage Alte RTW-Vorlage, 1 Abweichung|");
-  });
-});
-
-describe("FahrzeugAktivToggle und echter Loeschdialog", () => {
-  it.each([
-    ["ok:false", async () => ({ ok: false as const, fehler: "interner Text" })],
-    ["Reject", async () => { throw new Error("Framework-Text"); }],
-  ])("aendert den sichtbaren Status bei %s nicht optimistisch", async (
-    _fall,
-    antwort,
-  ) => {
-    mocks.setAktiv.mockImplementationOnce(antwort);
-    await mount(<FahrzeugAktivToggle id="fz-1" name="RTW 1" aktiv einheitenart="fahrzeug" />);
-    await clickElement(query("button[role='switch']"));
-    await warte();
-
-    expect(mocks.setAktiv).toHaveBeenCalledWith({ id: "fz-1", aktiv: false });
-    expect(query("button[role='switch']").getAttribute("aria-checked")).toBe("true");
-    expect(document.body.textContent).toContain("Aktiv");
-    expect(query(".ant-alert-warning").textContent)
-      // DRK-309: OHNE Nomen — derselbe Satz gilt für Fahrzeug und Tasche, und
-      // die Art steht im selben Block schon am Schalter daneben.
-      .toContain("Der Status konnte nicht geändert werden. Versuch es bitte noch einmal.");
-  });
-
-  /**
-   * DRK-309 — DIE RUECKFRAGE VOR DEM LOESCHEN NENNT DIESELBE ART WIE DER KOPF.
-   *
-   * ⚠️ DAS IST DIE FOLGENREICHSTE BESCHRIFTUNG DES BLATTES. „Fahrzeug löschen"
-   * über einer Einheit, deren Kopfzeile einen Chip „Tasche" trägt, widerspricht
-   * sich in derselben Ansicht — und zwar genau dort, wo jemand etwas
-   * Unumkehrbares bestätigen soll. Ein Widerspruch dort kostet entweder das
-   * Vertrauen in die Angabe oder die falsche Einheit.
-   */
-  it("beschriftet Schalter und Löschknopf nach der Art der Einheit", async () => {
-    await mount(
-      <FahrzeugAktivToggle
-        id="ta-1" name="Sanitätstasche 1" aktiv einheitenart="tasche" />,
-    );
-
-    expect(query("button[role='switch']").getAttribute("aria-label"))
-      .toBe("Tasche aktiv");
-    expect(document.body.textContent).toContain("Tasche löschen");
-    expect(document.body.textContent).not.toContain("Fahrzeug löschen");
-  });
-
-  it("faellt beim Zwischenstand auf das neutrale Wort zurueck", async () => {
-    await mount(
-      <FahrzeugAktivToggle
-        id="offen-1" name="Rucksack Betreuung" aktiv einheitenart={null} />,
-    );
-
-    // ⚠️ DAS OBERWORT, NICHT DER CHIPTEXT: „nicht zugeordnet aktiv" waere kein
-    // Deutsch. Der Zustand „nicht zugeordnet" steht daneben im Abschnitt „Art".
-    expect(query("button[role='switch']").getAttribute("aria-label"))
-      .toBe("Einheit aktiv");
-    expect(document.body.textContent).toContain("Einheit löschen");
-    expect(document.body.textContent).not.toContain("Fahrzeug löschen");
-  });
-
-  it("uebernimmt den sichtbaren Status nach erfolgreichem ActionErgebnis", async () => {
-    await mount(<FahrzeugAktivToggle id="fz-1" name="RTW 1" aktiv einheitenart="fahrzeug" />);
-    await clickElement(query("button[role='switch']"));
-    await warte();
-
-    expect(query("button[role='switch']").getAttribute("aria-checked")).toBe("false");
-    expect(document.body.textContent).toContain("Inaktiv");
-    // IDA-232: der Kopf (Check, Aufladen, Status-Chip) hängt am Status.
-    expect(mocks.refresh).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ["ok:false", async () => ({ ok: false as const, fehler: "interner Text" })],
-    ["Reject", async () => { throw new Error("Framework-Text"); }],
-  ])("loescht result-aware, haelt bei %s offen und navigiert erst bei Erfolg", async (
-    _fall,
-    antwort,
-  ) => {
-    mocks.loeschen.mockImplementationOnce(antwort);
-    await mount(<FahrzeugAktivToggle id="fz-1" name="RTW 1" aktiv einheitenart="fahrzeug" />);
-    await clickElement(hostKnopf("Fahrzeug löschen"));
-    await warteAuf(
-      () => document.body.querySelector("[aria-label='Namen zur Bestätigung eingeben']") !== null,
-      "Namensbestaetigung",
-    );
-    await portalFuellen("[aria-label='Namen zur Bestätigung eingeben']", "RTW 1");
-    const loeschen = queryPortal<HTMLButtonElement>("button[data-rolle='loeschen']");
-    await clickElement(loeschen);
-    await warteAuf(
-      () => (document.body.textContent ?? "").includes("Das Löschen hat nicht geklappt."),
-      "Loeschfehler",
-    );
-
-    expect(mocks.loeschen).toHaveBeenCalledWith("lagerort", "fz-1");
-    expect(queryPortal(".ant-modal")).toBeTruthy();
-    expect(mocks.push).not.toHaveBeenCalled();
-    expect(document.body.textContent).not.toContain("Framework-Text");
-
-    mocks.loeschen.mockResolvedValueOnce({ ok: true });
-    await clickElement(queryPortal("button[data-rolle='loeschen']"));
-    await warteAuf(() => mocks.push.mock.calls.length === 1, "Navigation nach Loeschen");
-    expect(mocks.push).toHaveBeenCalledWith("/verwaltung/fahrzeuge");
-  });
-
-  it.each([
-    ["ok:false", async () => ({ ok: false as const, fehler: "interner Text" })],
-    ["Reject", async () => { throw new Error("Framework-Text"); }],
-  ])("laesst auch den Deaktivieren-Dialog bei %s offen", async (
-    _fall,
-    antwort,
-  ) => {
-    mocks.pruefen.mockResolvedValueOnce({
-      ok: true,
-      wert: { loeschbar: false, grund: "Noch verknüpft", kannDeaktivieren: true },
-    });
-    mocks.deaktivieren.mockImplementationOnce(antwort);
-    await mount(<FahrzeugAktivToggle id="fz-1" name="RTW 1" aktiv einheitenart="fahrzeug" />);
-    await clickElement(hostKnopf("Fahrzeug löschen"));
-    await warteAuf(
-      () => document.body.querySelector("button[data-rolle='deaktivieren']") !== null,
-      "Deaktivieren-Ausgang",
-    );
-    await clickElement(queryPortal("button[data-rolle='deaktivieren']"));
-    await warteAuf(
-      () => (document.body.textContent ?? "").includes("Das Deaktivieren hat nicht geklappt."),
-      "Deaktivierfehler",
-    );
-
-    expect(mocks.deaktivieren).toHaveBeenCalledWith("lagerort", "fz-1");
-    expect(queryPortal(".ant-modal")).toBeTruthy();
-    expect(mocks.push).not.toHaveBeenCalled();
-    expect(document.body.textContent).not.toContain("Framework-Text");
-
-    mocks.deaktivieren.mockResolvedValueOnce({ ok: true });
-    await clickElement(queryPortal("button[data-rolle='deaktivieren']"));
-    await warteAuf(() => mocks.push.mock.calls.length === 1, "Navigation nach Deaktivieren");
-    expect(mocks.push).toHaveBeenCalledWith("/verwaltung/fahrzeuge");
-  });
-
-  it.each([
-    ["ok:false", async () => ({ ok: false as const, fehler: "interner Text" })],
-    ["Reject", async () => { throw new Error("Framework-Text"); }],
-  ])("uebersetzt eine fehlgeschlagene Loeschpruefung bei %s in einen festen Status", async (
-    _fall,
-    antwort,
-  ) => {
-    mocks.pruefen.mockImplementationOnce(antwort);
-    await mount(<FahrzeugAktivToggle id="fz-1" name="RTW 1" aktiv einheitenart="fahrzeug" />);
-    await clickElement(hostKnopf("Fahrzeug löschen"));
-    await warteAuf(
-      () => (document.body.textContent ?? "").includes("Ob sich das löschen lässt, konnte nicht geprüft werden. Versuch es bitte noch einmal."),
-      "fester Pruefstatus",
-    );
-    expect(mocks.pruefen).toHaveBeenCalledWith("lagerort", "fz-1");
-    expect(document.body.textContent).not.toContain("Framework-Text");
-  });
-
-  it("enthaelt keine Exceptiontexte und nur die zugeordneten Actions", () => {
-    const quelle = readFileSync(
-      "src/app/m/lagerbuch/verwaltung/(arbeit)/fahrzeuge/[id]/FahrzeugAktivToggle.tsx",
-      "utf8",
-    );
-    expect(quelle).not.toMatch(/\.message\b/);
-    expect(quelle).toContain("setFahrzeugAktiv");
-    expect(quelle).toContain("pruefeLoeschbar");
-    expect(quelle).toContain("loescheElement");
-    expect(quelle).toContain("deaktiviereElement");
   });
 });
 

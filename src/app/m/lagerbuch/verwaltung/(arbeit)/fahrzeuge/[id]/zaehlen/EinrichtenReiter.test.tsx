@@ -129,17 +129,12 @@ async function tippe(feld: HTMLInputElement, wert: string): Promise<void> {
   await warte();
 }
 
-async function waehle(ariaLabel: string, text: string): Promise<void> {
-  const input = queryPortal<HTMLInputElement>(`[aria-label='${ariaLabel}']`);
-  await act(async () => {
-    input.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  });
+async function waehle(name: string, text: string): Promise<void> {
+  const gruppe = queryPortal(`[role='group'][aria-label='${name}']`);
+  const knopf = Array.from(gruppe.querySelectorAll<HTMLElement>("button")).find((b) => (b.textContent ?? "").includes(text));
+  if (!knopf) throw new Error(`${name}: „${text}“ fehlt`);
+  await clickElement(knopf);
   await warte();
-  const liste = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-select-dropdown"))
-    .filter((l) => !l.classList.contains("ant-select-dropdown-hidden")).at(-1);
-  const option = Array.from(liste?.querySelectorAll<HTMLElement>(".ant-select-item-option") ?? [])
-    .find((o) => (o.textContent ?? "").includes(text));
-  await klicke(option);
 }
 
 beforeEach(() => {
@@ -182,7 +177,7 @@ describe("PlombenReiter", () => {
     await mount(<Huelle Reiter={PlombenReiter} />);
     await klicke(knopf("Plombe anlegen"));
     await tippe(queryPortal<HTMLInputElement>("input[aria-label='Bezeichnung']"), "Notfallrucksack");
-    await waehle("Fach", "Fach 2");
+    await waehle("Fach", "2");
     await klicke(knopf("Anlegen", dialog()));
 
     expect(mocks.plombeAnlegen).toHaveBeenCalledWith({
@@ -226,7 +221,7 @@ describe("GeraeteReiter", () => {
   it("„Gerät verknüpfen“ aus der Auswahl der Geräte an anderen Orten", async () => {
     await mount(<Huelle Reiter={GeraeteReiter} />);
     await klicke(knopf("Gerät verknüpfen"));
-    await waehle("Gerät an anderem Ort", "Pulsoxy");
+    await waehle("Gerät", "Pulsoxy");
     await klicke(knopf("Verknüpfen", dialog()));
     expect(mocks.geraetUmsetzen).toHaveBeenCalledWith({ geraetId: "g9", lagerortId: "fz-1" });
     expect(mocks.refresh).toHaveBeenCalled();
@@ -259,10 +254,9 @@ describe("SauerstoffReiter", () => {
 
   it("„Neue Sauerstoffflasche“ steht schon auf dieser Einheit und merkt sich den Entwurf je Einheit", async () => {
     await mount(<Huelle Reiter={SauerstoffReiter} />);
-    await klicke(knopf("Neue Sauerstoffflasche"));
+    await klicke(knopf("Neue Flasche"));
     // Vorgabe ist die gezählte Einheit, nicht ein leeres Feld (wie auf dem Fahrzeugblatt).
-    expect(dialog().textContent).toContain("RTW 1 ·");
-    expect(dialog().textContent).not.toContain("Schrank 1");
+    expect(Array.from(dialog().querySelectorAll("[aria-pressed='true']")).map((b) => b.textContent)).toEqual(["RTW 1"]);
 
     await tippe(dialog().querySelector<HTMLInputElement>('input[aria-label="Name der Sauerstoffflasche"]')!, "O2 Nr. 12");
     expect(Object.keys(localStorage).some((k) => k.includes("lagerbuch:neu-flasche:fz-1"))).toBe(true);
@@ -271,7 +265,7 @@ describe("SauerstoffReiter", () => {
   it("„Flasche verknüpfen“ setzt die gewählte Flasche auf diese Einheit und frischt auf", async () => {
     await mount(<Huelle Reiter={SauerstoffReiter} />);
     await klicke(knopf("Flasche verknüpfen"));
-    await waehle("Flasche an anderem Ort", "O2 Nr. 9");
+    await waehle("Flasche", "O2 Nr. 9");
     await klicke(knopf("Verknüpfen", dialog()));
     expect(mocks.flascheUmsetzen).toHaveBeenCalledWith({ flascheId: "f9", lagerortId: "fz-1" });
     expect(mocks.refresh).toHaveBeenCalled();

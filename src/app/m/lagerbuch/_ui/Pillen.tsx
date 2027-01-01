@@ -18,11 +18,14 @@ const Inhalt = ({ text, zahl }: { text: string; zahl?: number }) => (
   <>{text}{zahl ? <span className={p.zahl}>{zahl}</span> : null}</>
 );
 
-export function Pillen<T extends string>({ name, wert, werte, onWert, disabled }: {
-  name: string; wert: T | null; werte: readonly Pille<T>[]; onWert: (wert: T) => void; disabled?: boolean;
+/** Was `Form.Item` und `StammdatenEingabe` einem Feld mit Fehlersatz mitgeben. */
+export type FeldMarke = { "aria-describedby"?: string; "aria-invalid"?: boolean | "true" };
+
+export function Pillen<T extends string>({ name, wert, werte, onWert, disabled, marke }: {
+  name: string; wert: T | null; werte: readonly Pille<T>[]; onWert: (wert: T) => void; disabled?: boolean; marke?: FeldMarke;
 }) {
   return (
-    <div className={p.pillen} role="group" aria-label={name}>
+    <div className={p.pillen} role="group" aria-label={name} aria-describedby={marke?.["aria-describedby"]} data-ungueltig={marke?.["aria-invalid"] ? true : undefined}>
       {werte.map((w) => (
         <button key={w.wert} type="button" className={p.pille} disabled={disabled} aria-pressed={w.wert === wert} onClick={() => onWert(w.wert)}>
           <Inhalt {...w} />
@@ -48,15 +51,15 @@ export function LinkPillen({ name, wert, werte }: {
 }
 
 /** Als Feld in einem antd-Formular; `leer` ist der Knopf für „nichts davon". */
-export function PillenFeld({ name, werte, leer, value, onChange, disabled }: {
+export function PillenFeld({ name, werte, leer, value, onChange, disabled, ...marke }: {
   name: string; werte: readonly Pille[]; leer?: string; value?: string | null; onChange?: (wert: string | null) => void; disabled?: boolean;
-}) {
+} & FeldMarke) {
   const { componentDisabled } = ConfigProvider.useConfig();
   return (
     <div className={`${modul.modul} ${p.feld}`}>
       <Pillen
         name={name} wert={value ?? (leer ? "" : null)} werte={leer ? [{ wert: "", text: leer }, ...werte] : werte}
-        disabled={disabled || componentDisabled} onWert={(w) => onChange?.(w === "" ? null : w)}
+        disabled={disabled || componentDisabled} marke={marke} onWert={(w) => onChange?.(w === "" ? null : w)}
       />
     </div>
   );

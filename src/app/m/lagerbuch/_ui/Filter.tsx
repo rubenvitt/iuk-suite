@@ -10,7 +10,7 @@ import modul from "./verwaltung.module.css";
 import s from "./fachblatt/fachblatt.module.css";
 import { Gruppe, Nichts, Zeile } from "./fachblatt/Liste";
 import { Ikone } from "./ikonen";
-import { Pillen, type Pille } from "./Pillen";
+import { Pillen, type FeldMarke, type Pille } from "./Pillen";
 import { Suchfeld } from "./Suchfeld";
 
 export type AktiverFilter = { text: string; weg: () => void };
@@ -79,14 +79,14 @@ export const zeitraumAktiv = (von: string, bis: string, onWert: (teil: { von?: s
 const WAHL_ZEILEN = 8;
 
 /** Einen aus vielen wählen: tippen, antippen. In einem `Form.Item` kommen `value` und `onChange` von dort. */
-export function SuchWahlFeld({ name, werte, value, onChange }: {
+export function SuchWahlFeld({ name, werte, value, onChange, ...marke }: {
   name: string; werte: readonly Pille[]; value?: string | null; onChange?: (wert: string | undefined) => void;
-}) {
+} & FeldMarke) {
   const [suche, setSuche] = useState("");
   const gewaehlt = werte.find((w) => w.wert === value);
   const treffer = gewaehlt && suche === "" ? [] : werte.filter((w) => w !== gewaehlt && trifft(w.text, suche)).slice(0, WAHL_ZEILEN);
   return (
-    <div className={`${modul.modul} ${s.wahlen}`}>
+    <div className={`${modul.modul} ${s.wahlen}`} role="group" aria-label={name} aria-describedby={marke["aria-describedby"]} data-ungueltig={marke["aria-invalid"] ? true : undefined}>
       {werte.length > WAHL_ZEILEN ? <Suchfeld wert={suche} onWert={setSuche} platzhalter={`${name} suchen`} breite={9999} /> : null}
       {gewaehlt || treffer.length > 0 ? (
         <Gruppe>

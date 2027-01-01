@@ -79,7 +79,7 @@ function Hineinlegen({ einheiten, gewaehlt, posten, onEinheit, onZu, tat }: {
       ) : null}
       {teil ? (
         <div className={s.schalterZeile}>
-          <Zaehler wert={Math.min(menge, Math.max(grenze, 1))} max={Math.max(grenze, 1)} name="Menge" onWert={setMenge} />
+          <Zaehler wert={Math.min(menge, Math.max(grenze, 1))} max={Math.max(grenze, 1)} name="Menge" sofort onWert={setMenge} />
           <Button type="primary" loading={tat.laeuft} disabled={grenze <= 0} data-rolle="box-buchen" onClick={buche}>In die Box legen</Button>
         </div>
       ) : null}

@@ -92,14 +92,14 @@ describe("NeuFahrzeug", () => {
     const stamm = [{ id: "s1", name: "RTW 11-83-1", kennzeichen: "UE-RK 831" }];
     await mount(<NeuFahrzeug artVorgabe="fahrzeug" stammAuswahl={stamm} />);
     await modalOeffnen();
-    expect(document.body.querySelector(".ant-modal input[aria-label='Fahrzeug aus der Fahrzeugverwaltung']")).not.toBeNull();
+    expect(document.body.querySelector(".ant-modal [role='group'][aria-label='Fahrzeug aus der Fahrzeugverwaltung']")).not.toBeNull();
     expect(document.body.querySelector(".ant-modal input[aria-label='Name']")).toBeNull();
     await unmount();
 
     await mount(<NeuFahrzeug artVorgabe="tasche" stammAuswahl={stamm} />);
     await modalOeffnen();
     expect(document.body.querySelector(".ant-modal input[aria-label='Name']")).not.toBeNull();
-    expect(document.body.querySelector(".ant-modal input[aria-label='Fahrzeug aus der Fahrzeugverwaltung']")).toBeNull();
+    expect(document.body.querySelector(".ant-modal [role='group'][aria-label='Fahrzeug aus der Fahrzeugverwaltung']")).toBeNull();
   });
 
   it("nimmt die Art von der Seite und belädt auf Wunsch gleich wie eine Vorlage", async () => {

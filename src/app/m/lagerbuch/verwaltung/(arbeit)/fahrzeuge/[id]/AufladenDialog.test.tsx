@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clickElement, mount, queryPortal, unmount } from "@/app/m/qr/_lib/test-dom";
 import { HANDLAGER_ID } from "../../../../_lib/konstanten";
 import { AufladenDialog } from "./AufladenDialog";
-import { ConfigProvider } from "antd";
-import { AUSWAHL_VORGABEN } from "@/core/formular/auswahl";
 
 /**
  * DER DIALOG „MATERIAL AUFLADEN" — DRK-485.
@@ -64,33 +62,14 @@ async function warte(): Promise<void> {
   });
 }
 
-async function oeffneAuswahl(ariaLabel: string): Promise<HTMLElement> {
-  const input = queryPortal<HTMLInputElement>(`[aria-label='${ariaLabel}']`);
-  const select = input.closest<HTMLElement>(".ant-select");
-  if (!select) throw new Error(`Select nicht gefunden: ${ariaLabel}`);
-  await act(async () => {
-    input.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  });
-  await warte();
-  const listen = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-select-dropdown"))
-    .filter((l) => !l.classList.contains("ant-select-dropdown-hidden"));
-  const liste = listen.at(-1);
-  if (!liste) throw new Error(`Keine offene Liste: ${ariaLabel}`);
-  return liste;
-}
+const moeglich = (name: string): string[] =>
+  Array.from(queryPortal(`[role='group'][aria-label='${name}']`).querySelectorAll("button")).map((b) => b.textContent ?? "");
 
-async function optionenVon(ariaLabel: string): Promise<string[]> {
-  const liste = await oeffneAuswahl(ariaLabel);
-  return Array.from(liste.querySelectorAll<HTMLElement>(".ant-select-item-option"))
-    .map((o) => o.textContent ?? "");
-}
-
-async function waehle(ariaLabel: string, text: string): Promise<void> {
-  const liste = await oeffneAuswahl(ariaLabel);
-  const option = Array.from(liste.querySelectorAll<HTMLElement>(".ant-select-item-option"))
-    .find((o) => (o.textContent ?? "").includes(text));
-  if (!option) throw new Error(`Option nicht gefunden: ${text}`);
-  await clickElement(option);
+async function waehle(name: string, text: string): Promise<void> {
+  const knopf = Array.from(queryPortal(`[role='group'][aria-label='${name}']`).querySelectorAll<HTMLElement>("button"))
+    .find((b) => (b.textContent ?? "").includes(text));
+  if (!knopf) throw new Error(`${name}: „${text}“ fehlt`);
+  await clickElement(knopf);
   await warte();
 }
 
@@ -114,11 +93,11 @@ async function absenden(): Promise<void> {
 
 async function oeffnen(): Promise<void> {
   await mount(
-    <ConfigProvider select={AUSWAHL_VORGABEN}><AufladenDialog
+    <AufladenDialog
       fahrzeugId="fz-1"
       einheitenart="fahrzeug"
       artikel={[{ id: "a1", name: "Mullbinde", fach: "A1" }]}
-    /></ConfigProvider>,
+    />,
   );
   const knopf = Array.from(document.body.querySelectorAll<HTMLButtonElement>("button"))
     .find((b) => (b.textContent ?? "").includes("Auffüllen"));
@@ -147,10 +126,10 @@ describe("AufladenDialog", () => {
     await oeffnen();
 
     expect(mocks.getDetail).toHaveBeenCalledWith("a1");
-    const optionen = await optionenVon("Woher");
-    expect(optionen[0]).toBe("Neu angeliefert (Wareneingang)");
-    expect(optionen.some((o) => o.startsWith("Schrank 1 · 4 Pkg."))).toBe(true);
-    expect(optionen.some((o) => o.startsWith("Handlager · 3 Pkg."))).toBe(true);
+    const optionen = moeglich("Woher");
+    expect(optionen[0]).toBe("Neu angeliefert");
+    expect(optionen.some((o) => o.startsWith("Schrank 1, 4 Pkg."))).toBe(true);
+    expect(optionen.some((o) => o.startsWith("Handlager, 3 Pkg."))).toBe(true);
     expect(optionen.some((o) => o.startsWith("KTW 2"))).toBe(true);
     expect(optionen.some((o) => o.startsWith("RTW 1"))).toBe(false);
   });
@@ -159,7 +138,7 @@ describe("AufladenDialog", () => {
     await oeffnen();
     await waehle("Woher", "KTW 2");
 
-    expect(await optionenVon("Charge")).toEqual(["L-NEU · 06/29 · 2 Pkg."]);
+    expect(moeglich("Charge")).toEqual(["L-NEU, 06/29, 2 Pkg."]);
     await tippe("Menge", "2");
     await absenden();
 
@@ -168,14 +147,14 @@ describe("AufladenDialog", () => {
       herkunft: { art: "ort", vonLagerortId: "fz-2", chargeId: "c2" },
     });
     expect(queryPortal("[data-rolle='aufladen-beleg']").textContent)
-      .toBe("Aufgefüllt: 2 × Mullbinde → RTW 1 · Fahrzeug");
+      .toBe("2 Mullbinde aufgefüllt");
   });
 
   it("bucht neu angeliefertes Material auf eine vorhandene Charge", async () => {
     await oeffnen();
     await waehle("Woher", "Neu angeliefert");
-    expect(await optionenVon("Charge")).toEqual([
-      "+ Neue Charge", "L-ALT · 01/27", "L-NEU · 06/29",
+    expect(moeglich("Charge")).toEqual([
+      "Neue Charge", "L-ALT, 01/27", "L-NEU, 06/29",
     ]);
     await waehle("Charge", "L-ALT");
     await tippe("Menge", "3");
@@ -198,8 +177,8 @@ describe("AufladenDialog", () => {
 
     expect(document.body.textContent).toContain("In „Schrank 1“ liegen von dieser Charge nur 4 Pkg.");
     // IDA-537: die Pfade der Action landen an „Woher“ und „Charge“.
-    expect(queryPortal("[aria-label='Woher']").getAttribute("aria-invalid")).toBe("true");
-    expect(queryPortal("[aria-label='Charge']").getAttribute("aria-invalid")).toBe("true");
+    expect(queryPortal("[aria-label='Woher']").hasAttribute("data-ungueltig")).toBe(true);
+    expect(queryPortal("[aria-label='Charge']").hasAttribute("data-ungueltig")).toBe(true);
   });
 });
 

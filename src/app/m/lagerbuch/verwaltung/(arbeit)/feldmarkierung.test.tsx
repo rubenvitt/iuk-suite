@@ -36,7 +36,7 @@ async function warte(ms = 0): Promise<void> {
 
 function feld(label: string): HTMLInputElement {
   const el = document.body.querySelector<HTMLInputElement>(
-    `input[aria-label='${label}'], textarea[aria-label='${label}']`);
+    `input[aria-label='${label}'], textarea[aria-label='${label}'], [role='group'][aria-label='${label}']`);
   if (!el) throw new Error(`Feld fehlt: ${label}`);
   return el;
 }
@@ -65,7 +65,7 @@ async function klicke(text: string): Promise<void> {
 /** Der Satz, auf den die markierte Eingabe verweist. */
 function satzAm(label: string): string {
   const el = feld(label);
-  if (el.getAttribute("aria-invalid") !== "true") return "";
+  if (el.getAttribute("aria-invalid") !== "true" && el.dataset.ungueltig !== "true") return "";
   return (el.getAttribute("aria-describedby") ?? "").split(" ")
     .map((id) => document.getElementById(id)?.textContent ?? "").join(" ").trim();
 }
@@ -80,7 +80,8 @@ afterEach(async () => { await unmount(); });
 const FLASCHE = (
   <ReferenzFelder
     id="f1" name="O2 Nr. 7" lagerortId="fz-1" groesseLiter={2} nennfuelldruckBar={200}
-    wechselAbProzent={25} fachLabel={null} verfall="2027-05" faecher={["O2 links"]}
+    wechselAbProzent={25} fachLabel={null} verfall="2027-05"
+    lagerorte={[{ id: "fz-1", name: "RTW 1", typ: "fahrzeug", kennung: null, einheitenart: "fahrzeug", faecher: ["O2 links"] }]}
   />
 );
 const BZ = (
@@ -97,19 +98,19 @@ const schreibe = (aktion: () => Promise<never>) => aktion();
 const LAGER = { id: "handlager" as never, name: "Handlager" };
 
 const FAELLE: [string, ReactElement, string[], Record<string, string>, Record<string, string>][] = [
-  ["Sauerstoffflasche", FLASCHE, ["Bearbeiten", "Speichern"],
+  ["Sauerstoffflasche", FLASCHE, ["Speichern"],
     { fachLabel: "Gib das Fach an.", name: "Der Name fehlt.", nennfuelldruckBar: "Der Druck fehlt.", wechselAbProzent: "Zu hoch.", groesseLiter: "Zu klein.", verfall: "Kein Monat." },
     { fachLabel: "Fach", name: "Name", nennfuelldruckBar: "Nennfülldruck", wechselAbProzent: "Wechselhinweis ab Prozent vom Nennfülldruck", groesseLiter: "Größe in Litern", verfall: "Verfall vom Etikett" }],
-  ["BZ-Gerät", BZ, ["Bearbeiten", "Speichern"],
+  ["BZ-Gerät", BZ, ["Speichern"],
     { barcode: "Diesen Barcode hat schon ein anderes Gerät.", lagerortId: "Wähl einen Standort.", fachLabel: "Das Fach ist zu lang.", level1Min: "Keine ganze Zahl." },
-    { barcode: "Barcode", lagerortId: "Standort", fachLabel: "Fach", level1Min: "Level-1-Untergrenze" }],
+    { barcode: "Barcode", lagerortId: "Standort", fachLabel: "Fach", level1Min: "Level 1 von" }],
   ["Rücklauf", (
     <RuecklaufDialog
       key="r"
       fahrzeugId="fz-1" artikelId="a1" artikelName="Mullbinde" einheit="Stk" chargen={CHARGEN as never}
-      ziele={[{ id: "s1", name: "Schrank 1" }]} einheitenart="fahrzeug" schreibe={schreibe as never} offen
+      ziele={[{ id: "s1", name: "Schrank 1" }, { id: "s2", name: "Schrank 2" }]} schreibe={schreibe as never} offen
     />
-  ), ["Zurückbuchen"], { menge: "Zu viel.", zielLagerortId: "Wähl ein Ziel.", chargeId: "Wähl eine Charge." },
+  ), ["Schrank 1", "Zurückbuchen"], { menge: "Zu viel.", zielLagerortId: "Wähl ein Ziel.", chargeId: "Wähl eine Charge." },
   { menge: "Menge", zielLagerortId: "Ziel", chargeId: "Charge" }],
   ["Plombe", <PlombeDialog key="p" lagerortId="fz-1" faecher={["1"]} onSchliessen={() => {}} />,
     ["#Behälter=Koffer", "Anlegen"],
@@ -132,10 +133,10 @@ const FAELLE: [string, ReactElement, string[], Record<string, string>, Record<st
       }]}
       lager={LAGER} handlager={LAGER}
     />
-  ), ["@menue", "Platz und Mindestmenge", "Speichern"],
+  ), ["@Mullbinde", "Speichern"],
   { fach: "Das Fach ist zu lang.", nachfuellFach: "Zu lang.", mindestbestand: "Zu hoch.", schrankId: "Wähl einen anderen." },
   { fach: "Fach", nachfuellFach: "Nachfüllplatz Fach", mindestbestand: "Mindestmenge", schrankId: "Schrank" }],
-  ["Beachtung", <BeachtungEditor key="b" geraetId="bz1" hinweis="alt" seitText={null} />, ["Hinweis speichern"],
+  ["Beachtung", <BeachtungEditor key="b" geraetId="bz1" hinweis="alt" seitText={null} />, ["Speichern"],
     { hinweis: "Der Hinweis ist zu lang." }, { hinweis: "Hinweis zur Beachtung" }],
 ];
 
@@ -145,8 +146,8 @@ describe("Feldsätze der Action stehen am Feld", () => {
     await mount(element);
     await warte();
     for (const schritt of schritte) {
-      if (schritt === "@menue") {
-        await clickElement(document.body.querySelector<HTMLElement>("button[aria-haspopup], button[aria-label*='Aktionen']")!);
+      if (schritt.startsWith("@")) {
+        await clickElement(document.body.querySelector<HTMLElement>("[data-zeile] button")!);
         await warte();
       } else if (schritt.startsWith("#")) {
         const [label, wert] = schritt.slice(1).split("=");
@@ -158,14 +159,13 @@ describe("Feldsätze der Action stehen am Feld", () => {
     for (const [name, satz] of Object.entries(feldFehler)) {
       expect(satzAm(labels[name]!), labels[name]).toContain(satz);
     }
-    expect((document.activeElement as HTMLElement).getAttribute("aria-invalid"), "Fokus am Fehlerfeld").toBe("true");
+    expect((document.activeElement as HTMLElement).closest("[aria-invalid='true'], [data-ungueltig]"), "Fokus am Fehlerfeld").not.toBeNull();
   });
 });
 
 it("nimmt die Markierung weg, sobald das Feld geändert wird", async () => {
   weistAb({ name: "Der Name fehlt.", barcode: "Diesen Barcode hat schon ein anderes Gerät." });
   await mount(BZ);
-  await klicke("Bearbeiten");
   await klicke("Speichern");
   await tippe("Name", "Neu");
 
@@ -188,7 +188,6 @@ it("nimmt auch im antd-Formular den Satz an einem Feld ohne eigene Regel weg", a
 
 it("meldet einen getippten Nicht-Monat der Flasche am Feld, ohne zu senden", async () => {
   await mount(FLASCHE);
-  await klicke("Bearbeiten");
   await act(async () => { feld("Verfall vom Etikett").focus(); });
   await tippe("Verfall vom Etikett", "13/2027");
   await act(async () => { feld("Verfall vom Etikett").blur(); });

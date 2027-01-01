@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { mount, unmount } from "@/app/m/qr/_lib/test-dom";
+import { clickElement, mount, query, unmount } from "@/app/m/qr/_lib/test-dom";
 import type { StatistikDaten } from "../../../_lib/lesepfade/statistik";
 
 const ersetze = vi.fn();
@@ -68,29 +68,44 @@ function mitDaten(): StatistikDaten {
 
 const text = () => document.body.textContent ?? "";
 
+const knopf = (t: string) => [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === t)!;
+const ansicht = (t: string) => clickElement(knopf(t));
+const diagramme = () => document.querySelectorAll(".recharts-wrapper").length;
+const alle = ["Verbrauch", "Artikel", "Fahrzeuge", "Ausgesondert", "Läuft ab", "Bestand"];
+
 describe("StatistikFlaeche", () => {
-  it("zeigt ohne Buchungen Leerzustaende statt leerer Achsenkreuze", async () => {
+  it("zeigt ohne Buchungen in keiner Ansicht ein leeres Achsenkreuz", async () => {
     await mount(<StatistikFlaeche daten={leer()} zeitraum={12} />);
-    expect(document.querySelector(".recharts-wrapper")).toBeNull();
-    expect(text()).toContain("Im gewählten Zeitraum wurde nichts verbraucht.");
-    expect(text()).toContain("Kein Artikel gewählt.");
+    expect(text()).toContain("Nichts verbraucht");
+    for (const a of alle) {
+      await ansicht(a);
+      expect(diagramme(), a).toBe(0);
+    }
   });
 
-  it("zeichnet die Diagramme und warnt vor gemischten Zaehleinheiten", async () => {
+  it("zeichnet den Verbrauch und listet die Artikel", async () => {
     await mount(<StatistikFlaeche daten={mitDaten()} zeitraum={12} />);
-    expect(document.querySelectorAll(".recharts-wrapper").length).toBeGreaterThanOrEqual(2);
-    expect(text()).toContain("verschiedene Einheiten");
-    expect(text()).toContain("Am meisten verbraucht");
-    expect(text()).toContain("Reicht noch");
+    expect(diagramme()).toBe(1);
+    await ansicht("Artikel");
+    expect(text()).toContain("Verbandpäckchen");
+    await ansicht("Fahrzeuge");
+    expect(text()).toContain("RTW 1");
   });
 
-  it("legt den Zeitraum in die URL", async () => {
+  it("legt den Zeitraum in die Adresse", async () => {
     await mount(<StatistikFlaeche daten={mitDaten()} zeitraum={12} />);
-    const knopf = [...document.querySelectorAll<HTMLElement>(".ant-segmented-item")]
-      .find((el) => el.textContent === "6")!;
-    knopf.click();
-    await Promise.resolve();
+    await clickElement(knopf("Filter"));
+    await clickElement(knopf("6 Monate"));
     expect(ersetze).toHaveBeenCalledWith("/verwaltung/statistik?monate=6", { scroll: false });
+  });
+
+  it("zeigt einen gewählten Filter neben dem Knopf und nimmt ihn dort weg", async () => {
+    await mount(<StatistikFlaeche daten={mitDaten()} zeitraum={12} />);
+    await clickElement(knopf("Filter"));
+    await clickElement(knopf("Verband"));
+    const weg = query("button[aria-label='Filter Verband entfernen']");
+    await clickElement(weg);
+    expect(document.querySelector("button[aria-label='Filter Verband entfernen']")).toBeNull();
   });
 });
 

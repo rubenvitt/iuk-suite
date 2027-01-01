@@ -156,7 +156,7 @@ export function AufladenDialog({
           setFehler(ergebnis.fehler);
           return;
         }
-        setBeleg(`Aufgefüllt: ${ergebnis.wert.gebucht} × ${name} → ${ergebnis.wert.ziel}`);
+        setBeleg(`${ergebnis.wert.gebucht} ${name} aufgefüllt`);
         verfallPruefung.vergessen();
         form.setFieldsValue({
           artikelId: undefined, herkunft: undefined, chargeId: undefined,
