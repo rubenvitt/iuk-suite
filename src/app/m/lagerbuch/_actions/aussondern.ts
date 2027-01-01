@@ -4,7 +4,7 @@ import { withAuditContext, auditActor } from "@/core/audit/server";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "../_db/client";
-import { artikel, buchungen, chargen, newId } from "../_db/schema";
+import { buchungen, chargen, newId } from "../_db/schema";
 import { revalidiereBestand } from "../_lib/revalidierung";
 import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { lagerOrte } from "../_lib/lesepfade/orte";

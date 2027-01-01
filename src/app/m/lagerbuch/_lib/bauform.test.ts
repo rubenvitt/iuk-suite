@@ -1261,11 +1261,12 @@ describe("§7.1 — die Ansichtsklasse wird nicht still unterlaufen", () => {
     // und `AufStueckUmstellen.tsx` (Dialog in den Stammdaten der Schublade) — beide nur Verwaltung.
     // Seit IDA-476 `ReihenfolgeDialog.tsx` (Fachinhalt und Fachplan ordnen), nur Verwaltung.
     // Seit IDA-537 `feldFehler.ts` (Feldsätze an antd-Formulare), nur Typen und nur Verwaltung.
+    // IDA-538 nimmt `OrtVerteilung.tsx` und `Plakette.tsx` wieder heraus: niemand benutzt sie mehr.
     const VERWALTUNG = new Set([
-      "Chip.tsx", "Plakette.tsx", "SeitenKopf.tsx", "Kachel.tsx",
+      "Chip.tsx", "SeitenKopf.tsx", "Kachel.tsx",
       "Suchfeld.tsx", "Trefferanzeige.tsx", "LoeschDialog.tsx", "LoeschButton.tsx",
       "VerwaltungsRahmen.tsx", "ArtikelDrawer.tsx", "DruckRahmen.tsx",
-      "KategorieEingabe.tsx", "SammelDrawer.tsx", "OrtVerteilung.tsx", "Verwaltungsluft.tsx",
+      "KategorieEingabe.tsx", "SammelDrawer.tsx", "Verwaltungsluft.tsx",
       "Stammdaten.tsx", "LinkKnopf.tsx", "MonatsFeld.tsx", "FachFeld.tsx",
       "EinheitEingabe.tsx", "AufStueckUmstellen.tsx", "ReihenfolgeDialog.tsx",
       "feldFehler.ts",

@@ -30,7 +30,7 @@ export function WeitereAktionen({ fahrzeugId, lagerorte }: { fahrzeugId: string;
             { key: "flasche", icon: <Ikone name="sauerstoff" groesse={16} />, label: "Neue Sauerstoffflasche" },
             { key: "zettel", icon: <Icons8Ikone name="edit-note" groesse={16} />, label: <Link href={`/verwaltung/zaehlung?einheit=${einheit}`}>Zählzettel abtippen</Link> },
             { key: "checkliste", icon: <Ikone name="drucken" groesse={16} />, label: <a href={checklistenZiel(fahrzeugId)}>Checkliste drucken</a> },
-            { key: "journal", icon: <Ikone name="liste" groesse={16} />, label: <Link href={`/verwaltung/journal?ort=${einheit}`}>Im Journal anzeigen</Link> },
+            { key: "journal", icon: <Ikone name="liste" groesse={16} />, label: <Link href={`/verwaltung/journal?ort=${einheit}`}>Buchungen</Link> },
           ],
           onClick: ({ key }) => { if (key === "flasche") setFlasche(true); },
         }}

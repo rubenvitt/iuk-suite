@@ -4,7 +4,6 @@ import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checks, lagerorte } from "../../../_db/schema";
 import { migrierteTestDb, type TestDb } from "../../../_db/testdb";
-import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { ChecksListe, type CheckAnzeigeZeile } from "./ChecksListe";
 import ChecksSeite, { checksInhalt, dynamic } from "./page";
 

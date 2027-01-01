@@ -310,6 +310,11 @@ describe("TokenTable — Suche, Filter und Tabelle", () => {
    * Die Fixture-Tasche traegt die Art deshalb WEDER im Namen NOCH in einer
    * Kennung.
    */
+  it("findet den Handlager-Code über seinen Ort, denn ein Ziel hat er nicht", () => {
+    expect(sucheTrifft(HANDLAGER, "handlager")).toBe(true);
+    expect(zielVon(HANDLAGER)).toBe("liste");
+  });
+
   it("findet ein Kaertchen an einer Tasche ueber die ART des Ziels", () => {
     expect(sucheTrifft(TASCHE, "tasche")).toBe(true);
     expect(sucheTrifft(FAHRZEUG, "tasche")).toBe(false);
