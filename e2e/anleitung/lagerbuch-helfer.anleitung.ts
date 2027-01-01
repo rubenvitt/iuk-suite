@@ -402,9 +402,9 @@ test("Helfer-Anleitung des Lagerbuchs erzeugen", async ({ page }) => {
     await Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]);
   });
   // Ein Blatt schneidet ab, was nicht passt (`overflow: hidden`), also muss alles passen.
-  const zuLang = await blatt.evaluate(() => [...document.querySelectorAll(".blatt")].filter((b) =>
-    [...b.querySelectorAll(".schritt, .wissen")].some((e) => e.getBoundingClientRect().bottom > b.getBoundingClientRect().bottom - 15)).length);
-  expect(zuLang, "Text läuft unten aus dem Blatt").toBe(0);
+  const luft = await blatt.evaluate(() => [...document.querySelectorAll(".blatt")].map((b) =>
+    Math.round(b.getBoundingClientRect().bottom - Math.max(...[...b.querySelectorAll(".schritt, .wissen")].map((e) => e.getBoundingClientRect().bottom)))));
+  expect(Math.min(...luft), `Text läuft unten aus dem Blatt, Luft je Blatt in px: ${luft.join(", ")}`).toBeGreaterThanOrEqual(15);
   await blatt.pdf({ path: ZIEL, format: "A4", printBackground: true, preferCSSPageSize: true });
   const pdf = readFileSync(ZIEL).toString("latin1");
   expect(pdf.slice(0, 5)).toBe("%PDF-");
