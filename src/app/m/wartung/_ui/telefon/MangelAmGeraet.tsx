@@ -39,6 +39,7 @@ export function MangelAmGeraet({ geraetId, geraetName, mitName = false, turnstil
   const [foto, setFoto] = useState<File | null>(null);
   const [bereit, setBereit] = useState<boolean | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [textFehler, setTextFehler] = useState(false);
   const [wahlFehlt, setWahlFehlt] = useState(false);
   /** Nach dem Melden: was gemeldet wurde (auch bei einer nach dem Neuladen nachgeschickten Meldung). */
   const [fertig, setFertig] = useState<boolean | null>(null);
@@ -79,6 +80,7 @@ export function MangelAmGeraet({ geraetId, geraetName, mitName = false, turnstil
     antwort: (a) => {
       if (!a.ok) {
         setFehler(a.fehler);
+        setTextFehler(a.feld === "text");
         setRunde((n) => n + 1);
         return false;
       }
@@ -116,7 +118,8 @@ export function MangelAmGeraet({ geraetId, geraetName, mitName = false, turnstil
       </section>
       <section className={s.karte}>
         <Kicker className={s.karteTitel}>Was ist los?</Kicker>
-        <Input.TextArea value={text} maxLength={NOTIZ_MAX} onChange={(e) => setText(e.target.value)} autoSize={{ minRows: 3 }} aria-label="Was ist los?" />
+        <Input.TextArea value={text} maxLength={NOTIZ_MAX} onChange={(e) => { setText(e.target.value); setTextFehler(false); }} autoSize={{ minRows: 3 }} aria-label="Was ist los?"
+          status={textFehler ? "error" : undefined} aria-invalid={textFehler || undefined} aria-describedby={textFehler ? "mangel-fehler" : undefined} />
       </section>
       <section className={s.karte}>
         <Kicker className={s.karteTitel}>Foto</Kicker>
@@ -142,7 +145,7 @@ export function MangelAmGeraet({ geraetId, geraetName, mitName = false, turnstil
       )}
       <div className={s.fuss}>
         <div className={s.entwurf}><EntwurfHinweis entwurf={entwurf} /></div>
-        {fehler && <div className={`${s.neben} ${s.klein}`} style={{ marginBottom: 8 }} role="alert">{fehler}</div>}
+        {fehler && <div id="mangel-fehler" className={`${s.neben} ${s.klein}`} style={{ marginBottom: 8 }} role="alert">{fehler}</div>}
         {turnstile && <Turnstile siteKey={turnstile} aktion={TURNSTILE_AKTIONEN.mangel} runde={runde} beiToken={(t) => { token.current = t; }} />}
         <Button type="primary" block disabled={!text.trim()} loading={laeuft} onClick={senden}>Mangel melden</Button>
       </div>

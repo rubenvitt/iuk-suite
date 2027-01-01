@@ -15,20 +15,6 @@ export type FahrzeugOption = {
   keywords: string;
 };
 
-/**
- * Das Auswahlfeld findet Einheiten über Namen, Kennzeichen — und die ART
- * (DRK-309): „tasche" findet jede Tasche, auch wenn ihr Name das Wort nicht
- * trägt.
- */
-export function fahrzeugFilter(
-  eingabe: string,
-  option?: FahrzeugOption,
-): boolean {
-  const suchtext = `${option?.label ?? ""} ${option?.keywords ?? ""}`
-    .toLocaleLowerCase("de-DE");
-  return suchtext.includes(eingabe.trim().toLocaleLowerCase("de-DE"));
-}
-
 export function ChecksFilter({
   fz,
   von,
@@ -71,9 +57,7 @@ export function ChecksFilter({
     <Flex vertical gap={SPACE.sm} style={{ marginBlockEnd: SPACE.md }}>
       <Flex gap={SPACE.md} wrap align="center">
         <Select<string, FahrzeugOption>
-          showSearch
           allowClear
-          filterOption={fahrzeugFilter}
           value={fz || undefined}
           onChange={(wert) => schreibe({ fz: wert ?? "" })}
           placeholder="Alle Einheiten"

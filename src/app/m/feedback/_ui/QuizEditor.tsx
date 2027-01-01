@@ -153,7 +153,7 @@ export function QuizEditor({ quizId, titel, modus, fragen, beamerUrl, komponente
       { key: naechsterKey.current++, text: "", typ: "einfach", optionen: ["", ""], richtig: [], zeit: null, erklaerung: "" },
     ]);
 
-  const titelFehler = state.ok ? undefined : state.fieldErrors.titel;
+  const titelFehler = state.ok || titelWert !== state.values.titel ? undefined : state.fieldErrors.titel;
   const modusFehler = state.ok ? undefined : state.fieldErrors.modus;
   const fragenFehler = state.ok ? undefined : state.fieldErrors.fragen;
 
@@ -207,7 +207,7 @@ export function QuizEditor({ quizId, titel, modus, fragen, beamerUrl, komponente
               ))}
             </div>
           </Radio.Group>
-          {modusFehler && <span style={T.meta}>{modusFehler}</span>}
+          {modusFehler && <span role="alert" style={T.meta}>{modusFehler}</span>}
         </div>
 
         <section aria-labelledby="quiz-fragen-kopf" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
@@ -223,6 +223,7 @@ export function QuizEditor({ quizId, titel, modus, fragen, beamerUrl, komponente
               nr={i + 1}
               anzahl={entwurf.length}
               frage={e}
+              gemeldet={fragenFehler?.some((f) => f.startsWith(`Frage ${i + 1}: `)) ?? false}
               aendere={(f) => aendere(i, f)}
               hoch={() => verschiebe(i, -1)}
               runter={() => verschiebe(i, 1)}
@@ -271,6 +272,7 @@ function FrageKarte({
   nr,
   anzahl,
   frage,
+  gemeldet,
   aendere,
   hoch,
   runter,
@@ -279,12 +281,22 @@ function FrageKarte({
   nr: number;
   anzahl: number;
   frage: Entwurf;
+  /** Der Server hat diese Frage abgelehnt: dann zeigt jedes Feld selbst, was ihm fehlt, bis es stimmt. */
+  gemeldet: boolean;
   aendere: (f: (e: Entwurf) => Entwurf) => void;
   hoch: () => void;
   runter: () => void;
   entferne: () => void;
 }) {
   const wahrFalsch = frage.typ === "wahrfalsch";
+  const marke = (falsch: boolean, feld: string) =>
+    gemeldet && falsch ? ({ status: "error", "aria-invalid": true, "aria-describedby": `quiz-frage-${nr}-${feld}-err` } as const) : {};
+  const satz = (falsch: boolean, feld: string, text: string) =>
+    gemeldet && falsch ? <span id={`quiz-frage-${nr}-${feld}-err`} style={T.meta}>{text}</span> : null;
+  const ohneText = frage.text.trim() === "";
+  const ohneRichtige = frage.richtig.length === 0;
+  const leereAntwort = frage.optionen.some((o) => o.trim() === "");
+  const zeitFalsch = frage.zeit !== null && (!Number.isInteger(frage.zeit) || frage.zeit < 5 || frage.zeit > 300);
   return (
     <Card
       variant="outlined"
@@ -323,8 +335,10 @@ function FrageKarte({
           value={frage.text}
           autoSize={{ minRows: 1, maxRows: 4 }}
           maxLength={300}
+          {...marke(ohneText, "text")}
           onChange={(ev) => aendere((e) => ({ ...e, text: ev.target.value }))}
         />
+        {satz(ohneText, "text", "Gib den Fragetext an.")}
       </label>
 
       <label style={FELD}>
@@ -344,6 +358,8 @@ function FrageKarte({
           <div key={j} style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
             <Checkbox
               checked={frage.richtig.includes(j)}
+              aria-invalid={gemeldet && ohneRichtige ? true : undefined}
+              aria-describedby={gemeldet && ohneRichtige ? `quiz-frage-${nr}-richtig-err` : undefined}
               onChange={() => aendere((e) => umschalten(e, j))}
               aria-label={`Antwort ${j + 1} ist richtig`}
             >
@@ -354,6 +370,7 @@ function FrageKarte({
               readOnly={wahrFalsch}
               maxLength={120}
               aria-label={`Antwort ${j + 1}`}
+              {...marke(o.trim() === "", "antworten")}
               onChange={(ev) =>
                 aendere((e) => ({ ...e, optionen: e.optionen.map((x, k) => (k === j ? ev.target.value : x)) }))
               }
@@ -368,6 +385,8 @@ function FrageKarte({
             )}
           </div>
         ))}
+        {satz(leereAntwort, "antworten", "Füll jede Antwort aus oder entferne sie.")}
+        {satz(ohneRichtige, "richtig", "Kreuz mindestens eine richtige Antwort an.")}
         {!wahrFalsch && frage.optionen.length < MAX_OPTIONEN && (
           <div>
             <Button
@@ -389,8 +408,10 @@ function FrageKarte({
           suffix="Sekunden"
           placeholder="ohne Zeitlimit"
           style={{ width: "100%", maxWidth: 240 }}
+          {...marke(zeitFalsch, "zeit")}
           onChange={(v) => aendere((e) => ({ ...e, zeit: typeof v === "number" ? v : null }))}
         />
+        {satz(zeitFalsch, "zeit", "Die Zeit muss zwischen 5 und 300 Sekunden liegen.")}
         <span style={T.meta}>Leer lassen: die Frage bleibt offen, bis du weiterklickst. Sonst 5 bis 300 Sekunden.</span>
       </label>
 

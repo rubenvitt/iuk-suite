@@ -396,7 +396,7 @@ describe("JournalTable", () => {
     mocks.naechsteJournalSeite.mockReset();
     mocks.naechsteJournalSeite.mockResolvedValue({
       ok: false,
-      fehler: "Weitere Buchungen konnten nicht geladen werden.",
+      fehler: "Weitere Buchungen konnten nicht geladen werden. Versuch es bitte noch einmal.",
     });
 
     await mount(
@@ -410,7 +410,7 @@ describe("JournalTable", () => {
     await act(async () => { weitereLaden(); });
     await warte();
 
-    expect(document.body.textContent).toContain("Weitere Buchungen konnten nicht geladen werden.");
+    expect(document.body.textContent).toContain("Weitere Buchungen konnten nicht geladen werden. Versuch es bitte noch einmal.");
     const knopf = queryAll<HTMLElement>("button")
       .find((k) => (k.textContent ?? "").includes("Erneut versuchen"));
     expect(knopf).toBeDefined();

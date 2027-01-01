@@ -32,7 +32,7 @@ describe("Neuer Plan", () => {
     expect(angelegt).toHaveBeenCalledWith("p-neu");
   });
   it("Feldfehler stehen am Feld, nicht rot, mit aria-invalid", async () => {
-    aktion.legePlanAnAction.mockResolvedValue({ ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { titel: "Bitte einen Titel eintragen." } });
+    aktion.legePlanAnAction.mockResolvedValue({ ok: false, fehler: "Bitte einen Titel eintragen.", feldFehler: { titel: "Bitte einen Titel eintragen." } });
     await mount(<NeuerPlanFormular onAngelegt={() => {}} onAbbrechen={() => {}} />);
     await submitForm();
     await act(async () => {});
@@ -41,7 +41,7 @@ describe("Neuer Plan", () => {
     expect(document.querySelector(".ant-alert-error")).toBeNull();
   });
   it("auch das Datum: aria-invalid und aria-describedby zeigen auf den Fehlertext", async () => {
-    aktion.legePlanAnAction.mockResolvedValue({ ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { datum: "Diesen Tag gibt es nicht." } });
+    aktion.legePlanAnAction.mockResolvedValue({ ok: false, fehler: "Diesen Tag gibt es nicht.", feldFehler: { datum: "Diesen Tag gibt es nicht." } });
     await mount(<NeuerPlanFormular onAngelegt={() => {}} onAbbrechen={() => {}} />);
     await fill('input[name="titel"]', "X");
     await submitForm();

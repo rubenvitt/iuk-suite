@@ -320,7 +320,7 @@ describe("Bibliothek im Flyin (Entscheidung 13)", () => {
   });
   it("„In Bibliothek übernehmen“: Angaben der Stelle, Kontext ergänzt; Dublette bietet „aktualisieren“ an (Notiz bleibt); Fokus bleibt am Knopf", async () => {
     bibAktion.stelle
-      .mockResolvedValueOnce({ ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { titel: "„EA 1“ steht schon in der Bibliothek." } })
+      .mockResolvedValueOnce({ ok: false, fehler: "„EA 1“ steht schon in der Bibliothek.", feldFehler: { titel: "„EA 1“ steht schon in der Bibliothek." } })
       .mockResolvedValueOnce({ ok: true, eintrag: { id: "b2", titel: "EA 1", zeichen: null, leiter: null, kontakte: [], notiz: "intern" } });
     await mount(<Rahmen />);
     const uebernehmen = knopf("In Bibliothek übernehmen");

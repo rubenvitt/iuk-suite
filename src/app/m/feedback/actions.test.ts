@@ -834,7 +834,7 @@ describe("startFeedbackAction: Abend, aktive Umfrage und Frist in einem Klick", 
     // wirft die Eingaben weg.
     expect(ergebnis.ok).toBe(false);
     if (ergebnis.ok) throw new Error("unerreichbar");
-    expect(ergebnis.fieldErrors.date).toMatch(/fehlt/i);
+    expect(ergebnis.fieldErrors.date).toBe("Wähl ein Datum.");
     expect(ergebnis.values.topic).toBe("Erste Hilfe Auffrischung");
     expect(ergebnis.values.participantCount).toBe("20");
     expect(activeSurveyForGroup(db, g.id)).toBeUndefined();
@@ -980,7 +980,7 @@ describe("Tagesregel an Starten, Nachtragen und Bearbeiten (DRK-429)", () => {
     const { createEveningAction } = await loadActions();
     const { group } = lage("held");
     const ergebnis = await createEveningAction(FORM_START, form({ groupId: group.id, date: "" }));
-    expect(ergebnis).toMatchObject({ ok: false, fieldErrors: { date: "Datum fehlt" } });
+    expect(ergebnis).toMatchObject({ ok: false, fieldErrors: { date: "Wähl ein Datum." } });
   });
 
   it("Bearbeiten meldet das Verschieben auf einen belegten Tag und ändert nichts", async () => {

@@ -176,7 +176,7 @@ describe("SammelDrawer (DRK-293)", () => {
     await oeffnen();
     await clickElement(haken("Fach im Handlager"));
 
-    expect(document.body.textContent).toContain("Fach darf nicht leer sein.");
+    expect(document.body.textContent).toContain("Das Fach fehlt.");
     expect(speichernKnopf().disabled).toBe(true);
     expect(mocks.sammelAendereArtikel).not.toHaveBeenCalled();
   });
@@ -189,6 +189,19 @@ describe("SammelDrawer (DRK-293)", () => {
 
     expect(document.body.textContent).toContain("Kein Zugang.");
     expect(onFertig).not.toHaveBeenCalled();
+  });
+
+  it("zeigt einen Feldsatz der Action am Feld (IDA-537)", async () => {
+    const satz = "Das Fach darf höchstens 60 Zeichen lang sein.";
+    mocks.sammelAendereArtikel.mockResolvedValue({ ok: false, fehler: satz, feldFehler: { "aenderung.fach": satz } });
+    await oeffnen();
+    await clickElement(haken("Fach im Handlager"));
+    await fuellePortal("input[aria-label='Fach für alle ausgewählten Artikel']", "z-99");
+    await clickElement(speichernKnopf());
+
+    const feld = queryPortal("[aria-label='Fach für alle ausgewählten Artikel']");
+    expect(feld.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(feld.getAttribute("aria-describedby")!)?.textContent).toBe(satz);
   });
 
   it("zeigt bei einem geworfenen Fehler den eigenen Satz, nie die Fremdmeldung", async () => {

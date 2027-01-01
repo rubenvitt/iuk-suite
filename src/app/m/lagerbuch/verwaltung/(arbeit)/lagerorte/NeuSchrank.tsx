@@ -8,7 +8,8 @@ import { createSchrank } from "../../../_actions/lagerorte";
 import { Ikone } from "../../../_ui/ikonen";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
-import { istFormFeld, leereFormFehler, type SchrankWerte } from "./schrankWerte";
+import { leereFormFehler, type SchrankWerte } from "./schrankWerte";
+import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 /**
  * Anlegen-Formular fuer einen Schrank — 1:1 nach dem Muster von
@@ -51,13 +52,7 @@ export function NeuSchrank({ lagerId }: {
       try {
         const ergebnis = await createSchrank(lagerId ? { ...werte, lagerId } : werte);
         if (!ergebnis.ok) {
-          if (ergebnis.feldFehler) {
-            form.setFields(Object.entries(ergebnis.feldFehler)
-              .filter((eintrag): eintrag is [keyof SchrankWerte, string] => (
-                istFormFeld(eintrag[0])
-              ))
-              .map(([name, text]) => ({ name, errors: [text] })));
-          }
+          markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
           return;
         }
@@ -67,7 +62,7 @@ export function NeuSchrank({ lagerId }: {
         entwurf.verwerfen();
         router.refresh();
       } catch {
-        setFehler("Schrank konnte nicht angelegt werden.");
+        setFehler("Der Schrank konnte nicht angelegt werden. Versuch es bitte noch einmal.");
       } finally {
         laeuftRef.current = false;
       }
@@ -101,14 +96,17 @@ export function NeuSchrank({ lagerId }: {
           layout="vertical"
           disabled={laeuft}
           onFinish={speichern}
-          onValuesChange={entwurf.onValuesChange}
+          onValuesChange={(geaendert, alle) => {
+        loescheMarkierung(form, geaendert);
+        entwurf.onValuesChange(geaendert, alle);
+      }}
           data-rolle="neuer-schrank"
         >
           <EntwurfZeile entwurf={entwurf} />
           <Form.Item
             name="name"
             label="Name"
-            rules={[{ required: true, whitespace: true, message: "Name angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Der Name fehlt." }]}
           >
             <Input aria-label="Name" autoComplete="off" />
           </Form.Item>

@@ -32,10 +32,10 @@ export function GeraetAnlegen({ gruppen, gewaehlt, arten, orte, fahrzeuge, onSch
   onSchliessen: () => void;
 }) {
   const router = useRouter();
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
+  const { laeuft, feldFehler, geaendert, fuehreAus } = useAktion();
   const [w, setW] = useState<Werte>({ name: "", gruppeId: gewaehlt ?? gruppen[0]?.id ?? "", artId: null, vorlage: null, ort: { ortArt: "lager", ort: "", fahrzeugId: null } });
   const entwurf = useEntwurf<Werte>({ schluessel: NEU_ENTWURF, stand: w, wiederherstellen: setW });
-  const setze = (t: Partial<Werte>) => setW((alt) => ({ ...alt, ...t }));
+  const setze = (t: Partial<Werte>) => { setW((alt) => ({ ...alt, ...t })); geaendert(Object.keys(t)); };
   const [versucht, setVersucht] = useState(false);
   const fehlt: Record<string, string | false> = { name: !w.name.trim() && "Name fehlt.", artId: !(w.artId || w.vorlage) && "Wartungsplan oder Vorlage wählen.", ort: !w.ort.ort.trim() && "Ort fehlt." };
   const erstes = Object.keys(fehlt).find((f) => fehlt[f]);
@@ -68,13 +68,13 @@ export function GeraetAnlegen({ gruppen, gewaehlt, arten, orte, fahrzeuge, onSch
       <div className={p.neu}>
         <EntwurfHinweis entwurf={entwurf} />
         <section id="gw-neu-name">
-          <Input id="gw-name" autoFocus maxLength={NAME_MAX} placeholder="Name, zum Beispiel AP 04" aria-label="Name" value={w.name} onChange={(e) => setze({ name: e.target.value })} />
+          <Input id="gw-name" autoFocus maxLength={NAME_MAX} placeholder="Name, zum Beispiel AP 04" aria-label="Name" status={fehler("name") ? "error" : undefined} aria-invalid={fehler("name") ? true : undefined} value={w.name} onChange={(e) => setze({ name: e.target.value })} />
           {fehler("name")}
         </section>
         {arten.length > 0 && <section><h3>Deine Wartungspläne</h3><PlanWahl arten={arten} wert={w.artId} onChange={(artId) => setze({ artId, vorlage: null })} /></section>}
         <section id="gw-neu-artId"><h3>Vorlagen</h3>{fehler("artId")}<VorlagenWahl arten={arten} wert={w.vorlage} onChange={(vorlage) => setze({ vorlage, artId: null })} /></section>
         <section id="gw-neu-ort"><h3>Wo steht es?</h3><OrtWahl key={entwurf.wiederhergestellt ? "entwurf" : "neu"} wert={w.ort} onChange={(ort) => setze({ ort })} orte={orte} fahrzeuge={fahrzeuge} />{fehler("ort")}</section>
-        {gruppen.length > 1 && <section><h3>Wer kümmert sich?</h3><Chipwahl name="Gruppe" optionen={gruppen} wert={w.gruppeId} onChange={(gruppeId) => setze({ gruppeId })} /></section>}
+        {gruppen.length > 1 && <section><h3>Wer kümmert sich?</h3><Chipwahl name="Gruppe" optionen={gruppen} wert={w.gruppeId} onChange={(gruppeId) => setze({ gruppeId })} />{fehler("gruppeId")}</section>}
       </div>
     </Modal>
   );

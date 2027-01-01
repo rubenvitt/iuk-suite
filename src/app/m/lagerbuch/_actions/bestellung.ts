@@ -10,6 +10,7 @@ import { HANDLAGER_ID, LAGER_IDS, type LagerId } from "../_lib/konstanten";
 import type { ActionErgebnis } from "../_lib/actionErgebnis";
 import { idBloecke, SAMMEL_MAX_ARTIKEL } from "../_lib/sammelAenderung";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 
 /**
  * IDA-238 — EINE LISTE VON ARTIKELN STATT EINES EINZELNEN. Die Oberflaeche
@@ -17,7 +18,7 @@ import { requireLagerbuchAdmin } from "../_lib/zugang";
  * Auswahl mit einer Zeile.
  */
 const Schema = z.object({
-  artikelIds: z.array(z.string().min(1)).min(1).max(SAMMEL_MAX_ARTIKEL),
+  artikelIds: z.array(z.string().min(1)).min(1).max(SAMMEL_MAX_ARTIKEL, "Das sind zu viele Artikel auf einmal. Wähl weniger aus."),
   bestellt: z.boolean(),
   /** IDA-450: das Lager der Bestellliste; ohne Angabe der Handlager (das Verhalten davor). */
   lagerId: z.enum(LAGER_IDS).default(HANDLAGER_ID),
@@ -53,7 +54,7 @@ export async function markiereBestellt(
 
     const geparst = Schema.safeParse(eingabe);
     if (!geparst.success) {
-      return { ok: false, fehler: "Ungültige Eingabe." };
+      return { ok: false, fehler: SEITE_VERALTET };
     }
 
     const { bestellt, lagerId } = geparst.data;

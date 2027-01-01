@@ -161,7 +161,6 @@ export function Erstimport({ plan, bestand, fehler }: { plan: Erstimportplan; be
                   value={alsWert(offen[v.schluessel])}
                   options={auswahl}
                   onChange={(wert: string) => waehle(v.schluessel, wert)}
-                  showSearch={{ optionFilterProp: "label" }}
                 />
               ) : (
                 <Checkbox

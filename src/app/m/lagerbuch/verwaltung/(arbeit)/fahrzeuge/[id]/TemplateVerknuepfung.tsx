@@ -25,19 +25,15 @@ import {
   einheitNomen,
   type Einheitenart,
 } from "../../../../_lib/konstanten";
+import type { ActionAusgang } from "../../../../_lib/actionErgebnis";
 import { Ikone } from "../../../../_ui/ikonen";
+import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
-const ZUWEISEN_FEHLER = "Vorlage konnte nicht verknüpft werden.";
-const SYNC_FEHLER = "Vorlage konnte nicht erneut übertragen werden.";
-const LOESEN_FEHLER = "Vorlagenverknüpfung konnte nicht gelöst werden.";
+const ZUWEISEN_FEHLER = "Die Vorlage konnte nicht verknüpft werden. Versuch es bitte noch einmal.";
+const SYNC_FEHLER = "Die Vorlage konnte nicht erneut übertragen werden. Versuch es bitte noch einmal.";
+const LOESEN_FEHLER = "Die Verknüpfung mit der Vorlage konnte nicht gelöst werden. Versuch es bitte noch einmal.";
 
 export type TemplateOption = { value: string; label: string };
-
-export function templateFilter(eingabe: string, option?: TemplateOption): boolean {
-  return (option?.label ?? "")
-    .toLocaleLowerCase("de")
-    .includes(eingabe.trim().toLocaleLowerCase("de"));
-}
 
 type NeueVorlageWerte = {
   name: string;
@@ -77,7 +73,7 @@ export function TemplateVerknuepfung({
 }) {
   const herkunft = ausDieserEinheit(einheitenart);
   const erstellenTitel = `Vorlage ${herkunft} erstellen`;
-  const erstellenFehler = `Vorlage konnte nicht ${herkunft} erstellt werden.`;
+  const erstellenFehler = `Die Vorlage konnte nicht ${herkunft} erstellt werden. Versuch es bitte noch einmal.`;
   // Das Feld zeigt die verknuepfte Vorlage (DRK-310); eine abweichende Wahl ist
   // ein Entwurf gegen genau diese Verknuepfung. Kommt eine andere Verknuepfung
   // als Prop an — Verknuepfen, Loesen, „aus Fahrzeug erstellen" —, ist der
@@ -105,7 +101,7 @@ export function TemplateVerknuepfung({
   const auswahlGeaendert = auswahl !== undefined && auswahl !== aktuelleVorlage?.id;
 
   async function actionAusfuehren(
-    aktion: () => Promise<{ ok: boolean }>,
+    aktion: () => Promise<ActionAusgang>,
     fehlerText: string,
     beiErfolg?: () => void,
   ): Promise<boolean> {
@@ -114,7 +110,7 @@ export function TemplateVerknuepfung({
     try {
       const ergebnis = await aktion();
       if (!ergebnis.ok) {
-        setFehler(fehlerText);
+        setFehler(ergebnis.fehler);
         return false;
       }
       setFehler(null);
@@ -133,7 +129,7 @@ export function TemplateVerknuepfung({
   }
 
   function starten(
-    aktion: () => Promise<{ ok: boolean }>,
+    aktion: () => Promise<ActionAusgang>,
     fehlerText: string,
     beiErfolg?: () => void,
   ): void {
@@ -157,13 +153,8 @@ export function TemplateVerknuepfung({
       try {
         const ergebnis = await templateAusFahrzeug({ fahrzeugId, ...werte });
         if (!ergebnis.ok) {
-          const nameFehler = ergebnis.feldFehler?.name;
-          if (nameFehler) {
-            form.setFields([{ name: "name", errors: [nameFehler] }]);
-            setModalFehler(null);
-          } else {
-            setModalFehler(erstellenFehler);
-          }
+          markiereFelder(form, ergebnis.feldFehler);
+          setModalFehler(ergebnis.fehler);
           return;
         }
         setModalFehler(null);
@@ -192,8 +183,6 @@ export function TemplateVerknuepfung({
       {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
       <Flex gap={SPACE.sm} wrap align="center">
         <Select<string, TemplateOption>
-          showSearch
-          filterOption={templateFilter}
           value={auswahl}
           onChange={(wert) => setEntwurf({ gegen: aktuelleId, wert })}
           options={optionen}
@@ -282,6 +271,7 @@ export function TemplateVerknuepfung({
           initialValues={{ verknuepfen: true }}
           disabled={laeuft}
           preserve={false}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
           onFinish={neueVorlageSpeichern}
         >
           {modalFehler ? (

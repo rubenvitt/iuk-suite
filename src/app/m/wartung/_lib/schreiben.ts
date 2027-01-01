@@ -295,7 +295,7 @@ const adresseBelegt = (db: WartungSchreiber, kurz: string, ausser?: string): boo
 export const neueAdresse = (db: WartungSchreiber, name: string): string | null => freieAdresse(name, (k) => adresseBelegt(db, k));
 
 function pruefeAdresse(db: WartungSchreiber, kurz: string | undefined, id?: string): void {
-  if (kurz && adresseBelegt(db, kurz, id)) throw new Abgelehnt("Diese Adresse hat schon ein anderes Gerät.", "kurz");
+  if (kurz && adresseBelegt(db, kurz, id)) throw new Abgelehnt("Diese Kurzadresse hat schon ein anderes Gerät. Nimm bitte eine andere.", "kurz");
 }
 
 /** Legt ein Gerät an, auf Wunsch zusammen mit dem Wartungsplan aus einer Vorlage. */
@@ -415,7 +415,7 @@ export function unterlageAnlegen(
     aktivesGeraet(tx, geraetId);
     const n = tx.select({ n: sql<number>`count(*)`, p: sql<number>`coalesce(max(position), -1) + 1` }).from(unterlage)
       .where(eq(unterlage.geraetId, geraetId)).get();
-    if ((n?.n ?? 0) >= UNTERLAGEN_MAX) throw new Abgelehnt(`Höchstens ${UNTERLAGEN_MAX} Unterlagen je Gerät.`);
+    if ((n?.n ?? 0) >= UNTERLAGEN_MAX) throw new Abgelehnt(`Ein Gerät kann höchstens ${UNTERLAGEN_MAX} Unterlagen haben. Lösch zuerst eine.`);
     tx.insert(unterlage).values({ ...u, geraetId, position: n?.p ?? 0, angelegtAm: k.jetzt, angelegtVon: k.wer }).run();
   });
 }
@@ -446,8 +446,8 @@ export function erledigtEintragen(db: WartungDb, geraetId: string, e: ErledigtEi
     const g = aktivesGeraet(tx, geraetId);
     const f = geltende(ladePruefplan(tx, g)).find((v) => v.id === e.pruefartId);
     if (!f) throw new Abgelehnt("Diese Prüfung gilt für das Gerät nicht mehr.");
-    if (e.am > k.heute) throw new Abgelehnt("Das Datum liegt in der Zukunft.", "am");
-    if (f.stunden && e.stunden === null) throw new Abgelehnt("Für das Stundenintervall nötig.", "stunden");
+    if (e.am > k.heute) throw new Abgelehnt("Das Datum liegt in der Zukunft. Wähl bitte heute oder einen früheren Tag.", "am");
+    if (f.stunden && e.stunden === null) throw new Abgelehnt("Trag die Betriebsstunden ein. Diese Prüfung hängt am Stundenintervall.", "stunden");
     tx.insert(eintrag).values({
       id: neueId(), geraetId, typ: "erledigt", pruefartId: f.id, titel: f.name, am: e.am, stunden: e.stunden,
       wer: e.wer || k.wer, notiz: e.notiz, angelegtAm: k.jetzt,

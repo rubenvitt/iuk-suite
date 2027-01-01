@@ -28,6 +28,7 @@ import { umlagerungVonOrt } from "../_lib/schreibpfade/umlagerung";
 import { INVENTUR_PRAEFIX } from "../_lib/vorgang";
 import { revalidiereBestand } from "../_lib/revalidierung";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 /**
  * Die Nutzlast, die das Formular sendet. Unterschieden wird AN DER FORM (`ist`
@@ -69,7 +70,7 @@ export type InventurNutzlast = {
 
 // Echter Ueberbestand muss zaehlbar bleiben. Eine enge Obergrenze wuerde
 // vorhandene Teile am Eingang abweisen und den Abgleich unbrauchbar machen.
-const IST = z.coerce.number().int().min(0).max(99_999);
+const IST = z.coerce.number().int("Die gezählte Menge muss eine ganze Zahl sein.").min(0, "Die gezählte Menge darf nicht unter 0 liegen.").max(99_999, "Die gezählte Menge darf höchstens 99.999 sein.");
 
 /** Leer oder nur Leerzeichen → `CHARGE_INVENTUR`: der Herkunftshinweis bleibt. */
 function chargenNrAus(roh: string | undefined): string {
@@ -86,20 +87,20 @@ const ChargenPosition = z.object({
     chargeId: z.string().min(1), ist: IST, ausbuchen: z.boolean().optional(),
   }).strict()),
   neu: z.array(z.object({
-    verfall: z.string().regex(MONAT_REGEX, "Verfall muss YYYY-MM sein"),
+    verfall: z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027."),
     // Keine eigene Laengengrenze: `bucheZugang` (Wareneingang) hat auch keine.
     chargenNr: z.string().optional(),
-    ist: z.coerce.number().int().min(1, "Menge muss größer als 0 sein").max(99_999),
+    ist: z.coerce.number().int().min(1, "Die Menge muss mindestens 1 sein.").max(99_999),
   }).strict()),
 }).strict()
-  .refine((p) => p.chargen.length + p.neu.length > 0, { message: "Keine Charge gezählt", path: ["chargen"] })
+  .refine((p) => p.chargen.length + p.neu.length > 0, { message: "Zu einem Artikel ist keine Charge gezählt.", path: ["chargen"] })
   .refine((p) => new Set(p.chargen.map((c) => c.chargeId)).size === p.chargen.length,
-    { message: "Charge doppelt gezählt", path: ["chargen"] })
+    { message: "Eine Charge ist doppelt gezählt.", path: ["chargen"] })
   .refine((p) => new Set(p.neu.map((n) => `${chargenNrAus(n.chargenNr)}|${n.verfall}`)).size === p.neu.length,
-    { message: "Charge doppelt ergänzt", path: ["neu"] });
+    { message: "Eine Charge ist doppelt ergänzt.", path: ["neu"] });
 
 const InventurSchema = z.object({
-  kommentar: z.string().trim().min(1, "Kommentar erforderlich"),
+  kommentar: z.string().trim().min(1, "Der Kommentar fehlt."),
   /*
    * DRK-337 — NICHT beschreibend, sondern WIRKSAM: der Ort entscheidet, gegen
    * welchen Bestand gerechnet und auf welchen Ort korrigiert wird. Ob es ihn
@@ -114,9 +115,9 @@ const InventurSchema = z.object({
     faecher: z.array(z.string().max(200)).max(500),
   }).strict().nullable().optional(),
   positionen: z.array(z.union([ArtikelPosition, ChargenPosition]))
-    .min(1, "Keine Zählung erfasst")
+    .min(1, "Es ist noch nichts gezählt.")
     .refine((ps) => new Set(ps.map((p) => p.artikelId)).size === ps.length,
-      { message: "Artikel doppelt gezählt" }),
+      { message: "Ein Artikel ist doppelt gezählt." }),
   /*
    * IDA-379 — BESCHREIBEND wie `umfang`: der Server kennt den Spaltenfilter
    * nicht und kann die Gesamtzahl nicht selbst bilden. Geprueft wird, was er
@@ -126,7 +127,7 @@ const InventurSchema = z.object({
   abdeckung: z.object({
     erfasst: z.number().int().min(0),
     gesamt: z.number().int().min(0).max(1_000_000),
-  }).strict().refine((a) => a.erfasst <= a.gesamt, { message: "Mehr erfasst als vorhanden" })
+  }).strict().refine((a) => a.erfasst <= a.gesamt, { message: "Es sind mehr Artikel gezählt als vorhanden." })
     .nullable().optional(),
   /*
    * IDA-358: die Sendungs-ID des Geraets (`core/entwurf`), die ID des Laufs —
@@ -135,7 +136,7 @@ const InventurSchema = z.object({
    */
   sendungId: z.string().uuid().optional(),
 }).refine((v) => !v.abdeckung || v.abdeckung.erfasst <= v.positionen.length,
-  { message: "Mehr erfasst als gezählt", path: ["abdeckung"] });
+  { message: "Es sind mehr Artikel erfasst als gezählt.", path: ["abdeckung"] });
 
 type ArtikelPositionT = z.infer<typeof ArtikelPosition>;
 type ChargenPositionT = z.infer<typeof ChargenPosition>;
@@ -442,7 +443,7 @@ export async function inventurKorrektur(
     const geparst = InventurSchema.safeParse(eingabe);
     if (!geparst.success) {
       const feldFehler = zodFehler(geparst.error);
-      return { ok: false, fehler: "Bitte die markierten Felder prüfen.", ...(feldFehler ? { feldFehler } : {}) };
+      return pruefFehler(feldFehler);
     }
     const v = geparst.data;
     const ortId = v.ortId ?? null;

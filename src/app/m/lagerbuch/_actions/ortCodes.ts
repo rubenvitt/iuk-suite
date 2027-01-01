@@ -8,6 +8,7 @@ import { type ActionErgebnis } from "../_lib/actionErgebnis";
 import { etikettOrt } from "../_lib/lesepfade/ortEtiketten";
 import { ersetzeAlteOrtCodes, setzeOrtCodeNeu, StandVeraltet } from "../_lib/schreibpfade/ortCodes";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 
 /**
  * DAS ZURÜCKSETZEN EINES ORTSCODES — DRK-406.
@@ -28,7 +29,7 @@ const ETIKETTENPFAD = "/m/lagerbuch/verwaltung/ortsetiketten";
 const ORT_FEHLER = "Zu dieser Adresse gehört keine Ortskarte.";
 const CODE_FEHLER =
   "Es konnte kein freier Code erzeugt werden — bitte erneut versuchen.";
-const ZURUECKSETZEN_FEHLER = "Der Code konnte nicht neu erzeugt werden.";
+const ZURUECKSETZEN_FEHLER = "Der Code konnte nicht neu erzeugt werden. Versuch es bitte noch einmal.";
 /*
  * ⚠️ KEIN FEHLER, SONDERN EIN UEBERHOLTER STAND — gefunden in der Durchsicht.
  * Zwei Verwaltende auf derselben Karte: der zweite Klick haette den Code
@@ -62,7 +63,7 @@ export async function setzeOrtCodeZurueck(
   const viewer = await requireLagerbuchAdmin();
   return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis<{ code: string }>> => {
     const geparst = ZuruecksetzenSchema.safeParse(eingabe);
-    if (!geparst.success) return { ok: false, fehler: "Ungültige Eingabe." };
+    if (!geparst.success) return { ok: false, fehler: SEITE_VERALTET };
 
     /*
      * ⚠️ DIE ID WIRD GEGEN DIE MENGE DER ORTSKARTEN AUFGELÖST, nicht gegen

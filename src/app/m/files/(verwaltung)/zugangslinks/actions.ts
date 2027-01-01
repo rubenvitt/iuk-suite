@@ -8,6 +8,7 @@ import { nanoid } from "nanoid";
 import { getDb } from "@/app/m/files/_db/client";
 import { zugangslinks } from "@/app/m/files/_db/schema";
 import { requireFilesAccess } from "@/app/m/files/_lib/access";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { BYTES_PRO_MIB } from "@/app/m/files/_lib/bytetext";
 import { grenzen } from "@/app/m/files/_lib/grenzen";
 import { erzeugeToken, tokenHash } from "@/app/m/files/_lib/token";
@@ -87,6 +88,15 @@ const GANZZAHL_OHNE_VORZEICHEN = /^\d+$/;
 /** Mehr MiB, als sich in Bytes noch genau als `Number` rechnen lassen. */
 const MAX_MIB = Math.floor(Number.MAX_SAFE_INTEGER / BYTES_PRO_MIB);
 
+/** Wie das Feld im Satz heisst (IDA-537) — ohne den Namen sagt „Der Wert ist zu groß." nicht, welcher. */
+const FELD_NAME: Record<string, string> = {
+  laufzeitStunden: "Die Laufzeit",
+  budgetDateien: "Die Höchstzahl der Dateien",
+  budgetMib: "Der Speicherplatz",
+  zusatzDateien: "Die Zahl zusätzlicher Dateien",
+  zusatzMib: "Der zusätzliche Speicherplatz",
+};
+
 /**
  * Eine Zahl aus dem Formular, oder `null` mit Feldfehler. `leerErlaubt` trennt
  * die beiden Fälle, die sonst zusammenfielen: ein leeres Budgetfeld heißt
@@ -99,26 +109,27 @@ function zahl(
   fieldErrors: Record<string, string>,
 ): number | null {
   const roh = String(formData.get(feld) ?? "").trim();
+  const was = FELD_NAME[feld];
   if (roh === "") {
     if (regel.leerErlaubt) return null;
-    fieldErrors[feld] = `Bitte eine ganze Zahl von ${regel.min} bis ${regel.max} angeben.`;
+    fieldErrors[feld] = `${was} fehlt. Gib eine ganze Zahl von ${regel.min} bis ${regel.max} ein.`;
     return null;
   }
   if (!GANZZAHL_OHNE_VORZEICHEN.test(roh)) {
-    fieldErrors[feld] = `„${roh}" ist keine ganze Zahl.`;
+    fieldErrors[feld] = `${was} muss eine ganze Zahl sein.`;
     return null;
   }
   const wert = Number(roh);
   // Zwanzig Neunen sind eine „ganze Zahl" und als `Number` ungenau oder `Infinity`.
   if (!Number.isSafeInteger(wert)) {
-    fieldErrors[feld] = "Der Wert ist zu groß.";
+    fieldErrors[feld] = `${was} ist zu groß.`;
     return null;
   }
   if (wert < regel.min || (regel.max !== undefined && wert > regel.max)) {
     fieldErrors[feld] =
       regel.max === undefined
-        ? `Der Wert muss mindestens ${regel.min} sein.`
-        : `Der Wert muss zwischen ${regel.min} und ${regel.max} liegen.`;
+        ? `${was} muss mindestens ${regel.min} sein.`
+        : `${was} muss zwischen ${regel.min} und ${regel.max} liegen.`;
     return null;
   }
   return wert;
@@ -259,7 +270,7 @@ export async function kontingentAufstockenAction(
     const fieldErrors: Record<string, string> = {};
 
     const id = values.id.trim();
-    if (id === "") fieldErrors.id = "Kein Abgabelink angegeben.";
+    if (id === "") fieldErrors.id = SEITE_VERALTET;
 
     const zusatzDateien = zahl(formData, "zusatzDateien", { min: 1, leerErlaubt: true }, fieldErrors);
     const zusatzMib = zahl(formData, "zusatzMib", { min: 1, max: MAX_MIB, leerErlaubt: true }, fieldErrors);
@@ -269,7 +280,7 @@ export async function kontingentAufstockenAction(
     // `changes === 1`, also „hat geklappt" für einen Vorgang, der nichts getan
     // hat. Der Betreiber sähe eine Erfolgsmeldung und dasselbe Restbudget.
     if (zusatzDateien === null && zusatzBytes === null && Object.keys(fieldErrors).length === 0) {
-      fieldErrors.zusatzDateien = "Bitte angeben, um wie viel aufgestockt werden soll.";
+      fieldErrors.zusatzDateien = "Gib an, wie viele Dateien oder wie viel Speicherplatz dazukommen soll.";
     }
     if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors, values };
 
@@ -305,13 +316,13 @@ export async function kontingentAufstockenAction(
       if (!nochGueltig) {
         return {
           ok: false,
-          fieldErrors: { id: "Dieser Abgabelink ist nicht (mehr) gültig — abgelaufen, widerrufen oder unbekannt." },
+          fieldErrors: { id: "Dieser Abgabelink ist abgelaufen oder widerrufen. Leg bei Bedarf einen neuen an." },
           values,
         };
       }
       const zuGross: Record<string, string> = {};
-      if (nochGueltig.dateien > Number.MAX_SAFE_INTEGER - (zusatzDateien ?? 0)) zuGross.zusatzDateien = "Der Wert ist zu groß.";
-      if (nochGueltig.bytes > Number.MAX_SAFE_INTEGER - (zusatzBytes ?? 0)) zuGross.zusatzMib = "Der Wert ist zu groß.";
+      if (nochGueltig.dateien > Number.MAX_SAFE_INTEGER - (zusatzDateien ?? 0)) zuGross.zusatzDateien = `${FELD_NAME.zusatzDateien} ist zu groß.`;
+      if (nochGueltig.bytes > Number.MAX_SAFE_INTEGER - (zusatzBytes ?? 0)) zuGross.zusatzMib = `${FELD_NAME.zusatzMib} ist zu groß.`;
       return { ok: false, fieldErrors: zuGross, values };
     }
 
@@ -340,7 +351,7 @@ export async function zugangslinkWiderrufenAction(
     const values = textfelder(formData, ["id"]);
     const id = values.id.trim();
     if (id === "") {
-      return { ok: false, fieldErrors: { id: "Kein Abgabelink angegeben." }, values };
+      return { ok: false, fieldErrors: { id: SEITE_VERALTET }, values };
     }
 
     const ergebnis = getDb()
@@ -352,7 +363,7 @@ export async function zugangslinkWiderrufenAction(
     if (ergebnis.changes !== 1) {
       return {
         ok: false,
-        fieldErrors: { id: "Dieser Abgabelink ist unbekannt oder bereits widerrufen." },
+        fieldErrors: { id: "Dieser Abgabelink ist schon widerrufen oder nicht mehr vorhanden. Lade die Seite neu." },
         values,
       };
     }

@@ -777,7 +777,7 @@ describe("radio-Zugaenge: die ZWEI Fehlerpfade — und der Klartext bleibt draus
     {
       action: "erstelleCode",
       mock: erstelleMock,
-      text: "Der Zugangscode konnte nicht angelegt werden.",
+      text: "Der Zugangscode wurde nicht angelegt. Versuch es bitte noch einmal.",
       ausloesen: async () => {
         await mount(<CodeTabelle titel="Zugangscodes" zeilen={[]} />);
         await click('[data-rolle="radio-neucode-anlegen"]');
@@ -788,7 +788,7 @@ describe("radio-Zugaenge: die ZWEI Fehlerpfade — und der Klartext bleibt draus
     {
       action: "setzeCodeAktiv",
       mock: setzeMock,
-      text: "Der Zustand konnte nicht gespeichert werden.",
+      text: "Das Umschalten hat nicht geklappt. Versuch es bitte noch einmal.",
       ausloesen: async () => {
         await mount(<CodeTabelle titel="Zugangscodes" zeilen={[zeile()]} />);
         await click('[data-rolle="radio-code-umschalten"]');
@@ -827,7 +827,7 @@ describe("radio-Zugaenge: die ZWEI Fehlerpfade — und der Klartext bleibt draus
     expect(
       queryPortal('[data-rolle="radio-zugaenge-fehler"]').textContent,
       "das Oeffnen des Dialogs hat den Schaltfehler geloescht",
-    ).toBe("Der Zustand konnte nicht gespeichert werden.");
+    ).toBe("Das Umschalten hat nicht geklappt. Versuch es bitte noch einmal.");
   });
 
   it.each(FEHLERPFADE)("$action: der Erfolgsfall laedt die Liste nach", async (pfad) => {

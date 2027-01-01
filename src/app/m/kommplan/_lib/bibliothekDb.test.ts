@@ -40,7 +40,7 @@ describe("Bibliothek in der Datenbank (Spec §4.3; Entscheidung 11)", () => {
     expect(speichereBibStelle(db, { ...STELLE, titel: "  " })).toMatchObject({ ok: false, feldFehler: { titel: "Bitte einen Titel eintragen." } });
     expect(speichereBibEinheit(db, { id: null, typ: "RTW", rufname: "", zeichen: null, notiz: null })).toMatchObject({ ok: false, feldFehler: { rufname: "Bitte einen Rufnamen eintragen." } });
     expect(speichereBibVerbindung(db, { id: null, art: "funk", bezeichnung: "X", notiz: null })).toMatchObject({ ok: false, feldFehler: { art: "Bitte eine Art wählen." } });
-    expect(speichereBibStelle(db, { ...STELLE, notiz: "x".repeat(BIB_GRENZE.notiz + 1) })).toMatchObject({ ok: false, feldFehler: { notiz: `Höchstens ${BIB_GRENZE.notiz} Zeichen.` } });
+    expect(speichereBibStelle(db, { ...STELLE, notiz: "x".repeat(BIB_GRENZE.notiz + 1) })).toMatchObject({ ok: false, feldFehler: { notiz: `Die Notiz darf höchstens ${BIB_GRENZE.notiz} Zeichen lang sein.` } });
   });
   it("beschädigte Kontakte in der Datenbank lesen sich als leere Liste, nicht als Absturz", async () => {
     const db = await mitSeed();
@@ -79,7 +79,7 @@ describe("Bibliothek in der Datenbank (Spec §4.3; Entscheidung 11)", () => {
       expect(importiereBibEinheiten(db, Array.from({ length: 500 }, (_, i) => ({ typ: "KTW", rufname: `K ${block}-${i}`, notiz: null })))).toMatchObject({ ok: true, angelegt: 500 });
     }
     expect(ladeBibliothek(db).einheiten).toHaveLength(BIB_GRENZE.eintraege);
-    const zuViele = { ok: false, fehler: `Höchstens ${BIB_GRENZE.eintraege} Einheiten in der Bibliothek.` };
+    const zuViele = { ok: false, fehler: `Mehr als ${BIB_GRENZE.eintraege} Einheiten passen nicht in die Bibliothek. Lösch zuerst, was niemand mehr braucht.` };
     expect(speichereBibEinheit(db, { id: null, typ: "RTW", rufname: "Einer zu viel", zeichen: null, notiz: null })).toEqual(zuViele);
     expect(importiereBibEinheiten(db, [{ typ: "RTW", rufname: "Einer zu viel", notiz: null }])).toEqual(zuViele);
     const erste = ladeBibliothek(db).einheiten[0];

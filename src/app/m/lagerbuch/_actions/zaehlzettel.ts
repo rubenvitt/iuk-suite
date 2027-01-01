@@ -14,14 +14,15 @@ import { findeFahrzeug } from "../_lib/schreibpfade/fahrzeug";
 import { entferneSollPosition } from "../_lib/schreibpfade/sollPosition";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 const ZAEHLUNG_PFAD = "/m/lagerbuch/verwaltung/zaehlung";
 const FAHRZEUGE_PFAD = "/m/lagerbuch/verwaltung/fahrzeuge";
 const ARTIKEL_PFAD = "/m/lagerbuch/verwaltung/artikel";
 const VERFALL_PFAD = "/m/lagerbuch/verwaltung/verfall";
 
-const Soll = z.number().int().min(1).max(9999);
-const FachLabel = z.string().trim().min(1, "Fach wählen").max(80);
+const Soll = z.number().int("Das Soll muss eine ganze Zahl sein.").min(1, "Das Soll muss mindestens 1 sein.").max(9999, "Das Soll darf höchstens 9999 sein.");
+const FachLabel = z.string().trim().min(1, "Das Fach fehlt.").max(80, "Das Fach darf höchstens 80 Zeichen lang sein.");
 
 const AenderungSchema = z.discriminatedUnion("art", [
   z.object({ art: z.literal("soll"), sollPositionId: z.string().min(1), soll: Soll }),
@@ -29,11 +30,11 @@ const AenderungSchema = z.discriminatedUnion("art", [
   z.object({ art: z.literal("aufnehmen"), artikelId: z.string().min(1), fachLabel: FachLabel, soll: Soll }),
   z.object({
     art: z.literal("anlegen"),
-    name: z.string().trim().min(1, "Name darf nicht leer sein").max(200),
-    einheit: z.string().trim().min(1).max(40),
+    name: z.string().trim().min(1, "Der Name fehlt.").max(200, "Der Name darf höchstens 200 Zeichen lang sein."),
+    einheit: z.string().trim().min(1, "Die Einheit fehlt.").max(40, "Die Einheit darf höchstens 40 Zeichen lang sein."),
     kategorie: z.union([z.string(), z.null()])
       .transform((w) => kategorieNormalisieren(w))
-      .refine((w) => w == null || w.length <= KATEGORIE_MAX_LAENGE),
+      .refine((w) => w == null || w.length <= KATEGORIE_MAX_LAENGE, `Die Kategorie darf höchstens ${KATEGORIE_MAX_LAENGE} Zeichen lang sein.`),
     fachLabel: FachLabel,
     soll: Soll,
   }),
@@ -96,7 +97,7 @@ export async function zaehlzettelSpeichern(
     const geparst = SpeichernSchema.safeParse(eingabe);
     if (!geparst.success) {
       const feldFehler = zodFehler(geparst.error);
-      return { ok: false, fehler: "Bitte die Angaben prüfen.", ...(feldFehler ? { feldFehler } : {}) };
+      return pruefFehler(feldFehler);
     }
     const v = geparst.data;
 
@@ -163,7 +164,7 @@ export async function zaehlzettelSpeichern(
       });
     } catch (e) {
       if (e instanceof Abgelehnt) return { ok: false, fehler: e.message };
-      return { ok: false, fehler: "Die Änderungen konnten nicht gespeichert werden." };
+      return { ok: false, fehler: "Die Änderungen konnten nicht gespeichert werden. Versuch es bitte noch einmal." };
     }
 
     revalidatePath(ZAEHLUNG_PFAD);

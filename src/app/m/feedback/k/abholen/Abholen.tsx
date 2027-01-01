@@ -26,6 +26,7 @@ function langesDatum(tag: string): string {
 export function Abholen({ schrift }: { schrift: string }) {
   const [code, setCode] = useState("");
   const [antwort, setAntwort] = useState("");
+  const [geaendertBei, setGeaendertBei] = useState<AbholErgebnis | null>(null);
   // Welche Aktion zuletzt antwortete: eine neue Abholung desselben Codes darf nicht hinter einem alten
   // Schreibergebnis verschwinden (dort fehlte eine inzwischen eingegangene Antwort).
   const [zuletzt, setZuletzt] = useState<"abholen" | "schreiben">("abholen");
@@ -52,6 +53,8 @@ export function Abholen({ schrift }: { schrift: string }) {
   const ergebnis = zuletzt === "schreiben" && geschrieben ? geschrieben : abgeholt;
   const nichtGesendet = zuletzt === "schreiben" && geschrieben?.ok === true && geschrieben.gesendet !== true;
   const fund = ergebnis?.ok ? ergebnis : null;
+  // Die Markierung gilt dem abgeschickten Code; ein geänderter hat sie nicht.
+  const codeFehler = ergebnis && !ergebnis.ok && (ergebnis.fehler === "leer" || ergebnis.fehler === "unbekannt") && ergebnis !== geaendertBei;
   const a = fund?.abholung;
 
   return (
@@ -61,9 +64,11 @@ export function Abholen({ schrift }: { schrift: string }) {
         <input
           id="code"
           name="code"
-          className={e.eingabe}
+          className={codeFehler ? `${e.eingabe} ${e.fehltRahmen}` : e.eingabe}
           value={code}
-          onChange={(ev) => setCode(ev.target.value)}
+          aria-invalid={codeFehler ? true : undefined}
+          aria-describedby={codeFehler ? "abholen-fehler" : undefined}
+          onChange={(ev) => { setCode(ev.target.value); setGeaendertBei(ergebnis); }}
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
@@ -73,7 +78,7 @@ export function Abholen({ schrift }: { schrift: string }) {
         </button>
       </form>
 
-      {ergebnis && !ergebnis.ok ? <p className={s.meldung} role="alert">{FEHLER[ergebnis.fehler]}</p> : null}
+      {ergebnis && !ergebnis.ok ? <p className={s.meldung} id="abholen-fehler" role="alert">{FEHLER[ergebnis.fehler]}</p> : null}
 
       {a ? (
         <div className={s.aufbau} data-testid="abholung">

@@ -12,10 +12,10 @@ import {
 } from "../../../../_actions/loeschen";
 import { LoeschButton } from "../../../../_ui/LoeschButton";
 
-const STATUS_FEHLER = "Gerätestatus konnte nicht geändert werden.";
-const PRUEF_FEHLER = "Löschbarkeit konnte nicht geprüft werden.";
-const LOESCH_FEHLER = "Gerät konnte nicht gelöscht werden.";
-const DEAKTIVIER_FEHLER = "Gerät konnte nicht deaktiviert werden.";
+const STATUS_FEHLER = "Der Status des Geräts konnte nicht geändert werden. Versuch es bitte noch einmal.";
+const PRUEF_FEHLER = "Ob sich das löschen lässt, konnte nicht geprüft werden. Versuch es bitte noch einmal.";
+const LOESCH_FEHLER = "Das Gerät konnte nicht gelöscht werden. Versuch es bitte noch einmal.";
+const DEAKTIVIER_FEHLER = "Das Gerät konnte nicht deaktiviert werden. Versuch es bitte noch einmal.";
 
 export function GeraetAktivToggle({
   id,

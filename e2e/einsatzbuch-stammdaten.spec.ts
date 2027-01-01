@@ -181,7 +181,7 @@ test("Einstellungen: speichern, neu laden, ungültige Frist wird abgelehnt", asy
   await expect(frist).toHaveValue("30");
   await frist.fill("121");
   await klickeWennRuhig(page.getByRole("button", { name: "Speichern" }));
-  await expect(page.getByText("Höchstens 120 Minuten")).toBeVisible();
+  await expect(page.locator("#einstellung-frist-fehler")).toHaveText("Die Änderungsfrist darf höchstens 120 Minuten lang sein.");
   // Die abgelehnte Eingabe übersteht das Neuladen auf dem Gerät (IDA-358) …
   await page.reload();
   await page.waitForLoadState("networkidle");

@@ -652,7 +652,7 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
     await sperrenKlicken();
 
     const warnung = query(".ant-alert-warning").textContent ?? "";
-    expect(warnung).toContain("Zustand des Zugangscodes konnte nicht geändert werden.");
+    expect(warnung).toContain("Der Zustand des Zugangscodes konnte nicht geändert werden. Versuch es bitte noch einmal.");
     expect(warnung).not.toContain("SQLITE");
     expect(await aktionenVon("t1")).toContain("Sperren");
   });
@@ -677,7 +677,7 @@ describe("TokenTable — Aktionen (8-F: nur noch Sperren)", () => {
     expect(werte.length, "keine `fehler:`-Zuweisung gefunden").toBeGreaterThan(0);
     for (const wert of werte) {
       expect(wert, `unerwarteter Fehlerwert: ${wert}`)
-        .toMatch(/^(STATUS_FEHLER|ORTSCODE_FEHLER|ERSETZT_FEHLER|"[^"]*")$/);
+        .toMatch(/^(STATUS_FEHLER|ORTSCODE_FEHLER|ERSETZT_FEHLER|SEITE_VERALTET|"[^"]*")$/);
     }
     // Und der offensichtliche Weg daran vorbei steht namentlich da.
     expect(quelle).not.toMatch(/fehler:\s*(String\(|`|.*\.message)/);

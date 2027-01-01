@@ -17,11 +17,12 @@ import { setzeVerfall } from "../_lib/schreibpfade/lagerortVerfall";
 import type { VerfallWert } from "../_lib/verfallStand";
 import { revalidiereBestand } from "../_lib/revalidierung";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { pruefSatz } from "@/core/formular/fehler";
 
 const AussondernLagerortSchema = z.object({
   lagerortId: z.string().min(1),
   artikelId: z.string().min(1),
-  menge: z.number().int().positive("Menge muss größer als 0 sein"),
+  menge: z.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein."),
   chargeId: z.string().min(1).nullish(),
   /* Leer heißt „keine Angabe mehr" und löscht den Eintrag. Ein gesetzter Wert
    * geht durch DENSELBEN Monatsvalidator wie der Check (§5.6.4, Entscheidung 6):
@@ -35,7 +36,7 @@ const AussondernLagerortSchema = z.object({
     .nullish()
     .refine(
       (w) => !w || MONAT_REGEX.test(w),
-      "Verfall im Format JJJJ-MM angeben (Monat 01–12).",
+      "Der Verfall muss ein Monat sein, zum Beispiel 03/2027.",
     ),
   /**
    * Was der Dialog beim Öffnen ANGEZEIGT hat.
@@ -47,7 +48,7 @@ const AussondernLagerortSchema = z.object({
    * Anzeige überein, bleibt der gespeicherte Wert deshalb unangetastet.
    */
   verfallVorher: z.string().trim().nullish(),
-  kommentar: z.string().trim().min(1, "Kommentar erforderlich"),
+  kommentar: z.string().trim().min(1, "Der Kommentar fehlt."),
 });
 
 /**
@@ -94,7 +95,7 @@ export async function aussondernVomLagerort(
         const feldFehler = zodFehler(geparst.error);
         return {
           ok: false,
-          fehler: "Bitte die markierten Felder prüfen.",
+          fehler: pruefSatz(feldFehler),
           ...(feldFehler ? { feldFehler } : {}),
         };
       }
@@ -139,7 +140,7 @@ export async function aussondernVomLagerort(
            */
           const ort = tx.select({ typ: lagerorte.typ, einheitenart: lagerorte.einheitenart })
             .from(lagerorte).where(eq(lagerorte.id, v.lagerortId)).get();
-          if (!ort) return "Lagerort nicht gefunden.";
+          if (!ort) return "Diesen Lagerort gibt es nicht mehr. Lade die Seite neu.";
           if (ort.typ !== "fahrzeug") {
             // Das Handlager hat seinen eigenen Weg, und der verlangt eine
             // ABGELAUFENE Charge (`_actions/aussondern.ts`). Dieser hier kennt
@@ -254,7 +255,7 @@ export async function aussondernVomLagerort(
         });
       } catch (e) {
         // Eine Absage („Hier liegen nur 3 Stück.") geht wörtlich an den Dialog, alles andere nicht.
-        return { ok: false, fehler: e instanceof BuchungAbgewiesen ? e.message : "Aussondern fehlgeschlagen." };
+        return { ok: false, fehler: e instanceof BuchungAbgewiesen ? e.message : "Das Aussondern hat nicht geklappt. Versuch es bitte noch einmal." };
       }
 
       if (fachFehler !== null) return { ok: false, fehler: fachFehler };

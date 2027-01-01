@@ -94,7 +94,7 @@ export async function inboxLoeschenAction(
 
     const ids = ausgewaehlteIds(formData);
     if (ids.length === 0) {
-      return { ok: false, feldFehler: { ids: "Keine Abgabe ausgewählt." } };
+      return { ok: false, feldFehler: { ids: "Wähl zuerst eine Abgabe aus." } };
     }
 
     // Spaltenliste statt `select()` — im Modul nicht erlaubt (§7.3): ohne sie
@@ -162,7 +162,7 @@ export async function inboxLoeschenAction(
         feldFehler: {
           ids:
             (geloescht > 0 ? `${geloescht} gelöscht. ` : "") +
-            `${bleibt} — bitte in einem Moment erneut löschen.`,
+            `${bleibt}. Versuch das Löschen gleich noch einmal.`,
         },
       };
     }
@@ -176,7 +176,7 @@ export async function inboxLoeschenAction(
     if (geloescht === 0) {
       return {
         ok: false,
-        feldFehler: { ids: "Diese Abgabe gibt es nicht (mehr) — die Liste ist veraltet." },
+        feldFehler: { ids: "Diese Abgabe gibt es nicht mehr. Lade die Seite neu." },
       };
     }
 

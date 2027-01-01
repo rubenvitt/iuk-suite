@@ -172,7 +172,7 @@ describe("verfallSetzen", () => {
 
     expect(erg).toEqual({
       ok: false,
-      fehler: "Artikel steht an diesem Lagerort nicht im Soll.",
+      fehler: "Dieser Artikel steht an diesem Ort nicht mehr im Soll. Lade die Seite neu.",
     });
     expect(t.db.select().from(lagerortVerfall).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -189,7 +189,7 @@ describe("verfallSetzen", () => {
 
     expect(erg).toEqual({
       ok: false,
-      fehler: "Artikel steht an diesem Lagerort nicht im Soll.",
+      fehler: "Dieser Artikel steht an diesem Ort nicht mehr im Soll. Lade die Seite neu.",
     });
     expect(eintrag()).toBeUndefined();
     expect(revalidiert).toEqual([]);
@@ -204,7 +204,7 @@ describe("verfallSetzen", () => {
       verfall: VERFALL,
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Lagerort nicht gefunden." });
+    expect(erg).toEqual({ ok: false, fehler: "Diesen Lagerort gibt es nicht mehr. Lade die Seite neu." });
     expect(t.db.select().from(lagerortVerfall).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -220,8 +220,8 @@ describe("verfallSetzen", () => {
 
     expect(erg).toEqual({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
-      feldFehler: { verfall: "Verfall muss das Format YYYY-MM haben" },
+      fehler: "Der Verfall muss ein Monat sein, zum Beispiel 03/2027.",
+      feldFehler: { verfall: "Der Verfall muss ein Monat sein, zum Beispiel 03/2027." },
     });
     expect(t.db.select().from(lagerortVerfall).all()).toEqual([]);
     expect(revalidiert).toEqual([]);

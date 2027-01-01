@@ -26,26 +26,27 @@ import {
 import { bzGeraetByBarcode } from "../_lib/lesepfade/bz";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
+import { pruefFehler, pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
 const LISTENPFAD = "/m/lagerbuch/verwaltung/bz";
-const LAGERORT_FEHLER = "Lagerort nicht gefunden oder inaktiv.";
-const BARCODE_FEHLER = "Barcode bereits vergeben.";
-const BZ_GERAET_FEHLER = "BZ-Gerät nicht gefunden.";
+const LAGERORT_FEHLER = "Diesen Standort gibt es nicht mehr, oder er ist stillgelegt. Wähl einen anderen.";
+const BARCODE_FEHLER = "Diesen Barcode hat schon ein anderes Gerät.";
+const BZ_GERAET_FEHLER = "Dieses BZ-Gerät gibt es nicht mehr. Lade die Seite neu.";
 
 const GeraetSchema = z.object({
   id: z.string().min(1).optional(),
-  name: z.string().trim().min(1, "Name darf nicht leer sein"),
+  name: z.string().trim().min(1, "Der Name fehlt."),
   barcode: z.string().trim().optional(),
-  lagerortId: z.string().min(1, "Standort wählen"),
+  lagerortId: z.string().min(1, "Wähl einen Standort."),
   /** IDA-433: das Fach auf der Einheit; leer = keins. */
-  fachLabel: z.string().trim().max(80).optional(),
+  fachLabel: z.string().trim().max(80, "Das Fach darf höchstens 80 Zeichen lang sein.").optional(),
   streifenLot: z.string().trim().optional(),
   level1Label: z.string().trim().optional(),
-  level1Min: z.coerce.number().int().optional(),
-  level1Max: z.coerce.number().int().optional(),
+  level1Min: z.coerce.number().int("Die Untergrenze von Level 1 muss eine ganze Zahl sein.").optional(),
+  level1Max: z.coerce.number().int("Die Obergrenze von Level 1 muss eine ganze Zahl sein.").optional(),
   level2Label: z.string().trim().optional(),
-  level2Min: z.coerce.number().int().optional(),
-  level2Max: z.coerce.number().int().optional(),
+  level2Min: z.coerce.number().int("Die Untergrenze von Level 2 muss eine ganze Zahl sein.").optional(),
+  level2Max: z.coerce.number().int("Die Obergrenze von Level 2 muss eine ganze Zahl sein.").optional(),
 });
 
 const AktivSchema = z.object({
@@ -61,7 +62,7 @@ const AktivSchema = z.object({
  */
 const messwert = z.preprocess(
   (wert) => (wert === null || wert === "" ? undefined : wert),
-  z.coerce.number().int().optional(),
+  z.coerce.number().int("Der Messwert muss eine ganze Zahl sein.").optional(),
 );
 
 const KontrolleSchema = z.object({
@@ -69,10 +70,10 @@ const KontrolleSchema = z.object({
   level1Wert: messwert,
   level2Wert: messwert,
   kompresseVerfall: z.string()
-    .regex(MONAT_REGEX, "Verfall muss YYYY-MM sein")
+    .regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027.")
     .optional(),
-  sticks: z.coerce.number().int().min(0).max(9999).default(0),
-  lanzetten: z.coerce.number().int().min(0).max(9999).default(0),
+  sticks: z.coerce.number().int("Die Anzahl der Teststreifen muss eine ganze Zahl sein.").min(0, "Die Anzahl der Teststreifen darf nicht unter 0 liegen.").max(9999, "Die Anzahl der Teststreifen darf höchstens 9999 sein.").default(0),
+  lanzetten: z.coerce.number().int("Die Anzahl der Lanzetten muss eine ganze Zahl sein.").min(0, "Die Anzahl der Lanzetten darf nicht unter 0 liegen.").max(9999, "Die Anzahl der Lanzetten darf höchstens 9999 sein.").default(0),
   batterieGewechselt: z.coerce.boolean().default(false),
   kommentar: z.string().trim().optional(),
   /**
@@ -99,7 +100,7 @@ const KontrolleSchema = z.object({
  * — endete in einem ReferenceError.
  */
 const HINWEIS_ZU_LANG =
-  `Hinweis ist zu lang (höchstens ${BEACHTUNG_HINWEIS_MAX} Zeichen).`;
+  `Der Hinweis darf höchstens ${BEACHTUNG_HINWEIS_MAX} Zeichen lang sein.`;
 
 /**
  * ⚠️ EIN LEERER HINWEIS IST DAS AUFHEBEN, nicht ein Fehler. Das ist der ganze
@@ -125,7 +126,7 @@ function validierungsFehler(e: unknown): FehlerErgebnis {
   const feldFehler = zodFehler(e);
   return {
     ok: false,
-    fehler: "Bitte die markierten Felder prüfen.",
+    fehler: pruefSatz(feldFehler),
     ...(feldFehler ? { feldFehler } : {}),
   };
 }
@@ -264,7 +265,7 @@ export async function geraetSpeichern(
        * wieder eingeräumt wird (`_lib/konstanten.ts`) — kein Platz für einen
        * Gegenstand, der geprüft werden muss.
        */
-      if (istEntnahmebox(v.lagerortId)) return festerFehler(LAGERORT_FEHLER);
+      if (istEntnahmebox(v.lagerortId)) return pruefFehler({ lagerortId: LAGERORT_FEHLER });
 
       const lagerort = db.select({ id: lagerorte.id }).from(lagerorte)
         .where(and(
@@ -272,7 +273,7 @@ export async function geraetSpeichern(
           eq(lagerorte.aktiv, true),
         ))
         .get();
-      if (!lagerort) return festerFehler(LAGERORT_FEHLER);
+      if (!lagerort) return pruefFehler({ lagerortId: LAGERORT_FEHLER });
 
       if (barcode) {
         pruefeBarcodeFrei(
@@ -313,7 +314,7 @@ export async function geraetSpeichern(
       if (e instanceof Error && e.name === "BarcodeKollision") {
         return barcodeFehler();
       }
-      return festerFehler("BZ-Gerät konnte nicht gespeichert werden.");
+      return festerFehler("Das BZ-Gerät konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
 
     revalidate(id);
@@ -329,7 +330,7 @@ export async function setGeraetAktiv(
   return withAuditContext({ actor: auditActor(auditViewer) }, async (): Promise<ActionErgebnis> => {
 
     const geparst = AktivSchema.safeParse(eingabe);
-    if (!geparst.success) return festerFehler("Ungültige Eingabe.");
+    if (!geparst.success) return festerFehler(SEITE_VERALTET);
 
     try {
       if (!bzGeraetExistiert(db, geparst.data.id)) {
@@ -341,7 +342,7 @@ export async function setGeraetAktiv(
         .where(eq(bzGeraete.id, geparst.data.id))
         .run();
     } catch {
-      return festerFehler("BZ-Gerätestatus konnte nicht geändert werden.");
+      return festerFehler("Der Status des BZ-Geräts konnte nicht geändert werden. Versuch es bitte noch einmal.");
     }
 
     revalidate(geparst.data.id);
@@ -361,7 +362,7 @@ export async function geraetZuBarcode(
       if (!barcode) return { ok: true, wert: null };
       return { ok: true, wert: bzGeraetByBarcode(db, barcode) };
     } catch {
-      return festerFehler("BZ-Gerät konnte nicht gesucht werden.");
+      return festerFehler("Das BZ-Gerät konnte nicht gesucht werden. Versuch es bitte noch einmal.");
     }
   });
 }
@@ -399,7 +400,7 @@ export async function kontrolleErfassen(
       const geraet = db.select().from(bzGeraete)
         .where(eq(bzGeraete.id, v.geraetId))
         .get();
-      if (!geraet) return festerFehler("Gerät nicht gefunden.");
+      if (!geraet) return festerFehler("Dieses Gerät gibt es nicht mehr. Lade die Seite neu.");
 
       const level1Wert = v.level1Wert ?? null;
       const level2Wert = v.level2Wert ?? null;
@@ -419,7 +420,7 @@ export async function kontrolleErfassen(
       if (Object.keys(fehlend).length > 0) {
         return {
           ok: false,
-          fehler: "Bitte die markierten Felder prüfen.",
+          fehler: pruefSatz(fehlend),
           feldFehler: fehlend,
         };
       }
@@ -538,7 +539,7 @@ export async function kontrolleErfassen(
         protokolliereBeachtung(geraet.id, bzBeachtung(geraet).hinweis, beachtungsHinweis);
       }
     } catch {
-      return festerFehler("Kontrolle konnte nicht gespeichert werden.");
+      return festerFehler("Die Kontrolle konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
 
     revalidate(v.geraetId);
@@ -567,7 +568,7 @@ export async function kontrolleStornieren(
   return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis> => {
 
     const geparst = StornoSchema.safeParse(eingabe);
-    if (!geparst.success) return festerFehler("Ungültige Eingabe.");
+    if (!geparst.success) return festerFehler(SEITE_VERALTET);
 
     let geraetId: string;
     try {
@@ -577,8 +578,8 @@ export async function kontrolleStornieren(
       }).from(bzKontrollen)
         .where(eq(bzKontrollen.id, geparst.data.kontrolleId))
         .get();
-      if (!kontrolle) return festerFehler("Kontrolle nicht gefunden.");
-      if (kontrolle.storniertAt !== null) return festerFehler("Kontrolle ist bereits storniert.");
+      if (!kontrolle) return festerFehler("Diese Kontrolle gibt es nicht mehr. Lade die Seite neu.");
+      if (kontrolle.storniertAt !== null) return festerFehler("Diese Kontrolle ist schon storniert. Lade die Seite neu.");
       geraetId = kontrolle.geraetId;
 
       db.update(bzKontrollen)
@@ -589,7 +590,7 @@ export async function kontrolleStornieren(
         ))
         .run();
     } catch {
-      return festerFehler("Kontrolle konnte nicht storniert werden.");
+      return festerFehler("Die Kontrolle konnte nicht storniert werden. Versuch es bitte noch einmal.");
     }
 
     revalidate(geraetId);
@@ -637,7 +638,7 @@ export async function beachtungSetzen(
       // verschieden und ergaeben ein Ereignis ohne Aenderung.
       protokolliereBeachtung(geraet.id, bzBeachtung(geraet).hinweis, hinweis);
     } catch {
-      return festerFehler("Beachtung konnte nicht gespeichert werden.");
+      return festerFehler("Die Beachtung konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
 
     revalidate(v.geraetId);

@@ -18,6 +18,7 @@ import { erledigtEingabe, kilometerEingabe, pruefungEingabe, reifensatzEingabe, 
 import { heute } from "../_lib/akte/heute";
 import { NichtGefunden } from "../_lib/daten";
 import { requireFahrzeugeVerwaltenAktion } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 const idSchema = z.string().min(1).max(64);
 const kennungGueltig = (id: unknown): id is string => idSchema.safeParse(id).success;
@@ -36,7 +37,7 @@ async function ausfuehren<E>(
   let daten = undefined as E;
   if (schema) {
     const e = schema.safeParse(eingabe);
-    if (!e.success) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: zodFehler(e.error) ?? undefined };
+    if (!e.success) return pruefFehler(e.error);
     daten = e.data;
   }
   return withAuditContext({ actor: auditActor(viewer) }, async () => {

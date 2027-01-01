@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { pruefFehler, SEITE_VERALTET } from "@/core/formular/fehler";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import {
@@ -87,7 +88,7 @@ const VIEWER = {
 const LISTENPFAD = "/m/lagerbuch/verwaltung/bz";
 /** IDA-379: der Kompressen-Verfall ist Pflicht — jede gueltige Kontrolle traegt ihn. */
 const KOMPRESSE = "2027-05";
-const LAGERORT_FEHLER = "Lagerort nicht gefunden oder inaktiv.";
+const LAGERORT_FEHLER = "Diesen Standort gibt es nicht mehr, oder er ist stillgelegt. Wähl einen anderen.";
 const REF_SNAPSHOT = "{\"streifenLot\":\"LOT-A\",\"level1Label\":\"L1\",\"level1Min\":40,\"level1Max\":60,\"level2Label\":\"L2\",\"level2Min\":250,\"level2Max\":350}";
 
 let t: TestDb;
@@ -285,7 +286,7 @@ describe("geraetSpeichern", () => {
         lagerortId,
       }, t.db);
 
-      expect(erg).toEqual({ ok: false, fehler: LAGERORT_FEHLER });
+      expect(erg).toEqual(pruefFehler({ lagerortId: LAGERORT_FEHLER }));
       expect(bzZeilen()).toEqual([]);
       expect(revalidiert).toEqual([]);
     },
@@ -308,7 +309,7 @@ describe("geraetSpeichern", () => {
       lagerortId: ENTNAHMEBOX_ID,
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: LAGERORT_FEHLER });
+    expect(erg).toEqual(pruefFehler({ lagerortId: LAGERORT_FEHLER }));
     expect(bzZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -337,8 +338,8 @@ describe("geraetSpeichern", () => {
       barcode: "DOPPELT",
     }, t.db);
 
-    expect(ohneLagerort).toEqual({ ok: false, fehler: "BZ-Gerät nicht gefunden." });
-    expect(mitKollision).toEqual({ ok: false, fehler: "BZ-Gerät nicht gefunden." });
+    expect(ohneLagerort).toEqual({ ok: false, fehler: "Dieses BZ-Gerät gibt es nicht mehr. Lade die Seite neu." });
+    expect(mitKollision).toEqual({ ok: false, fehler: "Dieses BZ-Gerät gibt es nicht mehr. Lade die Seite neu." });
     expect(bzZeilen()).toEqual([]);
     expect(t.db.select().from(geraete).all()).toHaveLength(1);
     expect(revalidiert).toEqual([]);
@@ -363,8 +364,8 @@ describe("geraetSpeichern", () => {
 
     expect(erg).toEqual({
       ok: false,
-      fehler: "Barcode bereits vergeben.",
-      feldFehler: { barcode: "Barcode bereits vergeben." },
+      fehler: "Diesen Barcode hat schon ein anderes Gerät.",
+      feldFehler: { barcode: "Diesen Barcode hat schon ein anderes Gerät." },
     });
     expect(bzZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -406,7 +407,7 @@ describe("geraetSpeichern", () => {
       lagerortId: "ort-aktiv",
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "BZ-Gerät konnte nicht gespeichert werden." });
+    expect(erg).toEqual({ ok: false, fehler: "Das BZ-Gerät konnte nicht gespeichert werden. Versuch es bitte noch einmal." });
     expect(fehlerVon(erg).fehler).not.toContain("BZ_SQL_GEHEIMNIS");
     expect(bzZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -417,7 +418,7 @@ describe("setGeraetAktiv", () => {
   it("lehnt eine ungueltige Eingabe ohne Schreiben oder Revalidierung ab", async () => {
     const erg = await setGeraetAktiv({ id: "", aktiv: "nein" }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Ungültige Eingabe." });
+    expect(erg).toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(bzZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -442,7 +443,7 @@ describe("setGeraetAktiv", () => {
 
     const erg = await setGeraetAktiv({ id: "bz-fehlt", aktiv: false }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "BZ-Gerät nicht gefunden." });
+    expect(erg).toEqual({ ok: false, fehler: "Dieses BZ-Gerät gibt es nicht mehr. Lade die Seite neu." });
     expect(bzZeilen()).toEqual(vorher);
     expect(revalidiert).toEqual([]);
   });
@@ -462,7 +463,7 @@ describe("setGeraetAktiv", () => {
 
     expect(erg).toEqual({
       ok: false,
-      fehler: "BZ-Gerätestatus konnte nicht geändert werden.",
+      fehler: "Der Status des BZ-Geräts konnte nicht geändert werden. Versuch es bitte noch einmal.",
     });
     expect(fehlerVon(erg).fehler).not.toContain("STATUS_GEHEIMNIS");
     expect(t.db.select().from(bzGeraete).where(eq(bzGeraete.id, id)).get()?.aktiv)
@@ -507,7 +508,7 @@ describe("geraetZuBarcode", () => {
 
     const erg = await geraetZuBarcode("BZ-1", t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "BZ-Gerät konnte nicht gesucht werden." });
+    expect(erg).toEqual({ ok: false, fehler: "Das BZ-Gerät konnte nicht gesucht werden. Versuch es bitte noch einmal." });
     expect(fehlerVon(erg).fehler).not.toMatch(/no such table|sqlite/i);
     expect(revalidiert).toEqual([]);
   });
@@ -625,10 +626,10 @@ describe("kontrolleErfassen", () => {
 
     expect(fehlerVon(erg)).toEqual({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
+      fehler: "Bitte mindestens einen Messwert eingeben. Der Verfall der Kompressen fehlt.",
       feldFehler: {
         level1Wert: "Bitte mindestens einen Messwert eingeben.",
-        kompresseVerfall: "Bitte Verfallsmonat auswählen.",
+        kompresseVerfall: "Der Verfall der Kompressen fehlt.",
       },
     });
     expect(kontrollZeilen()).toEqual([]);
@@ -693,7 +694,7 @@ describe("kontrolleErfassen", () => {
       level1Wert: 50,
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Gerät nicht gefunden." });
+    expect(erg).toEqual({ ok: false, fehler: "Dieses Gerät gibt es nicht mehr. Lade die Seite neu." });
     expect(kontrollZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -708,7 +709,7 @@ describe("kontrolleErfassen", () => {
     }, t.db);
 
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg).feldFehler?.kompresseVerfall).toBe("Verfall muss YYYY-MM sein");
+    expect(fehlerVon(erg).feldFehler?.kompresseVerfall).toBe("Der Verfall muss ein Monat sein, zum Beispiel 03/2027.");
     expect(kontrollZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -742,7 +743,7 @@ describe("kontrolleErfassen", () => {
 
     const erg = await kontrolleErfassen({ geraetId, level1Wert: 1, kompresseVerfall: KOMPRESSE }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Kontrolle konnte nicht gespeichert werden." });
+    expect(erg).toEqual({ ok: false, fehler: "Die Kontrolle konnte nicht gespeichert werden. Versuch es bitte noch einmal." });
     expect(fehlerVon(erg).fehler).not.toContain("KONTROLLE_GEHEIMNIS");
     expect(kontrollZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -871,7 +872,7 @@ describe("beachtungSetzen", () => {
 
     const erg = await beachtungSetzen({ geraetId: "gibtsnicht", hinweis: "x" }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "BZ-Gerät nicht gefunden." });
+    expect(erg).toEqual({ ok: false, fehler: "Dieses BZ-Gerät gibt es nicht mehr. Lade die Seite neu." });
     expect(sqliteAenderungen()).toBe(vorher);
     expect(revalidiert).toEqual([]);
     expect(protokoll).toEqual([]);
@@ -883,7 +884,7 @@ describe("beachtungSetzen", () => {
     const erg = await beachtungSetzen({ geraetId: id, hinweis: "x".repeat(501) }, t.db);
 
     expect(fehlerVon(erg).feldFehler?.hinweis)
-      .toBe("Hinweis ist zu lang (höchstens 500 Zeichen).");
+      .toBe("Der Hinweis darf höchstens 500 Zeichen lang sein.");
     expect(geraetZeile(id).beachtungHinweis).toBeNull();
   });
 
@@ -991,7 +992,7 @@ describe("kontrolleErfassen — Beachtung", () => {
     );
 
     expect(fehlerVon(erg).feldFehler?.kommentar)
-      .toBe("Hinweis ist zu lang (höchstens 500 Zeichen).");
+      .toBe("Der Hinweis darf höchstens 500 Zeichen lang sein.");
     // ⚠️ Die Kontrolle wird GAR NICHT erst geschrieben — `bz_kontrollen` ist
     // append-only, ein halber Vorgang bliebe fuer immer stehen.
     expect(kontrollZeilen()).toEqual([]);
@@ -1104,15 +1105,15 @@ describe("kontrolleStornieren", () => {
     adminRiegel.mockResolvedValue({ ...VIEWER, sub: "u-zweite" });
 
     expect(await kontrolleStornieren({ kontrolleId: id }, t.db))
-      .toEqual({ ok: false, fehler: "Kontrolle ist bereits storniert." });
+      .toEqual({ ok: false, fehler: "Diese Kontrolle ist schon storniert. Lade die Seite neu." });
     expect(kontrollZeilen()[0]).toMatchObject({ storniertAt: erster, storniertVon: "u-admin" });
     expect(revalidiert).toEqual([]);
   });
 
   it("meldet eine unbekannte Kontrolle und eine ungueltige Eingabe", async () => {
     expect(await kontrolleStornieren({ kontrolleId: "gibts-nicht" }, t.db))
-      .toEqual({ ok: false, fehler: "Kontrolle nicht gefunden." });
-    expect(await kontrolleStornieren({}, t.db)).toEqual({ ok: false, fehler: "Ungültige Eingabe." });
+      .toEqual({ ok: false, fehler: "Diese Kontrolle gibt es nicht mehr. Lade die Seite neu." });
+    expect(await kontrolleStornieren({}, t.db)).toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(revalidiert).toEqual([]);
   });
 
@@ -1127,7 +1128,7 @@ describe("kontrolleStornieren", () => {
     `);
 
     expect(await kontrolleStornieren({ kontrolleId: id }, t.db))
-      .toEqual({ ok: false, fehler: "Kontrolle konnte nicht storniert werden." });
+      .toEqual({ ok: false, fehler: "Die Kontrolle konnte nicht storniert werden. Versuch es bitte noch einmal." });
     expect(kontrollZeilen()[0].storniertAt).toBeNull();
     expect(revalidiert).toEqual([]);
   });

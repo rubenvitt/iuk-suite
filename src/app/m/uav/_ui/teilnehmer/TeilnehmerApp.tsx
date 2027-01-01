@@ -121,7 +121,7 @@ function TeilnehmerInsel({ ansicht }: { ansicht: "start" | "aufgabe" }) {
 
   // Nur für eine BESTÄTIGTE Teilnehmer-Identität starten: sonst würde ein
   // 401 von `/api/sync` (anon/admin) den Status auf „fehler" setzen, und der
-  // SyncStatus-Chip zeigte „Sync fehlgeschlagen" ausgerechnet auf dem
+  // SyncStatus-Chip zeigte „Noch nicht übertragen" ausgerechnet auf dem
   // Anmelde-Hinweis-Bildschirm, wo nie etwas synchronisiert werden soll.
   useEffect(() => {
     if (identity?.kind !== "participant") return;

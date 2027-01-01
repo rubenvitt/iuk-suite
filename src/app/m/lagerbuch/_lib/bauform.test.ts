@@ -1260,6 +1260,7 @@ describe("§7.1 — die Ansichtsklasse wird nicht still unterlaufen", () => {
     // Seit IDA-445 dazu `EinheitEingabe.tsx` (Einheit und Packung in „Neuer Artikel" und den Stammdaten)
     // und `AufStueckUmstellen.tsx` (Dialog in den Stammdaten der Schublade) — beide nur Verwaltung.
     // Seit IDA-476 `ReihenfolgeDialog.tsx` (Fachinhalt und Fachplan ordnen), nur Verwaltung.
+    // Seit IDA-537 `feldFehler.ts` (Feldsätze an antd-Formulare), nur Typen und nur Verwaltung.
     const VERWALTUNG = new Set([
       "Chip.tsx", "Plakette.tsx", "SeitenKopf.tsx", "Kachel.tsx",
       "Suchfeld.tsx", "Trefferanzeige.tsx", "LoeschDialog.tsx", "LoeschButton.tsx",
@@ -1267,6 +1268,7 @@ describe("§7.1 — die Ansichtsklasse wird nicht still unterlaufen", () => {
       "KategorieEingabe.tsx", "SammelDrawer.tsx", "OrtVerteilung.tsx", "Verwaltungsluft.tsx",
       "Fachgruppen.tsx", "Stammdaten.tsx", "LinkKnopf.tsx", "MonatsFeld.tsx", "FachFeld.tsx",
       "EinheitEingabe.tsx", "AufStueckUmstellen.tsx", "ReihenfolgeDialog.tsx",
+      "feldFehler.ts",
     ]);
     //
     // NACHTRAG 16.09.2026 (DRK-313): `auffuellen/` kommt als fuenfter Ast dazu.

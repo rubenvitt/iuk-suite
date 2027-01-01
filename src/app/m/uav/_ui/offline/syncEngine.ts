@@ -114,7 +114,7 @@ class SyncEngine {
    * VOR `start()` — also vor einer bestätigten Teilnehmer-Identität
    * (`TeilnehmerApp.tsx` startet die Engine erst dann) — nach der Debounce-
    * Zeit trotzdem einen echten `POST /api/sync` aus. Das Ergebnis war ein
-   * 401 und der `SyncStatus`-Chip zeigte „Sync fehlgeschlagen" schon auf dem
+   * 401 und der `SyncStatus`-Chip zeigte „Noch nicht übertragen" schon auf dem
    * Anmelde-Hinweis-Bildschirm. Ungefährlich für die Queue selbst (die Sweep-
    * Logik in `localStore.queueAnfuegen` läuft unabhängig davon weiter) —
    * `start()` stößt beim Aktivieren ohnehin sofort `triggerSync()` an, ein

@@ -205,7 +205,7 @@ export function ServiceTable({
     >
       <p style={{ marginBlock: 0 }}>Die Kachel verschwindet für alle. Das lässt sich nicht rückgängig machen.</p>
       {loeschFehler ? (
-        <Alert type="error" showIcon title="Der Dienst ließ sich nicht löschen." data-testid="dienst-loeschen-fehler" style={{ marginBlockStart: 12 }} />
+        <Alert type="error" showIcon title="Das Löschen hat nicht geklappt. Versuch es bitte noch einmal." data-testid="dienst-loeschen-fehler" style={{ marginBlockStart: 12 }} />
       ) : null}
     </Modal>
     </div>

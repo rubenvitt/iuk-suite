@@ -15,7 +15,7 @@ export type Db = BetterSQLite3Database<typeof schema>;
 
 export class NichtGefunden extends Error {
   constructor() {
-    super("Eintrag nicht gefunden");
+    super("Diesen Eintrag gibt es nicht mehr. Bitte lade die Seite neu.");
   }
 }
 const SCHON_VERGEBEN = { kennung: "Diese Kennung gibt es schon.", name: "Dieses Stichwort gibt es schon.", kurz: "Diese Kurzform gibt es schon." } as const;

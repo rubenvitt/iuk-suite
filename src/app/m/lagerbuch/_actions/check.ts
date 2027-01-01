@@ -78,19 +78,19 @@ const CheckSchema = z.object({
    */
   plomben: z.array(z.object({
     plombeId: z.string().min(1),
-    nummer: z.string().trim().max(64).nullable(),
+    nummer: z.string().trim().max(64, "Die Plombennummer darf höchstens 64 Zeichen lang sein.").nullable(),
   })).default([]),
   // Kann leer sein (Fahrzeug ohne Soll-Artikel, aber mit Geraeten). Der Flow
   // verhindert komplett leere Checks; serverseitig ist ein leerer
   // Positions-Check harmlos (bucht nichts).
   positionen: z.array(z.object({
     sollPositionId: z.string().min(1),
-    ist: z.coerce.number().int().min(0),
+    ist: z.coerce.number().int("Die gezählte Menge muss eine ganze Zahl sein.").min(0, "Die gezählte Menge darf nicht unter 0 liegen."),
     // Vom Helfer im Nachfuell-Schritt bestaetigte Menge. Serverseitig nur
     // angenommen, wo an der Position etwas fehlt (IDA-444: dann auch ueber die
     // Luecke hinaus), und ueber die Umlagerung an der Handlager-Verfuegbarkeit
     // gekappt.
-    nachfuellMenge: z.coerce.number().int().min(0),
+    nachfuellMenge: z.coerce.number().int("Die nachgefüllte Menge muss eine ganze Zahl sein.").min(0, "Die nachgefüllte Menge darf nicht unter 0 liegen."),
     /*
      * IDA-247: vom Helfer bestaetigte Menge, die von DIESER Position in die
      * Entnahmebox gewandert ist. Serverseitig auf den Ueberschuss ueber „OK
@@ -102,7 +102,7 @@ const CheckSchema = z.object({
      * hat zu viele Ursachen (verbraucht, verzaehlt, zu viel drauf). Gebucht
      * wird hier nur, was jemand in die Hand genommen und bestaetigt hat.
      */
-    boxMenge: z.coerce.number().int().min(0).default(0),
+    boxMenge: z.coerce.number().int("Die Menge aus der Box muss eine ganze Zahl sein.").min(0, "Die Menge aus der Box darf nicht unter 0 liegen.").default(0),
     /*
      * IDA-442: die Zählung, die beim Aufdecken des Fachs stand („Fach gezählt"). Nur gesendet, wenn
      * sie danach geändert wurde; die Verwaltung sieht dann einen Vermerk. Fehlt bei jedem Client von
@@ -122,18 +122,18 @@ const CheckSchema = z.object({
      */
     selbsttest: z.boolean().optional(),
     // IDA-461: das Ablaufdatum vom Erste-Hilfe-Kasten. OPTIONAL wie der Selbsttest (Entwürfe von vorher).
-    ablauf: z.string().regex(MONAT_REGEX).optional(),
+    ablauf: z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027.").optional(),
   })).default([]),
   flaschen: z.array(z.object({
     flascheId: z.string().min(1),
-    druckBar: z.coerce.number().int().min(0),
+    druckBar: z.coerce.number().int("Der Druck muss eine ganze Zahl sein.").min(0, "Der Druck darf nicht unter 0 liegen."),
     /*
      * IDA-448: getauscht gegen eine Reserveflasche, und der Verfall vom Etikett — beim Tausch der
      * der neuen Flasche (Pflicht), sonst nur, solange keins erfasst ist. Beide OPTIONAL: ein Entwurf
      * von vorher kennt sie nicht.
      */
     getauscht: z.boolean().optional(),
-    verfall: z.string().regex(MONAT_REGEX).nullable().optional(),
+    verfall: z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027.").nullable().optional(),
   }).refine((f) => !f.getauscht || Boolean(f.verfall), {
     message: "Für die getauschte Flasche fehlt der Verfall vom Etikett.",
   })).default([]),
@@ -154,12 +154,12 @@ const CheckSchema = z.object({
   verfaelle: z.array(z.union([
     z.object({
       sollPositionId: z.string().min(1),
-      verfall: z.union([z.string().regex(MONAT_REGEX), z.literal("")])
+      verfall: z.union([z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027."), z.literal("")])
         .nullable().transform((v) => v || null),
     }),
     z.object({
       artikelId: z.string().min(1),
-      verfall: z.union([z.string().regex(MONAT_REGEX), z.literal("")])
+      verfall: z.union([z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027."), z.literal("")])
         .nullable().transform((v) => v || null),
     }),
   ])).default([]),
@@ -275,7 +275,7 @@ export async function checkAbschluss(
       if (frueher) {
         const wert = frueher.fahrzeugId === v.fahrzeugId ? frueherAbschluss(frueher.id, frueher.ergebnis) : null;
         if (wert) return { ok: true, wert };
-        return { ok: false, grund: "eingabe", text: "Dieser Check passt nicht zu dieser Einheit." };
+        return { ok: false, grund: "eingabe", text: "Dieser Check gehört zu einer anderen Einheit. Bitte die Seite neu laden." };
       }
     }
 

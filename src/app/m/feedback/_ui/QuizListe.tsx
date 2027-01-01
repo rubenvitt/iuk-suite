@@ -130,7 +130,8 @@ export function QuizListe({ groupId, zeilen }: { groupId: number; zeilen: QuizZe
 
 function QuizAnlegen({ groupId }: { groupId: number }) {
   const [state, formAction, isPending] = useActionState(legeQuizAnAction, QUIZ_FORM_START);
-  const fehler = state.ok ? undefined : state.fieldErrors.titel;
+  const [geaendertBei, setGeaendertBei] = useState<unknown>(null);
+  const fehler = state.ok || geaendertBei === state ? undefined : state.fieldErrors.titel;
   return (
     <form
       action={formAction}
@@ -144,6 +145,7 @@ function QuizAnlegen({ groupId }: { groupId: number }) {
           placeholder="Titel"
           maxLength={TITEL_MAX}
           defaultValue={state.ok ? "" : (state.values.titel ?? "")}
+          onChange={() => setGeaendertBei(state)}
           status={fehler ? "error" : undefined}
           aria-invalid={fehler ? true : undefined}
           aria-describedby={fehler ? "quiz-neu-err" : undefined}

@@ -239,14 +239,14 @@ export async function setzeMitgliedschaft(
   const gruppe = gruppeAus(
     await abruf(transport, `${basis}/api/admin/user-groups/${encodeURIComponent(eingabe.gruppeId)}`, apiKey),
   );
-  if (!gruppe) throw new RechteFehler("Diese Gruppe gibt es in Pocket ID nicht.");
+  if (!gruppe) throw new RechteFehler("Diese Gruppe gibt es in Pocket ID nicht mehr. Lade die Seite neu.");
   if (gruppe.ldap) throw new RechteFehler("Diese Gruppe kommt aus LDAP und lässt sich hier nicht ändern.");
   if (!eingabe.mitglied && eingabe.personId === eingabe.selbstId && gruppe.name === suiteAdminGroup(env)) {
     throw new RechteFehler("Deine eigene Betriebsgruppe kannst du hier nicht abgeben.");
   }
 
   const roh = await abruf(transport, `${basis}/api/admin/users/${personId}/groups`, apiKey);
-  if (!Array.isArray(roh)) throw new RechteFehler("Pocket ID hat keine Gruppenliste geliefert.");
+  if (!Array.isArray(roh)) throw new RechteFehler("Pocket ID hat die Gruppen dieser Person nicht geliefert. Versuch es gleich noch einmal.");
   const vorher = roh.map(gruppeAus).filter((g) => g !== null).map((g) => g.id);
   const drin = vorher.includes(gruppe.id);
   if (drin === eingabe.mitglied) return { geaendert: false, gruppe };

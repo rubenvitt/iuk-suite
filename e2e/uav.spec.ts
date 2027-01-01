@@ -110,7 +110,7 @@ test("inaktiver Code wird mit Meldung abgewiesen (Check 8)", async ({ page }) =>
   // (`#__next-route-announcer__`) trägt ebenfalls `role="alert"` und macht den
   // Locator sonst mehrdeutig — `#login-fehler` ist die konkrete ID aus
   // `_ui/teilnehmer/LoginForm.tsx`.
-  await expect(page.locator("#login-fehler")).toHaveText("Ungültiger oder inaktiver Code.");
+  await expect(page.locator("#login-fehler")).toContainText("Dieser Code gilt nicht oder nicht mehr.");
   // Bleibt auf /login stehen statt eines echten Redirects auf "/".
   await expect(page).toHaveURL(/\/login/);
 });
@@ -409,14 +409,14 @@ test("Erfassung offline → online → in der Verwaltung sichtbar (Check 7)", as
   expect(antwort.status()).toBe(200);
 
   /*
-   * „Synchronisiert" ist seit 2026-08-29 eine BESTAETIGUNG UND KEIN DAUERZUSTAND
+   * „Alles übertragen" ist seit 2026-08-29 eine BESTAETIGUNG UND KEIN DAUERZUSTAND
    * (`_ui/teilnehmer/SyncStatus.tsx`): der Chip zeigt sich nur noch nach einer
    * Stoerung — hier also genau nach dem Offline-Fenster oben — und blendet sich
    * nach sechs Sekunden aus. Die Zusage gilt deshalb unveraendert, aber sie hat
    * ein Zeitfenster; ohne die vorangehende Offline-Phase gaebe es den Chip gar
    * nicht mehr zu sehen.
    */
-  await expect(page.getByText("Synchronisiert")).toBeVisible();
+  await expect(page.getByText("Alles übertragen")).toBeVisible();
 
   // Als Admin (devLogin mit Gruppe, frischer Kontext) das Detail öffnen:
   // `anzahl` für 1-1 ist jetzt 1 mehr als der Zähler von vor der Erfassung

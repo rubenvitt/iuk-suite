@@ -105,7 +105,7 @@ describe("radio-csv: die fuenf Klassen", () => {
     });
 
     expect(ergebnis.klasse).toBe("error");
-    expect(ergebnis.fehler, "die Fehlerzeile traegt einen eigenen Text").toBe("Leere ISSI");
+    expect(ergebnis.fehler, "die Fehlerzeile traegt einen eigenen Text").toBe("In dieser Zeile fehlt die ISSI.");
     expect(KLASSEN_WOERTER.error.wort, "und die Klasse traegt ihr Wort").toBe("Fehler");
   });
 });
@@ -116,7 +116,7 @@ describe("radio-csv: die Klassifikation einer Zeile", () => {
     for (const issi of ["", "   ", "\t"]) {
       const ergebnis = klassifiziereZeile({ eingehend: { issi }, bestehend: null, rolle: "admin" });
       expect(ergebnis.klasse, `ISSI "${issi}"`).toBe("error");
-      expect(ergebnis.fehler).toBe("Leere ISSI");
+      expect(ergebnis.fehler).toBe("In dieser Zeile fehlt die ISSI.");
       expect(ergebnis.aenderungen).toEqual([]);
     }
   });
@@ -245,8 +245,8 @@ describe("radio-csv: die Klassifikation vieler Zeilen", () => {
 
     expect(zeilen[0]?.klasse, "das erste Vorkommen bleibt gueltig").toBe("updated");
     expect(zeilen[1]?.klasse).toBe("error");
-    expect(zeilen[1]?.fehler).toBe("Duplikat in Datei");
-    expect(zeilen[2]?.fehler, "auch jedes weitere Vorkommen").toBe("Duplikat in Datei");
+    expect(zeilen[1]?.fehler).toBe("Diese ISSI steht mehrfach in der Datei.");
+    expect(zeilen[2]?.fehler, "auch jedes weitere Vorkommen").toBe("Diese ISSI steht mehrfach in der Datei.");
   });
 
   it("zwei leere ISSI ergeben zweimal Leere ISSI, nicht Duplikat in Datei", () => {
@@ -273,8 +273,8 @@ describe("radio-csv: die Klassifikation vieler Zeilen", () => {
       rolle: "admin",
     });
 
-    expect(zeilen[0]?.fehler).toBe("Leere ISSI");
-    expect(zeilen[1]?.fehler).toBe("Leere ISSI");
+    expect(zeilen[0]?.fehler).toBe("In dieser Zeile fehlt die ISSI.");
+    expect(zeilen[1]?.fehler).toBe("In dieser Zeile fehlt die ISSI.");
     expect(zusammenfassung.error).toBe(2);
   });
 

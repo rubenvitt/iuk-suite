@@ -46,7 +46,10 @@ export function FahrzeugFormular({ eintrag, onFertig }: { eintrag: FahrzeugDTO |
   const [feldFehler, setFeldFehler] = useState<FeldFehler>({});
   const [laeuft, setLaeuft] = useState(false);
   const basis = useId();
-  const setze = <K extends keyof Zustand>(feld: K, wert: Zustand[K]) => setZ((alt) => ({ ...alt, [feld]: wert }));
+  const setze = <K extends keyof Zustand>(feld: K, wert: Zustand[K]) => {
+    setZ((alt) => ({ ...alt, [feld]: wert }));
+    setFeldFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => k !== feld)));
+  };
 
   function absenden(ereignis: FormEvent<HTMLFormElement>): void {
     ereignis.preventDefault();
@@ -62,6 +65,7 @@ export function FahrzeugFormular({ eintrag, onFertig }: { eintrag: FahrzeugDTO |
         }
         setFehler(ergebnis.fehler);
         setFeldFehler(ergebnis.feldFehler ?? {});
+        document.getElementById(`${basis}-${Object.keys(ergebnis.feldFehler ?? {})[0]}`)?.focus();
       })
       .catch(() => setFehler("Speichern ist fehlgeschlagen. Bitte noch einmal versuchen."))
       .finally(() => setLaeuft(false));
@@ -73,6 +77,7 @@ export function FahrzeugFormular({ eintrag, onFertig }: { eintrag: FahrzeugDTO |
         id={`${basis}-${feld}`}
         value={z[feld]}
         status={feldFehler[feld] ? "error" : undefined}
+        aria-invalid={feldFehler[feld] ? true : undefined}
         aria-describedby={feldFehler[feld] ? `${basis}-${feld}-fehler` : hilfe ? `${basis}-${feld}-hilfe` : undefined}
         onChange={(e) => setze(feld, e.target.value)}
       />
@@ -102,6 +107,8 @@ export function FahrzeugFormular({ eintrag, onFertig }: { eintrag: FahrzeugDTO |
           value={z.bemerkung}
           autoSize={{ minRows: 2, maxRows: 6 }}
           status={feldFehler.bemerkung ? "error" : undefined}
+          aria-invalid={feldFehler.bemerkung ? true : undefined}
+          aria-describedby={feldFehler.bemerkung ? `${basis}-bemerkung-fehler` : undefined}
           onChange={(e) => setze("bemerkung", e.target.value)}
         />
       </Feld>

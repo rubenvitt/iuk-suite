@@ -381,7 +381,7 @@ export function pruefeInhaltstyp(eingabe: MimeEingabe): MimeBefund {
   if (praefix.length === 0 || gesamtGroesse === 0) {
     return ablehnung(
       "kein-inhalt",
-      "Die Datei enthält keine Bytes und lässt sich deshalb keinem Format zuordnen.",
+      "Die Datei ist leer.",
     );
   }
 
@@ -415,8 +415,7 @@ export function pruefeInhaltstyp(eingabe: MimeEingabe): MimeBefund {
     if (istUtf8Text(praefix, abgeschnitten)) {
       return ablehnung(
         "text-nicht-ausgewiesen",
-        "Der Inhalt ist Text, wird aber nicht als solcher ausgewiesen. Reiner Text wird nur " +
-          "als .txt mit dem Inhaltstyp text/plain angenommen.",
+        "Die Datei enthält reinen Text. Textdateien werden nur mit der Endung .txt angenommen.",
       );
     }
     return ablehnung(
@@ -428,7 +427,7 @@ export function pruefeInhaltstyp(eingabe: MimeEingabe): MimeBefund {
   if (!istUtf8Text(praefix, abgeschnitten)) {
     return ablehnung(
       "text-nicht-utf8",
-      "Die Datei ist als Text angegeben, ihr Inhalt ist aber kein gültiges UTF-8.",
+      "Die Textdatei lässt sich nicht lesen. Speicher sie als UTF-8 und lade sie noch einmal hoch.",
     );
   }
 

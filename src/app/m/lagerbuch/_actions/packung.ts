@@ -15,6 +15,7 @@ import {
 import { restJeChargeUndOrt } from "../_lib/lesepfade/bestand";
 import { UMSTELLUNG_PRAEFIX } from "../_lib/vorgang";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 /**
  * IDA-445 — EINEN ARTIKEL VON PACKUNG AUF STÜCK UMSTELLEN.
@@ -42,11 +43,11 @@ const UmstellSchema = z.object({
   artikelId: z.string().min(1),
   /** Wie viele Stück in einer Packung der bisherigen Einheit sind. */
   faktor: z.coerce.number().int()
-    .min(PACKUNG_MENGE_MIN, `Mindestens ${PACKUNG_MENGE_MIN}.`)
-    .max(PACKUNG_MENGE_MAX, `Höchstens ${PACKUNG_MENGE_MAX}.`),
+    .min(PACKUNG_MENGE_MIN, `In einer Packung müssen mindestens ${PACKUNG_MENGE_MIN} sein.`)
+    .max(PACKUNG_MENGE_MAX, `In einer Packung dürfen höchstens ${PACKUNG_MENGE_MAX} sein.`),
   /** Die neue Einheit; Standard „Stk.". */
-  einheit: z.string().trim().min(1, "Bitte eine Einheit angeben.")
-    .max(EINHEIT_MAX_LAENGE, `Höchstens ${EINHEIT_MAX_LAENGE} Zeichen.`).optional(),
+  einheit: z.string().trim().min(1, "Die Einheit fehlt.")
+    .max(EINHEIT_MAX_LAENGE, `Die Einheit darf höchstens ${EINHEIT_MAX_LAENGE} Zeichen lang sein.`).optional(),
 });
 
 export type Umstellung = { umgebucht: number; soll: number };
@@ -62,7 +63,7 @@ export async function stelleAufStueckUm(
       v = UmstellSchema.parse(eingabe);
     } catch (e) {
       const feldFehler = zodFehler(e);
-      return { ok: false, fehler: "Bitte die markierten Felder prüfen.", ...(feldFehler ? { feldFehler } : {}) };
+      return pruefFehler(feldFehler);
     }
     const neu = v.einheit ?? STUECK;
 

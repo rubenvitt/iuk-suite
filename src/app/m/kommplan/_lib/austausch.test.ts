@@ -45,7 +45,7 @@ describe("Austauschformat .kommplan.json", () => {
   it("weist fremde, neuere und kaputte Dateien mit einem lesbaren Satz ab", () => {
     expect(lesePlanDatei({ hallo: 1 })).toEqual({ ok: false, fehler: "Das ist keine Plandatei der Kommunikationspläne." });
     expect(lesePlanDatei(null)).toMatchObject({ ok: false });
-    expect(lesePlanDatei({ format: AUSTAUSCH_FORMAT, version: 1 })).toEqual({ ok: false, fehler: "Die Datei ist unvollständig." });
+    expect(lesePlanDatei({ format: AUSTAUSCH_FORMAT, version: 1 })).toEqual({ ok: false, fehler: "Die Datei ist unvollständig. Exportiere den Plan bitte noch einmal." });
     const gut = { format: AUSTAUSCH_FORMAT, version: AUSTAUSCH_VERSION, plan: { titel: "X", typ: "fernmeldeskizze", anlass: null, datum: null, inhalt: BEISPIELE[0].inhalt } };
     expect(lesePlanDatei(gut)).toMatchObject({ ok: true, vorlage: false, angaben: { titel: "X", typ: "fernmeldeskizze" } });
     expect(lesePlanDatei({ ...gut, version: AUSTAUSCH_VERSION + 1 })).toMatchObject({ ok: false, fehler: expect.stringContaining("neueren Fassung") });

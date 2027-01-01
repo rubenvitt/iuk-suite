@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { App } from "antd";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { App, type FormInstance } from "antd";
 import type { Ergebnis } from "../_lib/typen";
 
 /** Die Aktion kam nicht an oder warf (Netz weg, neuer Stand ausgerollt): keine Fehlerseite, nur der Satz. */
@@ -38,5 +38,21 @@ export function useAktion() {
       }
     });
   };
-  return { laeuft, feldFehler, setFeldFehler, fuehreAus };
+  /** Eine Änderung am Feld nimmt seine Markierung weg. */
+  const geaendert = (feld: string) => setFeldFehler((alt) => (alt[feld] ? Object.fromEntries(Object.entries(alt).filter(([k]) => k !== feld)) : alt));
+  return { laeuft, feldFehler, setFeldFehler, geaendert, fuehreAus };
+}
+
+/**
+ * Setzt die Sätze des Servers an die Felder des Formulars und den Fokus ins erste. Die Rückgabe gehört in
+ * `onValuesChange`: ein Feld ohne `rules` verliert seinen Satz beim Ändern sonst nicht.
+ */
+export function useFormFehler<W>(form: FormInstance<W>, feldFehler: Record<string, string>): (geaendert: object) => void {
+  useEffect(() => {
+    const felder = form.getFieldsError().map(({ name }) => ({ name, errors: [feldFehler[name.join(".")]].filter(Boolean) }));
+    form.setFields(felder as Parameters<typeof form.setFields>[0]);
+    const erstes = felder.find((f) => f.errors.length);
+    if (erstes) form.focusField(erstes.name as Parameters<typeof form.focusField>[0]);
+  }, [form, feldFehler]);
+  return (geaendert) => form.setFields(Object.keys(geaendert).map((name) => ({ name, errors: [] })) as unknown as Parameters<typeof form.setFields>[0]);
 }

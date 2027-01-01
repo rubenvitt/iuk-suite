@@ -3,7 +3,8 @@
 import { useActionState, useRef } from "react";
 import { Button } from "antd";
 import { einplanenAction } from "../actions";
-import { FORM_START, feldFehler, feldWert } from "../_lib/formState";
+import { FORM_START, feldWert } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import type { AufgabeRow } from "../_db/schema";
 import { dauerOptionen } from "../_lib/anzeige";
 import { DatumFeld, WahlFeld, ZeitFeld } from "./Felder";
@@ -76,9 +77,10 @@ export function EinplanenFormular({
     formAction(daten);
   };
 
-  const planDatumFehler = feldFehler(state, "planDatum");
-  const planUhrzeitFehler = feldFehler(state, "planUhrzeit");
-  const dauerFehler = feldFehler(state, "dauerMinuten");
+  const marken = useFeldMarken(state, formRef);
+  const planDatumFehler = marken.fehler("planDatum");
+  const planUhrzeitFehler = marken.fehler("planUhrzeit");
+  const dauerFehler = marken.fehler("dauerMinuten");
 
   const idPlanDatum = `${idPrefix}-planDatum`;
   const idPlanUhrzeit = `${idPrefix}-planUhrzeit`;
@@ -89,6 +91,7 @@ export function EinplanenFormular({
     <WahlEntwurfKontext.Provider value={entwurf.wahl}>
     <form
       ref={formRef}
+      onChange={marken.beiEingabe}
       action={absenden}
       style={{ display: "flex", flexDirection: "column", gap: SPACE.md, maxWidth: 480 }}
     >
@@ -104,6 +107,7 @@ export function EinplanenFormular({
           name="planDatum"
           wert={feldWert(state, "planDatum", task.planDatum ?? "")}
           fehler={planDatumFehler}
+          beiAenderung={marken.aendern}
           beschriebenVon={planDatumFehler ? `${idPlanDatum}-err` : undefined}
         />
         {planDatumFehler ? (
@@ -122,6 +126,7 @@ export function EinplanenFormular({
           name="planUhrzeit"
           wert={feldWert(state, "planUhrzeit", task.planUhrzeit ?? "")}
           fehler={planUhrzeitFehler}
+          beiAenderung={marken.aendern}
           beschriebenVon={planUhrzeitFehler ? `${idPlanUhrzeit}-err` : undefined}
         />
         {planUhrzeitFehler ? (
@@ -142,6 +147,7 @@ export function EinplanenFormular({
           wert={vorgabeDauer}
           optionen={dauerOptionen(vorgabeDauer)}
           fehler={dauerFehler}
+          beiAenderung={marken.aendern}
           beschriebenVon={dauerFehler ? `${idDauerMinuten}-err` : undefined}
         />
         {dauerFehler ? (

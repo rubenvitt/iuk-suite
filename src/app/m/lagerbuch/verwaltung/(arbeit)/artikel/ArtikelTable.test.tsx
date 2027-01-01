@@ -832,13 +832,13 @@ describe("ArtikelTable: ausgeblendete Kategorien (DRK-294)", () => {
 
   it("nennt einen abgelehnten und einen abgebrochenen Speicherversuch mit festem Satz", async () => {
     mocks.setzeAusgeblendeteKategorien
-      .mockResolvedValueOnce({ ok: false, fehler: "Die Auswahl konnte nicht gespeichert werden." })
+      .mockResolvedValueOnce({ ok: false, fehler: "Die Auswahl konnte nicht gespeichert werden. Versuch es bitte noch einmal." })
       .mockRejectedValueOnce(new Error("internes Framework-Geheimnis"));
     await mount(<ArtikelTable zeilen={ZEILEN} fahrzeuge={FAHRZEUGE} />);
 
     await kategorieWaehlen("Technik");
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Die Auswahl konnte nicht gespeichert werden."),
+      () => (document.body.textContent ?? "").includes("Die Auswahl konnte nicht gespeichert werden. Versuch es bitte noch einmal."),
       "abgelehnte Speicherung",
     );
 
@@ -1021,7 +1021,7 @@ describe("NeuArtikel", () => {
     await submitNeuArtikel();
 
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Artikel konnte nicht angelegt werden."),
+      () => (document.body.textContent ?? "").includes("Der Artikel konnte nicht angelegt werden. Versuch es bitte noch einmal."),
       "fester Laufzeitfehler",
     );
     expect(document.body.textContent).not.toContain("internes Framework-Geheimnis");

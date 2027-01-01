@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { eq } from "drizzle-orm";
 import { artikel } from "../_db/schema";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
@@ -100,15 +101,17 @@ describe("createArtikel", () => {
     [
       { name: "  ", einheit: "Stk", fach: "A1", mindestbestand: 1 },
       "name",
+      "Der Name fehlt.",
     ],
     [
       { name: "Kompressen", einheit: "Stk", fach: "A1", mindestbestand: -1 },
       "mindestbestand",
+      "Der Mindestbestand darf nicht unter 0 liegen.",
     ],
-  ])("weist ungültige Eingaben am Feld zurück, ohne zu schreiben", async (eingabe, feld) => {
+  ])("weist ungültige Eingaben am Feld zurück, ohne zu schreiben", async (eingabe, feld, satz) => {
     const erg = alsFehler(await createArtikel(eingabe, t.db));
 
-    expect(erg.fehler).toBe("Bitte die markierten Felder prüfen.");
+    expect(erg.fehler).toBe(satz);
     expect(erg.feldFehler).toHaveProperty(feld);
     expect(t.db.select().from(artikel).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -194,16 +197,16 @@ describe("updateArtikel", () => {
   });
 
   it.each([
-    [{ mindestbestand: -1 }, "mindestbestand"],
-    [{ fach: "   " }, "fach"],
-    [{ name: "   " }, "name"],
-  ])("weist ungültige Änderungen zurück, ohne den Artikel zu verändern", async (eingabe, feld) => {
+    [{ mindestbestand: -1 }, "mindestbestand", "Der Mindestbestand darf nicht unter 0 liegen."],
+    [{ fach: "   " }, "fach", "Das Fach fehlt."],
+    [{ name: "   " }, "name", "Der Name fehlt."],
+  ])("weist ungültige Änderungen zurück, ohne den Artikel zu verändern", async (eingabe, feld, satz) => {
     artikelAnlegen();
     const vorher = artikelMitId("art-1");
 
     const erg = alsFehler(await updateArtikel("art-1", eingabe, t.db));
 
-    expect(erg.fehler).toBe("Bitte die markierten Felder prüfen.");
+    expect(erg.fehler).toBe(satz);
     expect(erg.feldFehler).toHaveProperty(feld);
     expect(artikelMitId("art-1")).toEqual(vorher);
     expect(revalidiert).toEqual([]);
@@ -315,7 +318,7 @@ describe("setArtikelAktiv", () => {
 
     const erg = alsFehler(await setArtikelAktiv({ id: "art-1", aktiv: "nein" }, t.db));
 
-    expect(erg.fehler).toBe("Ungültige Eingabe.");
+    expect(erg.fehler).toBe(SEITE_VERALTET);
     expect(artikelMitId("art-1")).toEqual(vorher);
     expect(revalidiert).toEqual([]);
   });

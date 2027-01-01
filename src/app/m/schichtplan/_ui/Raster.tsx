@@ -355,7 +355,7 @@ function Helferleiste({ p, a, helfer, katalog, zuteilen }: {
         <span className={s.neben}>{liste.length} von {helfer.length}</span>
       </div>
       <Input allowClear placeholder="Name suchen" value={suche} onChange={(e) => setSuche(e.target.value)} prefix={<Icons8Ikone name="search" groesse={16} />} aria-label="Helfer suchen" />
-      <Select allowClear placeholder="Mindestens Qualifikation" value={quali} onChange={(v) => setQuali(v ?? null)} options={katalog.map((q) => ({ value: q.kurz, label: q.name === q.kurz ? q.kurz : `${q.name} (${q.kurz})` }))} showSearch={{ optionFilterProp: "label" }} aria-label="Nach Qualifikation filtern" />
+      <Select allowClear placeholder="Mindestens Qualifikation" value={quali} onChange={(v) => setQuali(v ?? null)} options={katalog.map((q) => ({ value: q.kurz, label: q.name === q.kurz ? q.kurz : `${q.name} (${q.kurz})` }))} aria-label="Nach Qualifikation filtern" />
       <Segmented<"alle" | "frei"> block value={nur} onChange={setNur} options={[{ label: "Alle", value: "alle" }, { label: "Nicht eingeteilt", value: "frei" }]} />
       <div className={s.leisteListe}>
         {liste.map((h) => {

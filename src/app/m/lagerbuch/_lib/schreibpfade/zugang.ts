@@ -302,7 +302,7 @@ function zugangsCharge(tx: Tx, artikelId: string, charge: ZugangCharge): string 
     chargeId = charge.chargeId;
     const zeile = tx.select().from(chargen).where(eq(chargen.id, chargeId)).get();
     if (!zeile || zeile.artikelId !== artikelId) {
-      throw new BuchungAbgewiesen("Charge gehört nicht zu diesem Artikel");
+      throw new BuchungAbgewiesen("Diese Charge gehört nicht zu diesem Artikel. Lade die Seite neu.");
     }
   }
 

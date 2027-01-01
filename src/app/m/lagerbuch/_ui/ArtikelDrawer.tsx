@@ -23,6 +23,7 @@ import {
   Space,
   Switch,
   Tabs,
+  type FormInstance,
   type FormRule,
   type InputRef,
 } from "antd";
@@ -65,6 +66,7 @@ import { MonatsFeld } from "./MonatsFeld";
 import { OrtVerteilung } from "./OrtVerteilung";
 import { Plakette } from "./Plakette";
 import styles from "./verwaltung.module.css";
+import { loescheMarkierung, markiereFelder } from "./feldFehler";
 
 export const NEUE_CHARGE = "__neu__";
 
@@ -112,19 +114,6 @@ const JOURNAL_PFAD = "/verwaltung/journal";
 
 /** Rot vor gelb vor gruen: was Aufmerksamkeit verlangt, gehoert nach oben. */
 const AMPEL_RANG = ["rot", "gelb", "gruen"] as const;
-
-type SuchOption = {
-  label?: ReactNode;
-  keywords?: string;
-};
-
-/** Gemeinsame Suche fuer Charge und Fahrzeug: sichtbarer Text plus Kennung. */
-export function zielFilter(eingabe: string, option?: SuchOption): boolean {
-  const nadel = eingabe.trim().toLocaleLowerCase("de");
-  const label = typeof option?.label === "string" ? option.label : "";
-  const text = `${label} ${option?.keywords ?? ""}`.toLocaleLowerCase("de");
-  return text.includes(nadel);
-}
 
 /**
  * FALLE 24 — DEN FOKUS NUR SETZEN, WENN ER VERLOREN IST.
@@ -294,6 +283,8 @@ export function ArtikelDrawer({
   const fokusNachModuswechsel = useRef(false);
   const bearbeitenKnopf = useRef<HTMLButtonElement>(null);
   const nameFeld = useRef<InputRef>(null);
+  /** Kein `useForm`: dessen Speicher überlebte das Abbrechen und zeigte beim nächsten Öffnen alte Werte. */
+  const stammdatenForm = useRef<FormInstance<StammdatenWerte>>(null);
   const [zugangForm] = Form.useForm<ZugangWerte>();
   const [entnahmeForm] = Form.useForm<EntnahmeWerte>();
   const [umlagerForm] = Form.useForm<UmlagerWerte>();
@@ -326,7 +317,7 @@ export function ArtikelDrawer({
       return true;
     } catch {
       if (generation === ladeGeneration.current) {
-        setFehler("Artikeldetails konnten nicht geladen werden.");
+        setFehler("Die Artikeldetails konnten nicht geladen werden. Versuch es bitte noch einmal.");
       }
       return false;
     }
@@ -347,7 +338,7 @@ export function ArtikelDrawer({
       },
       () => {
         if (!verworfen && generation === ladeGeneration.current) {
-          setFehler("Artikeldetails konnten nicht geladen werden.");
+          setFehler("Die Artikeldetails konnten nicht geladen werden. Versuch es bitte noch einmal.");
         }
       },
     );
@@ -453,10 +444,8 @@ export function ArtikelDrawer({
         if (Object.keys(aenderung).length > 0) {
           const ergebnis = await updateArtikel(id, aenderung);
           if (!ergebnis.ok) {
-            // IDA-445: die Packungsregeln prüft das Formular schon; was der Server anders sieht,
-            // steht mit seinem Satz da, nicht nur als „Bitte die markierten Felder prüfen".
-            const feld = Object.values(ergebnis.feldFehler ?? {})[0];
-            setFehler(feld ?? ergebnis.fehler, "stammdaten");
+            markiereFelder(stammdatenForm.current, ergebnis.feldFehler);
+            setFehler(ergebnis.fehler, "stammdaten");
             return;
           }
         }
@@ -471,7 +460,7 @@ export function ArtikelDrawer({
         await laden();
         modusWechseln(false);
       } catch {
-        setFehler("Artikeldaten konnten nicht gespeichert werden.", "stammdaten");
+        setFehler("Die Artikeldaten konnten nicht gespeichert werden. Versuch es bitte noch einmal.", "stammdaten");
       }
     });
   }
@@ -521,6 +510,7 @@ export function ArtikelDrawer({
       try {
         const ergebnis = await bucheZugang(eingabe);
         if (!ergebnis.ok) {
+          markiereFelder(zugangForm, ergebnis.feldFehler);
           setFehler(ergebnis.fehler, "zugang");
           return;
         }
@@ -528,7 +518,7 @@ export function ArtikelDrawer({
         verfallUngueltig.current = null;
         zugangForm.resetFields();
       } catch {
-        setFehler("Zugang konnte nicht gebucht werden.", "zugang");
+        setFehler("Der Zugang konnte nicht gebucht werden. Versuch es bitte noch einmal.", "zugang");
       }
     });
   }
@@ -549,13 +539,14 @@ export function ArtikelDrawer({
       try {
         const ergebnis = await bucheEntnahme(eingabe);
         if (!ergebnis.ok) {
+          markiereFelder(entnahmeForm, ergebnis.feldFehler);
           setFehler(ergebnis.fehler, "entnahme");
           return;
         }
         await laden();
         entnahmeForm.resetFields();
       } catch {
-        setFehler("Entnahme konnte nicht gebucht werden.", "entnahme");
+        setFehler("Die Entnahme konnte nicht gebucht werden. Versuch es bitte noch einmal.", "entnahme");
       }
     });
   }
@@ -576,13 +567,14 @@ export function ArtikelDrawer({
       try {
         const ergebnis = await bucheUmlagerung(eingabe);
         if (!ergebnis.ok) {
+          markiereFelder(umlagerForm, ergebnis.feldFehler);
           setFehler(ergebnis.fehler, "umlagern");
           return;
         }
         await laden();
         umlagerForm.resetFields();
       } catch {
-        setFehler("Umlagerung konnte nicht gebucht werden.", "umlagern");
+        setFehler("Die Umlagerung konnte nicht gebucht werden. Versuch es bitte noch einmal.", "umlagern");
       }
     });
   }
@@ -729,6 +721,7 @@ export function ArtikelDrawer({
       <Form<ZugangWerte>
         key="zugang"
         form={zugangForm}
+        onValuesChange={(geaendert) => loescheMarkierung(zugangForm, geaendert)}
         layout="vertical"
         disabled={busy || !artikel.artikel.aktiv}
         initialValues={{
@@ -758,8 +751,6 @@ export function ArtikelDrawer({
           <Form.Item name="chargeId" label="Charge" rules={CHARGE_REGELN}>
             <Select
               aria-label="Charge"
-              showSearch
-              filterOption={zielFilter}
               options={chargeOptionen}
               virtual={false}
             />
@@ -776,12 +767,10 @@ export function ArtikelDrawer({
               title: "„Handlager ohne Schrank“ heißt: noch nicht einsortiert.",
               icon: <Ikone name="info" groesse={14} />,
             }}
-            rules={[{ required: true, message: "Bitte einen Ort wählen" }]}
+            rules={[{ required: true, message: "Wähl aus, wohin das Material kommt." }]}
           >
             <Select
               aria-label="Wohin"
-              showSearch
-              optionFilterProp="label"
               options={zielOrtOptionen}
             />
           </Form.Item>
@@ -871,6 +860,7 @@ export function ArtikelDrawer({
       <Form<EntnahmeWerte>
         key="entnahme"
         form={entnahmeForm}
+        onValuesChange={(geaendert) => loescheMarkierung(entnahmeForm, geaendert)}
         layout="vertical"
         disabled={busy}
         initialValues={{ menge: 1 }}
@@ -900,8 +890,6 @@ export function ArtikelDrawer({
               aria-label="Ziel-Einheit"
               placeholder="Handlager (Verbrauch)"
               allowClear
-              showSearch
-              filterOption={zielFilter}
               options={fahrzeugOptionen}
               virtual={false}
             />
@@ -947,6 +935,7 @@ export function ArtikelDrawer({
       <Form<UmlagerWerte>
         key="umlager"
         form={umlagerForm}
+        onValuesChange={(geaendert) => loescheMarkierung(umlagerForm, geaendert)}
         layout="vertical"
         disabled={busy}
         initialValues={{ menge: 1 }}
@@ -957,8 +946,6 @@ export function ArtikelDrawer({
           <Form.Item name="chargeId" label="Charge" rules={CHARGE_REGELN}>
             <Select
               aria-label="Umlagerung Charge"
-              showSearch
-              filterOption={zielFilter}
               /*
                * IDA-235 — WO DIE CHARGE LIEGT, STEHT IN DER OPTION. Bis
                * hierher las man es aus der Chargentabelle unter dem
@@ -990,7 +977,7 @@ export function ArtikelDrawer({
           <Form.Item
             name="vonLagerortId"
             label="Von"
-            rules={[{ required: true, message: "Bitte den Quellort wählen" }]}
+            rules={[{ required: true, message: "Wähl den Ort, von dem umgelagert wird." }]}
           >
             <Select
               aria-label="Von"
@@ -1021,12 +1008,10 @@ export function ArtikelDrawer({
           <Form.Item
             name="nachLagerortId"
             label="Nach"
-            rules={[{ required: true, message: "Bitte den Zielort wählen" }]}
+            rules={[{ required: true, message: "Wähl den Ort, zu dem umgelagert wird." }]}
           >
             <Select
               aria-label="Nach"
-              showSearch
-              optionFilterProp="label"
               // Der gewaehlte Quellort faellt heraus: „von A nach A" ist
               // keine Umlagerung, und der Server lehnt sie ohnehin ab.
               options={artikel.zielOrte
@@ -1158,6 +1143,8 @@ export function ArtikelDrawer({
     return (
       <Abschnitt titel="Stammdaten bearbeiten">
         <Form<StammdatenWerte>
+          ref={stammdatenForm}
+          onValuesChange={(geaendert) => loescheMarkierung(stammdatenForm.current, geaendert)}
           layout="vertical"
           disabled={busy}
           initialValues={{

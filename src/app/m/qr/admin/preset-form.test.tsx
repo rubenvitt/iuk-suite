@@ -18,6 +18,7 @@ vi.mock("@/app/m/qr/actions", () => ({
 }));
 
 import { PresetForm } from "@/app/m/qr/admin/preset-form";
+import { KEINE_WEB_ADRESSE } from "@/app/m/qr/_lib/url";
 import { QR_MAX_LENGTH } from "@/app/m/qr/_lib/qr";
 import { exists, fill, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
 import type { Preset } from "@/app/m/qr/_lib/types";
@@ -211,7 +212,7 @@ describe("PresetForm — Entwurf auf dem Geraet (IDA-358)", () => {
     expect(query<HTMLInputElement>('input[name="label"]').value).toBe("Einsatzstelle");
     expect(query<HTMLInputElement>('input[name="value"]').value).toBe("https://example.org/lage");
 
-    vi.mocked(createPresetAction).mockResolvedValueOnce(undefined);
+    vi.mocked(createPresetAction).mockResolvedValueOnce({ ok: true });
     await act(async () => {
       query<HTMLFormElement>('[data-testid="preset-form"]').requestSubmit();
     });
@@ -243,7 +244,7 @@ describe("PresetForm: Web-Adresse ohne Schema (IDA-390)", () => {
   });
 
   it("schickt „drk.de“ als https://drk.de", async () => {
-    vi.mocked(createPresetAction).mockClear().mockResolvedValueOnce(undefined);
+    vi.mocked(createPresetAction).mockClear().mockResolvedValueOnce({ ok: true });
     await mount(<PresetForm />);
     await fill('input[name="label"]', "DRK");
     await fill('input[name="value"]', "drk.de");
@@ -265,7 +266,7 @@ describe("PresetForm: Web-Adresse ohne Schema (IDA-390)", () => {
   });
 
   it("lässt eine Adresse mit Schema unverändert", async () => {
-    vi.mocked(createPresetAction).mockClear().mockResolvedValueOnce(undefined);
+    vi.mocked(createPresetAction).mockClear().mockResolvedValueOnce({ ok: true });
     await mount(<PresetForm />);
     await fill('input[name="label"]', "Intern");
     await fill('input[name="value"]', "http://intern.example/lage");
@@ -285,8 +286,25 @@ describe("PresetForm: Web-Adresse ohne Schema (IDA-390)", () => {
 
     expect(createPresetAction).not.toHaveBeenCalled();
     expect(query('[data-testid="preset-keine-adresse"]').textContent).toBe(
-      "Das ist keine gültige Web-Adresse.",
+      KEINE_WEB_ADRESSE,
     );
+  });
+});
+
+describe("PresetForm: abgelehnte Eingabe (IDA-537)", () => {
+  it("markiert das Feld mit dem Satz des Servers, bis es geändert wird", async () => {
+    vi.mocked(createPresetAction).mockResolvedValueOnce({
+      ok: false, fehler: "Gib eine Bezeichnung an.", feldFehler: { label: "Gib eine Bezeichnung an." },
+    });
+    await mount(<PresetForm />);
+    await fill('input[name="value"]', "drk.de");
+    await fill('input[name="label"]', " ");
+    await act(async () => query<HTMLFormElement>('[data-testid="preset-form"]').requestSubmit());
+    const feld = query('input[name="label"]');
+    expect(feld.getAttribute("aria-invalid")).toBe("true");
+    expect(query(`#${feld.getAttribute("aria-describedby")}`).textContent).toBe("Gib eine Bezeichnung an.");
+    await fill('input[name="label"]', "DRK");
+    expect(query('input[name="label"]').getAttribute("aria-invalid")).toBeNull();
   });
 });
 

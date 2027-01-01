@@ -7,8 +7,10 @@ import { beachtungSetzen } from "../../../../_actions/bz";
 import { BEACHTUNG_HINWEIS_MAX } from "../../../../_lib/grenzen";
 import { SCHRIFT } from "../../../../_lib/schrift";
 import { Chip } from "../../../../_ui/Chip";
+import { FeldSatz } from "../../../../_ui/FeldSatz";
+import { fokusNachSpeichern, useFeldMarkierung } from "../../../../_ui/feldFehler";
 
-const SPEICHER_FEHLER = "Beachtung konnte nicht gespeichert werden.";
+const SPEICHER_FEHLER = "Die Beachtung konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
 
 export type BeachtungWerte = {
   geraetId: string;
@@ -46,6 +48,8 @@ export function BeachtungEditor(props: BeachtungWerte) {
 function BeachtungEditorInhalt({ geraetId, hinweis, seitText }: BeachtungWerte) {
   const [entwurf, setEntwurf] = useState(hinweis ?? "");
   const [fehler, setFehler] = useState<string | null>(null);
+  const [feldFehler, setFeldFehler] = useState<string>();
+  const marke = useFeldMarkierung(feldFehler);
   const [laeuft, start] = useTransition();
   const wurzel = useRef<HTMLDivElement>(null);
 
@@ -62,11 +66,16 @@ function BeachtungEditorInhalt({ geraetId, hinweis, seitText }: BeachtungWerte) 
 
   function speichern(neuerHinweis: string): void {
     setFehler(null);
+    setFeldFehler(undefined);
     start(async () => {
       try {
         const ergebnis = await beachtungSetzen({ geraetId, hinweis: neuerHinweis });
         if (!ergebnis.ok) {
           setFehler(ergebnis.fehler);
+          setFeldFehler(ergebnis.feldFehler?.hinweis);
+          fokusNachSpeichern(() => {
+            wurzel.current?.querySelector<HTMLElement>("input[aria-invalid='true']")?.focus();
+          });
           return;
         }
         /*
@@ -118,8 +127,10 @@ function BeachtungEditorInhalt({ geraetId, hinweis, seitText }: BeachtungWerte) 
             value={entwurf}
             disabled={laeuft}
             placeholder="z. B. Display flackert beim Einschalten"
-            onChange={(ereignis) => setEntwurf(ereignis.target.value)}
+            onChange={(ereignis) => { setEntwurf(ereignis.target.value); setFeldFehler(undefined); }}
+            {...marke.eingabe}
           />
+          <FeldSatz {...marke} />
         </label>
 
         <Space wrap>

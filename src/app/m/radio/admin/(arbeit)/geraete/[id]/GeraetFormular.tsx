@@ -18,6 +18,7 @@ import { tagAusWert } from "../../../../_lib/csv/spalten";
 import s from "../../../../_ui/verwaltung.module.css";
 import { VIkone } from "../../../../_ui/verwaltungIkonen";
 import { WAEHLER_IM_BILD } from "@/core/theme/waehlerImBild";
+import { vorschlagSuche } from "@/core/formular/auswahl";
 
 /**
  * INSEL 6 — DAS GERAETEFORMULAR (`Spec:4508`, §5.7; Aufgabe V14). Nachfolger von
@@ -371,11 +372,7 @@ function VorschlagFeld({
           disabled={gesperrt}
           placeholder={label}
           options={optionen.map((wert) => ({ value: wert }))}
-          filterOption={(eingabe, option) =>
-            String(option?.value ?? "")
-              .toLowerCase()
-              .includes(eingabe.toLowerCase())
-          }
+          showSearch={vorschlagSuche(optionen)}
         />
       </Form.Item>
     </Col>
@@ -486,6 +483,12 @@ export function GeraetFormular({ geraet, rolle, vorschlaege, versionen }: Geraet
     setFehler(null);
     const ergebnis = await geraetAendernAction(geraet.id, patch);
     setLaeuft(false);
+    if (!ergebnis.ok && ergebnis.feld) {
+      // Der Satz gehoert ans Feld; antd nimmt ihn beim Aendern selbst wieder weg (IDA-537).
+      form.setFields([{ name: ergebnis.feld, errors: [ergebnis.fehler] }]);
+      form.getFieldInstance(ergebnis.feld)?.focus();
+      return;
+    }
     setFehler(ergebnis.ok ? null : ergebnis.fehler);
     if (ergebnis.ok) {
       loescheEntwurf(entwurfSchluessel);
@@ -509,7 +512,7 @@ export function GeraetFormular({ geraet, rolle, vorschlaege, versionen }: Geraet
           <Form.Item
             name="issi"
             label="ISSI"
-            rules={[{ required: true, message: "ISSI ist erforderlich" }]}
+            rules={[{ required: true, message: "Gib die ISSI ein." }]}
           >
             {/* Die ISSI ist der Abgleichschluessel — nur die Admin-Stufe aendert sie. */}
             <Input disabled={gesperrt("issi")} />
@@ -662,11 +665,7 @@ export function GeraetFormular({ geraet, rolle, vorschlaege, versionen }: Geraet
               disabled={gesperrt("softwareVersion")}
               placeholder="Softwareversion"
               options={versionen.map((wert) => ({ value: wert }))}
-              filterOption={(eingabe, option) =>
-                String(option?.value ?? "")
-                  .toLowerCase()
-                  .includes(eingabe.toLowerCase())
-              }
+              showSearch={vorschlagSuche(versionen)}
             />
           </Form.Item>
         </Col>

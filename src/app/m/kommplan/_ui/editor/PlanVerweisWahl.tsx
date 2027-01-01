@@ -24,7 +24,7 @@ export function PlanVerweisWahl({ stelle, ziele, aendere }: { stelle: Stelle; zi
     <fieldset className="kp-abschnitt" data-planverweis-wahl="">
       <legend>Verweis auf Plan</legend>
       <label className="kp-feldname" htmlFor={`${basis}-plan`}>Plan</label>
-      <Select id={`${basis}-plan`} showSearch allowClear optionFilterProp="label" value={jetzt?.id}
+      <Select id={`${basis}-plan`} allowClear value={jetzt?.id}
         placeholder="Kein Verweis" options={optionen} onChange={(v: string | undefined) => setze(v)} />
       {fehler ? <p className="kp-feldfehler" role="status">{fehler}</p> : null}
     </fieldset>

@@ -10,8 +10,11 @@ import {
   queryPortal,
   unmount,
 } from "@/app/m/qr/_lib/test-dom";
-import { ArtikelDrawer, zielFilter } from "./ArtikelDrawer";
+import { ArtikelDrawer } from "./ArtikelDrawer";
 import { HANDLAGER_ID } from "../_lib/konstanten";
+import { optionTrifft } from "@/core/formular/auswahl";
+import { ConfigProvider } from "antd";
+import { AUSWAHL_VORGABEN } from "@/core/formular/auswahl";
 
 /*
  * IDA-235: jeder Fall waehlt jetzt erst Reiter und Buchungsart, und im
@@ -202,7 +205,7 @@ async function waehleVerfallsmonat(monat: string): Promise<void> {
 
 async function drawerMounten(): Promise<void> {
   await mount(
-    <ArtikelDrawer id="a1" onSchliessen={() => {}} fahrzeuge={FAHRZEUGE} />,
+    <ConfigProvider select={AUSWAHL_VORGABEN}><ArtikelDrawer id="a1" onSchliessen={() => {}} fahrzeuge={FAHRZEUGE} /></ConfigProvider>,
   );
   await warteAuf(
     () => (document.body.textContent ?? "").includes("Kompressen steril"),
@@ -414,6 +417,34 @@ describe("ArtikelDrawer: Stammdaten", () => {
     await warteAuf(() => existsPortal("[data-rolle='stammdaten-liste']"), "zurueck im Lesemodus");
   });
 
+  it("zeigt die Feldsätze der Action an ihren Feldern (IDA-537)", async () => {
+    const satz = "Die Mindestmenge darf höchstens 100.000 sein.";
+    mocks.updateArtikel.mockResolvedValueOnce({ ok: false, fehler: satz, feldFehler: { mindestbestand: satz } });
+    await drawerMounten();
+    await bearbeiten();
+    await fillPortal("[aria-label='Mindestbestand']", "999999");
+    await submitPortalForm("[data-rolle='stammdaten-form']");
+    await warteAuf(
+      () => queryPortal("[aria-label='Mindestbestand']").getAttribute("aria-invalid") === "true",
+      "markierter Mindestbestand",
+    );
+    expect(queryPortal("[data-rolle='stammdaten-form'] .ant-form-item-explain-error").textContent).toBe(satz);
+  });
+
+  it("zeigt den Feldsatz eines Zugangs am verschachtelten Feld (IDA-537)", async () => {
+    mocks.bucheZugang.mockResolvedValueOnce({
+      ok: false, fehler: "Diese Nummer gibt es schon.", feldFehler: { "neueCharge.chargenNr": "Diese Nummer gibt es schon." },
+    });
+    await drawerMounten();
+    await zuBuchen();
+    await clickElement(queryPortal("[data-rolle='zugang-form'] input[type='checkbox']"));
+    await submitPortalForm("[data-rolle='zugang-form']");
+    await warteAuf(
+      () => queryPortal("[aria-label='Chargennummer']").getAttribute("aria-invalid") === "true",
+      "markierte Chargennummer",
+    );
+  });
+
   it("verwirft einen Tippfehler mit „Abbrechen“", async () => {
     await drawerMounten();
     await bearbeiten();
@@ -545,9 +576,9 @@ describe("ArtikelDrawer: drei suchbare Auswahlfelder", () => {
     await buchungsart("Entnahme");
     expect(queryPortal("[data-rolle='entnahme-form']")
       .querySelectorAll(".ant-select")).toHaveLength(1);
-    expect(zielFilter("UE-RK", { label: "RTW 1", keywords: "UE-RK 1234" })).toBe(true);
-    expect(zielFilter("ZZZ", { label: "Charge 12/26", keywords: "ZZZ-ALT" })).toBe(true);
-    expect(zielFilter("MTW", { label: "RTW 1", keywords: "UE-RK 1234" })).toBe(false);
+    expect(optionTrifft("UE-RK", { label: "RTW 1", keywords: "UE-RK 1234" })).toBe(true);
+    expect(optionTrifft("ZZZ", { label: "Charge 12/26", keywords: "ZZZ-ALT" })).toBe(true);
+    expect(optionTrifft("MTW", { label: "RTW 1", keywords: "UE-RK 1234" })).toBe(false);
   });
 
   /**
@@ -1006,7 +1037,7 @@ describe("ArtikelDrawer: Entnahme und Fahrzeugziel", () => {
     await warte();
 
     const text = queryPortal(".ant-drawer-body").textContent ?? "";
-    expect(text).toContain("Entnahme konnte nicht gebucht werden.");
+    expect(text).toContain("Die Entnahme konnte nicht gebucht werden. Versuch es bitte noch einmal.");
     expect(text).not.toContain("SQLITE intern und geheim");
     expect(mocks.getDetail).toHaveBeenCalledTimes(1);
   });

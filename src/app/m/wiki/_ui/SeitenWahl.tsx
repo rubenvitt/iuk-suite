@@ -38,7 +38,6 @@ export function SeitenWahl({ offen, zu, ziele, ohne, waehle }: {
       }}
     >
       <Select
-        showSearch={{ optionFilterProp: "label" }}
         autoFocus
         aria-label="Seite"
         placeholder="Seite suchen"

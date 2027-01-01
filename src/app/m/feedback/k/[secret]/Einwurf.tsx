@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import s from "../../f/[slugSecret]/zettel.module.css";
 import type { EinwurfErgebnis } from "../../_lib/ehrlich/aktionen";
 import { HONIGTOPF_FELD } from "../../_lib/ehrlich/themen";
@@ -18,7 +18,7 @@ const FEHLER: Record<Exclude<EinwurfErgebnis, { ok: true }>["fehler"], string> =
   leer: "Es fehlt noch deine Mitteilung.",
   name: "Für eine Rückmeldung mit Namen fehlt noch dein Name.",
   ratelimit: "Von diesem Netz kamen gerade sehr viele Mitteilungen. Versuch es in ein paar Minuten noch einmal.",
-  ungueltig: "Dieser Link gilt nicht mehr.",
+  ungueltig: "Dieser Link gilt nicht mehr. Scann den aktuellen QR-Code.",
   pruefung: TURNSTILE_ABGELEHNT,
 };
 
@@ -62,6 +62,13 @@ function EinwurfRunde({ aktion, themen, leser, leserOder, schrift, abholen, turn
     setGesehen(ergebnis);
     if (ergebnis && !ergebnis.ok) setAbgelehnt((n) => n + 1);
   }
+
+  // Der Fokus geht auf das Feld, das noch fehlt.
+  useEffect(() => {
+    if (!ergebnis || ergebnis.ok) return;
+    const feld = ergebnis.fehler === "leer" ? "mitteilung" : ergebnis.fehler === "name" ? "name" : null;
+    if (feld) document.getElementById(feld)?.focus();
+  }, [ergebnis]);
 
   if (ergebnis?.ok) {
     return (
@@ -107,7 +114,13 @@ function EinwurfRunde({ aktion, themen, leser, leserOder, schrift, abholen, turn
     );
   }
 
-  const fehler = ergebnis && !ergebnis.ok ? FEHLER[ergebnis.fehler] : null;
+  const abgelehntWegen = ergebnis && !ergebnis.ok ? ergebnis.fehler : null;
+  // Die Markierung gilt, solange das Feld leer ist; mit dem Ausfüllen gehen Marke und Satz.
+  const textFehlt = abgelehntWegen === "leer" && text.trim() === "";
+  const nameFehlt = abgelehntWegen === "name" && weg === "name" && name.trim() === "";
+  const erledigt = (abgelehntWegen === "leer" && !textFehlt) || (abgelehntWegen === "name" && !nameFehlt);
+  const fehler = abgelehntWegen && !erledigt ? FEHLER[abgelehntWegen] : null;
+  const marke = (fehlt: boolean) => (fehlt ? { "aria-invalid": true, "aria-describedby": "einwurf-fehler" } : {});
   const rest = TEXT_MAX - text.length;
 
   return (
@@ -149,7 +162,8 @@ function EinwurfRunde({ aktion, themen, leser, leserOder, schrift, abholen, turn
           <textarea
             id="mitteilung"
             name="text"
-            className={`${s.textfeld} ${e.langfeld}`}
+            className={`${s.textfeld} ${e.langfeld}${textFehlt ? ` ${e.fehlt}` : ""}`}
+            {...marke(textFehlt)}
             maxLength={TEXT_MAX}
             rows={5}
             value={text}
@@ -178,7 +192,7 @@ function EinwurfRunde({ aktion, themen, leser, leserOder, schrift, abholen, turn
               <div className={e.felder}>
                 <div>
                   <label className={e.feldLabel} htmlFor="name">Dein Name</label>
-                  <input id="name" name="name" className={s.textfeld} maxLength={120} autoComplete="name" value={name} onChange={(ev) => setName(ev.target.value)} required />
+                  <input id="name" name="name" className={nameFehlt ? `${s.textfeld} ${e.fehlt}` : s.textfeld} {...marke(nameFehlt)} maxLength={120} autoComplete="name" value={name} onChange={(ev) => setName(ev.target.value)} required />
                 </div>
                 <div>
                   <label className={e.feldLabel} htmlFor="kontakt">Wie erreicht man dich?</label>
@@ -196,7 +210,7 @@ function EinwurfRunde({ aktion, themen, leser, leserOder, schrift, abholen, turn
             {laeuft ? "Wird gesendet…" : "Mitteilung absenden"}
           </button>
           {fehler ? (
-            <p className={s.meldung} role="alert">{fehler}</p>
+            <p className={s.meldung} id="einwurf-fehler" role="alert">{fehler}</p>
           ) : null}
           <div className={e.fuss}>
             <Link className={e.textlink} href={abholen}>Antwort abholen</Link>

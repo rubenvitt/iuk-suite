@@ -518,7 +518,7 @@ Kaskadenkollision strukturell nicht**, weil er Reihenfolge und Fremd-Stylesheets
 festhalten kann, ist die Gegenmaßnahme (der Selektor trägt den Präfix); ob sie wirkt, weiß nur der
 Browser. Jede `nurMobil`/`nurDesktop`-Zusage braucht deshalb **beide** Viewports.
 
-## Formulare — vier Regeln (IDA-394)
+## Formulare — sechs Regeln (IDA-394, IDA-537)
 
 Aus dem UX-Durchgang vom 10.11.2026: vier Muster, die jedes Modul anders gelöst hatte. Was zentral
 geht, ist gebaut; der Rest ist Regel für jedes neue Formular.
@@ -568,6 +568,23 @@ ganzen vorigen Stand zurück, bleibt er weg. Verschwindet mit der Aktion das Ele
 Gerätekarte im Update-Modus der Funkgeräte. Vorbilder: Wartungsplan der Gerätewartung (speichert beim
 Tun), dort „Akte endgültig löschen“ für die Rückfrage mit Folge, Lagerbuch für den schweren Fall
 (Artikel löschen erst nach Abtippen des Namens).
+
+**5. Jede Fehlermeldung sagt selbst, was fehlt und was zu tun ist.** „Bitte die markierten Felder
+prüfen.“ stand über Formularen, die nichts markierten. Eine Server Action antwortet auf eine
+Prüfung mit `pruefFehler(…)` aus `core/formular/fehler.ts`: die Zusammenfassung besteht aus den
+Sätzen der Felder, und jede Insel zeigt den Satz zusätzlich am Feld (`form.setFields`, sonst
+`status="error"`, `aria-invalid` und der Satz darunter). Weil der Satz auch ohne sein Feld gelesen
+wird, nennt er es: „Das Fach fehlt.“, nicht „Pflichtfeld“ oder „Höchstens 80 Zeichen“. zod-Prüfungen
+ohne eigenen Satz bekommen dort deutsche Vorgaben, aber sie kennen das Feld nicht. Eine kaputte
+Anfrage heißt `SEITE_VERALTET`, ein gescheiterter Aufruf „Das Speichern hat nicht geklappt. Versuch
+es bitte noch einmal.“ Kein „Ungültige Eingabe“, kein Fachwort; `core/formular/fehler.test.ts`
+riegelt die bekannten Wendungen ab.
+
+**6. In Auswahlfeldern kann man tippen.** Jedes antd-`Select` filtert beim Tippen in der
+Beschriftung, Treffer am Anfang stehen oben. Das kommt aus dem `ConfigProvider`
+(`core/formular/auswahl.ts`), am Feld steht nichts dazu; zusätzliche Suchwörter trägt die Option als
+`keywords` oder `suche`. Ein `AutoComplete` erbt die Vorgabe mit und braucht deshalb immer ein eigenes
+`showSearch`: `vorschlagSuche(liste)` bei fester Liste, `OHNE_FILTER`, wenn der Server filtert.
 
 ## Was eine Oberfläche zeigen muss, damit sie benutzbar ist
 

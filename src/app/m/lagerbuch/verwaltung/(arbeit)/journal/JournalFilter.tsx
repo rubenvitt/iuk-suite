@@ -28,12 +28,6 @@ type JournalFilterProps = JournalFilterWerte & {
   hinweise: string[];
 };
 
-/** Sucht im sichtbaren Text der Wahl, ohne Groß-/Kleinschreibung. */
-function auswahlFilter(eingabe: string, option?: JournalAuswahl): boolean {
-  return (option?.label ?? "").toLocaleLowerCase("de")
-    .includes(eingabe.trim().toLocaleLowerCase("de"));
-}
-
 /**
  * URL-getriebener Regime-B-Filter. Der Server liefert ausschliesslich skalare,
  * validierte Werte; die Insel prueft die Datumsgrenzen trotzdem noch einmal,
@@ -153,24 +147,20 @@ export function JournalFilter({
         */}
         <Select<string, JournalAuswahl>
           allowClear
-          showSearch
           aria-label="Ort"
           placeholder="Alle Orte"
           style={{ minWidth: 220 }}
           value={sichererOrt || undefined}
           onChange={(wert) => setParam({ ort: wert ?? "" })}
-          filterOption={auswahlFilter}
           options={orte}
         />
         <Select<string, JournalAuswahl>
           allowClear
-          showSearch
           aria-label="Artikel"
           placeholder="Alle Artikel"
           style={{ minWidth: 220 }}
           value={sichererArtikel || undefined}
           onChange={(wert) => setParam({ artikel: wert ?? "" })}
-          filterOption={auswahlFilter}
           options={artikelOptionen}
         />
         <Select

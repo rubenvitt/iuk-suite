@@ -8,7 +8,8 @@ import { useFeldEntwurf } from "@/core/entwurf/useFeldEntwurf";
 import { SPACE } from "@/core/theme/tokens";
 import type { EveningStatus } from "../_lib/lifecycle";
 import { updateEveningAction } from "../actions";
-import { FORM_START, feldFehler, feldWert, type FormState } from "../_lib/formState";
+import { FORM_START, feldWert, type FormState } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { T } from "./typo";
 import { tagInZone } from "./datum";
 
@@ -120,7 +121,8 @@ function BearbeitenFormular({
     },
     FORM_START,
   );
-  const datumsFehler = feldFehler(state, "date");
+  const marken = useFeldMarken(state, formRef);
+  const datumsFehler = marken.fehler("date");
   // Ueber `datum.ts`, nicht `toISOString()`: die Vorbelegung eines Datumsfelds
   // kippt damit nicht auf den Vortag (§4.5).
   const isoTag = tagInZone(abend.datum);
@@ -141,6 +143,7 @@ function BearbeitenFormular({
           type="date"
           name="date"
           defaultValue={feldWert(state, "date", isoTag)}
+          onChange={() => marken.aendern("date")}
           required
           status={datumsFehler ? "error" : undefined}
           aria-invalid={datumsFehler ? true : undefined}

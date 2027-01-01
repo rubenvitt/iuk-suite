@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { click, fill, mount, query, queryAll, rerender, submitForm, unmount } from "@/app/m/qr/_lib/test-dom";
+import { click, exists, fill, mount, query, queryAll, rerender, submitForm, unmount } from "@/app/m/qr/_lib/test-dom";
 import { feldWertImDom, listenOptionen, oeffneListe, waehleAusListe, waehleDatum } from "./testFelder";
 import { FORM_START, type FormState } from "../_lib/formState";
 import { ladeEntwurf, vergissFluechtig } from "@/core/entwurf/ablage";
@@ -185,6 +185,21 @@ describe("AufgabeFormular — Feldfehler tragen die Eingaben mit, einschliesslic
    * Feldfehler MUSS das Kontrollkaestchen GENAU dem zurueckgemeldeten Wert folgen — nicht der
    * Vorgabe (unangehakt), sonst waere die Wahl der Person nach einem Tippfehler im Titel weg.
    */
+  it("springt zum ersten markierten Feld, und eine Aenderung nimmt nur dessen Marke weg", async () => {
+    stelleZustandEin({
+      ok: false,
+      fieldErrors: { titel: "Gib einen Titel ein.", beschreibung: "Gib eine Erklärung ein." },
+      values: {},
+    });
+    await mount(<AufgabeFormular darfFuerAndere={true} />);
+    expect(document.activeElement).toBe(query("#af-titel"));
+    expect(query("#af-titel").getAttribute("aria-invalid")).toBe("true");
+    await fill("#af-titel", "Zelt trocknen");
+    expect(query("#af-titel").getAttribute("aria-invalid")).toBeNull();
+    expect(exists("#af-titel-err")).toBe(false);
+    expect(query("#af-beschreibung-err").textContent).toBe("Gib eine Erklärung ein.");
+  });
+
   it("„fuer mich selbst“ UND „Nachweispflicht“ bleiben angehakt, wenn state.values es sagt", async () => {
     stelleZustandEin({
       ok: false,

@@ -183,7 +183,7 @@ function json(status: number, koerper: Record<string, unknown>): Response {
 /** Kein 403: die Existenz eines Pfades auf dem falschen Host und die Existenz
  *  einer fremden `fileId` werden beide nicht verraten (§3.2, §2.4). */
 function nichtGefunden(): Response {
-  return json(404, { fehler: "Nicht gefunden." });
+  return json(404, { fehler: "Diese Datei ist nicht mehr vorgemerkt. Leg die Freigabe bitte neu an." });
 }
 
 // --- Gemeinsame Vorstufen --------------------------------------------------
@@ -272,7 +272,7 @@ async function ausFehler(fehler: unknown, ziel: BlobZiel | null): Promise<Respon
     // Stufe kommen, und ohne Loeschen bliebe halber Muell liegen (§5.4).
     if (ziel !== null) await loesche(ziel).catch(() => {});
     console.error(`[files][upload] kein Platz in der Ablage`, fehler);
-    return json(507, { fehler: "Auf dem Server ist kein Platz mehr frei." });
+    return json(507, { fehler: "Auf dem Server ist kein Platz mehr frei. Der Upload lässt sich später fortsetzen." });
   }
   if (fehler instanceof AblageNichtSchreibbar) {
     // LAUT, weil es ein Konfigurationsfehler ist und kein Nutzerfehler: ohne
@@ -280,7 +280,7 @@ async function ausFehler(fehler: unknown, ziel: BlobZiel | null): Promise<Respon
     // darin, damit die Zeile einer Datei zuzuordnen ist — der PFAD nicht.
     const wo = ziel === null ? "?" : ziel.art === "share" ? ziel.fileId : ziel.inboxFileId;
     console.error(`[files][upload] Ablage nicht schreibbar bei ${wo}`, fehler);
-    return json(500, { fehler: "Die Ablage ist nicht schreibbar." });
+    return json(500, { fehler: "Die Datei lässt sich gerade nicht speichern. Versuch es später noch einmal." });
   }
   if (fehler instanceof UngueltigeId) {
     // Eine Zeile mit einer ID, die keine nanoid(10) ist — ein Datenfehler, wie
@@ -294,7 +294,7 @@ async function ausFehler(fehler: unknown, ziel: BlobZiel | null): Promise<Respon
     return nichtGefunden();
   }
   if (fehler instanceof BereitsAbgeschlossen) {
-    return json(409, { fehler: "Diese Datei ist bereits vollstaendig uebertragen." });
+    return json(409, { fehler: "Diese Datei ist schon vollständig übertragen." });
   }
   if (errnoCode(fehler) === "EEXIST" || fehler instanceof SchreibbesitzBelegt) {
     // Ein ZWEITER Starter auf dasselbe Ziel — oder, seit DRK-289, eine zweite
@@ -303,7 +303,7 @@ async function ausFehler(fehler: unknown, ziel: BlobZiel | null): Promise<Respon
     // wie bei einem falschen Offset, damit der Client denselben Weg geht.
     const stand = ziel === null ? 0 : await fortschritt(ziel).catch(() => 0);
     return json(409, {
-      fehler: "Fuer diese Datei laeuft bereits ein Upload.",
+      fehler: "Diese Datei wird gerade schon hochgeladen.",
       erwartetesOffsetBytes: stand,
     });
   }
@@ -329,7 +329,7 @@ export async function PUT(
     // laedt Bytes, die niemand gesehen hat. Der Weg dafuer heisst „Freigabe
     // loeschen und neu anlegen".
     if (zeile.bytesVollstaendigAt !== null) {
-      return json(409, { fehler: "Diese Datei ist bereits vollstaendig uebertragen." });
+      return json(409, { fehler: "Diese Datei ist schon vollständig übertragen." });
     }
 
     const url = new URL(req.url);
@@ -339,7 +339,7 @@ export async function PUT(
     // ist 16 und ganzzahlig — dieselbe Falle, die `_lib/grenzen.ts` mit `GANZZAHL`
     // schliesst. Ein geratener Offset ueberschriebe fremde Bytes.
     if (!/^\d+$/.test(rohAb ?? "0") || !Number.isSafeInteger(ab)) {
-      return json(400, { fehler: "`ab` muss ein Byte-Offset sein (ganze Zahl, nicht negativ)." });
+      return json(400, { fehler: "Der Upload lässt sich so nicht fortsetzen. Leg die Freigabe bitte neu an." });
     }
     const ende = url.searchParams.get("ende") === "1";
 
@@ -357,7 +357,7 @@ export async function PUT(
           const nochOffen = ladeZeile(fileId);
           if (nochOffen === undefined) return nichtGefunden();
           if (nochOffen.bytesVollstaendigAt !== null) {
-            return json(409, { fehler: "Diese Datei ist bereits vollstaendig uebertragen." });
+            return json(409, { fehler: "Diese Datei ist schon vollständig übertragen." });
           }
           if (await fuehreVorgemerktenAbbruchAus(nochOffen)) return json(404, ABGEBROCHEN_ANTWORT);
 
@@ -366,7 +366,7 @@ export async function PUT(
           const stand = await fortschritt(ziel);
           if (ab !== stand) {
             return json(409, {
-              fehler: "Der Offset passt nicht zum Stand dieser Datei.",
+              fehler: "Der Upload wurde unterbrochen. Starte ihn bitte noch einmal.",
               erwartetesOffsetBytes: stand,
             });
           }
@@ -393,8 +393,8 @@ export async function PUT(
             await loesche(ziel);
             return json(413, {
               fehler:
-                `Datei zu gross fuer die Virenpruefung: hoechstens ${g.avMaxBytes} Bytes ` +
-                `(FILES_AV_MAX_BYTES, Einheit: Bytes).`,
+                `Die Datei ist zu groß für die Virenprüfung. Erlaubt sind höchstens ` +
+                `${Math.floor(g.avMaxBytes / (1024 * 1024))} MiB.`,
               grenzeBytes: g.avMaxBytes,
             });
           }
@@ -534,8 +534,8 @@ export async function DELETE(
     if (zeile.bytesVollstaendigAt !== null) {
       return json(409, {
         fehler:
-          "Diese Datei ist bereits vollstaendig uebertragen und kann nicht abgebrochen werden. " +
-          "Zum Entfernen die Freigabe bearbeiten oder loeschen.",
+          "Diese Datei ist schon vollständig übertragen und lässt sich nicht mehr abbrechen. " +
+          "Zum Entfernen lösch die Freigabe.",
       });
     }
 
@@ -554,7 +554,7 @@ export async function DELETE(
       // Ein paralleler Abbruch war schneller — fuer den Client derselbe Ausgang.
       if (weg === "fehlt") return new Response(null, { status: 204 });
       if (weg === "fertig") {
-        return json(409, { fehler: "Diese Datei ist bereits vollstaendig uebertragen." });
+        return json(409, { fehler: "Diese Datei ist schon vollständig übertragen." });
       }
     } catch (fehler) {
       if (fehler instanceof SchreibbesitzBelegt) {

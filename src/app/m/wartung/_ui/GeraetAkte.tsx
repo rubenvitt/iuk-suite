@@ -63,7 +63,7 @@ export function GeraetAkte({
   katalog: PruefartZeile[];
 }) {
   const router = useRouter();
-  const { laeuft, feldFehler, setFeldFehler, fuehreAus } = useAktion();
+  const { laeuft, feldFehler, setFeldFehler, geaendert, fuehreAus } = useAktion();
   const [eintragen, setEintragen] = useState<FristStand | null>(null);
   const [erledigt, setErledigt] = useState<Erledigt>({ am: heute, stunden: g.stunden, wer: "", notiz: "" });
   const [aendern, setAendern] = useState(false);
@@ -87,6 +87,7 @@ export function GeraetAkte({
     setEintragen(f);
   };
   const aktiv = (an: boolean) => fuehreAus(() => geraetAktivAction(g.id, an), null, () => melde(an ? `${g.name} zurückgeholt` : `${g.name} ausgemustert`, () => aktiv(!an)));
+  const setzeErledigt = (t: Partial<Erledigt>) => { setErledigt({ ...erledigt, ...t }); geaendert(Object.keys(t)); };
   const fehler = (feld: string) => (feldFehler[feld] ? { validateStatus: "error" as const, help: feldFehler[feld] } : {});
 
   return (
@@ -271,19 +272,19 @@ export function GeraetAkte({
               value={dayjs(erledigt.am)}
               maxDate={dayjs(heute)}
               popupAlign={WAEHLER_IM_BILD}
-              onChange={(d) => d && setErledigt({ ...erledigt, am: d.format("YYYY-MM-DD") })}
+              onChange={(d) => d && setzeErledigt({ am: d.format("YYYY-MM-DD") })}
             />
           </Form.Item>
           {(eintragen?.vorlage.stunden || g.stundenPflicht || g.stunden !== null) && (
             <Form.Item label="Betriebsstunden" htmlFor="gw-erl-stunden" {...fehler("stunden")}>
-              <InputNumber id="gw-erl-stunden" min={0} precision={0} suffix="h" style={{ width: "100%" }} value={erledigt.stunden ?? undefined} onChange={(v) => setErledigt({ ...erledigt, stunden: v ?? null })} />
+              <InputNumber id="gw-erl-stunden" min={0} precision={0} suffix="h" style={{ width: "100%" }} value={erledigt.stunden ?? undefined} onChange={(v) => setzeErledigt({ stunden: v ?? null })} />
             </Form.Item>
           )}
           <Form.Item label={eintragen?.vorlage.wer === "fachfirma" ? "Fachfirma" : "Prüfer"} htmlFor="gw-wer" {...fehler("wer")}>
-            <Input id="gw-wer" maxLength={NAME_MAX} value={erledigt.wer} onChange={(e) => setErledigt({ ...erledigt, wer: e.target.value })} />
+            <Input id="gw-wer" maxLength={NAME_MAX} value={erledigt.wer} onChange={(e) => setzeErledigt({ wer: e.target.value })} />
           </Form.Item>
           <Form.Item label="Bemerkung" htmlFor="gw-notiz" {...fehler("notiz")}>
-            <Input.TextArea id="gw-notiz" rows={3} maxLength={NOTIZ_MAX} value={erledigt.notiz} onChange={(e) => setErledigt({ ...erledigt, notiz: e.target.value })} />
+            <Input.TextArea id="gw-notiz" rows={3} maxLength={NOTIZ_MAX} value={erledigt.notiz} onChange={(e) => setzeErledigt({ notiz: e.target.value })} />
           </Form.Item>
         </Form>
       </Modal>
@@ -299,6 +300,7 @@ export function GeraetAkte({
         fahrzeuge={fahrzeuge}
         laeuft={laeuft}
         feldFehler={feldFehler}
+        onFeld={geaendert}
         ausLagerbuch={g.ausLagerbuch}
         adresse={adresse}
         onAbbrechen={() => setAendern(false)}

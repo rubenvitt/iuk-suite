@@ -43,8 +43,8 @@ const eingabeAus = (m: Detail, heute: string): MeldungEingabe => ({
  */
 export function MeldungDetail({ meldung: m, heute, name = "" }: { meldung: Detail; heute: string; name?: string }) {
   const [freigeben, setFreigeben] = useState(false);
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   const [w, setW] = useState<MeldungEingabe>(() => eingabeAus(m, heute));
+  const { laeuft, feldFehler, fuehreAus } = useAktion(w, (feld) => `fz-meldung-${feld === "erledigtAm" ? "erledigt" : feld}`);
   const kategorie = kategorieTitel(m.kategorie);
   const speichern = () => fuehreAus(() => meldungBearbeitenAction(m.id, { ...w, erledigtAm: w.status === "erledigt" ? w.erledigtAm : null }), "Meldung gespeichert.");
 

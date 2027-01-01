@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useRef, useState, type RefObject } from "react";
 import { Alert, Button, Card, Input, Popconfirm } from "antd";
 
 import {
@@ -14,6 +14,7 @@ import { DruckTitel } from "@/core/druck/DruckTitel";
 import { druckTitel } from "@/core/druck/titel";
 import { Seitenkopf } from "@/core/shell/Seitenkopf";
 import { Kartentabelle, nachRang, nachText, nachZahl, zustandsFilter } from "@/core/tabelle";
+import { useFeldMarken } from "@/core/formular/useFeldMarken";
 import styles from "./zugangslinks.module.css";
 
 /**
@@ -145,8 +146,6 @@ export function ZugangslinksListe({ zeilen, inboxBasis }: ZugangslinksListeProps
   const ausgabe =
     !ohneHost && anlegenZustand.ok && anlegenZustand.id !== quittiert ? anlegenZustand : null;
 
-  const anlegenFehler = fehlerText(anlegenZustand);
-
   return (
     <div className={styles.seite} data-testid="files-zugangslinks">
       {ausgabe !== null && inboxBasis !== null && (
@@ -205,8 +204,7 @@ export function ZugangslinksListe({ zeilen, inboxBasis }: ZugangslinksListeProps
         {formularOffen && !ohneHost && (
           <AnlegenFormular
             abschicken={anlegenAbschicken}
-            fehler={anlegenFehler}
-            werte={anlegenZustand.ok ? {} : anlegenZustand.values}
+            zustand={anlegenZustand}
           />
         )}
 
@@ -364,15 +362,40 @@ function spalten() {
 
 // ---------------------------------------------------------------------------
 
+/** `useFeldMarken` in der Form dieser Datei: Eigenschaften fuers `Input` und der Satz darunter. */
+function useMarkierung(
+  praefix: string,
+  zustand: AnlegenErgebnis | ZugangslinkFormState,
+  formular: RefObject<HTMLFormElement | null>,
+) {
+  const marken = useFeldMarken(zustand, zustand.ok ? {} : zustand.fieldErrors, formular);
+  return {
+    beiEingabe: marken.beiEingabe,
+    feld: (name: string) =>
+      marken.fehler(name)
+        ? { status: "error" as const, "aria-invalid": true, "aria-describedby": `${praefix}-${name}-fehler` }
+        : {},
+    satz: (name: string) => {
+      const satz = marken.fehler(name);
+      return satz ? (
+        <span id={`${praefix}-${name}-fehler`} className={styles.feldFehler}>
+          {satz}
+        </span>
+      ) : null;
+    },
+  };
+}
+
 function AnlegenFormular({
   abschicken,
-  fehler,
-  werte,
+  zustand,
 }: {
   abschicken: (formData: FormData) => void;
-  fehler: string | null;
-  werte: Record<string, string>;
+  zustand: AnlegenErgebnis;
 }) {
+  const werte = zustand.ok ? {} : zustand.values;
+  const formular = useRef<HTMLFormElement>(null);
+  const marken = useMarkierung("fi-neu", zustand, formular);
   return (
     <Card title="Neuen Abgabelink anlegen">
       {/*
@@ -380,10 +403,16 @@ function AnlegenFormular({
        * Serverfehler, und der Fehler kommt AM FELD an statt auf einer
        * technischen Fehlerseite mit Datenverlust (§10.1).
        */}
-      <form action={abschicken} className={styles.seite}>
+      <form ref={formular} onChange={marken.beiEingabe} action={abschicken} className={styles.seite}>
         <label>
           Bezeichnung
-          <Input name="name" defaultValue={werte.name ?? ""} placeholder="Übung Nord 30.07." />
+          <Input
+            name="name"
+            defaultValue={werte.name ?? ""}
+            placeholder="Übung Nord 30.07."
+            {...marken.feld("name")}
+          />
+          {marken.satz("name")}
         </label>
         <label>
           Laufzeit in ganzen Stunden (1–72)
@@ -391,17 +420,30 @@ function AnlegenFormular({
             name="laufzeitStunden"
             inputMode="numeric"
             defaultValue={werte.laufzeitStunden ?? "24"}
+            {...marken.feld("laufzeitStunden")}
           />
+          {marken.satz("laufzeitStunden")}
         </label>
         <label>
           Höchstzahl Dateien (leer = Vorbelegung)
-          <Input name="budgetDateien" inputMode="numeric" defaultValue={werte.budgetDateien ?? ""} />
+          <Input
+            name="budgetDateien"
+            inputMode="numeric"
+            defaultValue={werte.budgetDateien ?? ""}
+            {...marken.feld("budgetDateien")}
+          />
+          {marken.satz("budgetDateien")}
         </label>
         <label>
           Speicherplatz in MiB (leer = Vorbelegung)
-          <Input name="budgetMib" inputMode="numeric" defaultValue={werte.budgetMib ?? ""} />
+          <Input
+            name="budgetMib"
+            inputMode="numeric"
+            defaultValue={werte.budgetMib ?? ""}
+            {...marken.feld("budgetMib")}
+          />
+          {marken.satz("budgetMib")}
         </label>
-        {fehler !== null && <span className={styles.feldFehler}>{fehler}</span>}
         <div className={styles.knopfzeile}>
           <Button type="primary" htmlType="submit" data-testid="files-zugangslink-absenden">
             Anlegen
@@ -529,7 +571,8 @@ function EinmaligeAusgabe({
 function AufstockenFeld({ zeile }: { zeile: ZugangslinkZeile }) {
   const [zustand, abschicken, laeuft] = useActionState(kontingentAufstockenAction, FORM_START);
   const [offen, setOffen] = useState(false);
-  const fehler = fehlerText(zustand);
+  const formular = useRef<HTMLFormElement>(null);
+  const marken = useMarkierung(`fi-auf-${zeile.id}`, zustand, formular);
 
   /*
    * DER ZWEITE KLICK IST KEINE WIEDERHOLUNG, SONDERN EINE ZWEITE AUFSTOCKUNG:
@@ -569,7 +612,12 @@ function AufstockenFeld({ zeile }: { zeile: ZugangslinkZeile }) {
         Kontingent aufstocken
       </Button>
       {offen && (
-        <form action={abschicken} className={styles.aufstockenFormular}>
+        <form
+          ref={formular}
+          onChange={marken.beiEingabe}
+          action={abschicken}
+          className={styles.aufstockenFormular}
+        >
           <input type="hidden" name="id" value={zeile.id} />
           {/*
            * ZUWACHS, nicht neue Summe — die Feldnamen sagen es. Eine absolute
@@ -582,13 +630,17 @@ function AufstockenFeld({ zeile }: { zeile: ZugangslinkZeile }) {
             inputMode="numeric"
             aria-label={`Zusätzliche Dateien für ${zeile.name}`}
             placeholder="+ Dateien"
+            {...marken.feld("zusatzDateien")}
           />
+          {marken.satz("zusatzDateien")}
           <Input
             name="zusatzMib"
             inputMode="numeric"
             aria-label={`Zusätzlicher Speicherplatz in MiB für ${zeile.name}`}
             placeholder="+ MiB"
+            {...marken.feld("zusatzMib")}
           />
+          {marken.satz("zusatzMib")}
           {/* Waehrend der Vorgang laeuft, ist der Knopf gesperrt — siehe oben:
               ein zweiter Absender addierte ein zweites Mal. Kein `size="small"`
               mehr — siehe Kommentar oben. */}
@@ -600,7 +652,7 @@ function AufstockenFeld({ zeile }: { zeile: ZugangslinkZeile }) {
           >
             Aufstocken
           </Button>
-          {fehler !== null && <span className={styles.feldFehler}>{fehler}</span>}
+          {marken.satz("id")}
         </form>
       )}
     </>

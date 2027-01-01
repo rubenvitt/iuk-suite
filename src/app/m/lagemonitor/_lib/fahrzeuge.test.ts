@@ -89,7 +89,7 @@ describe("Fahrzeuge auf der Karte", () => {
     expect(legeFahrzeugAn(db, { stammId: "s2", zeichen: "rezept:E.2.19", zugangId: null }, "Jana", JETZT, Q)).toMatchObject({ ok: false });
     expect(legeFahrzeugAn(db, { stammId: "s9", zeichen: "rezept:E.2.19", zugangId: null }, "Jana", JETZT, KAPUTT)).toMatchObject({ ok: false });
     const zweites: Quellen = { ...Q, stamm: () => [FUEKW, { ...FUEKW, id: "s3", funkrufname: "Rotkreuz Uelzen 83-1" }] };
-    expect(legeFahrzeugAn(db, { stammId: "s3", zeichen: "rezept:fehlt", zugangId: null }, "Jana", JETZT, zweites)).toEqual({ ok: false, fehler: "Dieses Zeichen gibt es nicht (mehr)." });
+    expect(legeFahrzeugAn(db, { stammId: "s3", zeichen: "rezept:fehlt", zugangId: null }, "Jana", JETZT, zweites)).toEqual({ ok: false, fehler: "Dieses Zeichen gibt es nicht mehr. Bitte wähl ein anderes." });
     expect(legeFahrzeugAn(db, { stammId: "s3", zeichen: "rezept:E.2.19", zugangId }, "Jana", JETZT, zweites)).toEqual({ ok: false, fehler: "Dieser Zugang meldet schon für ein anderes Fahrzeug." });
     expect(legeFahrzeugAn(db, { stammId: "s3", zeichen: "rezept:E.2.19", zugangId: "gibt-es-nicht" }, "Jana", JETZT, zweites)).toEqual({ ok: false, fehler: "Diesen Zugang gibt es nicht mehr." });
     expect(legeFahrzeugAn(db, { stammId: "s3", zeichen: "rezept:E.2.19", zugangId: frei }, "Jana", JETZT, zweites)).toEqual({ ok: true });

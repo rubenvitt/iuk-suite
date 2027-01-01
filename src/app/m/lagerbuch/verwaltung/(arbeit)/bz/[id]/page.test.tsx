@@ -22,11 +22,11 @@ import {
   type BzLogbuchAnzeigeZeile,
 } from "./BzLogbuchTabelle";
 import {
-  lagerortFilter,
   ReferenzEditor,
   type BzEditorWerte,
 } from "./ReferenzEditor";
 import { bzGeraetInhalt, dynamic } from "./page";
+import { optionTrifft } from "@/core/formular/auswahl";
 
 type LoeschProbeProps = {
   name: string;
@@ -513,8 +513,8 @@ describe("ReferenzEditor", () => {
       expect(document.querySelector(`[aria-label='${label}']`), label).not.toBeNull();
     }
     expect(document.querySelector(".ant-form-item")).toBeNull();
-    expect(lagerortFilter("RTW", { label: "RTW 1", keywords: "UE-RK 1234" })).toBe(true);
-    expect(lagerortFilter("Hand", { label: "RTW 1", keywords: "UE-RK 1234" })).toBe(false);
+    expect(optionTrifft("RTW", { label: "RTW 1", keywords: "UE-RK 1234" })).toBe(true);
+    expect(optionTrifft("Hand", { label: "RTW 1", keywords: "UE-RK 1234" })).toBe(false);
   });
 
   it("speichert weder beim Verlassen noch nach Zeit, sondern erst mit „Speichern“", async () => {
@@ -655,7 +655,7 @@ describe("ReferenzEditor", () => {
     await bearbeiten();
     await speichern();
 
-    expect(document.body.textContent).toContain("BZ-Gerät konnte nicht gespeichert werden.");
+    expect(document.body.textContent).toContain("Das BZ-Gerät konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     expect(document.body.textContent).not.toContain("Pfad geheim");
   });
 });
@@ -695,7 +695,7 @@ describe("BzAktivToggle", () => {
 
     expect(mocks.setGeraetAktiv).toHaveBeenCalledWith({ id: "bz-1", aktiv: false });
     expect(schalter.getAttribute("aria-checked")).toBe("true");
-    expect(document.body.textContent).toContain("BZ-Gerätestatus konnte nicht geändert werden.");
+    expect(document.body.textContent).toContain("Der Status des BZ-Geräts konnte nicht geändert werden. Versuch es bitte noch einmal.");
     expect(document.body.textContent).not.toContain("interne Einzelheit");
   });
 
@@ -718,13 +718,13 @@ describe("BzAktivToggle", () => {
     mocks.pruefeLoeschbar.mockResolvedValueOnce({ ok: false, fehler: "intern" });
     await expect(props.pruefen()).resolves.toEqual({
       loeschbar: false,
-      grund: "Löschbarkeit konnte nicht geprüft werden.",
+      grund: "Ob sich das löschen lässt, konnte nicht geprüft werden. Versuch es bitte noch einmal.",
       kannDeaktivieren: false,
     });
     expect(mocks.pruefeLoeschbar).toHaveBeenCalledWith("bzGeraet", "bz-1");
 
     mocks.loescheElement.mockResolvedValueOnce({ ok: false, fehler: "intern" });
-    await expect(props.onLoeschen()).rejects.toThrow("BZ-Gerät konnte nicht gelöscht werden.");
+    await expect(props.onLoeschen()).rejects.toThrow("Das BZ-Gerät konnte nicht gelöscht werden. Versuch es bitte noch einmal.");
     expect(mocks.push).not.toHaveBeenCalled();
 
     mocks.loescheElement.mockResolvedValueOnce({ ok: true });
@@ -734,7 +734,7 @@ describe("BzAktivToggle", () => {
 
     mocks.deaktiviereElement.mockResolvedValueOnce({ ok: false, fehler: "intern" });
     await expect(props.onDeaktivieren?.()).rejects.toThrow(
-      "BZ-Gerät konnte nicht deaktiviert werden.",
+      "Das BZ-Gerät konnte nicht deaktiviert werden. Versuch es bitte noch einmal.",
     );
     expect(mocks.push).toHaveBeenCalledTimes(1);
 

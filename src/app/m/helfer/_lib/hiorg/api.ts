@@ -27,6 +27,12 @@ export class HiorgFehler extends Error {
   }
 }
 
+/** Die Zahl hilft nur im Protokoll, nicht der Person am Bildschirm. */
+function stoerung(status: number): HiorgFehler {
+  console.error(`[helfer] HiOrg-Server antwortet mit Status ${status}.`);
+  return new HiorgFehler("HiOrg-Server hat gerade eine Störung. Bitte später noch einmal versuchen.");
+}
+
 const zufall = () => randomBytes(32).toString("base64url");
 
 export function neuerVorgang(): { state: string; verifier: string; challenge: string } {
@@ -61,14 +67,14 @@ async function tokenAnfrage(k: HiorgKonfiguration, abruf: Abruf, felder: Record<
       cache: "no-store",
     });
   } catch {
-    throw new HiorgFehler("HiOrg-Server ist gerade nicht erreichbar.");
+    throw new HiorgFehler("HiOrg-Server ist gerade nicht erreichbar. Bitte später noch einmal versuchen.");
   }
   if (antwort.status === 400 || antwort.status === 401) {
     throw new HiorgFehler("HiOrg-Server hat die Anmeldung nicht angenommen. Bitte neu verbinden.", "anmeldung");
   }
-  if (!antwort.ok) throw new HiorgFehler(`HiOrg-Server antwortet mit Status ${antwort.status}.`);
+  if (!antwort.ok) throw stoerung(antwort.status);
   const t = tokenSchema.safeParse(await antwort.json().catch(() => null));
-  if (!t.success) throw new HiorgFehler("HiOrg-Server hat kein lesbares Token geliefert.", "antwort");
+  if (!t.success) throw new HiorgFehler("HiOrg-Server hat die Anmeldung nicht richtig beantwortet. Bitte noch einmal verbinden.", "antwort");
   return { accessToken: t.data.access_token, refreshToken: t.data.refresh_token ?? null, laeuftAbIn: t.data.expires_in ?? 300 };
 }
 
@@ -90,14 +96,14 @@ async function hole(abruf: Abruf, url: string, accessToken: string): Promise<unk
       cache: "no-store",
     });
   } catch {
-    throw new HiorgFehler("HiOrg-Server ist gerade nicht erreichbar.");
+    throw new HiorgFehler("HiOrg-Server ist gerade nicht erreichbar. Bitte später noch einmal versuchen.");
   }
   if (antwort.status === 401) throw new HiorgFehler("Die Verbindung zu HiOrg-Server ist abgelaufen. Bitte neu verbinden.", "anmeldung");
   if (antwort.status === 403) throw new HiorgFehler("Das verbundene HiOrg-Konto darf das Personal nicht lesen. Bitte mit einem Konto mit Personal-Leserecht neu verbinden.", "anmeldung");
   if (antwort.status === 503) throw new HiorgFehler("HiOrg-Server wird gerade gewartet. Bitte später noch einmal versuchen.");
-  if (!antwort.ok) throw new HiorgFehler(`HiOrg-Server antwortet mit Status ${antwort.status}.`);
+  if (!antwort.ok) throw stoerung(antwort.status);
   return antwort.json().catch(() => {
-    throw new HiorgFehler("HiOrg-Server hat keine lesbare Antwort geliefert.", "antwort");
+    throw new HiorgFehler("Die Antwort von HiOrg-Server ließ sich nicht lesen. Bitte später noch einmal versuchen.", "antwort");
   });
 }
 
@@ -124,12 +130,12 @@ export async function holePersonal(
   let unlesbar = 0;
   let url: string | null = start.toString();
   for (let seite = 0; url !== null; seite++) {
-    if (seite >= HOECHSTENS_SEITEN) throw new HiorgFehler("HiOrg-Server liefert mehr Seiten als erwartet; Abgleich abgebrochen.", "antwort");
+    if (seite >= HOECHSTENS_SEITEN) throw new HiorgFehler("HiOrg-Server liefert mehr Daten als erwartet. Der Abgleich wurde abgebrochen, es hat sich nichts geändert.", "antwort");
     const gelesen = lesePersonal(await hole(abruf, url, accessToken));
     if (!gelesen.ok) throw new HiorgFehler(gelesen.fehler, "antwort");
     personen.push(...gelesen.personen);
     unlesbar += gelesen.unlesbar;
-    if (personen.length > HOECHSTENS_PERSONEN) throw new HiorgFehler("HiOrg-Server liefert mehr Personen als erwartet; Abgleich abgebrochen.", "antwort");
+    if (personen.length > HOECHSTENS_PERSONEN) throw new HiorgFehler("HiOrg-Server liefert mehr Personen als erwartet. Der Abgleich wurde abgebrochen, es hat sich nichts geändert.", "antwort");
     const weiter: string | null = gelesen.weiter;
     url = weiter && new URL(weiter).host === start.host ? weiter : null;
   }

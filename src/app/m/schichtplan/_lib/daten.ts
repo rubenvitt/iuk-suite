@@ -20,7 +20,11 @@ export class NichtGefunden extends Error {
 }
 
 /** Ein Wert, den die Planung nicht aufnehmen kann (Zeit außerhalb des Zeitraums, Person unbekannt). */
-export class Abgelehnt extends Error {}
+export class Abgelehnt extends Error {
+  constructor(satz: string, readonly feld?: string) {
+    super(satz);
+  }
+}
 
 function json<T>(roh: string, ersatz: T): T {
   try {
@@ -136,7 +140,7 @@ export function speicherePlanung(db: SchichtplanDb, planId: string | null, einga
     planungsZeile(tx, planId);
     const ausserhalb = tx.select({ von: schicht.von, bis: schicht.bis }).from(schicht).innerJoin(einheit, eq(einheit.id, schicht.einheitId))
       .where(eq(einheit.planungId, planId)).all().some((s) => s.von < e.von || s.bis > e.bis);
-    if (ausserhalb) throw new Abgelehnt("Einige Schichten liegen außerhalb des neuen Zeitraums. Bitte sie zuerst verschieben oder löschen.");
+    if (ausserhalb) throw new Abgelehnt("Einige Schichten liegen außerhalb des neuen Zeitraums. Bitte sie zuerst verschieben oder löschen.", "bis");
     tx.update(planung).set({ ...e, aktualisiertAm: jetzt }).where(eq(planung.id, planId)).run();
     return planId;
   });
@@ -159,7 +163,7 @@ export function speichereEinheit(db: SchichtplanDb, planId: string, einheitId: s
     // IDA-373: Der Name ist in Lifeline Hub der Posten — zwei gleiche Namen fielen dort zusammen.
     const doppelt = tx.select({ id: einheit.id, name: einheit.name }).from(einheit).where(eq(einheit.planungId, planId)).all()
       .some((x) => x.id !== einheitId && postenSchluessel(x.name) === postenSchluessel(e.name));
-    if (doppelt) throw new Abgelehnt(e.art === "fahrzeug" ? "Dieses Fahrzeug ist in der Planung schon eingetragen." : "Diesen Namen trägt schon eine Einheit der Planung.");
+    if (doppelt) throw new Abgelehnt(e.art === "fahrzeug" ? "Dieses Fahrzeug ist in der Planung schon eingetragen." : "Diesen Namen trägt schon eine Einheit der Planung.", "name");
     const werte = {
       art: e.art, name: e.name, fahrzeugId: e.art === "fahrzeug" ? e.fahrzeugId : null, kenner: e.kenner || null,
       schichtMin: e.schichtMin, soll: e.soll, anforderungen: JSON.stringify(e.anforderungen),

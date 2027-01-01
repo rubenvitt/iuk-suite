@@ -382,7 +382,7 @@ export function Entnahme({
         : { art: "fehler", text: r.text, grund: r.grund });
     } catch {
       // "netz" entsteht nur im Client (Global Constraint 12); der Knopf bleibt.
-      setRueck((vorher) => vorher && { ...vorher, art: "fehler", text: "Keine Verbindung — Rückgängig nicht gebucht.", grund: "netz" });
+      setRueck((vorher) => vorher && { ...vorher, art: "fehler", text: "Keine Verbindung. Die Entnahme wurde nicht rückgängig gemacht. Versuch es bitte noch einmal.", grund: "netz" });
     } finally {
       setNimmtZurueck(false);
     }

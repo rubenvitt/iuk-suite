@@ -20,6 +20,7 @@ import { einsatzEingabe, meldungEingabe } from "../_lib/technik/eingabe";
 import { setzeTermin, speichereZusatz } from "../_lib/technik/fuhrpark";
 import { terminEingabe, zusatzEingabe } from "../_lib/technik/fuhrparkRegeln";
 import { anzeigeName, requireFahrzeugeVerwaltenAktion, requireFahrzeugeZugangAktion, type Viewer } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 const idSchema = z.string().min(1).max(64);
 
@@ -30,7 +31,7 @@ async function ausfuehren<E>(
   const kennung = idSchema.safeParse(id);
   if (!kennung.success) return { ok: false, fehler: "Diesen Eintrag gibt es nicht mehr. Lad die Seite neu." };
   const e = schema.safeParse(eingabe);
-  if (!e.success) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: zodFehler(e.error) ?? undefined };
+  if (!e.success) return pruefFehler(e.error);
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     try {
       schreiben(kennung.data, e.data, viewer);

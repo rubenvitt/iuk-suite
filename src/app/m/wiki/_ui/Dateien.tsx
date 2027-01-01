@@ -64,7 +64,7 @@ export function Dateien({ bereichId, dateien, imText }: { bereichId: string; dat
       await navigator.clipboard.writeText(`${window.location.origin}${freigabeDateiPfad(t, d.id)}`);
       message.success("Adresse kopiert");
     } catch {
-      message.error("Kopieren nicht möglich");
+      message.error("Kopieren ging nicht. Bitte noch einmal versuchen.");
     }
   }
 

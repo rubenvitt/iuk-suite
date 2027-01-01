@@ -6,7 +6,7 @@
 import { getDb } from "../_db/client";
 import { helfer } from "../_db/schema";
 import { planeAbgleich, wendeAbgleichAn, type Abgleichergebnis, type Abgleichplan } from "./abgleich";
-import { zodFehler, type ActionErgebnis } from "./actionErgebnis";
+import { pruefFehler, type ActionErgebnis } from "./actionErgebnis";
 import { leseEinstellungen, schreibeEinstellung } from "./einstellungen";
 import { filterSchema } from "./filter";
 import { heuteInZone, liesQuelle } from "./quelle";
@@ -15,7 +15,7 @@ import { anzeigeName, type Viewer } from "./zugang";
 /** Liest die Quelle und plant gegen den Bestand. Schreibt nichts. */
 export async function planeLauf(filterEingabe: unknown, datei?: Uint8Array): Promise<ActionErgebnis<Abgleichplan>> {
   const f = filterSchema.safeParse(filterEingabe);
-  if (!f.success) return { ok: false, fehler: "Bitte den Filter prüfen.", feldFehler: zodFehler(f.error) ?? undefined };
+  if (!f.success) return pruefFehler(f.error);
   const db = getDb();
   const e = leseEinstellungen(db);
   // Eine Datei für eine andere Quelle hieße: die Seite ist veraltet. Nie stillschweigend die andere lesen.

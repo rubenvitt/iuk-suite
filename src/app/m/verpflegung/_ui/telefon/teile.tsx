@@ -24,12 +24,16 @@ export function Zurueck({ onClick, children = "Zurück" }: { onClick: () => void
   return <button type="button" className={s.zurueck} onClick={onClick}><Icons8Ikone name="arrow-left" groesse={16} /> {children}</button>;
 }
 
+/** Die Meldung trägt den Satz; das Feld, um das es geht, verweist über `markierung` auf sie. */
+export const FEHLER_ID = "buchung-fehler";
+export const markierung = (an: boolean) => (an ? { "aria-invalid": true as const, "aria-describedby": FEHLER_ID } : {});
+
 export function Fehler({ text }: { text: string | null }) {
-  return text ? <div className={`${s.hinweis} ${s.rot}`} role="alert">{text}</div> : null;
+  return text ? <div id={FEHLER_ID} className={`${s.hinweis} ${s.rot}`} role="alert">{text}</div> : null;
 }
 
 /** Plus/Minus mit Zahlenfeld; in kg und l auch Teile (0,5). */
-export function Stepper({ wert, setWert, max, einheit }: { wert: number; setWert: (n: number) => void; max?: number; einheit: string }) {
+export function Stepper({ wert, setWert, max, einheit, fehlerhaft = false }: { wert: number; setWert: (n: number) => void; max?: number; einheit: string; fehlerhaft?: boolean }) {
   const teilbar = TEILBAR.includes(einheit);
   const schritt = teilbar ? 0.5 : 1;
   const min = teilbar ? 0.001 : 1;
@@ -52,6 +56,7 @@ export function Stepper({ wert, setWert, max, einheit }: { wert: number; setWert
         }}
         onBlur={() => setText(null)}
         aria-label="Menge"
+        {...markierung(fehlerhaft)}
       />
       <button type="button" className={s.steptaste} aria-label="mehr" disabled={max !== undefined && wert >= max} onClick={() => { setText(null); setWert(begrenze(wert + schritt)); }}>
         <Icons8Ikone name="plus" groesse={22} kraeftig />

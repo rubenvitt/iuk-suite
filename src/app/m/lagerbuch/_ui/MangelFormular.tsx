@@ -65,8 +65,11 @@ export function MangelFormular({
   const [name, setName] = useState("");
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Die Beschreibung ist die Lücke: leer und kein Punkt angekreuzt. */
+  const [beschreibungFehlt, setBeschreibungFehlt] = useState(false);
   const [fertig, setFertig] = useState(false);
   const zaehler = useRef(0);
+  const beschreibungFeld = useRef<HTMLTextAreaElement>(null);
   const fotoFeld = useRef<HTMLInputElement>(null);
   const vorschauen = useRef<string[]>([]);
   // Die Fotos des Augenblicks fuer `senden` — eine Wiederholung nimmt, was gerade dasteht.
@@ -106,6 +109,7 @@ export function MangelFormular({
         return true;
       }
       setFehler(a.fehler);
+      setBeschreibungFehlt(a.feld === "beschreibung" || a.feld === "punkte");
       return false;
     },
   });
@@ -113,6 +117,7 @@ export function MangelFormular({
   useEffect(() => () => vorschauen.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   function umschalten(punkt: string): void {
+    setBeschreibungFehlt(false);
     setGewaehlt((vorher) => (vorher.includes(punkt) ? vorher.filter((p) => p !== punkt) : [...vorher, punkt]));
   }
 
@@ -141,9 +146,12 @@ export function MangelFormular({
     if (laeuft) return;
     if (gewaehlt.length === 0 && beschreibung.trim() === "") {
       setFehler("Bitte mindestens einen Punkt ankreuzen oder beschreiben, was los ist.");
+      setBeschreibungFehlt(true);
+      beschreibungFeld.current?.focus();
       return;
     }
     setFehler(null);
+    setBeschreibungFehlt(false);
     entwurf.sende({ punkte: gewaehlt, beschreibung, name });
   }
 
@@ -188,7 +196,10 @@ export function MangelFormular({
             placeholder="Was genau, wo genau?"
             maxLength={BESCHREIBUNG_MAX}
             value={beschreibung}
-            onChange={(e) => setBeschreibung(e.target.value)}
+            aria-invalid={beschreibungFehlt || undefined}
+            aria-describedby={beschreibungFehlt ? "mangel-fehler" : undefined}
+            ref={beschreibungFeld}
+            onChange={(e) => { setBeschreibung(e.target.value); setBeschreibungFehlt(false); }}
           />
         </div>
       </div>
@@ -244,7 +255,7 @@ export function MangelFormular({
         </div>
       </div>
 
-      {fehler && <p className={m.fehler} role="alert" data-rolle="mangel-fehler">{fehler}</p>}
+      {fehler && <p id="mangel-fehler" className={m.fehler} role="alert" data-rolle="mangel-fehler">{fehler}</p>}
       <SendeStatus entwurf={entwurf} rolle="mangel-status" verwerfbar />
 
       <button

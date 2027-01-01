@@ -165,7 +165,7 @@ describe("Validierung und feste Fehler", () => {
 
     expect(erg.ok).toBe(false);
     expect((erg as { ok: false; feldFehler?: Record<string, string> }).feldFehler?.name)
-      .toMatch(/Name darf nicht leer sein/);
+      .toMatch(/Der Name fehlt/);
     expect(t.db.select().from(fahrzeugTemplates).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -181,7 +181,7 @@ describe("Validierung und feste Fehler", () => {
     }, t.db);
 
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg)).toBe("Vorlagenposition konnte nicht gespeichert werden.");
+    expect(fehlerVon(erg)).toBe("Die Vorlagenposition konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     expect(fehlerVon(erg)).not.toMatch(/foreign key|constraint/i);
     expect(t.db.select().from(templatePositionen).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -206,7 +206,7 @@ describe("Validierung und feste Fehler", () => {
     }, t.db);
 
     for (const ergebnis of [zuweisen, syncen, loesen, kopieren]) {
-      expect(ergebnis).toEqual({ ok: false, fehler: "Einheit nicht gefunden." });
+      expect(ergebnis).toEqual({ ok: false, fehler: "Diese Einheit gibt es nicht mehr. Lade die Seite neu." });
     }
     expect(t.db.select().from(lagerorte).where(eq(lagerorte.id, HANDLAGER_ID)).get())
       .toMatchObject({ typ: "lager", templateId: null });

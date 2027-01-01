@@ -114,7 +114,7 @@ describe("Lagekarte in der Datenbank", () => {
 
   it("ein unbekanntes Zeichen wird abgelehnt", () => {
     const db = testDb();
-    expect(legeObjektAn(db, punkt("Wache", { zeichen: "weg" }), "Verwaltung", JETZT, Q)).toEqual({ ok: false, fehler: "Dieses Zeichen gibt es nicht (mehr)." });
+    expect(legeObjektAn(db, punkt("Wache", { zeichen: "weg" }), "Verwaltung", JETZT, Q)).toEqual({ ok: false, fehler: "Dieses Zeichen gibt es nicht mehr. Bitte wähl ein anderes." });
   });
 
   it(`höchstens ${LAGEKARTE_MAX} Objekte`, () => {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "@/core/formular/fehler"; // deutsche Sätze für Prüfungen ohne eigenen
 
 /**
  * DAS PLANDOKUMENT (Spec §4.2) — ein Plan ist EIN JSON-Dokument. Die Invarianten prüft
@@ -38,7 +39,7 @@ export const inhaltBytes = (inhalt: unknown): number => new TextEncoder().encode
 const id = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
 const zeichenSchluessel = z.string().min(1).max(80).nullable();
 
-export const kontaktSchema = z.object({ art: z.enum(KONTAKT_ARTEN), wert: z.string().max(LAENGE.kontakt) }).strict();
+export const kontaktSchema = z.object({ art: z.enum(KONTAKT_ARTEN), wert: z.string().max(LAENGE.kontakt, `Ein Kontakt darf höchstens ${LAENGE.kontakt} Zeichen lang sein.`) }).strict();
 export const planVerweisSchema = z.object({ id, titel: z.string().max(LAENGE.titel) }).strict();
 export const einheitSchema = z.object({ id, typ: z.string().max(LAENGE.typ), rufname: z.string().max(LAENGE.rufname), zeichen: zeichenSchluessel }).strict();
 export const stelleSchema = z.object({
@@ -52,9 +53,9 @@ export const stelleSchema = z.object({
   hervorheben: z.boolean(),
   verbindungId: id.nullable(),
   /** Kanäle, die die Stelle benutzt, ohne Gegenstelle (Abweichung 12) — Sechsecke unter der Karte. */
-  kanaele: z.array(id).max(GRENZE.kanaele).default([]),
-  kontakte: z.array(kontaktSchema).max(GRENZE.kontakte),
-  einheiten: z.array(einheitSchema).max(GRENZE.einheiten),
+  kanaele: z.array(id).max(GRENZE.kanaele, `Eine Stelle darf höchstens ${GRENZE.kanaele} Kanäle haben.`).default([]),
+  kontakte: z.array(kontaktSchema).max(GRENZE.kontakte, `Eine Stelle darf höchstens ${GRENZE.kontakte} Kontakte haben.`),
+  einheiten: z.array(einheitSchema).max(GRENZE.einheiten, `Eine Stelle darf höchstens ${GRENZE.einheiten} Einheiten haben.`),
   /**
    * Verweis auf einen anderen Plan (IDA-355): Kennung und der Titel beim Wählen. Der Titel steht im Dokument, damit
    * Druck und Token-Ansicht ohne Nachschlagen auskommen; ob der Link klickbar ist, entscheidet der Server je Betrachter.
@@ -123,8 +124,8 @@ function pruefeGroesse(p: unknown, ctx: z.RefinementCtx): void {
 export const planInhaltSchema = z.object({
   schema: z.literal(1),
   optionen: optionenSchema,
-  stellen: z.array(stelleSchema).max(GRENZE.stellen),
-  verbindungen: z.array(verbindungSchema).max(GRENZE.verbindungen),
+  stellen: z.array(stelleSchema).max(GRENZE.stellen, `Ein Plan darf höchstens ${GRENZE.stellen} Stellen haben. Teile ihn auf mehrere Pläne auf.`),
+  verbindungen: z.array(verbindungSchema).max(GRENZE.verbindungen, `Ein Plan darf höchstens ${GRENZE.verbindungen} Verbindungen haben.`),
 }).strict().superRefine(pruefeInvarianten).superRefine(pruefeGroesse);
 
 export type Kontakt = z.infer<typeof kontaktSchema>;

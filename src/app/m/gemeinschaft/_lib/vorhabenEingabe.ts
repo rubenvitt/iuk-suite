@@ -3,6 +3,7 @@
  * Zeitpunkte sind Millisekunden, Kalendertage `JJJJ-MM-TT`.
  */
 import { z } from "zod";
+import "@/core/formular/fehler";
 
 const STUNDE = 3_600_000;
 /** Ein Event dauert höchstens zwei Wochen; was länger läuft, ist ein Projekt. */
@@ -12,8 +13,8 @@ export const MAX_ZUSTAENDIGE = 30;
 /** Höchstens so viele Aufgaben je Event oder Projekt. */
 export const MAX_AUFGABEN = 200;
 
-const text = (min: number, max: number, meldung: string) => z.string().trim().min(min, meldung).max(max, `Höchstens ${max} Zeichen.`);
-const frei = (max: number) => z.string().trim().max(max, `Höchstens ${max} Zeichen.`);
+const text = (min: number, max: number, feld: string, meldung: string) => z.string().trim().min(min, meldung).max(max, `${feld} darf höchstens ${max} Zeichen lang sein.`);
+const frei = (max: number, feld: string) => z.string().trim().max(max, `${feld} darf höchstens ${max} Zeichen lang sein.`);
 
 export const idSchema = z.string().min(1).max(64);
 const kalendertag = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Bitte ein Datum wählen.").refine((t) => {
@@ -22,20 +23,23 @@ const kalendertag = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Bitte ein Datum wä
   return x.getUTCFullYear() === j && x.getUTCMonth() === m - 1 && x.getUTCDate() === d;
 }, "Bitte ein gültiges Datum wählen.");
 /** Zwischen 2000 und 2100, damit kein Tippfehler ein Event ins Jahr 20026 legt. */
-const zeitpunkt = z.number().int().min(Date.UTC(2000, 0, 1)).max(Date.UTC(2100, 0, 1));
+const zeitpunkt = (wofuer: string) => {
+  const jahr = `Bitte für ${wofuer} ein Datum zwischen 2000 und 2100 wählen.`;
+  return z.number({ error: `Bitte Datum und Uhrzeit für ${wofuer} wählen.` }).int().min(Date.UTC(2000, 0, 1), jahr).max(Date.UTC(2100, 0, 1), jahr);
+};
 
 const gemeinsam = {
-  titel: text(3, 120, "Bitte einen Titel mit mindestens drei Zeichen eingeben."),
-  beschreibung: frei(2000).default(""),
+  titel: text(3, 120, "Der Titel", "Bitte einen Titel mit mindestens drei Zeichen eingeben."),
+  beschreibung: frei(2000, "Die Beschreibung").default(""),
   verantwortlichId: idSchema.nullable().default(null),
 };
 
 export const eventEingabe = z.object({
   art: z.literal("event"),
   ...gemeinsam,
-  von: zeitpunkt,
-  bis: zeitpunkt,
-  ort: frei(120).default(""),
+  von: zeitpunkt("den Beginn"),
+  bis: zeitpunkt("das Ende"),
+  ort: frei(120, "Der Ort").default(""),
   barBelegen: z.boolean().default(false),
   projektId: idSchema.nullable().default(null),
 }).superRefine((e, ctx) => {
@@ -54,11 +58,11 @@ export type VorhabenEingabe = z.infer<typeof vorhabenEingabe>;
 export type EventEingabe = z.infer<typeof eventEingabe>;
 export type ProjektEingabe = z.infer<typeof projektEingabe>;
 
-export const zustaendigSchema = z.array(idSchema).max(MAX_ZUSTAENDIGE, `Höchstens ${MAX_ZUSTAENDIGE} Zuständige.`)
+export const zustaendigSchema = z.array(idSchema).max(MAX_ZUSTAENDIGE, `Bitte höchstens ${MAX_ZUSTAENDIGE} Personen für eine Aufgabe auswählen.`)
   .transform((ids) => [...new Set(ids)]);
 
 export const aufgabeEingabe = z.object({
-  titel: text(2, 200, "Bitte die Aufgabe mit mindestens zwei Zeichen beschreiben."),
+  titel: text(2, 200, "Die Aufgabe", "Bitte die Aufgabe mit mindestens zwei Zeichen beschreiben."),
   zustaendig: zustaendigSchema.default([]),
   faellig: kalendertag.nullable().default(null),
 });

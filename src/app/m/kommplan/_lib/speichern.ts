@@ -9,6 +9,7 @@ import { leererPlan } from "./plan/operationen";
 import { leseInhalt } from "./plan/schema";
 import { lies } from "./plaene";
 import { rechteAn, type Person } from "./rechte";
+import { pruefFehler, pruefSatz } from "@/core/formular/fehler";
 
 /**
  * SPEICHERN (Spec §6.6) — nur Server. Die Actions in `_actions/plan.ts` prüfen Zugang und setzen
@@ -46,9 +47,7 @@ export function ladeStand(db: Schreiber, id: string): Speicherstand | null {
   };
 }
 
-const FELDER = "Bitte die markierten Felder prüfen.";
-
-const VORLAGE_WEG = "Diese Vorlage gibt es nicht mehr.";
+const VORLAGE_WEG = "Diese Vorlage gibt es nicht mehr. Wähl bitte eine andere.";
 const vorlageFeld = z.string().min(1).max(64).nullable().optional();
 
 /**
@@ -62,13 +61,14 @@ export function legePlanAn(db: KommplanDb, eingabe: unknown, wer: Bearbeiter, je
   const a = angabenSchema.safeParse(angaben);
   const v = vorlageFeld.safeParse(vorlage);
   if (!a.success || !v.success) {
-    return { ok: false, fehler: FELDER, feldFehler: { ...(a.success ? {} : feldFehlerAus(a.error)), ...(v.success ? {} : { vorlage: VORLAGE_WEG }) } };
+    const feldFehler = { ...(a.success ? {} : feldFehlerAus(a.error)), ...(v.success ? {} : { vorlage: VORLAGE_WEG }) };
+    return { ok: false, fehler: pruefSatz(feldFehler), feldFehler };
   }
   let inhalt = JSON.stringify(leererPlan());
   if (v.data) {
     const q = db.select().from(plan).where(and(eq(plan.id, v.data), eq(plan.istVorlage, true), isNull(plan.archiviertAm))).get();
     const gelesen = q && rechteAn(db, q.id, person).sehen ? lies(q).inhalt : null;
-    if (!gelesen) return { ok: false, fehler: FELDER, feldFehler: { vorlage: VORLAGE_WEG } };
+    if (!gelesen) return { ok: false, fehler: VORLAGE_WEG, feldFehler: { vorlage: VORLAGE_WEG } };
     inhalt = JSON.stringify(gelesen);
   }
   const id = randomUUID();
@@ -104,7 +104,7 @@ export function speichereInhalt(db: KommplanDb, eingabe: { id: string; version: 
 /** Planangaben: je Änderung eine Audit-Zeile über den Trigger von `plan` (Entscheidung 1). */
 export function speichereAngaben(db: KommplanDb, eingabe: { id: string; version: number; angaben: unknown }, wer: Bearbeiter, jetzt: number): SpeicherErgebnis {
   const a = angabenSchema.safeParse(eingabe.angaben);
-  if (!a.success) return { ok: false, grund: "ungueltig", fehler: FELDER, feldFehler: feldFehlerAus(a.error) };
+  if (!a.success) return { grund: "ungueltig", ...pruefFehler(a.error) };
   return bedingtesUpdate(db, eingabe.id, eingabe.version, {
     titel: a.data.titel, typ: a.data.typ, anlass: a.data.anlass,
     datum: a.data.datum === null ? null : new Date(tagZuMs(a.data.datum)),

@@ -18,7 +18,8 @@ vi.mock("../quiz-actions", () => ({
 }));
 
 import { QuizEditor } from "./QuizEditor";
-import { clickElement, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
+import { speichereQuizAction } from "../quiz-actions";
+import { clickElement, fill, mount, query, queryAll, submitForm, unmount } from "@/app/m/qr/_lib/test-dom";
 
 const URL_BEAMER = "https://feedback.example/beamer/geheimgeheim";
 
@@ -135,5 +136,26 @@ describe("QuizEditor", () => {
     );
     const f = JSON.parse(query<HTMLInputElement>('input[name="fragen"]').value) as QuizFrage[];
     expect(f[0]).toEqual({ text: "a", typ: "wahrfalsch", optionen: ["Wahr", "Falsch"], richtig: [1] });
+  });
+});
+
+describe("QuizEditor: eine abgelehnte Frage zeigt, welches Feld fehlt (IDA-537)", () => {
+  it("markiert nur in der genannten Frage und nur, was fehlt", async () => {
+    vi.mocked(speichereQuizAction).mockResolvedValueOnce({
+      ok: false, fieldErrors: { fragen: ["Frage 2: Gib den Fragetext an."] }, values: { titel: "Funk" },
+    });
+    await mount(
+      <QuizEditor quizId={1} titel="Funk" modus="lagebild" fragen={[frage("a"), frage("", { richtig: [] })]}
+        beamerUrl={URL_BEAMER} komponenteUrl="/x" />,
+    );
+    expect(queryAll('[aria-invalid="true"]')).toHaveLength(0);
+    await submitForm();
+    const text = query<HTMLTextAreaElement>('textarea[aria-invalid="true"]');
+    expect(query(`#${text.getAttribute("aria-describedby")}`).textContent).toBe("Gib den Fragetext an.");
+    expect(document.body.textContent).toContain("Kreuz mindestens eine richtige Antwort an.");
+    expect(document.querySelector("#quiz-frage-1-text-err")).toBeNull();
+
+    await fill('textarea[aria-invalid="true"]', "Was heißt ATTI?");
+    expect(document.querySelector('textarea[aria-invalid="true"]')).toBeNull();
   });
 });

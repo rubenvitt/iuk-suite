@@ -88,7 +88,7 @@ describe("setzeAusgeblendeteKategorien", () => {
 
     const erg = await setzeAusgeblendeteKategorien(eingabe, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Die Auswahl konnte nicht gespeichert werden." });
+    expect(erg).toEqual({ ok: false, fehler: "Die Auswahl konnte nicht gespeichert werden. Versuch es bitte noch einmal." });
     expect(ausgeblendeteKategorienVon(t.db, "u-anna")).toEqual(["hygiene"]);
     expect(revalidiert).toEqual([]);
   });

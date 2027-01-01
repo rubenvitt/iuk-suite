@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { auditActor, withAuditContext } from "@/core/audit/server";
 import { pruefeUpload } from "@/core/av/upload";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import type { ActionErgebnis } from "../../_lib/actionErgebnis";
 import { IMPORT_HOECHSTENS_BYTES, IMPORT_ZU_GROSS } from "@/core/export/lesen";
 import { istHelferHost } from "../../_lib/host";
@@ -37,7 +38,7 @@ export async function POST(req: Request): Promise<Response> {
     try {
       filter = JSON.parse(String(felder?.get("filter") ?? ""));
     } catch {
-      return antwort({ ok: false, fehler: "Bitte den Filter prüfen." });
+      return antwort({ ok: false, fehler: SEITE_VERALTET });
     }
     const bytes = new Uint8Array(await datei.arrayBuffer());
     const ablehnung = await pruefeUpload(bytes, "helfer");
@@ -49,7 +50,7 @@ export async function POST(req: Request): Promise<Response> {
       if (ergebnis.ok) revalidatePath("/m/helfer", "layout");
       return antwort(ergebnis);
     }
-    return antwort({ ok: false, fehler: "Unbekannter Schritt." });
+    return antwort({ ok: false, fehler: SEITE_VERALTET });
   });
 }
 

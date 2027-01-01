@@ -8,7 +8,7 @@ import { useEntwurf } from "@/core/entwurf/useEntwurf";
 import { SCHRIFT } from "@/core/theme/schrift";
 import { SPACE } from "@/core/theme/tokens";
 import { fahrzeugSpeichernAction, personSpeichernAction, stichwortSpeichernAction } from "../../_actions/stammdaten";
-import type { FeldFehler } from "../../_lib/actionErgebnis";
+import { ohneFeld, type FeldFehler } from "../../_lib/actionErgebnis";
 import type { FahrzeugDTO, PersonDTO, QualifikationDTO, Stammdatenart, StichwortDTO } from "../../_lib/stammdaten/typen";
 import type { Stammeintrag } from "./StammdatenTabelle";
 
@@ -67,7 +67,10 @@ export function StammdatenFormular({
   const [feldFehler, setFeldFehler] = useState<FeldFehler>({});
   const [laeuft, setLaeuft] = useState(false);
   const basis = useId();
-  const setze = <K extends keyof Zustand>(feld: K, wert: Zustand[K]) => setZ((alt) => ({ ...alt, [feld]: wert }));
+  const setze = <K extends keyof Zustand>(feld: K, wert: Zustand[K]) => {
+    setZ((alt) => ({ ...alt, [feld]: wert }));
+    setFeldFehler((alt) => ohneFeld(alt, feld));
+  };
 
   function speichere() {
     const id = eintrag?.id ?? null;
@@ -107,6 +110,7 @@ export function StammdatenFormular({
         id={`${basis}-${feld}`}
         value={z[feld]}
         status={feldFehler[feld] ? "error" : undefined}
+        aria-invalid={feldFehler[feld] ? true : undefined}
         aria-describedby={feldFehler[feld] ? `${basis}-${feld}-fehler` : undefined}
         onChange={(e) => setze(feld, e.target.value)}
       />
@@ -126,6 +130,7 @@ export function StammdatenFormular({
         placeholder="Qualifikation wählen"
         options={qualifikationen.map((q) => ({ value: q.kurz, label: `${q.kurz} – ${q.lang}` }))}
         status={feldFehler.quali ? "error" : undefined}
+        aria-invalid={feldFehler.quali ? true : undefined}
         aria-describedby={feldFehler.quali ? `${basis}-quali-fehler` : undefined}
         onChange={(wert: string) => setze("quali", wert)}
       />
@@ -165,6 +170,7 @@ export function StammdatenFormular({
               precision={0}
               value={z.reihenfolge}
               status={feldFehler.reihenfolge ? "error" : undefined}
+              aria-invalid={feldFehler.reihenfolge ? true : undefined}
               aria-describedby={feldFehler.reihenfolge ? `${basis}-reihenfolge-fehler` : undefined}
               onChange={(wert) => setze("reihenfolge", typeof wert === "number" ? wert : null)}
             />

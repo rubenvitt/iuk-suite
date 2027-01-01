@@ -80,12 +80,13 @@ export function VerschiebenDialog({ seite, bereichId, bereiche, zu }: {
             />
           </Form.Item>
         )}
-        <Form.Item label="Unter" htmlFor="wiki-verschieben-eltern" validateStatus={fehler ? "error" : undefined} help={fehler ?? undefined}>
+        <Form.Item label="Unter" htmlFor="wiki-verschieben-eltern" validateStatus={fehler ? "error" : undefined} help={fehler ? <span id="wiki-verschieben-eltern-fehler">{fehler}</span> : undefined}>
           <Select
             id="wiki-verschieben-eltern"
+            aria-invalid={fehler ? true : undefined}
+            aria-describedby={fehler ? "wiki-verschieben-eltern-fehler" : undefined}
             value={eltern}
             options={optionen}
-            showSearch={{ optionFilterProp: "label" }}
             onChange={(v: string) => {
               setEltern(v);
               setFehler(null);

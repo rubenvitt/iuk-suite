@@ -6,8 +6,9 @@ import { SPACE } from "@/core/theme/tokens";
 import { messungErfassen } from "../../../../_actions/sauerstoff";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { EntwurfZeile } from "../../../../_ui/EntwurfZeile";
+import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
-const MESSUNG_FEHLER = "Messung konnte nicht gespeichert werden.";
+const MESSUNG_FEHLER = "Die Messung konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
 
 type MessungWerte = {
   druckBar: number;
@@ -15,10 +16,6 @@ type MessungWerte = {
 };
 
 const FORM_FELDER = new Set<keyof MessungWerte>(["druckBar", "kommentar"]);
-
-function istFormFeld(name: string): name is keyof MessungWerte {
-  return FORM_FELDER.has(name as keyof MessungWerte);
-}
 
 export function MessungForm({ flascheId }: { flascheId: string }) {
   const [form] = Form.useForm<MessungWerte>();
@@ -44,12 +41,8 @@ export function MessungForm({ flascheId }: { flascheId: string }) {
           kommentar: werte.kommentar?.trim() || undefined,
         });
         if (!ergebnis.ok) {
-          form.setFields(Object.entries(ergebnis.feldFehler ?? {})
-            .filter((eintrag): eintrag is [keyof MessungWerte, string] => (
-              istFormFeld(eintrag[0])
-            ))
-            .map(([name, errors]) => ({ name, errors: [errors] })));
-          setFehler(MESSUNG_FEHLER);
+          markiereFelder(form, ergebnis.feldFehler);
+          setFehler(ergebnis.fehler);
           return;
         }
         entwurf.verwerfen();
@@ -70,12 +63,15 @@ export function MessungForm({ flascheId }: { flascheId: string }) {
         layout="inline"
         disabled={laeuft}
         onFinish={absenden}
-        onValuesChange={entwurf.onValuesChange}
+        onValuesChange={(geaendert, alle) => {
+          loescheMarkierung(form, geaendert);
+          entwurf.onValuesChange(geaendert, alle);
+        }}
       >
         <Form.Item
           name="druckBar"
           label="Druck (bar)"
-          rules={[{ required: true, message: "Druck erforderlich" }]}
+          rules={[{ required: true, message: "Der Druck fehlt." }]}
         >
           <InputNumber<number>
             min={0}
@@ -83,11 +79,11 @@ export function MessungForm({ flascheId }: { flascheId: string }) {
             aria-label="Druck (bar)"
           />
         </Form.Item>
-        <Form.Item name="kommentar" label="Kommentar">
+        <Form.Item name="kommentar" label="Kommentar" style={{ maxWidth: "100%" }}>
           <Input
             aria-label="Kommentar"
             placeholder="optional"
-            style={{ minWidth: 220 }}
+            style={{ width: 220, maxWidth: "100%" }}
           />
         </Form.Item>
         <Button type="primary" htmlType="submit" loading={laeuft}>

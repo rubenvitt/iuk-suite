@@ -48,6 +48,8 @@ export function Schnittstellen({ daten }: { daten: SchnittstellenDaten }) {
     setKlartext(null);
   };
 
+  const entmarkiere = (feld: string) => setFehler((alt) => ({ ...alt, [feld]: "", allgemein: "" }));
+
   const anlegen = () => {
     setLaeuft("neu");
     setFehler({});
@@ -160,8 +162,9 @@ export function Schnittstellen({ daten }: { daten: SchnittstellenDaten }) {
           <div className={s.stapel}>
             <label className={s.feld}>
               <span className={s.feldname}>Name</span>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Lagemonitor" maxLength={80} status={fehler.name ? "error" : undefined} />
-              {fehler.name && <span className={s.fehler}>{fehler.name}</span>}
+              <Input value={name} onChange={(e) => { setName(e.target.value); entmarkiere("name"); }} placeholder="z. B. Lagemonitor" maxLength={80} status={fehler.name ? "error" : undefined}
+                aria-invalid={fehler.name ? true : undefined} aria-describedby={fehler.name ? "schluessel-name-fehler" : undefined} />
+              {fehler.name && <span id="schluessel-name-fehler" role="alert" className={s.fehler}>{fehler.name}</span>}
             </label>
             <div className={s.feld}>
               <span className={s.feldname} id="schluessel-recht">Recht</span>
@@ -170,10 +173,11 @@ export function Schnittstellen({ daten }: { daten: SchnittstellenDaten }) {
             </div>
             <div className={s.feld}>
               <span className={s.feldname} id="schluessel-bereiche">Bereiche</span>
-              <Select<string[]> mode="multiple" value={bereiche} onChange={setBereiche} aria-labelledby="schluessel-bereiche"
-                options={daten.bereiche.map((b) => ({ value: b.id, label: b.name }))} optionFilterProp="label"
-                status={fehler.bereichIds ? "error" : undefined} />
-              {fehler.bereichIds && <span className={s.fehler}>{fehler.bereichIds}</span>}
+              <Select<string[]> mode="multiple" value={bereiche} onChange={(w) => { setBereiche(w); entmarkiere("bereichIds"); }} aria-labelledby="schluessel-bereiche"
+                options={daten.bereiche.map((b) => ({ value: b.id, label: b.name }))}
+                status={fehler.bereichIds ? "error" : undefined}
+                aria-invalid={fehler.bereichIds ? true : undefined} aria-describedby={fehler.bereichIds ? "schluessel-bereiche-fehler" : undefined} />
+              {fehler.bereichIds && <span id="schluessel-bereiche-fehler" role="alert" className={s.fehler}>{fehler.bereichIds}</span>}
             </div>
             {fehler.allgemein && !fehler.name && !fehler.bereichIds && <span className={s.fehler}>{fehler.allgemein}</span>}
           </div>

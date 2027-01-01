@@ -11,11 +11,15 @@ export const NICHT_GESPEICHERT = "Ob gespeichert wurde, ist unklar. Bitte die Se
  * Eine Server Action mit Sperre gegen Doppelklick, Erfolgsmeldung und Feldfehlern (eigene Fassung des
  * Hakens aus der Gerätewartung: kein modulübergreifender Import). Nach Erfolg kommt die Akte über die
  * Props neu, weil die Actions `revalidatePath` rufen.
+ *
+ * `stand`: die Angaben des Formulars, Schlüssel wie im Schema. Ein Feldfehler gilt nur, solange sein Wert der
+ * abgeschickte ist; wer das Feld ändert, sieht die Markierung nicht mehr. `feldId`: Element, das nach einer
+ * Ablehnung den Fokus bekommt (das erste gemeldete Feld).
  */
-export function useAktion() {
+export function useAktion(stand: object = {}, feldId?: (feld: string) => string) {
   const { message } = App.useApp();
   const [laeuft, starte] = useTransition();
-  const [feldFehler, setFeldFehler] = useState<FeldFehler>({});
+  const [gemeldet, setGemeldet] = useState<{ fehler: FeldFehler; stand: object }>({ fehler: {}, stand: {} });
   const sperre = useRef(false);
   const fuehreAus = (aktion: () => Promise<ActionAusgang>, erfolg: string, danach?: () => void) => {
     if (sperre.current) return;
@@ -24,12 +28,14 @@ export function useAktion() {
       try {
         const r = await aktion();
         if (r.ok) {
-          setFeldFehler({});
+          setGemeldet({ fehler: {}, stand });
           message.success(erfolg);
           danach?.();
         } else {
-          setFeldFehler(r.feldFehler ?? {});
+          setGemeldet({ fehler: r.feldFehler ?? {}, stand });
           message.error(r.fehler);
+          const erstes = Object.keys(r.feldFehler ?? {})[0];
+          if (erstes && feldId) document.getElementById(feldId(erstes))?.focus();
         }
       } catch {
         message.error(NICHT_GESPEICHERT);
@@ -38,7 +44,14 @@ export function useAktion() {
       }
     });
   };
-  return { laeuft, feldFehler, setFeldFehler, fuehreAus };
+  const feldFehler: FeldFehler = Object.fromEntries(
+    Object.entries(gemeldet.fehler).filter(([pfad]) => Object.is(wertAn(stand, pfad), wertAn(gemeldet.stand, pfad))));
+  return { laeuft, feldFehler, fuehreAus };
+}
+
+/** „kategorien.0.titel“ → der Wert dort, `undefined`, wenn es die Stelle nicht gibt. */
+function wertAn(stand: unknown, pfad: string): unknown {
+  return pfad.split(".").reduce<unknown>((w, teil) => (w as Record<string, unknown> | null | undefined)?.[teil], stand);
 }
 
 export type Aktion = ReturnType<typeof useAktion>;

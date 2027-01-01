@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rmSync } from "node:fs";
 import { migriereModule } from "@/core/test-datenbank";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 
 const DIR = "./.data/einsatzbuch-actions-stammdaten-test";
 let gruppen: string[] | null = null;
@@ -84,7 +85,7 @@ describe("Stammdaten-Actions", () => {
   it("aktivSetzenAction mit unbekannter Art oder ID", async () => {
     gruppen = ["einsatzbuch-nutzer"];
     const { aktivSetzenAction } = await import("./stammdaten");
-    expect(await aktivSetzenAction("fahrzeuge", "nix", false)).toEqual({ ok: false, fehler: "Eintrag nicht gefunden" });
-    expect(await aktivSetzenAction("unsinn" as never, "nix", false)).toEqual({ ok: false, fehler: "Unbekannte Art" });
+    expect(await aktivSetzenAction("fahrzeuge", "nix", false)).toEqual({ ok: false, fehler: "Diesen Eintrag gibt es nicht mehr. Bitte lade die Seite neu." });
+    expect(await aktivSetzenAction("unsinn" as never, "nix", false)).toEqual({ ok: false, fehler: SEITE_VERALTET });
   });
 });

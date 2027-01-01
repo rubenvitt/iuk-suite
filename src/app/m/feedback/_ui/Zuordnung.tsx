@@ -12,9 +12,11 @@ import { AutoComplete, Button, Input } from "antd";
 import { Kartentabelle, nachText } from "@/core/tabelle";
 import { SPACE } from "@/core/theme/tokens";
 import { addGroupLeaderAction, removeGroupLeaderAction, suchePersonenAction } from "../actions";
-import { FORM_START, feldFehler, feldWert } from "../_lib/formState";
+import { FORM_START, feldWert } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { SUCHE_MIN_ZEICHEN, vorschlagOptionen, type VorschlagOption } from "../_lib/personen";
 import { T } from "./typo";
+import { OHNE_FILTER } from "@/core/formular/auswahl";
 
 /**
  * DIE ZUORDNUNG DER LEITUNG (Entwurf §2.6 Punkt 2, §4.4).
@@ -125,7 +127,8 @@ export function Zuordnung({
 }: ZuordnungProps) {
   const [state, formAction, isPending] = useActionState(addGroupLeaderAction, FORM_START);
   const [laeuft, starte] = useTransition();
-  const fehler = feldFehler(state, "kennung");
+  const marken = useFeldMarken(state);
+  const fehler = marken.fehler("kennung");
   const serverWert = feldWert(state, "kennung", "");
 
   /*
@@ -252,6 +255,7 @@ export function Zuordnung({
               key={`${absendeZaehler}:${serverWert}`}
               serverWert={serverWert}
               fehler={fehler}
+              beiAenderung={() => marken.aendern("kennung")}
               sucheVerzoegerungMs={sucheVerzoegerungMs}
             />
           ) : (
@@ -261,6 +265,7 @@ export function Zuordnung({
               style={{ flex: "1 1 220px" }}
               placeholder="Kennung oder E-Mail"
               defaultValue={serverWert}
+              onChange={() => marken.aendern("kennung")}
               status={fehler ? "error" : undefined}
               aria-invalid={fehler ? true : undefined}
               aria-describedby={fehler ? "fb-kennung-err" : undefined}
@@ -338,6 +343,7 @@ function PersonZelle({ person }: { person: ZuordnungPerson }) {
 function Verzeichnisfeld({
   serverWert,
   fehler,
+  beiAenderung,
   sucheVerzoegerungMs,
 }: {
   /**
@@ -347,6 +353,8 @@ function Verzeichnisfeld({
    */
   serverWert: string;
   fehler: string | undefined;
+  /** Getippt oder gewählt: die Markierung am Feld gilt nicht mehr. */
+  beiAenderung: () => void;
   sucheVerzoegerungMs: number;
 }) {
   const [text, setText] = useState(serverWert);
@@ -367,6 +375,7 @@ function Verzeichnisfeld({
   );
 
   const aendern = (roh: string) => {
+    beiAenderung();
     setText(roh);
     // Ein bekannter Anzeigewert heisst: aus der Liste gewaehlt → der `sub`.
     setKennung(gewaehlt.current.get(roh) ?? roh);
@@ -405,7 +414,7 @@ function Verzeichnisfeld({
       {/* Der Traeger des `sub`. Genau EIN Feld heisst `kennung` — das sichtbare
           Suchfeld traegt bewusst keinen Namen, sonst kaeme der Anzeigetext mit. */}
       <input type="hidden" name="kennung" value={kennung} data-testid="fb-kennung-wert" />
-      <AutoComplete
+      <AutoComplete showSearch={OHNE_FILTER}
         id="fb-kennung"
         data-testid="fb-kennung-suche"
         value={text}

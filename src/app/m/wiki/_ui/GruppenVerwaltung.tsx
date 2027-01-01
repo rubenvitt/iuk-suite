@@ -13,6 +13,7 @@ import {
 import { GRUPPE_NAME_MAX } from "../_lib/eingabe";
 import type { Ergebnis, GruppeDTO, PersonVorschlag } from "../_lib/typen";
 import s from "./wiki.module.css";
+import { OHNE_FILTER } from "@/core/formular/auswahl";
 
 /** Wie `_lib/gruppen.ts` (`SUCHE_MIN_ZEICHEN`); hier noch einmal, weil die Datei die Datenbank liest. */
 const MIN_ZEICHEN = 2;
@@ -152,9 +153,11 @@ function GruppeDialog({ gruppe, zu, angelegt }: { gruppe: GruppeDTO | null; zu: 
       ]}
     >
       <Form layout="vertical" component="div">
-        <Form.Item label="Name" required validateStatus={fehler ? "error" : undefined} help={fehler ?? undefined} htmlFor="wiki-gruppe-name">
+        <Form.Item label="Name" required validateStatus={fehler ? "error" : undefined} help={fehler ? <span id="wiki-gruppe-name-fehler">{fehler}</span> : undefined} htmlFor="wiki-gruppe-name">
           <Input
             id="wiki-gruppe-name"
+            aria-invalid={fehler ? true : undefined}
+            aria-describedby={fehler ? "wiki-gruppe-name-fehler" : undefined}
             autoFocus
             value={name}
             maxLength={GRUPPE_NAME_MAX}
@@ -203,7 +206,7 @@ function Mitglieder({ gruppe }: { gruppe: GruppeDTO }) {
 
   return (
     <Form.Item label="Mitglieder" htmlFor="wiki-mitglied-suche">
-      <AutoComplete
+      <AutoComplete showSearch={OHNE_FILTER}
         id="wiki-mitglied-suche"
         value={begriff}
         options={optionen}

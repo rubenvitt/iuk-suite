@@ -171,6 +171,7 @@
 
 /* Rückmeldung beim Drücken und Fokus im Feld wie im Helferweg. */
 .stepper:focus-within, .feld:focus, .suchfeld:focus { border-color: var(--vt-prim) }
+.feld[aria-invalid="true"], .stepper:has([aria-invalid="true"]) { border-color: var(--vt-ampel-rot-text) }
 .knopf, .beenden, .zurueck, .ortpille, .wahlchip, .steptaste, .tab { transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .1s ease }
 .knopf:not([disabled]):active, .beenden:active, .zurueck:active, .ortpille:active, .wahlchip:active, .steptaste:not(:disabled):active { transform: scale(.97) }
 @media (prefers-reduced-motion: reduce) {

@@ -12,7 +12,6 @@ import { zeichneEigenes } from "../../_lib/zeichen/eigen/zeichne";
 import { passt } from "../../_lib/bibliothek/typen";
 
 /** Suche in langen Auswahlen (rund 90 Fachaufgaben): jedes Wort im Namen, wie in der übrigen Bibliothek. */
-const SUCHE = { filterOption: (eingabe: string, o?: { label?: unknown }) => passt(eingabe, [String(o?.label ?? "")]) };
 
 const TREUE = { measured: "Vermessen", derived: "Abgeleitet", simplified: "Vereinfacht" } as const;
 
@@ -126,7 +125,7 @@ function AbschnittFeld({ basis, abschnitt, zeichen, befund, onZeichen }: {
   return (
     <div className="kp-baukasten-achse" data-achse={abschnitt.key}>
       {kopf}
-      <Select id={id} allowClear={abschnitt.key !== "grundzeichen"} showSearch={SUCHE} placeholder="— ohne —"
+      <Select id={id} allowClear={abschnitt.key !== "grundzeichen"} placeholder="— ohne —"
         value={wert ?? undefined} options={liste}
         onChange={(roh: string | undefined) => {
           if (!roh) { onZeichen(setzeAbschnitt(zeichen, abschnitt, abschnitt.felder[0], null)); return; }
@@ -146,7 +145,7 @@ function Fachaufgaben({ id, kopf, abschnitt, zeichen, onZeichen }: {
   return (
     <div className="kp-baukasten-achse" data-achse={abschnitt.key}>
       {kopf}
-      <Select id={id} mode="multiple" allowClear showSearch={SUCHE} placeholder="— ohne —"
+      <Select id={id} mode="multiple" allowClear placeholder="— ohne —"
         value={werte} options={optionen(feld, geprueft ?? werte.map((wert) => ({ wert, name: wert, frei: true })), false, "paket")}
         onOpenChange={pruefe} loading={prueft} notFoundContent={prueft ? PRUEFT : undefined}
         onChange={(neu: string[]) => onZeichen(setzeFachaufgaben(zeichen, neu))} />

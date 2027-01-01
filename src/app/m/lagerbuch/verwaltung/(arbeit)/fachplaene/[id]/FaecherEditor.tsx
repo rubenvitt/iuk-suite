@@ -10,6 +10,7 @@ import { SEITE_LABEL, SEITEN, type Seite } from "../../../../_lib/domain/laufweg
 import { SCHRIFT } from "../../../../_lib/schrift";
 import { Ikone } from "../../../../_ui/ikonen";
 import { ReihenfolgeDialog } from "../../../../_ui/ReihenfolgeDialog";
+import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
 export type FachEditorZeile = {
   id: string; name: string; seite: Seite; reihenfolge: number; lage: string; schritt: number;
@@ -76,9 +77,7 @@ export function FaecherEditor({
         ...werte,
       });
       if (!ergebnis.ok) {
-        form.setFields(Object.entries(ergebnis.feldFehler ?? {}).map(([feld, text]) => ({
-          name: feld as keyof Werte, errors: [text],
-        })));
+        markiereFelder(form, ergebnis.feldFehler);
         setFehler(ergebnis.fehler);
         return;
       }
@@ -173,7 +172,7 @@ export function FaecherEditor({
             router.refresh();
             return null;
           } catch {
-            return "Reihenfolge konnte nicht gespeichert werden.";
+            return "Die Reihenfolge konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
           }
         }}
       />
@@ -190,15 +189,15 @@ export function FaecherEditor({
         onOk={() => form.submit()}
         destroyOnHidden
       >
-        <Form<Werte> form={form} layout="vertical" disabled={laeuft} onFinish={speichern} data-rolle="fach-formular">
-          <Form.Item name="name" label="Bezeichnung" rules={[{ required: true, whitespace: true, message: "Bezeichnung angeben" }]}
+        <Form<Werte> form={form} layout="vertical" disabled={laeuft} onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)} onFinish={speichern} data-rolle="fach-formular">
+          <Form.Item name="name" label="Bezeichnung" rules={[{ required: true, whitespace: true, message: "Die Bezeichnung fehlt." }]}
             extra={umbenannt && einheiten > 0
               ? `Die Bezeichnung ändert sich auch an Soll, Geräten, Flaschen und Plomben der ${einheiten === 1 ? "Einheit" : `${einheiten} Einheiten`} auf diesem Plan.`
               : undefined}
           >
             <Input aria-label="Bezeichnung" autoComplete="off" />
           </Form.Item>
-          <Form.Item name="seite" label="Seite" rules={[{ required: true, message: "Seite wählen" }]}>
+          <Form.Item name="seite" label="Seite" rules={[{ required: true, message: "Wähl die Seite, auf der das Fach liegt." }]}>
             <Radio.Group
               optionType="button"
               options={SEITEN.map((s) => ({ value: s, label: SEITE_LABEL[s] }))}
@@ -207,7 +206,7 @@ export function FaecherEditor({
               }}
             />
           </Form.Item>
-          <Form.Item name="reihenfolge" label="Reihenfolge" rules={[{ required: true, message: "Reihenfolge angeben" }]}
+          <Form.Item name="reihenfolge" label="Reihenfolge" rules={[{ required: true, message: "Die Reihenfolge fehlt." }]}
             extra={seite ? HILFE[seite as Seite] : undefined}
           >
             <InputNumber aria-label="Reihenfolge" min={1} max={99} precision={0} />

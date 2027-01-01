@@ -157,8 +157,8 @@ describe("createSchrank", () => {
     const e = fehlerVon(await createSchrank({ name: "Schrank 1" }, t.db));
     expect(e).toEqual({
       ok: false,
-      fehler: "Dieser Name ist bereits vergeben.",
-      feldFehler: { name: "Dieser Name ist bereits vergeben." },
+      fehler: "Diesen Namen gibt es schon. Wähl einen anderen.",
+      feldFehler: { name: "Diesen Namen gibt es schon. Wähl einen anderen." },
     });
     expect(t.db.select().from(lagerorte).where(eq(lagerorte.parentId, HANDLAGER_ID)).all())
       .toHaveLength(1);
@@ -170,7 +170,7 @@ describe("createSchrank", () => {
     // in einer Auswahlliste nicht auseinanderzuhalten — der Grund fuer das
     // Ticket bleibt derselbe.
     expect(fehlerVon(await createSchrank({ name: "  schrank 1  " }, t.db)).fehler)
-      .toBe("Dieser Name ist bereits vergeben.");
+      .toBe("Diesen Namen gibt es schon. Wähl einen anderen.");
   });
 
   /**
@@ -228,8 +228,8 @@ describe("updateSchrank", () => {
     const e = fehlerVon(await updateSchrank({ id: neu.id, name: "Schrank 1" }, t.db));
     expect(e).toEqual({
       ok: false,
-      fehler: "Dieser Name ist bereits vergeben.",
-      feldFehler: { name: "Dieser Name ist bereits vergeben." },
+      fehler: "Diesen Namen gibt es schon. Wähl einen anderen.",
+      feldFehler: { name: "Diesen Namen gibt es schon. Wähl einen anderen." },
     });
     expect(t.db.select().from(lagerorte).where(eq(lagerorte.id, neu.id)).get()?.name)
       .toBe("GF-Schrank");
@@ -238,20 +238,20 @@ describe("updateSchrank", () => {
 
   it("weist eine unbekannte ID ab, ohne etwas zu schreiben", async () => {
     const e = await updateSchrank({ id: "nicht-vorhanden", name: "X" }, t.db);
-    expect(e).toEqual({ ok: false, fehler: "Schrank nicht gefunden." });
+    expect(e).toEqual({ ok: false, fehler: "Diesen Schrank gibt es nicht mehr. Lade die Seite neu." });
     expect(revalidiert).toEqual([]);
   });
 
   it("laesst sich nicht auf den Handlager selbst anwenden", async () => {
     const e = await updateSchrank({ id: HANDLAGER_ID, name: "Umbenannt" }, t.db);
-    expect(e).toEqual({ ok: false, fehler: "Schrank nicht gefunden." });
+    expect(e).toEqual({ ok: false, fehler: "Diesen Schrank gibt es nicht mehr. Lade die Seite neu." });
     expect(t.db.select().from(lagerorte).where(eq(lagerorte.id, HANDLAGER_ID)).get()?.name)
       .not.toBe("Umbenannt");
   });
 
   it("laesst sich nicht auf ein Fahrzeug anwenden", async () => {
     const e = await updateSchrank({ id: RTW1, name: "Umbenannt" }, t.db);
-    expect(e).toEqual({ ok: false, fehler: "Schrank nicht gefunden." });
+    expect(e).toEqual({ ok: false, fehler: "Diesen Schrank gibt es nicht mehr. Lade die Seite neu." });
     expect(t.db.select().from(lagerorte).where(eq(lagerorte.id, RTW1)).get()?.name)
       .not.toBe("Umbenannt");
   });

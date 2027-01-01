@@ -3,11 +3,11 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { KommplanDb } from "../_db/client";
 import { bibEinheit, bibStelle, bibVerbindung } from "../_db/schema";
-import { feldFehlerAus } from "./angaben";
 import { BIB_GRENZE, bibEinheitSchema, bibImportSchema, bibLoeschSchema, bibStelleSchema, bibVerbindungSchema, bibVerbindungsImportSchema } from "./bibliothek/schema";
 import { vergleichsform, type BibEinheit, type BibStelle, type BibVerbindung, type Bibliothek } from "./bibliothek/typen";
 import type { BibEinheitErgebnis, BibStelleErgebnis, BibVerbindungErgebnis, EinfachErgebnis, ImportErgebnis, VerbindungsImportErgebnis } from "./ergebnis";
 import { kontaktSchema, type VerbindungsArt } from "./plan/schema";
+import { SEITE_VERALTET, pruefFehler } from "@/core/formular/fehler";
 
 /**
  * BIBLIOTHEK IN DER DATENBANK (Spec §4.1, §4.3; Umsetzungsplan Phase 4, Entscheidungen 11, 12) — nur Server.
@@ -16,7 +16,6 @@ import { kontaktSchema, type VerbindungsArt } from "./plan/schema";
  * „alle Namen lesen und vergleichen" billiger und klarer als eine Spalte mit Vergleichsform.
  */
 export const EINTRAG_WEG = "Diesen Eintrag gibt es nicht mehr.";
-const FELDER = "Bitte die markierten Felder prüfen.";
 const nachDe = (a: string, b: string) => a.localeCompare(b, "de");
 const SCHON = (name: string) => `„${name}“ steht schon in der Bibliothek.`;
 
@@ -43,16 +42,16 @@ export function ladeBibliothek(db: Pick<KommplanDb, "select">): Bibliothek {
 
 /** Anzahl der Zeilen — typisiert über Drizzle, damit es in der Transaktion (`tx`) genauso geht. */
 const ANZAHL = { n: sql<number>`count(*)` };
-const ZU_VIELE = (was: string) => `Höchstens ${BIB_GRENZE.eintraege} ${was} in der Bibliothek.`;
+const ZU_VIELE = (was: string) => `Mehr als ${BIB_GRENZE.eintraege} ${was} passen nicht in die Bibliothek. Lösch zuerst, was niemand mehr braucht.`;
 
 export function speichereBibStelle(db: KommplanDb, eingabe: unknown): BibStelleErgebnis {
   const r = bibStelleSchema.safeParse(eingabe);
-  if (!r.success) return { ok: false, fehler: FELDER, feldFehler: feldFehlerAus(r.error) };
+  if (!r.success) return pruefFehler(r.error);
   const e = r.data;
   return db.transaction((tx): BibStelleErgebnis => {
     const doppelt = tx.select({ id: bibStelle.id, titel: bibStelle.titel }).from(bibStelle).all()
       .find((x) => x.id !== e.id && vergleichsform(x.titel) === vergleichsform(e.titel));
-    if (doppelt) return { ok: false, fehler: FELDER, feldFehler: { titel: SCHON(doppelt.titel) } };
+    if (doppelt) return pruefFehler({ titel: SCHON(doppelt.titel) });
     const werte = { titel: e.titel, zeichen: e.zeichen, leiter: e.leiter, kontakte: JSON.stringify(e.kontakte), notiz: e.notiz };
     if (e.id === null) {
       if (tx.select(ANZAHL).from(bibStelle).get()!.n >= BIB_GRENZE.eintraege) return { ok: false, fehler: ZU_VIELE("Stellen") };
@@ -67,12 +66,12 @@ export function speichereBibStelle(db: KommplanDb, eingabe: unknown): BibStelleE
 
 export function speichereBibEinheit(db: KommplanDb, eingabe: unknown): BibEinheitErgebnis {
   const r = bibEinheitSchema.safeParse(eingabe);
-  if (!r.success) return { ok: false, fehler: FELDER, feldFehler: feldFehlerAus(r.error) };
+  if (!r.success) return pruefFehler(r.error);
   const e = r.data;
   return db.transaction((tx): BibEinheitErgebnis => {
     const doppelt = tx.select({ id: bibEinheit.id, rufname: bibEinheit.rufname }).from(bibEinheit).all()
       .find((x) => x.id !== e.id && vergleichsform(x.rufname) === vergleichsform(e.rufname));
-    if (doppelt) return { ok: false, fehler: FELDER, feldFehler: { rufname: SCHON(doppelt.rufname) } };
+    if (doppelt) return pruefFehler({ rufname: SCHON(doppelt.rufname) });
     const werte = { typ: e.typ, rufname: e.rufname, zeichen: e.zeichen, notiz: e.notiz };
     if (e.id === null) {
       if (tx.select(ANZAHL).from(bibEinheit).get()!.n >= BIB_GRENZE.eintraege) return { ok: false, fehler: ZU_VIELE("Einheiten") };
@@ -87,12 +86,12 @@ export function speichereBibEinheit(db: KommplanDb, eingabe: unknown): BibEinhei
 
 export function speichereBibVerbindung(db: KommplanDb, eingabe: unknown): BibVerbindungErgebnis {
   const r = bibVerbindungSchema.safeParse(eingabe);
-  if (!r.success) return { ok: false, fehler: FELDER, feldFehler: feldFehlerAus(r.error) };
+  if (!r.success) return pruefFehler(r.error);
   const e = r.data;
   return db.transaction((tx): BibVerbindungErgebnis => {
     const doppelt = tx.select().from(bibVerbindung).all()
       .find((x) => x.id !== e.id && x.art === e.art && vergleichsform(x.bezeichnung) === vergleichsform(e.bezeichnung));
-    if (doppelt) return { ok: false, fehler: FELDER, feldFehler: { bezeichnung: SCHON(doppelt.bezeichnung) } };
+    if (doppelt) return pruefFehler({ bezeichnung: SCHON(doppelt.bezeichnung) });
     const werte = { art: e.art, bezeichnung: e.bezeichnung, notiz: e.notiz };
     if (e.id === null) {
       if (tx.select(ANZAHL).from(bibVerbindung).get()!.n >= BIB_GRENZE.eintraege) return { ok: false, fehler: ZU_VIELE("Verbindungen") };
@@ -107,7 +106,7 @@ export function speichereBibVerbindung(db: KommplanDb, eingabe: unknown): BibVer
 
 export function loescheBibEintrag(db: KommplanDb, eingabe: unknown): EinfachErgebnis {
   const r = bibLoeschSchema.safeParse(eingabe);
-  if (!r.success) return { ok: false, fehler: "Ungültige Anfrage." };
+  if (!r.success) return { ok: false, fehler: SEITE_VERALTET };
   const tabelle = { stelle: bibStelle, einheit: bibEinheit, verbindung: bibVerbindung }[r.data.art];
   const d = db.delete(tabelle).where(eq(tabelle.id, r.data.id)).run();
   return d.changes === 1 ? { ok: true } : { ok: false, fehler: EINTRAG_WEG };
@@ -116,7 +115,7 @@ export function loescheBibEintrag(db: KommplanDb, eingabe: unknown): EinfachErge
 function importFehler(fehler: z.ZodError): { ok: false; fehler: string } {
   const i = fehler.issues[0];
   const zeile = typeof i?.path[0] === "number" ? `Zeile ${i.path[0] + 1}: ` : "";
-  return { ok: false, fehler: `${zeile}${i?.message ?? "Ungültige Liste."}` };
+  return { ok: false, fehler: `${zeile}${i?.message ?? SEITE_VERALTET}` };
 }
 
 export function importiereBibEinheiten(db: KommplanDb, eingabe: unknown): ImportErgebnis {

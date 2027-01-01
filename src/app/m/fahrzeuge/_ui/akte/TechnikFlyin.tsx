@@ -19,6 +19,12 @@ const MASSE = [
 ] as const;
 type Massfeld = (typeof MASSE)[number]["feld"];
 
+/** Das Eingabefeld zu einem Schlüssel des Schemas; Listen meldet der Server je Stelle („staerke.0“, „reifenJeAchse.1“). */
+const technikId = (pfad: string): string => {
+  const [feld, i = "0"] = pfad.split(".");
+  return feld === "staerke" ? `fz-technik-staerke-${i}` : feld === "reifenJeAchse" ? `fz-technik-reifen-${i}` : `fz-technik-${feld}`;
+};
+
 type Zahlfeld = "baujahr" | "zggKg" | "leerKg" | "sitze" | "tragen" | "tueren" | "leistungKw";
 
 /**
@@ -27,13 +33,13 @@ type Zahlfeld = "baujahr" | "zggKg" | "leerKg" | "sitze" | "tragen" | "tueren" |
  * deshalb gibt es hier kein Pflichtfeld. Breite über `flyinBreite`, Raster per `auto-fit` (Falle 13).
  */
 export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   const anhaenger = akte.fahrzeug.art === "anhaenger";
   const [w, setW] = useState<TechnikEingabe>(akte.technik);
   const [meter, setMeter] = useState<Record<Massfeld, string>>({
     laengeCm: cmAlsMeter(akte.technik.laengeCm), breiteCm: cmAlsMeter(akte.technik.breiteCm), hoeheCm: cmAlsMeter(akte.technik.hoeheCm),
   });
   const [staerke, setStaerke] = useState<[number | null, number | null, number | null]>(akte.technik.staerke ?? [null, null, null]);
+  const { laeuft, feldFehler, fuehreAus } = useAktion({ ...w, ...meter, staerke }, technikId);
   const [massFehler, setMassFehler] = useState<Partial<Record<Massfeld, string>>>({});
 
   const zuladung = w.zggKg !== null && w.leerKg !== null ? w.zggKg - w.leerKg : null;
@@ -48,7 +54,8 @@ export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: 
       else cm[feld] = wert;
     }
     setMassFehler(fehler);
-    if (Object.keys(fehler).length > 0) return;
+    const erstes = Object.keys(fehler)[0];
+    if (erstes) return void document.getElementById(technikId(erstes))?.focus();
     const eingabe: TechnikEingabe = {
       ...w,
       modell: w.modell?.trim() || null,
@@ -105,7 +112,7 @@ export function TechnikFlyin({ akte, schliessen }: { akte: AkteDTO; schliessen: 
             const fehler = massFehler[feld] ?? feldFehler[feld];
             return (
               <Form.Item key={feld} label={wort} htmlFor={`fz-technik-${feld}`} validateStatus={fehler ? "error" : undefined} help={fehler}>
-                <Input id={`fz-technik-${feld}`} inputMode="decimal" suffix="m" placeholder="5,30" value={meter[feld]} onChange={(e) => setMeter({ ...meter, [feld]: e.target.value })} />
+                <Input id={`fz-technik-${feld}`} inputMode="decimal" suffix="m" placeholder="5,30" value={meter[feld]} onChange={(e) => { setMeter({ ...meter, [feld]: e.target.value }); setMassFehler({ ...massFehler, [feld]: undefined }); }} />
               </Form.Item>
             );
           })}

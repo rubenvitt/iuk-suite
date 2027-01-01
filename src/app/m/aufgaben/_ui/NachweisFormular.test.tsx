@@ -208,7 +208,7 @@ describe("NachweisFormular — laute Fehler", () => {
     await absenden();
     expect(refreshMock).not.toHaveBeenCalled();
     expect(fertigMock).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("Die Anmeldung ist abgelaufen");
+    expect(document.body.textContent).toContain("Deine Anmeldung ist abgelaufen");
   });
 
   it("ein 404 der Route ohne Feldfehler bleibt laut", async () => {
@@ -216,7 +216,7 @@ describe("NachweisFormular — laute Fehler", () => {
     await mount(bildFormular());
     waehleFoto();
     await absenden();
-    expect(document.body.textContent).toContain("HTTP 404");
+    expect(document.body.textContent).toContain("Der Nachweis wurde nicht gespeichert.");
   });
 
   it("eine Ablehnung der Action (Wurf mit `digest`) wird laut, statt endlos wiederholt", async () => {
@@ -224,7 +224,7 @@ describe("NachweisFormular — laute Fehler", () => {
     await mount(bildFormular({ nachweisArt: "text" }));
     await fill("#nf-text", "Erledigt.");
     await absenden();
-    expect(document.querySelector("[role='alert']")?.textContent).toContain("Fertig melden ging gerade nicht");
+    expect(document.querySelector("[role='alert']")?.textContent).toContain("Das Fertigmelden hat nicht geklappt.");
   });
 });
 

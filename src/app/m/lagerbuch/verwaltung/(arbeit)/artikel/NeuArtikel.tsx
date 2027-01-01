@@ -9,6 +9,7 @@ import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
 import { KategorieEingabe } from "../../../_ui/KategorieEingabe";
 import { EinheitEingabe } from "../../../_ui/EinheitEingabe";
+import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 type ArtikelWerte = {
   name: string;
@@ -30,10 +31,6 @@ const FORM_FELDER = new Set<keyof ArtikelWerte>([
   "packungEinheit",
   "packungMenge",
 ]);
-
-function istFormFeld(name: string): name is keyof ArtikelWerte {
-  return FORM_FELDER.has(name as keyof ArtikelWerte);
-}
 
 export function NeuArtikel({
   kategorien = [], onAngelegt,
@@ -84,12 +81,8 @@ export function NeuArtikel({
         if (!ergebnis.ok) {
           if ("dublette" in ergebnis) {
             setDublette(name);
-          } else if (ergebnis.feldFehler) {
-            form.setFields(Object.entries(ergebnis.feldFehler)
-              .filter((eintrag): eintrag is [keyof ArtikelWerte, string] => (
-                istFormFeld(eintrag[0])
-              ))
-              .map(([name, text]) => ({ name, errors: [text] })));
+          } else {
+            markiereFelder(form, ergebnis.feldFehler);
           }
           setFehler(ergebnis.fehler);
           return;
@@ -101,7 +94,7 @@ export function NeuArtikel({
         void message.success(`„${name}“ angelegt.`);
         onAngelegt?.(ergebnis.wert.id);
       } catch {
-        setFehler("Artikel konnte nicht angelegt werden.");
+        setFehler("Der Artikel konnte nicht angelegt werden. Versuch es bitte noch einmal.");
       }
     });
   }
@@ -142,6 +135,7 @@ export function NeuArtikel({
               setDublette(null);
               setFehler(null);
             }
+            loescheMarkierung(form, geaendert);
             entwurf.onValuesChange(geaendert, alle);
           }}
           data-rolle="neuer-artikel"
@@ -150,14 +144,14 @@ export function NeuArtikel({
           <Form.Item
             name="name"
             label="Name"
-            rules={[{ required: true, whitespace: true, message: "Name angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Der Name fehlt." }]}
           >
             <Input aria-label="Name" autoComplete="off" />
           </Form.Item>
           <Form.Item
             name="fach"
             label="Fach"
-            rules={[{ required: true, whitespace: true, message: "Fach angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Das Fach fehlt." }]}
           >
             <Input aria-label="Fach" autoComplete="off" />
           </Form.Item>
@@ -169,7 +163,7 @@ export function NeuArtikel({
           <Form.Item
             name="einheit"
             label="Einheit"
-            rules={[{ required: true, whitespace: true, message: "Einheit angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Die Einheit fehlt." }]}
           >
             <EinheitEingabe aria-label="Einheit" />
           </Form.Item>

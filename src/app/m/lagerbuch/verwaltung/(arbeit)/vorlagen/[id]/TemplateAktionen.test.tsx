@@ -28,6 +28,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const INTERN = "An error occurred in the Server Components render";
+const ACTION_SATZ = "Diese Vorlage gibt es nicht mehr. Lade die Seite neu.";
 const echtesGetComputedStyle = globalThis.getComputedStyle;
 
 async function warte(): Promise<void> {
@@ -196,20 +197,19 @@ describe("TemplateAktionen", () => {
   it.each([
     ["ok:false", () => actions.renameTemplate.mockResolvedValueOnce({
       ok: false,
-      fehler: INTERN,
-      feldFehler: { name: "Name darf nicht leer sein" },
-    })],
-    ["Reject", () => actions.renameTemplate.mockRejectedValueOnce(new Error(INTERN))],
-  ])("hält Umbenennen bei %s offen und zeigt nur den festen Fehler", async (_fall, vorbereiten) => {
+      fehler: ACTION_SATZ,
+      feldFehler: { name: "Der Name fehlt." },
+    }), ACTION_SATZ],
+    ["Reject", () => actions.renameTemplate.mockRejectedValueOnce(new Error(INTERN)),
+      "Die Vorlage konnte nicht umbenannt werden. Versuch es bitte noch einmal."],
+  ])("hält Umbenennen bei %s offen und zeigt den Satz der Action, beim Wurf den festen", async (_fall, vorbereiten, satz) => {
     vorbereiten();
     await rendern();
     await umbenennen("Neuer Name");
 
     expect(existsPortal(".ant-modal")).toBe(true);
     expect(queryPortal<HTMLInputElement>(".ant-modal input").value).toBe("Neuer Name");
-    expect(queryPortal(".ant-modal .ant-alert-warning").textContent).toContain(
-      "Vorlage konnte nicht umbenannt werden.",
-    );
+    expect(queryPortal(".ant-modal .ant-alert-warning").textContent).toContain(satz);
     expect(queryAll(".ant-alert-warning")).toHaveLength(0);
     expect(document.body.querySelectorAll(".ant-alert-warning")).toHaveLength(1);
     expect(document.body.textContent).not.toContain(INTERN);
@@ -219,7 +219,7 @@ describe("TemplateAktionen", () => {
     actions.renameTemplate.mockResolvedValueOnce({
       ok: false,
       fehler: INTERN,
-      feldFehler: { name: "Name darf nicht leer sein" },
+      feldFehler: { name: "Der Name fehlt." },
     });
     await rendern();
     await umbenennen("");
@@ -229,7 +229,7 @@ describe("TemplateAktionen", () => {
       "Feldfehler am Namen",
     );
     expect(queryPortal(".ant-form-item-explain-error").textContent).toBe(
-      "Name darf nicht leer sein",
+      "Der Name fehlt.",
     );
   });
 
@@ -243,7 +243,7 @@ describe("TemplateAktionen", () => {
     expect(existsPortal(".ant-modal")).toBe(false);
     expect(queryAll(".ant-alert-warning")).toHaveLength(0);
     expect(document.body.textContent).not.toContain(
-      "Vorlage konnte nicht umbenannt werden.",
+      "Die Vorlage konnte nicht umbenannt werden. Versuch es bitte noch einmal.",
     );
   });
 
@@ -258,16 +258,15 @@ describe("TemplateAktionen", () => {
   });
 
   it.each([
-    ["ok:false", () => actions.setTemplateAktiv.mockResolvedValueOnce({ ok: false, fehler: INTERN })],
-    ["Reject", () => actions.setTemplateAktiv.mockRejectedValueOnce(new Error(INTERN))],
-  ])("behält den Aktivstatus bei %s und zeigt nur den festen Fehler", async (_fall, vorbereiten) => {
+    ["ok:false", () => actions.setTemplateAktiv.mockResolvedValueOnce({ ok: false, fehler: ACTION_SATZ }), ACTION_SATZ],
+    ["Reject", () => actions.setTemplateAktiv.mockRejectedValueOnce(new Error(INTERN)),
+      "Der Status der Vorlage konnte nicht geändert werden. Versuch es bitte noch einmal."],
+  ])("behält den Aktivstatus bei %s und zeigt den Satz der Action, beim Wurf den festen", async (_fall, vorbereiten, satz) => {
     vorbereiten();
     await rendern();
     await menuePunkt("Deaktivieren");
 
-    expect(query(".ant-alert-warning").textContent).toContain(
-      "Vorlagenstatus konnte nicht geändert werden.",
-    );
+    expect(query(".ant-alert-warning").textContent).toContain(satz);
     expect(document.body.textContent).not.toContain(INTERN);
     await clickElement(query("button[aria-label='Weitere Aktionen']"));
     await warte();
@@ -287,17 +286,16 @@ describe("TemplateAktionen", () => {
   it.each([
     ["ok:false", () => actions.templateAufFahrzeugeSyncen.mockResolvedValueOnce({
       ok: false,
-      fehler: INTERN,
-    })],
-    ["Reject", () => actions.templateAufFahrzeugeSyncen.mockRejectedValueOnce(new Error(INTERN))],
-  ])("zeigt bei Sync-%s nur den festen Fehler und keine alte Zusammenfassung", async (_fall, vorbereiten) => {
+      fehler: ACTION_SATZ,
+    }), ACTION_SATZ],
+    ["Reject", () => actions.templateAufFahrzeugeSyncen.mockRejectedValueOnce(new Error(INTERN)),
+      "Die Vorlage konnte nicht auf die Einheiten übertragen werden. Versuch es bitte noch einmal."],
+  ])("zeigt bei Sync-%s den Satz der Action, beim Wurf den festen, und keine alte Zusammenfassung", async (_fall, vorbereiten, satz) => {
     vorbereiten();
     await rendern();
     await syncBestaetigen();
 
-    expect(query(".ant-alert-warning").textContent).toContain(
-      "Vorlage konnte nicht synchronisiert werden.",
-    );
+    expect(query(".ant-alert-warning").textContent).toContain(satz);
     expect(document.body.textContent).not.toContain("Einheit(en):");
     expect(document.body.textContent).not.toContain(INTERN);
   });
@@ -321,7 +319,7 @@ describe("TemplateAktionen", () => {
 
     expect(actions.deleteTemplate).toHaveBeenCalledWith({ id: "t1" });
     expect(existsPortal(".ant-modal")).toBe(true);
-    expect(document.body.textContent).toContain("Vorlage konnte nicht gelöscht werden.");
+    expect(document.body.textContent).toContain("Das Löschen hat nicht geklappt. Versuch es bitte noch einmal.");
     expect(document.body.textContent).not.toContain(INTERN);
     expect(navigation.push).not.toHaveBeenCalled();
   });

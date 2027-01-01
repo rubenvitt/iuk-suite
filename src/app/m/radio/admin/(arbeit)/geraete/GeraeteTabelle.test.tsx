@@ -764,12 +764,14 @@ describe("radio-Geraeteliste: der Anlegen-Dialog", () => {
     await oeffneDialog();
     await bestaetige();
 
-    expect(queryPortal(NEU_FEHLER).textContent).toBe("ISSI ist erforderlich");
+    expect(queryPortal(NEU_FEHLER).textContent).toBe("Gib die ISSI ein.");
+    expect(queryPortal(NEU_ISSI).getAttribute("aria-invalid")).toBe("true");
     expect(anlegenMock, "die Action lief trotz leerer ISSI").not.toHaveBeenCalled();
 
     await fuellePortal(NEU_ISSI, "   ");
+    expect(existsPortal(NEU_FEHLER), "die Marke bleibt beim Tippen stehen").toBe(false);
     await bestaetige();
-    expect(queryPortal(NEU_FEHLER).textContent).toBe("ISSI ist erforderlich");
+    expect(queryPortal(NEU_FEHLER).textContent).toBe("Gib die ISSI ein.");
     expect(anlegenMock, "drei Leerzeichen sind durchgegangen").not.toHaveBeenCalled();
   });
 
@@ -803,14 +805,14 @@ describe("radio-Geraeteliste: der Anlegen-Dialog", () => {
      * Eingabe weg — dieselbe Feinheit, die `_ui/RueckgabeDialog.test.tsx` fuer die Rueckgabe
      * fuehrt.
      */
-    anlegenMock.mockResolvedValue({ ok: false, fehler: "ISSI bereits vergeben" });
+    anlegenMock.mockResolvedValue({ ok: false, fehler: "Diese ISSI ist schon bei einem anderen Gerät eingetragen." });
     await oeffneDialog();
 
     await fuellePortal(NEU_ISSI, "1000042");
     await bestaetige();
 
     expect(anlegenMock).toHaveBeenCalledTimes(1);
-    expect(queryPortal(NEU_FEHLER).textContent).toBe("ISSI bereits vergeben");
+    expect(queryPortal(NEU_FEHLER).textContent).toBe("Diese ISSI ist schon bei einem anderen Gerät eingetragen.");
     expect(existsPortal(NEU_ISSI), "der Dialog schloss trotz Fehler").toBe(true);
   });
 });

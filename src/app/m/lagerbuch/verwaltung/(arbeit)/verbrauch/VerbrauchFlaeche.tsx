@@ -58,9 +58,7 @@ export function VerbrauchFlaeche({
     <Flex vertical gap={SPACE.md}>
       <Flex gap={SPACE.md} wrap align="center">
         <Select<string>
-          showSearch
           allowClear
-          optionFilterProp="label"
           value={ort || undefined}
           onChange={(wert) => schreibe({ ort: wert ?? "" })}
           placeholder="Alle Orte"

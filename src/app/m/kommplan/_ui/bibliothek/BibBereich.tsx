@@ -83,10 +83,19 @@ export function useBibFormular(eintrag: unknown, erstesFeld: RefObject<InputRef 
     if (r.ok) return r as Extract<R, { ok: true }>;
     setFehler(r.fehler);
     setFeldFehler(r.feldFehler ?? {});
+    const erstes = Object.keys(r.feldFehler ?? {})[0];
+    if (erstes) document.getElementById(`${basis}-${erstes}`)?.focus();
     return null;
   }
+  /** Ein geändertes Feld trägt seine Markierung nicht weiter; ohne offene Feldfehler geht auch die Meldung oben. */
+  function geaendert(name: string) {
+    const rest = Object.fromEntries(Object.entries(feldFehler).filter(([k]) => k !== name && !k.startsWith(`${name}.`)));
+    if (Object.keys(rest).length === Object.keys(feldFehler).length) return;
+    setFeldFehler(rest);
+    if (Object.keys(rest).length === 0) setFehler(null);
+  }
   return {
-    basis, fehler, laeuft, sende,
+    basis, fehler, laeuft, sende, geaendert,
     f: (name: string) => feldHilfe(basis, feldFehler, name),
     onGeoeffnet: () => erstesFeld.current?.focus(),
   };

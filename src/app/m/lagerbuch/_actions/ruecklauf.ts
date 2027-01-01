@@ -13,6 +13,7 @@ import { revalidiereBestand } from "../_lib/revalidierung";
 import { ruecklaufTx } from "../_lib/schreibpfade/einheitBewegung";
 import type { VerfallWert } from "../_lib/verfallStand";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { pruefSatz } from "@/core/formular/fehler";
 
 /**
  * VOM FAHRZEUG ZURUECK IN EINEN SCHRANK — DRK-366.
@@ -56,10 +57,10 @@ const RuecklaufSchema = z.object({
    * gewanderte — still und wegen append-only nicht mehr zu heilen. Angeboten
    * werden nur Chargen, die an der Einheit liegen.
    */
-  chargeId: z.string().min(1, "Charge wählen"),
-  menge: z.coerce.number().int().positive("Menge muss größer als 0 sein").max(BUCHUNG_MENGE_MAX),
+  chargeId: z.string().min(1, "Wähl eine Charge."),
+  menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein.").max(BUCHUNG_MENGE_MAX, `Die Menge darf höchstens ${BUCHUNG_MENGE_MAX} sein.`),
   /** Die Handlager-Wurzel ist eine Zeile der Auswahl wie jeder Schrank. */
-  zielLagerortId: z.string().min(1, "Ziel wählen"),
+  zielLagerortId: z.string().min(1, "Wähl ein Ziel."),
 });
 
 export type RuecklaufWert = VerfallWert & { umgelagert: number; ziel: string };
@@ -77,7 +78,7 @@ export async function bucheRuecklauf(
         const feldFehler = zodFehler(geparst.error);
         return {
           ok: false,
-          fehler: "Bitte die markierten Felder prüfen.",
+          fehler: pruefSatz(feldFehler),
           ...(feldFehler ? { feldFehler } : {}),
         };
       }

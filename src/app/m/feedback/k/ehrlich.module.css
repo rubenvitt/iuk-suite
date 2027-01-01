@@ -272,3 +272,8 @@
   height: 1px;
   overflow: hidden;
 }
+
+/* Hier fehlt noch etwas (IDA-537). Kräftigere Linie statt Rot, wie bei `.meldung` (`zettel.module.css`); doppelt
+   notiert, damit sie gegen `.textfeld` aus dem anderen Stylesheet gewinnt. */
+.fehlt.fehlt { border-bottom: 2px solid var(--graphit); }
+.fehltRahmen.fehltRahmen { border: 2px solid var(--graphit); }

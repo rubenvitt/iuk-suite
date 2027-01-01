@@ -315,12 +315,12 @@ describe("VerfallEditor — getippter Monat (IDA-403)", () => {
   });
 
   it("loescht mit einem gueltigen Monat keinen fremden Schreibfehler", async () => {
-    mocks.setzen.mockResolvedValueOnce({ ok: false, fehler: "Artikel steht an diesem Lagerort nicht im Soll." });
+    mocks.setzen.mockResolvedValueOnce({ ok: false, fehler: "Dieser Artikel steht an diesem Ort nicht mehr im Soll. Lade die Seite neu." });
     await mountListe();
     await monatWaehlen("Mullbinde", "2027-05");
-    expect(document.body.textContent).toContain("Artikel steht an diesem Lagerort nicht im Soll.");
+    expect(document.body.textContent).toContain("Dieser Artikel steht an diesem Ort nicht mehr im Soll. Lade die Seite neu.");
     await tippeInZelle("Mullbinde", "13/2027");
-    expect(document.body.textContent).toContain("Artikel steht an diesem Lagerort nicht im Soll.");
+    expect(document.body.textContent).toContain("Dieser Artikel steht an diesem Ort nicht mehr im Soll. Lade die Seite neu.");
   });
 
   it("bricht mit Escape ab, ohne zu speichern", async () => {
@@ -426,14 +426,14 @@ describe("VerfallEditor — result-aware Auto-Commit", () => {
   it("behaelt bei ok:false den neuen Monat und zeigt den Satz der Action", async () => {
     mocks.setzen.mockImplementationOnce(async () => ({
       ok: false as const,
-      fehler: "Artikel steht an diesem Lagerort nicht im Soll.",
+      fehler: "Dieser Artikel steht an diesem Ort nicht mehr im Soll. Lade die Seite neu.",
     }));
     await mountListe();
     await monatWaehlen("Mullbinde", "2027-06");
 
     expect(verfallAnzeige("Mullbinde")).toBe("06/27");
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Artikel steht an diesem Lagerort nicht im Soll.");
+      .toContain("Dieser Artikel steht an diesem Ort nicht mehr im Soll. Lade die Seite neu.");
   });
 
   it("behaelt bei Reject den neuen Monat und zeigt einen festen Warning-Text", async () => {
@@ -445,7 +445,7 @@ describe("VerfallEditor — result-aware Auto-Commit", () => {
 
     expect(verfallAnzeige("Mullbinde")).toBe("06/27");
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Verfall konnte nicht gespeichert werden.");
+      .toContain("Der Verfall konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     expect(document.body.textContent).not.toContain("Framework-Text");
   });
   /**

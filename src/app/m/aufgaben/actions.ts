@@ -121,7 +121,7 @@ function istGesetzt(formData: FormData, name: string): boolean {
  * im Wochenplan, zwei Regeln fuer dasselbe Feld waeren willkuerlich. Ein Feldfehler statt eines
  * Wurfs, weil ein Bestandstitel ueber der Grenze beim naechsten Speichern ganz regulaer mitkommt.
  */
-const TITEL_ZU_LANG = `Titel zu lang — höchstens ${TITEL_MAX_LAENGE} Zeichen.`;
+const TITEL_ZU_LANG = `Der Titel darf höchstens ${TITEL_MAX_LAENGE} Zeichen lang sein.`;
 
 /** Die Inhaltsfelder einer Aufgabe — was „Einstellen" und „Bearbeiten" (DRK-487) gemeinsam schreiben. */
 type AufgabenInhalt = Pick<
@@ -163,21 +163,21 @@ function leseInhalt(formData: FormData): {
 
   const fieldErrors: Record<string, string> = {};
   const titel = values.titel.trim();
-  if (titel === "") fieldErrors.titel = "Titel fehlt.";
+  if (titel === "") fieldErrors.titel = "Gib einen Titel ein.";
   else if (titelZuLang(titel)) fieldErrors.titel = TITEL_ZU_LANG;
   const beschreibung = values.beschreibung.trim();
-  if (beschreibung === "") fieldErrors.beschreibung = "Erklärung fehlt.";
+  if (beschreibung === "") fieldErrors.beschreibung = "Gib eine Erklärung ein.";
   if (!istGueltigerIsoTag(values.faelligAm)) {
-    fieldErrors.faelligAm = "Frist fehlt oder ist ungültig.";
+    fieldErrors.faelligAm = "Wähl einen Tag für die Frist.";
   }
   const faelligUhrzeit = values.faelligUhrzeit.trim();
   if (faelligUhrzeit !== "" && !istGueltigeUhrzeit(faelligUhrzeit)) {
-    fieldErrors.faelligUhrzeit = "Uhrzeit ungültig — Format HH:MM.";
+    fieldErrors.faelligUhrzeit = "Schreib die Uhrzeit als HH:MM, zum Beispiel 08:30.";
   }
   const dauerMinuten = Number(values.dauerMinuten);
-  if (values.dauerMinuten.trim() === "") fieldErrors.dauerMinuten = "Dauerschätzung fehlt.";
+  if (values.dauerMinuten.trim() === "") fieldErrors.dauerMinuten = "Wähl eine Dauer.";
   else if (!istGueltigeDauerMinuten(dauerMinuten)) {
-    fieldErrors.dauerMinuten = "Dauerschätzung muss eine ganze Zahl größer 0 sein.";
+    fieldErrors.dauerMinuten = "Die Dauer muss eine ganze Zahl über 0 sein.";
   }
   if (Object.keys(fieldErrors).length > 0) return { values, fieldErrors, inhalt: null };
 
@@ -387,15 +387,15 @@ async function verteilenGemeinsam(
     const zielId = values.zielId.trim();
     const zielIstAktiverBufdi = bufdis(db, heute).some((b) => b.id === zielId);
     if (!zielIstAktiverBufdi) {
-      fieldErrors.zielId = "Zielperson nicht gefunden, nicht aktiv oder kein BuFDi.";
+      fieldErrors.zielId = "Wähl eine Person aus der Liste. Die bisherige Auswahl ist nicht mehr verfügbar.";
     }
     const vorschlagDatum = values.vorschlagDatum.trim();
     if (vorschlagDatum !== "" && !istGueltigerIsoTag(vorschlagDatum)) {
-      fieldErrors.vorschlagDatum = "Vorschlagstag ungültig.";
+      fieldErrors.vorschlagDatum = "Wähl den vorgeschlagenen Tag noch einmal aus.";
     }
     const vorschlagUhrzeit = values.vorschlagUhrzeit.trim();
     if (vorschlagUhrzeit !== "" && !istGueltigeUhrzeit(vorschlagUhrzeit)) {
-      fieldErrors.vorschlagUhrzeit = "Vorschlagsuhrzeit ungültig — Format HH:MM.";
+      fieldErrors.vorschlagUhrzeit = "Schreib die Uhrzeit als HH:MM, zum Beispiel 08:30.";
     }
     if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors, values };
 
@@ -630,11 +630,11 @@ async function einplanenGemeinsam(_prev: FormState, formData: FormData): Promise
     const fieldErrors: Record<string, string> = {};
     const planDatum = values.planDatum.trim();
     if (!istGueltigerIsoTag(planDatum)) {
-      fieldErrors.planDatum = "Plantag fehlt oder ist ungültig.";
+      fieldErrors.planDatum = "Wähl einen Tag.";
     }
     const planUhrzeit = values.planUhrzeit.trim();
     if (planUhrzeit !== "" && !istGueltigeUhrzeit(planUhrzeit)) {
-      fieldErrors.planUhrzeit = "Uhrzeit ungültig — Format HH:MM.";
+      fieldErrors.planUhrzeit = "Schreib die Uhrzeit als HH:MM, zum Beispiel 08:30.";
     }
     // LEER = UNVERAENDERT, GESENDET = MUSS GUELTIG SEIN (Kopfkommentar oben) — dieselbe Zweiteilung wie
     // bei `planUhrzeit`, nur mit einem anderen "leer bedeutet"-Ergebnis (dort `null`, hier "kein Patch").
@@ -643,7 +643,7 @@ async function einplanenGemeinsam(_prev: FormState, formData: FormData): Promise
     if (dauerMinutenRoh !== "") {
       const n = Number(dauerMinutenRoh);
       if (!istGueltigeDauerMinuten(n)) {
-        fieldErrors.dauerMinuten = "Dauerschätzung muss eine ganze Zahl größer 0 sein.";
+        fieldErrors.dauerMinuten = "Die Dauer muss eine ganze Zahl über 0 sein.";
       } else {
         dauerMinuten = n;
       }
@@ -775,7 +775,7 @@ function neuesterBildNachweis(vorhandene: readonly NachweisRow[]): NachweisRow |
 function bildMeldung(db: DB, vorhandene: readonly NachweisRow[]): string | null {
   const neuester = neuesterBildNachweis(vorhandene);
   const datei = neuester?.dateiId != null ? dateiNachId(db, neuester.dateiId) : null;
-  if (datei === null) return "Für diese Aufgabe ist ein Foto erforderlich.";
+  if (datei === null) return "Für diese Aufgabe brauchst du ein Foto. Wähl bitte eins aus.";
   if (istFreigegeben(datei.scanStatus)) return null;
   if (datei.scanStatus === "offen") return BILD_WIRD_GEPRUEFT;
   if (datei.scanStatus === "fehler") return BILD_PRUEFUNG_NICHT_MOEGLICH;
@@ -792,7 +792,7 @@ async function warteAufBildpruefung(db: DB, vorhandene: readonly NachweisRow[]):
 /** Die Pruefmeldungen in Alltagssprache (IDA-386) — beide verlangen KEIN neues Bild. */
 const BILD_WIRD_GEPRUEFT = "Bild wird geprüft… Bitte gleich noch einmal „Fertig melden“ drücken.";
 const BILD_PRUEFUNG_NICHT_MOEGLICH =
-  "Prüfung gerade nicht möglich. Das Foto bleibt gespeichert — bitte später erneut „Fertig melden“ drücken.";
+  "Das Foto lässt sich gerade nicht prüfen. Es bleibt gespeichert. Drück später noch einmal „Fertig melden“.";
 /** Waehrend der Wartezeit zurueckgesetzt, umverteilt oder anders erledigt — kein Angriff, ein Zeitfenster. */
 const AUFGABE_INZWISCHEN_GEAENDERT =
   "Die Aufgabe wurde inzwischen geändert. Bitte die Seite neu laden und den Stand prüfen.";
@@ -861,7 +861,7 @@ export async function fertigMeldenAction(_prev: FormState, formData: FormData): 
           if (!hatText) {
             return {
               ok: false,
-              fieldErrors: { nachweisText: "Für diese Aufgabe ist ein Textnachweis erforderlich." },
+              fieldErrors: { nachweisText: "Für diese Aufgabe brauchst du einen Text als Nachweis." },
               values,
             };
           }
@@ -980,7 +980,7 @@ export async function zurueckweisenAction(_prev: FormState, formData: FormData):
     const values = { aufgabeId, begruendung: feld(formData, "begruendung") };
     const begruendung = values.begruendung.trim();
     if (begruendung === "") {
-      return { ok: false, fieldErrors: { begruendung: "Eine Begründung ist Pflicht." }, values };
+      return { ok: false, fieldErrors: { begruendung: "Gib eine Begründung ein." }, values };
     }
 
     aktualisiereAufgabe(db, task.id, { status: ergebnis.nach });
@@ -1092,19 +1092,19 @@ async function routineFormularGemeinsam(
 
     const fieldErrors: Record<string, string> = {};
     const titel = values.titel.trim();
-    if (titel === "") fieldErrors.titel = "Titel fehlt.";
+    if (titel === "") fieldErrors.titel = "Gib einen Titel ein.";
     else if (titelZuLang(titel)) fieldErrors.titel = TITEL_ZU_LANG;
     if (indizes.length === 0) {
-      fieldErrors.wochentage = "Mindestens ein Wochentag muss gewählt sein.";
+      fieldErrors.wochentage = "Wähl mindestens einen Wochentag.";
     }
     const uhrzeit = values.uhrzeit.trim();
     if (uhrzeit !== "" && !istGueltigeUhrzeit(uhrzeit)) {
-      fieldErrors.uhrzeit = "Uhrzeit ungültig — Format HH:MM.";
+      fieldErrors.uhrzeit = "Schreib die Uhrzeit als HH:MM, zum Beispiel 08:30.";
     }
     const dauerMinuten = Number(values.dauerMinuten);
-    if (values.dauerMinuten.trim() === "") fieldErrors.dauerMinuten = "Dauer fehlt.";
+    if (values.dauerMinuten.trim() === "") fieldErrors.dauerMinuten = "Wähl eine Dauer.";
     else if (!istGueltigeDauerMinuten(dauerMinuten)) {
-      fieldErrors.dauerMinuten = "Dauer muss eine ganze Zahl größer 0 sein.";
+      fieldErrors.dauerMinuten = "Die Dauer muss eine ganze Zahl über 0 sein.";
     }
     if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors, values };
 
@@ -1444,26 +1444,26 @@ async function personFormularGemeinsam(
 
     const fieldErrors: Record<string, string> = {};
     const name = values.name.trim();
-    if (name === "") fieldErrors.name = "Name fehlt.";
+    if (name === "") fieldErrors.name = "Gib einen Namen ein.";
     const initialen = values.initialen.trim();
-    if (initialen === "") fieldErrors.initialen = "Initialen fehlen.";
+    if (initialen === "") fieldErrors.initialen = "Gib die Initialen ein.";
     // IDA-386: die Eingabe ist in Stunden („7,8"), gespeichert wird weiter in Minuten.
     const sollMinutenTagOderNull = stundenAlsMinuten(values.sollStundenTag);
-    if (values.sollStundenTag.trim() === "") fieldErrors.sollStundenTag = "Zeit pro Tag fehlt.";
+    if (values.sollStundenTag.trim() === "") fieldErrors.sollStundenTag = "Gib die Zeit pro Tag ein, zum Beispiel 7,8.";
     else if (sollMinutenTagOderNull === null) {
-      fieldErrors.sollStundenTag = "Zeit pro Tag muss eine Stundenzahl über 0 und bis 24 sein, z. B. 7,8.";
+      fieldErrors.sollStundenTag = "Die Zeit pro Tag muss eine Stundenzahl über 0 und bis 24 sein, zum Beispiel 7,8.";
     }
     if (!istGueltigerIsoTag(values.aktivVon)) {
-      fieldErrors.aktivVon = "Aktiv von fehlt oder ist ungültig.";
+      fieldErrors.aktivVon = "Wähl einen Tag bei „Aktiv von“.";
     }
     const aktivBis = values.aktivBis.trim();
     if (aktivBis !== "" && !istGueltigerIsoTag(aktivBis)) {
-      fieldErrors.aktivBis = "Aktiv bis ist ungültig.";
+      fieldErrors.aktivBis = "Wähl den Tag bei „Aktiv bis“ noch einmal aus.";
     }
     // `aktivBis` SCHLIESST EIN (Brief, Spec §4) — die Reihenfolge selbst ist trotzdem eine
     // Formalpruefung: ein Enddatum vor dem Anfang waere in jeder Auslegung falsch.
     if (aktivBis !== "" && istGueltigerIsoTag(values.aktivVon) && aktivBis < values.aktivVon) {
-      fieldErrors.aktivBis = "Aktiv bis darf nicht vor Aktiv von liegen.";
+      fieldErrors.aktivBis = "„Aktiv bis“ darf nicht vor „Aktiv von“ liegen.";
     }
 
     let sub = "";
@@ -1473,13 +1473,13 @@ async function personFormularGemeinsam(
       // naechsten Anmeldung STILL nie trifft (`personFuerSeite` vergleicht exakt).
       sub = values.sub.trim();
       if (sub === "") {
-        fieldErrors.sub = "Die Konto-Kennung fehlt.";
+        fieldErrors.sub = "Gib die Konto-Kennung ein.";
       } else if (personNachSub(db, sub)) {
         // DIE EINDEUTIGKEIT WIRD HIER GEPRUEFT, NICHT DEM UNIQUE-INDEX UEBERLASSEN
         // (`personen_sub_idx"): eine SQLite-Constraint-Verletzung waere ein Wurf auf der technischen
         // Fehlerseite, obwohl es sich um ein gewoehnliches, vom Formular her erwartbares Problem
         // handelt ("diese Person gibt es schon") — ein Feldfehler ist hier die ehrlichere Antwort.
-        fieldErrors.sub = "Diese Kennung ist bereits vergeben.";
+        fieldErrors.sub = "Diese Konto-Kennung ist schon bei einer anderen Person eingetragen.";
       }
     }
 

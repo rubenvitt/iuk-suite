@@ -49,7 +49,7 @@ export async function setzeAusgeblendeteKategorien(
   return withAuditContext({ actor: auditActor(viewer) }, async (): Promise<ActionErgebnis> => {
     const geprueft = AuswahlSchema.safeParse(eingabe);
     if (!geprueft.success) {
-      return { ok: false, fehler: "Die Auswahl konnte nicht gespeichert werden." };
+      return { ok: false, fehler: "Die Auswahl konnte nicht gespeichert werden. Versuch es bitte noch einmal." };
     }
 
     const schluessel = [...new Set(

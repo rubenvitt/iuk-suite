@@ -11,6 +11,7 @@ import { TITEL_MAX_LAENGE } from "@/core/titel";
 import { FILES_CHUNK_BYTES } from "../_lib/grenzen";
 import { MIME_ALLOWLIST } from "../_lib/mime";
 import { FreigabeLink } from "./FreigabeLink";
+import { useFeldMarken } from "@/core/formular/useFeldMarken";
 import css from "./uploadInsel.module.css";
 
 /**
@@ -117,13 +118,13 @@ function meldungFuer(status: number, koerper: { fehler?: unknown } | null): stri
   if (vomServer !== null) return vomServer;
   switch (status) {
     case 400:
-      return "Der Wiederaufsetzpunkt wurde nicht angenommen. Bitte erneut versuchen.";
+      return "Der Upload wurde unterbrochen. Bitte erneut versuchen.";
     case 404:
       return "Diese Datei ist nicht mehr vorgemerkt. Bitte die Freigabe neu anlegen.";
     case 507:
       return "Auf dem Server ist kein Platz mehr frei. Der Upload lässt sich später fortsetzen.";
     default:
-      return `Die Übertragung ist fehlgeschlagen (HTTP ${status}).`;
+      return "Die Übertragung hat nicht geklappt. Bitte erneut versuchen.";
   }
 }
 
@@ -166,6 +167,8 @@ export function UploadInsel({
   linkBasis,
 }: UploadInselProps) {
   const [state, formAction, laeuftAnlegen] = useActionState(anlegenSchritt, START);
+  const formular = useRef<HTMLFormElement>(null);
+  const marken = useFeldMarken(state, state.ok ? {} : state.feldFehler, formular);
   const [auswahl, setAuswahl] = useState<File[]>([]);
   const [eintraege, setEintraege] = useState<Eintrag[]>([]);
   /* Die Laufzeit steht auf der HOECHSTEN erlaubten Zahl (IDA-388). Der Alt-Defekt
@@ -443,7 +446,7 @@ export function UploadInsel({
   return (
     <div className={css.insel} data-testid="files-upload-insel">
       <Card>
-        <form action={formAction}>
+        <form ref={formular} onChange={marken.beiEingabe} action={formAction}>
           {state.ok ? null : <EntwurfHinweis entwurf={entwurf} />}
           <label className={css.feld}>
             <span className={css.beschriftung}>Titel</span>
@@ -452,14 +455,14 @@ export function UploadInsel({
               maxLength={TITEL_MAX_LAENGE}
               value={werte.title}
               onChange={(e) => setWerte((w) => ({ ...w, title: e.target.value }))}
-              status={state.ok || !state.feldFehler.title ? undefined : "error"}
-              aria-invalid={!state.ok && state.feldFehler.title ? true : undefined}
-              aria-describedby={!state.ok && state.feldFehler.title ? "fi-title-fehler" : undefined}
+              status={marken.fehler("title") ? "error" : undefined}
+              aria-invalid={marken.fehler("title") ? true : undefined}
+              aria-describedby={marken.fehler("title") ? "fi-title-fehler" : undefined}
             />
           </label>
-          {!state.ok && state.feldFehler.title && (
+          {marken.fehler("title") && (
             <p id="fi-title-fehler" className={css.fehlermeldung}>
-              {state.feldFehler.title}
+              {marken.fehler("title")}
             </p>
           )}
 
@@ -485,16 +488,16 @@ export function UploadInsel({
               max={maxAblaufTage}
               value={werte.expiryDays}
               onChange={(e) => setWerte((w) => ({ ...w, expiryDays: e.target.value }))}
-              status={state.ok || !state.feldFehler.expiryDays ? undefined : "error"}
-              aria-invalid={!state.ok && state.feldFehler.expiryDays ? true : undefined}
+              status={marken.fehler("expiryDays") ? "error" : undefined}
+              aria-invalid={marken.fehler("expiryDays") ? true : undefined}
               aria-describedby={
-                !state.ok && state.feldFehler.expiryDays ? "fi-expiry-fehler" : undefined
+                marken.fehler("expiryDays") ? "fi-expiry-fehler" : undefined
               }
             />
           </label>
-          {!state.ok && state.feldFehler.expiryDays && (
+          {marken.fehler("expiryDays") && (
             <p id="fi-expiry-fehler" className={css.fehlermeldung}>
-              {state.feldFehler.expiryDays}
+              {marken.fehler("expiryDays")}
             </p>
           )}
 
@@ -507,16 +510,16 @@ export function UploadInsel({
               min={1}
               value={werte.maxDownloads}
               onChange={(e) => setWerte((w) => ({ ...w, maxDownloads: e.target.value }))}
-              status={state.ok || !state.feldFehler.maxDownloads ? undefined : "error"}
-              aria-invalid={!state.ok && state.feldFehler.maxDownloads ? true : undefined}
+              status={marken.fehler("maxDownloads") ? "error" : undefined}
+              aria-invalid={marken.fehler("maxDownloads") ? true : undefined}
               aria-describedby={
-                !state.ok && state.feldFehler.maxDownloads ? "fi-limit-fehler" : undefined
+                marken.fehler("maxDownloads") ? "fi-limit-fehler" : undefined
               }
             />
           </label>
-          {!state.ok && state.feldFehler.maxDownloads && (
+          {marken.fehler("maxDownloads") && (
             <p id="fi-limit-fehler" className={css.fehlermeldung}>
-              {state.feldFehler.maxDownloads}
+              {marken.fehler("maxDownloads")}
             </p>
           )}
 
@@ -524,10 +527,18 @@ export function UploadInsel({
             <span className={css.beschriftung}>Passwort (optional)</span>
             {/* NIE vorbelegt: `AnlegenErgebnis.werte` traegt es bewusst nicht
                 zurueck — es stuende sonst als Attribut im Markup. */}
-            <Input.Password name="password" autoComplete="new-password" />
+            <Input.Password
+              name="password"
+              autoComplete="new-password"
+              status={marken.fehler("password") ? "error" : undefined}
+              aria-invalid={marken.fehler("password") ? true : undefined}
+              aria-describedby={marken.fehler("password") ? "fi-password-fehler" : undefined}
+            />
           </label>
-          {!state.ok && state.feldFehler.password && (
-            <p className={css.fehlermeldung}>{state.feldFehler.password}</p>
+          {marken.fehler("password") && (
+            <p id="fi-password-fehler" className={css.fehlermeldung}>
+              {marken.fehler("password")}
+            </p>
           )}
 
           <label className={css.feld}>
@@ -544,7 +555,12 @@ export function UploadInsel({
               accept={ACCEPT}
               className={css.dateiwahl}
               data-testid="files-dateiwahl"
-              onChange={(e) => setAuswahl(Array.from(e.target.files ?? []))}
+              aria-invalid={marken.fehler("dateien") ? true : undefined}
+              aria-describedby={marken.fehler("dateien") ? "fi-dateien-fehler" : undefined}
+              onChange={(e) => {
+                setAuswahl(Array.from(e.target.files ?? []));
+                marken.aendern("dateien");
+              }}
             />
             <p className={css.hinweis}>
               Höchstens {maxDateienProShare} Dateien je Freigabe, je Datei höchstens{" "}
@@ -554,8 +570,10 @@ export function UploadInsel({
           {auswahl.map((d, i) => (
             <input key={`${i}-${d.name}`} type="hidden" name="dateien" value={d.name} />
           ))}
-          {!state.ok && state.feldFehler.dateien && (
-            <p className={css.fehlermeldung}>{state.feldFehler.dateien}</p>
+          {marken.fehler("dateien") && (
+            <p id="fi-dateien-fehler" className={css.fehlermeldung}>
+              {marken.fehler("dateien")}
+            </p>
           )}
 
           <div className={css.aktionen}>

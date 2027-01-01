@@ -9,6 +9,7 @@ import { tokens } from "../_db/schema";
 import { type ActionErgebnis } from "../_lib/actionErgebnis";
 import { sperreToken } from "../_lib/schreibpfade/tokenSperre";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 
 /**
  * SPERREN UND REAKTIVIEREN — seit DRK-406 das EINZIGE, was diese Datei noch
@@ -36,7 +37,7 @@ import { requireLagerbuchAdmin } from "../_lib/zugang";
  * braucht, wenn ein altes laminiertes Kärtchen verschwindet.
  */
 const LISTENPFAD = "/m/lagerbuch/verwaltung/tokens";
-const STATUS_FEHLER = "Zustand des Zugangscodes konnte nicht geändert werden.";
+const STATUS_FEHLER = "Der Zustand des Zugangscodes konnte nicht geändert werden. Versuch es bitte noch einmal.";
 /*
  * ⚠️ ZWEI FAELLE, DIE „Status konnte nicht geändert werden" NICHT ERKLAEREN
  * WUERDE — DRK-406, beide in der Durchsicht gefunden. Keiner von beiden ist ein
@@ -65,7 +66,7 @@ export async function setTokenAktiv(
   return withAuditContext({ actor: auditActor(auditViewer) }, async (): Promise<ActionErgebnis> => {
 
     const geparst = AktivSchema.safeParse(eingabe);
-    if (!geparst.success) return { ok: false, fehler: "Ungültige Eingabe." };
+    if (!geparst.success) return { ok: false, fehler: SEITE_VERALTET };
 
     /*
      * REAKTIVIEREN GILT NUR FUER DEN ALTBESTAND — DRK-406, und die zwei Zeilen

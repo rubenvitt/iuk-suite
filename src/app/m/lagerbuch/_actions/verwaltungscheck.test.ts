@@ -196,7 +196,7 @@ describe("verwaltungscheckAbschluss — Zählung", () => {
       ...nutzlast(), fahrzeugId: "fz-2", positionen: [{ sollPositionId: "sp-21", ist: 5 }],
     }, t.db);
 
-    expect(fremd).toEqual({ ok: false, fehler: "Dieser Check passt nicht zu dieser Einheit." });
+    expect(fremd).toEqual({ ok: false, fehler: "Dieser Check gehört zu einer anderen Einheit. Bitte die Seite neu laden." });
     expect(neueZeilen()).toHaveLength(zeilenVorher);
     expect(bestand("fz-2")).toBe(0);
     expect(checkZeile()!.fahrzeugId).toBe("fz-1");

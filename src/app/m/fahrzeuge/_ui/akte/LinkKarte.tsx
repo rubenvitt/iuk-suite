@@ -53,7 +53,10 @@ export function LinkKarte<L extends LinkDTO>({ liste, pfad, texte, anlegenAction
     const name = bezeichnung;
     void anlegenAction(name)
       .then((r) => {
-        if (!r.ok) return setFehler(r.fehler);
+        if (!r.ok) {
+          setFehler(r.fehler);
+          return document.getElementById(id)?.focus();
+        }
         setBezeichnung("");
         setNeu({ bezeichnung: name.trim(), adresse: `${window.location.origin}${pfad}?k=${r.wert.schluessel}` });
       })
@@ -134,7 +137,8 @@ export function LinkKarte<L extends LinkDTO>({ liste, pfad, texte, anlegenAction
               status={fehler ? "error" : undefined}
               aria-describedby={fehler ? `${id}-fehler` : undefined}
               style={{ flex: "1 1 220px" }}
-              onChange={(e) => setBezeichnung(e.target.value)}
+              aria-invalid={fehler ? true : undefined}
+              onChange={(e) => { setBezeichnung(e.target.value); setFehler(null); }}
             />
             <Button htmlType="submit" loading={laeuft === "neu"}>Link anlegen</Button>
           </div>

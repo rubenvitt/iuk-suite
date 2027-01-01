@@ -27,8 +27,11 @@ import {
   sucheTrifft,
   type GeraetAnzeigeZeile,
 } from "./GeraeteListe";
-import { lagerortFilter, NeuGeraet } from "./NeuGeraet";
+import { NeuGeraet } from "./NeuGeraet";
 import { dynamic, geraeteSeitenInhalt } from "./page";
+import { optionTrifft } from "@/core/formular/auswahl";
+import { AUSWAHL_VORGABEN } from "@/core/formular/auswahl";
+import { ConfigProvider } from "antd";
 
 const mocks = vi.hoisted(() => ({
   geraetSpeichern: vi.fn(),
@@ -439,10 +442,10 @@ describe("NeuGeraet", () => {
   });
 
   it("filtert Standortoptionen explizit über ihr sichtbares Label", async () => {
-    expect(lagerortFilter("rtw 1", { value: "rtw-1", label: "RTW 1" })).toBe(true);
-    expect(lagerortFilter("hand", { value: "rtw-1", label: "RTW 1" })).toBe(false);
+    expect(optionTrifft("rtw 1", { value: "rtw-1", label: "RTW 1" })).toBe(true);
+    expect(optionTrifft("hand", { value: "rtw-1", label: "RTW 1" })).toBe(false);
 
-    await mount(<NeuGeraet lagerorte={LAGERORTE} />);
+    await mount(<ConfigProvider select={AUSWAHL_VORGABEN}><NeuGeraet lagerorte={LAGERORTE} /></ConfigProvider>);
     await oeffneDialog();
     await standortAuswaehlen("RTW 1", "rtw 1");
     expect(queryPortal("[aria-label='Standort']").closest(".ant-select")?.textContent)
@@ -532,9 +535,9 @@ describe("NeuGeraet", () => {
   it("bindet bekannte Feldfehler ans Feld, blendet unbekannte aus und erhält alle Werte", async () => {
     mocks.geraetSpeichern.mockResolvedValueOnce({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
+      fehler: "Diesen Barcode hat schon ein anderes Gerät.",
       feldFehler: {
-        barcode: "Barcode bereits vergeben.",
+        barcode: "Diesen Barcode hat schon ein anderes Gerät.",
         unbekannt: "Phantomfeld darf nicht erscheinen",
       },
     });
@@ -545,11 +548,11 @@ describe("NeuGeraet", () => {
     await submitPortalForm();
 
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Barcode bereits vergeben."),
+      () => (document.body.textContent ?? "").includes("Diesen Barcode hat schon ein anderes Gerät."),
       "Barcode-Feldfehler",
     );
     expect(document.body.querySelector(".ant-alert-title")?.textContent)
-      .toBe("Bitte die markierten Felder prüfen.");
+      .toBe("Diesen Barcode hat schon ein anderes Gerät.");
     expect(document.body.textContent).not.toContain("Phantomfeld darf nicht erscheinen");
     expect(queryPortal<HTMLInputElement>("input[placeholder='Barcode / Seriennummer']").value)
       .toBe("DOPPELT");
@@ -562,7 +565,7 @@ describe("NeuGeraet", () => {
   it("zeigt Fachfehler über Alert title und behält den Dialogzustand", async () => {
     mocks.geraetSpeichern.mockResolvedValueOnce({
       ok: false,
-      fehler: "Lagerort nicht gefunden oder inaktiv.",
+      fehler: "Diesen Standort gibt es nicht mehr, oder er ist stillgelegt. Wähl einen anderen.",
     });
     await mount(<NeuGeraet lagerorte={LAGERORTE} />);
     await oeffneDialog();
@@ -571,7 +574,7 @@ describe("NeuGeraet", () => {
 
     await warteAuf(
       () => document.body.querySelector(".ant-alert-title")?.textContent
-        === "Lagerort nicht gefunden oder inaktiv.",
+        === "Diesen Standort gibt es nicht mehr, oder er ist stillgelegt. Wähl einen anderen.",
       "Fachfehler im Alert-Titel",
     );
     expect(queryPortal<HTMLInputElement>("input[placeholder='z. B. Corpuls C3']").value)
@@ -589,7 +592,7 @@ describe("NeuGeraet", () => {
 
     await warteAuf(
       () => document.body.querySelector(".ant-alert-title")?.textContent
-        === "Gerät konnte nicht angelegt werden.",
+        === "Das Gerät konnte nicht angelegt werden. Versuch es bitte noch einmal.",
       "fester Reject-Fehler im Alert-Titel",
     );
     expect(document.body.textContent).not.toContain("internes Framework-Geheimnis");

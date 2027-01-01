@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { and, eq } from "drizzle-orm";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import {
@@ -254,8 +255,8 @@ describe("createFahrzeug", () => {
 
     expect(fehlerVon(ergebnis)).toEqual({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
-      feldFehler: { name: "Name darf nicht leer sein" },
+      fehler: "Der Name fehlt.",
+      feldFehler: { name: "Der Name fehlt." },
     });
     expect(t.db.select().from(lagerorte).all()).toEqual(vorher);
     expect(revalidiert).toEqual([]);
@@ -274,7 +275,7 @@ describe("createFahrzeug", () => {
     const ergebnis = await createFahrzeug(
       { name: "Defekt", einheitenart: "fahrzeug" }, t.db);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Einheit konnte nicht angelegt werden." });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Die Einheit konnte nicht angelegt werden. Versuch es bitte noch einmal." });
     expect(fehlerVon(ergebnis).fehler).not.toContain("db-intern");
     expect(revalidiert).toEqual([]);
   });
@@ -295,8 +296,8 @@ describe("createFahrzeug", () => {
 
     expect(fehlerVon(ergebnis)).toEqual({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
-      feldFehler: { einheitenart: "Fahrzeug oder Tasche wählen" },
+      fehler: "Wähl als Art Fahrzeug oder Tasche.",
+      feldFehler: { einheitenart: "Wähl als Art Fahrzeug oder Tasche." },
     });
     expect(t.db.select().from(lagerorte).all()).toEqual(vorher);
     expect(revalidiert).toEqual([]);
@@ -385,7 +386,7 @@ describe("setEinheitenart — der Weg aus dem Zwischenstand", () => {
     const ergebnis = await setEinheitenart(
       { id: "handlager", einheitenart: "tasche" }, t.db);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Einheit nicht gefunden." });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Diese Einheit gibt es nicht mehr. Lade die Seite neu." });
     expect(t.db.select().from(lagerorte)
       .where(eq(lagerorte.id, "handlager")).get()?.einheitenart).toBeNull();
     expect(revalidiert).toEqual([]);
@@ -411,7 +412,7 @@ describe("setFahrzeugAktiv", () => {
   it("weist eine ungueltige Eingabe ohne Mutation oder Revalidierung zurueck", async () => {
     const ergebnis = await setFahrzeugAktiv({ id: "fz-1", aktiv: "nein" }, t.db);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Ungültige Eingabe." });
+    expect(ergebnis).toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(t.db.select().from(lagerorte).where(eq(lagerorte.id, "fz-1")).get()?.aktiv)
       .toBe(true);
     expect(revalidiert).toEqual([]);
@@ -420,7 +421,7 @@ describe("setFahrzeugAktiv", () => {
   it("kann das feste Handlager nicht als Fahrzeug deaktivieren", async () => {
     const ergebnis = await setFahrzeugAktiv({ id: HANDLAGER_ID, aktiv: false }, t.db);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Einheit nicht gefunden." });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Diese Einheit gibt es nicht mehr. Lade die Seite neu." });
     expect(t.db.select().from(lagerorte).where(eq(lagerorte.id, HANDLAGER_ID)).get())
       .toMatchObject({ typ: "lager", aktiv: true });
     expect(revalidiert).toEqual([]);
@@ -440,7 +441,7 @@ describe("setFahrzeugAktiv", () => {
 
     expect(ergebnis).toEqual({
       ok: false,
-      fehler: "Der Status konnte nicht geändert werden.",
+      fehler: "Der Status konnte nicht geändert werden. Versuch es bitte noch einmal.",
     });
     expect(fehlerVon(ergebnis).fehler).not.toContain("db-intern");
     expect(revalidiert).toEqual([]);
@@ -597,8 +598,8 @@ describe("sollPositionSetzen", () => {
 
     expect(fehlerVon(ergebnis)).toEqual({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
-      feldFehler: { soll: "Soll muss größer als 0 sein" },
+      fehler: "Das Soll muss mindestens 1 sein.",
+      feldFehler: { soll: "Das Soll muss mindestens 1 sein." },
     });
     expect(t.db.select().from(sollPositionen).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -612,7 +613,7 @@ describe("sollPositionSetzen", () => {
       soll: 2,
     }, t.db);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Einheit nicht gefunden." });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Diese Einheit gibt es nicht mehr. Lade die Seite neu." });
     expect(t.db.select().from(sollPositionen).all()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -628,7 +629,7 @@ describe("sollPositionSetzen", () => {
       soll: 9,
     }, t.db);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Soll-Position nicht gefunden." });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Diese Soll-Position gibt es nicht mehr. Lade die Seite neu." });
     expect(t.db.select().from(sollPositionen).all()).toEqual([
       expect.objectContaining({ id: "sp-fz-1", fahrzeugId: "fz-1", soll: 2 }),
     ]);
@@ -653,7 +654,7 @@ describe("sollPositionSetzen", () => {
 
     expect(ergebnis).toEqual({
       ok: false,
-      fehler: "Soll-Position konnte nicht gespeichert werden.",
+      fehler: "Die Soll-Position konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
     });
     expect(fehlerVon(ergebnis).fehler).not.toContain("db-intern");
     expect(revalidiert).toEqual([]);
@@ -747,7 +748,7 @@ describe("sollPositionEntfernen", () => {
 
     const ergebnis = await sollPositionEntfernen({ id: "" }, t.db);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Ungültige Eingabe." });
+    expect(ergebnis).toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(t.db.select().from(sollPositionen).all()).toHaveLength(1);
     expect(revalidiert).toEqual([]);
   });
@@ -767,7 +768,7 @@ describe("sollPositionEntfernen", () => {
 
     expect(ergebnis).toEqual({
       ok: false,
-      fehler: "Soll-Position konnte nicht entfernt werden.",
+      fehler: "Die Soll-Position konnte nicht entfernt werden. Versuch es bitte noch einmal.",
     });
     expect(fehlerVon(ergebnis).fehler).not.toContain("db-intern");
     expect(revalidiert).toEqual([]);
@@ -820,7 +821,7 @@ describe("sollPositionWiederherstellen", () => {
 
     expect(ergebnis).toEqual({
       ok: false,
-      fehler: "Soll-Position konnte nicht wiederhergestellt werden.",
+      fehler: "Die Soll-Position konnte nicht wiederhergestellt werden. Versuch es bitte noch einmal.",
     });
     expect(fehlerVon(ergebnis).fehler).not.toContain("db-intern");
     expect(revalidiert).toEqual([]);
@@ -937,6 +938,6 @@ describe("sollPositionenOrdnen (IDA-476)", () => {
     expect(fehlerVon(await sollPositionenOrdnen({ fahrzeugId: "fz-2", fachLabel: "Fach 1", ids: ["p-a"] }, t.db)).fehler)
       .toBe("Die Liste hat sich inzwischen geändert. Lade die Seite neu.");
     expect(fehlerVon(await sollPositionenOrdnen({ fahrzeugId: "fz-x", fachLabel: "Fach 1", ids: ["p-a", "p-b"] }, t.db)).fehler)
-      .toBe("Einheit nicht gefunden.");
+      .toBe("Diese Einheit gibt es nicht mehr. Lade die Seite neu.");
   });
 });

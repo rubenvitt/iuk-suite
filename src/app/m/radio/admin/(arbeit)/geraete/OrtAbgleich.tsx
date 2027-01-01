@@ -54,7 +54,7 @@ export function OrtAbgleich() {
         await vorschau();
       } else setMeldung({ art: "warning", text: e.fehler });
     } catch {
-      setMeldung({ art: "warning", text: "Übernehmen ist fehlgeschlagen. Bitte noch einmal versuchen." });
+      setMeldung({ art: "warning", text: "Das Übernehmen hat nicht geklappt. Versuch es bitte noch einmal." });
     } finally {
       setLaeuft(false);
     }

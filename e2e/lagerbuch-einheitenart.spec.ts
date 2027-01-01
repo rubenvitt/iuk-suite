@@ -133,7 +133,7 @@ test.describe("Art der Einheit: Fahrzeug oder Tasche", () => {
     await dialog.getByLabel("Name").fill("E2E Tasche neu");
     await dialog.getByRole("button", { name: "Anlegen" }).click();
     await expect(dialog.locator(".ant-form-item-explain-error"))
-      .toContainText("Fahrzeug oder Tasche wählen");
+      .toContainText("Wähl als Art Fahrzeug oder Tasche.");
     await expect(dialog).toBeVisible();
 
     /*

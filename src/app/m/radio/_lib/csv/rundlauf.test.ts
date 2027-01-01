@@ -374,7 +374,7 @@ describe("radio-csv: das Einlesen ohne Fremdbibliothek", () => {
     const ergebnis = lesEinCsv(new Uint8Array(0));
 
     expect(ergebnis.ok).toBe(false);
-    expect(ergebnis.ok ? "" : ergebnis.fehler).toBe("Leere oder ungültige Datei");
+    expect(ergebnis.ok ? "" : ergebnis.fehler).toBe("Die Datei ist leer oder lässt sich nicht lesen. Nimm eine CSV- oder Excel-Datei.");
     /*
      * ⛔ UND DIE LEERPRUEFUNG SELBST, DIREKT. Sie ist 1:1 der Wurf des Bestands
      * (`decode-csv.ts:15-17`, `throw new Error('Leere Datei')`) und der einzige Fall, in dem
@@ -389,7 +389,7 @@ describe("radio-csv: das Einlesen ohne Fremdbibliothek", () => {
     const ergebnis = lesEinCsv(new TextEncoder().encode("\n\n   \n"));
 
     expect(ergebnis.ok).toBe(false);
-    expect(ergebnis.ok ? "" : ergebnis.fehler).toBe("Leere oder ungültige Datei");
+    expect(ergebnis.ok ? "" : ergebnis.fehler).toBe("Die Datei ist leer oder lässt sich nicht lesen. Nimm eine CSV- oder Excel-Datei.");
   });
 
   it("das Semikolon gewinnt, sobald es ueberhaupt vorkommt", () => {

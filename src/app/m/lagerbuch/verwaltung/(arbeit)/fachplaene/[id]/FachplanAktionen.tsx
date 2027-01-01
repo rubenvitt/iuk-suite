@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { SPACE } from "@/core/theme/tokens";
 import { fachplanLoeschen, fachplanUmbenennen } from "../../../../_actions/fachplaene";
 import { SCHRIFT } from "../../../../_lib/schrift";
+import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
 type Werte = { name: string };
 
@@ -36,7 +37,7 @@ export function FachplanAktionen({
     start(async () => {
       const ergebnis = await fachplanUmbenennen({ id, name: werte.name });
       if (!ergebnis.ok) {
-        if (ergebnis.feldFehler?.name) form.setFields([{ name: "name", errors: [ergebnis.feldFehler.name] }]);
+        markiereFelder(form, ergebnis.feldFehler);
         setFehler(ergebnis.fehler);
         return;
       }
@@ -93,8 +94,8 @@ export function FachplanAktionen({
         onOk={() => form.submit()}
         destroyOnHidden
       >
-        <Form<Werte> form={form} layout="vertical" disabled={laeuft} onFinish={speichern} data-rolle="fachplan-umbenennen">
-          <Form.Item name="name" label="Name" rules={[{ required: true, whitespace: true, message: "Name angeben" }]}>
+        <Form<Werte> form={form} layout="vertical" disabled={laeuft} onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)} onFinish={speichern} data-rolle="fachplan-umbenennen">
+          <Form.Item name="name" label="Name" rules={[{ required: true, whitespace: true, message: "Der Name fehlt." }]}>
             <Input aria-label="Name" autoComplete="off" />
           </Form.Item>
         </Form>

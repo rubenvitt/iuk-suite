@@ -6,7 +6,8 @@ import { EntwurfHinweis } from "@/core/entwurf/EntwurfHinweis";
 import { useFeldEntwurf } from "@/core/entwurf/useFeldEntwurf";
 import { startFeedbackAction } from "../actions";
 import { computeClosesAt } from "../_lib/lifecycle";
-import { FORM_START, feldFehler, feldWert, type FormState } from "../_lib/formState";
+import { FORM_START, feldWert, type FormState } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { T } from "./typo";
 import { formatZeitpunkt, tagAusEingabe } from "./datum";
 
@@ -83,7 +84,8 @@ export function StartFormular({
   }, FORM_START);
   const [datum, setDatum] = useState(feldWert(state, "date", heute));
 
-  const datumsFehler = feldFehler(state, "date");
+  const marken = useFeldMarken(state, formular);
+  const datumsFehler = marken.fehler("date");
   const gewaehlt = tagAusEingabe(datum);
   const beschriftung =
     variante === "primaer" ? "Umfrage starten" : "Laufende beenden & neue starten";
@@ -103,7 +105,7 @@ export function StartFormular({
             type="date"
             required
             value={datum}
-            onChange={(e) => setDatum(e.target.value)}
+            onChange={(e) => { marken.aendern("date"); setDatum(e.target.value); }}
             status={datumsFehler ? "error" : undefined}
             aria-invalid={datumsFehler ? true : undefined}
             aria-describedby={datumsFehler ? `fb-date-${variante}-err` : undefined}

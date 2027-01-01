@@ -14,6 +14,7 @@ import { verfallSchwellen, verfallStatus, type VerfallSchwellen } from "../_lib/
 import type { Tx } from "../_lib/schreibpfade/abbuchung";
 import { AUSSONDERN_PRAEFIX } from "../_lib/vorgang";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
+import { pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
 /**
  * DIE AUSSONDERUNG EINER CHARGE IM HANDLAGER — die Buchung hinter
@@ -150,7 +151,7 @@ const lagerName = (db: Parameters<typeof lagerAus>[0], id: (typeof LAGER_IDS)[nu
 
 /** Die Saetze des Einzelknopfs — wortgleich mit der Fassung vor IDA-238. */
 const EINZEL_GRUND: Record<AussonderungsGrund, string> = {
-  charge_fehlt: "Charge nicht gefunden.",
+  charge_fehlt: "Diese Charge gibt es nicht mehr. Lade die Seite neu.",
   nicht_abgelaufen: "Nur abgelaufene Chargen können ausgesondert werden.",
   fremder_ort: "Dieser Ort gehört nicht zum {lager}.",
   kein_rest: "Charge hat keinen Restbestand im {lager}.",
@@ -178,7 +179,7 @@ const AussondernSchema = z.object({
   lagerortId: z.string().min(1).nullish(),
   /** IDA-454 — das Lager der Verfall-Sicht; ohne Angabe der Handlager wie bisher. */
   lagerId: z.enum(LAGER_IDS).default(HANDLAGER_ID),
-  kommentar: z.string().trim().min(1, "Kommentar erforderlich"),
+  kommentar: z.string().trim().min(1, "Der Kommentar fehlt."),
 });
 
 /**
@@ -209,7 +210,7 @@ export async function aussondern(
       const feldFehler = zodFehler(geparst.error);
       return {
         ok: false,
-        fehler: "Bitte die markierten Felder prüfen.",
+        fehler: pruefSatz(feldFehler),
         ...(feldFehler ? { feldFehler } : {}),
       };
     }
@@ -233,7 +234,7 @@ export async function aussondern(
         schwellen,
       }));
     } catch {
-      return { ok: false, fehler: "Aussondern fehlgeschlagen." };
+      return { ok: false, fehler: "Das Aussondern hat nicht geklappt. Versuch es bitte noch einmal." };
     }
 
     if (!ausgang.ok) {
@@ -273,7 +274,7 @@ const SammelSchema = z.object({
       lagerortIds: z.array(z.string().min(1)).min(1).max(100),
     }))
     .min(1, "Bitte mindestens eine Charge auswählen.")
-    .max(SAMMEL_MAX_CHARGEN, "Zu viele Chargen auf einmal."),
+    .max(SAMMEL_MAX_CHARGEN, "Das sind zu viele Chargen auf einmal. Wähl weniger aus."),
 });
 
 /**
@@ -323,7 +324,7 @@ export async function aussondernSammel(
       const erste = geparst.error.issues[0];
       const anDerListe = erste?.path.length === 1
         && (erste.code === "too_small" || erste.code === "too_big");
-      return { ok: false, fehler: anDerListe ? erste.message : "Ungültige Eingabe." };
+      return { ok: false, fehler: anDerListe ? erste.message : SEITE_VERALTET };
     }
 
     // Doppelt genannte Chargen einmal buchen — die erste Nennung gilt.
@@ -364,7 +365,7 @@ export async function aussondernSammel(
         return ergebnis;
       });
     } catch {
-      return { ok: false, fehler: "Aussondern fehlgeschlagen." };
+      return { ok: false, fehler: "Das Aussondern hat nicht geklappt. Versuch es bitte noch einmal." };
     }
 
     // Dieselben Flaechen wie der Einzelknopf (DRK-374); ohne Buchung hat sich

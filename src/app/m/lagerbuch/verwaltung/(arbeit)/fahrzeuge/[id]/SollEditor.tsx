@@ -35,6 +35,7 @@ import {
   NeuePosition,
   PositionenLeiste,
   useFachgruppen,
+  type HinzufuegenAusgang,
   type NeuePositionWerte,
 } from "../../../../_ui/Fachgruppen";
 import { Ikone } from "../../../../_ui/ikonen";
@@ -47,7 +48,6 @@ import { ReihenfolgeDialog } from "../../../../_ui/ReihenfolgeDialog";
  * stehen, weil Tests und Aufrufer sie so kennen.
  */
 export {
-  fachFilter,
   OFFEN_BIS_POSITIONEN,
   type ArtikelOption,
 } from "../../../../_lib/positionen";
@@ -55,9 +55,9 @@ export {
 const SOLL_DEBOUNCE_MS = 400;
 /** Stabil, damit `useMemo` ohne Fachplan nicht bei jedem Rendern neu gruppiert. */
 const KEINE_LAGEN: LageEintrag[] = [];
-const SPEICHER_FEHLER = "Soll-Position konnte nicht gespeichert werden.";
-const ENTFERNEN_FEHLER = "Soll-Position konnte nicht entfernt werden.";
-const RESTORE_FEHLER = "Soll-Position konnte nicht wiederhergestellt werden.";
+const SPEICHER_FEHLER = "Die Soll-Position konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
+const ENTFERNEN_FEHLER = "Die Soll-Position konnte nicht entfernt werden. Versuch es bitte noch einmal.";
+const RESTORE_FEHLER = "Die Soll-Position konnte nicht wiederhergestellt werden. Versuch es bitte noch einmal.";
 
 export type SollGruppe = FachGruppe<SollZeile>;
 
@@ -137,6 +137,8 @@ export function SollEditor({
   const [spiegelMax, setSpiegelMax] = useState<Record<string, number | null>>({});
   const [pflicht, setPflicht] = useState<Record<string, boolean>>({});
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Die Zeile, deren Soll oder „OK bis“ die Action beanstandet hat. */
+  const [zeilenFehler, setZeilenFehler] = useState<{ id: string; felder: Record<string, string> } | null>(null);
   const [ordnen, setOrdnen] = useState<string | null>(null);
   const [laeuft, startTransition] = useTransition();
   // Zum Timer gehoert sein Rumpf: nur so kann `onBlur` den ausstehenden
@@ -172,11 +174,13 @@ export function SollEditor({
   async function sicherAusfuehren(
     aktion: () => Promise<ActionAusgang>,
     fehlerText: string,
+    beiFeldFehler?: (feldFehler: Record<string, string>) => void,
   ): Promise<boolean> {
     try {
       const ergebnis = await aktion();
       if (!ergebnis.ok) {
         setFehler(ergebnis.fehler);
+        if (ergebnis.feldFehler) beiFeldFehler?.(ergebnis.feldFehler);
         return false;
       }
       setFehler(null);
@@ -186,6 +190,11 @@ export function SollEditor({
       return false;
     }
   }
+
+  const markiert = (positionId: string, feld: string) => (
+    zeilenFehler?.id === positionId && zeilenFehler.felder[feld]
+      ? { status: "error" as const, "aria-invalid": true }
+      : {});
 
   const maxWert = (position: SollZeile): number | null =>
     position.id in spiegelMax ? spiegelMax[position.id] : position.sollMax;
@@ -220,10 +229,12 @@ export function SollEditor({
       sort: position.sort,
     };
     const sofort = () => {
+      setZeilenFehler(null);
       delete timer.current[position.id];
       void sicherAusfuehren(
         () => sollPositionSetzen(payload),
         SPEICHER_FEHLER,
+        (felder) => setZeilenFehler({ id: position.id, felder }),
       );
     };
     timer.current[position.id] = {
@@ -293,17 +304,19 @@ export function SollEditor({
     setBearbeiten(an);
   }
 
-  function hinzufuegen(werte: NeuePositionWerte): Promise<boolean> {
+  function hinzufuegen(werte: NeuePositionWerte): Promise<HinzufuegenAusgang> {
     return new Promise((fertig) => {
       startTransition(async () => {
+        let feldFehler: HinzufuegenAusgang["feldFehler"];
         const erfolgreich = await sicherAusfuehren(
           () => sollPositionSetzen({ fahrzeugId, ...werte }),
           SPEICHER_FEHLER,
+          (felder) => { feldFehler = felder; },
         );
         // Das Fach der neuen Position aufklappen — sonst landete sie
         // unsichtbar in einer zugeklappten Gruppe.
         if (erfolgreich) fach.oeffnen(werte.fachLabel);
-        fertig(erfolgreich);
+        fertig({ ok: erfolgreich, feldFehler });
       });
     });
   }
@@ -436,6 +449,7 @@ export function SollEditor({
           onChange={(neu) => sollGeaendert(position, neu)}
           onBlur={() => ausstehendenSollCommitAusfuehren(position.id)}
           aria-label={`Soll für ${position.artikelName}`}
+          {...markiert(position.id, "soll")}
           style={{ width: "100%" }}
         />
       ),
@@ -459,6 +473,7 @@ export function SollEditor({
           onChange={(neu) => maxGeaendert(position, neu)}
           onBlur={() => ausstehendenSollCommitAusfuehren(position.id)}
           aria-label={`OK bis für ${position.artikelName}`}
+          {...markiert(position.id, "sollMax")}
           style={{ width: "100%" }}
         />
       ),
@@ -621,7 +636,7 @@ export function SollEditor({
             const ergebnis = await sollPositionenOrdnen({ fahrzeugId, fachLabel: ordnen, ids });
             return ergebnis.ok ? null : ergebnis.fehler;
           } catch {
-            return "Reihenfolge konnte nicht gespeichert werden.";
+            return "Die Reihenfolge konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
           }
         }}
       />

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Form, Input, Modal } from "antd";
 import { createTemplate } from "../../../_actions/templates";
 import { Ikone } from "../../../_ui/ikonen";
+import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 type TemplateWerte = {
   name: string;
@@ -35,15 +36,14 @@ export function NeuTemplate() {
       try {
         const ergebnis = await createTemplate(werte);
         if (!ergebnis.ok) {
-          const nameFehler = ergebnis.feldFehler?.name;
-          if (nameFehler) form.setFields([{ name: "name", errors: [nameFehler] }]);
+          markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
           return;
         }
         schliessen();
         router.refresh();
       } catch {
-        setFehler("Vorlage konnte nicht angelegt werden.");
+        setFehler("Die Vorlage konnte nicht angelegt werden. Versuch es bitte noch einmal.");
       }
     });
   }
@@ -77,13 +77,14 @@ export function NeuTemplate() {
           form={form}
           layout="vertical"
           disabled={laeuft}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
           onFinish={speichern}
           data-rolle="neue-vorlage"
         >
           <Form.Item
             name="name"
             label="Name"
-            rules={[{ required: true, whitespace: true, message: "Name angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Der Name fehlt." }]}
           >
             <Input aria-label="Name" autoComplete="off" />
           </Form.Item>

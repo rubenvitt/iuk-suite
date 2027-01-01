@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Input, InputNumber, Modal, Select } from "antd";
 import { ausgabeAction, eingangAction } from "../_actions/verwaltung";
 import { AUSGABE_ZIELE, datumLang, MHD_ART_TEXT, mengeText, TEILBAR, tageBis, type MhdArt } from "../_lib/mhd";
 import type { ChargeSicht, OrtDTO } from "../_lib/typen";
+import { Feldsatz } from "./teile";
 import { useAktion } from "./useAktion";
 import s from "./verpflegung.module.css";
 
@@ -30,7 +31,8 @@ export interface EingangZiel {
 }
 
 export function EingangDialog({ ziel, orte, heute, onClose }: { ziel: EingangZiel | null; orte: OrtDTO[]; heute: string; onClose: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
+  const { laeuft, feldFehler, geaendert, fuehreAus } = useAktion();
+  const id = useId();
   const [mhd, setMhd] = useState("");
   const [menge, setMenge] = useState<number>(1);
   const [ortId, setOrtId] = useState<string | null>(orte.length === 1 ? orte[0].id : null);
@@ -59,14 +61,18 @@ export function EingangDialog({ ziel, orte, heute, onClose }: { ziel: EingangZie
               aria-label={MHD_ART_TEXT[ziel.mhdArt]}
               min={heute}
               value={mhd}
-              onChange={(e) => setMhd(e.target.value)}
+              onChange={(e) => { setMhd(e.target.value); geaendert("mhd"); }}
               status={vergangen || feldFehler.mhd ? "error" : undefined}
+              aria-invalid={vergangen || feldFehler.mhd ? true : undefined}
+              aria-describedby={vergangen || feldFehler.mhd ? `${id}-mhd` : undefined}
             />
-            {vergangen && <span className={s.textRot}>Datum liegt in der Vergangenheit.</span>}
+            <Feldsatz id={`${id}-mhd`} text={feldFehler.mhd ?? (vergangen ? "Datum liegt in der Vergangenheit." : undefined)} />
           </label>
           <label className={s.stapel} style={{ gap: 6 }}>
             <span>Menge ({ziel.einheit})</span>
-            <InputNumber aria-label="Menge" {...zahlFeld(ziel.einheit)} value={menge} onChange={(v) => setMenge(v ?? 0)} status={feldFehler.menge ? "error" : undefined} />
+            <InputNumber aria-label="Menge" {...zahlFeld(ziel.einheit)} value={menge} onChange={(v) => { setMenge(v ?? 0); geaendert("menge"); }}
+              status={feldFehler.menge ? "error" : undefined} aria-invalid={feldFehler.menge ? true : undefined} aria-describedby={feldFehler.menge ? `${id}-menge` : undefined} />
+            <Feldsatz id={`${id}-menge`} text={feldFehler.menge} />
           </label>
           <label className={s.stapel} style={{ gap: 6 }}>
             <span>Lagerort</span>
@@ -84,7 +90,8 @@ export function EingangDialog({ ziel, orte, heute, onClose }: { ziel: EingangZie
 }
 
 export function AusgabeDialog({ charge, onClose }: { charge: ChargeSicht | null; onClose: () => void }) {
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
+  const { laeuft, feldFehler, geaendert, fuehreAus } = useAktion();
+  const id = useId();
   const [menge, setMenge] = useState<number>(1);
   const [ziel, setZiel] = useState<string>("Dienstabend");
   const m = charge ? Math.min(menge, charge.menge) : menge;
@@ -109,7 +116,9 @@ export function AusgabeDialog({ charge, onClose }: { charge: ChargeSicht | null;
           {charge.status.abgelaufen && <span className={s.textGelb}>MHD überschritten. Nur nach Sichtprüfung ausgeben.</span>}
           <label className={s.stapel} style={{ gap: 6 }}>
             <span>Menge ({charge.einheit})</span>
-            <InputNumber aria-label="Menge" {...zahlFeld(charge.einheit)} max={charge.menge} value={m} onChange={(v) => setMenge(v ?? 0)} status={feldFehler.menge ? "error" : undefined} />
+            <InputNumber aria-label="Menge" {...zahlFeld(charge.einheit)} max={charge.menge} value={m} onChange={(v) => { setMenge(v ?? 0); geaendert("menge"); }}
+              status={feldFehler.menge ? "error" : undefined} aria-invalid={feldFehler.menge ? true : undefined} aria-describedby={feldFehler.menge ? `${id}-menge` : undefined} />
+            <Feldsatz id={`${id}-menge`} text={feldFehler.menge} />
           </label>
           <label className={s.stapel} style={{ gap: 6 }}>
             <span>Wofür?</span>

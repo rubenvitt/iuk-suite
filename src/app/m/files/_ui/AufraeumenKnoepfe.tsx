@@ -35,7 +35,7 @@ export function AufraeumenKnoepfe() {
       try {
         setVorschau(await aufraeumVorschauAction());
       } catch {
-        setFehler("Die Vorschau konnte nicht berechnet werden. Es wurde nichts gelöscht.");
+        setFehler("Die Vorschau hat nicht geklappt. Es wurde nichts gelöscht. Versuch es bitte noch einmal.");
       }
     });
   };
@@ -48,7 +48,7 @@ export function AufraeumenKnoepfe() {
       try {
         await aufraeumenAction(daten);
       } catch {
-        setFehler("Das Aufräumen ist fehlgeschlagen. Bitte den Stand prüfen.");
+        setFehler("Das Aufräumen hat nicht geklappt. Lade die Seite neu und schau, was noch da ist.");
       }
       setVorschau(null);
     });

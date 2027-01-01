@@ -57,9 +57,9 @@ describe("pruefeBarcodeFrei", () => {
     bzGeraet("bz-1", "BZ-1");
 
     expect(() => pruefeBarcodeFrei(t.db, "G-1", null))
-      .toThrow(/bereits vergeben/i);
+      .toThrow(/hat schon ein anderes/);
     expect(() => pruefeBarcodeFrei(t.db, "BZ-1", null))
-      .toThrow(/bereits vergeben/i);
+      .toThrow(/hat schon ein anderes/);
   });
 
   it("nimmt nur dieselbe Tabellenzeile aus und nie eine gleich benannte Fremdzeile", () => {
@@ -81,16 +81,16 @@ describe("pruefeBarcodeFrei", () => {
       t.db,
       "G-1",
       { tabelle: "bzGeraet", id: "identisch" },
-    )).toThrow(/bereits vergeben/i);
+    )).toThrow(/hat schon ein anderes/);
     expect(() => pruefeBarcodeFrei(
       t.db,
       "BZ-1",
       { tabelle: "geraet", id: "identisch" },
-    )).toThrow(/bereits vergeben/i);
+    )).toThrow(/hat schon ein anderes/);
     expect(() => pruefeBarcodeFrei(
       t.db,
       "G-1",
       { tabelle: "geraet", id: "andere-id" },
-    )).toThrow(/bereits vergeben/i);
+    )).toThrow(/hat schon ein anderes/);
   });
 });

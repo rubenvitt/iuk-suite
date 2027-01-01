@@ -15,16 +15,17 @@ import {
 import { istEntnahmebox, MONAT_REGEX } from "../_lib/konstanten";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
+import { pruefFehler, pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
 const LISTENPFAD = "/m/lagerbuch/verwaltung/sauerstoff";
-const LAGERORT_FEHLER = "Lagerort nicht gefunden oder inaktiv.";
-const FLASCHE_FEHLER = "Sauerstoffflasche nicht gefunden.";
+const LAGERORT_FEHLER = "Diesen Standort gibt es nicht mehr, oder er ist stillgelegt. Wähl einen anderen.";
+const FLASCHE_FEHLER = "Diese Sauerstoffflasche gibt es nicht mehr. Lade die Seite neu.";
 
 function fehlerhaft(fehler: unknown): ActionErgebnis<never> {
   const feldFehler = zodFehler(fehler);
   return {
     ok: false,
-    fehler: "Bitte die markierten Felder prüfen.",
+    fehler: pruefSatz(feldFehler),
     ...(feldFehler ? { feldFehler } : {}),
   };
 }
@@ -59,14 +60,14 @@ function flascheExistiert(db: DB, id: string): boolean {
 
 const FlascheSchema = z.object({
   id: z.string().min(1).optional(),
-  name: z.string().trim().min(1, "Name darf nicht leer sein"),
-  lagerortId: z.string().min(1, "Standort wählen"),
-  groesseLiter: z.coerce.number().int().positive().optional(),
+  name: z.string().trim().min(1, "Der Name fehlt."),
+  lagerortId: z.string().min(1, "Wähl einen Standort."),
+  groesseLiter: z.coerce.number().int("Die Größe muss eine ganze Zahl sein.").positive("Die Größe muss mindestens 1 Liter sein.").optional(),
   // Der Vorgabewert wird bei jedem Schreiben materialisiert. Ein Rückfall im
   // Lesepfad würde eine fehlkonfigurierte Flasche fachlich falsch bewerten.
   nennfuelldruckBar: z.coerce.number()
-    .int()
-    .positive("Nennfülldruck muss größer als 0 sein")
+    .int("Der Nennfülldruck muss eine ganze Zahl sein.")
+    .positive("Der Nennfülldruck muss größer als 0 sein.")
     .default(200),
   // DRK-308 — die Einheit ist PROZENT vom Nennfülldruck, nicht bar. Dieselbe
   // Begründung wie im Schema: „25 % / 50 bar" ist ein Grenzwert in zwei
@@ -77,21 +78,21 @@ const FlascheSchema = z.object({
   // ausgeschalteter, und ein ausgeschalteter Wechselhinweis gehört nicht in ein
   // Zahlenfeld, in dem er wie eine Einstellung aussieht.
   wechselAbProzent: z.coerce.number()
-    .int()
-    .min(O2_WECHSEL_MIN_PROZENT, `Mindestens ${O2_WECHSEL_MIN_PROZENT} %`)
-    .max(O2_WECHSEL_MAX_PROZENT, `Höchstens ${O2_WECHSEL_MAX_PROZENT} %`)
+    .int("Der Wechselhinweis muss eine ganze Zahl sein.")
+    .min(O2_WECHSEL_MIN_PROZENT, `Der Wechselhinweis muss mindestens bei ${O2_WECHSEL_MIN_PROZENT} % liegen.`)
+    .max(O2_WECHSEL_MAX_PROZENT, `Der Wechselhinweis darf höchstens bei ${O2_WECHSEL_MAX_PROZENT} % liegen.`)
     .default(O2_WECHSEL_VORGABE_PROZENT),
   /** IDA-441: das Fach auf der Einheit. Regel wie `fachLabel` in `geraete.ts`. */
-  fachLabel: z.string().trim().max(80, "Höchstens 80 Zeichen").optional(),
+  fachLabel: z.string().trim().max(80, "Das Fach darf höchstens 80 Zeichen lang sein.").optional(),
   /**
    * IDA-448: der Verfall der Flasche am Platz („YYYY-MM“, vom Etikett). Fehlt = unverändert,
    * `""`/`null` = gelöscht. Im Alltag trägt ihn der Check ein; hier korrigiert die Verwaltung.
    */
-  verfall: z.union([z.string().regex(MONAT_REGEX, "Monat als MM/JJJJ"), z.literal("")])
+  verfall: z.union([z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027."), z.literal("")])
     .nullable().optional(),
 });
 
-const FACH_FEHLER = "Fach angeben — wo liegt die Flasche auf der Einheit?";
+const FACH_FEHLER = "Gib das Fach an, in dem die Flasche auf der Einheit liegt.";
 
 export async function flascheSpeichern(
   eingabe: unknown,
@@ -105,7 +106,7 @@ export async function flascheSpeichern(
     const v = geparst.data;
 
     if (!istAktiverLagerort(db, v.lagerortId)) {
-      return { ok: false, fehler: LAGERORT_FEHLER };
+      return pruefFehler({ lagerortId: LAGERORT_FEHLER });
     }
 
     // IDA-441 — das Fach: Pflicht auf einer Einheit, im Handlager keins.
@@ -113,7 +114,7 @@ export async function flascheSpeichern(
       .where(eq(lagerorte.id, v.lagerortId)).get()?.typ === "fahrzeug";
     const fachGeschickt = v.fachLabel !== undefined;
     if (aufEinheit && (!v.id || fachGeschickt) && !v.fachLabel) {
-      return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { fachLabel: FACH_FEHLER } };
+      return pruefFehler({ fachLabel: FACH_FEHLER });
     }
     const fach = !aufEinheit
       ? { fachLabel: null }
@@ -170,7 +171,7 @@ export async function setFlascheAktiv(
   return withAuditContext({ actor: auditActor(auditViewer) }, async (): Promise<ActionErgebnis> => {
 
     const geparst = AktivSchema.safeParse(eingabe);
-    if (!geparst.success) return { ok: false, fehler: "Ungültige Eingabe." };
+    if (!geparst.success) return { ok: false, fehler: SEITE_VERALTET };
     const v = geparst.data;
 
     if (!flascheExistiert(db, v.id)) {
@@ -188,9 +189,9 @@ export async function setFlascheAktiv(
 
 const UmsetzenSchema = z.object({
   flascheId: z.string().min(1),
-  lagerortId: z.string().min(1, "Standort wählen"),
+  lagerortId: z.string().min(1, "Wähl einen Standort."),
   /** IDA-441: das Fach am neuen Ort; ohne Angabe dort unbekannt (`null`, Warnung). */
-  fachLabel: z.string().trim().max(80).optional(),
+  fachLabel: z.string().trim().max(80, "Das Fach darf höchstens 80 Zeichen lang sein.").optional(),
 });
 
 /**
@@ -214,10 +215,10 @@ export async function flascheUmsetzen(
       .where(eq(o2Flaschen.id, flascheId))
       .get();
     if (!flasche || !flasche.aktiv) {
-      return { ok: false, fehler: "Sauerstoffflasche nicht gefunden oder inaktiv." };
+      return { ok: false, fehler: "Diese Sauerstoffflasche gibt es nicht mehr, oder sie ist deaktiviert. Lade die Seite neu." };
     }
     if (!istAktiverLagerort(db, lagerortId)) {
-      return { ok: false, fehler: LAGERORT_FEHLER };
+      return pruefFehler({ lagerortId: LAGERORT_FEHLER });
     }
 
     const typVon = (id: string) => db.select({ typ: lagerorte.typ }).from(lagerorte)
@@ -248,7 +249,7 @@ const MessungSchema = z.object({
   flascheId: z.string().min(1),
   // 0 bar ist ein gültiger Messwert: Eine leere Flasche ist keine fehlende
   // Eingabe, sondern genau der Zustand, den die Ampel melden soll.
-  druckBar: z.coerce.number().int().min(0, "Druck darf nicht negativ sein"),
+  druckBar: z.coerce.number("Der Druck fehlt.").int("Der Druck muss eine ganze Zahl sein.").min(0, "Der Druck darf nicht unter 0 liegen."),
   kommentar: z.string().trim().optional(),
 });
 

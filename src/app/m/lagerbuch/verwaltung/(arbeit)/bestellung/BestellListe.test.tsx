@@ -332,7 +332,7 @@ describe("BestellListe", () => {
   it("beobachtet fachliche Actionfehler als Warnung und laesst die Auswahl stehen", async () => {
     mocks.markiereBestellt.mockResolvedValueOnce({
       ok: false,
-      fehler: "Die Bestellmarkierung konnte nicht gespeichert werden.",
+      fehler: "Die Bestellmarkierung konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
     });
     await mount(<BestellListe zeilen={ZEILEN} />);
     await waehle("a1");
@@ -340,7 +340,7 @@ describe("BestellListe", () => {
     await warteAuf(() => exists(".ant-alert-warning"), "fachliche Warnung");
 
     expect(query(".ant-alert-warning").textContent).toContain(
-      "Die Bestellmarkierung konnte nicht gespeichert werden.",
+      "Die Bestellmarkierung konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
     );
     expect(chipVon("a1")).toBe("offen");
     expect(query("[data-testid='bestell-sammelleiste']").textContent).toContain("1 ausgewählt");
@@ -353,7 +353,7 @@ describe("BestellListe", () => {
     await clickElement(sammelKnopf("Als bestellt markieren"));
     await warteAuf(() => exists(".ant-alert-warning"), "Laufzeitwarnung");
     const text = query(".ant-alert-warning").textContent ?? "";
-    expect(text).toContain("Bestellmarkierung konnte nicht gespeichert werden.");
+    expect(text).toContain("Die Bestellmarkierung konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     expect(text).not.toContain("SQLITE intern und geheim");
   });
 
@@ -568,7 +568,7 @@ describe("Ausgabewege der Bestellliste (§9.1–§9.3)", () => {
     vi.stubGlobal("navigator", {});   // kein clipboard
     await mount(<BestellListe zeilen={ZEILEN} />);
     await clickElement(query("[data-testid='lb-kopieren']"));
-    expect(document.body.textContent).not.toContain("Kopieren fehlgeschlagen");
+    expect(document.body.textContent).not.toContain("Das Kopieren hat nicht geklappt. Markier den Text und kopier ihn von Hand.");
     expect(document.body.textContent).toContain(
       "Diese Umgebung erlaubt keinen Zugriff auf die Zwischenablage. Text markieren und kopieren.",
     );
@@ -591,7 +591,7 @@ describe("Ausgabewege der Bestellliste (§9.1–§9.3)", () => {
     await clickElement(query("[data-testid='lb-kopieren']"));
     await act(async () => { ablehnen?.(new Error("nope")); });
     await warteAuf(
-      () => document.body.textContent?.includes("Kopieren fehlgeschlagen") === true,
+      () => document.body.textContent?.includes("Das Kopieren hat nicht geklappt. Markier den Text und kopier ihn von Hand.") === true,
       "Fehlermeldung nach abgelehntem writeText",
     );
     expect(document.body.textContent).not.toContain("nope");

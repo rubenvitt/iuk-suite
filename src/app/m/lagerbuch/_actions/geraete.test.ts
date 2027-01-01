@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { pruefFehler, SEITE_VERALTET } from "@/core/formular/fehler";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import { bzGeraete, geraete, lagerorte } from "../_db/schema";
@@ -41,7 +42,7 @@ const VIEWER = {
   email: null,
 };
 const LISTENPFAD = "/m/lagerbuch/verwaltung/geraete";
-const LAGERORT_FEHLER = "Lagerort nicht gefunden oder inaktiv.";
+const LAGERORT_FEHLER = "Diesen Standort gibt es nicht mehr, oder er ist stillgelegt. Wähl einen anderen.";
 
 let t: TestDb;
 
@@ -219,7 +220,7 @@ describe("geraetSpeichern", () => {
     const erg = await geraetSpeichern(eingabe, t.db);
 
     expect(erg.ok).toBe(false);
-    expect(fehlerVon(erg).feldFehler?.[feld]).toMatch(/Kalendertag/i);
+    expect(fehlerVon(erg).feldFehler?.[feld]).toMatch(/Dieses Datum gibt es nicht/);
     expect(geraeteZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -233,7 +234,7 @@ describe("geraetSpeichern", () => {
         lagerortId,
       }, t.db);
 
-      expect(erg).toEqual({ ok: false, fehler: LAGERORT_FEHLER });
+      expect(erg).toEqual(pruefFehler({ lagerortId: LAGERORT_FEHLER }));
       expect(geraeteZeilen()).toEqual([]);
       expect(revalidiert).toEqual([]);
     },
@@ -257,7 +258,7 @@ describe("geraetSpeichern", () => {
       lagerortId: ENTNAHMEBOX_ID,
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: LAGERORT_FEHLER });
+    expect(erg).toEqual(pruefFehler({ lagerortId: LAGERORT_FEHLER }));
     expect(geraeteZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -274,8 +275,8 @@ describe("geraetSpeichern", () => {
 
     expect(erg).toEqual({
       ok: false,
-      fehler: "Barcode bereits vergeben.",
-      feldFehler: { barcode: "Barcode bereits vergeben." },
+      fehler: "Diesen Barcode hat schon ein anderes Gerät.",
+      feldFehler: { barcode: "Diesen Barcode hat schon ein anderes Gerät." },
     });
     expect(geraeteZeilen()).toHaveLength(1);
     expect(revalidiert).toEqual([]);
@@ -297,8 +298,8 @@ describe("geraetSpeichern", () => {
 
     expect(erg).toEqual({
       ok: false,
-      fehler: "Barcode bereits vergeben.",
-      feldFehler: { barcode: "Barcode bereits vergeben." },
+      fehler: "Diesen Barcode hat schon ein anderes Gerät.",
+      feldFehler: { barcode: "Diesen Barcode hat schon ein anderes Gerät." },
     });
     expect(geraeteZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -338,7 +339,7 @@ describe("geraetSpeichern", () => {
       typ: "objekt", name: "A", lagerortId: "ort-aktiv",
     }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Gerät konnte nicht gespeichert werden." });
+    expect(erg).toEqual({ ok: false, fehler: "Das Gerät konnte nicht gespeichert werden. Versuch es bitte noch einmal." });
     expect(fehlerVon(erg).fehler).not.toContain("SQL_GEHEIMNIS");
     expect(geraeteZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
@@ -349,7 +350,7 @@ describe("setGeraetAktiv", () => {
   it("lehnt eine ungueltige Eingabe ohne Schreiben oder Revalidierung ab", async () => {
     const erg = await setGeraetAktiv({ id: "", aktiv: "nein" }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Ungültige Eingabe." });
+    expect(erg).toEqual({ ok: false, fehler: SEITE_VERALTET });
     expect(geraeteZeilen()).toEqual([]);
     expect(revalidiert).toEqual([]);
   });
@@ -388,7 +389,7 @@ describe("setGeraetAktiv", () => {
 
     const erg = await setGeraetAktiv({ id, aktiv: false }, t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Gerätestatus konnte nicht geändert werden." });
+    expect(erg).toEqual({ ok: false, fehler: "Der Status des Geräts konnte nicht geändert werden. Versuch es bitte noch einmal." });
     expect(fehlerVon(erg).fehler).not.toContain("STATUS_GEHEIMNIS");
     expect(t.db.select().from(geraete).where(eq(geraete.id, id)).get()?.aktiv).toBe(true);
     expect(revalidiert).toEqual([]);
@@ -427,7 +428,7 @@ describe("geraetZuBarcode", () => {
 
     const erg = await geraetZuBarcode("SN-1", t.db);
 
-    expect(erg).toEqual({ ok: false, fehler: "Gerät konnte nicht gesucht werden." });
+    expect(erg).toEqual({ ok: false, fehler: "Das Gerät konnte nicht gesucht werden. Versuch es bitte noch einmal." });
     expect(fehlerVon(erg).fehler).not.toMatch(/no such table|sqlite/i);
     expect(revalidiert).toEqual([]);
   });
@@ -516,15 +517,15 @@ describe("geraetUmsetzen", () => {
     const inaktiv = await geraetUmsetzen({ geraetId: "g-1", lagerortId: "ort-neu" }, t.db);
     const fehlt = await geraetUmsetzen({ geraetId: "g-x", lagerortId: "ort-neu" }, t.db);
 
-    expect(fehlerVon(inaktiv).fehler).toBe("Gerät nicht gefunden oder inaktiv.");
-    expect(fehlerVon(fehlt).fehler).toBe("Gerät nicht gefunden oder inaktiv.");
+    expect(fehlerVon(inaktiv).fehler).toBe("Dieses Gerät gibt es nicht mehr, oder es ist deaktiviert. Lade die Seite neu.");
+    expect(fehlerVon(fehlt).fehler).toBe("Dieses Gerät gibt es nicht mehr, oder es ist deaktiviert. Lade die Seite neu.");
     expect(zeile()?.lagerortId).toBe("ort-aktiv");
     expect(revalidiert).toEqual([]);
   });
 
   it("weist ungültige Eingabe ab", async () => {
     const erg = await geraetUmsetzen({ geraetId: "", lagerortId: "" }, t.db);
-    expect(fehlerVon(erg).fehler).toBe("Bitte die markierten Felder prüfen.");
+    expect(fehlerVon(erg).fehler).toContain("Wähl einen Standort.");
   });
 });
 
@@ -541,9 +542,9 @@ describe("IDA-441 — das Fach eines Geräts auf seiner Einheit", () => {
 
   it("verlangt ein Fach, wenn ein neues Gerät auf eine Einheit kommt", async () => {
     const erg = fehlerVon(await neu({}));
-    expect(erg.feldFehler?.fachLabel).toMatch(/Fach angeben/);
+    expect(erg.feldFehler?.fachLabel).toMatch(/Gib das Fach an/);
     expect(geraeteZeilen()).toEqual([]);
-    expect(fehlerVon(await neu({ fachLabel: "  " })).feldFehler?.fachLabel).toMatch(/Fach angeben/);
+    expect(fehlerVon(await neu({ fachLabel: "  " })).feldFehler?.fachLabel).toMatch(/Gib das Fach an/);
   });
 
   it("speichert das Fach getrimmt — und im Lager keins", async () => {
@@ -562,7 +563,7 @@ describe("IDA-441 — das Fach eines Geräts auf seiner Einheit", () => {
     expect(geraeteZeilen()[0]?.fachLabel).toBe("Heck");
     expect(fehlerVon(await geraetSpeichern(
       { id, typ: "objekt", name: "Spineboard 2", lagerortId: RTW, fachLabel: "" }, t.db,
-    )).feldFehler?.fachLabel).toMatch(/Fach angeben/);
+    )).feldFehler?.fachLabel).toMatch(/Gib das Fach an/);
   });
 
   it("Umsetzen auf eine andere Einheit nimmt das Fach nur mit, wenn es genannt ist", async () => {

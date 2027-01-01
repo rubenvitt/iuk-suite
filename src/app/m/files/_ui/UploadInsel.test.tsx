@@ -641,6 +641,23 @@ describe("Das Formular", () => {
     expect(query<HTMLInputElement>('input[name="password"]').value).toBe("");
   });
 
+  it("markiert auch Passwort und Dateien (IDA-537)", async () => {
+    await mount(insel());
+    zustand = {
+      ok: false,
+      feldFehler: { password: "Das Passwort ist zu kurz.", dateien: "Bitte mindestens eine Datei auswählen." },
+      werte: {},
+    };
+    await rerender(insel());
+    for (const greifer of ['input[name="password"]', '[data-testid="files-dateiwahl"]']) {
+      const feld = query(greifer);
+      expect(feld.getAttribute("aria-invalid"), greifer).toBe("true");
+      expect(exists(`#${feld.getAttribute("aria-describedby")}`), greifer).toBe(true);
+    }
+    await fill('input[name="password"]', "länger als vorher");
+    expect(query('input[name="password"]').getAttribute("aria-invalid")).toBeNull();
+  });
+
   it("setzt auf Bedienelementen kein `size` — `controlHeight` ist 56, `size=\"large\"` waeren 72px", () => {
     const quelle = readFileSync(join("src", "app", "m", "files", "_ui", "UploadInsel.tsx"), "utf8");
     expect(quelle.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/size="large"/);

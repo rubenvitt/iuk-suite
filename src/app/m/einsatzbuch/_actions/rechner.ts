@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auditActor, withAuditContext } from "@/core/audit/server";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { getDb } from "../_db/client";
 import { requireEinsatzbuchAktion } from "../_lib/zugang";
 import { type ActionErgebnis } from "../_lib/actionErgebnis";
@@ -20,12 +21,12 @@ function neuLaden(): void {
  */
 export async function rechnerWiderrufenAction(id: string): Promise<ActionErgebnis<null>> {
   const viewer = await requireEinsatzbuchAktion();
-  if (typeof id !== "string" || id.length === 0) return { ok: false, fehler: "Unbekannter Rechner." };
+  if (typeof id !== "string" || id.length === 0) return { ok: false, fehler: SEITE_VERALTET };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const db = getDb();
     const aktiv = aktiverEchterRechner(db);
     if (!aktiv || aktiv.id !== id) {
-      return { ok: false, fehler: "Dieser Rechner ist nicht (mehr) der aktive echte Rechner." };
+      return { ok: false, fehler: "Dieser Rechner ist nicht mehr der aktive echte Rechner. Bitte lade die Seite neu." };
     }
     if (!widerrufe(db, id, new Date())) {
       return { ok: false, fehler: "Der Rechner ist schon widerrufen." };
@@ -42,7 +43,7 @@ export async function rechnerWiderrufenAction(id: string): Promise<ActionErgebni
  */
 export async function testRechnerLoeschenAction(id: string): Promise<ActionErgebnis<null>> {
   const viewer = await requireEinsatzbuchAktion();
-  if (typeof id !== "string" || id.length === 0) return { ok: false, fehler: "Unbekannter Rechner." };
+  if (typeof id !== "string" || id.length === 0) return { ok: false, fehler: SEITE_VERALTET };
   return withAuditContext({ actor: auditActor(viewer) }, async () => {
     const ergebnis = loescheTestRechner(getDb(), id);
     if (ergebnis === "unbekannt") return { ok: false, fehler: "Dieser Rechner existiert nicht mehr." };

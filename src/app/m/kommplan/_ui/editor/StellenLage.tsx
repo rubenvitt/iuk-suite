@@ -21,7 +21,7 @@ export function StellenLage({ inhalt, stelle, aendere }: { inhalt: PlanInhalt; s
     <fieldset className="kp-abschnitt">
       <legend>Untersteht</legend>
       <label className="kp-feldname" htmlFor={`${basis}-eltern`}>Elternstelle</label>
-      <Select id={`${basis}-eltern`} showSearch optionFilterProp="label" value={stelle.eltern ?? OBERSTE}
+      <Select id={`${basis}-eltern`} value={stelle.eltern ?? OBERSTE}
         onChange={(v: string) => setze(v === OBERSTE ? null : v, v === OBERSTE ? "unter" : stelle.lage)}
         options={[{ value: OBERSTE, label: "— oberste Ebene —" },
           ...moeglicheEltern(inhalt, stelle.id).map((x) => ({ value: x.id, label: x.titel.trim() || "(ohne Titel)" }))]} />

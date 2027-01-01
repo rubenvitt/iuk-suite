@@ -51,7 +51,7 @@ describe("zodFehler — nur ein echter ZodError ergibt eine Feldkarte", () => {
     expect(zodFehler(new Error("Datenbank weg"))).toBeNull();
     expect(zodFehler(null)).toBeNull();
     expect(zodFehler(undefined)).toBeNull();
-    expect(zodFehler("Bitte die markierten Felder prüfen.")).toBeNull();
+    expect(zodFehler("Der Name fehlt.")).toBeNull();
   });
 
   it("liefert null fuer ein Objekt, das nur AUSSIEHT wie ein ZodError", () => {
@@ -67,8 +67,8 @@ describe("zodFehler — nur ein echter ZodError ergibt eine Feldkarte", () => {
 describe("zodFehler — die Uebersetzung eines wirklich fehlgeschlagenen safeParse", () => {
   it("legt jedes verletzte Feld unter seinem Feldnamen ab", () => {
     const schema = z.object({
-      name: z.string().min(1, "Name darf nicht leer sein"),
-      mindestbestand: z.number().int().min(0, "Mindestbestand darf nicht negativ sein"),
+      name: z.string().min(1, "Der Name fehlt."),
+      mindestbestand: z.number().int().min(0, "Der Mindestbestand darf nicht unter 0 liegen."),
     });
     const ergebnis = schema.safeParse({ name: "", mindestbestand: -1 });
     if (ergebnis.success) throw new Error("Vorbedingung verletzt: safeParse haette scheitern muessen");
@@ -77,8 +77,8 @@ describe("zodFehler — die Uebersetzung eines wirklich fehlgeschlagenen safePar
     // `toEqual` eine Eigenschaft mit Wert `undefined` wie einen fehlenden
     // Schluessel, und eine Karte `{ name: undefined }` waere dort gruen.
     expect(zodFehler(ergebnis.error)).toStrictEqual({
-      name: "Name darf nicht leer sein",
-      mindestbestand: "Mindestbestand darf nicht negativ sein",
+      name: "Der Name fehlt.",
+      mindestbestand: "Der Mindestbestand darf nicht unter 0 liegen.",
     });
   });
 
@@ -125,9 +125,9 @@ describe("zodFehler — die Uebersetzung eines wirklich fehlgeschlagenen safePar
 
     const karte = zodFehler(ergebnis.error);
     expect(Object.keys(karte ?? {})).toStrictEqual(["_"]);
-    // Der Text stammt von zod, nicht aus diesem Test — er belegt, dass der
+    // Der Text stammt von der deutschen Vorgabe in `core/formular/fehler`, nicht von hier — er belegt, dass der
     // Wert wirklich durch `zodFehler` gelaufen ist.
-    expect(karte?.["_"]).toMatch(/expected string/);
+    expect(karte?.["_"]).toMatch(/Diese Angabe passt hier nicht/);
   });
 
   it("arbeitet auf dem WURFPFAD, den jeder Aufrufer benutzt", () => {
@@ -135,7 +135,7 @@ describe("zodFehler — die Uebersetzung eines wirklich fehlgeschlagenen safePar
     // gefangenen Wert weiter (Falle 66: die Fehlerlage ist ein Rueckgabewert,
     // kein Wurf, aber zod selbst wirft). Der Wert im `catch` ist als `unknown`
     // typisiert — genau die Signatur von `zodFehler`.
-    const schema = z.object({ menge: z.number().int().min(1, "Mindestens 1") });
+    const schema = z.object({ menge: z.number().int().min(1, "Die Menge muss mindestens 1 sein.") });
     let karte: FeldFehler | null = null;
     try {
       schema.parse({ menge: 0 });
@@ -143,7 +143,7 @@ describe("zodFehler — die Uebersetzung eines wirklich fehlgeschlagenen safePar
     } catch (e) {
       karte = zodFehler(e);
     }
-    expect(karte).toStrictEqual({ menge: "Mindestens 1" });
+    expect(karte).toStrictEqual({ menge: "Die Menge muss mindestens 1 sein." });
   });
 });
 

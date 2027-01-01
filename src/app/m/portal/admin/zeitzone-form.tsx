@@ -23,7 +23,6 @@ export function ZeitzoneForm({ wert, zonen }: { wert: string; zonen: string[] })
     <form action={setzeZeitzoneAction} data-testid="zeitzone-form">
       <input type="hidden" name="zeitzone" value={zone} />
       <Select
-        showSearch={{ optionFilterProp: ["label", "value"] }}
         value={zone}
         onChange={setZone}
         options={zonen.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))}

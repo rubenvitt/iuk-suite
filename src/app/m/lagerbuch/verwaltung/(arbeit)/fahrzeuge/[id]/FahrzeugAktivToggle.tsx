@@ -30,8 +30,8 @@ import s from "../../../../_ui/verwaltung.module.css";
  * Tasche ist dort dasselbe Objekt wie ein Fahrzeug. Art-bewusst wird
  * ausschließlich, was jemand LIEST.
  */
-const STATUS_FEHLER = "Der Status konnte nicht geändert werden.";
-const PRUEF_FEHLER = "Löschbarkeit konnte nicht geprüft werden.";
+const STATUS_FEHLER = "Der Status konnte nicht geändert werden. Versuch es bitte noch einmal.";
+const PRUEF_FEHLER = "Ob sich das löschen lässt, konnte nicht geprüft werden. Versuch es bitte noch einmal.";
 
 export function FahrzeugAktivToggle({
   id,
@@ -47,8 +47,8 @@ export function FahrzeugAktivToggle({
   // ⚠️ `einheitNomen` UND NICHT `einheitenartLabel`: hier steht das Wort an
   // einem Bedienelement, und „nicht zugeordnet löschen" ist kein Deutsch.
   const art = einheitNomen(einheitenart);
-  const loeschFehler = `${art} konnte nicht gelöscht werden.`;
-  const deaktivierFehler = `${art} konnte nicht deaktiviert werden.`;
+  const loeschFehler = `${art} konnte nicht gelöscht werden. Versuch es bitte noch einmal.`;
+  const deaktivierFehler = `${art} konnte nicht deaktiviert werden. Versuch es bitte noch einmal.`;
   const router = useRouter();
   const [istAktiv, setIstAktiv] = useState(aktiv);
   const [fehler, setFehler] = useState<string | null>(null);

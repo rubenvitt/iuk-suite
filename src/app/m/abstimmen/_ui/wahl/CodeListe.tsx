@@ -84,6 +84,7 @@ export function CodeListe({ wahlId, basis, codes, offen }: { wahlId: string; bas
 
   const zahl = Number(anzahl);
   const zahlGueltig = /^\d+$/.test(anzahl.trim()) && zahl >= 1 && zahl <= MAX_NACHLEGEN;
+  const zahlFalsch = anzahl.trim() !== "" && !zahlGueltig;
 
   async function legeNach() {
     if (!zahlGueltig) return;
@@ -189,7 +190,10 @@ export function CodeListe({ wahlId, basis, codes, offen }: { wahlId: string; bas
         <div className={s.feld}>
           <label className={s.feldTitel} htmlFor="codes-nachlegen">Wie viele kommen dazu?</label>
           <Input id="codes-nachlegen" type="number" inputMode="numeric" min={1} max={MAX_NACHLEGEN} value={anzahl}
+            status={zahlFalsch ? "error" : undefined} aria-invalid={zahlFalsch || undefined}
+            aria-describedby={zahlFalsch ? "codes-nachlegen-fehler" : undefined}
             onChange={(e) => setAnzahl(e.target.value)} />
+          {zahlFalsch ? <span id="codes-nachlegen-fehler" className={s.feldFehler} role="alert">{`Gib eine Zahl von 1 bis ${MAX_NACHLEGEN} ein.`}</span> : null}
         </div>
         {fehler ? <Alert type="warning" showIcon title={fehler} /> : null}
       </Modal>

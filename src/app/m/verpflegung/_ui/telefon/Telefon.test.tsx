@@ -107,11 +107,12 @@ describe("Telefon — Buchung (IDA-358)", () => {
   });
 
   it("eine Ablehnung zeigt den Satz des Servers und wird nicht wiederholt", async () => {
-    ausgeben.mockResolvedValue({ ok: false, fehler: "Es liegen nur 0 Dosen da." });
+    ausgeben.mockResolvedValue({ ok: false, fehler: "Es liegen nur 0 Dosen da.", feldFehler: { menge: "Es liegen nur 0 Dosen da." } });
     await mount(<Telefon d={D} />);
     await clickElement(query("[data-rolle='artikel-zeile']"));
     await clickElement(knopf("ausgeben"));
     expect(query("[role='alert']").textContent).toBe("Es liegen nur 0 Dosen da.");
+    expect(query("[aria-invalid=true]").getAttribute("aria-label")).toBe("Menge");
     await unmount();
     await mount(<Telefon d={D} />);
     expect(ausgeben).toHaveBeenCalledTimes(1);

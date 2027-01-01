@@ -199,7 +199,7 @@ describe("getDetail", () => {
   it("liefert eine unbekannte ID als normalen Fehler ohne Revalidierung", async () => {
     const ergebnis = await getDetail("fehlt", t.db);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Artikel nicht gefunden." });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Diesen Artikel gibt es nicht mehr. Lade die Seite neu." });
     expect(revalidiert).toEqual([]);
   });
 

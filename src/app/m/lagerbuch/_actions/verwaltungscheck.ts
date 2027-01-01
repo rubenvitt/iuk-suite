@@ -50,7 +50,9 @@ import { requireLagerbuchAdmin } from "../_lib/zugang";
  * Nachfüllschritt im Helfer-Check. Der Abschluss nennt dann den Artikel.
  */
 
-const Menge = z.coerce.number().int().min(1).max(BUCHUNG_MENGE_MAX);
+const Menge = z.coerce.number().int("Die Menge muss eine ganze Zahl sein.")
+  .min(1, "Die Menge muss mindestens 1 sein.")
+  .max(BUCHUNG_MENGE_MAX, `Die Menge darf höchstens ${BUCHUNG_MENGE_MAX} sein.`);
 const Kennung = z.string().min(1);
 
 const Herkunft = z.discriminatedUnion("art", [
@@ -62,8 +64,8 @@ const Herkunft = z.discriminatedUnion("art", [
       z.object({ art: z.literal("vorhanden"), chargeId: Kennung }).strict(),
       z.object({
         art: z.literal("neu"),
-        chargenNr: z.string().trim().max(64).optional(),
-        verfall: z.string().regex(MONAT_REGEX),
+        chargenNr: z.string().trim().max(64, "Die Chargennummer darf höchstens 64 Zeichen lang sein.").optional(),
+        verfall: z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027."),
       }).strict(),
     ]),
   }).strict(),
@@ -74,22 +76,22 @@ const VerwaltungscheckSchema = z.object({
   fahrzeugId: Kennung,
   /** Die Sendungs-ID des Entwurfs und zugleich die ID des Checks (Wiederholung → Ergebnis von damals). */
   sendungId: z.string().uuid(),
-  kommentar: z.string().trim().max(500).optional().transform((k) => k || undefined),
+  kommentar: z.string().trim().max(500, "Der Kommentar darf höchstens 500 Zeichen lang sein.").optional().transform((k) => k || undefined),
   /** Nur gezählte Positionen. */
   positionen: z.array(z.object({
     sollPositionId: Kennung,
-    ist: z.coerce.number().int().min(0).max(99_999),
+    ist: z.coerce.number().int("Die gezählte Menge muss eine ganze Zahl sein.").min(0, "Die gezählte Menge darf nicht unter 0 liegen.").max(99_999, "Die gezählte Menge darf höchstens 99.999 sein."),
   }).strict()).default([]),
   /** Nur geänderte Fächer gezählter Positionen; `null` löscht die Angabe. */
   verfaelle: z.array(z.object({
     sollPositionId: Kennung,
-    verfall: z.string().regex(MONAT_REGEX).nullable(),
+    verfall: z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027.").nullable(),
   }).strict()).default([]),
   ausgleich: z.array(z.object({
     artikelId: Kennung,
     aussondern: z.object({
       menge: Menge,
-      grund: z.string().trim().max(500).optional(),
+      grund: z.string().trim().max(500, "Der Grund darf höchstens 500 Zeichen lang sein.").optional(),
     }).strict().optional(),
     zuruecklegen: z.object({
       menge: Menge,
@@ -107,18 +109,18 @@ const VerwaltungscheckSchema = z.object({
   /** Nur neu gesetzte Nummern. */
   plomben: z.array(z.object({
     plombeId: Kennung,
-    nummer: z.string().trim().min(1).max(64),
+    nummer: z.string().trim().min(1, "Die Plombennummer fehlt.").max(64, "Die Plombennummer darf höchstens 64 Zeichen lang sein."),
   }).strict()).default([]),
   geraete: z.array(z.object({
     geraetId: Kennung,
     vorhanden: z.boolean(),
     zustand: z.enum(ZUSTAENDE).optional(),
-    bemerkung: z.string().trim().max(500).optional(),
+    bemerkung: z.string().trim().max(500, "Die Bemerkung darf höchstens 500 Zeichen lang sein.").optional(),
     selbsttest: z.boolean().optional(),
   }).strict()).default([]),
   flaschen: z.array(z.object({
     flascheId: Kennung,
-    druckBar: z.coerce.number().int().min(0),
+    druckBar: z.coerce.number().int("Der Druck muss eine ganze Zahl sein.").min(0, "Der Druck darf nicht unter 0 liegen."),
   }).strict()).default([]),
 }).strict();
 
@@ -175,7 +177,7 @@ export async function verwaltungscheckAbschluss(
       const frueher = db.select().from(checks).where(eq(checks.id, v.sendungId)).get();
       if (frueher) {
         const wert = frueher.fahrzeugId === v.fahrzeugId ? frueherAbschluss(frueher.id, frueher.ergebnis) : null;
-        return wert ? { ok: true, wert } : { ok: false, fehler: "Dieser Check passt nicht zu dieser Einheit." };
+        return wert ? { ok: true, wert } : { ok: false, fehler: "Dieser Check gehört zu einer anderen Einheit. Bitte die Seite neu laden." };
       }
 
       // Spec 6.12.6: ohne gezählte Position erlaubt, ganz leer nicht.

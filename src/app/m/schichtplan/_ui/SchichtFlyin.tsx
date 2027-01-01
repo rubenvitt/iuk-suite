@@ -111,7 +111,6 @@ export function SchichtInhalt({ p, a, helfer, sch, e, aktionen, onGeloescht }: {
           })}
         </div>
         <Select
-          showSearch={{ optionFilterProp: "suche" }}
           placeholder="Helfer hinzufügen"
           aria-label="Helfer hinzufügen"
           value={null}

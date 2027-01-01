@@ -101,6 +101,14 @@ export function Editor({ bereich, seite, eltern, ziele = KEINE_ZIELE }: EditorPr
   const [gesichert, setGesichert] = useState<string | null>(null);
   const [wiederhergestellt, setWiederhergestellt] = useState<{ veraltet: boolean } | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Welche Felder die Meldung unter dem Editor betrifft. */
+  const [felder, setFelder] = useState<string[]>([]);
+  const markiert = (feld: string) => (felder.includes(feld) ? { "aria-invalid": true as const, "aria-describedby": "wiki-fehler" } : {});
+  const geaendertAn = (feld: string) => {
+    if (felder.length > 0 && !felder.includes(feld)) return;
+    setFelder([]);
+    setFehler(null);
+  };
   const [laeuft, starte] = useTransition();
   const [laedtHoch, setLaedtHoch] = useState(false);
   const [neue, setNeue] = useState<NeueDatei[]>([]);
@@ -191,16 +199,19 @@ export function Editor({ bereich, seite, eltern, ziele = KEINE_ZIELE }: EditorPr
     if (laeuft) return;
     if (!titel.trim()) {
       setFehler("Bitte einen Titel eingeben.");
+      setFelder(["titel"]);
       document.getElementById("wiki-titel")?.focus();
       return;
     }
     setFehler(null);
+    setFelder([]);
     starte(async () => {
       const r = seite
         ? await seiteAendernAction(seite.id, { revision: seite.revision, titel, inhalt: text, notiz })
         : await seiteAnlegenAction({ bereichId: bereich.id, elternId: eltern?.id ?? null, titel, inhalt: setzeDateien(text), notiz });
       if (!r.ok) {
-        setFehler(r.felder ? Object.values(r.felder)[0] ?? r.fehler : r.fehler);
+        setFehler(r.fehler);
+        setFelder(Object.keys(r.felder ?? {}));
         return;
       }
       loescheEntwurf(schluessel);
@@ -300,10 +311,10 @@ export function Editor({ bereich, seite, eltern, ziele = KEINE_ZIELE }: EditorPr
         maxLength={TITEL_MAX}
         onChange={(e) => {
           setTitel(e.target.value);
-          setFehler(null);
+          geaendertAn("titel");
         }}
         aria-label="Titel"
-        aria-invalid={fehler === "Bitte einen Titel eingeben." || undefined}
+        {...markiert("titel")}
         placeholder="Titel"
         autoFocus={!seite}
       />
@@ -366,7 +377,8 @@ export function Editor({ bereich, seite, eltern, ziele = KEINE_ZIELE }: EditorPr
             className={s.quelltext}
             value={text}
             maxLength={INHALT_MAX}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); geaendertAn("inhalt"); }}
+            {...markiert("inhalt")}
             onPaste={(e) => {
               const bilder = Array.from(e.clipboardData.files ?? []);
               if (bilder.length === 0) return;
@@ -385,7 +397,7 @@ export function Editor({ bereich, seite, eltern, ziele = KEINE_ZIELE }: EditorPr
         )}
       </div>
       <SeitenWahl offen={seitenWahl} zu={() => setSeitenWahl(false)} ziele={ziele} ohne={seite && seitePfad(bereich.slug, seite.slug)} waehle={seiteVerlinken} />
-      {fehler && <div className={s.fehlerzeile} role="alert">{fehler}</div>}
+      {fehler && <div id="wiki-fehler" className={s.fehlerzeile} role="alert">{fehler}</div>}
       <div className={s.speicherleiste}>
         {status && (
           <span className={s.status} role="status">
@@ -399,7 +411,9 @@ export function Editor({ bereich, seite, eltern, ziele = KEINE_ZIELE }: EditorPr
             id="wiki-notiz"
             value={notiz}
             maxLength={NOTIZ_MAX}
-            onChange={(e) => setNotiz(e.target.value)}
+            onChange={(e) => { setNotiz(e.target.value); geaendertAn("notiz"); }}
+            status={felder.includes("notiz") ? "error" : undefined}
+            {...markiert("notiz")}
             placeholder="Was hat sich geändert?"
             aria-label="Änderungsnotiz"
           />

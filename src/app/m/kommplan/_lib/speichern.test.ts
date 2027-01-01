@@ -37,7 +37,7 @@ describe("Plan anlegen", () => {
   });
   it("meldet Feldfehler statt zu werfen", () => {
     const r = legePlanAn(testDb(), { ...ANGABEN, titel: "   " }, JANA, T0, TEST_ADMIN);
-    expect(r).toEqual({ ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { titel: "Bitte einen Titel eintragen." } });
+    expect(r).toEqual({ ok: false, fehler: "Bitte einen Titel eintragen.", feldFehler: { titel: "Bitte einen Titel eintragen." } });
   });
   it("ohne vorlage und mit vorlage: null wie bisher — ein leerer Plan (Phase 4, Entscheidung 8)", () => {
     const db = testDb();
@@ -49,7 +49,7 @@ describe("Plan anlegen", () => {
   });
   it("vorlage kein String: Feldfehler an „vorlage“", () => {
     expect(legePlanAn(testDb(), { ...ANGABEN, vorlage: 42 }, JANA, T0, TEST_ADMIN))
-      .toEqual({ ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { vorlage: "Diese Vorlage gibt es nicht mehr." } });
+      .toEqual({ ok: false, fehler: "Diese Vorlage gibt es nicht mehr. Wähl bitte eine andere.", feldFehler: { vorlage: "Diese Vorlage gibt es nicht mehr. Wähl bitte eine andere." } });
   });
 });
 
@@ -137,7 +137,7 @@ describe("Audit gebündelt (Entscheidung 1)", () => {
     const db = testDb();
     const id = angelegt(db);
     expect(speichereAngaben(db, { id, version: 1, angaben: { ...ANGABEN, datum: "30.09.2026" } }, JANA, T0))
-      .toEqual({ ok: false, grund: "ungueltig", fehler: "Bitte die markierten Felder prüfen.", feldFehler: { datum: "Bitte ein Datum wählen." } });
+      .toEqual({ ok: false, grund: "ungueltig", fehler: "Bitte ein Datum wählen.", feldFehler: { datum: "Bitte ein Datum wählen." } });
     expect(db.select().from(plan).where(eq(plan.id, id)).get()?.version).toBe(1);
   });
 });

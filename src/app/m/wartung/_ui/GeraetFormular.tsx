@@ -23,7 +23,7 @@ export type GeraetWerte = GeraetEingabe;
  * löscht der Aufrufer den Entwurf (`loescheEntwurf`).
  */
 export function GeraetFormular({
-  entwurfSchluessel, offen, titel, start, gruppen, arten, orte, fahrzeuge, laeuft, feldFehler, onAbbrechen, onSpeichern, ausLagerbuch = false, adresse,
+  entwurfSchluessel, offen, titel, start, gruppen, arten, orte, fahrzeuge, laeuft, feldFehler, onFeld, onAbbrechen, onSpeichern, ausLagerbuch = false, adresse,
 }: {
   /** `wartung:geraet:<id>:<Fingerabdruck>`. */
   entwurfSchluessel: string;
@@ -37,6 +37,8 @@ export function GeraetFormular({
   fahrzeuge: FahrzeugWahl[];
   laeuft: boolean;
   feldFehler: Record<string, string>;
+  /** Diese Felder wurden geändert — ihre Markierung verschwindet. */
+  onFeld: (felder: string[]) => void;
   onAbbrechen: () => void;
   onSpeichern: (w: GeraetWerte) => void;
   /** Aus dem Lagerbuch (IDA-477): Bezeichnung, Ort und Fach kommen von dort und sind hier gesperrt. */
@@ -46,7 +48,7 @@ export function GeraetFormular({
 }) {
   const [w, setW] = useState<GeraetWerte>(start);
   const entwurf = useEntwurf<GeraetWerte>({ schluessel: entwurfSchluessel, stand: w, wiederherstellen: setW });
-  const setze = (teil: Partial<GeraetWerte>) => setW((alt) => ({ ...alt, ...teil }));
+  const setze = (teil: Partial<GeraetWerte>) => { setW((alt) => ({ ...alt, ...teil })); onFeld(Object.keys(teil)); };
   const fehler = (feld: string) => (feldFehler[feld] ? { validateStatus: "error" as const, help: feldFehler[feld] } : {});
 
   return (

@@ -10,7 +10,7 @@ import { SCHRIFT } from "@/core/theme/schrift";
 import { SPACE } from "@/core/theme/tokens";
 import { zeitFormat } from "@/core/zeit";
 import { anzeigeSpeichernAction } from "../_actions/verwaltung";
-import type { FeldFehler } from "../_lib/actionErgebnis";
+import { ohneFeld, type FeldFehler } from "../_lib/actionErgebnis";
 import { KARTEN_ZOOM, MITMACHEN_MAX_ZEICHEN, MITMACHEN_TEXT_VORGABE, WARNSCHWELLEN, type KonfigurationDTO, type Mitmachen, type Module, type SuchlageTeile, type Verkehr, type Warnschwelle } from "../_lib/konfiguration";
 import type { KategorieDTO } from "../_lib/kategorieRegeln";
 import type { MeldungDTO } from "../_lib/meldungRegeln";
@@ -140,6 +140,7 @@ export function AnzeigeVerwaltung({
   const setze = <K extends keyof Zustand>(feld: K, wert: Zustand[K]) => {
     setErfolg(false);
     setZ((alt) => ({ ...alt, [feld]: wert }));
+    setFeldFehler((alt) => ohneFeld(alt, feld, ...(feld === "mitmachen" ? ["mitmachen.adresse", "mitmachen.text"] : [])));
   };
   const geaendert = JSON.stringify(z) !== JSON.stringify(zustandAus(gespeichert));
   /*
@@ -193,7 +194,7 @@ export function AnzeigeVerwaltung({
         // Halbe Stufen: am Telefon die Zifferntastatur mit Komma, nicht die Buchstaben (IDA-390).
         inputMode="decimal"
         style={{ width: "100%" }}
-        status={feldFehler[feld] ? "error" : undefined}
+        status={feldFehler[feld] ? "error" : undefined} aria-invalid={feldFehler[feld] ? true : undefined}
         aria-describedby={feldFehler[feld] ? `${basis}-${feld}-fehler` : hilfe ? `${basis}-${feld}-hilfe` : undefined}
         onChange={(wert) => setze(feld, typeof wert === "number" ? wert : null)}
       />
@@ -204,7 +205,7 @@ export function AnzeigeVerwaltung({
       <Input
         id={`${basis}-${feld}`}
         value={z[feld]}
-        status={feldFehler[feld] ? "error" : undefined}
+        status={feldFehler[feld] ? "error" : undefined} aria-invalid={feldFehler[feld] ? true : undefined}
         aria-describedby={feldFehler[feld] ? `${basis}-${feld}-fehler` : hilfe ? `${basis}-${feld}-hilfe` : undefined}
         onChange={(e) => setze(feld, e.target.value)}
       />
@@ -283,7 +284,7 @@ export function AnzeigeVerwaltung({
                           id={`${basis}-suchlageLink`}
                           value={z.suchlageLink}
                           autoComplete="off"
-                          status={feldFehler.suchlageLink ? "error" : undefined}
+                          status={feldFehler.suchlageLink ? "error" : undefined} aria-invalid={feldFehler.suchlageLink ? true : undefined}
                           aria-describedby={feldFehler.suchlageLink ? `${basis}-suchlageLink-fehler` : undefined}
                           onChange={(e) => setze("suchlageLink", e.target.value)}
                         />
@@ -345,7 +346,7 @@ export function AnzeigeVerwaltung({
                       value={z.tomtomSchluessel}
                       autoComplete="off"
                       visibilityToggle={false}
-                      status={feldFehler.tomtomSchluessel ? "error" : undefined}
+                      status={feldFehler.tomtomSchluessel ? "error" : undefined} aria-invalid={feldFehler.tomtomSchluessel ? true : undefined}
                       aria-describedby={feldFehler.tomtomSchluessel ? `${basis}-tomtomSchluessel-fehler` : undefined}
                       onChange={(e) => setze("tomtomSchluessel", e.target.value)}
                     />
@@ -388,7 +389,7 @@ export function AnzeigeVerwaltung({
                         value={z.mitmachen.adresse}
                         placeholder="https://…"
                         inputMode="url"
-                        status={feldFehler["mitmachen.adresse"] ? "error" : undefined}
+                        status={feldFehler["mitmachen.adresse"] ? "error" : undefined} aria-invalid={feldFehler["mitmachen.adresse"] ? true : undefined}
                         aria-describedby={feldFehler["mitmachen.adresse"] ? `${basis}-mitmachenAdresse-fehler` : undefined}
                         onChange={(e) => setze("mitmachen", { ...z.mitmachen, adresse: e.target.value })}
                       />
@@ -399,7 +400,7 @@ export function AnzeigeVerwaltung({
                         value={z.mitmachen.text}
                         maxLength={MITMACHEN_MAX_ZEICHEN}
                         showCount
-                        status={feldFehler["mitmachen.text"] ? "error" : undefined}
+                        status={feldFehler["mitmachen.text"] ? "error" : undefined} aria-invalid={feldFehler["mitmachen.text"] ? true : undefined} aria-describedby={feldFehler["mitmachen.text"] ? `${basis}-mitmachenText-fehler` : undefined}
                         onChange={(e) => setze("mitmachen", { ...z.mitmachen, text: e.target.value })}
                       />
                     </Feld>

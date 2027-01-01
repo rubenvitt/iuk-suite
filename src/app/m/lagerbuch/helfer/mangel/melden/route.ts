@@ -137,7 +137,7 @@ export async function POST(req: Request): Promise<Response> {
     }
 
     const dateien = formData.getAll("foto").filter((f): f is File => f instanceof File && f.size > 0);
-    if (dateien.length > MAX_FOTOS) return antwort(400, { ok: false, fehler: `Höchstens ${MAX_FOTOS} Fotos.`, feld: "fotos" });
+    if (dateien.length > MAX_FOTOS) return antwort(400, { ok: false, fehler: `Es gehen höchstens ${MAX_FOTOS} Fotos mit. Nimm eins wieder heraus.`, feld: "fotos" });
     if (zugang.zugang.herkunft === "token" && !kartenMeldungErlaubt(zugang.zugang.tokenId)) {
       return fehler(429, "Gerade kommen zu viele Meldungen an. Bitte in ein paar Minuten noch einmal senden.");
     }

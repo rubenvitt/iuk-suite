@@ -42,6 +42,8 @@ export function LagerbuchUebernahme({
   const sperre = useRef(false);
   const feld = (f: string) => (fehler[f] ? { validateStatus: "error" as const, help: fehler[f] } : {});
 
+  const weg = (f: string) => setFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => k !== f)));
+
   const uebernehmen = () => {
     if (sperre.current || !artId) return;
     sperre.current = true;
@@ -54,7 +56,7 @@ export function LagerbuchUebernahme({
           router.refresh();
         } else {
           setFehler(r.feldFehler ?? {});
-          if (!r.feldFehler) message.error(r.fehler);
+          if (!r.feldFehler || Object.keys(r.feldFehler).some((k) => !["ids", "artId", ...(gruppen.length > 1 ? ["gruppeId"] : [])].includes(k))) message.error(r.fehler);
         }
       } catch {
         message.error(NICHT_GESPEICHERT);
@@ -80,11 +82,11 @@ export function LagerbuchUebernahme({
       <Form layout="vertical" component="div">
         {gruppen.length > 1 && (
           <Form.Item label="Gruppe" {...feld("gruppeId")}>
-            <Chipwahl name="Gruppe" optionen={gruppen} wert={gruppeId} onChange={setGruppeId} />
+            <Chipwahl name="Gruppe" optionen={gruppen} wert={gruppeId} onChange={(g) => { setGruppeId(g); weg("gruppeId"); }} />
           </Form.Item>
         )}
         <Form.Item label="Geräte" {...feld("ids")}>
-          <Checkbox.Group value={ids} onChange={(v) => setIds(v as string[])} style={{ display: "grid", gap: 8 }}>
+          <Checkbox.Group value={ids} onChange={(v) => { setIds(v as string[]); weg("ids"); }} style={{ display: "grid", gap: 8 }}>
             {geraete.map((g) => (
               <Checkbox key={g.id} value={g.id} data-lagerbuch={g.id}>
                 <span>{g.name}</span>
@@ -94,7 +96,7 @@ export function LagerbuchUebernahme({
           </Checkbox.Group>
         </Form.Item>
         <Form.Item label="Wartungsplan" {...feld("artId")}>
-          <PlanWahl arten={arten} wert={artId} onChange={setArtId} />
+          <PlanWahl arten={arten} wert={artId} onChange={(a) => { setArtId(a); weg("artId"); }} />
         </Form.Item>
       </Form>
     </Modal>

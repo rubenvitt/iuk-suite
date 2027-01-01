@@ -1387,7 +1387,7 @@ describe("einplanenAnnehmenAction — die Form-Bruecke fuer „Annehmen“ (Aufg
     // Ein leeres `planDatum` ist ein Feldfehler in `einplanenAction`, kein Berechtigungswurf —
     // genau der Fall, den die alte Bruecke stillschweigend verschluckte.
     await expect(einplanenAnnehmenAction(form(task.id, { planDatum: "" }))).rejects.toThrow(
-      /Plantag/,
+      /Wähl einen Tag/,
     );
 
     // UND unveraendert: kein stiller No-Op hat die Aufgabe doch irgendwie eingeplant.
@@ -1636,7 +1636,7 @@ describe("fertigMeldenAction", () => {
       const ergebnis = erwarteFeldfehler(await fertigMeldenAction({ ok: true }, form(task.id)));
       // IDA-386: der Scanner war nicht erreichbar — das sagt nichts ueber das Bild. Die Meldung
       // sagt das und verlangt KEIN neues Bild (das war die Schleife).
-      expect(ergebnis.fieldErrors.nachweis).toContain("Prüfung gerade nicht möglich");
+      expect(ergebnis.fieldErrors.nachweis).toContain("lässt sich gerade nicht prüfen");
       expect(ergebnis.fieldErrors.nachweis).not.toMatch(/neues|anderes/);
       expect(pruefeMock).toHaveBeenCalledTimes(1);
       expect(aufgabe(t.db, task.id)!.status).toBe("in_arbeit");
@@ -1674,7 +1674,7 @@ describe("fertigMeldenAction", () => {
       anmelden(bufdi);
 
       const ergebnis = erwarteFeldfehler(await fertigMeldenAction({ ok: true }, form(task.id)));
-      expect(ergebnis.fieldErrors.nachweis).toContain("erforderlich");
+      expect(ergebnis.fieldErrors.nachweis).toContain("brauchst du ein Foto");
       expect(aufgabe(t.db, task.id)!.status).toBe("in_arbeit");
     });
   });
@@ -1770,7 +1770,7 @@ describe("fertigMeldenAction", () => {
       anmelden(bufdi);
 
       const ergebnis = erwarteFeldfehler(await fertigMeldenAction({ ok: true }, form(task.id)));
-      expect(ergebnis.fieldErrors.nachweis).toContain("erforderlich");
+      expect(ergebnis.fieldErrors.nachweis).toContain("brauchst du ein Foto");
       expect(aufgabe(t.db, task.id)!.status).toBe("in_arbeit");
     });
 
@@ -3229,7 +3229,7 @@ describe("aufgabeBearbeitenAction (DRK-487)", () => {
     const ergebnis = erwarteFeldfehler(
       await aufgabeBearbeitenAction({ ok: true }, form(task.id, { titel: " " })),
     );
-    expect(ergebnis.fieldErrors.titel).toBe("Titel fehlt.");
+    expect(ergebnis.fieldErrors.titel).toBe("Gib einen Titel ein.");
     expect(ergebnis.values.aufgabeId).toBe(task.id);
     expect(aufgabe(t.db, task.id)!.titel).toBe("T");
   });

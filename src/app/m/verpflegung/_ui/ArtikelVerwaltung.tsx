@@ -13,7 +13,7 @@ import { artikelAendernAction, artikelAktivAction, artikelAnlegenAction, nachsch
 import { EINHEITEN, KATEGORIEN, MHD_ART_TEXT, mengeText, zahlText, type MhdArt } from "../_lib/mhd";
 import type { ArtikelDTO } from "../_lib/typen";
 import { Chip } from "./teile";
-import { useAktion } from "./useAktion";
+import { useAktion, useFormFehler } from "./useAktion";
 import s from "./verpflegung.module.css";
 
 type Sicht = "aktiv" | "vorlaeufig" | "inaktiv";
@@ -43,6 +43,7 @@ export function ArtikelVerwaltung({ artikel, bestand }: { artikel: ArtikelDTO[];
   const [offen, setOffen] = useState<ArtikelDTO | "neu" | null>(null);
   const [suche, setSuche] = useState(false);
   const [form] = Form.useForm<Werte>();
+  const entmarkiere = useFormFehler(form, feldFehler);
   /*
    * IDA-358: die Eingaben im Dialog liegen je Artikel auf dem Gerät, bis das Speichern bestätigt ist; das nächste
    * Öffnen desselben Artikels stellt sie wieder her. `geaendert` ist `null`, solange nichts getippt ist — das
@@ -96,7 +97,6 @@ export function ArtikelVerwaltung({ artikel, bestand }: { artikel: ArtikelDTO[];
     );
   };
 
-  const fehler = (feld: keyof Werte) => (feldFehler[feld] ? { validateStatus: "error" as const, help: feldFehler[feld] } : {});
 
   return (
     <>
@@ -191,36 +191,36 @@ export function ArtikelVerwaltung({ artikel, bestand }: { artikel: ArtikelDTO[];
         onCancel={() => setOffen(null)}
         forceRender
       >
-        <Form<Werte> form={form} layout="vertical" onFinish={speichern} requiredMark={false} onValuesChange={(_g, alle) => setGeaendert(alle)}>
+        <Form<Werte> form={form} layout="vertical" onFinish={speichern} requiredMark={false} onValuesChange={(g, alle) => { setGeaendert(alle); entmarkiere(g); }}>
           <EntwurfHinweis entwurf={entwurf} />
-          <Form.Item label="EAN (Strichcode)" {...fehler("ean")}>
+          <Form.Item label="EAN (Strichcode)">
             <span className={s.reihe} style={{ flexWrap: "nowrap" }}>
               <Form.Item name="ean" noStyle><Input inputMode="numeric" autoComplete="off" maxLength={14} /></Form.Item>
               <Button loading={suche} onClick={nachschlagen}>Nachschlagen</Button>
             </span>
           </Form.Item>
-          <Form.Item name="name" label="Name" rules={[{ required: true, message: "Bitte ausfüllen." }]} {...fehler("name")}>
+          <Form.Item name="name" label="Name" rules={[{ required: true, message: "Der Name fehlt." }]}>
             <Input maxLength={120} />
           </Form.Item>
           <div className={s.filter}>
-            <Form.Item name="kategorie" label="Kategorie" {...fehler("kategorie")}>
+            <Form.Item name="kategorie" label="Kategorie">
               <Select options={KATEGORIEN.map((k) => ({ value: k, label: k }))} />
             </Form.Item>
-            <Form.Item name="einheit" label="Einheit" {...fehler("einheit")}>
+            <Form.Item name="einheit" label="Einheit">
               <Select options={EINHEITEN.map((e) => ({ value: e, label: e }))} />
             </Form.Item>
           </div>
-          <Form.Item name="mhdArt" label="Datum auf der Packung" {...fehler("mhdArt")}>
+          <Form.Item name="mhdArt" label="Datum auf der Packung">
             <Segmented<MhdArt> block options={(Object.keys(MHD_ART_TEXT) as MhdArt[]).map((m) => ({ value: m, label: MHD_ART_TEXT[m] }))} />
           </Form.Item>
           <div className={s.filter}>
-            <Form.Item name="rotTage" label="Rot ab (Tage vorher)" {...fehler("rotTage")}>
+            <Form.Item name="rotTage" label="Rot ab (Tage vorher)">
               <InputNumber min={0} max={365} precision={0} style={{ width: "100%" }} />
             </Form.Item>
-            <Form.Item name="gelbTage" label="Gelb ab (Tage vorher)" {...fehler("gelbTage")}>
+            <Form.Item name="gelbTage" label="Gelb ab (Tage vorher)">
               <InputNumber min={0} max={730} precision={0} style={{ width: "100%" }} />
             </Form.Item>
-            <Form.Item name="mindest" label="Mindestbestand" {...fehler("mindest")}>
+            <Form.Item name="mindest" label="Mindestbestand">
               <InputNumber min={0} max={100000} style={{ width: "100%" }} placeholder="keiner" />
             </Form.Item>
           </div>

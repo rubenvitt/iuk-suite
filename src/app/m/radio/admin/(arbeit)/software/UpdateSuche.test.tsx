@@ -712,7 +712,7 @@ describe("radio-Update-Modus: Kommentar und Fehlerweg", () => {
     await click('[data-rolle="radio-update-anmerkung-speichern"]');
 
     expect(texte("radio-update-fehler")).toEqual([
-      "Nicht gespeichert: keine Verbindung. Bitte nochmal versuchen.",
+      "Nicht gespeichert, keine Verbindung. Versuch es bitte noch einmal.",
     ]);
     expect(
       query('[data-rolle="radio-update-anmerkung-speichern"]').classList.contains("ant-btn-loading"),

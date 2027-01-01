@@ -49,7 +49,11 @@ export function Sperrzeitenliste({ anfragen, sperren, heute }: { anfragen: Anfra
   const getroffen = z ? anfragen.filter((a) => (a.status === "zugesagt" || a.status === "angefragt") && ueberlappt(a, z)) : [];
   const zusageDrin = getroffen.some((a) => a.status === "zugesagt");
 
-  const setFeld = (k: keyof Entwurf) => (ev: React.ChangeEvent<HTMLInputElement>) => setE((alt) => ({ ...alt, [k]: ev.target.value }));
+  const setFeld = (k: keyof Entwurf) => (ev: React.ChangeEvent<HTMLInputElement>) => {
+    setE((alt) => ({ ...alt, [k]: ev.target.value }));
+    // Ein Zeitfehler hängt an Beginn und Ende zugleich.
+    setFeldFehler((alt) => (k === "grund" ? { ...alt, grund: "", _: "" } : { grund: alt.grund ?? "" }));
+  };
 
   async function eintragen() {
     setLaeuft(true);
@@ -61,6 +65,8 @@ export function Sperrzeitenliste({ anfragen, sperren, heute }: { anfragen: Anfra
       setNeu(false);
       setE(leer);
       router.refresh();
+    } catch {
+      setFeldFehler({ _: "Die Sperrzeit wurde nicht eingetragen. Bitte noch einmal versuchen." });
     } finally {
       setLaeuft(false);
     }
@@ -73,7 +79,8 @@ export function Sperrzeitenliste({ anfragen, sperren, heute }: { anfragen: Anfra
     router.refresh();
   }
 
-  const fehler = (k: string) => (feldFehler[k] ? <div className={s.neben} role="alert">{feldFehler[k]}</div> : null);
+  const fehler = (k: string) => (feldFehler[k] ? <div id={`sperre-fehler-${k}`} className={s.neben} role="alert">{feldFehler[k]}</div> : null);
+  const markiert = (k: string) => (feldFehler[k] ? { status: "error" as const, "aria-invalid": true, "aria-describedby": `sperre-fehler-${k}` } : {});
 
   return (
     <div className={s.modul}>
@@ -103,17 +110,17 @@ export function Sperrzeitenliste({ anfragen, sperren, heute }: { anfragen: Anfra
         okButtonProps={{ disabled: !z || e.grund.trim().length < 3 || zusageDrin, loading: laeuft }}>
         <div className={s.details}>
           <div className={s.zeile} style={{ alignItems: "flex-end" }}>
-            <label style={{ flex: "1 1 150px" }}><div className={s.feldname}>Beginn</div><Input type="date" value={e.vonTag} onChange={setFeld("vonTag")} /></label>
-            <label style={{ flex: "1 1 110px" }}><div className={s.feldname}>Uhrzeit</div><Input type="time" step={900} value={e.vonUhr} onChange={setFeld("vonUhr")} /></label>
+            <label style={{ flex: "1 1 150px" }}><div className={s.feldname}>Beginn</div><Input type="date" value={e.vonTag} onChange={setFeld("vonTag")} {...markiert("vonTag")} /></label>
+            <label style={{ flex: "1 1 110px" }}><div className={s.feldname}>Uhrzeit</div><Input type="time" step={900} value={e.vonUhr} onChange={setFeld("vonUhr")} {...markiert("vonUhr")} /></label>
           </div>
           {fehler("vonTag")}{fehler("vonUhr")}
           <div className={s.zeile} style={{ alignItems: "flex-end" }}>
-            <label style={{ flex: "1 1 150px" }}><div className={s.feldname}>Ende</div><Input type="date" value={e.bisTag} min={e.vonTag} onChange={setFeld("bisTag")} /></label>
-            <label style={{ flex: "1 1 110px" }}><div className={s.feldname}>Uhrzeit</div><Input type="time" step={900} value={e.bisUhr} onChange={setFeld("bisUhr")} /></label>
+            <label style={{ flex: "1 1 150px" }}><div className={s.feldname}>Ende</div><Input type="date" value={e.bisTag} min={e.vonTag} onChange={setFeld("bisTag")} {...markiert("bisTag")} /></label>
+            <label style={{ flex: "1 1 110px" }}><div className={s.feldname}>Uhrzeit</div><Input type="time" step={900} value={e.bisUhr} onChange={setFeld("bisUhr")} {...markiert("bisUhr")} /></label>
           </div>
           {fehler("bisTag")}{fehler("bisUhr")}
           <label><div className={s.feldname}>Grund <span>(sieht nur die Verwaltung)</span></div>
-            <Input value={e.grund} maxLength={120} onChange={setFeld("grund")} placeholder="Zum Beispiel Dienstabend, Blutspende, Wartung" />
+            <Input value={e.grund} maxLength={120} onChange={setFeld("grund")} {...markiert("grund")} placeholder="Zum Beispiel Dienstabend, Blutspende, Wartung" />
           </label>
           {fehler("grund")}{fehler("_")}
           {getroffen.length > 0 ? (

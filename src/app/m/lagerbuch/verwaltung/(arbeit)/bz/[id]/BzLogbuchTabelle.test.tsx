@@ -290,7 +290,7 @@ describe("BzLogbuchTabelle — Storno", () => {
   });
 
   it("zeigt den Satz der Action, wenn der Storno abgelehnt wird", async () => {
-    mocks.kontrolleStornieren.mockResolvedValueOnce({ ok: false, fehler: "Kontrolle ist bereits storniert." });
+    mocks.kontrolleStornieren.mockResolvedValueOnce({ ok: false, fehler: "Diese Kontrolle ist schon storniert. Lade die Seite neu." });
     await mount(<BzLogbuchTabelle zeilen={[ZEILE]} />);
 
     await clickElement(query<HTMLButtonElement>("button[aria-label='Kontrolle vom 06.08. 14:00 stornieren']"));
@@ -301,7 +301,7 @@ describe("BzLogbuchTabelle — Storno", () => {
     for (let versuch = 0; versuch < 20 && !exists("[role='alert']"); versuch += 1) {
       await new Promise((fertig) => setTimeout(fertig, 0));
     }
-    expect(query("[role='alert']").textContent).toBe("Kontrolle ist bereits storniert.");
+    expect(query("[role='alert']").textContent).toBe("Diese Kontrolle ist schon storniert. Lade die Seite neu.");
   });
 
   it("filtert stornierte Zeilen getrennt von bestanden/nicht bestanden", async () => {

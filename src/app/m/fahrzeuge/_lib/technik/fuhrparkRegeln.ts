@@ -7,6 +7,7 @@
  * der Hallentafel. Nur ein abgeschlossener Fuhrparkcheck setzt sie neu.
  */
 import { z } from "zod";
+import { SEITE_VERALTET } from "@/core/formular/fehler";
 import { datum, GELB_TAGE, plusMonate, tageBis } from "../akte/regeln";
 import { istTag } from "../akte/eingabe";
 import type { Stufe } from "../akte/typen";
@@ -57,14 +58,14 @@ export function zusatzVorlage(zusatz: readonly ZusatzKategorie[]): VorlageKatego
 }
 
 /** Eigene Schlüssel tragen `x_`: so trifft keiner einen Schlüssel des Katalogs (`katalog.ts`). */
-const schluessel = z.string().regex(/^x_[A-Za-z0-9_-]{1,48}$/, "Ungültige Kennung.");
-const titel = z.string({ error: "Bezeichnung fehlt." }).trim().min(1, "Bezeichnung fehlt.").max(ZUSATZ_TITEL_MAX, `Höchstens ${ZUSATZ_TITEL_MAX} Zeichen.`);
+const schluessel = z.string().regex(/^x_[A-Za-z0-9_-]{1,48}$/, SEITE_VERALTET);
+const titel = z.string({ error: "Bezeichnung fehlt." }).trim().min(1, "Bezeichnung fehlt.").max(ZUSATZ_TITEL_MAX, `Kürz die Bezeichnung auf höchstens ${ZUSATZ_TITEL_MAX} Zeichen.`);
 const zusatzPunkt = z.object({ schluessel, titel, aktiv: z.boolean() });
 
 export const zusatzEingabe = z.object({
   kategorien: z.array(zusatzPunkt.extend({
-    punkte: z.array(zusatzPunkt).min(1, "Prüfpunkt fehlt.").max(ZUSATZ_PUNKTE_MAX, `Höchstens ${ZUSATZ_PUNKTE_MAX} Prüfpunkte je Kategorie.`),
-  })).max(ZUSATZ_KATEGORIEN_MAX, `Höchstens ${ZUSATZ_KATEGORIEN_MAX} Kategorien.`),
+    punkte: z.array(zusatzPunkt).min(1, "Jede Kategorie braucht mindestens einen Prüfpunkt.").max(ZUSATZ_PUNKTE_MAX, `Eine Kategorie darf höchstens ${ZUSATZ_PUNKTE_MAX} Prüfpunkte haben.`),
+  })).max(ZUSATZ_KATEGORIEN_MAX, `Mehr als ${ZUSATZ_KATEGORIEN_MAX} Kategorien sind nicht möglich.`),
 }).refine((e) => {
   const alle = e.kategorien.flatMap((k) => [k.schluessel, ...k.punkte.map((p) => p.schluessel)]);
   return new Set(alle).size === alle.length;

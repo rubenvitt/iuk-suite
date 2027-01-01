@@ -48,6 +48,7 @@ function Unterschreiben({ code, person, art, version, zeichnen, pfad, titel, tid
   const [einverstanden, setEinverstanden] = useState(false);
   const [leer, setLeer] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [nameFehler, setNameFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const flaeche = useRef<Unterschriftflaeche>(null);
   const datei = useRef<HTMLInputElement>(null);
@@ -60,7 +61,10 @@ function Unterschreiben({ code, person, art, version, zeichnen, pfad, titel, tid
     setLaeuft(true);
     try {
       const r = await vertragUnterschreibenAction(code, art, { name, bild, version });
-      if (!r.ok) { setFehler(r.fehler); return; }
+      if (!r.ok) {
+        if (r.feldFehler?.name) setNameFehler(r.feldFehler.name); else setFehler(r.fehler);
+        return;
+      }
       router.refresh();
     } catch {
       setFehler("Das hat gerade nicht geklappt. Versuch es bitte noch einmal.");
@@ -97,8 +101,10 @@ function Unterschreiben({ code, person, art, version, zeichnen, pfad, titel, tid
       {zeichnen ? <>
       <label className={s.block} style={{ marginTop: 16 }}>
         <span className="go-label">Name</span>
-        <input className="go-feld" autoComplete="name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="go-feld" autoComplete="name" maxLength={120} value={name} onChange={(e) => { setName(e.target.value); setNameFehler(null); }}
+          aria-invalid={nameFehler ? true : undefined} aria-describedby={nameFehler ? `${lid}-name` : undefined} />
       </label>
+      {nameFehler ? <p className="go-fehler" id={`${lid}-name`} role="alert">{nameFehler}</p> : null}
       <div className={s.block}>
         <div className={s.unterschriftKopf}>
           <span className="go-label" id={lid}>Unterschrift</span>

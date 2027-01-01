@@ -146,7 +146,7 @@ export function planeImport(art: Stammdatenart, text: string, bestand: Importbes
       aktiv: true,
     };
     const geprueft = schema.safeParse(eingabe);
-    if (!geprueft.success) return { zeile, klasse: "fehler", werte, fehler: geprueft.error.issues[0]?.message ?? "ungültig" };
+    if (!geprueft.success) return { zeile, klasse: "fehler", werte, fehler: geprueft.error.issues[0]?.message ?? "Diese Zeile lässt sich nicht lesen" };
     const daten = geprueft.data as Record<string, unknown>;
     const schluessel = String(daten[SCHLUESSEL[art]]);
     const frueher = gesehen.get(schluessel);

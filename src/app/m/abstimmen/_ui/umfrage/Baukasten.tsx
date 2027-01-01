@@ -18,7 +18,7 @@ import {
 } from "../../_lib/umfrage/baukasten";
 import { bereitZumOeffnen, type Problem } from "../../_lib/umfrage/bereit";
 import { umfrageSignatur } from "../../_lib/umfrage/eingabe";
-import { fragenSchema, MAX_FRAGEN, strukturSignatur, type Frage, type FrageArt } from "../../_lib/umfrage/fragen";
+import { fragenSchema, MAX_FRAGEN, MIN_UEBER_MAX, strukturSignatur, type Frage, type FrageArt } from "../../_lib/umfrage/fragen";
 import {
   antwortenText, auswertungText, NEUE_UMFRAGE_TITEL, STRUKTUR_GESPERRT, UMFRAGE_STATUS_TITEL, UMFRAGE_STATUS_TON,
 } from "../../_lib/umfrage/oberflaeche";
@@ -125,18 +125,18 @@ function statusText(z: Speicherstand, inhaltWartet: boolean): string {
  * (`speicherbarOffen` gegen den zuletzt gespeicherten Stand `basis`), alles andere geht hinaus.
  */
 function vorbereiten(e: Entwurf, gespeicherterStatus: UmfrageStatus, basis: Frage[], jetzt: number): Vorbereitet<Daten> {
-  if (!e.titel.trim()) return { grund: "Die Umfrage braucht einen Titel." };
+  if (!e.titel.trim()) return { grund: "Gib der Umfrage einen Titel." };
   const frist = fristAusFeld(e.frist);
-  if (frist === undefined) return { grund: "Bitte Datum und Uhrzeit der Frist vollständig angeben." };
+  if (frist === undefined) return { grund: "Gib bei der Frist Datum und Uhrzeit an." };
   const r = fragenSchema.safeParse(e.fragen);
   if (!r.success) {
     const stelle = r.error.issues[0]?.path[0];
     const nr = typeof stelle === "number" ? fragenNummern(e.fragen)[stelle] : null;
     const wo = nr ? `Bei Frage ${nr}` : "Bei einer Frage";
     return {
-      grund: r.error.issues[0]?.message === "min ist größer als max"
+      grund: r.error.issues[0]?.message === MIN_UEBER_MAX
         ? `${wo} ist der kleinste Wert größer als der größte.`
-        : `${wo} stimmt eine Angabe nicht.`,
+        : `${wo} fehlen Optionen zur Auswahl, oder ein Text ist zu lang.`,
     };
   }
   let fragen = e.fragen;

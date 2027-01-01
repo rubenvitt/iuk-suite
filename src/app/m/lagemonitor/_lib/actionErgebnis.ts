@@ -1,5 +1,3 @@
-import { ZodError } from "zod";
-
 /**
  * Der gemeinsame Rückgabetyp aller Server Actions dieses Moduls.
  *
@@ -27,17 +25,10 @@ export type ActionAusgang =
   | { ok: true }
   | { ok: false; fehler: string; feldFehler?: FeldFehler };
 
-/**
- * Übersetzt einen `ZodError` in eine Feldkarte, damit die Insel den Text am
- * Feld anzeigen kann statt in einem Kasten daneben. Der erste Fehler je Feld
- * gewinnt. Liefert `null`, wenn `e` kein `ZodError` ist.
- */
-export function zodFehler(e: unknown): FeldFehler | null {
-  if (!(e instanceof ZodError)) return null;
-  const karte: FeldFehler = {};
-  for (const problem of e.issues) {
-    const feld = problem.path.join(".") || "_";
-    if (!(feld in karte)) karte[feld] = problem.message;
-  }
-  return karte;
+/** Die Prüfung selbst steht für alle Module in `core/formular/fehler.ts` (IDA-537). */
+export { pruefFehler, zodFehler } from "@/core/formular/fehler";
+
+/** Nimmt die Markierung der geänderten Felder weg. */
+export function ohneFeld(karte: FeldFehler, ...felder: string[]): FeldFehler {
+  return Object.fromEntries(Object.entries(karte).filter(([k]) => !felder.includes(k)));
 }

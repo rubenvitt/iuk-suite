@@ -14,11 +14,12 @@ import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
 import { SCHRIFT } from "../../../../_lib/schrift";
 import { Ikone } from "../../../../_ui/ikonen";
 import { LoeschDialog } from "../../../../_ui/LoeschDialog";
+import { loescheMarkierung, markiereFelder } from "../../../../_ui/feldFehler";
 
-const UMBENENNEN_FEHLER = "Vorlage konnte nicht umbenannt werden.";
-const STATUS_FEHLER = "Vorlagenstatus konnte nicht geändert werden.";
-const SYNC_FEHLER = "Vorlage konnte nicht synchronisiert werden.";
-const LOESCH_FEHLER = "Vorlage konnte nicht gelöscht werden.";
+const UMBENENNEN_FEHLER = "Die Vorlage konnte nicht umbenannt werden. Versuch es bitte noch einmal.";
+const STATUS_FEHLER = "Der Status der Vorlage konnte nicht geändert werden. Versuch es bitte noch einmal.";
+const SYNC_FEHLER = "Die Vorlage konnte nicht auf die Einheiten übertragen werden. Versuch es bitte noch einmal.";
+const LOESCH_FEHLER = "Die Vorlage konnte nicht gelöscht werden. Versuch es bitte noch einmal.";
 
 type UmbenennenWerte = { name: string };
 
@@ -84,13 +85,8 @@ export function TemplateAktionen({
       try {
         const ergebnis = await renameTemplate({ id, name: naechsterName });
         if (!ergebnis.ok) {
-          if (ergebnis.feldFehler?.name) {
-            form.setFields([{
-              name: "name",
-              errors: [ergebnis.feldFehler.name],
-            }]);
-          }
-          setFehler(UMBENENNEN_FEHLER);
+          markiereFelder(form, ergebnis.feldFehler);
+          setFehler(ergebnis.fehler);
           return;
         }
         setAktuellerName(naechsterName);
@@ -107,7 +103,7 @@ export function TemplateAktionen({
       try {
         const ergebnis = await setTemplateAktiv({ id, aktiv: naechsterStatus });
         if (!ergebnis.ok) {
-          setFehler(STATUS_FEHLER);
+          setFehler(ergebnis.fehler);
           return;
         }
         setIstAktiv(naechsterStatus);
@@ -124,7 +120,7 @@ export function TemplateAktionen({
       try {
         const ergebnis = await templateAufFahrzeugeSyncen({ templateId: id });
         if (!ergebnis.ok) {
-          setFehler(SYNC_FEHLER);
+          setFehler(ergebnis.fehler);
           return;
         }
         const wert = ergebnis.wert;
@@ -272,6 +268,7 @@ export function TemplateAktionen({
           form={form}
           layout="vertical"
           disabled={laeuft}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
           onFinish={nameSpeichern}
         >
           <Form.Item name="name" label="Name">

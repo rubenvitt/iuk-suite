@@ -20,6 +20,7 @@ import type { z } from "zod";
 import { withAuditContext } from "@/core/audit/server";
 import { pruefeUpload } from "@/core/av/upload";
 import type { DirectoryResult } from "@/core/directory";
+import { pruefSatz } from "@/core/formular/fehler";
 import type { WikiDb } from "../_db/client";
 import { bereiche, dateien, gruppen, gruppenMitglieder, revisionen, seiten } from "../_db/schema";
 import { dateiAblagePfad, dateinameAus, entferneDatei, erkenneTyp, legeDateiAb, legeFassungBereit, pruefeDatei } from "./dateien";
@@ -56,7 +57,8 @@ const GRUPPE_FEHLT = "Diese Gruppe gibt es nicht (mehr).";
 function geprueft<T>(schema: z.ZodType<T, unknown>, eingabe: unknown): T {
   const r = schema.safeParse(eingabe);
   if (r.success) return r.data;
-  throw new WikiFehler("ungueltig", "Bitte die markierten Felder prüfen.", feldFehlerAus(r.error));
+  const felder = feldFehlerAus(r.error);
+  throw new WikiFehler("ungueltig", pruefSatz(felder), felder);
 }
 
 function pruefeId(id: unknown, meldung = NICHT_GEFUNDEN): asserts id is string {

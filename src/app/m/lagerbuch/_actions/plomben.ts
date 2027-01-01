@@ -13,6 +13,7 @@ import type { Loeschbarkeit } from "../_lib/loeschen";
 import { findeFahrzeug } from "../_lib/schreibpfade/fahrzeug";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
+import { pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
 /**
  * Plomben einer Einheit pflegen (IDA-222).
@@ -28,23 +29,23 @@ import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
  * kann zwischendurch geoeffnet worden sein.
  */
 
-const FEHLER = "Plombe konnte nicht gespeichert werden.";
+const FEHLER = "Die Plombe konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
 
 function validierungsFehler(e: unknown): Extract<ActionErgebnis, { ok: false }> {
   const feldFehler = zodFehler(e);
   return {
     ok: false,
-    fehler: (feldFehler && Object.values(feldFehler)[0]) || FEHLER,
+    fehler: feldFehler ? pruefSatz(feldFehler) : FEHLER,
     ...(feldFehler ? { feldFehler } : {}),
   };
 }
 
-const fach = z.string().trim().max(120).nullable()
+const fach = z.string().trim().max(120, "Das Fach darf höchstens 120 Zeichen lang sein.").nullable()
   .transform((v) => (v ? v : null));
 
 const AnlegenSchema = z.object({
   lagerortId: z.string().min(1),
-  bezeichnung: z.string().trim().min(1, "Bezeichnung darf nicht leer sein").max(120),
+  bezeichnung: z.string().trim().min(1, "Die Bezeichnung des Behälters fehlt.").max(120, "Die Bezeichnung des Behälters darf höchstens 120 Zeichen lang sein."),
   fachLabel: fach,
 });
 
@@ -60,7 +61,7 @@ export async function plombeAnlegen(
     } catch (e) {
       return validierungsFehler(e);
     }
-    if (!findeFahrzeug(db, v.lagerortId)) return { ok: false, fehler: "Einheit nicht gefunden." };
+    if (!findeFahrzeug(db, v.lagerortId)) return { ok: false, fehler: "Diese Einheit gibt es nicht mehr. Lade die Seite neu." };
 
     const id = newId();
     try {
@@ -80,7 +81,7 @@ export async function plombeAnlegen(
 const AendernSchema = z.object({
   id: z.string().min(1),
   lagerortId: z.string().min(1),
-  bezeichnung: z.string().trim().min(1, "Bezeichnung darf nicht leer sein").max(120).optional(),
+  bezeichnung: z.string().trim().min(1, "Die Bezeichnung des Behälters fehlt.").max(120, "Die Bezeichnung des Behälters darf höchstens 120 Zeichen lang sein.").optional(),
   fachLabel: fach.optional(),
   aktiv: z.boolean().optional(),
 });
@@ -100,7 +101,7 @@ export async function plombeAendern(
     const wo = and(eq(plomben.id, v.id), eq(plomben.lagerortId, v.lagerortId));
     try {
       const alt = db.select().from(plomben).where(wo).get();
-      if (!alt) return { ok: false, fehler: "Plombe nicht gefunden." };
+      if (!alt) return { ok: false, fehler: "Diese Plombe gibt es nicht mehr. Lade die Seite neu." };
       const reaktiviert = v.aktiv === true && !alt.aktiv;
       db.update(plomben).set({
         ...(v.bezeichnung !== undefined ? { bezeichnung: v.bezeichnung } : {}),
@@ -175,7 +176,7 @@ export async function pruefePlombeLoeschbar(
   try {
     v = LoeschenSchema.parse(eingabe);
   } catch {
-    return { ok: false, fehler: "Ungültige Anfrage." };
+    return { ok: false, fehler: SEITE_VERALTET };
   }
   const status = pruefePlombe(db, v);
   // Zwei Zweige, weil `ActionErgebnis` ueber die Vereinigung verteilt (wie in `loeschen.ts`).
@@ -193,7 +194,7 @@ export async function plombeLoeschen(
     try {
       v = LoeschenSchema.parse(eingabe);
     } catch {
-      return { ok: false, fehler: "Ungültige Anfrage." };
+      return { ok: false, fehler: SEITE_VERALTET };
     }
     let status: Loeschbarkeit;
     try {
@@ -209,7 +210,7 @@ export async function plombeLoeschen(
         return aktuell;
       });
     } catch {
-      return { ok: false, fehler: "Plombe konnte nicht gelöscht werden." };
+      return { ok: false, fehler: "Die Plombe konnte nicht gelöscht werden. Versuch es bitte noch einmal." };
     }
     if (!status.loeschbar) return { ok: false, fehler: status.grund };
     revalidatePath(verwaltungDetailPfadIntern("fahrzeuge", v.lagerortId));

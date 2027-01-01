@@ -36,7 +36,7 @@ describe("leseStunden (IDA-381)", () => {
 
   it("lehnt ab, was keine Zahl ist", () => {
     for (const t of ["abc", "12a", "1,2,3", "1.23.4,5", "12.34.5", "-5", "1e5", "1..2", ","]) expect(wert(t), t).toBe("ungueltig");
-    expect(leseStunden("-5")).toEqual({ art: "ungueltig", fehler: "Nicht negativ." });
+    expect(leseStunden("-5")).toEqual({ art: "ungueltig", fehler: "Nicht unter 0 möglich." });
     expect(wert("1000001")).toBe("ungueltig");
     expect(wert("1000000")).toBe(1_000_000);
   });

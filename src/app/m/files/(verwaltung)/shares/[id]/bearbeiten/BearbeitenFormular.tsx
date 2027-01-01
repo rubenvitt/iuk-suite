@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Checkbox, Input } from "antd";
 
 import { bearbeitenAction, type ShareFormZustand } from "../../../actions";
@@ -8,6 +8,7 @@ import { fingerabdruck, loescheEntwurf } from "@/core/entwurf/ablage";
 import { EntwurfHinweis } from "@/core/entwurf/EntwurfHinweis";
 import { useEntwurf } from "@/core/entwurf/useEntwurf";
 import { TITEL_MAX_LAENGE } from "@/core/titel";
+import { useFeldMarken } from "@/core/formular/useFeldMarken";
 import css from "./bearbeiten.module.css";
 
 /**
@@ -84,9 +85,6 @@ const START: ShareFormZustand = { ok: false, feldFehler: {}, werte: {} };
  * „Passwort entfernen" wirkungslos, ohne dass irgendwo ein Fehler entstuende.
  */
 const ENTFERNEN_AN = "1";
-
-const fehlerVon = (zustand: ShareFormZustand, feld: string): string | undefined =>
-  zustand.ok ? undefined : zustand.feldFehler[feld];
 
 export function BearbeitenFormular(props: BearbeitenFormularProps) {
   const [zustand, absenden] = useActionState(bearbeitenAction, START);
@@ -175,15 +173,17 @@ export function BearbeitenFormular(props: BearbeitenFormularProps) {
     }
   }
 
-  const titelFehler = fehlerVon(zustand, "title");
-  const ablaufFehler = fehlerVon(zustand, "expiryDays");
-  const limitFehler = fehlerVon(zustand, "maxDownloads");
-  const passwortFehler = fehlerVon(zustand, "password");
-  const zeilenFehler = fehlerVon(zustand, "id");
+  const formular = useRef<HTMLFormElement>(null);
+  const marken = useFeldMarken(zustand, zustand.ok ? {} : zustand.feldFehler, formular);
+  const titelFehler = marken.fehler("title");
+  const ablaufFehler = marken.fehler("expiryDays");
+  const limitFehler = marken.fehler("maxDownloads");
+  const passwortFehler = marken.fehler("password");
+  const zeilenFehler = marken.fehler("id");
 
   return (
     <Card data-testid="files-bearbeiten-karte">
-      <form action={absenden} data-testid="files-bearbeiten-formular">
+      <form ref={formular} onChange={marken.beiEingabe} action={absenden} data-testid="files-bearbeiten-formular">
         {/* Ohne die Kennung findet die Action die Zeile nicht — sie liest sie
             aus der `FormData`, nie aus der Adresse. */}
         <input type="hidden" name="id" value={props.shareId} />
@@ -263,7 +263,10 @@ export function BearbeitenFormular(props: BearbeitenFormularProps) {
             inputMode="numeric"
             min={1}
             value={tage}
-            onChange={(e) => setTage(e.target.value)}
+            onChange={(e) => {
+              setTage(e.target.value);
+              marken.aendern("expiryDays");
+            }}
             status={ablaufFehler ? "error" : undefined}
             aria-invalid={ablaufFehler ? true : undefined}
             aria-describedby={ablaufFehler ? "fi-b-expiry-fehler" : undefined}
@@ -356,7 +359,10 @@ export function BearbeitenFormular(props: BearbeitenFormularProps) {
             <Checkbox
               data-testid="files-bearbeiten-passwort-entfernen"
               checked={entfernen}
-              onChange={(e) => setEntfernen(e.target.checked)}
+              onChange={(e) => {
+                setEntfernen(e.target.checked);
+                marken.aendern("password");
+              }}
             >
               Passwortschutz entfernen
             </Checkbox>

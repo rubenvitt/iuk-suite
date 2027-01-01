@@ -59,11 +59,11 @@ export const meldungEingabe = z.object({
     .string()
     .trim()
     .min(1, "Bitte einen Text angeben, etwa „Nächste Lagebesprechung“.")
-    .max(MELDUNG_MAX_ZEICHEN, `Höchstens ${MELDUNG_MAX_ZEICHEN} Zeichen, sonst passt es nicht in eine Zeile.`),
+    .max(MELDUNG_MAX_ZEICHEN, `Der Text darf höchstens ${MELDUNG_MAX_ZEICHEN} Zeichen lang sein, sonst passt er nicht in eine Zeile.`),
   /** Leer: kein Countdown. Sonst `HH:MM` in der Suite-Zone, die nächste solche Uhrzeit. */
-  uhrzeit: z.string().trim().regex(UHRZEIT, "Bitte als Uhrzeit angeben, etwa 14:30.").default(""),
+  uhrzeit: z.string().trim().regex(UHRZEIT, "Bitte „Herunterzählen bis“ als Uhrzeit angeben, etwa 14:30.").default(""),
   /** Leer: sofort. Sonst `HH:MM` in der Suite-Zone (`planeMeldung`). */
-  anzeigenAb: z.string().trim().regex(UHRZEIT, "Bitte als Uhrzeit angeben, etwa 13:45.").default(""),
+  anzeigenAb: z.string().trim().regex(UHRZEIT, "Bitte „Anzeigen ab“ als Uhrzeit angeben, etwa 13:45.").default(""),
   /** Leer: ohne Kategorie, am Monitor eine schlichte „Meldung“. */
   kategorieId: z.string().max(64).nullable().default(null),
   laufzeitMinuten: z.number().refine((n) => LAUFZEIT_WERTE.includes(n), "Bitte eine Laufzeit wählen.").default(LAUFZEIT_VORGABE),

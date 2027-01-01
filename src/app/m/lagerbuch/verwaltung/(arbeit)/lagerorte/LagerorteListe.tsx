@@ -25,7 +25,8 @@ import { SCHRIFT } from "../../../_lib/schrift";
 import { Chip } from "../../../_ui/Chip";
 import { LoeschDialog } from "../../../_ui/LoeschDialog";
 import { NeuSchrank } from "./NeuSchrank";
-import { istFormFeld, leereFormFehler, type SchrankWerte } from "./schrankWerte";
+import { leereFormFehler, type SchrankWerte } from "./schrankWerte";
+import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 /**
  * Die Client-Insel erhaelt ausschliesslich JSON-sichere Skalare — keine
@@ -74,13 +75,7 @@ function SchrankBearbeiten({
       try {
         const ergebnis = await updateSchrank({ id: zeile.id, ...werte });
         if (!ergebnis.ok) {
-          if (ergebnis.feldFehler) {
-            form.setFields(Object.entries(ergebnis.feldFehler)
-              .filter((eintrag): eintrag is [keyof SchrankWerte, string] => (
-                istFormFeld(eintrag[0])
-              ))
-              .map(([name, text]) => ({ name, errors: [text] })));
-          }
+          markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
           return;
         }
@@ -89,7 +84,7 @@ function SchrankBearbeiten({
         onSchliessen();
         router.refresh();
       } catch {
-        setFehler("Schrank konnte nicht gespeichert werden.");
+        setFehler("Der Schrank konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
       } finally {
         laeuftRef.current = false;
       }
@@ -114,6 +109,7 @@ function SchrankBearbeiten({
         form={form}
         layout="vertical"
         disabled={laeuft}
+        onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
         onFinish={speichern}
         initialValues={{
           name: zeile.name,
@@ -125,7 +121,7 @@ function SchrankBearbeiten({
         <Form.Item
           name="name"
           label="Name"
-          rules={[{ required: true, whitespace: true, message: "Name angeben" }]}
+          rules={[{ required: true, whitespace: true, message: "Der Name fehlt." }]}
         >
           <Input aria-label="Name" autoComplete="off" />
         </Form.Item>
@@ -141,9 +137,9 @@ function SchrankBearbeiten({
   );
 }
 
-const PRUEF_FEHLER = "Löschbarkeit konnte nicht geprüft werden.";
-const LOESCH_FEHLER = "Schrank konnte nicht gelöscht werden.";
-const STILLLEGE_FEHLER = "Schrank konnte nicht stillgelegt werden.";
+const PRUEF_FEHLER = "Ob sich das löschen lässt, konnte nicht geprüft werden. Versuch es bitte noch einmal.";
+const LOESCH_FEHLER = "Der Schrank konnte nicht gelöscht werden. Versuch es bitte noch einmal.";
+const STILLLEGE_FEHLER = "Der Schrank konnte nicht stillgelegt werden. Versuch es bitte noch einmal.";
 
 /** Bearbeiten, Status und Loeschen einer Zeile. Stilllegen nimmt keinen
  *  Bestand weg (`_actions/lagerorte.ts`) — deshalb ohne Rueckfrage, wie ein
@@ -170,7 +166,7 @@ function SchrankAktionen({ zeile }: { zeile: LagerortZeile }) {
         }
         router.refresh();
       } catch {
-        setFehler("Status konnte nicht geändert werden.");
+        setFehler("Der Status konnte nicht geändert werden. Versuch es bitte noch einmal.");
       } finally {
         laeuftRef.current = false;
       }

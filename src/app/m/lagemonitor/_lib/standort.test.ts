@@ -78,7 +78,7 @@ describe("Standort je Monitor", () => {
 
   it("prüft Zeichen, Koordinaten und Pflichtfelder", () => {
     const { db, online } = aufbau();
-    expect(setzeStandort(db, { ...fest(online), zeichen: "gibt-es-nicht" }, Q)).toEqual({ ok: false, fehler: "Dieses Zeichen gibt es nicht (mehr)." });
+    expect(setzeStandort(db, { ...fest(online), zeichen: "gibt-es-nicht" }, Q)).toEqual({ ok: false, fehler: "Dieses Zeichen gibt es nicht mehr. Bitte wähl ein anderes." });
     const felder = standortEingabe.safeParse({ zugangId: online, art: "fest", name: "", breite: 95, laenge: null, zeichen: "" }).error!.issues.map((i) => i.path.join("."));
     expect(felder).toEqual(expect.arrayContaining(["name", "breite", "laenge", "zeichen"]));
     expect(standortEingabe.safeParse({ zugangId: online, art: "gps", name: "FüKw", fahrzeugId: "", breite: null, laenge: null }).success).toBe(false);

@@ -6,6 +6,7 @@ import { Alert, Button, Form, Input, Modal } from "antd";
 import { fachplanAnlegen } from "../../../_actions/fachplaene";
 import { Ikone } from "../../../_ui/ikonen";
 import { verwaltungDetailPfad } from "../../../_lib/verwaltungPfad";
+import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 type FachplanWerte = {
   name: string;
@@ -36,8 +37,7 @@ export function NeuFachplan() {
       try {
         const ergebnis = await fachplanAnlegen(werte);
         if (!ergebnis.ok) {
-          const nameFehler = ergebnis.feldFehler?.name;
-          if (nameFehler) form.setFields([{ name: "name", errors: [nameFehler] }]);
+          markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
           return;
         }
@@ -45,7 +45,7 @@ export function NeuFachplan() {
         // Ein leerer Plan ist nur der Anfang: gleich weiter zu seinen Fächern.
         router.push(verwaltungDetailPfad("fachplaene", ergebnis.wert.id));
       } catch {
-        setFehler("Fachplan konnte nicht angelegt werden.");
+        setFehler("Der Fachplan konnte nicht angelegt werden. Versuch es bitte noch einmal.");
       }
     });
   }
@@ -79,13 +79,14 @@ export function NeuFachplan() {
           form={form}
           layout="vertical"
           disabled={laeuft}
+          onValuesChange={(geaendert) => loescheMarkierung(form, geaendert)}
           onFinish={speichern}
           data-rolle="neuer-fachplan"
         >
           <Form.Item
             name="name"
             label="Name"
-            rules={[{ required: true, whitespace: true, message: "Name angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Der Name fehlt." }]}
           >
             <Input aria-label="Name" autoComplete="off" />
           </Form.Item>

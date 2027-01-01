@@ -5,7 +5,7 @@
  * im Wortlaut; jeder andere Fehlertext bleibt hinter `buchungsFehler` verborgen.
  */
 export const INVENTUR_TEXTE = {
-  buchungsFehler: "Inventur konnte nicht gebucht werden.",
+  buchungsFehler: "Die Inventur konnte nicht gebucht werden. Versuch es bitte noch einmal.",
   chargeUnpassend: "Eine Charge passt nicht mehr zum Artikel. Bitte lade die Seite neu.",
   chargeDoppelt: "Eine Charge ist doppelt gezählt. Prüfe die ergänzten Chargen.",
   // DRK-337 — der gewaehlte Ort ist zwischen Seitenaufbau und Absenden aus dem

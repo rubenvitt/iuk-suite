@@ -205,7 +205,7 @@ describe("AussondernRow", () => {
     await warteAuf(() => exists(".ant-alert-warning"), "feste Laufzeitwarnung");
 
     const text = query(".ant-alert-warning").textContent ?? "";
-    expect(text).toContain("Charge konnte nicht ausgesondert werden.");
+    expect(text).toContain("Die Charge konnte nicht ausgesondert werden. Versuch es bitte noch einmal.");
     expect(text).not.toContain("SQLITE intern und geheim");
   });
 });

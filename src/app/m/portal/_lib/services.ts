@@ -119,13 +119,15 @@ export type DienstFelder = {
 };
 
 /** Eine Eingabe, die abgelehnt wird, bevor etwas geschrieben ist. Die Meldung steht so im Formular. */
-export class DienstEingabeFehler extends Error {}
+export class DienstEingabeFehler extends Error {
+  constructor(readonly feld: "name" | "url" | "iconUrl", satz: string) { super(satz); }
+}
 
 /**
  * Nur `http:`/`https:`: die Adresse landet als `href` in Kachel und Launcher, und ein `javascript:`
  * dort liefe im Browser jeder Person, die die Kachel anklickt.
  */
-function webAdresse(roh: string, feld: string): string {
+function webAdresse(roh: string, feld: "url" | "iconUrl", wort: string): string {
   let protokoll = "";
   try {
     protokoll = new URL(roh).protocol;
@@ -133,7 +135,7 @@ function webAdresse(roh: string, feld: string): string {
     // keine gültige Adresse
   }
   if (protokoll === "http:" || protokoll === "https:") return roh;
-  throw new DienstEingabeFehler(`${feld} muss mit http:// oder https:// beginnen.`);
+  throw new DienstEingabeFehler(feld, `${wort} muss mit http:// oder https:// beginnen.`);
 }
 
 function text(formData: FormData, feld: string): string {
@@ -143,16 +145,16 @@ function text(formData: FormData, feld: string): string {
 
 export function dienstFelderAusFormular(formData: FormData): DienstFelder {
   const name = text(formData, "name");
-  if (!name) throw new DienstEingabeFehler("Der Name fehlt.");
+  if (!name) throw new DienstEingabeFehler("name", "Gib einen Namen an.");
   const url = text(formData, "url");
-  if (!url) throw new DienstEingabeFehler("Die Adresse fehlt.");
+  if (!url) throw new DienstEingabeFehler("url", "Gib die Adresse an.");
   const iconUrl = text(formData, "iconUrl");
   return {
     name,
-    url: webAdresse(url, "Die Adresse"),
+    url: webAdresse(url, "url", "Die Adresse"),
     description: text(formData, "description"),
     category: text(formData, "category") || null,
-    iconUrl: iconUrl ? webAdresse(iconUrl, "Die Bildadresse") : null,
+    iconUrl: iconUrl ? webAdresse(iconUrl, "iconUrl", "Die Bildadresse") : null,
     openInNewTab: formData.get("openInNewTab") === "on",
   };
 }

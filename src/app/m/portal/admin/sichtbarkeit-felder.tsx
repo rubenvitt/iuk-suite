@@ -60,7 +60,6 @@ export function SichtbarkeitFelder({
               value: g.wert,
               label: g.anzeige === g.wert ? g.wert : `${g.anzeige} (${g.wert})`,
             }))}
-            showSearch={{ optionFilterProp: ["label", "value"] }}
             placeholder="Gruppe wählen oder eintippen"
             status={wert.requiredGroups.length === 0 ? "warning" : undefined}
             style={{ inlineSize: "100%" }}

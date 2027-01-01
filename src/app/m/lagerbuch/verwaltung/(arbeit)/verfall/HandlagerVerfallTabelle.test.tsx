@@ -324,14 +324,14 @@ describe("HandlagerVerfallTabelle", () => {
   });
 
   it("zeigt einen fachlichen Fehler als Warnung und laesst die Auswahl stehen", async () => {
-    mocks.aussondernSammel.mockResolvedValueOnce({ ok: false, fehler: "Aussondern fehlgeschlagen." });
+    mocks.aussondernSammel.mockResolvedValueOnce({ ok: false, fehler: "Das Aussondern hat nicht geklappt. Versuch es bitte noch einmal." });
     await mount(<HandlagerVerfallTabelle lager={HANDLAGER_SICHT} zeilen={ZEILEN} />);
     await clickElement(kreuz("c-alt"));
     await rueckfrageOeffnen();
     await clickPortal(".ant-modal .ant-btn-primary");
     await warteAuf(() => exists(".ant-alert-warning"), "Warnung");
 
-    expect(query(".ant-alert-warning").textContent).toContain("Aussondern fehlgeschlagen.");
+    expect(query(".ant-alert-warning").textContent).toContain("Das Aussondern hat nicht geklappt. Versuch es bitte noch einmal.");
     expect(query("[data-testid='verfall-sammelleiste']").textContent).toContain("1 Charge ausgewählt");
   });
 
@@ -344,7 +344,7 @@ describe("HandlagerVerfallTabelle", () => {
     await warteAuf(() => exists(".ant-alert-warning"), "Warnung");
 
     const text = query(".ant-alert-warning").textContent ?? "";
-    expect(text).toContain("Die Chargen konnten nicht ausgesondert werden.");
+    expect(text).toContain("Die Chargen konnten nicht ausgesondert werden. Versuch es bitte noch einmal.");
     expect(text).not.toContain("SQLITE");
   });
 

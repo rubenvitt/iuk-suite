@@ -38,7 +38,7 @@ import { STATUS_FILTER, STATUS_TEXT, statusAus } from "./reiter";
 import { useAdressParameter } from "./useAdressParameter";
 import { useVerfallStand } from "./useVerfallStand";
 
-const VERFALL_FEHLER = "Verfall konnte nicht gespeichert werden.";
+const VERFALL_FEHLER = "Der Verfall konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
 
 export type VerfallAnzeigeZeile = {
   artikelId: string;

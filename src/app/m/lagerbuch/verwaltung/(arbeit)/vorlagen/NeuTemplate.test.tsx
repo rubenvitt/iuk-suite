@@ -151,11 +151,11 @@ describe("NeuTemplate", () => {
     await absenden();
 
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Vorlage konnte nicht angelegt werden."),
+      () => (document.body.textContent ?? "").includes("Die Vorlage konnte nicht angelegt werden. Versuch es bitte noch einmal."),
       "fester Runtimefehler",
     );
     expect(queryPortal(".ant-alert-warning").textContent)
-      .toBe("Vorlage konnte nicht angelegt werden.");
+      .toBe("Die Vorlage konnte nicht angelegt werden. Versuch es bitte noch einmal.");
     expect(document.body.textContent).not.toContain("internes Framework-Geheimnis");
     expect(queryPortal<HTMLInputElement>("[aria-label='Name']").value).toBe("RTW Standard");
     expect(document.body.querySelector("[role='dialog']")).not.toBeNull();

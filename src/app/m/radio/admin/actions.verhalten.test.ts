@@ -265,7 +265,7 @@ describe("geraetAnlegenAction", () => {
      */
     const ergebnis = await geraetAnlegenAction({ issi: "", rufname: "Ohne Kennung" });
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Anlegen fehlgeschlagen" });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Gib die ISSI ein.", feld: "issi" });
     expect(geraeteZeilen()).toEqual([]);
   });
 
@@ -314,7 +314,7 @@ describe("geraetAnlegenAction", () => {
       alamosIntegrated: "nein",
     } as unknown as Parameters<typeof geraetAnlegenAction>[0]);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Anlegen fehlgeschlagen" });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Das Anlegen hat nicht geklappt. Lade die Seite neu und versuch es noch einmal." });
     expect(geraeteZeilen()).toEqual([]);
   });
 
@@ -328,7 +328,7 @@ describe("geraetAnlegenAction", () => {
 
     const ergebnis = await geraetAnlegenAction({ issi: "1000001", softwareVersion: "FW 9.9" });
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "ISSI bereits vergeben" });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Diese ISSI ist schon bei einem anderen Gerät eingetragen.", feld: "issi" });
     expect(versionen()).toEqual([]);
     expect(ereignisse()).toEqual([]);
   });
@@ -386,7 +386,7 @@ describe("geraetAendernAction", () => {
       softwareVersion: "FW 9.9",
     });
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "ISSI bereits vergeben" });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Diese ISSI ist schon bei einem anderen Gerät eingetragen.", feld: "issi" });
     expect(versionen()).toEqual([]);
     expect(ereignisse()).toEqual([]);
     expect(geraeteZeilen().find((z) => z.id === "g-1")?.issi).toBe("1000001");
@@ -425,7 +425,7 @@ describe("geraetAendernAction", () => {
      */
     expect(await geraetAendernAction("g-unbekannt", { rufname: "Florian 2" })).toEqual({
       ok: false,
-      fehler: "Speichern fehlgeschlagen",
+      fehler: "Das Speichern hat nicht geklappt. Lade die Seite neu und versuch es noch einmal.",
     });
     expect(geraeteZeilen()).toEqual([]);
     expect(entwertetePfade).toEqual([]);
@@ -442,7 +442,8 @@ describe("geraetAendernAction", () => {
 
     expect(await geraetAendernAction("g-1", { issi: "" })).toEqual({
       ok: false,
-      fehler: "Speichern fehlgeschlagen",
+      fehler: "Gib die ISSI ein.",
+      feld: "issi",
     });
     expect(geraeteZeilen()[0].issi).toBe("1000001");
 
@@ -489,7 +490,7 @@ describe("geraetAendernAction", () => {
       status: 42,
     } as unknown as Parameters<typeof geraetAendernAction>[1]);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Speichern fehlgeschlagen" });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Das Speichern hat nicht geklappt. Lade die Seite neu und versuch es noch einmal." });
     const zeile = geraeteZeilen()[0];
     expect(zeile.rufname).toBe("Florian 1");
     // ⛔ GEMESSEN, WAS OHNE DIE GRENZE PASSIERT: better-sqlite3 schriebe die Zahl als
@@ -598,7 +599,7 @@ describe("geraetLoeschenAction — ⬜ V-L6", () => {
 
     const ergebnis = await geraetLoeschenAction("g-geist");
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Löschen fehlgeschlagen" });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Das Löschen hat nicht geklappt. Lade die Seite neu und versuch es noch einmal." });
     const leihe = db.select().from(loans).where(eq(loans.id, "l-geist")).get();
     expect(leihe?.returnedAt, "die Rueckgabe blieb stehen, obwohl das Loeschen scheiterte")
       .toBeNull();
@@ -663,7 +664,7 @@ describe("geraetLoeschenAction — ⬜ V-L6", () => {
     const leihe = db.select().from(loans).where(eq(loans.id, "l-1")).get();
     expect(leihe?.returnedAt, "die Rueckgabe blieb gebucht, obwohl die Transaktion fiel").toBeNull();
     expect(entwertetePfade).toEqual([]);
-    expect(ergebnis).toEqual({ ok: false, fehler: "Löschen fehlgeschlagen" });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Das Löschen hat nicht geklappt. Lade die Seite neu und versuch es noch einmal." });
   });
 
   it("entwertet auch die Ausleihenliste — sie mutiert seit V-L6 mit", async () => {
@@ -743,7 +744,7 @@ describe("notizAnfuegenAction", () => {
      */
     expect(await notizAnfuegenAction("g-unbekannt", "Antenne getauscht")).toEqual({
       ok: false,
-      fehler: "Anmerkung fehlgeschlagen",
+      fehler: "Die Anmerkung wurde nicht gespeichert. Lade die Seite neu und versuch es noch einmal.",
     });
     expect(ereignisse()).toEqual([]);
     expect(entwertetePfade).toEqual([]);
@@ -760,7 +761,7 @@ describe("notizAnfuegenAction", () => {
 
     expect(await notizAnfuegenAction("g-1", "   ")).toEqual({
       ok: false,
-      fehler: "Anmerkung fehlgeschlagen",
+      fehler: "Die Anmerkung wurde nicht gespeichert. Lade die Seite neu und versuch es noch einmal.",
     });
     expect(geraeteZeilen()[0].updateNote).toBe("[2026-01-01 · Alt] frueher");
     expect(ereignisse()).toEqual([]);
@@ -821,7 +822,7 @@ describe("die vier Versions-Actions", () => {
 
     const zweiter = await versionAnlegenAction("FW 12.3");
 
-    expect(zweiter).toEqual({ ok: false, fehler: "Diese Version existiert bereits" });
+    expect(zweiter).toEqual({ ok: false, fehler: "Diese Version gibt es schon." });
     expect(versionen()).toHaveLength(1);
     // ⛔ Eine neu angelegte Version wird NIE automatisch zum Ziel (`_db/schema.ts:80-82`).
     expect(versionen()[0].isTarget).toBe(false);
@@ -855,7 +856,7 @@ describe("die vier Versions-Actions", () => {
      */
     expect(await versionAnlegenAction("   ")).toEqual({
       ok: false,
-      fehler: "Version konnte nicht angelegt werden",
+      fehler: "Die Version wurde nicht angelegt. Versuch es bitte noch einmal.",
     });
     expect(versionen()).toEqual([]);
     expect(entwertetePfade).toEqual([]);
@@ -875,7 +876,7 @@ describe("die vier Versions-Actions", () => {
 
     const ergebnis = await versionZielSetzenAction("v-unbekannt");
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Zielversion konnte nicht gesetzt werden" });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Die Zielversion wurde nicht geändert. Lade die Seite neu und versuch es noch einmal." });
     expect(versionen()[0].isTarget, "die Ziel-Marke wurde abgeraeumt").toBe(true);
   });
 
@@ -914,7 +915,7 @@ describe("die vier Versions-Actions", () => {
 
     const ergebnis = await versionLoeschenAction("v-1");
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "Version wird noch von 2 Gerät(en) genutzt" });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Diese Version ist noch auf 2 Geräten. Löschen geht erst, wenn kein Gerät sie mehr hat." });
     expect(versionen()).toHaveLength(1);
     // ⛔ EINE ABGELEHNTE LOESCHUNG ENTWERTET NICHTS.
     expect(entwertetePfade).toEqual([]);
@@ -1155,7 +1156,7 @@ describe("importSchreibenAction", () => {
      */
     const ergebnis = await importSchreibenAction({ rufname: 1 }, [["1000001", "Neu"]]);
 
-    expect(ergebnis).toEqual({ ok: false, fehler: "ISSI-Spalte muss zugeordnet sein" });
+    expect(ergebnis).toEqual({ ok: false, fehler: "Wähl aus, in welcher Spalte die ISSI steht." });
     expect(geraeteZeilen()).toEqual([]);
   });
 
@@ -1373,7 +1374,7 @@ describe("updateFehlerAction — der Fehlerweg des Update-Modus", () => {
 
   it("lehnt einen leeren Grund und ein unbekanntes Geraet ab", async () => {
     geraet({ id: "g-1", issi: "1000001" });
-    const abgelehnt = { ok: false, fehler: "Fehler konnte nicht gespeichert werden" };
+    const abgelehnt = { ok: false, fehler: "Der Grund wurde nicht gespeichert. Lade die Seite neu und versuch es noch einmal." };
 
     expect(await updateFehlerAction("g-1", "   ")).toEqual(abgelehnt);
     expect(await updateFehlerAction("g-unbekannt", "Akku leer")).toEqual(abgelehnt);

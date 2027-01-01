@@ -342,6 +342,18 @@ describe("Inhalt am Gerät", () => {
     expect(inhalt).toHaveBeenCalledTimes(1);
     expect(ladeEntwurf(`wartung:inhalt:${G}:s1`)).toBeNull();
   });
+
+  it("markiert die Zeile, die der Server beanstandet, bis sie geändert wird", async () => {
+    const satz = "Die Bemerkung darf höchstens 60 Zeichen lang sein.";
+    inhalt.mockResolvedValue({ ok: false, fehler: satz, feldFehler: { "0.bemerkung": satz } });
+    await ansicht();
+    await click("button.ant-btn-primary");
+    const feld = query("input[aria-label='Position 1: Bemerkung']");
+    expect(feld.getAttribute("aria-invalid")).toBe("true");
+    expect(query(`#${feld.getAttribute("aria-describedby")}`).textContent).toBe(satz);
+    await fill("input[aria-label='Position 1: Bemerkung']", "steril");
+    expect(feld.getAttribute("aria-invalid")).toBeNull();
+  });
 });
 
 describe("Zurücklegen am Gerät", () => {

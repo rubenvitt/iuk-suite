@@ -31,13 +31,6 @@ export function artikelOptionen(
   }));
 }
 
-/** `showSearch` findet damit neben dem Namen auch das Handlager-Fach. */
-export function fachFilter(eingabe: string, option?: ArtikelOption): boolean {
-  return `${option?.label ?? ""} ${option?.keywords ?? ""}`
-    .toLocaleLowerCase("de")
-    .includes(eingabe.trim().toLocaleLowerCase("de"));
-}
-
 /** Was eine Position mindestens trägt, um nach Fach geordnet zu werden. */
 export type PositionsKern = {
   id: string;

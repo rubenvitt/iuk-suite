@@ -16,6 +16,7 @@ import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { FachFeld } from "../../../_ui/FachFeld";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
+import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 type Werte = {
   name: string;
@@ -26,25 +27,10 @@ type Werte = {
   fachLabel?: string;
 };
 
-const FORM_FELDER = new Set<keyof Werte>([
-  "name", "lagerortId", "groesseLiter", "nennfuelldruckBar", "wechselAbProzent", "fachLabel",
-]);
-
-function istFormFeld(name: string): name is keyof Werte {
-  return FORM_FELDER.has(name as keyof Werte);
-}
-
 type LagerortOption = {
   label: string;
   value: string;
 };
-
-/** Das Select filtert sichtbar nach seiner Beschriftung, nicht nach der ID. */
-export function lagerortFilter(eingabe: string, option?: LagerortOption): boolean {
-  return String(option?.label ?? "")
-    .toLocaleLowerCase("de-DE")
-    .includes(eingabe.trim().toLocaleLowerCase("de-DE"));
-}
 
 export function NeuFlasche({
   lagerorte,
@@ -100,18 +86,14 @@ export function NeuFlasche({
       try {
         const ergebnis = await flascheSpeichern({ ...werte, fachLabel: werte.fachLabel?.trim() || undefined });
         if (!ergebnis.ok) {
-          if (ergebnis.feldFehler) {
-            form.setFields(Object.entries(ergebnis.feldFehler)
-              .filter((eintrag): eintrag is [keyof Werte, string] => istFormFeld(eintrag[0]))
-              .map(([name, text]) => ({ name, errors: [text] })));
-          }
+          markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
           return;
         }
         schliessen();
         router.refresh();
       } catch {
-        setFehler("Sauerstoffflasche konnte nicht angelegt werden.");
+        setFehler("Die Sauerstoffflasche konnte nicht angelegt werden. Versuch es bitte noch einmal.");
       }
     });
   };
@@ -147,26 +129,27 @@ export function NeuFlasche({
           disabled={laeuft}
           initialValues={{ lagerortId: vorgabeOrt }}
           onFinish={speichern}
-          onValuesChange={entwurf.onValuesChange}
+          onValuesChange={(geaendert, alle) => {
+        loescheMarkierung(form, geaendert);
+        entwurf.onValuesChange(geaendert, alle);
+      }}
           data-rolle="neue-o2-flasche"
         >
           <EntwurfZeile entwurf={entwurf} />
           <Form.Item
             name="name"
             label="Name"
-            rules={[{ required: true, whitespace: true, message: "Name angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Der Name fehlt." }]}
           >
             <Input aria-label="Name der Sauerstoffflasche" autoComplete="off" />
           </Form.Item>
           <Form.Item
             name="lagerortId"
             label="Standort"
-            rules={[{ required: true, message: "Standort wählen" }]}
+            rules={[{ required: true, message: "Wähl einen Standort." }]}
           >
             <Select<string, LagerortOption>
               aria-label="Standort"
-              showSearch
-              filterOption={lagerortFilter}
               // DRK-309: eine Flasche hängt an einer Einheit wie ein Gerät.
               options={lagerorte.map((lagerort) => ({
                 value: lagerort.id,
@@ -188,8 +171,8 @@ export function NeuFlasche({
             name="nennfuelldruckBar"
             label="Nennfülldruck in bar"
             rules={[
-              { required: true, message: "Nennfülldruck angeben" },
-              { type: "number", min: 1, message: "Nennfülldruck muss größer als 0 sein" },
+              { required: true, message: "Der Nennfülldruck fehlt." },
+              { type: "number", min: 1, message: "Der Nennfülldruck muss größer als 0 sein." },
             ]}
           >
             <InputNumber
@@ -204,7 +187,7 @@ export function NeuFlasche({
             label="Wechselhinweis ab (% vom Nennfülldruck)"
             initialValue={O2_WECHSEL_VORGABE_PROZENT}
             rules={[
-              { required: true, message: "Grenzwert angeben" },
+              { required: true, message: "Der Grenzwert für den Wechselhinweis fehlt." },
               {
                 type: "number",
                 min: O2_WECHSEL_MIN_PROZENT,

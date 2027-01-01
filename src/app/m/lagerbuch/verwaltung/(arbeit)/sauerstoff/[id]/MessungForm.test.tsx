@@ -90,24 +90,23 @@ describe("MessungForm", () => {
     });
   });
 
-  it("bindet Feldfehler ans Druckfeld und zeigt den festen Warning-Titel", async () => {
+  it("bindet Feldfehler ans Druckfeld und zeigt den Satz der Action", async () => {
     mocks.erfassen.mockResolvedValueOnce({
       ok: false,
-      fehler: "interne Einzelheit",
-      feldFehler: { druckBar: "Druck darf nicht negativ sein" },
+      fehler: "Der Druck darf nicht unter 0 liegen.",
+      feldFehler: { druckBar: "Der Druck darf nicht unter 0 liegen." },
     });
     await mount(<MessungForm flascheId="flasche-1" />);
     await fill("input[aria-label='Druck (bar)']", "10");
     await submitForm();
     await warteAuf(
-      () => (document.body.textContent ?? "").includes("Druck darf nicht negativ sein"),
+      () => (document.body.textContent ?? "").includes("Der Druck darf nicht unter 0 liegen."),
       "gebundener Druck-Feldfehler",
     );
 
-    expect(document.body.textContent).toContain("Druck darf nicht negativ sein");
+    expect(document.body.textContent).toContain("Der Druck darf nicht unter 0 liegen.");
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Messung konnte nicht gespeichert werden.");
-    expect(document.body.textContent).not.toContain("interne Einzelheit");
+      .toContain("Der Druck darf nicht unter 0 liegen.");
   });
 
   it("hält auch abgelehnte Actions geheim und sichtbar fest", async () => {
@@ -118,7 +117,7 @@ describe("MessungForm", () => {
     await warte();
 
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Messung konnte nicht gespeichert werden.");
+      .toContain("Die Messung konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     expect(document.body.textContent).not.toContain("Datenbank-Pfad geheim");
   });
 
@@ -147,7 +146,7 @@ describe("MessungForm", () => {
 
     expect(document.body.textContent).not.toContain("Alter Druckfehler");
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Messung konnte nicht gespeichert werden.");
+      .toContain("zweite Einzelheit");
   });
 
   it("blockiert einen synchronen Doppel-Submit während die erste Action läuft", async () => {

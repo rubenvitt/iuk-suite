@@ -452,7 +452,7 @@ describe("BarcodeScanner — die manuelle Suche", () => {
     await fill("[data-rolle='scan-manuell']", "SN-1");
     await submitForm("[data-rolle='scan-form']");
     expect(query("[data-rolle='scan-meldung']").textContent)
-      .toBe("Suche fehlgeschlagen – bitte erneut versuchen.");
+      .toBe("Die Suche hat nicht geklappt. Versuch es bitte noch einmal.");
     expect(zugewiesen).toEqual([]);
   });
 

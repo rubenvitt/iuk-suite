@@ -33,11 +33,11 @@ import { migrierteTestDb } from "../../../../_db/testdb";
 import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import {
   GeraetForm,
-  lagerortFilter,
   type GeraetInitial,
 } from "./GeraetForm";
 import { vergissFluechtig } from "@/core/entwurf/ablage";
 import { GeraetAktivToggle } from "./GeraetAktivToggle";
+import { optionTrifft } from "@/core/formular/auswahl";
 
 const mocks = vi.hoisted(() => ({
   geraetSpeichern: vi.fn(),
@@ -191,9 +191,9 @@ describe("GeraetForm — Felder und Typtrennung", () => {
   });
 
   it("sucht Standorte explizit nach ihrem sichtbaren Namen", () => {
-    expect(lagerortFilter("rtw nord", { value: "rtw-1", label: "RTW Nord" }))
+    expect(optionTrifft("rtw nord", { value: "rtw-1", label: "RTW Nord" }))
       .toBe(true);
-    expect(lagerortFilter("hand", { value: "rtw-1", label: "RTW Nord" }))
+    expect(optionTrifft("hand", { value: "rtw-1", label: "RTW Nord" }))
       .toBe(false);
   });
 
@@ -313,8 +313,8 @@ describe("GeraetForm — Action-Zustand", () => {
   it("bindet nur bekannte Feldfehler, zeigt den allgemeinen Fehler und behält Werte", async () => {
     mocks.geraetSpeichern.mockResolvedValueOnce({
       ok: false,
-      fehler: "Bitte die markierten Felder prüfen.",
-      feldFehler: { name: "Name darf nicht leer sein", phantom: "Unsichtbar" },
+      fehler: "Der Name fehlt. Wähl die Klasse des Geräts.",
+      feldFehler: { name: "Der Name fehlt.", phantom: "Unsichtbar" },
     });
     await mount(<GeraetForm initial={MEDIZIN} lagerorte={ORTE} />);
     await fill("input[aria-label='Bezeichnung']", "Bleibt stehen");
@@ -325,9 +325,9 @@ describe("GeraetForm — Action-Zustand", () => {
       "gebundener Feldfehler",
     );
     expect(query(".ant-form-item-explain-error").textContent)
-      .toBe("Name darf nicht leer sein");
+      .toBe("Der Name fehlt.");
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Bitte die markierten Felder prüfen.");
+      .toContain("Der Name fehlt. Wähl die Klasse des Geräts.");
     expect(document.body.textContent).not.toContain("Unsichtbar");
     expect(query<HTMLInputElement>("input[aria-label='Bezeichnung']").value)
       .toBe("Bleibt stehen");
@@ -395,7 +395,7 @@ describe("GeraetAktivToggle", () => {
     expect(query("button[aria-label='Gerät aktiv']").getAttribute("aria-checked"))
       .toBe("true");
     expect(query(".ant-alert-warning").textContent)
-      .toContain("Gerätestatus konnte nicht geändert werden.");
+      .toContain("Der Status des Geräts konnte nicht geändert werden. Versuch es bitte noch einmal.");
   });
 
   it("übernimmt den Status erst nach erfolgreicher Action", async () => {
@@ -420,7 +420,7 @@ describe("GeraetAktivToggle", () => {
     await clickElement(queryPortal<HTMLButtonElement>("button[data-rolle='loeschen']"));
     await warteAuf(
       () => (document.body.querySelector(".ant-modal .ant-alert-warning")?.textContent ?? "")
-        .includes("Gerät konnte nicht gelöscht werden."),
+        .includes("Das Löschen hat nicht geklappt. Versuch es bitte noch einmal."),
       "Löschwarnung",
     );
 
@@ -444,7 +444,7 @@ describe("GeraetAktivToggle", () => {
     await clickElement(queryPortal<HTMLButtonElement>("button[data-rolle='deaktivieren']"));
     await warteAuf(
       () => (document.body.querySelector(".ant-modal .ant-alert-warning:last-child")?.textContent ?? "")
-        .includes("Gerät konnte nicht deaktiviert werden."),
+        .includes("Das Deaktivieren hat nicht geklappt. Versuch es bitte noch einmal."),
       "Deaktivierungswarnung",
     );
 

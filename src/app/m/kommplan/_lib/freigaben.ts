@@ -2,7 +2,6 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { KommplanDb } from "../_db/client";
 import { plan, planFreigabe } from "../_db/schema";
-import { feldFehlerAus } from "./angaben";
 import type { FreigabeErgebnis } from "./ergebnis";
 import {
   ablaufFuer, ausstellenSchema, FREIGABE_GRENZE, freigabeStatus, istTokenForm, widerrufenSchema,
@@ -12,6 +11,7 @@ import { ladePlanLesend, type LesbarerPlan } from "./plaene";
 import { PLAN_WEG } from "./planverwaltung";
 import { NICHT_ERLAUBT, rechteAn, type Person } from "./rechte";
 import type { Bearbeiter } from "./speichern";
+import { SEITE_VERALTET, pruefFehler, zodFehler } from "@/core/formular/fehler";
 
 /**
  * TOKEN-LINKS IN DER DATENBANK (Spec §8.2; Umsetzungsplan Phase 5, Entscheidungen 1–3, 6, 10) — nur Server.
@@ -22,7 +22,7 @@ import type { Bearbeiter } from "./speichern";
  */
 export const neuesToken = (): string => randomBytes(32).toString("base64url");
 
-const UNGUELTIG = { ok: false, fehler: "Ungültige Anfrage.", feldFehler: {} } as const;
+const UNGUELTIG = { ok: false, fehler: SEITE_VERALTET, feldFehler: {} } as const;
 const ms = (d: Date | null): number | null => (d === null ? null : d.getTime());
 
 export function freigabenFuer(db: KommplanDb, planId: string, jetzt: number): FreigabeZeile[] {
@@ -50,7 +50,7 @@ function verweigert(db: KommplanDb, planId: string, person: Person): FreigabeErg
 
 export function stelleFreigabeAus(db: KommplanDb, eingabe: unknown, wer: Bearbeiter, jetzt: number, person: Person): FreigabeErgebnis {
   const r = ausstellenSchema.safeParse(eingabe);
-  if (!r.success) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: feldFehlerAus(r.error) };
+  if (!r.success) return { ...pruefFehler(r.error), feldFehler: zodFehler(r.error) ?? {} };
   const { planId, dauer, notiz } = r.data;
   const nein = verweigert(db, planId, person);
   if (nein) return nein;

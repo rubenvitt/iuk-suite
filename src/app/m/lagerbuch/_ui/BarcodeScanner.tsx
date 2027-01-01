@@ -137,7 +137,7 @@ export function BarcodeScanner({
         }
         setMeldung(nichtGefunden(code));
       } catch {
-        setMeldung("Suche fehlgeschlagen – bitte erneut versuchen.");
+        setMeldung("Die Suche hat nicht geklappt. Versuch es bitte noch einmal.");
       } finally {
         setSucht(false);
       }

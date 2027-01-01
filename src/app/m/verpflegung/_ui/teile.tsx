@@ -30,6 +30,11 @@ export function Mhd({ mhd, status }: { mhd: string; status: MhdStatus }) {
   );
 }
 
+/** Der Satz unter einem abgelehnten Feld. */
+export function Feldsatz({ id, text }: { id: string; text?: string }) {
+  return text ? <span id={id} className={s.textRot} role="alert">{text}</span> : null;
+}
+
 export function Kicker({ children }: { children: ReactNode }) {
   return <div className={s.kicker}>{children}</div>;
 }

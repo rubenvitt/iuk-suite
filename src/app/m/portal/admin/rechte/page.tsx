@@ -28,7 +28,7 @@ export default async function RechtePage({ searchParams }: { searchParams: Promi
         {kopf}
         <p style={{ margin: 0 }} data-testid="rechte-ausfall">
           {daten.status === "unconfigured"
-            ? "Pocket ID ist für die Suite nicht eingerichtet (POCKET_ID_API_KEY fehlt). Ohne Zugang lassen sich hier keine Rechte vergeben."
+            ? "Die Suite hat noch keinen Zugang zu Pocket ID. Deshalb lassen sich hier keine Rechte vergeben. Wende dich an die Person, die den Server betreut."
             : "Pocket ID antwortet gerade nicht. Lade die Seite gleich noch einmal."}
         </p>
       </div>

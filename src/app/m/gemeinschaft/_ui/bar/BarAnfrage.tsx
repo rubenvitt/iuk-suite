@@ -16,6 +16,8 @@ import s from "./bar.module.css";
 
 type Felder = { vonTag: string; vonUhr: string; bisTag: string; bisUhr: string; anlass: string; personen: string; person: string; kontakt: string; hinweis: string; webseite: string };
 
+const ZEITFELDER: (keyof Felder)[] = ["vonTag", "vonUhr", "bisTag", "bisUhr"];
+
 /** Angemeldet über die Suite: Name und Kontakt vorausgefüllt, sonst `null`. */
 export type Vorbelegung = { name: string; kontakt: string } | null;
 
@@ -64,9 +66,15 @@ export function BarAnfrage({ belegt, heute, vorbelegung, anmeldeHref, turnstile 
   });
   const meldung = useEntwurfMeldung(entwurf);
   useEffect(() => { if (code) router.push(`/status/${code}?neu=1`); }, [code, router]);
+  useEffect(() => { if (runde) formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(); }, [runde]);
   const sendet = entwurf.zustand === "sendet";
 
-  const setFeld = (k: keyof Felder) => (ev: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((alt) => ({ ...alt, [k]: ev.target.value }));
+  /** Eine Änderung nimmt die Markierung weg; ein Zeitfehler hängt an allen vier Zeitfeldern. */
+  const entmarkiere = (k: keyof Felder) => {
+    const weg: string[] = ZEITFELDER.includes(k) ? ZEITFELDER : [k];
+    setFeldFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([f]) => !weg.includes(f))));
+  };
+  const setFeld = (k: keyof Felder) => (ev: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setF((alt) => ({ ...alt, [k]: ev.target.value })); entmarkiere(k); };
 
   function amTagAnfragen(tag: string) {
     // IDA-387: die Zeit an die freie Zeit des Tages anpassen, statt immer 18–23 Uhr vorzuschlagen.
@@ -138,7 +146,7 @@ export function BarAnfrage({ belegt, heute, vorbelegung, anmeldeHref, turnstile 
               <div className={s.zeile2}>
                 <label><span className="go-label">Beginn</span>
                   <input className="go-feld" type="date" required value={f.vonTag} min={heute} {...beschr("vonTag")}
-                    onChange={(ev) => { const v = ev.target.value; setF((alt) => ({ ...alt, vonTag: v, bisTag: alt.bisTag && alt.bisTag >= v ? alt.bisTag : v })); }} />
+                    onChange={(ev) => { const v = ev.target.value; setF((alt) => ({ ...alt, vonTag: v, bisTag: alt.bisTag && alt.bisTag >= v ? alt.bisTag : v })); entmarkiere("vonTag"); }} />
                 </label>
                 <label><span className="go-label">Uhrzeit</span>
                   <input className="go-feld" type="time" required step={900} value={f.vonUhr} onChange={setFeld("vonUhr")} {...beschr("vonUhr")} />

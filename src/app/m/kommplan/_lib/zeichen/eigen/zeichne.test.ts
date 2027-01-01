@@ -104,7 +104,7 @@ describe("die zweite Linie: istSicheresSymbol", () => {
 describe("lesen und speichern", () => {
   it("die Eingabe ist eine nackte Beschreibung; fremde Felder, Übergröße und freistehende Zeichen lehnt sie ab", () => {
     expect(liesEingabe({ text: { center: "A" }, kind: "post" })).toEqual({ ok: true, zeichen: { kind: "post", text: { center: "A" } } });
-    expect(liesEingabe({ kind: "post", onload: "x" })).toMatchObject({ ok: false, fehler: expect.stringContaining("onload") });
+    expect(liesEingabe({ kind: "post", onload: "x" })).toEqual({ ok: false, fehler: "Die Zusammenstellung lässt sich nicht lesen. Setz das Zeichen bitte noch einmal neu zusammen." });
     expect(liesEingabe({ kind: "post", labels: { center: "A" } }).ok).toBe(false); // ein Bauplan ist keine Eingabe mehr
     expect(liesEingabe({ kind: "gibt-es-nicht" }).ok).toBe(false);
     expect(liesEingabe("kein Objekt").ok).toBe(false);

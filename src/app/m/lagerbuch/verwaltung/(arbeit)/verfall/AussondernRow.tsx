@@ -180,7 +180,7 @@ export function AussondernRow({
         });
         setFehler(ergebnis.ok ? null : ergebnis.fehler);
       } catch {
-        setFehler("Charge konnte nicht ausgesondert werden.");
+        setFehler("Die Charge konnte nicht ausgesondert werden. Versuch es bitte noch einmal.");
       } finally {
         aussondernLaeuft.current = false;
       }

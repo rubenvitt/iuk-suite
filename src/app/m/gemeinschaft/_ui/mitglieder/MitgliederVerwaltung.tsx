@@ -159,13 +159,15 @@ export function MitgliederVerwaltung({ zeilen, basis }: { zeilen: MitgliedZeile[
       >
         {formular ? (
           <Form layout="vertical" onFinish={speichern} component="div">
-            <Form.Item label="Name" htmlFor="gm-mitglied-name" validateStatus={feldFehler.name ? "error" : undefined} help={feldFehler.name}>
+            <Form.Item label="Name" htmlFor="gm-mitglied-name" validateStatus={feldFehler.name ? "error" : undefined} help={feldFehler.name ? <span id="gm-mitglied-name-fehler">{feldFehler.name}</span> : undefined}>
               <Input
                 id="gm-mitglied-name"
+                aria-invalid={feldFehler.name ? true : undefined}
+                aria-describedby={feldFehler.name ? "gm-mitglied-name-fehler" : undefined}
                 autoFocus
                 value={formular.name}
                 maxLength={MITGLIED_NAME_MAX}
-                onChange={(e) => setFormular({ ...formular, name: e.target.value })}
+                onChange={(e) => { setFormular({ ...formular, name: e.target.value }); setFeldFehler((alt) => ({ ...alt, name: "" })); }}
                 onPressEnter={speichern}
               />
             </Form.Item>
@@ -173,14 +175,16 @@ export function MitgliederVerwaltung({ zeilen, basis }: { zeilen: MitgliedZeile[
               label="Telefon"
               htmlFor="gm-mitglied-telefon"
               validateStatus={feldFehler.telefon ? "error" : undefined}
-              help={feldFehler.telefon}
+              help={feldFehler.telefon ? <span id="gm-mitglied-telefon-fehler">{feldFehler.telefon}</span> : undefined}
             >
               <Input
                 id="gm-mitglied-telefon"
+                aria-invalid={feldFehler.telefon ? true : undefined}
+                aria-describedby={feldFehler.telefon ? "gm-mitglied-telefon-fehler" : undefined}
                 value={formular.telefon}
                 inputMode="tel"
                 maxLength={MITGLIED_TELEFON_MAX}
-                onChange={(e) => setFormular({ ...formular, telefon: e.target.value })}
+                onChange={(e) => { setFormular({ ...formular, telefon: e.target.value }); setFeldFehler((alt) => ({ ...alt, telefon: "" })); }}
                 onPressEnter={speichern}
               />
             </Form.Item>

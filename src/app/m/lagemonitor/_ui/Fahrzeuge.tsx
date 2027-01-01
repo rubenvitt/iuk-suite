@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { App, Button, Card, Popconfirm, Select } from "antd";
 import { SCHRIFT } from "@/core/theme/schrift";
 import { SPACE } from "@/core/theme/tokens";
@@ -22,16 +22,25 @@ export function Fahrzeuge({ liste, auswahl }: { liste: FahrzeugDTO[]; auswahl: F
   const [zeichen, setZeichen] = useState<string | null>(null);
   const [zugangId, setZugangId] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [markiert, setMarkiert] = useState<string[]>([]);
   const [laeuft, setLaeuft] = useState<string | null>(null);
+  const fehlerId = useId();
+  const markierung = (feld: string) => (markiert.includes(feld) ? { status: "error" as const, "aria-invalid": true, "aria-describedby": fehlerId } : {});
+  const entmarkiere = (feld: string) => {
+    setMarkiert((alt) => alt.filter((k) => k !== feld));
+    setFehler(null);
+  };
 
   function anlegen(e: FormEvent<HTMLFormElement>): void {
     e.preventDefault();
     setFehler(null);
+    setMarkiert([]);
     setLaeuft("neu");
     void fahrzeugAnlegenAction({ stammId: stammId ?? "", zeichen: zeichen ?? "", zugangId })
       .then((r) => {
         if (!r.ok) {
-          setFehler(r.feldFehler ? Object.values(r.feldFehler).join(" ") : r.fehler);
+          setFehler(r.fehler);
+          setMarkiert(Object.keys(r.feldFehler ?? {}));
           return;
         }
         setStammId(null);
@@ -100,8 +109,8 @@ export function Fahrzeuge({ liste, auswahl }: { liste: FahrzeugDTO[]; auswahl: F
               aria-label="Fahrzeug"
               placeholder="Fahrzeug aus der Fahrzeugverwaltung"
               value={stammId}
-              onChange={setStammId}
-              showSearch={{ optionFilterProp: "label" }}
+              {...markierung("stammId")}
+              onChange={(w) => { setStammId(w); entmarkiere("stammId"); }}
               options={auswahl.stamm.map((s) => ({ value: s.id, label: s.funkrufname }))}
               notFoundContent="Kein freies Fahrzeug in der Fahrzeugverwaltung."
               style={{ flex: "1 1 220px", minWidth: 0 }}
@@ -110,8 +119,8 @@ export function Fahrzeuge({ liste, auswahl }: { liste: FahrzeugDTO[]; auswahl: F
               aria-label="Taktisches Zeichen"
               placeholder="Taktisches Zeichen"
               value={zeichen}
-              onChange={setZeichen}
-              showSearch={{ optionFilterProp: "label" }}
+              {...markierung("zeichen")}
+              onChange={(w) => { setZeichen(w); entmarkiere("zeichen"); }}
               options={auswahl.zeichen.map((z) => ({ value: z.schluessel, label: z.titel }))}
               style={{ flex: "1 1 220px", minWidth: 0 }}
             />
@@ -129,7 +138,7 @@ export function Fahrzeuge({ liste, auswahl }: { liste: FahrzeugDTO[]; auswahl: F
               Fahrzeug hinzufügen
             </Button>
           </div>
-          {fehler ? <span style={SCHRIFT.neben}>{fehler}</span> : null}
+          {fehler ? <span id={fehlerId} role="alert" style={SCHRIFT.neben}>{fehler}</span> : null}
         </form>
       </div>
     </Card>

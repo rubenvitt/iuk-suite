@@ -32,7 +32,7 @@ const formular = () => mount(
   <App>
     <GeraetFormular
       adresse="wartung.localtest.me" entwurfSchluessel="wartung:geraet:g1" offen titel="Gerät bearbeiten" start={START} gruppen={[{ id: "g1", name: "IuK" }]}
-      arten={[{ id: "a1", name: "Stromerzeuger", einzahl: "Stromerzeuger", ikone: "engine" }]} orte={{ lager: [], fahrzeug: [] }} fahrzeuge={[]} laeuft={false} feldFehler={{}}
+      arten={[{ id: "a1", name: "Stromerzeuger", einzahl: "Stromerzeuger", ikone: "engine" }]} orte={{ lager: [], fahrzeug: [] }} fahrzeuge={[]} laeuft={false} feldFehler={{}} onFeld={() => {}}
       onAbbrechen={() => {}} onSpeichern={() => {}}
     />
   </App>,

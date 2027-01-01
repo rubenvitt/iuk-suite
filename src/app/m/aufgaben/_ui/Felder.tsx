@@ -132,6 +132,8 @@ interface FeldProps {
   imPortal?: boolean;
   /** Zweiter Teil des Remount-Schluessels — s. Kopfkommentar. */
   stand?: string | number;
+  /** Meldet jede Wahl mit dem Feldnamen — damit verschwindet die Fehlermarke (`useFeldMarken`). */
+  beiAenderung?: (feld: string) => void;
 }
 
 /* ── DATUM ──────────────────────────────────────────────────────────────────────────────────── */
@@ -149,12 +151,14 @@ function DatumFeldInnen({
   fehler,
   beschriebenVon,
   imPortal = false,
+  beiAenderung,
 }: Omit<FeldProps, "stand">): React.ReactElement {
   const [iso, setzeIso] = useState(wert);
   const entwurf = useContext(WahlEntwurfKontext);
   const setIso = (neu: string): void => {
     setzeIso(neu);
     entwurf?.setze(name, neu);
+    beiAenderung?.(name);
   };
 
   return (
@@ -194,12 +198,14 @@ function ZeitFeldInnen({
   fehler,
   beschriebenVon,
   imPortal = false,
+  beiAenderung,
 }: Omit<FeldProps, "stand">): React.ReactElement {
   const [iso, setzeIso] = useState(wert);
   const entwurf = useContext(WahlEntwurfKontext);
   const setIso = (neu: string): void => {
     setzeIso(neu);
     entwurf?.setze(name, neu);
+    beiAenderung?.(name);
   };
 
   return (
@@ -283,6 +289,7 @@ function WahlFeldInnen({
   fehler,
   beschriebenVon,
   imPortal = false,
+  beiAenderung,
   beiWahl,
   platzhalter,
 }: Omit<WahlFeldProps, "stand">): React.ReactElement {
@@ -301,6 +308,7 @@ function WahlFeldInnen({
     if (feld) feld.value = neu;
     setGewaehlt(neu);
     entwurf?.setze(name, neu);
+    beiAenderung?.(name);
     if (feld) beiWahl?.(neu, feld);
   };
 

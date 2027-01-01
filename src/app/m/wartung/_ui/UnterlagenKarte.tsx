@@ -187,7 +187,7 @@ export function UnterlagenKarte({ geraetId, unterlagen, aktiv }: { geraetId: str
         <Form layout="vertical" component="div">
           <Form.Item label="Titel" htmlFor="gw-unterlage-titel" {...feldFehler("titel")}>
             <Input id="gw-unterlage-titel" autoFocus maxLength={KURZ_MAX} value={titel}
-              onChange={(e) => setTitel(e.target.value)} />
+              onChange={(e) => { setTitel(e.target.value); if (fehler?.feld === "titel") setFehler(null); }} />
           </Form.Item>
           <Form.Item label="Datei (PDF oder Bild)" {...feldFehler("datei")}>
             <Upload
@@ -196,6 +196,7 @@ export function UnterlagenKarte({ geraetId, unterlagen, aktiv }: { geraetId: str
               fileList={datei ? [{ uid: "datei", name: datei.name, status: "done" }] : []}
               beforeUpload={(f) => {
                 setDatei(f);
+                setFehler(null);
                 if (!titel.trim()) setTitel(f.name.replace(/\.[^.]+$/, "").slice(0, KURZ_MAX));
                 return false;
               }}

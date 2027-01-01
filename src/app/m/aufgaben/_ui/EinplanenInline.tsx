@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Popover } from "antd";
 import { einplanenAction } from "../actions";
 import type { AufgabeRow } from "../_db/schema";
-import { FORM_START, feldFehler, feldWert } from "../_lib/formState";
+import { FORM_START, feldWert } from "../_lib/formState";
+import { useFeldMarken } from "./useFeldMarken";
 import { DatumFeld, ZeitFeld } from "./Felder";
 import { Ikone } from "./ikonen";
 import s from "./aufgaben.module.css";
@@ -98,8 +99,10 @@ export function EinplanenInline({
   const [offenFuer, setOffenFuer] = useState<string | null>(null);
   const offen = offenFuer !== null && offenFuer === marke;
   const [state, formAction, isPending] = useActionState(einplanenAction, FORM_START);
-  const datumFehler = feldFehler(state, "planDatum");
-  const uhrzeitFehler = feldFehler(state, "planUhrzeit");
+  const formRef = useRef<HTMLFormElement>(null);
+  const marken = useFeldMarken(state, formRef);
+  const datumFehler = marken.fehler("planDatum");
+  const uhrzeitFehler = marken.fehler("planUhrzeit");
 
   /*
    * DIE VORBELEGUNG IST DER VORSCHLAG, WO EINER OFFEN IST, SONST DER HEUTIGE PLAN. Genau die
@@ -123,7 +126,7 @@ export function EinplanenInline({
   );
 
   const inhalt = (
-    <form action={formAction} className={s.zuweisenFeld}>
+    <form ref={formRef} onChange={marken.beiEingabe} action={formAction} className={s.zuweisenFeld}>
       <input type="hidden" name="aufgabeId" value={aufgabe.id} />
       <div className={s.zuweisenVorschlag}>
         <label htmlFor={`ei-${aufgabe.id}-datum`}>Tag</label>
@@ -132,6 +135,7 @@ export function EinplanenInline({
           name="planDatum"
           wert={datumVorgabe}
           fehler={datumFehler}
+          beiAenderung={marken.aendern}
           beschriebenVon={datumFehler ? `ei-${aufgabe.id}-datum-err` : undefined}
           imPortal
         />
@@ -146,6 +150,7 @@ export function EinplanenInline({
           name="planUhrzeit"
           wert={uhrzeitVorgabe}
           fehler={uhrzeitFehler}
+          beiAenderung={marken.aendern}
           beschriebenVon={uhrzeitFehler ? `ei-${aufgabe.id}-zeit-err` : undefined}
           imPortal
         />

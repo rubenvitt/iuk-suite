@@ -13,10 +13,10 @@ import {
 import type { TemplatePositionZeile } from "../../../../_lib/lesepfade/fahrzeuge";
 import { OFFEN_BIS_POSITIONEN } from "../../../../_lib/positionen";
 import {
-  fachFilter,
   TemplatePosEditor,
   type ArtikelOption,
 } from "./TemplatePosEditor";
+import { optionTrifft } from "@/core/formular/auswahl";
 
 const mocks = vi.hoisted(() => ({
   setzen: vi.fn(),
@@ -235,9 +235,9 @@ describe("TemplatePosEditor — Fachgruppen und Lesemodus (IDA-239)", () => {
       label: "Pflaster",
       keywords: "C3",
     };
-    expect(fachFilter("pflast", option)).toBe(true);
-    expect(fachFilter("c3", option)).toBe(true);
-    expect(fachFilter("z9", option)).toBe(false);
+    expect(optionTrifft("pflast", option)).toBe(true);
+    expect(optionTrifft("c3", option)).toBe(true);
+    expect(optionTrifft("z9", option)).toBe(false);
   });
 });
 
@@ -327,7 +327,7 @@ describe("TemplatePosEditor — 400-ms-Auto-Commit", () => {
     [
       "Reject",
       async () => { throw new Error("Framework-Text"); },
-      "Vorlagenposition konnte nicht gespeichert werden.",
+      "Die Vorlagenposition konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
     ],
   ] as const)("behält bei Edit-%s den lokalen Wert und zeigt den passenden Fehler", async (
     _fall,
@@ -411,7 +411,7 @@ describe("TemplatePosEditor — Hinzufügen und Entfernen", () => {
     [
       "Reject",
       async () => { throw new Error("Framework-Text"); },
-      "Vorlagenposition konnte nicht gespeichert werden.",
+      "Die Vorlagenposition konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
     ],
   ] as const)("behält bei Add-%s alle Eingaben und zeigt den passenden Fehler", async (
     _fall,
@@ -452,7 +452,7 @@ describe("TemplatePosEditor — Hinzufügen und Entfernen", () => {
     [
       "Reject",
       async () => { throw new Error("Framework-Text"); },
-      "Vorlagenposition konnte nicht entfernt werden.",
+      "Die Vorlagenposition konnte nicht entfernt werden. Versuch es bitte noch einmal.",
     ],
   ] as const)("hält die Tabelle bei Remove-%s und zeigt den passenden Fehler", async (
     _fall,

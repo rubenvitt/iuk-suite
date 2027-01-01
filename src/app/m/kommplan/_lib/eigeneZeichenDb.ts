@@ -3,13 +3,13 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { KommplanDb } from "../_db/client";
 import { eigenesZeichen, plan } from "../_db/schema";
-import { feldFehlerAus } from "./angaben";
 import { vergleichsform } from "./bibliothek/typen";
 import type { EigenesZeichenErgebnis, EinfachErgebnis } from "./ergebnis";
 import type { Bearbeiter } from "./speichern";
 import { eigenerSchluessel } from "./zeichen/eigen/schluessel";
 import { EIGENE_ZEICHEN_MAX, EIGENER_TITEL_MAX, type EigenesZeichen } from "./zeichen/eigen/typen";
 import { SPEC_MAX_ZEICHEN, liesEingabe, liesGespeichert, pruefeEigenes, speicherform, zeichneEigenes } from "./zeichen/eigen/zeichne";
+import { SEITE_VERALTET, pruefFehler } from "@/core/formular/fehler";
 
 /**
  * EIGENE ZEICHEN IN DER DATENBANK — nur Server. Jede ID wird hier aufgelöst (IDOR); die Beschreibung wird in der
@@ -22,7 +22,7 @@ const SCHON = (name: string) => `„${name}“ heißt schon ein eigenes Zeichen.
 
 const eingabeSchema = z.object({
   id: z.uuid().nullable(),
-  titel: z.string().trim().min(1, "Bitte einen Namen eintragen.").max(EIGENER_TITEL_MAX, `Höchstens ${EIGENER_TITEL_MAX} Zeichen.`),
+  titel: z.string().trim().min(1, "Bitte einen Namen eintragen.").max(EIGENER_TITEL_MAX, `Der Name darf höchstens ${EIGENER_TITEL_MAX} Zeichen lang sein.`),
   zeichen: z.unknown(),
 }).strict();
 const loeschSchema = z.object({ id: z.uuid() }).strict();
@@ -47,7 +47,7 @@ export function ladeEigeneZeichen(db: Pick<KommplanDb, "select">): EigenesZeiche
 
 export function speichereEigenesZeichen(db: KommplanDb, eingabe: unknown, wer: Bearbeiter, jetzt: number): EigenesZeichenErgebnis {
   const r = eingabeSchema.safeParse(eingabe);
-  if (!r.success) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: feldFehlerAus(r.error) };
+  if (!r.success) return pruefFehler(r.error);
   const s = liesEingabe(r.data.zeichen);
   if (!s.ok) return { ok: false, fehler: s.fehler };
   const form = speicherform(s.zeichen);
@@ -58,10 +58,10 @@ export function speichereEigenesZeichen(db: KommplanDb, eingabe: unknown, wer: B
   return db.transaction((tx): EigenesZeichenErgebnis => {
     const doppelt = tx.select({ id: eigenesZeichen.id, titel: eigenesZeichen.titel }).from(eigenesZeichen).all()
       .find((x) => x.id !== id && vergleichsform(x.titel) === vergleichsform(titel));
-    if (doppelt) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: { titel: SCHON(doppelt.titel) } };
+    if (doppelt) return pruefFehler({ titel: SCHON(doppelt.titel) });
     if (id === null) {
       if (tx.select({ n: sql<number>`count(*)` }).from(eigenesZeichen).get()!.n >= EIGENE_ZEICHEN_MAX) {
-        return { ok: false, fehler: `Höchstens ${EIGENE_ZEICHEN_MAX} eigene Zeichen.` };
+        return { ok: false, fehler: `Mehr als ${EIGENE_ZEICHEN_MAX} eigene Zeichen sind nicht möglich. Lösch zuerst eines, das niemand mehr braucht.` };
       }
       const neu = randomUUID();
       tx.insert(eigenesZeichen).values({ id: neu, ...werte }).run();
@@ -75,7 +75,7 @@ export function speichereEigenesZeichen(db: KommplanDb, eingabe: unknown, wer: B
 /** Löschen. Pläne behalten den Schlüssel; ihre Karte zeigt danach nur den Titel (wie bei jedem unbekannten Zeichen). */
 export function loescheEigenesZeichen(db: KommplanDb, eingabe: unknown): EinfachErgebnis {
   const r = loeschSchema.safeParse(eingabe);
-  if (!r.success) return { ok: false, fehler: "Ungültige Anfrage." };
+  if (!r.success) return { ok: false, fehler: SEITE_VERALTET };
   return db.delete(eigenesZeichen).where(eq(eigenesZeichen.id, r.data.id)).run().changes === 1 ? { ok: true } : { ok: false, fehler: ZEICHEN_WEG };
 }
 

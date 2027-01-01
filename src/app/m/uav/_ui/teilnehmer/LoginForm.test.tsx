@@ -61,8 +61,22 @@ describe("LoginForm — Magic-Link (code-Prop)", () => {
     await mount(<LoginForm code="XXXX" />);
 
     await vi.waitFor(() => {
-      expect(query("#login-fehler").textContent).toBe("Ungültiger oder inaktiver Code.");
+      expect(query("#login-fehler").textContent).toContain("Dieser Code gilt nicht oder nicht mehr.");
     });
+  });
+
+  it.each([
+    ["Ausfall des Servers", new ApiError(500, "http_error", "HTTP 500"), "Die Anmeldung hat nicht geklappt."],
+    ["fehlendes Netz", new ApiError(0, "network_error", "Failed to fetch"), "Keine Verbindung."],
+    ["zu langer Code", new ApiError(400, "validation_error", "code fehlt oder ist zu lang"), "Dieser Code gilt nicht"],
+  ])("zeigt bei %s einen verständlichen Satz, nicht den technischen", async (_name, fehler, satz) => {
+    vi.mocked(api.participantLogin).mockRejectedValue(fehler);
+    stubReplace();
+    await mount(<LoginForm code="XXXX" />);
+
+    await vi.waitFor(() => expect(query("#login-fehler").textContent).toContain(satz));
+    await fill("#login-code", "YYYY");
+    expect(query("#login-code").getAttribute("aria-invalid")).toBeNull();
   });
 
   it("zeigt bei 429 die Server-Meldung", async () => {

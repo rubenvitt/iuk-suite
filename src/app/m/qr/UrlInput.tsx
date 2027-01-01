@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Typography } from "antd";
-import { QR_MAX_LENGTH, exceedsQrCapacity } from "@/app/m/qr/_lib/qr";
+import { ZU_LANG, exceedsQrCapacity } from "@/app/m/qr/_lib/qr";
 import { buildQrUrl } from "@/app/m/qr/_lib/qr-url";
 import { recordEntry } from "@/app/m/qr/_lib/history";
 import { ergaenzeSchemaWennAdresse } from "@/app/m/qr/_lib/url";
@@ -42,11 +42,13 @@ export function UrlInput() {
         onChange={(e) => setValue(e.target.value)}
         autoComplete="off"
         placeholder="https://…"
+        status={tooLong ? "error" : undefined}
+        aria-invalid={tooLong}
+        aria-describedby={tooLong ? "qr-url-zu-lang" : undefined}
       />
       {tooLong ? (
-        <Typography.Text type="danger" data-testid="too-long">
-          Zu lang für einen QR-Code (max. {QR_MAX_LENGTH} Bytes — Umlaute zählen doppelt, Emoji
-          vierfach).
+        <Typography.Text type="danger" id="qr-url-zu-lang" data-testid="too-long">
+          {ZU_LANG}
         </Typography.Text>
       ) : null}
       <Button htmlType="submit" type="primary" size="large" block disabled={!canSubmit}>

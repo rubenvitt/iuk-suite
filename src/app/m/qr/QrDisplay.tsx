@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Space, Typography } from "antd";
-import { payloadToSvg } from "@/app/m/qr/_lib/qr";
+import { App, Button, Space, Typography } from "antd";
+import { payloadToSvg, ZU_LANG } from "@/app/m/qr/_lib/qr";
 
 import { reportBrowserExport } from "@/core/audit/browser";
 import { SPACE } from "@/core/theme/tokens";
@@ -21,6 +21,7 @@ import { SPACE } from "@/core/theme/tokens";
  * `<path>`. Ein Sanitizer wäre hier also nur Ballast.
  */
 export function QrDisplay({ text, label }: { text: string; label: string }) {
+  const { message } = App.useApp();
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inverted, setInverted] = useState(false);
@@ -39,8 +40,8 @@ export function QrDisplay({ text, label }: { text: string; label: string }) {
           setError(null);
         }
       })
-      .catch((e: Error) => {
-        if (!cancelled) setError(e.message);
+      .catch(() => {
+        if (!cancelled) setError(text ? ZU_LANG : "Für diesen QR-Code fehlt der Inhalt. Geh zurück und gib ihn noch einmal ein.");
       });
     return () => {
       cancelled = true;
@@ -61,6 +62,8 @@ export function QrDisplay({ text, label }: { text: string; label: string }) {
     pressTimer.current = null;
   };
 
+  const pngFehler = () => void message.error("Das Bild ließ sich nicht speichern. Versuch es bitte noch einmal.");
+
   async function downloadPng() {
     if (!svg) return;
     const blob = new Blob([svg], { type: "image/svg+xml" });
@@ -75,17 +78,17 @@ export function QrDisplay({ text, label }: { text: string; label: string }) {
         img.onerror = () => resolve(false);
         img.src = url;
       });
-      if (!loaded) return;
+      if (!loaded) return pngFehler();
       const canvas = document.createElement("canvas");
       canvas.width = 1024;
       canvas.height = 1024;
       const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+      if (!ctx) return pngFehler();
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, 1024, 1024);
       ctx.drawImage(img, 0, 0, 1024, 1024);
       canvas.toBlob((png) => {
-        if (!png) return;
+        if (!png) return pngFehler();
         const a = document.createElement("a");
         a.href = URL.createObjectURL(png);
         a.download = `${label || "qr"}.png`;

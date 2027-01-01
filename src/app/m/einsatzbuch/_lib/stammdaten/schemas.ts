@@ -5,6 +5,7 @@
  * ohne dort nachzuziehen.
  */
 import { z } from "zod";
+import "@/core/formular/fehler";
 
 const text = (max: number, feld: string) =>
   z.string().trim().min(1, `${feld} fehlt`).max(max, `${feld} ist länger als ${max} Zeichen`);

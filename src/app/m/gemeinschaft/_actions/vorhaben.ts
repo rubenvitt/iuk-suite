@@ -9,9 +9,10 @@ import {
   speichereVorhaben,
 } from "../_lib/vorhaben";
 import { aufgabeEingabe, idSchema, vorhabenEingabe, zustaendigSchema } from "../_lib/vorhabenEingabe";
-import { zodFehler, type ActionErgebnis } from "../_lib/vorhabenErgebnis";
+import { type ActionErgebnis } from "../_lib/vorhabenErgebnis";
 import type { VorhabenArt } from "../_lib/vorhabenTypen";
 import { requireLeitungAktion } from "../_lib/zugang";
+import { pruefFehler } from "@/core/formular/fehler";
 
 /*
  * Die Planung der Leitung: Events, Projekte, Aufgaben. Jede Action prüft Host, Sitzung und Leitungsrecht
@@ -44,7 +45,7 @@ export async function vorhabenSpeichernAction(id: string | null, eingabe: unknow
   const viewer = await requireLeitungAktion();
   if (id !== null && !idSchema.safeParse(id).success) return { ok: false, fehler: UNGUELTIG };
   const e = vorhabenEingabe.safeParse(eingabe);
-  if (!e.success) return { ok: false, fehler: "Bitte die markierten Felder prüfen.", feldFehler: zodFehler(e.error) ?? undefined };
+  if (!e.success) return pruefFehler(e.error);
   return aendere(viewer, () => speichereVorhaben(getDb(), id, e.data));
 }
 
@@ -65,7 +66,7 @@ export async function aufgabeAnlegenAction(vorhabenId: string, eingabe: unknown)
   const viewer = await requireLeitungAktion();
   if (!idSchema.safeParse(vorhabenId).success) return { ok: false, fehler: UNGUELTIG };
   const e = aufgabeEingabe.safeParse(eingabe);
-  if (!e.success) return { ok: false, fehler: e.error.issues[0]?.message ?? UNGUELTIG, feldFehler: zodFehler(e.error) ?? undefined };
+  if (!e.success) return pruefFehler(e.error);
   return aendere(viewer, () => legeAufgabeAn(getDb(), vorhabenId, e.data));
 }
 
@@ -79,7 +80,7 @@ export async function zustaendigeSetzenAction(vorhabenId: string, aufgabeId: str
   const viewer = await requireLeitungAktion();
   if (!idSchema.safeParse(vorhabenId).success || !idSchema.safeParse(aufgabeId).success) return { ok: false, fehler: UNGUELTIG };
   const ids = zustaendigSchema.safeParse(mitgliedIds);
-  if (!ids.success) return { ok: false, fehler: ids.error.issues[0]?.message ?? UNGUELTIG };
+  if (!ids.success) return pruefFehler(ids.error);
   return ohneWert(await aendere(viewer, () => setzeZustaendige(getDb(), vorhabenId, aufgabeId, ids.data)));
 }
 

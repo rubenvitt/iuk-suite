@@ -94,7 +94,7 @@ describe("Plan-Flyin", () => {
     expect(speichere).not.toHaveBeenCalled();
   });
   it("Feldfehler stehen am Feld: aria-invalid und aria-describedby zeigen auf den Text", async () => {
-    speichere.mockResolvedValue({ ok: false, grund: "ungueltig", fehler: "Bitte die markierten Felder prüfen.", feldFehler: { titel: "Bitte einen Titel eintragen." } });
+    speichere.mockResolvedValue({ ok: false, grund: "ungueltig", fehler: "Bitte einen Titel eintragen.", feldFehler: { titel: "Bitte einen Titel eintragen." } });
     await mount(<Rahmen />);
     await tippeUndVerlasse('input[name="titel"]', "  ");
     const titel = query('input[name="titel"]');

@@ -18,7 +18,7 @@ import type { Leser } from "./lesepfade/bestand";
 /** Ein Satz fuer beide Stellen: `fehler` neben dem Formular und `feldFehler.name`
  *  am Eingabefeld. Zwei verschiedene Formulierungen fuer denselben Grund waeren
  *  zwei Meldungen uebereinander, die sich widersprechen koennen. */
-export const NAME_VERGEBEN = "Dieser Name ist bereits vergeben.";
+export const NAME_VERGEBEN = "Diesen Namen gibt es schon. Wähl einen anderen.";
 
 /**
  * Die Form, in der zwei Namen als „derselbe" gelten: Leerzeichen an den Raendern

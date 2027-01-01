@@ -180,10 +180,10 @@ export async function POST(
     // DIE UNTERGRENZEN-REGEL (Spec §5.3), wortgleich mit der Vorgaenger-Action uebernommen.
     const fieldErrors: Record<string, string> = {};
     if (task.nachweisArt === "bild" && !hatDatei) {
-      fieldErrors.datei = "Für diese Aufgabe ist ein Foto erforderlich.";
+      fieldErrors.datei = "Für diese Aufgabe brauchst du ein Foto. Wähl bitte eins aus.";
     }
     if (task.nachweisArt === "text" && text === "") {
-      fieldErrors.text = "Für diese Aufgabe ist ein Text erforderlich.";
+      fieldErrors.text = "Für diese Aufgabe brauchst du einen Text als Nachweis.";
     }
     if (Object.keys(fieldErrors).length > 0) {
       return antwort(400, { ok: false, fieldErrors, values: { text } });

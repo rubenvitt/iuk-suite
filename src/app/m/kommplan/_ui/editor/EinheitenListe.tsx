@@ -12,6 +12,7 @@ import type { Aendere } from "./aendere";
 import { useBibliothek } from "./bibliothekKontext";
 import { neueId, neueIds } from "./ids";
 import { NETZFEHLER } from "../../_lib/ergebnis";
+import { AUSWAHL_SUCHE } from "@/core/formular/auswahl";
 
 /**
  * EINHEITEN (Spec §6.4): einzeln oder „Liste einfügen" (je Zeile erstes Wort Typ, Rest Rufname).
@@ -98,7 +99,7 @@ export function EinheitenListe({ inhalt, stelle, aendere, fokus, ladeSymbole }: 
         <div className="kp-bib-einheiten">
           <Select ref={bibFeld} className="kp-bib-einheiten-wahl" mode="multiple" aria-label="Einheiten aus der Bibliothek" value={bibWahl} onChange={setBibWahl}
             placeholder="Aus Bibliothek suchen"
-            showSearch={{ autoClearSearchValue: false, filterOption: (eingabe, o) => passt(eingabe, [String(o?.label ?? "")]) }}
+            showSearch={{ ...AUSWAHL_SUCHE, autoClearSearchValue: false }}
             options={bibOptionen(bib.einheiten, inhalt, stelle)} />
           <Button onClick={ausBib} disabled={bibWahl.length === 0}>Hinzufügen</Button>
         </div>

@@ -80,7 +80,7 @@ describe("Fachplan", () => {
     expect(revalidiert).toContain("/m/lagerbuch/verwaltung/fachplaene");
 
     const doppelt = await fachplanAnlegen({ name: " rtw " }, t.db);
-    expect(doppelt).toMatchObject({ ok: false, feldFehler: { name: "Dieser Name ist bereits vergeben." } });
+    expect(doppelt).toMatchObject({ ok: false, feldFehler: { name: "Diesen Namen gibt es schon. Wähl einen anderen." } });
 
     expect(await fachplanUmbenennen({ id, name: "KTW" }, t.db)).toMatchObject({ ok: false });
     expect(await fachplanUmbenennen({ id, name: "RTW 2026" }, t.db)).toEqual({ ok: true });
@@ -174,7 +174,7 @@ describe("Fächer", () => {
       await fachSpeichern({ fachplanId: a, name: "G1", seite: "links", reihenfolge: 1 }, t.db),
     ).id;
     expect(await fachSpeichern({ fachplanId: b, id: fachId, name: "X", seite: "links", reihenfolge: 1 }, t.db))
-      .toEqual({ ok: false, fehler: "Fach nicht gefunden." });
+      .toEqual({ ok: false, fehler: "Dieses Fach gibt es nicht mehr. Lade die Seite neu." });
   });
 
   it("Löschen lässt die Labels stehen", async () => {
@@ -203,10 +203,10 @@ describe("Zuweisung", () => {
   it("weist einen fehlenden Plan und einen Nicht-Fahrzeug-Ort zurück", async () => {
     einheit("rtw-1");
     expect(await fachplanZuweisen({ einheitId: "rtw-1", fachplanId: "fehlt" }, t.db))
-      .toEqual({ ok: false, fehler: "Fachplan nicht gefunden." });
+      .toEqual({ ok: false, fehler: "Diesen Fachplan gibt es nicht mehr. Lade die Seite neu." });
     const planId = await plan();
     expect(await fachplanZuweisen({ einheitId: "handlager", fachplanId: planId }, t.db))
-      .toEqual({ ok: false, fehler: "Einheit nicht gefunden." });
+      .toEqual({ ok: false, fehler: "Diese Einheit gibt es nicht mehr. Lade die Seite neu." });
   });
 });
 

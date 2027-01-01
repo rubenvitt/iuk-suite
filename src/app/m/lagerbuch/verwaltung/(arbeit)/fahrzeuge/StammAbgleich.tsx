@@ -58,7 +58,7 @@ export function StammAbgleich() {
         router.refresh();
       } else setFehler(e.fehler);
     } catch {
-      setFehler("Übernehmen ist fehlgeschlagen. Bitte noch einmal versuchen.");
+      setFehler("Das Übernehmen hat nicht geklappt. Versuch es bitte noch einmal.");
     } finally {
       setLaeuft(false);
     }

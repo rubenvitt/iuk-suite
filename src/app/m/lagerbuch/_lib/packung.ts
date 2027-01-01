@@ -71,7 +71,7 @@ export function pruefePackung(
   if (e === "" && m === null) return { ok: true, packung: null };
   if (e === "") return { ok: false, feld: "packungEinheit", fehler: "Bitte angeben, wie die Packung heißt." };
   if (e.length > EINHEIT_MAX_LAENGE) {
-    return { ok: false, feld: "packungEinheit", fehler: `Höchstens ${EINHEIT_MAX_LAENGE} Zeichen.` };
+    return { ok: false, feld: "packungEinheit", fehler: `Die Packung darf höchstens ${EINHEIT_MAX_LAENGE} Zeichen lang sein.` };
   }
   if (m === null) return { ok: false, feld: "packungMenge", fehler: `Bitte angeben, wie viele ${einheit} in einer ${e} sind.` };
   if (!Number.isInteger(m) || m < PACKUNG_MENGE_MIN || m > PACKUNG_MENGE_MAX) {

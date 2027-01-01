@@ -6,7 +6,7 @@ import { Alert, Button, DatePicker, Drawer, Input, Select, Switch } from "antd";
 import { enterUebernimmtNurDasFeld } from "@/core/formular/enter";
 import { flyinBreite } from "@/core/theme/flyin";
 import { LAENGE_ANLASS, PLAN_TYPEN, TYP_NAME, type Planangaben, type PlanTyp } from "../../_lib/angaben";
-import { NETZFEHLER, type FeldFehler, type SpeicherErgebnis } from "../../_lib/ergebnis";
+import { NETZFEHLER, ohneFeld, type FeldFehler, type SpeicherErgebnis } from "../../_lib/ergebnis";
 import { qrZielSatz } from "../../_lib/freigabe/texte";
 import { setzeOptionen } from "../../_lib/plan/operationen";
 import { ART_NAME, LAENGE, VERBINDUNGS_ARTEN, type PlanInhalt, type VerbindungsArt } from "../../_lib/plan/schema";
@@ -124,14 +124,15 @@ function Angaben({ angaben, speichereAngaben, onEntwurf }: Pick<PlanFormularProp
       .then((r) => {
         if (r.ok) { setFeldFehler({}); if (neueste() && stand === eingabe.current) onEntwurf(false); return; }
         vergiss();
-        if (r.grund === "ungueltig") setFeldFehler(r.feldFehler ?? {});
+        if (r.grund === "ungueltig") { setFeldFehler(r.feldFehler ?? {}); if (!r.feldFehler) setMeldung(r.fehler); }
         else if (r.grund === "konflikt") setMeldung("Nicht gespeichert: der Plan wurde inzwischen geändert. Entscheide oben, welche Fassung gilt.");
         else setMeldung("Diesen Plan gibt es nicht mehr, oder er wurde archiviert.");
       })
       .catch(() => { vergiss(); setMeldung("Nicht gespeichert — prüfe die Verbindung und ob du noch angemeldet bist."); })
       .finally(() => { unterwegs.current -= 1; });
   };
-  const geaendert = () => { eingabe.current += 1; onEntwurf(true); };
+  const weg = (name: string) => setFeldFehler((f) => ohneFeld(f, name));
+  const geaendert = (name: string) => { eingabe.current += 1; onEntwurf(true); weg(name); };
   // Dasselbe Paar wie in `NeuerPlan` (docs/design/feedback-admin.md 4.4): aria-invalid UND aria-describedby.
   const feld = (name: string) => ({
     id: `${basis}-${name}`, "aria-invalid": feldFehler[name] ? true : undefined,
@@ -144,15 +145,16 @@ function Angaben({ angaben, speichereAngaben, onEntwurf }: Pick<PlanFormularProp
       <legend>Planangaben</legend>
       <label className="kp-feldname" htmlFor={`${basis}-titel`}>Titel</label>
       <Input name="titel" value={titel} maxLength={LAENGE.titel} {...feld("titel")}
-        onChange={(e) => { setTitel(e.target.value); geaendert(); }} onBlur={() => sende(entwurf())}
+        onChange={(e) => { setTitel(e.target.value); geaendert("titel"); }} onBlur={() => sende(entwurf())}
         onPressEnter={(e) => { e.preventDefault(); sende(entwurf()); }} />
       {fehlerText("titel")}
       <label className="kp-feldname" htmlFor={`${basis}-typ`}>Art</label>
-      <Select id={`${basis}-typ`} value={typ} options={PLAN_TYPEN.map((t) => ({ value: t, label: TYP_NAME[t] }))}
+      <Select {...feld("typ")} value={typ} options={PLAN_TYPEN.map((t) => ({ value: t, label: TYP_NAME[t] }))}
         onChange={(v: PlanTyp) => { eingabe.current += 1; setTyp(v); sende({ ...entwurf(), typ: v }); }} />
+      {fehlerText("typ")}
       <label className="kp-feldname" htmlFor={`${basis}-anlass`}>Anlass</label>
       <Input name="anlass" value={anlass} maxLength={LAENGE_ANLASS} {...feld("anlass")}
-        onChange={(e) => { setAnlass(e.target.value); geaendert(); }} onBlur={() => sende(entwurf())}
+        onChange={(e) => { setAnlass(e.target.value); geaendert("anlass"); }} onBlur={() => sende(entwurf())}
         onPressEnter={(e) => { e.preventDefault(); sende(entwurf()); }} />
       {fehlerText("anlass")}
       <label className="kp-feldname" htmlFor={`${basis}-datum`}>Datum</label>

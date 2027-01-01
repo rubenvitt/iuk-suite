@@ -98,7 +98,7 @@ const BoxSchema = z.object({
   /** Die Einheit, AUS der genommen wird — Fahrzeug oder Tasche. */
   fahrzeugId: z.string().min(1),
   artikelId: z.string().min(1),
-  menge: z.coerce.number().int().positive("Menge muss größer als 0 sein").max(BUCHUNG_MENGE_MAX),
+  menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein.").max(BUCHUNG_MENGE_MAX, `Die Menge darf höchstens ${BUCHUNG_MENGE_MAX} sein.`),
   /**
    * GENAU DIESE Charge, oder `null` fuer FEFO ueber die Einheit.
    *
@@ -162,7 +162,7 @@ export async function bucheInEntnahmebox(
     const frueher = zeilenDerSendung(db, v.sendungId);
     if (frueher.length > 0) {
       if (frueher.some((z) => z.artikelId !== v.artikelId)) {
-        return { ok: false, grund: "eingabe", text: "Diese Buchung passt nicht zu diesem Artikel." };
+        return { ok: false, grund: "eingabe", text: "Diese Buchung gehört zu einem anderen Artikel. Bitte die Seite neu laden." };
       }
       return { ok: true, wert: { gebucht: abgangDerSendung(frueher) } };
     }
@@ -625,7 +625,7 @@ const EinraeumenSchema = z.object({
    * Der Deckel ist derselbe wie ueberall (`BUCHUNG_MENGE_MAX`): die fachliche
    * Grenze ist der Bestand, die technische diese Zahl.
    */
-  menge: z.coerce.number().int().positive("Menge muss größer als 0 sein").max(BUCHUNG_MENGE_MAX),
+  menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein.").max(BUCHUNG_MENGE_MAX, `Die Menge darf höchstens ${BUCHUNG_MENGE_MAX} sein.`),
   /**
    * PFLICHT, nicht optional — dieselbe Regel wie in `AuffuellSchema`: die
    * Handlager-Wurzel („Handlager (ohne Schrank)") ist eine ZEILE der Auswahl
@@ -640,7 +640,7 @@ const EinraeumenSchema = z.object({
    * zweimaligen Tippen. Verlangt wird es in der Transaktion, nicht hier: ob
    * es gebraucht wird, weiss erst die Datenbank.
    */
-  verfall: z.string().regex(MONAT_REGEX)
+  verfall: z.string().regex(MONAT_REGEX, "Der Verfall muss ein Monat sein, zum Beispiel 03/2027.")
     .refine((m) => !istOhneVerfall(m)).optional(),
   /** IDA-358: Wiederholungsschutz (`_lib/schreibpfade/sendung.ts`). Optional für offene alte Seiten. */
   sendungId: z.string().uuid().optional(),
@@ -992,7 +992,7 @@ const AussondernBoxSchema = z.object({
    * im Muell liegt — kein FEFO-Rueckfall, der eine andere hineinschreibt.
    */
   chargeId: z.string().min(1),
-  menge: z.coerce.number().int().positive("Menge muss größer als 0 sein").max(BUCHUNG_MENGE_MAX),
+  menge: z.coerce.number().int("Die Menge muss eine ganze Zahl sein.").positive("Die Menge muss mindestens 1 sein.").max(BUCHUNG_MENGE_MAX, `Die Menge darf höchstens ${BUCHUNG_MENGE_MAX} sein.`),
   /**
    * ⚠️ PFLICHT UND FREI, wie am Fahrzeug — nicht festgenagelt wie beim
    * Ablegen. Die zweite offene Frage des Tickets. Der Kommentar ist bei einer
@@ -1000,7 +1000,7 @@ const AussondernBoxSchema = z.object({
    * den muss man im Nachhinein belegen koennen; ein fester Text beantwortete
    * die Frage fuer jeden Fall gleich und damit fuer keinen.
    */
-  kommentar: z.string().trim().min(1, "Grund erforderlich"),
+  kommentar: z.string().trim().min(1, "Der Grund fehlt."),
   /** IDA-358: Wiederholungsschutz (`_lib/schreibpfade/sendung.ts`). Optional für offene alte Seiten. */
   sendungId: z.string().uuid().optional(),
 });
@@ -1032,7 +1032,7 @@ export async function aussondernAusEntnahmebox(
         const frueher = zeilenDerSendung(db, v.sendungId);
         if (frueher.length > 0) {
           if (frueher.some((z) => z.artikelId !== v.artikelId)) {
-            return { ok: false, grund: "eingabe", text: "Diese Buchung passt nicht zu diesem Artikel." };
+            return { ok: false, grund: "eingabe", text: "Diese Buchung gehört zu einem anderen Artikel. Bitte die Seite neu laden." };
           }
           return { ok: true, wert: { ausgesondert: abgangDerSendung(frueher) } };
         }
@@ -1130,7 +1130,7 @@ function frueherEingeraeumt(
   db: DB, zeilen: readonly SendungsZeile[], artikelId: string,
 ): HelferErgebnis<EinraeumWert> {
   if (zeilen.some((z) => z.artikelId !== artikelId)) {
-    return { ok: false, grund: "eingabe", text: "Diese Buchung passt nicht zu diesem Artikel." };
+    return { ok: false, grund: "eingabe", text: "Diese Buchung gehört zu einem anderen Artikel. Bitte die Seite neu laden." };
   }
   const ab = zeilen.find((z) => z.menge < 0);
   const zu = zeilen.find((z) => z.menge > 0);

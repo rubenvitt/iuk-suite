@@ -11,7 +11,7 @@ import { neuerZugangscode } from "@/core/helferlink/code";
 import type { VerpflegungDb } from "../_db/client";
 import { artikel, buchung, charge, helferLink, lagerort, vermerk } from "../_db/schema";
 import type { ArtikelEingabe, OrtEingabe } from "./eingabe";
-import { mengePasst } from "./eingabe";
+import { MENGE_ZU_KLEIN, mengePasst } from "./eingabe";
 import { einheitText, mhdStatus, runde, tageBis, zahlText, type AussonderGrund } from "./mhd";
 
 export class Abgelehnt extends Error {
@@ -128,7 +128,7 @@ function aktiverArtikel(db: Pick<VerpflegungDb, "select">, id: string) {
 }
 
 function pruefeMenge(m: number, einheit: string): void {
-  if (!mengePasst(m, einheit)) throw new Abgelehnt(`${einheitText(2, einheit)} nur ganz.`, "menge");
+  if (!mengePasst(m, einheit)) throw new Abgelehnt(`${einheitText(2, einheit)} gibt es nur ganz. Trag bitte eine Menge ohne Komma ein.`, "menge");
 }
 
 /**
@@ -162,7 +162,7 @@ export function eingang(
     const o = tx.select({ aktiv: lagerort.aktiv }).from(lagerort).where(eq(lagerort.id, e.ortId)).get();
     if (!o || !o.aktiv) throw new Abgelehnt("Diesen Lagerort gibt es nicht mehr.");
     pruefeMenge(menge, a.einheit);
-    if (menge <= 0) throw new Abgelehnt("Mindestens 0,001.", "menge");
+    if (menge <= 0) throw new Abgelehnt(MENGE_ZU_KLEIN, "menge");
     if (tageBis(e.mhd, w.heute) < 0) throw new Abgelehnt("Dieses Datum liegt in der Vergangenheit. Abgelaufene Ware nicht einbuchen.", "mhd");
     const da = tx.select({ id: charge.id, menge: charge.menge }).from(charge)
       .where(and(eq(charge.artikelId, e.artikelId), eq(charge.ortId, e.ortId), eq(charge.mhd, e.mhd))).get();
@@ -193,7 +193,7 @@ function abbuchen(
     const a = tx.select().from(artikel).where(eq(artikel.id, c.artikelId)).get();
     if (!a) throw new Abgelehnt("Diesen Artikel gibt es nicht mehr.");
     pruefeMenge(menge, a.einheit);
-    if (menge <= 0) throw new Abgelehnt("Mindestens 0,001.", "menge");
+    if (menge <= 0) throw new Abgelehnt(MENGE_ZU_KLEIN, "menge");
     if (menge > c.menge + 1e-9) throw new Abgelehnt(`Es liegen nur ${zahlText(c.menge)} ${einheitText(c.menge, a.einheit)} da.`, "menge");
     if (art === "ausgabe" && mhdStatus(c.mhd, a, w.heute).gesperrt) {
       throw new Abgelehnt("Das Verbrauchsdatum ist überschritten. Diese Packung nicht ausgeben, sondern aussondern.");

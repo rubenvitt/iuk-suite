@@ -125,29 +125,29 @@ export function istWebadresse(text: string): boolean {
 export const konfigurationEingabe = z
   .object({
     kartenZoom: z
-      .number({ error: "Bitte eine Zahl angeben." })
-      .min(KARTEN_ZOOM.min, `Zwischen ${KARTEN_ZOOM.min} und ${KARTEN_ZOOM.max}.`)
-      .max(KARTEN_ZOOM.max, `Zwischen ${KARTEN_ZOOM.min} und ${KARTEN_ZOOM.max}.`)
+      .number({ error: "Bitte die Zoomstufe als Zahl angeben." })
+      .min(KARTEN_ZOOM.min, `Die Zoomstufe muss zwischen ${KARTEN_ZOOM.min} und ${KARTEN_ZOOM.max} liegen.`)
+      .max(KARTEN_ZOOM.max, `Die Zoomstufe muss zwischen ${KARTEN_ZOOM.min} und ${KARTEN_ZOOM.max} liegen.`)
       .default(KARTEN_ZOOM.vorgabe),
     regionArs: z.string().trim().regex(/^\d{12}$/, "Der Regionalschlüssel hat genau 12 Ziffern."),
-    regionName: z.string().trim().min(1, "Bitte einen Namen angeben.").max(80, "Höchstens 80 Zeichen."),
+    regionName: z.string().trim().min(1, "Bitte einen Namen für die Region angeben.").max(80, "Der Name der Region darf höchstens 80 Zeichen lang sein."),
     warnschwelle: z.enum(SCHWELLEN_WERTE),
     module: z.object({ wetter: schalter, radar: schalter, warngebiete: schalter, warnliste: schalter, suchlage: schalter }),
     suchlage: z.object({ flugspuren: schalter, gebiete: schalter, drohnenbild: schalter }),
     mitmachen: z
       .object({
         an: schalter,
-        adresse: z.string().trim().max(300, "Höchstens 300 Zeichen.").default(""),
-        text: z.string().trim().max(MITMACHEN_MAX_ZEICHEN, `Höchstens ${MITMACHEN_MAX_ZEICHEN} Zeichen.`).default(""),
+        adresse: z.string().trim().max(300, "Die Webadresse darf höchstens 300 Zeichen lang sein.").default(""),
+        text: z.string().trim().max(MITMACHEN_MAX_ZEICHEN, `Der Satz neben dem Code darf höchstens ${MITMACHEN_MAX_ZEICHEN} Zeichen lang sein.`).default(""),
       })
       .default({ an: false, adresse: "", text: "" }),
     /** Leer: der bisherige Link bleibt. Sonst ein neuer Großbild-Link. */
-    suchlageLink: z.string().max(500).default(""),
+    suchlageLink: z.string().max(500, "Das ist kein Großbild-Link. Kopier ihn bitte noch einmal aus Suchlage.").default(""),
     /** Trennt die Verbindung zu Suchlage (Adresse und Token weg). */
     suchlageTrennen: z.boolean().default(false),
     verkehr: z.object({ fluss: schalter, baustellen: schalter }).default({ fluss: false, baustellen: false }),
     /** Leer: der bisherige Schlüssel bleibt. Sonst ein neuer TomTom-Schlüssel. */
-    tomtomSchluessel: z.string().trim().max(200).default(""),
+    tomtomSchluessel: z.string().trim().max(200, "Das ist kein TomTom-Schlüssel. Er ist zu lang.").default(""),
     /** Entfernt den hinterlegten Schlüssel. */
     tomtomEntfernen: z.boolean().default(false),
   })

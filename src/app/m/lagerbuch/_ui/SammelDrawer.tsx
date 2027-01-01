@@ -20,6 +20,8 @@ import { SCHRIFT } from "../_lib/schrift";
 import { Chip } from "./Chip";
 import { KategorieEingabe } from "./KategorieEingabe";
 import styles from "./verwaltung.module.css";
+import { FeldSatz } from "./FeldSatz";
+import { useFeldMarkierung } from "./feldFehler";
 
 /**
  * Die Vorschau traegt dieselbe Aussage zweimal: als Chipliste in der Zeile und
@@ -84,6 +86,7 @@ export function SammelDrawer({
   const [aktivWert, setAktivWert] = useState(true);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [feldFehler, setFeldFehler] = useState<Record<string, string>>({});
 
   const aenderung = useMemo(
     () => sammelAenderungBauen({
@@ -100,11 +103,14 @@ export function SammelDrawer({
   // „unveraendert", sondern ein Artikel ohne Lagerplatz — die Action weist es
   // ohnehin ab, aber erst nach dem Klick.
   const fachLeer = fachAn && fachWert.trim() === "";
+  const fachMarke = useFeldMarkierung(fachLeer ? "Das Fach fehlt." : feldFehler["aenderung.fach"]);
+  const kategorieMarke = useFeldMarkierung(feldFehler["aenderung.kategorie"]);
   const speicherbar = vorschau.felder.length > 0 && vorschau.betroffen > 0 && !fachLeer;
 
   async function speichern(): Promise<void> {
     setBusy(true);
     setFehler(null);
+    setFeldFehler({});
     try {
       const ergebnis = await sammelAendereArtikel({
         ids: zeilen.map((zeile) => zeile.id),
@@ -113,6 +119,7 @@ export function SammelDrawer({
       setBusy(false);
       if (!ergebnis.ok) {
         setFehler(ergebnis.fehler);
+        setFeldFehler(ergebnis.feldFehler ?? {});
         return;
       }
       onFertig(ergebnis.wert.betroffen);
@@ -167,22 +174,22 @@ export function SammelDrawer({
               <KategorieEingabe
                 kategorien={kategorien}
                 value={kategorieWert}
-                onChange={setKategorieWert}
+                onChange={(wert) => { setKategorieWert(wert); setFeldFehler({}); }}
                 aria-label="Kategorie für alle ausgewählten Artikel"
+                {...kategorieMarke.eingabe}
               />
+              <FeldSatz {...kategorieMarke} />
             </FeldZeile>
 
             <FeldZeile an={fachAn} onAn={setFachAn} beschriftung={SAMMEL_FELDNAMEN.fach}>
               <Input
                 value={fachWert}
-                onChange={(ereignis) => setFachWert(ereignis.target.value.toUpperCase())}
+                onChange={(ereignis) => { setFachWert(ereignis.target.value.toUpperCase()); setFeldFehler({}); }}
                 aria-label="Fach für alle ausgewählten Artikel"
                 autoComplete="off"
-                status={fachLeer ? "error" : undefined}
+                {...fachMarke.eingabe}
               />
-              {fachLeer ? (
-                <div style={SCHRIFT.neben}>Fach darf nicht leer sein.</div>
-              ) : null}
+              <FeldSatz {...fachMarke} />
             </FeldZeile>
 
             <FeldZeile an={aktivAn} onAn={setAktivAn} beschriftung={SAMMEL_FELDNAMEN.aktiv}>

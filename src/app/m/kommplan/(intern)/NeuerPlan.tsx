@@ -10,7 +10,7 @@ import { enterUebernimmtNurDasFeld } from "@/core/formular/enter";
 import { flyinBreite } from "@/core/theme/flyin";
 import { legePlanAnAction } from "../_actions/plan";
 import { LAENGE_ANLASS, PLAN_TYPEN, TYP_NAME, type PlanTyp } from "../_lib/angaben";
-import type { FeldFehler } from "../_lib/ergebnis";
+import { ohneFeld, type FeldFehler } from "../_lib/ergebnis";
 import { LAENGE } from "../_lib/plan/schema";
 import type { VorlageWahl } from "../_lib/planverwaltung";
 import { ersetzeDatumImTitel } from "../_lib/tagesfassung";
@@ -81,6 +81,7 @@ export function NeuerPlanFormular({ onAngelegt, onAbbrechen, titelRef, vorlagen 
       .then((r) => {
         if (r.ok) { entwurf.verwerfen(); onAngelegt(r.id); return; }
         setFehler(r.fehler); setFeldFehler(r.feldFehler); setLaeuft(false);
+        document.getElementById(`${basis}-${Object.keys(r.feldFehler)[0]}`)?.focus();
       })
       .catch(() => { setFehler("Der Plan ließ sich nicht anlegen. Prüfe die Verbindung und versuche es noch einmal."); setLaeuft(false); });
   }
@@ -89,31 +90,36 @@ export function NeuerPlanFormular({ onAngelegt, onAbbrechen, titelRef, vorlagen 
     id: `${basis}-${name}`, "aria-invalid": feldFehler[name] ? true : undefined,
     "aria-describedby": feldFehler[name] ? `${basis}-${name}-fehler` : undefined,
   });
+  const weg = (name: string) => setFeldFehler((f) => ohneFeld(f, name));
+  /** Gemeldete Felder, die dieses Formular gerade nicht zeigt, stehen in der Meldung oben. */
+  const amFeld = ["titel", "typ", "anlass", "datum", ...(vorlagen.length > 0 ? ["vorlage"] : [])];
+  const nurOben = Object.keys(feldFehler).length === 0 || Object.keys(feldFehler).some((f) => !amFeld.includes(f));
   const fehlerText = (name: string) => (feldFehler[name] ? <p id={`${basis}-${name}-fehler`} className="kp-feldfehler">{feldFehler[name]}</p> : null);
 
   return (
     <form aria-label="Neuer Plan" onSubmit={absenden} className="kp-formular">
       <EntwurfHinweis entwurf={entwurf} />
-      {fehler && Object.keys(feldFehler).length === 0 ? <Alert type="warning" showIcon title={fehler} /> : null}
+      {fehler && nurOben ? <Alert type="warning" showIcon title={fehler} /> : null}
       {vorlagen.length > 0 ? (
         <>
           <label className="kp-feldname" htmlFor={`${basis}-vorlage`}>Vorlage</label>
-          <Select value={vorlage} onChange={waehleVorlage} {...feld("vorlage")}
+          <Select value={vorlage} onChange={(v) => { waehleVorlage(v); weg("vorlage"); }} {...feld("vorlage")}
             options={[{ value: "", label: "Leerer Plan" }, ...vorlagen.map((v) => ({ value: v.id, label: v.titel }))]} />
           {fehlerText("vorlage")}
         </>
       ) : null}
       <label className="kp-feldname" htmlFor={`${basis}-titel`}>Titel</label>
-      <Input ref={titelRef} name="titel" value={titel} maxLength={LAENGE.titel} onChange={(e) => setTitel(e.target.value)} {...feld("titel")} />
+      <Input ref={titelRef} name="titel" value={titel} maxLength={LAENGE.titel} onChange={(e) => { setTitel(e.target.value); weg("titel"); }} {...feld("titel")} />
       {fehlerText("titel")}
       <label className="kp-feldname" htmlFor={`${basis}-typ`}>Art</label>
-      <Select id={`${basis}-typ`} value={typ} onChange={setTyp} options={PLAN_TYPEN.map((t) => ({ value: t, label: TYP_NAME[t] }))} />
+      <Select value={typ} onChange={(t: PlanTyp) => { setTyp(t); weg("typ"); }} options={PLAN_TYPEN.map((t) => ({ value: t, label: TYP_NAME[t] }))} {...feld("typ")} />
+      {fehlerText("typ")}
       <label className="kp-feldname" htmlFor={`${basis}-anlass`}>Anlass</label>
-      <Input name="anlass" value={anlass} maxLength={LAENGE_ANLASS} onChange={(e) => setAnlass(e.target.value)} {...feld("anlass")} />
+      <Input name="anlass" value={anlass} maxLength={LAENGE_ANLASS} onChange={(e) => { setAnlass(e.target.value); weg("anlass"); }} {...feld("anlass")} />
       {fehlerText("anlass")}
       <label className="kp-feldname" htmlFor={`${basis}-datum`}>Datum</label>
       {/* feld() auch hier: aria-invalid UND aria-describedby auf den Fehlertext (docs/design/feedback-admin.md 4.4) */}
-      <DatePicker {...feld("datum")} popupAlign={WAEHLER_IM_BILD} value={datum} onChange={setDatum} format="DD.MM.YYYY" onKeyDown={enterUebernimmtNurDasFeld}
+      <DatePicker {...feld("datum")} popupAlign={WAEHLER_IM_BILD} value={datum} onChange={(d: Dayjs | null) => { setDatum(d); weg("datum"); }} format="DD.MM.YYYY" onKeyDown={enterUebernimmtNurDasFeld}
         status={feldFehler.datum ? "error" : undefined} />
       {fehlerText("datum")}
       <div className="kp-formular-knoepfe">

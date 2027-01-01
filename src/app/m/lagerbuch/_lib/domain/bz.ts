@@ -188,7 +188,7 @@ export function bzKontrollPflicht(g: {
 
 export const KONTROLLWERT_FEHLT = "Bitte den Messwert eingeben.";
 export const KONTROLLWERT_EINER_FEHLT = "Bitte mindestens einen Messwert eingeben.";
-export const KOMPRESSE_FEHLT = "Bitte Verfallsmonat auswählen.";
+export const KOMPRESSE_FEHLT = "Der Verfall der Kompressen fehlt.";
 
 /** Die Feldfehler fuer fehlende Pflichtwerte — leer, wenn alles da ist. */
 export function fehlendeKontrollwerte(

@@ -56,9 +56,9 @@ const inFeld = (e: KeyboardEvent) => (e.target as Element).closest("input, texta
  */
 export function PlanEditor({ plan, fahrzeuge, schliessen }: { plan: Hallenplan; fahrzeuge: HallenFahrzeug[]; schliessen: (ergebnis?: "gespeichert" | "geloescht") => void }) {
   const { modal } = App.useApp();
-  const { laeuft, feldFehler, fuehreAus } = useAktion();
   const [v, schritt] = useReducer(verlauf, { teile: plan.teile, name: plan.name }, beginnVerlauf);
   const { teile, name } = v.jetzt;
+  const { laeuft, feldFehler, fuehreAus } = useAktion({ name }, () => "hp-halle");
   const [wahl, setWahl] = useState<string | null>(null);
   const [werkzeug, setWerkzeug] = useState<TeilArt | null>(null);
   const [entwurf, setEntwurf] = useState<Entwurf | null>(null);
@@ -352,9 +352,10 @@ export function PlanEditor({ plan, fahrzeuge, schliessen }: { plan: Hallenplan; 
                   <label htmlFor="hp-halle">Name der Halle</label>
                   <Input
                     id="hp-halle" maxLength={NAME_MAX} value={name} status={feldFehler.name || name.trim() === "" ? "error" : undefined}
+                    aria-invalid={feldFehler.name ? true : undefined} aria-describedby={feldFehler.name ? "hp-halle-fehler" : undefined}
                     onChange={(e) => schritt({ was: "setze", stand: { teile, name: e.target.value }, schluessel: "halle.name" })}
                   />
-                  {feldFehler.name ? <strong className={s.warnung}>{feldFehler.name}</strong> : null}
+                  {feldFehler.name ? <strong id="hp-halle-fehler" className={s.warnung}>{feldFehler.name}</strong> : null}
                 </div>
                 {plan.stand > 0 ? <Button icon={<Icons8Ikone name="trash" />} onClick={loeschen}>Halle löschen</Button> : null}
               </section>

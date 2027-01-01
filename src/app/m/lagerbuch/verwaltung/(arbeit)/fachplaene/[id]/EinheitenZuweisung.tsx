@@ -88,7 +88,6 @@ export function EinheitenZuweisung({
             style={{ minInlineSize: 280, flex: "1 1 280px" }}
             value={wahl}
             onChange={setWahl}
-            optionFilterProp="label"
             options={verfuegbar.map((e) => ({
               value: e.id,
               label: [e.name, e.passt ? "passt zum Typ" : null, e.andererPlan ? `bisher ${e.andererPlan}` : null]

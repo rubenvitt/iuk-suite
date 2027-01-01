@@ -16,6 +16,7 @@
  */
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import "@/core/formular/fehler";
 import { einstellung } from "../../_db/schema";
 import { QualiFehler, listeQualifikationen, type Db } from "./daten";
 
@@ -23,9 +24,9 @@ export const QUALI_ZUORDNUNG_SCHLUESSEL = "qualiZuordnung";
 
 const quali = z.string().trim().min(1).max(20);
 export const qualiRegelnSchema = z.array(z.object({
-  hiorg: z.string().trim().min(1, "Name der HiOrg-Qualifikation fehlt").max(120, "Höchstens 120 Zeichen"),
+  hiorg: z.string().trim().min(1, "Name der HiOrg-Qualifikation fehlt").max(120, "Der Name der HiOrg-Qualifikation darf höchstens 120 Zeichen lang sein."),
   kurz: quali.nullable(),
-})).max(200, "Höchstens 200 Regeln");
+})).max(200, "Mehr als 200 Regeln sind nicht möglich.");
 export type QualiRegel = z.infer<typeof qualiRegelnSchema>[number];
 
 /** Der Schlüssel, unter dem eine HiOrg-Qualifikation einer Regel begegnet. */

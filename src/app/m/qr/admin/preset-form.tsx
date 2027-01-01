@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Checkbox, Input, Typography } from "antd";
+import { Alert, Button, Checkbox, Input, Typography } from "antd";
 import { createPresetAction, updatePresetAction } from "@/app/m/qr/actions";
 import { fingerabdruck, loescheEntwurf } from "@/core/entwurf/ablage";
 import { EntwurfHinweis } from "@/core/entwurf/EntwurfHinweis";
 import { useEntwurf } from "@/core/entwurf/useEntwurf";
+import type { FeldFehler } from "@/core/formular/fehler";
 import { payloadToQrString } from "@/app/m/qr/_lib/payload";
-import { exceedsQrCapacity, QR_MAX_LENGTH } from "@/app/m/qr/_lib/qr";
+import { exceedsQrCapacity, ZU_LANG } from "@/app/m/qr/_lib/qr";
 import { RAHMEN } from "@/app/m/qr/_lib/style";
 import { ergaenzeSchema, istWebAdresse, KEINE_WEB_ADRESSE } from "@/app/m/qr/_lib/url";
 import { SPACE, TAP, TAP_ROW, TAP_XL } from "@/core/theme/tokens";
@@ -109,6 +110,18 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
   const [value, setValue] = useState(plain);
   // Die Meldung „keine Web-Adresse" erst nach dem Verlassen des Felds, nicht bei jedem Buchstaben.
   const [adresseGeprueft, setAdresseGeprueft] = useState(false);
+  // Was der Server abgelehnt hat; ein geändertes Feld verliert seine Markierung.
+  const [fehler, setFehler] = useState<{ fehler: string; feldFehler?: FeldFehler } | null>(null);
+  const geaendert = (feld: string) =>
+    setFehler((alt) => (alt && (!alt.feldFehler || "_" in alt.feldFehler || feld in alt.feldFehler) ? null : alt));
+  const marke = (feld: string) =>
+    fehler?.feldFehler?.[feld]
+      ? ({ status: "error", "aria-invalid": true, "aria-describedby": `preset-fehler-${feld}` } as const)
+      : {};
+  const satz = (feld: string) =>
+    fehler?.feldFehler?.[feld] ? (
+      <Typography.Text type="danger" id={`preset-fehler-${feld}`}>{fehler.feldFehler[feld]}</Typography.Text>
+    ) : null;
 
   const [ssid, setSsid] = useState(wifi?.ssid ?? "");
   const [password, setPassword] = useState(wifi?.password ?? "");
@@ -144,13 +157,18 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
   });
   async function absenden(daten: FormData): Promise<void> {
     setGesichert(false);
+    setFehler(null);
     if (keineAdresse) {
       setAdresseGeprueft(true);
       return;
     }
     // Dieselbe Ergänzung wie beim Verlassen des Felds — wer mit Enter absendet, verlässt es nie.
     if (kind === "url") daten.set("value", ergaenzeSchema(String(daten.get("value") ?? "")));
-    await (preset ? updatePresetAction : createPresetAction)(daten);
+    const antwort = await (preset ? updatePresetAction : createPresetAction)(daten);
+    if (!antwort.ok) {
+      setFehler(antwort);
+      return;
+    }
     if (preset) {
       loescheEntwurf(schluessel);
       setGesichert(true);
@@ -204,7 +222,8 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
 
       <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
         <span style={{ fontWeight: 600 }}>Bezeichnung</span>
-        <Input name="label" size="large" required maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
+        <Input name="label" size="large" required maxLength={80} value={label} {...marke("label")} onChange={(e) => { geaendert("label"); setLabel(e.target.value); }} />
+        {satz("label")}
       </label>
 
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
@@ -269,7 +288,8 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
             status={adresseGeprueft && keineAdresse ? "error" : undefined}
             aria-invalid={adresseGeprueft && keineAdresse}
             aria-describedby={adresseGeprueft && keineAdresse ? "preset-keine-adresse" : undefined}
-            onChange={(e) => setValue(e.target.value)}
+            {...marke("value")}
+            onChange={(e) => { geaendert("value"); setValue(e.target.value); }}
             onBlur={() => {
               setAdresseGeprueft(true);
               if (value.trim() !== "") setValue(ergaenzeSchema(value));
@@ -279,7 +299,7 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
             <Typography.Text type="danger" id="preset-keine-adresse" data-testid="preset-keine-adresse">
               {KEINE_WEB_ADRESSE}
             </Typography.Text>
-          ) : null}
+          ) : satz("value")}
         </label>
       )}
 
@@ -291,8 +311,10 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
             size="large"
             required
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            {...marke("value")}
+            onChange={(e) => { geaendert("value"); setValue(e.target.value); }}
           />
+          {satz("value")}
         </label>
       )}
 
@@ -305,8 +327,10 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
             size="large"
             required
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            {...marke("value")}
+            onChange={(e) => { geaendert("value"); setValue(e.target.value); }}
           />
+          {satz("value")}
         </label>
       )}
 
@@ -322,10 +346,12 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
             <Input
               size="large"
               value={ssid}
-              onChange={(e) => setSsid(e.target.value)}
+              {...marke("ssid")}
+              onChange={(e) => { geaendert("ssid"); setSsid(e.target.value); }}
               required
               autoComplete="off"
             />
+            {satz("ssid")}
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
             <span>Passwort</span>
@@ -372,7 +398,8 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
           <legend style={{ fontWeight: 600 }}>Kontakt</legend>
           <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
             <span>Name</span>
-            <Input size="large" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input size="large" value={name} {...marke("name")} onChange={(e) => { geaendert("name"); setName(e.target.value); }} required />
+            {satz("name")}
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
             <span>Telefon</span>
@@ -398,11 +425,11 @@ export function PresetForm({ preset }: { preset?: Preset } = {}) {
 
       {tooLong ? (
         <Typography.Text type="danger" data-testid="preset-too-long">
-          Zu lang für einen QR-Code (max. {QR_MAX_LENGTH} Bytes — Umlaute zählen doppelt, Emoji
-          vierfach).
+          {ZU_LANG}
         </Typography.Text>
       ) : null}
 
+      {fehler ? <Alert type="error" showIcon title={fehler.fehler} /> : null}
       <Button htmlType="submit" type="primary" size="large" block disabled={tooLong}>
         {preset ? "Speichern" : "Anlegen"}
       </Button>

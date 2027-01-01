@@ -338,7 +338,7 @@ describe("radio-Geraetakte: die Feldregeln des Bestands", () => {
       (quelle.match(/required:\s*true/g) ?? []).length,
       "genau EIN Pflichtfeld (DeviceFields.tsx:64)",
     ).toBe(1);
-    expect(quelle, "der Pflichtfeldtext des Bestands").toMatch(/ISSI ist erforderlich/);
+    expect(quelle, "der Pflichtfeldtext des Bestands").toMatch(/Gib die ISSI ein\./);
     expect(quelle.indexOf('name="issi"')).toBeLessThan(quelle.indexOf("required:"));
   });
 
@@ -649,11 +649,11 @@ describe("radio-Geraetakte: das Notizfeld", () => {
      * dreimal ausgeschrieben (`_ui/RueckgabeDialog.tsx`, `_ui/AusleihVorgang.tsx`,
      * `NeuGeraetModal.tsx:40-45`). Der Text kommt aus der Action selbst.
      */
-    notizMock.mockResolvedValue({ ok: false, fehler: "Anmerkung fehlgeschlagen" });
+    notizMock.mockResolvedValue({ ok: false, fehler: "Die Anmerkung wurde nicht gespeichert. Lade die Seite neu und versuch es noch einmal." });
     await mount(<NotizFeld geraetId="g-1" anmerkung={null} rolle="updater" />);
     await fill('[data-rolle="radio-notiz-eingabe"]', "Text");
     await click('[data-rolle="radio-notiz-anhaengen"]');
-    expect(query('[data-rolle="radio-notiz-fehler"]').textContent).toBe("Anmerkung fehlgeschlagen");
+    expect(query('[data-rolle="radio-notiz-fehler"]').textContent).toBe("Die Anmerkung wurde nicht gespeichert. Lade die Seite neu und versuch es noch einmal.");
   });
 });
 
@@ -1175,7 +1175,7 @@ describe("radio-Geraetakte: das Formular im DOM", () => {
   });
 
   it("zeigt bei ok:false den Satz DER ACTION", async () => {
-    aendernMock.mockResolvedValue({ ok: false, fehler: "ISSI bereits vergeben" });
+    aendernMock.mockResolvedValue({ ok: false, fehler: "Nicht gespeichert." });
     await mount(
       <GeraetFormular
         geraet={werte()}
@@ -1186,7 +1186,19 @@ describe("radio-Geraetakte: das Formular im DOM", () => {
     );
     await fill("#tei", "TEI-4711");
     await click('[data-rolle="radio-formular-speichern"]');
-    expect(query('[data-rolle="radio-formular-fehler"]').textContent).toBe("ISSI bereits vergeben");
+    expect(query('[data-rolle="radio-formular-fehler"]').textContent).toBe("Nicht gespeichert.");
+  });
+
+  it("stellt einen Satz zur ISSI an das Feld (IDA-537)", async () => {
+    aendernMock.mockResolvedValue({ ok: false, fehler: "Diese ISSI ist schon bei einem anderen Gerät eingetragen.", feld: "issi" });
+    await mount(
+      <GeraetFormular geraet={werte()} rolle="admin" vorschlaege={LEERE_VORSCHLAEGE} versionen={[]} />,
+    );
+    await fill("#issi", "1000099");
+    await click('[data-rolle="radio-formular-speichern"]');
+    expect(query("#issi").getAttribute("aria-invalid")).toBe("true");
+    expect(query(".ant-form-item-explain").textContent).toBe("Diese ISSI ist schon bei einem anderen Gerät eingetragen.");
+    expect(document.activeElement).toBe(query("#issi"));
   });
 
   it("eine angehaengte Anmerkung ueberlebt ein spaeteres Speichern des Formulars", async () => {

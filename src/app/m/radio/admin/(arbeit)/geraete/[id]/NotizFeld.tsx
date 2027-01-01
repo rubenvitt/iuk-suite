@@ -56,13 +56,16 @@ export function NotizFeld({ geraetId, anmerkung, rolle }: NotizFeldProps) {
 
   const anhaengen = async () => {
     /*
-     * ⛔ 1:1 aus `UpdateNotePanel.tsx:17-19`: leerer Text laeuft gar nicht erst los, und
-     * gesendet wird der GETRIMMTE. ⚠️ Die Wahrheit ist die serverseitige Pruefung in
+     * ⛔ `UpdateNotePanel.tsx:17-19`: leerer Text laeuft gar nicht erst los (seit IDA-537 mit
+     * einem Satz dazu), und gesendet wird der GETRIMMTE. ⚠️ Die Wahrheit ist die serverseitige Pruefung in
      * `notizAnfuegenAction` — „eine Regel, die nur im Client steht, ist keine Regel"
      * (`Spec:3583-3585`). Diese hier spart den Rundlauf.
      */
     const sauber = text.trim();
-    if (sauber === "") return;
+    if (sauber === "") {
+      setFehler("Schreib zuerst eine Anmerkung.");
+      return;
+    }
     setLaeuft(true);
     setFehler(null);
     const ergebnis = await notizAnfuegenAction(geraetId, sauber);
@@ -103,7 +106,13 @@ export function NotizFeld({ geraetId, anmerkung, rolle }: NotizFeldProps) {
         <Input
           placeholder="Anmerkung anhängen (z. B. ISSI weicht ab)…"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setFehler(null);
+          }}
+          status={fehler !== null ? "error" : undefined}
+          aria-invalid={fehler !== null ? true : undefined}
+          aria-describedby={fehler !== null ? "radio-notiz-fehler" : undefined}
           onPressEnter={anhaengen}
           data-rolle="radio-notiz-eingabe"
         />
@@ -117,7 +126,7 @@ export function NotizFeld({ geraetId, anmerkung, rolle }: NotizFeldProps) {
         </Button>
       </Space.Compact>
       {fehler !== null && (
-        <p className={s.dialogFehler} role="alert" data-rolle="radio-notiz-fehler">
+        <p id="radio-notiz-fehler" className={s.dialogFehler} role="alert" data-rolle="radio-notiz-fehler">
           {fehler}
         </p>
       )}

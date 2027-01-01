@@ -33,7 +33,7 @@ const TAUSENDER = /^\d{1,3}(\.\d{3})+$/;
 export function leseStunden(text: string): StundenLesung {
   let t = text.replace(/\s+/g, "").replace(/h$/i, "");
   if (t === "") return { art: "leer" };
-  if (t.startsWith("-")) return { art: "ungueltig", fehler: "Nicht negativ." };
+  if (t.startsWith("-")) return { art: "ungueltig", fehler: "Nicht unter 0 möglich." };
   if (t.includes(",")) {
     // „1.234,5“: Punkte trennen Tausender, und nur dann, wenn sie richtig stehen.
     const [ganz, ...rest] = t.split(",");
@@ -46,7 +46,7 @@ export function leseStunden(text: string): StundenLesung {
   const roh = Number(t);
   if (!Number.isFinite(roh)) return ungueltig();
   const wert = Math.round(roh);
-  if (wert > STUNDEN_MAX) return { art: "ungueltig", fehler: `Höchstens ${STUNDEN_MAX.toLocaleString("de-DE")} h.` };
+  if (wert > STUNDEN_MAX) return { art: "ungueltig", fehler: `Die Betriebsstunden dürfen höchstens ${STUNDEN_MAX.toLocaleString("de-DE")} h sein.` };
   return { art: "zahl", wert, gerundet: wert !== roh };
 }
 

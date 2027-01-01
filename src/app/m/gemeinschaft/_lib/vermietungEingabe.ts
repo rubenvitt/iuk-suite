@@ -4,6 +4,7 @@
  * rechnet nicht mit, damit eine falsch eingestellte Gerätezone nichts verschiebt.
  */
 import { z } from "zod";
+import { zodFehler } from "@/core/formular/fehler";
 import { zeitpunkt } from "./zeit";
 
 const STUNDE = 3_600_000;
@@ -17,14 +18,13 @@ export const PERSONEN_MAX = 200;
 /** Eine Sperrzeit dauert höchstens ein Vierteljahr (Renovierung). */
 export const SPERRE_MAX_DAUER = 92 * TAG;
 
-const text = (max: number, meldung = "Bitte ausfüllen.") => z.string().trim().min(1, meldung).max(max, `Höchstens ${max} Zeichen.`);
-const frei = (max: number) => z.string().trim().max(max, `Höchstens ${max} Zeichen.`);
-const tag = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Bitte ein Datum wählen.")
-  .refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s), "Bitte ein Datum wählen.");
-const uhr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Bitte eine Uhrzeit wählen.")
-  .refine((s) => Number(s.slice(3)) % 15 === 0, "Bitte auf eine Viertelstunde legen.");
+const text = (max: number, feld: string, meldung: string) => z.string().trim().min(1, meldung).max(max, `${feld} darf höchstens ${max} Zeichen lang sein.`);
+const tag = (wofuer: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, `Bitte ein Datum für ${wofuer} wählen.`)
+  .refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s), `Bitte ein Datum für ${wofuer} wählen.`);
+const uhr = (wofuer: string) => z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, `Bitte eine Uhrzeit für ${wofuer} wählen.`)
+  .refine((s) => Number(s.slice(3)) % 15 === 0, `Bitte die Uhrzeit für ${wofuer} auf eine Viertelstunde legen, zum Beispiel 18:15.`);
 
-const zeitfelder = { vonTag: tag, vonUhr: uhr, bisTag: tag, bisUhr: uhr };
+const zeitfelder = { vonTag: tag("den Beginn"), vonUhr: uhr("den Beginn"), bisTag: tag("das Ende"), bisUhr: uhr("das Ende") };
 
 /**
  * Grob, ob das Kontaktfeld erreichbar aussieht (IDA-387: „abc“ ging durch und stand so auf der Statusseite):
@@ -37,12 +37,12 @@ export function istKontakt(s: string): boolean {
 
 export const anfrageFelder = z.object({
   ...zeitfelder,
-  anlass: text(120, "Bitte den Anlass nennen."),
-  personen: z.coerce.number({ message: "Bitte eine Zahl eingeben." }).int("Bitte eine ganze Zahl.").min(1, "Mindestens 1.").max(PERSONEN_MAX, `Höchstens ${PERSONEN_MAX}. Für mehr ist die Bar zu klein.`),
-  person: text(120, "Bitte deinen Namen eingeben."),
-  kontakt: z.string().trim().min(3, "Bitte Telefon oder E-Mail eingeben.").max(200, "Höchstens 200 Zeichen.")
+  anlass: text(120, "Der Anlass", "Bitte den Anlass nennen."),
+  personen: z.coerce.number({ message: "Bitte die Personenzahl als Zahl eingeben." }).int("Bitte die Personenzahl als ganze Zahl eingeben.").min(1, "Bitte mindestens eine Person angeben.").max(PERSONEN_MAX, `Bitte höchstens ${PERSONEN_MAX} Personen angeben. Für mehr ist die Bar zu klein.`),
+  person: text(120, "Der Name", "Bitte deinen Namen eingeben."),
+  kontakt: z.string().trim().min(3, "Bitte Telefon oder E-Mail eingeben.").max(200, "Telefon oder E-Mail darf höchstens 200 Zeichen lang sein.")
     .refine(istKontakt, "Bitte eine Telefonnummer oder E-Mail-Adresse eingeben."),
-  hinweis: frei(1000).default(""),
+  hinweis: z.string().trim().max(1000, "Der Hinweis darf höchstens 1000 Zeichen lang sein.").default(""),
   /** Honigtopf: im Formular unsichtbar, ein Mensch lässt es leer. */
   webseite: z.string().max(500).default(""),
 });
@@ -55,12 +55,7 @@ export type Pruefung<T> = { ok: true; wert: T } | { ok: false; feldFehler: FeldF
 export type AnfrageWert = Omit<AnfrageFelder, keyof typeof zeitfelder | "webseite"> & { von: number; bis: number; webseite: string };
 
 function feldkarte(e: z.ZodError): FeldFehler {
-  const karte: FeldFehler = {};
-  for (const p of e.issues) {
-    const feld = p.path.join(".") || "_";
-    if (!(feld in karte)) karte[feld] = p.message;
-  }
-  return karte;
+  return zodFehler(e) ?? {};
 }
 
 /** Zeitraum aus den vier Feldern, mit den Grenzen, die für beide Formen gelten. */
@@ -84,7 +79,7 @@ export function pruefeAnfrage(roh: unknown, jetzt: number): Pruefung<AnfrageWert
   return { ok: true, wert: { anlass: d.anlass, personen: d.personen, person: d.person, kontakt: d.kontakt, hinweis: d.hinweis, webseite: d.webseite, ...z.wert } };
 }
 
-export const sperrzeitFelder = z.object({ ...zeitfelder, grund: text(120, "Bitte einen Grund nennen.").pipe(z.string().min(3, "Mindestens 3 Zeichen.")) });
+export const sperrzeitFelder = z.object({ ...zeitfelder, grund: text(120, "Der Grund", "Bitte einen Grund nennen.").pipe(z.string().min(3, "Bitte den Grund mit mindestens 3 Zeichen nennen.")) });
 export type SperrzeitWert = { von: number; bis: number; grund: string };
 
 export function pruefeSperrzeit(roh: unknown): Pruefung<SperrzeitWert> {
@@ -95,7 +90,7 @@ export function pruefeSperrzeit(roh: unknown): Pruefung<SperrzeitWert> {
 }
 
 /** Begründung einer Absage oder zurückgenommenen Zusage; die anfragende Person liest sie. */
-export const begruendungSchema = z.string().trim().min(5, "Bitte mindestens 5 Zeichen.").max(1000, "Höchstens 1000 Zeichen.");
+export const begruendungSchema = z.string().trim().min(5, "Bitte die Begründung mit mindestens 5 Zeichen schreiben.").max(1000, "Die Begründung darf höchstens 1000 Zeichen lang sein.");
 export const vertragSchema = z.enum(["offen", "verschickt", "unterschrieben"]);
 export const idSchema = z.string().min(1).max(64).regex(/^[A-Za-z0-9-]+$/);
 

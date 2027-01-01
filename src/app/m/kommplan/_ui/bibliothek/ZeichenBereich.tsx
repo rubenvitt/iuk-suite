@@ -66,7 +66,7 @@ function ZeichenFlyin({ eintrag, schrift, onSchliessen, onFertig, onWeiter }: Bi
     <BibFlyin offen={eintrag !== null} titel={alt ? "Zeichen bearbeiten" : "Neues Zeichen"} formName="Eigenes Zeichen" fehler={fm.fehler} laeuft={fm.laeuft}
       breite={640} loeschHinweis={hinweis}
       onSchliessen={onSchliessen} onSpeichern={() => void speichern(false)} onWeiter={alt ? undefined : () => void speichern(true)}
-      onLoeschen={alt ? () => void loeschen() : undefined} onGeoeffnet={fm.onGeoeffnet}>
+      onLoeschen={alt ? () => void loeschen() : undefined} onGeoeffnet={fm.onGeoeffnet} onFeld={fm.geaendert}>
       <label className="kp-feldname" htmlFor={`${basis}-titel`}>Name</label>
       <Input ref={erstesFeld} id={`${basis}-titel`} name="titel" value={titel} maxLength={EIGENER_TITEL_MAX} placeholder="z. B. ILS Schweinfurt"
         onChange={(e) => setTitel(e.target.value)} {...f("titel").attr} />

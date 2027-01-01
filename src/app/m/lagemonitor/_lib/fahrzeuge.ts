@@ -159,8 +159,8 @@ export type FahrzeugEingabe = z.infer<typeof fahrzeugEingabe>;
 /** Prüft gegen die Bereitstellungen und die eigenen Zugänge — nichts davon kommt ungeprüft aus dem Formular. */
 export function legeFahrzeugAn(db: LagemonitorDb, e: FahrzeugEingabe, von: string, jetzt = new Date(), q: Quellen = QUELLEN): { ok: true } | { ok: false; fehler: string } {
   const s = sicher(q.stamm, []).find((x) => x.id === e.stammId && x.aktiv);
-  if (!s) return { ok: false, fehler: "Dieses Fahrzeug gibt es in der Fahrzeugverwaltung nicht (mehr)." };
-  if (!sicher(() => q.svg([e.zeichen]), {})[e.zeichen]) return { ok: false, fehler: "Dieses Zeichen gibt es nicht (mehr)." };
+  if (!s) return { ok: false, fehler: "Dieses Fahrzeug gibt es in der Fahrzeugverwaltung nicht mehr. Bitte wähl ein anderes." };
+  if (!sicher(() => q.svg([e.zeichen]), {})[e.zeichen]) return { ok: false, fehler: "Dieses Zeichen gibt es nicht mehr. Bitte wähl ein anderes." };
   if (db.select({ id: fahrzeug.id }).from(fahrzeug).where(eq(fahrzeug.stammId, e.stammId)).get()) return { ok: false, fehler: `„${s.funkrufname}“ steht schon auf der Karte.` };
   if (e.zugangId !== null) {
     if (!db.select({ id: zugang.id }).from(zugang).where(eq(zugang.id, e.zugangId)).get()) return { ok: false, fehler: "Diesen Zugang gibt es nicht mehr." };

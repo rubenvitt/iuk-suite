@@ -42,12 +42,20 @@ export function InhaltAmGeraet({ geraetId, geraetName, inhalt, stand }: { geraet
     wiederherstellen: setZeilen,
   });
 
-  const setze = (i: number, teil: Partial<Zeile>) => setZeilen((z) => z.map((x, j) => (j === i ? { ...x, ...teil } : x)));
-  const verschiebe = (i: number, d: number) => setZeilen((z) => {
-    const l = [...z];
-    [l[i], l[i + d]] = [l[i + d], l[i]];
-    return l;
-  });
+  // Die Meldungen zählen nach Zeilen: ändert sich eine Zeile, geht ihre Markierung; ändert sich die Reihenfolge, gehen alle.
+  const setze = (i: number, teil: Partial<Zeile>) => {
+    setZeilen((z) => z.map((x, j) => (j === i ? { ...x, ...teil } : x)));
+    setFeldFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !Object.keys(teil).some((f) => k === `${i}.${f}`))));
+  };
+  const zeilenSatz = (i: number) => ["soll", "text", "bemerkung"].map((f) => feldFehler[`${i}.${f}`]).filter(Boolean).join(" ");
+  const verschiebe = (i: number, d: number) => {
+    setFeldFehler({});
+    setZeilen((z) => {
+      const l = [...z];
+      [l[i], l[i + d]] = [l[i + d], l[i]];
+      return l;
+    });
+  };
   const hinzufuegen = () => {
     const schluessel = neuerSchluessel();
     setNeu(schluessel);
@@ -98,6 +106,8 @@ export function InhaltAmGeraet({ geraetId, geraetName, inhalt, stand }: { geraet
                     onChange={(v) => setze(i, { soll: v ?? null })}
                     aria-label={`Position ${i + 1}: Soll-Menge`}
                     status={feldFehler[`${i}.soll`] || z.soll === null ? "error" : undefined}
+                    aria-invalid={feldFehler[`${i}.soll`] ? true : undefined}
+                    aria-describedby={zeilenSatz(i) ? `inhalt-${i}-fehler` : undefined}
                     style={{ width: "100%" }}
                   />
                   <Input
@@ -108,6 +118,8 @@ export function InhaltAmGeraet({ geraetId, geraetName, inhalt, stand }: { geraet
                     placeholder="Position"
                     aria-label={`Position ${i + 1}`}
                     status={feldFehler[`${i}.text`] ? "error" : undefined}
+                    aria-invalid={feldFehler[`${i}.text`] ? true : undefined}
+                    aria-describedby={zeilenSatz(i) ? `inhalt-${i}-fehler` : undefined}
                   />
                 </div>
                 <Input
@@ -116,11 +128,15 @@ export function InhaltAmGeraet({ geraetId, geraetName, inhalt, stand }: { geraet
                   onChange={(e) => setze(i, { bemerkung: e.target.value })}
                   placeholder="Bemerkung"
                   aria-label={`Position ${i + 1}: Bemerkung`}
+                  status={feldFehler[`${i}.bemerkung`] ? "error" : undefined}
+                  aria-invalid={feldFehler[`${i}.bemerkung`] ? true : undefined}
+                  aria-describedby={zeilenSatz(i) ? `inhalt-${i}-fehler` : undefined}
                 />
+                {zeilenSatz(i) && <div id={`inhalt-${i}-fehler`} className={`${s.textRot} ${s.klein}`}>{zeilenSatz(i)}</div>}
                 <div className={s.knoepfe}>
                   <Button type="text" aria-label={`Position ${i + 1} nach oben`} disabled={i === 0} onClick={() => verschiebe(i, -1)} icon={<Icons8Ikone name="arrow-up" groesse={20} />} />
                   <Button type="text" aria-label={`Position ${i + 1} nach unten`} disabled={i === zeilen.length - 1} onClick={() => verschiebe(i, 1)} icon={<Icons8Ikone name="arrow-down" groesse={20} />} />
-                  <Button type="text" aria-label={`Position ${i + 1} entfernen`} onClick={() => setZeilen((l) => l.filter((_, j) => j !== i))} icon={<Icons8Ikone name="trash" groesse={20} />} />
+                  <Button type="text" aria-label={`Position ${i + 1} entfernen`} onClick={() => { setFeldFehler({}); setZeilen((l) => l.filter((_, j) => j !== i)); }} icon={<Icons8Ikone name="trash" groesse={20} />} />
                 </div>
               </li>
             ))}

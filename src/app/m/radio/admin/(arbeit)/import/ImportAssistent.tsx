@@ -129,7 +129,7 @@ const IMPORT_TEXTE = {
   /** ⛔ Woertlich `ImportWizard.tsx:101` — der Text des CLIENTS, wenn der Handler keinen
    *  Satz geliefert hat (404, 500, Netz). Hat er einen, steht seiner da (IDA-507), etwa
    *  „Leere oder ungültige Datei" (`LESE_FEHLER`). */
-  leseFehler: "Datei konnte nicht gelesen werden",
+  leseFehler: "Die Datei ließ sich nicht lesen. Versuch es bitte noch einmal.",
   /** ⛔ Woertlich `ImportWizard.tsx:168`. */
   zuordnenTitel: "Spalten zuordnen",
   /** ⛔ Woertlich `ImportWizard.tsx:175`. */
@@ -139,7 +139,7 @@ const IMPORT_TEXTE = {
   /** ⛔ Woertlich `ImportWizard.tsx:200`. */
   nichtZuordnen: "— nicht zuordnen —",
   /** ⛔ Woertlich `ImportWizard.tsx:109` — die Sperre, wenn die ISSI-Spalte fehlt. */
-  issiFehlt: "ISSI-Spalte muss zugeordnet sein",
+  issiFehlt: "Wähl aus, in welcher Spalte die ISSI steht.",
   /** ⛔ Woertlich `ImportWizard.tsx:208`, `:311`. */
   zurueck: "Zurück",
   /** ⛔ Woertlich `ImportWizard.tsx:215`. */
@@ -147,17 +147,17 @@ const IMPORT_TEXTE = {
   /** ⛔ Woertlich `ImportWizard.tsx:294`. */
   vorschauTitel: "Vorschau (Probelauf)",
   /** ⛔ Woertlich `ImportWizard.tsx:117`. */
-  vorschauFehler: "Vorschau fehlgeschlagen",
+  vorschauFehler: "Die Vorschau hat nicht geklappt. Versuch es bitte noch einmal.",
   /** ⛔ Woertlich `ImportWizard.tsx:313`. */
   ausfuehren: "Import ausführen",
   /** ⛔ Woertlich `ImportWizard.tsx:131`. */
-  importFehler: "Import fehlgeschlagen",
+  importFehler: "Der Import hat nicht geklappt, es wurde nichts übernommen. Versuch es bitte noch einmal.",
   /** ⛔ Woertlich `ImportWizard.tsx:234`. */
   fertig: "Import abgeschlossen",
   /** ⛔ Woertlich `ImportWizard.tsx:238`. */
   zuDenGeraeten: "Zu den Geräten",
   /** ⛔ Woertlich `ImportWizard.tsx:275` — die Erklaerung am uebersprungenen Tag. */
-  uebersprungen: "updater darf keine neuen Geräte anlegen",
+  uebersprungen: "Neue Geräte darf nur die Verwaltung anlegen.",
   /** ⛔ Woertlich `ImportWizard.tsx:288` — die Aenderungsspalte ohne Aenderung. */
   keineAenderung: "—",
 } as const;

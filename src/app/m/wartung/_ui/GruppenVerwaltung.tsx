@@ -10,6 +10,7 @@ import {
 } from "../_actions/verwaltung";
 import type { GruppeDTO, PersonVorschlag } from "../_lib/typen";
 import { useAktion } from "./useAktion";
+import { OHNE_FILTER } from "@/core/formular/auswahl";
 
 type Entwurf = { id: string | null; name: string };
 
@@ -18,7 +19,7 @@ const MIN_ZEICHEN = 2;
 
 /** Gruppen und wer sie verwaltet (IDA-337: Zuordnung im Modul, nicht über Pocket ID) — nur Admins. */
 export function GruppenVerwaltung({ gruppen }: { gruppen: GruppeDTO[] }) {
-  const { laeuft, feldFehler, setFeldFehler, fuehreAus } = useAktion();
+  const { laeuft, feldFehler, setFeldFehler, geaendert, fuehreAus } = useAktion();
   const [e, setE] = useState<Entwurf | null>(null);
   const oeffne = (x: Entwurf) => { setFeldFehler({}); setE(x); };
   const speichern = () => {
@@ -83,7 +84,7 @@ export function GruppenVerwaltung({ gruppen }: { gruppen: GruppeDTO[] }) {
         {e && (
           <Form layout="vertical" component="div">
             <Form.Item label="Name" htmlFor="gw-gruppe-name" {...fehler("name")}>
-              <Input id="gw-gruppe-name" autoFocus value={e.name} maxLength={40} onChange={(x) => setE({ ...e, name: x.target.value })} onPressEnter={speichern} />
+              <Input id="gw-gruppe-name" autoFocus value={e.name} maxLength={40} onChange={(x) => { setE({ ...e, name: x.target.value }); geaendert(["name"]); }} onPressEnter={speichern} />
             </Form.Item>
             {offen && <Verwalter gruppe={offen} />}
           </Form>
@@ -119,7 +120,7 @@ function Verwalter({ gruppe }: { gruppe: GruppeDTO }) {
 
   return (
     <Form.Item label="Verwalter" htmlFor="gw-verwalter-suche">
-      <AutoComplete id="gw-verwalter-suche" value={begriff} options={optionen} placeholder="Name eintippen" disabled={laeuft}
+      <AutoComplete showSearch={OHNE_FILTER} id="gw-verwalter-suche" value={begriff} options={optionen} placeholder="Name eintippen" disabled={laeuft}
         onSearch={(q) => { setBegriff(q); if (q.trim().length < MIN_ZEICHEN) setVorschlaege([]); }}
         onSelect={(nutzer: string) => { const v = vorschlaege.find((x) => x.nutzer === nutzer); if (v) hinzufuegen(v); }}
         notFoundContent={begriff.trim().length >= MIN_ZEICHEN ? "Niemand gefunden." : null} />

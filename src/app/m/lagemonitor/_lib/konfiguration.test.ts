@@ -43,7 +43,7 @@ describe("Eingabe", () => {
   it("eine fehlende Zahl ist ein Feldfehler, kein Absturz", () => {
     const r = konfigurationEingabe.safeParse({ ...eingabe(), kartenZoom: null });
     expect(r.success).toBe(false);
-    expect(r.error!.issues[0].message).toBe("Bitte eine Zahl angeben.");
+    expect(r.error!.issues[0].message).toBe("Bitte die Zoomstufe als Zahl angeben.");
   });
 });
 

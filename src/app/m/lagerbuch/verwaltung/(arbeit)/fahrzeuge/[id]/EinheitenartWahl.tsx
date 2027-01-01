@@ -12,7 +12,7 @@ import {
 } from "../../../../_lib/konstanten";
 import { Chip } from "../../../../_ui/Chip";
 
-const FEHLER = "Art konnte nicht gespeichert werden.";
+const FEHLER = "Die Art konnte nicht gespeichert werden. Versuch es bitte noch einmal.";
 
 /**
  * DER WEG AUS DEM ZWISCHENSTAND (DRK-309).

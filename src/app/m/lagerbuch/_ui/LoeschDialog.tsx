@@ -151,7 +151,6 @@ type LoeschInhaltProps = Omit<
 
 function LoeschInhalt({
   name,
-  typLabel,
   deaktivierenLabel = "Deaktivieren",
   hinweis,
   pruefen,
@@ -175,7 +174,7 @@ function LoeschInhalt({
       },
       () => {
         if (!verworfen) {
-          setFehler("Die Prüfung ist fehlgeschlagen — bitte erneut versuchen.");
+          setFehler("Ob sich das löschen lässt, konnte nicht geprüft werden. Versuch es bitte noch einmal.");
         }
       },
     );
@@ -224,7 +223,7 @@ function LoeschInhalt({
               onClick={() => {
                 void ausfuehren(
                   onDeaktivieren,
-                  `${typLabel} konnte nicht deaktiviert werden.`,
+                  `Das ${deaktivierenLabel} hat nicht geklappt. Versuch es bitte noch einmal.`,
                 );
               }}
             >
@@ -258,7 +257,7 @@ function LoeschInhalt({
             disabled={eingabe !== name || laeuft}
             loading={laeuft}
             onClick={() => {
-              void ausfuehren(onLoeschen, `${typLabel} konnte nicht gelöscht werden.`);
+              void ausfuehren(onLoeschen, "Das Löschen hat nicht geklappt. Versuch es bitte noch einmal.");
             }}
           >
             Endgültig löschen

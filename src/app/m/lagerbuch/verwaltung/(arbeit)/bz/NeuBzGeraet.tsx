@@ -9,6 +9,8 @@ import type { LagerortOption as Lagerort } from "../../../_lib/lesepfade/bz";
 import { Ikone } from "../../../_ui/ikonen";
 import { EntwurfZeile } from "../../../_ui/EntwurfZeile";
 import { useFormEntwurf } from "@/core/entwurf/useFormEntwurf";
+import { vorschlagSuche } from "@/core/formular/auswahl";
+import { loescheMarkierung, markiereFelder } from "../../../_ui/feldFehler";
 
 type Werte = {
   name: string;
@@ -24,34 +26,10 @@ type Werte = {
   level2Max?: number;
 };
 
-const FORM_FELDER = new Set<keyof Werte>([
-  "name",
-  "barcode",
-  "lagerortId",
-  "fachLabel",
-  "streifenLot",
-  "level1Label",
-  "level1Min",
-  "level1Max",
-  "level2Label",
-  "level2Min",
-  "level2Max",
-]);
-
-function istFormFeld(name: string): name is keyof Werte {
-  return FORM_FELDER.has(name as keyof Werte);
-}
-
 export type LagerortOption = {
   value: string;
   label: string;
 };
-
-export function lagerortFilter(eingabe: string, option?: LagerortOption): boolean {
-  return (option?.label ?? "")
-    .toLocaleLowerCase("de-DE")
-    .includes(eingabe.trim().toLocaleLowerCase("de-DE"));
-}
 
 export function NeuBzGeraet({
   lagerorte, faecher = {},
@@ -83,18 +61,14 @@ export function NeuBzGeraet({
       try {
         const ergebnis = await geraetSpeichern(werte);
         if (!ergebnis.ok) {
-          if (ergebnis.feldFehler) {
-            form.setFields(Object.entries(ergebnis.feldFehler)
-              .filter((eintrag): eintrag is [keyof Werte, string] => istFormFeld(eintrag[0]))
-              .map(([name, text]) => ({ name, errors: [text] })));
-          }
+          markiereFelder(form, ergebnis.feldFehler);
           setFehler(ergebnis.fehler);
           return;
         }
         schliessen();
         router.refresh();
       } catch {
-        setFehler("BZ-Gerät konnte nicht angelegt werden.");
+        setFehler("Das BZ-Gerät konnte nicht angelegt werden. Versuch es bitte noch einmal.");
       }
     });
   }
@@ -129,14 +103,17 @@ export function NeuBzGeraet({
           layout="vertical"
           disabled={laeuft}
           onFinish={speichern}
-          onValuesChange={entwurf.onValuesChange}
+          onValuesChange={(geaendert, alle) => {
+        loescheMarkierung(form, geaendert);
+        entwurf.onValuesChange(geaendert, alle);
+      }}
           data-rolle="neues-bz-geraet"
         >
           <EntwurfZeile entwurf={entwurf} />
           <Form.Item
             name="name"
             label="Name"
-            rules={[{ required: true, whitespace: true, message: "Name angeben" }]}
+            rules={[{ required: true, whitespace: true, message: "Der Name fehlt." }]}
           >
             <Input aria-label="Name des BZ-Geräts" autoComplete="off" />
           </Form.Item>
@@ -146,12 +123,10 @@ export function NeuBzGeraet({
           <Form.Item
             name="lagerortId"
             label="Standort"
-            rules={[{ required: true, message: "Standort wählen" }]}
+            rules={[{ required: true, message: "Wähl einen Standort." }]}
           >
             <Select<string, LagerortOption>
               aria-label="Standort"
-              showSearch
-              filterOption={lagerortFilter}
               // DRK-309: wie an jedem anderen Standortfeld auch.
               options={lagerorte.map((lagerort) => ({
                 value: lagerort.id,
@@ -164,6 +139,7 @@ export function NeuBzGeraet({
             <AutoComplete
               aria-label="Fach"
               options={(faecher[lagerortId ?? ""] ?? []).map((f) => ({ value: f }))}
+              showSearch={vorschlagSuche(faecher[lagerortId ?? ""] ?? [])}
             />
           </Form.Item>
           <Form.Item name="streifenLot" label="Streifen-Lot">
@@ -173,7 +149,7 @@ export function NeuBzGeraet({
             name="level1Label"
             label="Level 1 — Bezeichnung"
             rules={[
-              { required: true, whitespace: true, message: "Level-1-Bezeichnung angeben" },
+              { required: true, whitespace: true, message: "Die Bezeichnung für Level 1 fehlt." },
             ]}
           >
             <Input aria-label="Level-1-Bezeichnung" autoComplete="off" />
@@ -200,7 +176,7 @@ export function NeuBzGeraet({
             name="level2Label"
             label="Level 2 — Bezeichnung"
             rules={[
-              { required: true, whitespace: true, message: "Level-2-Bezeichnung angeben" },
+              { required: true, whitespace: true, message: "Die Bezeichnung für Level 2 fehlt." },
             ]}
           >
             <Input aria-label="Level-2-Bezeichnung" autoComplete="off" />
