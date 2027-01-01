@@ -7,6 +7,7 @@ import { Kennzahlen } from "@/core/kennzahl/Kennzahl";
 import { getDb, type DB } from "../../../../_db/client";
 import { lagerorte } from "../../../../_db/schema";
 import { fachSchluessel } from "../../../../_lib/domain/laufweg";
+import { amFahrzeug } from "../../../../_lib/domain/taschen";
 import { fachplanDetail, fachplanOptionen, lageWarnungen, passtZumTyp, typFuerEinheit } from "../../../../_lib/lesepfade/fachplaene";
 import { stammTypen } from "../../../../_lib/stammTypen";
 import { verwaltungDetailPfad } from "../../../../_lib/verwaltungPfad";
@@ -48,6 +49,9 @@ export function fachplanInhalt(db: DB, id: string, typen: ReadonlyMap<string, st
     .map((l) => [fachSchluessel(l), l])).values()]
     .sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
 
+  // Was in einer Tasche liegt, liegt auf deren Umriss, nicht auf dem des Fahrzeugs (IDA-540).
+  const aussen = plan.faecher.filter(amFahrzeug);
+
   return (
     <>
       <SeitenKopf
@@ -78,13 +82,13 @@ export function fachplanInhalt(db: DB, id: string, typen: ReadonlyMap<string, st
       </Kennzahlen>
 
       <Card title="Lagekarte" style={{ marginBlockEnd: SPACE.lg }}>
-        {plan.faecher.length > 0 ? (
+        {aussen.length > 0 ? (
           <GrundrissEditor
             // Nach dem Speichern oder einem neuen Fach beginnt der Editor mit dem gespeicherten Stand.
-            key={JSON.stringify([plan.umriss, plan.faecher.map((f) => [f.id, f.kasten, f.seite, f.reihenfolge])])}
+            key={JSON.stringify([plan.umriss, aussen.map((f) => [f.id, f.kasten, f.seite, f.reihenfolge])])}
             fachplanId={plan.id}
             umriss={plan.umriss}
-            faecher={plan.faecher.map((f) => ({ id: f.id, name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, kasten: f.kasten }))}
+            faecher={aussen.map((f) => ({ id: f.id, name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, kasten: f.kasten }))}
           />
         ) : (
           <Lagekarte faecher={[]} umriss={plan.umriss} />

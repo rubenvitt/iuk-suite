@@ -15,7 +15,7 @@ import { withAuditContext, auditActor } from "@/core/audit/server";
  * ⚠️ LÖSCHEN EINES FACHS LÄSST DIE LABELS STEHEN. Sie verlieren nur die Lage und laufen im Check
  * hinter den Fächern mit Lage mit. Nichts geht verloren.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, type DB } from "../_db/client";
@@ -24,8 +24,9 @@ import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { fachSchluessel, SEITEN } from "../_lib/domain/laufweg";
 import { eigenerPlanName, VORSCHLAG_ARTEN } from "../_lib/domain/eigenerPlan";
 import { kastenKlemmen, UMRISSE } from "../_lib/domain/grundriss";
-import { labelsNachziehen } from "../_lib/schreibpfade/fachLabels";
-import { eigenerPlanVorschlaegeFuerEinheit } from "../_lib/lesepfade/fachplaene";
+import { FachFehler } from "../_lib/schreibpfade/fachFehler";
+import { faecherEintragen, fachNeuNennen } from "../_lib/schreibpfade/taschen";
+import { einheitenAufPlaenen, eigenerPlanVorschlaegeFuerEinheit, faecherVonPlan } from "../_lib/lesepfade/fachplaene";
 import { stammTypen } from "../_lib/stammTypen";
 import { naechsteSortierung, REIHENFOLGE_VERALTET, vollstaendigeReihenfolge } from "../_lib/reihenfolge";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
@@ -148,12 +149,15 @@ export async function fachSpeichern(eingabe: unknown, db: DB = getDb()): Promise
             .where(and(eq(faecher.id, v.id), eq(faecher.fachplanId, v.fachplanId))).get();
           if (!alt) throw new FachFehlt();
           // IDA-484: eine neue Seite legt das Fach dorthin; der gezogene Kasten gilt dann nicht mehr.
-          const neueLage = alt.seite !== v.seite || alt.reihenfolge !== v.reihenfolge;
+          const neueLage = !alt.tascheId && (alt.seite !== v.seite || alt.reihenfolge !== v.reihenfolge);
           tx.update(faecher).set({
-            name: v.name, seite: v.seite, reihenfolge: v.reihenfolge,
+            seite: v.seite, reihenfolge: v.reihenfolge,
             ...(neueLage ? { x: null, y: null, breite: null, hoehe: null } : {}),
           }).where(eq(faecher.id, v.id)).run();
-          if (alt.name !== v.name) einheiten = labelsNachziehen(tx, v.fachplanId, alt.name, v.name);
+          if (alt.name !== v.name) {
+            fachNeuNennen(tx, v.fachplanId, faecherVonPlan(tx, v.fachplanId).find((f) => f.id === v.id)!, v.name);
+            einheiten = einheitenAufPlaenen(tx, [v.fachplanId]);
+          }
         } else {
           // IDA-476: ein neues Fach kommt ans Ende des Laufwegs.
           const schritt = naechsteSortierung(tx.select({ schritt: faecher.schritt }).from(faecher)
@@ -165,7 +169,7 @@ export async function fachSpeichern(eingabe: unknown, db: DB = getDb()): Promise
       });
     } catch (e) {
       if (e instanceof FachFehlt) return festerFehler("Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
-      if (istEindeutigkeit(e)) return { ok: false, fehler: FACH_VERGEBEN, feldFehler: { name: FACH_VERGEBEN } };
+      if (istEindeutigkeit(e) || e instanceof FachFehler) return { ok: false, fehler: FACH_VERGEBEN, feldFehler: { name: FACH_VERGEBEN } };
       return festerFehler("Das Fach konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
     revalidate(v.fachplanId, einheiten);
@@ -257,7 +261,8 @@ export async function fachLoeschen(eingabe: unknown, db: DB = getDb()): Promise<
     if (!geparst.success) return validierungsFehler(geparst.error);
     const fach = db.select({ fachplanId: faecher.fachplanId }).from(faecher).where(eq(faecher.id, geparst.data.id)).get();
     if (!fach) return festerFehler("Dieses Fach gibt es nicht mehr. Lade die Seite neu.");
-    db.delete(faecher).where(eq(faecher.id, geparst.data.id)).run();
+    // IDA-540: eine Tasche geht mit ihren Fächern.
+    db.delete(faecher).where(or(eq(faecher.id, geparst.data.id), eq(faecher.tascheId, geparst.data.id))).run();
     revalidate(fach.fachplanId);
     return { ok: true };
   });
@@ -324,9 +329,7 @@ export async function eigenenFachplanAnlegen(eingabe: unknown, db: DB = getDb())
         tx.insert(fachplaene).values({
           id, name: eigenerPlanName(einheit.name, vergeben), createdAt: new Date(), einheitId, umriss: vorschlag.umriss ?? "lang",
         }).run();
-        for (const { kasten, ...f } of vorschlag.faecher) {
-          tx.insert(faecher).values({ id: newId(), fachplanId: id, ...f, ...(kasten ?? {}) }).run();
-        }
+        faecherEintragen(tx, id, vorschlag.faecher);
         tx.update(lagerorte).set({ fachplanId: id }).where(eq(lagerorte.id, einheitId)).run();
       });
     } catch (e) {

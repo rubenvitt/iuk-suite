@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { SPACE } from "@/core/theme/tokens";
 import { eigenenFachplanAnlegen, fachplanZuweisen } from "../../../../_actions/fachplaene";
 import type { EigenerPlanVorschlag, VorschlagArt } from "../../../../_lib/domain/eigenerPlan";
+import { amFahrzeug } from "../../../../_lib/domain/taschen";
 import { verwaltungDetailPfad } from "../../../../_lib/verwaltungPfad";
 import { LinkKnopf } from "../../../../_ui/LinkKnopf";
 import { Pillen } from "../../../../_ui/Pillen";
@@ -133,7 +134,7 @@ export function FachplanWahl({
             </Flex>
           </Radio.Group>
           {gewaehlt && gewaehlt.faecher.length > 0 ? (
-            <Lagekarte faecher={gewaehlt.faecher} umriss={gewaehlt.umriss} titel={`Vorschau: ${gewaehlt.titel}`} />
+            <Lagekarte faecher={gewaehlt.faecher.filter(amFahrzeug)} umriss={gewaehlt.umriss} titel={`Vorschau: ${gewaehlt.titel}`} />
           ) : null}
           {fehler ? <Alert type="warning" showIcon={false} title={fehler} /> : null}
         </Flex>

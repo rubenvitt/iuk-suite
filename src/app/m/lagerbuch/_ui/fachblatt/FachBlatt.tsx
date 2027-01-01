@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
-import { UMRISS_LABEL, UMRISSE } from "../../_lib/domain/grundriss";
+import { FAHRZEUG_UMRISSE, TASCHEN_UMRISSE, UMRISS_LABEL, type Umriss } from "../../_lib/domain/grundriss";
 import { fachSchluessel } from "../../_lib/domain/laufweg";
-import type { FachBlattDaten } from "../../_lib/lesepfade/fachblatt";
+import { jeOrt, kurzName, nameInTasche, voller } from "../../_lib/domain/taschen";
+import type { BlattFach, FachBlattDaten } from "../../_lib/lesepfade/fachblatt";
 import type { Verbunden } from "../../_lib/lesepfade/karten";
 import { verschiebe } from "../../_lib/reihenfolge";
 import { useAdressParameter } from "../../verwaltung/(arbeit)/fahrzeuge/[id]/useAdressParameter";
@@ -22,18 +23,25 @@ import s from "./fachblatt.module.css";
 
 /** Steht in der Adresse (`?fach=`), wenn „Ohne Fach" offen ist. */
 const OHNE = "-";
+/** Das Fahrzeug selbst, solange alle seine Fächer in Taschen sind. */
+const FAHRZEUG = "+";
 
 const aufzaehlung = (namen: readonly string[]) =>
   namen.length > 3 ? `${namen.slice(0, 2).join(", ")} und ${namen.length - 2} weitere`
     : namen.length > 1 ? `${namen.slice(0, -1).join(", ")} und ${namen.at(-1)}` : namen[0] ?? "";
 
 function mitNamen(daten: FachBlattDaten, von: string, zu: string): FachBlattDaten {
-  const um = <T extends { fach: string | null }>(teile: T[]) => teile.map((t) => (t.fach !== null && fachSchluessel(t.fach) === fachSchluessel(von) ? { ...t, fach: zu } : t));
+  // Heißt eine Tasche anders, heißen es ihre Fächer auch (IDA-540).
+  const tasche = daten.faecher.find((f) => f.name === von)?.umriss ? von : null;
+  const neu = new Map(daten.faecher.flatMap((f) => (f.name === von ? [[fachSchluessel(von), zu] as const]
+    : tasche && f.tasche === tasche ? [[fachSchluessel(f.name), nameInTasche(zu, kurzName(f.name, tasche) ?? f.name)] as const] : [])));
+  const name = (alt: string) => neu.get(fachSchluessel(alt)) ?? alt;
+  const um = <T extends { fach: string | null }>(teile: T[]) => teile.map((t) => (t.fach === null ? t : { ...t, fach: name(t.fach) }));
   return {
     ...daten,
-    faecher: daten.faecher.map((f) => (f.name === von ? { ...f, name: zu } : f)),
+    faecher: daten.faecher.map((f) => ({ ...f, name: name(f.name), tasche: f.tasche === null ? null : name(f.tasche) })),
     positionen: um(daten.positionen), dinge: um(daten.dinge), plomben: um(daten.plomben),
-    sortierbar: daten.sortierbar.map((f) => (f === von ? zu : f)),
+    sortierbar: daten.sortierbar.map(name),
   };
 }
 
@@ -71,14 +79,42 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
 
   const index = fachRoh === null ? -1 : daten.faecher.findIndex((f) => fachSchluessel(f.name) === fachSchluessel(fachRoh));
   const zeigOhne = ohneFach.length > 0 && !ordnen && (fachRoh === OHNE || (fachRoh === null && daten.faecher.length === 0) || (fachRoh === null && ohneFach.length > 0));
-  const fachIndex = zeigOhne ? -1 : Math.max(0, index);
+  const fachIndex = zeigOhne || fachRoh === FAHRZEUG ? -1 : Math.max(0, index);
   const fach = fachIndex >= 0 ? daten.faecher[fachIndex] ?? null : null;
   const auch = daten.auchAuf.length > 0 ? `, auch auf ${aufzaehlung(daten.auchAuf)}` : "";
   const zeigListe = liste !== null && !ordnen && (reiter === "liste" || reiter === "bestand" || (reiter === null && status !== null));
   const offen = position === null ? null : daten.positionen.find((x) => x.id === position) ?? null;
 
+  /*
+   * IDA-540 — DIE ORTE: das Fahrzeug und jede Tasche. Welcher gezeigt wird, folgt aus dem gewählten
+   * Fach; die Tasche selbst steht für alles, was in ihr noch kein Fach hat.
+   */
+  const gefuellt = jeOrt(daten.faecher, (f) => f.tasche);
+  const orte = gefuellt.some((o) => o.tasche === null) ? gefuellt : [{ tasche: null, faecher: [] }, ...gefuellt];
+  const ort = fach?.tasche ?? null;
+  const tasche = ort === null ? null : daten.faecher.find((f) => f.umriss && f.name === ort) ?? null;
+  const imOrt = orte.find((o) => o.tasche === ort)?.faecher.filter((f) => !f.umriss) ?? [];
+  const taschen = ort === null ? orte.flatMap((o) => o.faecher.filter((f) => f.umriss)) : [];
+  // Der Grundriss behält gezogene Kästen, bis neue Daten da sind; er braucht dafür dieselbe Liste.
+  const kaesten = useMemo(() => [
+    ...daten.faecher.filter((f) => f.tasche === ort && !f.umriss).map((f) => ({ ...f, anzeige: kurzName(f.name, ort) ?? f.name })),
+    ...(ort === null ? daten.faecher.filter((f) => f.umriss).map((f) => ({ ...f, hinweis: f.ganz?.hinweis ?? null, zeichen: UMRISS_LABEL[f.umriss!] })) : []),
+  ], [daten, ort]);
+  /** Beim Anordnen: die angefasste Tasche. Sie zu ziehen öffnet sie nicht. */
+  const [gegriffen, setGegriffen] = useState<string | null>(null);
+  const fahrzeugZuerst = orte.findIndex((o) => o.tasche === null) <= 0;
+  /** Die Fächer zum Hineinlegen: erst die von hier, dann die übrigen mit ihrem Ort. */
+  const ziele = [
+    ...imOrt.map((f, i) => ({ name: f.name, nr: i + 1, text: kurzName(f.name, ort) ?? f.name })),
+    ...daten.faecher.filter((f) => f.tasche !== ort && !f.umriss).map((f) => ({ name: f.name, nr: null, text: voller(f.name, f.tasche) })),
+  ];
+  const ordne = (neu: typeof orte) => void pflege.tue({ art: "fach-folge", faecher: neu.flatMap((o) => o.faecher.map((f) => f.name)) }, `Reihenfolge geändert${auch}`);
+  const schiebeFach = (i: number, richtung: -1 | 1) => ordne(orte.map((o) => (o.tasche !== ort ? o
+    : { ...o, faecher: [...verschiebe(imOrt, i, richtung), ...o.faecher.filter((f) => f.umriss)] })));
+  const ortIndex = (f: BlattFach) => orte.findIndex((o) => o.tasche === f.name);
+
   const waehle = (name: string) => { setNeu(null); setzeFach(name); };
-  const anlegen = () => void pflege.tue({ art: "fach-neu" }, (w) => `${w.fach} angelegt${auch}`).then((w) => {
+  const anlegen = () => void pflege.tue({ art: "fach-neu", ...(ort === null ? {} : { tasche: ort }) }, (w) => `${kurzName(w.fach ?? "", ort)} angelegt${auch}`).then((w) => {
     if (!w?.fach) return;
     setNeu(w.fach);
     setzeFach(w.fach);
@@ -86,9 +122,10 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
   const lege = (ziel: string | null) => {
     if (gewaehlt.length === 0 || ziel === null) return;
     const rest = ohneFach.filter((t) => !wahl.has(teilKennung(t)));
+    const wohin = daten.faecher.find((f) => f.name === ziel);
     void pflege.tue(
       { art: "legen", fach: ziel, dinge: gewaehlt.map(({ art, id }) => ({ art, id })) },
-      `${gewaehlt.length === 1 ? gewaehlt[0]!.name : `${gewaehlt.length} Teile`} in ${ziel}`,
+      `${gewaehlt.length === 1 ? gewaehlt[0]!.name : `${gewaehlt.length} Teile`} in ${voller(ziel, wohin?.tasche)}`,
     ).then((w) => {
       if (!w) return;
       setWahl(new Set(rest.slice(0, 1).map(teilKennung)));
@@ -96,18 +133,39 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
     });
   };
 
+  const taschenZeilen = taschen.map((f) => (
+    <li key={f.name}>
+      <button type="button" className={s.fachKnopf} aria-current={f === fach || undefined} onClick={() => waehle(f.name)}>
+        <span className={s.nr} data-tasche>{UMRISS_LABEL[f.umriss!].slice(0, 1)}</span><span>{f.name}</span>
+        <small className={f.ganz?.hinweis ? s.rot : undefined}>{f.ganz?.hinweis ?? (f.ganz?.anzahl || "leer")}</small>
+      </button>
+      {ordnen ? (
+        <span className={s.pfeile}>
+          {([[-1, "nach-oben", "früher"], [1, "nach-unten", "später"]] as const).map(([richtung, zeichen, wort]) => (
+            <button
+              key={wort} type="button" className={s.rund} aria-label={`${f.name} ${wort}`} disabled={!orte[ortIndex(f) + richtung]}
+              onClick={() => ordne(verschiebe(orte, ortIndex(f), richtung))}
+            ><Ikone name={zeichen} groesse={18} /></button>
+          ))}
+        </span>
+      ) : null}
+    </li>
+  ));
+
   return (
     <div data-rolle="fachblatt" aria-busy={pflege.laeuft || undefined}>
       {ordnen ? (
         <>
           <div className={s.ansicht}>
             <div className={p.pillen} role="group" aria-label="Umriss">
-              {UMRISSE.map((u) => (
+              {tasche ? TASCHEN_UMRISSE.map((u) => (
+                <button key={u} type="button" className={p.pille} aria-pressed={tasche.umriss === u} onClick={() => { if (tasche.umriss !== u) void pflege.tue({ art: "tasche-umriss", fach: tasche.name, umriss: u }, `${UMRISS_LABEL[u]}${auch}`); }}>{UMRISS_LABEL[u]}</button>
+              )) : [...new Set<Umriss>([...(daten.istTasche ? TASCHEN_UMRISSE : FAHRZEUG_UMRISSE), daten.umriss, "ohne"])].map((u) => (
                 <button key={u} type="button" className={p.pille} aria-pressed={daten.umriss === u} onClick={() => { if (daten.umriss !== u) void pflege.tue({ art: "umriss", umriss: u }, `${UMRISS_LABEL[u]}${auch}`); }}>{UMRISS_LABEL[u]}</button>
               ))}
             </div>
             <div className={s.taten}>
-              {daten.faecher.length > 1 ? <Button onClick={() => void pflege.tue({ art: "rundgang" }, `Als Rundgang geordnet${auch}`)}>Als Rundgang ordnen</Button> : null}
+              {ort === null && imOrt.length > 1 ? <Button onClick={() => void pflege.tue({ art: "rundgang" }, `Als Rundgang geordnet${auch}`)}>Als Rundgang ordnen</Button> : null}
               <Button type="primary" onClick={() => setOrdnen(false)}>Fertig</Button>
             </div>
           </div>
@@ -131,14 +189,31 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
           )}
         </div>
       )}
+      {!zeigListe && orte.some((o) => o.tasche !== null) ? (
+        <div className={`${p.pillen} ${s.orte}`} role="group" aria-label="Ort" data-rolle="orte">
+          {orte.map((o) => o.tasche).map((o) => (
+            <button
+              key={o ?? ""} type="button" className={p.pille} aria-pressed={!zeigOhne && ort === o}
+              onClick={() => waehle(o ?? daten.faecher.find((f) => f.tasche === null)?.name ?? FAHRZEUG)}
+            >{o ?? daten.name}</button>
+          ))}
+        </div>
+      ) : null}
       {zeigListe ? liste : (
         <div className={s.blatt}>
           <div className={s.links}>
             {daten.faecher.length > 0 ? (
               <Skizze
-                faecher={daten.faecher} umriss={daten.umriss} wahl={fach?.name ?? null} ziel={zeigOhne && gewaehlt.length > 0}
-                onWahl={(name) => (zeigOhne && gewaehlt.length > 0 ? lege(name) : waehle(name))}
-                onKasten={ordnen ? (name, kasten) => void pflege.tue({ art: "kasten", fach: name, kasten }, `${name} verschoben${auch}`) : undefined}
+                faecher={kaesten}
+                umriss={tasche?.umriss ?? daten.umriss} wahl={(ordnen && ort === null ? gegriffen : null) ?? fach?.name ?? null} titel={ort ?? "Grundriss"} ziel={zeigOhne && gewaehlt.length > 0}
+                onWahl={(name) => {
+                  const istTasche = taschen.some((f) => f.name === name);
+                  setGegriffen(ordnen && istTasche ? name : null);
+                  if (ordnen && istTasche) return;
+                  if (zeigOhne && gewaehlt.length > 0) lege(name);
+                  else waehle(name);
+                }}
+                onKasten={ordnen ? (name, kasten) => void pflege.tue({ art: "kasten", fach: name, kasten }, `${kurzName(name, ort) ?? name} verschoben${auch}`) : undefined}
               />
             ) : null}
             <ol className={s.faecher} data-ordnen={ordnen || undefined} aria-label="Fächer">
@@ -149,24 +224,34 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
                   </button>
                 </li>
               ) : null}
-              {daten.faecher.map((f, i) => (
+              {tasche && !ordnen ? (
+                <li>
+                  <button type="button" className={`${s.fachKnopf} ${tasche.anzahl ? s.ohne : ""}`} aria-current={fach === tasche || undefined} onClick={() => waehle(tasche.name)}>
+                    <span className={s.nr} data-tasche={tasche.anzahl ? undefined : true}>{tasche.anzahl || UMRISS_LABEL[tasche.umriss!].slice(0, 1)}</span>
+                    <span>{tasche.anzahl ? "Ohne Fach" : tasche.name}</span>
+                  </button>
+                </li>
+              ) : null}
+              {fahrzeugZuerst ? null : taschenZeilen}
+              {imOrt.map((f, i) => (
                 <li key={f.name}>
-                  <button type="button" className={s.fachKnopf} aria-current={i === fachIndex || undefined} onClick={() => waehle(f.name)}>
-                    <span className={s.nr}>{i + 1}</span><span>{f.name}</span>
+                  <button type="button" className={s.fachKnopf} aria-current={f === fach || undefined} onClick={() => waehle(f.name)}>
+                    <span className={s.nr}>{i + 1}</span><span>{kurzName(f.name, ort) ?? f.name}</span>
                     <small className={f.hinweis ? s.rot : undefined}>{f.hinweis ?? (f.anzahl || "leer")}</small>
                   </button>
                   {ordnen ? (
                     <span className={s.pfeile}>
                       {([[-1, "nach-oben", "früher"], [1, "nach-unten", "später"]] as const).map(([richtung, zeichen, wort]) => (
                         <button
-                          key={wort} type="button" className={s.rund} aria-label={`${f.name} ${wort}`} disabled={!daten.faecher[i + richtung]}
-                          onClick={() => void pflege.tue({ art: "fach-folge", faecher: verschiebe(daten.faecher.map((x) => x.name), i, richtung) }, `Reihenfolge geändert${auch}`)}
+                          key={wort} type="button" className={s.rund} aria-label={`${kurzName(f.name, ort) ?? f.name} ${wort}`} disabled={!imOrt[i + richtung]}
+                          onClick={() => schiebeFach(i, richtung)}
                         ><Ikone name={zeichen} groesse={18} /></button>
                       ))}
                     </span>
                   ) : null}
                 </li>
               ))}
+              {fahrzeugZuerst ? taschenZeilen : null}
               <li>
                 <button type="button" className={s.fachKnopf} onClick={anlegen}><span className={s.plus}><Ikone name="plus" groesse={18} /></span><span>Fach</span></button>
               </li>
@@ -176,11 +261,11 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
             {zeigOhne ? (
               <section className={s.inhalt} data-rolle="ohne-fach" aria-label="Ohne Fach">
                 <header><h2>Ohne Fach</h2></header>
-                <Umlegen teile={ohneFach} wahl={wahl} onWahl={setWahl} ziele={daten.faecher.map((f, i) => ({ name: f.name, nr: i + 1 }))} onZiel={lege} />
+                <Umlegen teile={ohneFach} wahl={wahl} onWahl={setWahl} ziele={ziele} onZiel={lege} />
               </section>
             ) : fach ? (
               <FachInhalt
-                key={fach.name} daten={daten} fach={fach} nr={fachIndex + 1} ordnen={ordnen} neu={neu === fach.name} pflege={pflege} auch={auch}
+                key={fach.name} daten={daten} fach={fach} nr={imOrt.indexOf(fach) + 1} ziele={ziele.filter((z) => z.name !== fach.name)} ordnen={ordnen} neu={neu === fach.name} pflege={pflege} auch={auch}
                 onPosition={(id) => { pflege.schliesse(); setPosition(id); }} onFach={(name) => { setNeu(null); setzeFach(name); }}
                 onName={(zu) => { setNeu(null); setUmbenannt({ von: fach.name, zu }); setzeFach(zu); }}
               />

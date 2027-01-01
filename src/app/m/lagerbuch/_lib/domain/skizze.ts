@@ -1,4 +1,4 @@
-import { GRUNDRISS, mitKasten, type Kasten, type Umriss } from "./grundriss";
+import { FLAECHE, GRUNDRISS, mitKasten, type Kasten, type Umriss } from "./grundriss";
 import type { FachLage } from "./laufweg";
 
 /**
@@ -11,8 +11,14 @@ import type { FachLage } from "./laufweg";
  *
  * Kein "use client" (vgl. `grundriss.ts`).
  */
-export type SkizzenFach = FachLage & { name: string; kasten?: Kasten | null };
-export type SkizzenKasten = { name: string; kasten: Kasten; text: string | null; schrift: number; bedient: boolean };
+export type SkizzenFach = FachLage & {
+  name: string; kasten?: Kasten | null;
+  /** IDA-540: in einer Tasche der kurze Name („Deckelfach“); der Schlüssel bleibt `name`. */
+  anzeige?: string;
+  /** Die kürzeste Beschriftung, wenn kein Teil des Namens passt: „Rucksack“ an einer Tasche. */
+  notfalls?: string;
+};
+export type SkizzenKasten = { name: string; anzeige: string; kasten: Kasten; text: string | null; schrift: number; bedient: boolean };
 export type Skizze = {
   kaesten: SkizzenKasten[];
   ausschnitt: { x: number; y: number; breite: number; hoehe: number };
@@ -21,13 +27,6 @@ export type Skizze = {
 const FELD = 10;
 const SCHRIFT_MAX = 12;
 const SCHRIFT_MIN = 9;
-
-/** Die Fläche der Zeichnung in Einheiten (`UmrissZeichnung`, `_ui/Lagekarte.tsx`). */
-const FAHRZEUG: Record<Exclude<Umriss, "ohne">, { x: number; y: number; breite: number; hoehe: number }> = {
-  lang: { x: 25, y: 15, breite: 265, hoehe: 110 },
-  kurz: { x: 55, y: 25, breite: 229, hoehe: 90 },
-  anhaenger: { x: 35, y: 25, breite: 248, hoehe: 90 },
-};
 
 const NUMMER = /^fach\s*(\d+\s?[a-z]?)(?![\p{L}\d])/iu;
 
@@ -52,10 +51,11 @@ const beruehrt = (k: Kasten, f: { x: number; y: number; breite: number; hoehe: n
 
 /** `dran`: die Fächer dieses Checks; was im Kurzcheck nicht gezogen ist, bleibt als leiser Kasten stehen. */
 export function skizzeFuer(faecher: readonly SkizzenFach[], umriss: Umriss, dran: ReadonlySet<string>): Skizze {
-  const fahrzeug = umriss === "ohne" ? null : FAHRZEUG[umriss];
+  const fahrzeug = umriss === "ohne" ? null : FLAECHE[umriss];
   const beschriftet = mitKasten(faecher).map((f) => {
-    const text = fachTexte(f.name).find((t) => schriftFuer(t, f.kasten) >= SCHRIFT_MIN) ?? null;
-    return { name: f.name, kasten: f.kasten, text };
+    const text = [...fachTexte(f.anzeige ?? f.name), ...(f.anzeige ? [f.anzeige.split(/\s+/).at(-1)!] : []), ...(f.notfalls ? [f.notfalls] : [])]
+      .find((t) => schriftFuer(t, f.kasten) >= SCHRIFT_MIN) ?? null;
+    return { name: f.name, anzeige: f.anzeige ?? f.name, kasten: f.kasten, text };
   });
   // Zweimal „Heck“ sagt nicht, welches gemeint ist.
   const haeufig = new Map<string, number>();

@@ -15,6 +15,9 @@ export function CheckSkizze({
   dran,
   aktuell,
   erledigt,
+  taschen,
+  titel = "Lagekarte",
+  rolle = "lagekarte",
   onWahl,
 }: {
   faecher: readonly SkizzenFach[];
@@ -23,6 +26,10 @@ export function CheckSkizze({
   dran: ReadonlySet<string>;
   aktuell: string | null;
   erledigt: ReadonlySet<string>;
+  /** IDA-540: diese Kästen sind Taschen, sie stehen gestrichelt; ein Tipp öffnet ihren Abschnitt. */
+  taschen?: ReadonlySet<string>;
+  titel?: string;
+  rolle?: string;
   onWahl: (name: string) => void;
 }) {
   const { kaesten, ausschnitt: a } = skizzeFuer(faecher, umriss, dran);
@@ -36,10 +43,10 @@ export function CheckSkizze({
   };
 
   return (
-    <div className={s.skizze} role="group" aria-label="Lagekarte" data-rolle="lagekarte">
+    <div className={s.skizze} role="group" aria-label={titel} data-rolle={rolle}>
       <svg className={s.grundriss} viewBox={`${a.x} ${a.y} ${a.breite} ${a.hoehe}`}>
         <UmrissZeichnung umriss={umriss} />
-        {kaesten.map(({ name, kasten, text, schrift, bedient }) => {
+        {kaesten.map(({ name, anzeige, kasten, text, schrift, bedient }) => {
           const r = kastenRechteck(kasten);
           return (
             <g
@@ -47,10 +54,11 @@ export function CheckSkizze({
               className={s.fach}
               data-rolle="lagekarte-fach"
               data-stand={stand(name)}
+              data-tasche={taschen?.has(name) || undefined}
               {...(bedient ? {
                 role: "button",
                 tabIndex: 0,
-                "aria-label": name,
+                "aria-label": anzeige,
                 "aria-current": aktuell === name ? "true" as const : undefined,
                 onClick: () => onWahl(name),
                 onKeyDown: (e: KeyboardEvent) => taste(e, name),

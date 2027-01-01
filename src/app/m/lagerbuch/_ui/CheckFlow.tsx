@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Stepper } from "./Stepper";
 import { HelferChip } from "./HelferChip";
@@ -44,9 +44,10 @@ import {
 import { kastenAblauf, monatText, monatVon } from "../_lib/domain/kastenAblauf";
 import { istErsteHilfeKasten } from "../_lib/domain/fahrzeugpruefung";
 import { CheckSkizze } from "./CheckSkizze";
-import type { LagekarteFach } from "./Lagekarte";
-import type { Umriss } from "../_lib/domain/grundriss";
+import { KleinerUmriss, type LagekarteFach } from "./Lagekarte";
+import { UMRISS_LABEL, type Umriss } from "../_lib/domain/grundriss";
 import { fachSchluessel } from "../_lib/domain/laufweg";
+import { jeOrt, kurzName, OHNE_FACH, voller } from "../_lib/domain/taschen";
 import s from "./helfer.module.css";
 
 /**
@@ -311,7 +312,11 @@ export function CheckFlow({
    * IDA-484 — DIE LAGEKARTE DER EINHEIT über dem Zählschritt: Umriss und Fächer des Fachplans mit
    * ihrem Kasten. Ohne Plan fehlt sie, und der Zählschritt sieht aus wie vorher.
    */
-  grundriss?: { umriss: Umriss; faecher: LagekarteFach[] };
+  grundriss?: {
+    umriss: Umriss; faecher: LagekarteFach[];
+    /** IDA-540: die Taschen im Fahrzeug, jede mit eigenem Umriss und eigenem Abschnitt. */
+    taschen?: { name: string; umriss: Umriss; ort: string | null; faecher: (LagekarteFach & { anzeige?: string })[] }[];
+  };
   warn: VerfallSchwellen;
   /**
    * DIE HERKUNFT DES ZUGANGS — DRK-305: `true` heisst „angemeldetes Konto, kein
@@ -721,15 +726,22 @@ export function CheckFlow({
    * „von selbst": das erste noch offene im Laufweg. `null` heisst: alle zu, so gewollt.
    */
   const [offenesFach, setOffenesFach] = useState<string | null | undefined>(undefined);
+  /** IDA-540: der Abschnitt, der offen bleibt, wenn darin gerade kein Fach aufgeklappt ist. */
+  const [ortWahl, setOrtWahl] = useState<string | null>(null);
+  const ortEl = useRef<HTMLDivElement | null>(null);
   /** Nach dem Aufklappen eines Fachs: wohin der Fokus geht, sobald es im Baum steht. */
   const sprungNachRender = useRef<string | null>(null);
+  /** Ein neuer Abschnitt beginnt mit seinem Umriss im Bild, nicht mit dem Zahlenfeld in der Mitte. */
+  const neuerOrt = useRef(false);
   useEffect(() => {
     const ziel = sprungNachRender.current;
     if (!ziel) return;
     sprungNachRender.current = null;
     const el = zaehlFelder.current.get(ziel);
     if (!el) return;
-    el.scrollIntoView?.({ block: "center" });
+    if (neuerOrt.current && ortEl.current) ortEl.current.scrollIntoView?.({ block: "start" });
+    else el.scrollIntoView?.({ block: "center" });
+    neuerOrt.current = false;
     el.focus({ preventScroll: true });
   });
 
@@ -740,15 +752,26 @@ export function CheckFlow({
    * erste Zeile abgelesen.
    */
   const lageJeFach = new Map(faecherFolge.map((f) => [f.fach, f.lage]));
+  /*
+   * IDA-540 — EIN ABSCHNITT JE ORT: das Fahrzeug, dann jede Tasche mit eigenem Umriss. Ein Fach, das
+   * in keiner Tasche steht, gehört zum Fahrzeug; ohne Tasche gibt es nur diesen einen Ort, und der
+   * Zählschritt sieht aus wie immer. Der Schlüssel bleibt überall das gespeicherte Fach-Label.
+   */
+  const taschen = grundriss?.taschen ?? [];
+  const tascheJeFach = new Map(taschen.flatMap((t) =>
+    [t.name, ...t.faecher.map((f) => f.name)].map((f) => [fachSchluessel(f), t] as const)));
+  const tascheVon = (fach: string) => tascheJeFach.get(fachSchluessel(fach)) ?? null;
+  /** Außerhalb seines Abschnitts: „Notfallrucksack, Deckelfach“. */
+  const fachVoll = (fach: string) => voller(fach, tascheVon(fach)?.name);
   /** IDA-441: „G1 · links, 1. Fach" unter einem Gerät oder einer Flasche — wo man es findet. */
   const fachAngabe = (fach: string | null | undefined) => fach ? (
     <div className={s.zeileMeta} data-rolle="fach-angabe">
-      <span className={s.fach}>{fach}</span>
+      <span className={s.fach}>{fachVoll(fach)}</span>
       {lageJeFach.get(fach) && <span>{lageJeFach.get(fach)}</span>}
     </div>
   ) : null;
   const rangImLaufweg = new Map(faecherFolge.map((f, i) => [f.fach, i]));
-  const faecher = (() => {
+  const orte = (() => {
     const roh = [...new Set([
       ...soll.map((p) => p.fachLabel),
       ...bzImCheck.map(bzFach),
@@ -759,8 +782,18 @@ export function CheckFlow({
     const ohne = roh.filter((f) => f === BZ_OHNE_FACH);
     const mit = roh.filter((f) => f !== BZ_OHNE_FACH);
     const rang = (f: string) => rangImLaufweg.get(f) ?? faecherFolge.length + mit.indexOf(f);
-    return [...mit.sort((a, b) => rang(a) - rang(b)), ...ohne];
+    return jeOrt([...mit.sort((a, b) => rang(a) - rang(b)), ...ohne], (f) => tascheVon(f)?.name).map((ort) => {
+      // Die Plombe der ganzen Tasche liest man ab, bevor man sie öffnet.
+      const ganz = ort.faecher.find((f) => kurzName(f, ort.tasche) === null && ablesen.some((p) => plombeFach(p) === f));
+      return ganz === undefined ? ort : { ...ort, faecher: [ganz, ...ort.faecher.filter((f) => f !== ganz)] };
+    });
   })();
+  const faecher = orte.flatMap((o) => o.faecher);
+  const mitAbschnitten = orte.some((o) => o.tasche !== null);
+  /** Der Name eines Fachs in seinem Abschnitt. Was an der Tasche selbst hängt, ist ihre Plombe oder noch ohne Fach. */
+  const fachTitel = (fach: string) => kurzName(fach, tascheVon(fach)?.name)
+    ?? (soll.some((p) => p.fachLabel === fach) || bzImCheck.some((b) => bzFach(b) === fach)
+      || geraeteImFach.some((g) => geraetFach(g) === fach) ? OHNE_FACH : "Plombe");
 
   /*
    * DEFAULT = 0, NICHT MEHR SOLL — DRK-304.
@@ -879,6 +912,8 @@ export function CheckFlow({
   const aktivesFach = offenesFach === undefined || (offenesFach !== null && !faecher.includes(offenesFach))
     ? (faecherOffen[0] ?? null)
     : offenesFach;
+  const ortVon = (fach: string | null) => orte.find((o) => fach !== null && o.faecher.includes(fach));
+  const offenerOrt = ortVon(aktivesFach) ?? orte.find((o) => o.tasche === ortWahl) ?? orte[0];
   /*
    * IDA-458 — WAS JETZT ZU HOLEN IST: jede Position in einem aufgedeckten Fach, an der noch etwas
    * fehlt. Niemand entscheidet das je Fach; ein Fach, das noch blind gezählt wird, verrät nichts
@@ -1830,7 +1865,7 @@ export function CheckFlow({
                       {p.handlagerBestand > 0 && <NachfuellHinweis rest={holWegVon(p).rest} />}
                       <div className={s.nfWoher} data-rolle="hol-ziel">
                         <span>Einräumen in</span>
-                        <span className={s.fach}>{p.fachLabel}</span>
+                        <span className={s.fach}>{fachVoll(p.fachLabel)}</span>
                         {lageJeFach.get(p.fachLabel) && <span>{lageJeFach.get(p.fachLabel)}</span>}
                       </div>
                     </div>
@@ -1903,15 +1938,22 @@ export function CheckFlow({
     const fachKnopfSchluessel = (fach: string) => `fach:${fach}`;
     /** Wohin es in einem Fach geht: zur ersten offenen Zeile, sonst zu seinem Knopf. */
     const zielIm = (fach: string) => reiheIm(fach).find((r) => r.offen)?.key ?? fachKnopfSchluessel(fach);
+    const wechsleOrt = (fach: string) => {
+      const ziel = ortVon(fach);
+      neuerOrt.current = mitAbschnitten && ziel !== offenerOrt;
+      setOrtWahl(ziel?.tasche ?? null);
+    };
     /** Klappt ein Fach auf und setzt den Fokus darin, sobald es im Baum steht. */
     const oeffne = (fach: string | null) => {
       setOffenesFach(fach);
       if (fach === null) return;
+      wechsleOrt(fach);
       if (fach === aktivesFach) springeZu(zaehlFelder.current.get(zielIm(fach)));
       else sprungNachRender.current = zielIm(fach);
     };
     const weiterzaehlen = () => {
-      const fach = aktivesFach !== null && !fachErledigt(aktivesFach) ? aktivesFach : faecherOffen[0];
+      const fach = aktivesFach !== null && !fachErledigt(aktivesFach) ? aktivesFach
+        : offenerOrt?.faecher.find((f) => !fachErledigt(f)) ?? faecherOffen[0];
       if (fach !== undefined) oeffne(fach);
     };
     /**
@@ -1956,10 +1998,12 @@ export function CheckFlow({
     const fachAbschliessen = (fach: string) => {
       setFehler(null);
       setFachStand((v) => ({ ...v, [fach]: "fertig" }));
-      const i = faecher.indexOf(fach);
-      const reihum = [...faecher.slice(i + 1), ...faecher.slice(0, i)];
-      const naechstes = reihum.find((f) => !fachErledigt(f));
-      if (naechstes === undefined) { setOffenesFach(null); return; }
+      // IDA-540: erst die Tasche fertig, dann weiter zum nächsten Ort.
+      const ab = (liste: string[]) => { const i = liste.indexOf(fach); return [...liste.slice(i + 1), ...liste.slice(0, i)]; };
+      const reihum = [...ab(ortVon(fach)?.faecher ?? []), ...ab(faecher)];
+      const naechstes = reihum.find((f) => f !== fach && !fachErledigt(f));
+      if (naechstes === undefined) { setOrtWahl(ortVon(fach)?.tasche ?? null); setOffenesFach(null); return; }
+      wechsleOrt(naechstes);
       setOffenesFach(naechstes);
       sprungNachRender.current = zielIm(naechstes);
     };
@@ -2101,6 +2145,82 @@ export function CheckFlow({
         ? (fachInhalt(fach).imFach.some((p) => nochOffen(p) > 0) ? "fehlt" : "fertig")
         : fachAufgedeckt(fach) ? "aufgedeckt" : "zaehlen";
 
+    /* ——— Die Abschnitte (IDA-540) ——— */
+    type CheckOrt = (typeof orte)[number];
+    const ortTasche = (ort: CheckOrt) => taschen.find((t) => t.name === ort.tasche) ?? null;
+    const ortStand = (ort: CheckOrt) => {
+      const fertig = ort.faecher.filter(fachErledigt).length;
+      if (fertig < ort.faecher.length) return { text: `${fertig} von ${mehrzahl(ort.faecher.length, "Fach", "Fächern")}`, wert: "zaehlen" };
+      const fehlen = soll.reduce((z, p) => z + (ort.faecher.includes(p.fachLabel) ? nochOffen(p) : 0), 0);
+      return fehlen > 0 ? { text: `${fehlen} ${fehlen === 1 ? "fehlt" : "fehlen"} noch`, wert: "fehlt" } : { text: "fertig", wert: "fertig" };
+    };
+    const oeffneOrt = (ort: CheckOrt) => oeffne(ort.faecher.find((f) => !fachErledigt(f)) ?? ort.faecher[0]!);
+    const labelZu = new Map(faecher.map((f) => [fachSchluessel(f), f]));
+    const mitLabel = <F extends { name: string }>(f: F) => ({ ...f, name: labelZu.get(fachSchluessel(f.name)) ?? f.name });
+    /**
+     * IDA-484, IDA-529 — DIE SKIZZE ÜBER DEN FÄCHERN: das offene Fach ist markiert, erledigte sind
+     * grün, ein Tipp öffnet das Fach. Die Namen des Plans werden auf die Labels der Einheit
+     * abgebildet (`fachSchluessel`), damit offen und erledigt zum Zählschritt passen. Am Fahrzeug ist
+     * eine Tasche ein Kasten, der ihren Abschnitt öffnet; `null` heißt das Fahrzeug.
+     */
+    const skizze = (ort: CheckOrt | null, rolle?: string) => {
+      if (!grundriss) return null;
+      const tasche = ort && ortTasche(ort);
+      const liste = tasche ? tasche.faecher.map(mitLabel) : grundriss.faecher.map((f) => {
+        const t = taschen.find((x) => x.name === f.name);
+        return t ? { ...f, notfalls: UMRISS_LABEL[t.umriss] } : mitLabel(f);
+      });
+      if (liste.length === 0) return null;
+      const hier = tasche ? [] : orte.filter((o) => o.tasche !== null);
+      const faecherHier = tasche ? ort.faecher : orte.find((o) => o.tasche === null)?.faecher ?? [];
+      return (
+        <CheckSkizze
+          faecher={liste}
+          umriss={tasche?.umriss ?? grundriss.umriss}
+          dran={new Set([...faecherHier, ...hier.map((o) => o.tasche!)])}
+          aktuell={aktivesFach}
+          erledigt={new Set([
+            ...faecherHier.filter(fachErledigt), ...hier.filter((o) => o.faecher.every(fachErledigt)).map((o) => o.tasche!),
+          ])}
+          taschen={new Set(taschen.map((t) => t.name))}
+          titel={tasche ? tasche.name : undefined}
+          rolle={rolle}
+          onWahl={(name) => {
+            const o = hier.find((x) => x.tasche === name);
+            if (o) oeffneOrt(o);
+            else oeffne(name);
+          }}
+        />
+      );
+    };
+    /** Der Kopf eines Abschnitts: offen mit der Skizze darunter, sonst eine Zeile, die ihn öffnet. */
+    const ortKopf = (ort: CheckOrt) => {
+      const offen = ort === offenerOrt;
+      const t = ortTasche(ort);
+      const stand = ortStand(ort);
+      const text = (
+        <>
+          {offen ? null : <KleinerUmriss umriss={t?.umriss ?? grundriss?.umriss ?? "ohne"} className={s.ortBild} />}
+          <span className={s.ortName}>
+            <span>{ort.tasche ?? fahrzeug.name}</span>
+            {t?.ort ? <small>{`steht ${t.ort}`}</small> : null}
+          </span>
+          <span className={s.ortStand} data-rolle="ort-stand">{stand.text}</span>
+        </>
+      );
+      return offen ? (
+        <>
+          <div className={s.ortKopf} ref={ortEl} data-rolle="ort" data-ort={ort.tasche ?? ""} data-offen data-stand={stand.wert}>{text}</div>
+          <div className={`${s.zaehlKarte} ${s.nurSchmal}`} data-rolle="check-lagekarte">{skizze(ort)}</div>
+        </>
+      ) : (
+        <button
+          type="button" className={s.ortKopf} aria-expanded={false} onClick={() => oeffneOrt(ort)}
+          data-rolle="ort" data-ort={ort.tasche ?? ""} data-stand={stand.wert}
+        >{text}</button>
+      );
+    };
+
     return (
       <>
         {schrittKopf("")}
@@ -2134,6 +2254,9 @@ export function CheckFlow({
             <ol className={s.fachleisteListe}>
               {nachFach.map(({ fach, lage }) => (
                 <li key={fach}>
+                  {mitAbschnitten && ortVon(fach)?.faecher[0] === fach ? (
+                    <div className={s.fachleisteOrt} data-rolle="fachleiste-ort">{ortVon(fach)!.tasche ?? fahrzeug.name}</div>
+                  ) : null}
                   <button
                     type="button"
                     className={s.fachleisteFach}
@@ -2142,7 +2265,7 @@ export function CheckFlow({
                     onClick={() => oeffne(fach)}
                     data-rolle="fachleiste-fach"
                   >
-                    <span className={s.fachleisteName}>{fach}</span>
+                    <span className={s.fachleisteName}>{fachTitel(fach)}</span>
                     {lage && <span className={s.fachleisteLage}>{lage}</span>}
                     <span className={s.fachleisteStand}>{standText(fach)}</span>
                   </button>
@@ -2184,35 +2307,34 @@ export function CheckFlow({
           ) : null}
         </div>
         <div className={s.zaehlSpalte}>
-        {/*
-          IDA-484, IDA-529 — DIE SKIZZE ÜBER DEN FÄCHERN: das offene Fach ist markiert, erledigte sind
-          grün, ein Tipp öffnet das Fach. Die Namen des Plans werden auf die Labels der Einheit
-          abgebildet (`fachSchluessel`), damit offen und erledigt zum Zählschritt passen.
-        */}
-        {grundriss && grundriss.faecher.length > 0 ? (() => {
-          const label = new Map(nachFach.map(({ fach }) => [fachSchluessel(fach), fach]));
-          return (
-            <div className={s.zaehlKarte} data-rolle="check-lagekarte">
-              <CheckSkizze
-                faecher={grundriss.faecher.map((f) => ({ ...f, name: label.get(fachSchluessel(f.name)) ?? f.name }))}
-                umriss={grundriss.umriss}
-                dran={new Set(faecher)}
-                aktuell={aktivesFach}
-                erledigt={new Set(faecher.filter(fachErledigt))}
-                onWahl={oeffne}
-              />
-            </div>
-          );
-        })() : null}
+        {/* Tablet: jeder Ort mit seinem Umriss nebeneinander; am Telefon steht der offene im Abschnitt selbst. */}
+        {mitAbschnitten ? (
+          <div className={s.ortReihe} data-rolle="orte">
+            {orte.map((ort) => (
+              <div key={ort.tasche ?? ""} className={s.ortFeld} data-offen={ort === offenerOrt || undefined}>
+                <button type="button" className={s.ortTaste} aria-pressed={ort === offenerOrt} onClick={() => oeffneOrt(ort)}>
+                  <b>{ort.tasche ?? fahrzeug.name}</b><span>{ortStand(ort).text}</span>
+                </button>
+                {skizze(ort, "ort-skizze")}
+              </div>
+            ))}
+          </div>
+        ) : grundriss && grundriss.faecher.length > 0 ? (
+          <div className={s.zaehlKarte} data-rolle="check-lagekarte">{skizze(null)}</div>
+        ) : null}
         <div className={s.fachraster} data-rolle="zaehlliste">
           {nachFach.map(({ fach, lage, ablesenImFach: plombenImFach, imFach, bzImFach, geraeteImFach: geraeteHier, setzenImFach }) => {
             const auf = aktivesFach === fach;
             const rest = fachRest(fach);
             const aufgedecktHier = fachAufgedeckt(fach);
             const offenHier = aufgedecktHier ? imFach.reduce((z, p) => z + nochOffen(p), 0) : 0;
+            const ort = ortVon(fach)!;
+            const kopfDavor = mitAbschnitten && ort.faecher[0] === fach ? ortKopf(ort) : null;
+            if (mitAbschnitten && ort !== offenerOrt) return <Fragment key={fach}>{kopfDavor}</Fragment>;
             return (
+              <Fragment key={fach}>
+              {kopfDavor}
               <div
-                key={fach}
                 data-rolle="fach"
                 data-fach={fach}
                 data-stand={standWert(fach)}
@@ -2227,11 +2349,15 @@ export function CheckFlow({
                   type="button"
                   className={`${s.fachKopf} ${s.fachKopfKnopf}`}
                   aria-expanded={auf}
-                  onClick={() => (auf ? setOffenesFach(null) : oeffne(fach))}
+                  onClick={() => {
+                    if (!auf) return oeffne(fach);
+                    setOrtWahl(ort.tasche);
+                    setOffenesFach(null);
+                  }}
                   data-rolle="fach-kopf"
                 >
                   <span>
-                    {fach}
+                    {fachTitel(fach)}
                     {/* IDA-441: wo das Fach liegt, aus dem Fachplan der Einheit. */}
                     {lage && <span className={s.fachLage} data-rolle="fach-lage"> · {lage}</span>}
                   </span>
@@ -2736,6 +2862,7 @@ export function CheckFlow({
                   </div>
                 )}
               </div>
+              </Fragment>
             );
           })}
         </div>

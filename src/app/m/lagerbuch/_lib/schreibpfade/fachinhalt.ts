@@ -16,8 +16,9 @@ import {
   sollPositionen, templatePositionen,
 } from "../../_db/schema";
 import { eigenerPlanName, planAusFaechern, planKopie, type FachEntwurf } from "../domain/eigenerPlan";
-import { GRUNDRISS, kastenKlemmen, mitKasten, type Kasten, type Umriss } from "../domain/grundriss";
+import { GRUNDRISS, kastenKlemmen, mitKasten, type Kasten, type TaschenUmriss, type Umriss } from "../domain/grundriss";
 import { fachSchluessel, type Seite } from "../domain/laufweg";
+import { amFahrzeug, kurzName, naechsterName, nameInTasche } from "../domain/taschen";
 import { sollMaxNorm } from "../domain/sollBereich";
 import type { Ziel } from "../fachpflege";
 import { istEntnahmebox } from "../konstanten";
@@ -26,7 +27,7 @@ import { planDerVorlage } from "../lesepfade/vorlagenPlan";
 import { naechsteSortierung, REIHENFOLGE_VERALTET, vollstaendigeReihenfolge } from "../reihenfolge";
 import type { Tx } from "./abbuchung";
 import { FachFehler } from "./fachFehler";
-import { labelsNachziehen } from "./fachLabels";
+import { faecherEintragen, fachNeuNennen, schritteFesthalten, tascheAufloesen, tascheEinrichten, tascheUmriss } from "./taschen";
 import { bereinigeVerfallOhneAktivesSoll } from "./lagerortVerfall";
 import { entferneSollPosition } from "./sollPosition";
 import { syncFahrzeugTemplate } from "./templateSync";
@@ -70,9 +71,7 @@ function legePlanAn(tx: Tx, args: { name: string; einheitId: string | null; umri
   }
   const id = newId();
   tx.insert(fachplaene).values({ id, name, createdAt: new Date(), einheitId: args.einheitId, umriss: args.umriss }).run();
-  for (const { kasten, ...f } of args.faecher) {
-    tx.insert(faecher).values({ id: newId(), fachplanId: id, ...f, ...(kasten ?? {}) }).run();
-  }
+  faecherEintragen(tx, id, args.faecher);
   return id;
 }
 
@@ -124,12 +123,17 @@ export function planSichern(tx: Tx, ziel: Ziel): string {
   return planId;
 }
 
-/** Ein neues Fach ans Ende des Laufwegs; auf einem gezeichneten Plan an die erste freie Stelle. */
+/**
+ * Ein neues Fach ans Ende des Laufwegs; auf einem gezeichneten Plan an die erste freie Stelle. Ein
+ * Name „Notfallrucksack – …“ kommt in diese Tasche (IDA-540), ans Ende ihrer Fächer.
+ */
 function fuegeFachEin(tx: Tx, planId: string, name: string): string {
-  const da = faecherVonPlan(tx, planId);
-  const seite: Seite = "innen";
+  const plan = faecherVonPlan(tx, planId);
+  const tasche = plan.find((f) => f.umriss && ![null, name].includes(kurzName(name, f.name)));
+  const da = plan.filter((f) => (tasche ? f.tasche === tasche.name && !f.umriss : amFahrzeug(f)));
+  const seite: Seite = tasche ? "tragbar" : "innen";
   let kasten: Kasten | null = null;
-  if (da.some((f) => f.kasten)) {
+  if (tasche || da.some((f) => f.kasten)) {
     const belegt = mitKasten(da).map((f) => f.kasten);
     const [breite, hoehe] = [4, 3];
     const frei = (x: number, y: number) => !belegt.some((k) => x < k.x + k.breite && x + breite > k.x && y < k.y + k.hoehe && y + hoehe > k.y);
@@ -144,21 +148,30 @@ function fuegeFachEin(tx: Tx, planId: string, name: string): string {
   tx.insert(faecher).values({
     id, fachplanId: planId, name, seite,
     reihenfolge: naechsteSortierung(da.filter((f) => f.seite === seite).map((f) => f.reihenfolge)),
-    schritt: naechsteSortierung(da.map((f) => f.schritt)),
-    ...(kasten ?? {}),
+    schritt: naechsteSortierung(plan.map((f) => f.schritt)),
+    ...(kasten ?? {}), tascheId: tasche?.id ?? null,
   }).run();
+  schritteFesthalten(tx, planId);
   return id;
 }
 
-/** Legt „Fach n" an (oder `name`) und nennt Namen und Kennung. */
-export function fachAnlegen(tx: Tx, ziel: Ziel, name?: string): { id: string; name: string } {
+/** Legt „Fach n" an (oder `name`), am Fahrzeug oder in einer Tasche, und nennt Namen und Kennung. */
+export function fachAnlegen(tx: Tx, ziel: Ziel, name?: string, tasche?: string): { id: string; name: string } {
   const planId = planSichern(tx, ziel);
-  const da = new Set(faecherVonPlan(tx, planId).map((f) => fachSchluessel(f.name)));
+  const plan = faecherVonPlan(tx, planId);
+  const da = new Set(plan.map((f) => fachSchluessel(f.name)));
+  if (tasche !== undefined) {
+    const t = plan.find((f) => f.umriss && gleichesFach(f.name, tasche));
+    if (!t) throw new FachFehler("Diese Tasche gibt es nicht mehr. Lade die Seite neu.");
+    const voll = name ? nameInTasche(t.name, name.trim()) : naechsterName(t.name, plan.map((f) => f.name));
+    if (da.has(fachSchluessel(voll))) throw new FachFehler(`„${kurzName(voll, t.name)}“ gibt es schon.`);
+    return { id: fuegeFachEin(tx, planId, voll), name: voll };
+  }
   let n = name?.trim();
   if (n) {
     if (da.has(fachSchluessel(n))) throw new FachFehler(`„${n}“ gibt es schon.`);
   } else {
-    let i = da.size + 1;
+    let i = plan.filter(amFahrzeug).length + 1;
     while (da.has(fachSchluessel(`Fach ${i}`))) i++;
     n = `Fach ${i}`;
   }
@@ -172,22 +185,37 @@ function fachImPlan(tx: Tx, ziel: Ziel, name: string) {
   return { planId, fach };
 }
 
-export function fachUmbenennen(tx: Tx, ziel: Ziel, alt: string, neu: string): void {
+export function fachUmbenennen(tx: Tx, ziel: Ziel, alt: string, neu: string): string {
   const { planId, fach } = fachImPlan(tx, ziel, alt);
-  if (fach.name === neu) return;
-  if (faecherVonPlan(tx, planId).some((f) => f.id !== fach.id && gleichesFach(f.name, neu))) {
-    throw new FachFehler(`„${neu}“ gibt es schon.`);
-  }
-  tx.update(faecher).set({ name: neu }).where(eq(faecher.id, fach.id)).run();
-  labelsNachziehen(tx, planId, fach.name, neu);
+  return fachNeuNennen(tx, planId, fach, neu);
+}
+
+/* ---------- Taschen (IDA-540, `taschen.ts`) ---------- */
+
+export function tascheAnlegen(tx: Tx, ziel: Ziel, name: string, umriss: TaschenUmriss): string {
+  const { planId, fach } = fachImPlan(tx, ziel, name);
+  return tascheEinrichten(tx, planId, fach, umriss);
+}
+
+export function tascheWeg(tx: Tx, ziel: Ziel, name: string): void {
+  const { planId, fach } = fachImPlan(tx, ziel, name);
+  tascheAufloesen(tx, planId, fach);
+}
+
+export function tascheZeichnen(tx: Tx, ziel: Ziel, name: string, umriss: TaschenUmriss): void {
+  tascheUmriss(tx, fachImPlan(tx, ziel, name).fach, umriss);
 }
 
 /**
  * Löscht ein Fach. Material hat immer ein Fach, deshalb muss es vorher heraus; Geräte, Flaschen und
- * Plomben verlieren nur ihr Fach und stehen dann unter „Ohne Fach".
+ * Plomben verlieren nur ihr Fach und stehen dann unter „Ohne Fach". Eine Tasche geht mit allen
+ * ihren Fächern.
  */
 export function fachLoeschen(tx: Tx, ziel: Ziel, name: string): void {
   const { planId, fach } = fachImPlan(tx, ziel, name);
+  if (fach.umriss) {
+    for (const f of faecherVonPlan(tx, planId)) if (f.tasche === fach.name && !f.umriss) fachLoeschen(tx, ziel, f.name);
+  }
   const einheiten = einheitenAufPlaenen(tx, [planId]);
   const voll = einheiten.filter((id) => sollVon(tx, id).some((z) => !z.entfernt && gleichesFach(z.fachLabel, fach.name)));
   const vorlagen = tx.select().from(fahrzeugTemplates).all()
@@ -228,6 +256,7 @@ export function faecherOrdnen(tx: Tx, ziel: Ziel, namen: string[]): void {
   const ids = namen.map((n) => je.get(fachSchluessel(n)) ?? "");
   if (!vollstaendigeReihenfolge([...je.values()], ids)) throw new FachFehler(REIHENFOLGE_VERALTET);
   ids.forEach((id, i) => tx.update(faecher).set({ schritt: i + 1 }).where(eq(faecher.id, id)).run());
+  schritteFesthalten(tx, planId);
 }
 
 /** Macht aus dem gemeinsamen Plan einen eigenen dieser Einheit, mit denselben Fächern und Kästen. */

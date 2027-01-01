@@ -5,6 +5,7 @@
 import { eq } from "drizzle-orm";
 import { fahrzeugTemplates, lagerorte } from "../../_db/schema";
 import type { Umriss } from "../domain/grundriss";
+import { amFahrzeug } from "../domain/taschen";
 import { einheitenartLabel, type Einheitenart } from "../konstanten";
 import { verwaltungDetailPfad } from "../verwaltungPfad";
 import { fmtTs } from "../zeit";
@@ -25,7 +26,7 @@ export type Karte = {
 
 const mal = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
 const faecherVon = (b: NonNullable<ReturnType<typeof fachBlatt>>): Karte["faecher"] =>
-  b.faecher.map(({ name, kasten, hinweis }) => ({ name, kasten, hinweis }));
+  b.faecher.filter(amFahrzeug).map(({ name, kasten, hinweis, ganz }) => ({ name, kasten, hinweis: ganz?.hinweis ?? hinweis }));
 const nachRang = (a: Karte, b: Karte) => b.rang - a.rang || a.name.localeCompare(b.name, "de", { numeric: true });
 
 /** Einheiten ohne Art stehen bei den Fahrzeugen, damit sie niemand übersieht. */

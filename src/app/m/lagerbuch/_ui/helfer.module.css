@@ -1077,6 +1077,30 @@
 .zaehlKarte + .fachraster > :first-child > .fachKopf { margin-top: 2px }
 /* Am Telefon flach: gezählt wird darunter, das erste Fach soll ohne Scrollen zu sehen sein (IDA-529). */
 .zaehlKarte svg { max-block-size: 120px; margin-inline: auto }
+/*
+ * IDA-540 — EIN ABSCHNITT JE ORT: das Fahrzeug und jede Tasche. Offen ist genau einer, mit seinem
+ * Umriss unter dem Namen; die anderen sind eine Zeile mit kleinem Umriss. Ab 768 px stehen alle
+ * Umrisse nebeneinander über den Fächern (`.ortReihe`), die geschlossenen Zeilen entfallen.
+ */
+.ortKopf {
+  width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; text-align: left;
+  font: inherit; color: var(--lb-tinte); background: none; border: 0; padding: 0 2px; margin: 4px 0 8px;
+}
+button.ortKopf {
+  min-height: 64px; margin: 12px 0 0; padding: 8px 14px; cursor: pointer;
+  background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 18px;
+}
+.ortBild { flex: none; width: 56px; height: 36px }
+.ortName { flex: 1; min-width: 0; display: grid; font-family: var(--lb-display); font-weight: 700; font-size: 19px; line-height: 1.2; overflow-wrap: anywhere }
+.ortKopf[data-offen] .ortName { font-size: 24px }
+.ortName small { font-family: var(--lb-text, inherit); font-weight: 400; font-size: 14px; color: var(--lb-stahl) }
+.ortStand { flex: none; max-width: 45%; font-size: 15px; font-weight: 600; color: var(--lb-stahl); font-variant-numeric: tabular-nums }
+.ortKopf[data-stand="fertig"] .ortStand { color: var(--lb-ampel-ok-text) }
+.ortKopf[data-stand="fehlt"] .ortStand { color: var(--lb-ampel-gelb-text) }
+.fachraster > .zaehlKarte { margin-bottom: 4px }
+.ortReihe { display: none }
+.fachleisteOrt { font-family: var(--lb-display); font-weight: 700; font-size: 16px; padding: 10px 2px 6px; overflow-wrap: anywhere }
+li:first-child > .fachleisteOrt { padding-top: 0 }
 /* IDA-529: im Kurzcheck, wie viel heute dran ist. Eine Zeile, keine Karte. */
 .karte + .zaehlBuehne { margin-top: 12px }
 .heuteZeile { margin: 2px 2px 10px }
@@ -1631,6 +1655,17 @@
   .zaehlKarte svg { max-block-size: 24svh }
   .zaehlSpalte .fachraster { grid-template-columns: minmax(0, 1fr) }
   .zaehlSpalte > .fachraster > :first-child > .fachKopf { margin-top: 0 }
+  .ortReihe { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px }
+  .ortFeld { min-width: 0; padding: 10px; background: var(--lb-karte); border: 1px solid var(--lb-linie); border-radius: 18px }
+  .ortFeld[data-offen] { border-color: var(--lb-prim); background: var(--lb-aktiv) }
+  .ortFeld svg { max-block-size: 20svh; margin-inline: auto }
+  .ortTaste {
+    width: 100%; min-height: 56px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 0 12px; padding: 0 4px; border: 0; background: none; color: var(--lb-tinte); font: inherit; text-align: left; cursor: pointer;
+  }
+  .ortTaste b { font-family: var(--lb-display); font-size: 18px; overflow-wrap: anywhere }
+  .ortTaste span { font-size: 14px; color: var(--lb-stahl); font-variant-numeric: tabular-nums }
+  button.ortKopf, .zaehlKarte.nurSchmal { display: none }
   .fachleisteNav { display: block; flex: 0 0 192px; position: sticky; top: 0; z-index: 1 }
   .fachleiste > .zaehlStand { order: 2; flex: 1 0 100%; margin: 14px 0 0; bottom: 6px; padding: 8px 8px 8px 14px; box-shadow: 0 6px 18px rgba(12, 18, 24, .18); border: 1px solid var(--lb-linie); border-radius: 18px }
 

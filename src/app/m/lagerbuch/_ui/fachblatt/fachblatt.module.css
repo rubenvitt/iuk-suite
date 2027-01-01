@@ -18,6 +18,7 @@
 .kasten rect { fill: var(--lb-karte); stroke: var(--lb-tinte); stroke-width: 1.2; }
 .kasten text { font-weight: 600; fill: var(--lb-tinte); pointer-events: none; }
 .kasten[role="button"] { cursor: pointer; }
+.kasten[data-tasche] rect { stroke-dasharray: 5 3; }
 .kasten[role="button"]:hover rect { stroke-width: 2.2; }
 .kasten[data-rot] rect { fill: var(--lb-ampel-rot-flaeche); stroke: var(--lb-ampel-rot-text); }
 .kasten[data-rot] text { fill: var(--lb-ampel-rot-text); }
@@ -32,6 +33,7 @@
 .raster line { stroke: var(--lb-linie); stroke-width: 0.5; }
 .ecke { fill: var(--lb-karte); stroke: var(--lb-tinte); stroke-width: 1.6; cursor: nwse-resize; }
 
+.orte { margin-block-end: 20px; }
 /* Fächer */
 .faecher { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .faecher li { display: flex; }
@@ -40,6 +42,7 @@
 .fachKnopf[aria-current] { font-weight: 600; }
 .fachKnopf > span:nth-child(2) { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .fachKnopf small { font-weight: 400; text-align: end; }
+.nr[data-tasche] { border-style: dashed; }
 .fachKnopf .plus { inline-size: 28px; display: grid; place-items: center; color: var(--lb-stahl); }
 .blatt small, .blattInhalt small { font-size: 14px; color: var(--lb-stahl); }
 .blatt small.rot, .rot { color: var(--lb-ampel-rot-text); font-weight: 600; }

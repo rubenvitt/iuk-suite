@@ -5,7 +5,12 @@ import { GRUNDRISS, kastenKlemmen, type Kasten, type Umriss } from "../../_lib/d
 import { kastenRechteck, LAGEKARTE_VIEWBOX, UmrissZeichnung } from "../Lagekarte";
 import s from "./fachblatt.module.css";
 
-export type SkizzeFach = { name: string; kasten: Kasten | null; hinweis?: string | null };
+export type SkizzeFach = { name: string; kasten: Kasten | null; hinweis?: string | null;
+  /** In einer Tasche der kurze Name. */
+  anzeige?: string;
+  /** IDA-540: eine Tasche im Fahrzeug. Gestrichelt, mit ihrem Wort statt einer Nummer. */
+  zeichen?: string;
+};
 type Zug = { name: string; groesse: boolean; sx: number; sy: number; von: Kasten };
 
 const TASTEN: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -100,19 +105,19 @@ export function Skizze({ faecher, umriss, wahl = null, ziel = false, onWahl, onK
         if (!k) return null;
         const r = kastenRechteck(k);
         const an = f.name === wahl;
-        const zahl = String(i + 1);
+        const zahl = f.zeichen ?? String(i + 1);
         const schrift = Math.min(13, r.height - 1, (r.width - 1) / (zahl.length * 0.62));
         return (
           <g
-            key={f.name} className={s.kasten} data-an={an || undefined} data-rot={f.hinweis ? true : undefined}
+            key={f.name} className={s.kasten} data-an={an || undefined} data-tasche={f.zeichen ? true : undefined} data-rot={f.hinweis ? true : undefined}
             {...(onWahl ? {
-              role: "button", tabIndex: 0, "aria-label": `${zahl}, ${f.name}${f.hinweis ? `, ${f.hinweis}` : ""}`, "aria-pressed": an,
+              role: "button", tabIndex: 0, "aria-label": `${zahl}, ${f.anzeige ?? f.name}${f.hinweis ? `, ${f.hinweis}` : ""}`, "aria-pressed": an,
               onClick: () => { if (!onKasten) onWahl(f.name); },
               onKeyDown: (e: KeyboardEvent) => taste(e, f),
               onPointerDown: (e: PointerEvent) => greife(e, f, false),
             } : {})}
           >
-            <title>{`${zahl}. ${f.name}`}</title>
+            <title>{f.zeichen ? f.name : `${zahl}. ${f.anzeige ?? f.name}`}</title>
             <rect {...r} rx={3} />
             <text x={r.x + r.width / 2} y={r.y + r.height / 2 + schrift * 0.36} style={{ fontSize: schrift }} textAnchor="middle">{zahl}</text>
             {onKasten && an ? (

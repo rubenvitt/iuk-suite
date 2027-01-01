@@ -33,10 +33,11 @@
  * auf — die Fahrzeuge liefen dann ohne Umbruch ineinander. `display: none`
  * aendert daran nichts: ausgeblendete Elemente bleiben Geschwister.
  */
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { Button, Checkbox, Flex } from "antd";
 import { SPACE } from "@/core/theme/tokens";
+import { jeOrt } from "../../../_lib/domain/taschen";
 import type {
   ChecklisteBlatt,
   ChecklisteFach,
@@ -69,7 +70,7 @@ function Fach({ fach, blind }: { fach: ChecklisteFach; blind: boolean }) {
   return (
     <>
       <h3 className="lb-cl-fach">
-        {fach.label}{" "}
+        {fach.kurz ?? fach.label}{" "}
         {fach.lage ? <span className="lb-cl-fachZahl" data-rolle="fach-lage">· {fach.lage}{" "}</span> : null}
         <span className="lb-cl-fachZahl">
           ({fach.positionen.length}{" "}
@@ -177,9 +178,14 @@ function Blatt({
 
       {blatt.faecher.length > 0 && (
         <>
-          <h3 className="lb-cl-abschnitt">Bestückung</h3>
-          {blatt.faecher.map((fach) => (
-            <Fach key={fach.label} fach={fach} blind={blind} />
+          {/* IDA-540: jede Tasche ist ein eigener Abschnitt, wie im Check. */}
+          {jeOrt(blatt.faecher, (f) => f.tasche).map(({ tasche, faecher }) => (
+            <Fragment key={tasche ?? ""}>
+              <h3 className="lb-cl-abschnitt">{tasche ?? "Bestückung"}</h3>
+              {faecher.map((fach) => (
+                <Fach key={fach.label} fach={fach} blind={blind} />
+              ))}
+            </Fragment>
           ))}
         </>
       )}
