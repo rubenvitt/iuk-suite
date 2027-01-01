@@ -153,10 +153,7 @@ test("das Lagerbuch legt ein Fahrzeug aus der Fahrzeugverwaltung an und gleicht 
   await warteAufGestreamteInhalte(page);
   await klickeWennRuhig(page.getByRole("button", { name: "Neues Fahrzeug" }));
   const dialog = page.getByRole("dialog");
-  const auswahl = dialog.getByLabel("Fahrzeug aus der Fahrzeugverwaltung");
-  await auswahl.click();
-  await auswahl.fill(kenner);
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: kenner }).click();
+  await dialog.getByRole("group", { name: "Fahrzeug aus der Fahrzeugverwaltung" }).getByRole("button", { name: kenner }).click();
   const gespeichert = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/verwaltung/fahrzeuge"));
   await dialog.getByRole("button", { name: "Anlegen" }).click();
   expect((await gespeichert).status()).toBe(200);

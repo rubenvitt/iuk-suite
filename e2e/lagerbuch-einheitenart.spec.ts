@@ -1,4 +1,5 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { pille } from "./helpers/verwaltung";
 import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
 import {
   E2E_FAHRZEUG_NAME, LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl,
@@ -30,54 +31,6 @@ import {
  * eine zugeordnete Einheit vor und prueft denselben WECHSEL statt des
  * Erstnachtrags.
  */
-/**
- * ⚠️ DIE ART WIRD UEBER DAS LABEL GEWAEHLT, NICHT UEBER DAS `input` — und das
- * ist kein Stilfrage, sondern der Grund, aus dem der erste CI-Lauf rot war.
- *
- * antds `Radio.Group` mit `optionType="button"` rendert das eigentliche
- * `input[type=radio]` VISUELL VERSTECKT (`.ant-radio-button-input`, Fläche
- * 0×0 unter dem Label). `getByRole("radio").check()` loest es zwar auf,
- * wartet dann aber 90 Sekunden darauf, dass es sichtbar wird:
- *
- *     locator resolved to <input type="radio" value="tasche" …/>
- *     165 × waiting for element to be visible, enabled and stable
- *
- * Die Meldung nennt das Element, das sie GEFUNDEN hat, und klingt damit nach
- * einem Zeitproblem — sie ist aber ein Bauformproblem und durch kein groesseres
- * Zeitbudget zu heilen. Bedienbar ist das umschliessende
- * `label.ant-radio-button-wrapper`; dort klickt ein Mensch auch hin.
- *
- * ⚠️ UND GEPRUEFT WIRD AM LABEL, nicht am `input`: `ant-radio-button-wrapper-checked`
- * ist der Zustand, den man SIEHT. Dieselbe Bauform wie im jsdom-Test
- * (`EinheitenartWahl.test.tsx`), damit beide Ebenen dasselbe meinen.
- */
-function artKnopf(bereich: Locator, beschriftung: string): Locator {
-  return bereich.locator("label.ant-radio-button-wrapper")
-    .filter({ hasText: new RegExp(`^${beschriftung}$`) });
-}
-
-/**
- * ⚠️ `klickeWennRuhig` UND NICHT `.click()` — Falle 12, und sie ist hier
- * GEMESSEN eingetreten, nicht vorsorglich behandelt: im CI-Lauf auf `9e55645`
- * lief der erste Klick einmal in das volle Zeitbudget und kam beim
- * Wiederholungslauf durch („1 flaky"). Das Muster ist das der Falle: es fliegt
- * KEINE Anfrage, die Antwort bleibt also nicht aus, sondern wird nie
- * angestossen. Der Ausloeser sitzt in der Huelle — `SessionProvider` holt
- * `/api/auth/session` nach, und mit der Sitzung wechselt die Navigation von
- * der schmalen Platzhalter- auf die volle Spalte; der Inhalt rutscht hoch,
- * waehrend Playwright zwischen `mousedown` und `mouseup` auf den vorher
- * berechneten Punkt zielt. Das `click`-Ereignis feuert dann am gemeinsamen
- * Vorfahren, und ein `<div>` waehlt nichts aus.
- *
- * ⚠️ EIN GROESSERES ZEITBUDGET HAETTE NICHTS GEHOLFEN, und eine Wiederholung
- * heilt es nur zufaellig: gewartet wird auf einen Rundlauf, den niemand
- * begonnen hat. `klickeWennRuhig` klickt erst, wenn der Kasten dreimal in
- * Folge stillsteht.
- */
-async function artWaehlen(bereich: Locator, beschriftung: string): Promise<void> {
-  await klickeWennRuhig(artKnopf(bereich, beschriftung));
-}
-
 test.describe("Art der Einheit: Fahrzeug oder Tasche", () => {
   test.beforeEach(async ({ page }) => {
     await devLogin(page, {
@@ -178,13 +131,8 @@ test.describe("Art der Einheit: Fahrzeug oder Tasche", () => {
     // Falle 22: kurz nach `load` steht die Artwahl doppelt im DOM (versteckte Streaming-Kopie).
     await warteAufGestreamteInhalte(page);
 
-    const abschnitt = page.locator("h2", { hasText: "Art" })
-      .locator("xpath=following-sibling::*[1]");
-    // Der Schalter am Ende der Seite nennt die Art beim Namen.
-    const schalter = (art: string) => page.getByRole("switch", { name: `${art} aktiv` });
-
-    const vorher = await artKnopf(abschnitt, "Fahrzeug")
-      .evaluate((el) => el.classList.contains("ant-radio-button-wrapper-checked"));
+    const artPille = (art: string) => pille(page, "Art", art);
+    const vorher = await artPille("Fahrzeug").getAttribute("aria-pressed") === "true";
 
     /*
      * ⚠️ BEIDE KLICKS MUESSEN DIE ART WIRKLICH AENDERN — und der zweite tat
@@ -217,42 +165,25 @@ test.describe("Art der Einheit: Fahrzeug oder Tasche", () => {
      */
     const gespeichert = page.waitForResponse((r) =>
       r.request().method() === "POST" && r.url().includes("/verwaltung/fahrzeuge"));
-    await artWaehlen(abschnitt, ziel);
+    await klickeWennRuhig(artPille(ziel));
     expect((await gespeichert).status()).toBe(200);
     /*
-     * ⚠️ UND DIE SICHTBARE WIRKUNG DANEBEN. Die Insel übernimmt den Wert ERST
-     * nach einer erfolgreichen Antwort (`EinheitenartWahl`); dass der Knopf
-     * angehakt ist, belegt damit den Rundlauf und nicht nur den Klick — und
-     * eine abgelehnte Antwort fällt hier auf, statt still stehenzubleiben.
+     * ⚠️ UND DIE SICHTBARE WIRKUNG DANEBEN, OHNE NEULADEN. Die Pille zeigt den
+     * Wert vom SERVER (`EinheitenartWahl`): gedrückt ist sie erst, wenn die
+     * Seite mit der neuen Art zurückgekommen ist.
      */
-    await expect(artKnopf(abschnitt, ziel)).toHaveClass(/ant-radio-button-wrapper-checked/);
-    await expect(abschnitt).not.toContainText("Noch nicht zugeordnet");
-    /*
-     * ⚠️ UND DAS GANZE BLATT ZIEHT MIT — OHNE NEULADEN (Reviewrunde 7).
-     *
-     * Bis hierher prüfte dieser Fall die Seite erst nach einem `goto`, und
-     * genau das VERDECKTE den Fehler: die Insel setzte nur ihren eigenen
-     * Zustand, während Kopfchip, Löschknopf, Vorlagenfläche und
-     * Verfallsüberschrift die alte Art als Prop behielten. Dieselbe Seite
-     * beschrieb die gerade gespeicherte Tasche weiter als Fahrzeug — und der
-     * folgenreichste dieser Texte steht am Löschknopf. Ein Neuladen im Test
-     * beweist nur, dass die Datenbank stimmt; niemand lädt im Betrieb neu,
-     * weil er gerade etwas gespeichert hat.
-     */
-    await expect(schalter(ziel)).toBeVisible();
+    await expect(artPille(ziel)).toHaveAttribute("aria-pressed", "true");
 
     // Die Seite liest den Wert aus der Datenbank — hier als Beleg, dass die
     // Angabe den Seitenwechsel ueberlebt und nicht nur im Speicher stand.
     const zurueck = page.waitForResponse((r) =>
       r.request().method() === "POST" && r.url().includes("/verwaltung/fahrzeuge"));
-    await artWaehlen(abschnitt, gegenprobe);
+    await klickeWennRuhig(artPille(gegenprobe));
     expect((await zurueck).status()).toBe(200);
-    await expect(artKnopf(abschnitt, gegenprobe))
-      .toHaveClass(/ant-radio-button-wrapper-checked/);
+    await expect(artPille(gegenprobe)).toHaveAttribute("aria-pressed", "true");
 
     const erneut = await page.goto(lagerbuchUrl(pfad));
     expect(erneut!.status()).toBe(200);
-    await expect(schalter(gegenprobe)).toBeVisible();
-    await expect(page.locator("body")).not.toContainText("Noch nicht zugeordnet");
+    await expect(artPille(gegenprobe)).toHaveAttribute("aria-pressed", "true");
   });
 });

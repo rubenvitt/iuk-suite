@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { devLogin, klickeWennRuhig, sichtbareZeilen, warteAufDarstellung } from "./fixtures";
+import { devLogin, klickeWennRuhig } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
+import { waehlePille, zeilen } from "./helpers/verwaltung";
 import { RADIO_ADMIN_GRUPPE, RADIO_HOST, radioUrl } from "./helpers/radio";
 import { UAV_ADMIN_GRUPPE, UAV_HOST, uavUrl } from "./helpers/uav";
 
@@ -116,44 +117,8 @@ test("Artikeldetails: passt ins Fenster und nutzt den Platz, der da ist", async 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(lagerbuchUrl("/verwaltung/artikel"));
   await page.waitForLoadState("networkidle");
-  /*
-   * ⚠️ EINE VIRTUALISIERTE TABELLE VERLIERT ZWEIERLEI, UND BEIDES TRAF DIESE
-   * ZEILE (DRK-334, gegen `@rc-component/table@1.11.1` gelesen).
-   *
-   * 1. IHRE ZEILEN SIND KEINE `tr` MEHR. Sie werden als `div`s gerendert
-   *    (`VirtualTable/BodyLine.js:40-41`) und tragen kein `role="row"` — ein
-   *    Greifer ueber `tbody tr` oder `getByRole("row")` findet nichts.
-   * 2. IHR `aria-label` VERSCHWINDET. `Table.js:476` sammelt die aria-Props,
-   *    und im virtuellen Zweig (`Table.js:481`, `customizeScrollBody` ist eine
-   *    Funktion) werden sie an KEIN Element mehr gehaengt — nur die beiden
-   *    anderen Zweige (`:514`, `:566`) setzen sie. `getByLabel("Artikel und
-   *    Bestand")` loest damit auf gar nichts auf, und der Klick lief in den
-   *    vollen 90-Sekunden-Timeout.
-   *
-   * Deshalb hier: die SEITE ueber ihren eigenen Anker belegen (`lb-excel` gibt
-   * es nur auf der Artikeltabelle), die Zeile dann ueber `sichtbareZeilen` —
-   * `data-row-key` setzt rc-table zwar in beiden Betriebsarten, unterhalb von
-   * 768px steht aber die KARTE da. Was der Verlust der Tabellen-Semantik fuer
-   * Hilfstechnik bedeutet, steht als DRK-336 auf dem Board.
-   */
-  await expect(page.getByTestId("lb-excel")).toBeVisible();
-  /*
-   * ⚠️ HIER STEHT BEWUSST DER TABELLENGREIFER UND NICHT `sichtbareZeilen`:
-   * dieser Test misst NUR bei 1280px, dort ist die Tabelle die Darstellung.
-   *
-   * ⚠️ UND `klickeWennRuhig` STATT `click()` — Falle 12, gemessen. Ein nackter
-   * Klick feuerte hier dreimal in Folge ins Leere: Playwright meldete ihn als
-   * gelungen, und die Schublade kam nie (CI-Lauf 35671119278). Derselbe Test
-   * eine Datei weiter unten, der `klickeWennRuhig` schon benutzt, fiel im
-   * selben Lauf nur als `flaky` — das ist der ganze Unterschied.
-   *
-   * ⚠️ WARUM ES FRUEHER OHNE GING, und das ist der Preis dieser Umstellung:
-   * die Artikelseite rendert seit DRK-451 zusaetzlich 217 verborgene Karten.
-   * Die Hydration dauert damit laenger, und das Fenster, in dem die Huelle
-   * zwischen `mousedown` und `mouseup` umbricht, ist breiter geworden. Die
-   * Seite ist richtig — der Klick kam zu frueh.
-   */
-  await klickeWennRuhig(page.locator("[data-row-key]").first());
+  // `klickeWennRuhig`: kurz nach `load` bricht die Hülle noch um (Falle 12).
+  await klickeWennRuhig(zeilen(page).first().getByRole("button").first());
   await expect(page.locator(".ant-drawer-right .ant-drawer-content-wrapper")).toBeVisible();
 
   /*
@@ -171,12 +136,11 @@ test("Artikeldetails: passt ins Fenster und nutzt den Platz, der da ist", async 
    * Sichtkante haengt — es bestaende also genau in dem Zustand, den dieser
    * Test ausschliessen soll.
    */
-  await klickeWennRuhig(page.getByRole("tab", { name: "Buchen" }));
+  await waehlePille(page, "Ansicht", "Buchen");
   await expect(
     page.getByRole("button", { name: "Zugang buchen" }),
   ).toBeInViewport();
-  await page.getByRole("radiogroup", { name: "Buchungsart" })
-    .getByText("Entnahme", { exact: true }).click();
+  await waehlePille(page, "Buchungsart", "Entnahme");
   await expect(
     page.getByRole("button", { name: "Entnahme buchen" }),
   ).toBeInViewport();
@@ -212,29 +176,23 @@ test("Artikeldetails: kein waagerechter Überlauf, auch mit Chargen und Buchunge
   for (const breite of [1280, 800, 390]) {
     await page.setViewportSize({ width: breite, height: 800 });
     await page.goto(lagerbuchUrl("/verwaltung/artikel"));
-    await expect(page.getByTestId("lb-excel")).toBeVisible();
-    // Erst wenn genau EINE Darstellung im Bild steht, greift `sichtbareZeilen`
-    // die gemeinte (Begruendung dort).
-    await warteAufDarstellung(page);
-    const anzahl = Math.min(await sichtbareZeilen(page).count(), 6);
+    await page.waitForLoadState("networkidle");
+    const anzahl = Math.min(await zeilen(page).count(), 6);
     expect(anzahl, "keine Artikelzeilen im Seed").toBeGreaterThan(0);
     for (let zeile = 0; zeile < anzahl; zeile++) {
       // Die Hülle bricht nach `load` noch um (CLAUDE.md, Falle 12).
-      await klickeWennRuhig(sichtbareZeilen(page).nth(zeile));
+      await klickeWennRuhig(zeilen(page).nth(zeile).getByRole("button").first());
       const schublade = page.locator(".ant-drawer-right.ant-drawer-open");
       // Erst wenn die Tabellen stehen, hat die Rasterspur ihre volle Breite.
-      await expect(schublade.getByText("Chargen · älteste zuerst (FEFO)")).toBeVisible();
+      await expect(schublade.locator("[data-rolle='artikel-kopf']")).toBeVisible();
       /*
        * IDA-235: JEDER REITER WIRD GEMESSEN, nicht nur der erste. Die beiden
-       * Tabellen stehen seither in verschiedenen Reitern („Übersicht",
+       * Listen stehen seither in verschiedenen Reitern („Bestand",
        * „Verlauf"), die Formulare in einem dritten — ein Ueberlauf in einem
        * davon saehe, wer nur den Startreiter misst, nie.
        */
-      for (const reiter of ["Übersicht", "Buchen", "Stammdaten", "Verlauf"]) {
-        await schublade.getByRole("tab", { name: reiter }).click();
-        if (reiter === "Verlauf") {
-          await expect(schublade.getByText("Letzte Buchungen")).toBeVisible();
-        }
+      for (const reiter of ["Bestand", "Buchen", "Angaben", "Verlauf"]) {
+        await waehlePille(schublade, "Ansicht", reiter);
         await page.waitForTimeout(300);
         const mass = await vermesseSchublade(page);
         expect(mass, `keine offene Schublade (Zeile ${zeile}, ${breite} px)`).not.toBeNull();

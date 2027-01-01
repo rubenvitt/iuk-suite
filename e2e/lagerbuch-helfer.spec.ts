@@ -247,7 +247,7 @@ test.describe("Der Weg am Stueck", () => {
     await admin.goto(lagerbuchUrl("/verwaltung/journal"));
 
     const zeilen = admin
-      .getByRole("row")
+      .locator("[data-zeile]")
       .filter({ hasText: "E2E Verbandpäckchen" })
       .filter({ hasText: "E2E Helfer" });
     await expect(zeilen).toHaveCount(nachher);

@@ -1,15 +1,16 @@
 import Database from "better-sqlite3";
 import { test, expect } from "@playwright/test";
 import { registerAuditFunctions } from "@/core/audit/context";
-import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
+import { devLogin, klickeWennRuhig } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
+import { aktionsAntwort, meldung, zeileMit, zeilen } from "./helpers/verwaltung";
 
 /**
  * SAMMELAKTIONEN FUER BESTELLUNG UND AUSSONDERN (IDA-238).
  *
  * ⚠️ WARUM NEBEN DEN DOM-TESTS — ZWEI AUSSAGEN, DIE NUR EIN ECHTER ABRUF MACHT:
  *
- * (1) DIE INSELN BEKOMMEN NUR SERIALISIERBARES. Die Handlager-Tabelle traegt
+ * (1) DIE INSELN BEKOMMEN NUR SERIALISIERBARES. Die Verfallsliste traegt
  *     die Liegeplaetze als Prop; ein nicht serialisierbarer Wert ueber die
  *     RSC-Grenze waere HTTP 500 fuer die ganze Seite (Falle 9), und jsdom hat
  *     keine solche Grenze.
@@ -87,118 +88,50 @@ test.describe("Sammelaktionen", () => {
     });
   });
 
-  test("markiert zwei Artikel in einer Anfrage als bestellt und nimmt es zurueck", async ({ page }) => {
+  test("markiert Artikel in einer Anfrage als bestellt und nimmt alles zusammen zurück", async ({ page }) => {
     const antwort = await page.goto(lagerbuchUrl("/verwaltung/bestellung"));
     expect(antwort!.status()).toBe(200);
-    await warteAufGestreamteInhalte(page);
-
-    const zeile = (id: string) => page.locator(`[data-rolle='breitansicht'] [data-row-key='${id}']`);
-    for (const id of ARTIKEL) {
-      await expect(zeile(id)).toContainText("offen");
-      await zeile(id).locator("input[type='checkbox']").check();
-    }
-    const leiste = page.getByTestId("bestell-sammelleiste");
-    await expect(leiste).toContainText("2 ausgewählt");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("searchbox").fill("E2E Mehrfach");
+    const offen = page.getByRole("region", { name: "Zu bestellen" });
+    const bestellt = page.getByRole("region", { name: "Bestellt", exact: true });
+    await expect(zeilen(offen)).toHaveCount(2);
 
     const posts: string[] = [];
     page.on("request", (r) => { if (r.method() === "POST") posts.push(r.url()); });
-    const [markiert] = await Promise.all([
-      page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/verwaltung/bestellung")),
-      klickeWennRuhig(leiste.getByRole("button", { name: "Als bestellt markieren (2)" })),
-    ]);
-    expect(markiert.status()).toBe(200);
-    for (const id of ARTIKEL) await expect(zeile(id)).toContainText("bestellt seit");
-    expect(posts, "EINE Anfrage fuer die ganze Auswahl").toHaveLength(1);
+    let aktion = aktionsAntwort(page);
+    await klickeWennRuhig(offen.getByRole("button", { name: "Alle 2 bestellt" }));
+    expect((await aktion).status()).toBe(200);
+    await expect(zeilen(bestellt)).toHaveCount(2);
+    await expect(zeilen(bestellt).first()).toContainText("seit");
+    expect(posts, "EINE Anfrage für alle").toHaveLength(1);
 
-    for (const id of ARTIKEL) await zeile(id).locator("input[type='checkbox']").check();
-    const [zurueck] = await Promise.all([
-      page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/verwaltung/bestellung")),
-      klickeWennRuhig(leiste.getByRole("button", { name: "Markierung zurücknehmen (2)" })),
-    ]);
-    expect(zurueck.status()).toBe(200);
-    for (const id of ARTIKEL) await expect(zeile(id)).toContainText("offen");
+    aktion = aktionsAntwort(page);
+    await klickeWennRuhig(meldung(page).getByRole("button", { name: "Rückgängig" }));
+    expect((await aktion).status()).toBe(200);
+    await expect(zeilen(offen)).toHaveCount(2);
   });
 
-  test("sondert zwei abgelaufene Chargen nach einer Rueckfrage mit je eigener Buchung aus", async ({ page }) => {
+  test("sondert zwei abgelaufene Chargen mit je eigener Buchung aus, auch am Telefon", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     const antwort = await page.goto(lagerbuchUrl("/verwaltung/verfall"));
     expect(antwort!.status()).toBe(200);
-    await warteAufGestreamteInhalte(page);
-
-    const zeile = (id: string) => page.locator(`[data-rolle='breitansicht'] [data-row-key='${id}']`);
-    for (const id of CHARGEN) {
-      await expect(zeile(id)).toContainText("abgelaufen");
-      await zeile(id).locator("input[type='checkbox']").check();
-    }
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("searchbox").fill("E2E Mehrfach");
+    const abgelaufen = page.getByRole("region", { name: "Abgelaufen" });
+    await expect(zeilen(abgelaufen)).toHaveCount(2);
+    for (const nr of ["E2E-SAM-1", "E2E-SAM-2"]) await expect(zeileMit(abgelaufen, nr)).toContainText("02/20");
     const vorher = aussonderungen();
 
-    await klickeWennRuhig(
-      page.getByTestId("verfall-sammelleiste").getByRole("button", { name: "Ausgewählte aussondern" }),
-    );
-    const rueckfrage = page.locator(".ant-modal").filter({ hasText: "2 Chargen aussondern?" });
-    await expect(rueckfrage).toBeVisible();
-    await expect(rueckfrage.getByTestId("verfall-sammelliste")).toContainText("E2E-SAM-1 · E2E Mehrfach Alpha");
-    await expect(rueckfrage.getByTestId("verfall-sammelliste")).toContainText("E2E-SAM-2 · E2E Mehrfach Beta");
-
-    const [aktion] = await Promise.all([
-      page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/verwaltung/verfall")),
-      rueckfrage.getByRole("button", { name: "2 Chargen aussondern" }).click(),
-    ]);
-    expect(aktion.status()).toBe(200);
-
-    await expect(page.getByText("2 Chargen ausgesondert.")).toBeVisible();
-    for (const id of CHARGEN) await expect(zeile(id)).toHaveCount(0);
+    const aktion = aktionsAntwort(page);
+    await klickeWennRuhig(abgelaufen.getByRole("button", { name: "Alle 2 im Lager aussondern" }));
+    expect((await aktion).status()).toBe(200);
+    await expect(meldung(page)).toContainText("2 abgelaufene ausgesondert");
+    await expect(page.getByText("Kein Treffer", { exact: true })).toBeVisible();
     expect(aussonderungen(), "je Charge eine eigene Journalzeile").toBe(vorher + 2);
-  });
-});
 
-/**
- * TABELLENAUSWAHL (IDA-245): am Tablet treffbar, neutral hervorgehoben, ohne
- * antds Filterwarnung. Gemessen an der Artikelliste, weil sie das Kreuzchen
- * vor IDA-245 noch in 22 px trug, und an allen drei Seiten mit Auswahl.
- */
-test.describe("Tabellenauswahl", () => {
-  test.use({ viewport: { width: 1024, height: 768 } });
-
-  test.beforeEach(async ({ page }) => {
-    stelleHer();
-    await devLogin(page, {
-      host: LAGERBUCH_HOST,
-      groups: LAGERBUCH_ADMIN_GRUPPE,
-      callbackPath: "/verwaltung",
-    });
-  });
-
-  test("Kreuzchen sind 44 px, die gewaehlte Zeile ist nicht rot, keine Filterwarnung", async ({ page }) => {
-    const meldungen: string[] = [];
-    page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") meldungen.push(m.text()); });
-
-    for (const pfad of ["/verwaltung/bestellung", "/verwaltung/verfall", "/verwaltung/artikel"]) {
-      const antwort = await page.goto(lagerbuchUrl(pfad));
-      expect(antwort!.status()).toBe(200);
-      await warteAufGestreamteInhalte(page);
-    }
-
-    const breit = page.locator("[data-rolle='breitansicht']");
-    const kopf = breit.locator("thead label").first();
-    const zeile = breit.locator("[data-row-key]").first();
-    const kreuz = zeile.locator("label").first();
-    for (const [name, ort] of [["Alle auswählen", kopf], ["Zeile", kreuz]] as const) {
-      const mass = await ort.boundingBox();
-      expect(mass, name).not.toBeNull();
-      expect(mass!.width, name).toBeGreaterThanOrEqual(44);
-      expect(mass!.height, name).toBeGreaterThanOrEqual(44);
-    }
-
-    await zeile.locator("input[type='checkbox']").check();
-    await expect(zeile).toHaveClass(/ant-table-row-selected/);
-    // Die Maus aus der Zeile nehmen: gemessen wird die Ruhefarbe, nicht der Hover.
-    await page.mouse.move(0, 0);
-    // Die Artikelliste ist virtualisiert: Zellen sind dort `div`, kein `td` (Falle 14).
-    const grund = await zeile.locator(":scope > *").nth(1).evaluate((zelle) => getComputedStyle(zelle).backgroundColor);
-    expect(grund, "die Zeile ist ueberhaupt hinterlegt").not.toBe("rgba(0, 0, 0, 0)");
-    const [r, g, b] = (grund.match(/\d+/g) ?? []).map(Number);
-    expect(Math.max(r, g, b) - Math.min(r, g, b), `neutral statt rot: ${grund}`).toBeLessThanOrEqual(8);
-
-    expect(meldungen.filter((m) => m.includes("filteredValue"))).toEqual([]);
+    // Statt einer Rückfrage vorher: ein Tipp holt beide wieder zurück.
+    await klickeWennRuhig(meldung(page).getByRole("button", { name: "Rückgängig" }));
+    await expect(zeilen(abgelaufen)).toHaveCount(2);
   });
 });

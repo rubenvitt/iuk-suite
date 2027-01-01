@@ -30,7 +30,7 @@ const GRUPPEN = [
 /** Die Verwaltungsseiten mit Tabellen, je Modul. `klick` öffnet eine Detailseite aus der ersten Zeile. */
 const SEITEN: Record<string, readonly (string | { pfad: string; klick: string })[]> = {
   lagerbuch: [
-    "/verwaltung/artikel", "/verwaltung/bz", { pfad: "/verwaltung/bz", klick: "[data-row-key] a" },
+    "/verwaltung/artikel", "/verwaltung/bz",
     "/verwaltung/checks", "/verwaltung/fahrzeuge/e2e-verfall-fahrzeug?reiter=liste",
     "/verwaltung/inventur", "/verwaltung/lagerorte", "/verwaltung/sauerstoff", "/verwaltung/tokens",
     "/verwaltung/geraete", "/verwaltung/maengel", "/verwaltung/journal", "/verwaltung/verfall",
@@ -57,9 +57,13 @@ const SEITEN: Record<string, readonly (string | { pfad: string; klick: string })
 const OHNE_TABELLE = new Set<string>([
   "aufgaben/archiv", "einsatzbuch/rechner", "einsatzbuch/stammdaten", "files/",
   "files/posteingang", "files/zugangslinks", "gemeinschaft/mitglieder", "gemeinschaft/projekte",
-  "helfer/abgleich", "kommplan/archiv", "lagerbuch/verwaltung/bz",
-  "lagerbuch/verwaltung/checklisten",
-  "lagerbuch/verwaltung/maengel", "verpflegung/artikel", "verpflegung/bestand",
+  "helfer/abgleich", "kommplan/archiv",
+  // IDA-538: Zeilen statt Tabellen.
+  "lagerbuch/verwaltung/artikel", "lagerbuch/verwaltung/bz", "lagerbuch/verwaltung/checklisten",
+  "lagerbuch/verwaltung/checks", "lagerbuch/verwaltung/entnahmebox", "lagerbuch/verwaltung/geraete",
+  "lagerbuch/verwaltung/journal", "lagerbuch/verwaltung/lagerorte", "lagerbuch/verwaltung/maengel",
+  "lagerbuch/verwaltung/sauerstoff", "lagerbuch/verwaltung/tokens", "lagerbuch/verwaltung/verfall",
+  "verpflegung/artikel", "verpflegung/bestand",
   "verpflegung/buchungen", "verpflegung/links", "verpflegung/mhd", "verpflegung/orte",
   "wartung/maengel", "wartung/pruefungen",
 ]);
@@ -113,6 +117,9 @@ test.describe("Tabellen bei 1280px", () => {
         const tabellen = await tabellenUeberstand(page);
         // Eine Seite ohne Tabelle bestünde die Prüfung still — sie muss in OHNE_TABELLE stehen.
         if (tabellen.length === 0 && !OHNE_TABELLE.has(wo)) fehler.push(`${wo}: keine Tabelle sichtbar`);
+        // Auch ohne Tabelle darf nichts waagerecht herausragen.
+        const seitlich = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (seitlich > 1) fehler.push(`${wo}: Seite ${seitlich}px zu breit`);
         for (const t of tabellen) {
           if (t.ueber > 1 || t.rechts > 1) {
             fehler.push(`${wo} [${t.name}] ${Math.max(t.ueber, t.rechts)}px zu breit — ${t.spalten.join(" · ")} — breiteste Zellen: ${t.zellen.join(" · ")}`);

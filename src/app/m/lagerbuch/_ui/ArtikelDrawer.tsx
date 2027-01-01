@@ -79,7 +79,7 @@ type Meldungsquelle = "allgemein" | "zugang" | "entnahme" | "umlagern" | "stammd
  *
  * ⚠️ DER REITER STEHT NICHT IN DER ADRESSE, anders als die Reiter der Seiten.
  * Seit IDA-239 steht der offene ARTIKEL dort (`?artikel=`, ersetzt, nicht
- * angehaengt — `ArtikelTable`); ein `?reiter=` daneben waere ein zweiter
+ * angehaengt — `ArtikelListe`); ein `?reiter=` daneben waere ein zweiter
  * Parameter fuer einen fluechtigen Zustand, und Zurueck schaltete den Reiter
  * um, statt die Schublade zu schliessen.
  */
@@ -767,6 +767,7 @@ export function ArtikelDrawer({
           oeffnet nur aus `zugangBuchen` (`open` ist gesteuert): ein Klick auf
           den Knopf schickt das Formular ab, und erst dessen Pruefung entscheidet.
         */}
+        <div className={blatt.absenden}>
         <Popconfirm
           open={rueckfrage !== null}
           title={rueckfrage
@@ -788,6 +789,7 @@ export function ArtikelDrawer({
             Zugang buchen
           </Button>
         </Popconfirm>
+        </div>
       </Form>
     );
   }
@@ -833,6 +835,7 @@ export function ArtikelDrawer({
           </Form.Item>
         </div>
         {formularMeldung("entnahme")}
+        <div className={blatt.absenden}>
         <Button
           type="primary"
           htmlType="submit"
@@ -841,6 +844,7 @@ export function ArtikelDrawer({
         >
           Entnahme buchen
         </Button>
+        </div>
       </Form>
     );
   }
@@ -945,9 +949,11 @@ export function ArtikelDrawer({
           </Form.Item>
         </div>
         {formularMeldung("umlagern")}
+        <div className={blatt.absenden}>
         <Button type="primary" htmlType="submit" loading={busy}>
           Umlagern
         </Button>
+        </div>
       </Form>
     );
   }

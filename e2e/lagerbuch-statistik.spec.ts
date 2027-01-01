@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { devLogin, warteAufGestreamteInhalte } from "./fixtures";
+import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
+import { waehlePille } from "./helpers/verwaltung";
 
 /**
  * IDA-261 — die Statistikseite im echten Browser.
@@ -31,7 +32,7 @@ test.describe("lagerbuch — Statistik (IDA-261)", () => {
       expect(antwort?.status()).toBe(200);
       await warteAufGestreamteInhalte(page);
       await expect(page.getByRole("heading", { name: "Statistik", level: 1 })).toBeVisible();
-      await expect(page.getByText("Verbrauch je Monat")).toBeVisible();
+      await expect(page.getByRole("heading", { name: /^Verbrauch, \d+ Monate$/ })).toBeVisible();
       // Mindestens ein Diagramm: der Seed bucht Zugänge, also gibt es eine Verfallsvorschau.
       await expect(page.locator(".recharts-wrapper").first()).toBeVisible({ timeout: 10_000 });
 
@@ -47,7 +48,8 @@ test.describe("lagerbuch — Statistik (IDA-261)", () => {
     await page.goto(lagerbuchUrl("/verwaltung/statistik"));
     await warteAufGestreamteInhalte(page);
     const antwort = page.waitForResponse((r) => r.url().includes("/verwaltung/statistik") && r.status() === 200);
-    await page.locator(".ant-segmented-item", { hasText: /^3$/ }).click();
+    await klickeWennRuhig(page.getByRole("button", { name: "Filter", exact: true }));
+    await waehlePille(page, "Zeitraum", "3 Monate");
     await antwort;
     await expect(page).toHaveURL(/[?&]monate=3\b/);
   });

@@ -1022,7 +1022,7 @@ function sammelFixtures(): void {
  *
  * ⚠️ SIE MUESSEN GANZ UNTEN STEHEN, UND DAFUER ZAEHLT DER NAME — nicht die
  * Einfuegereihenfolge. `artikelListe` hat zwar kein ORDER BY, aber die Tabelle
- * sortiert von sich aus aufsteigend nach Namen (`ArtikelTable.tsx`,
+ * sortiert von sich aus aufsteigend nach Namen (`ArtikelListe.tsx`,
  * `sortierung` startet auf `name`/`ascend`). Deshalb traegt der Praefix ein
  * „ZZZ": alles, was ein Spec gezielt sucht, bleibt so in den ersten Zeilen und
  * damit im gerenderten Fenster der virtuellen Tabelle. Die volle Begruendung

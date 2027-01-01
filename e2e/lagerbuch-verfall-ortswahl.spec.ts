@@ -3,34 +3,20 @@ import { test, expect } from "@playwright/test";
 import { registerAuditFunctions } from "@/core/audit/context";
 import { devLogin, klickeWennRuhig, messeWennRuhig } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
+import { aktionsAntwort, meldung, zeileMit } from "./helpers/verwaltung";
 
 /**
  * AUSSONDERN JE SCHRANK (DRK-339).
  *
- * ⚠️ WARUM DIESE SPEC NEBEN `AussondernRow.test.tsx` STEHT — DREI AUSSAGEN,
- * DIE NUR EIN ECHTER ABRUF MACHEN KANN:
- *
- * (1) `/verwaltung/verfall` ANTWORTET NOCH. Die Zeile bekommt seit diesem
- *     Ticket die Liegeplaetze als Prop; eine Insel, die einen nicht
- *     serialisierbaren Wert ueber die RSC-Grenze bekaeme, waere HTTP 500 fuer
- *     die ganze Seite — `typecheck` und `build` blieben gruen, und ein
- *     `mount()` in jsdom ist ein einziger JS-Prozess OHNE RSC-Grenze (Falle 9,
- *     `CLAUDE.md`).
- *
- * (2) DIE AUSWAHL IST BEDIENBAR. Die Radio-Gruppe haengt in einem Popconfirm,
- *     also in einem Portal ueber einer Kartenliste. In `AussondernRow.test.tsx`
- *     steht, dass sie die richtigen Werte SCHICKT — nicht, dass man sie im
- *     Browser trifft.
- *
- * (3) DER GEWAEHLTE ORT KOMMT AM ANDEREN ENDE AN. Dort ist die Action gemockt;
- *     dass genau EIN Schrank leer wird und der andere voll bleibt, steht erst
- *     hier fest. Das ist der ganze Zweck des Tickets.
+ * Die Vitest-Fälle neben `AblaufListe` mocken die Action. Dass die Seite mit den Liegeplätzen
+ * antwortet (RSC-Grenze, Falle 9), der Knopf am Telefon trifft und genau EIN Schrank leer wird,
+ * steht erst hier fest.
  *
  * ── DIESE SPEC SCHREIBT, UND SIE STELLT IHREN ZUSTAND SELBST HER ────────────
  *
  * Nach dem ersten Durchgang ist Schrank B leer — die Vorbedingung „liegt an
  * ZWEI Orten" waere damit fuer jeden Retry und jeden zweiten Lauf zerstoert,
- * und der Spec faende keine Auswahl mehr vor. `stelleZweiOrteHer` bucht die
+ * und der Spec faende die Zeile nicht mehr vor. `stelleZweiOrteHer` bucht die
  * fehlende Menge deshalb vor JEDEM Test wieder zu.
  *
  * ⚠️ GEGENBUCHUNG, KEIN DELETE. `buchungen` ist append-only; ein
@@ -92,94 +78,24 @@ test.describe("Aussondern je Schrank", () => {
     });
   });
 
-  test("die Zeile nennt beide Schraenke, und die Wahl sondert nur einen aus", async ({ page }) => {
-    const antwort = await page.goto(lagerbuchUrl(SEITE));
-    // ⛔ NICHT nur `toBeVisible()` weiter unten: eine 500er Seite waere hier
-    // schon entschieden, und die Sichtbarkeitsprobe liefe stattdessen in ihr
-    // Zeitbudget und meldete sich als etwas ganz anderes (Falle 10).
-    expect(antwort!.status()).toBe(200);
-
-    // Ein schmaler Schirm: die Arbeitsdichte gilt gerade DORT, und untereinander
-    // stehende Zeilen sind nur hier von nebeneinander stehenden zu unterscheiden.
+  test("jeder Liegeplatz steht für sich, und ausgesondert wird nur der eine", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    const antwort = await page.goto(lagerbuchUrl(SEITE));
+    expect(antwort!.status()).toBe(200);
+    await page.waitForLoadState("networkidle");
 
-    const zeile = page.getByRole("listitem").filter({ hasText: "E2E-OW" });
-    await expect(zeile).toContainText("E2E Ortswahl Schrank A: 4 Stk.");
-    await expect(zeile).toContainText("E2E Ortswahl Schrank B: 6 Stk.");
-    // Die Summe steht daneben, weil es ZWEI Liegeplaetze sind.
-    await expect(zeile).toContainText("Rest 10 Stk.");
+    const schrank = (name: string) => zeileMit(page, `E2E Ortswahl Schrank ${name}, E2E-OW`);
+    await expect(schrank("A")).toContainText("4 Stk.");
+    await expect(schrank("B")).toContainText("6 Stk.");
 
-    await klickeWennRuhig(
-      zeile.getByRole("button", { name: /^E2E-OW · E2E Ortswahl Schere aussondern$/ }),
-    );
+    const knopf = schrank("B").getByRole("button", { name: /aussondern$/ });
+    expect((await messeWennRuhig(knopf)).height).toBeGreaterThanOrEqual(44);
+    const aktion = aktionsAntwort(page);
+    await klickeWennRuhig(knopf);
+    expect((await aktion).status()).toBe(200);
 
-    const bestaetigung = page.locator(".ant-popconfirm").filter({ hasText: "Charge aussondern?" });
-    await expect(bestaetigung).toBeVisible();
-
-    /**
-     * ⚠️ GEWAEHLT UND GEPRUEFT WIRD AM LABEL, NICHT AM `input` — dieselbe
-     * Lehre, die `lagerbuch-einheitenart.spec.ts` ausgeschrieben hat: antd legt
-     * das eigentliche `input[type=radio]` unsichtbar unter das Label, und eine
-     * Aktion darauf wartet auf eine Sichtbarkeit, die nie eintritt. Die
-     * Meldung nennt dann das gefundene Element und klingt nach einem
-     * Zeitproblem, ist aber ein Bauformproblem.
-     */
-    const wahl = (beschriftung: string) =>
-      bestaetigung.locator("label.ant-radio-wrapper")
-        .filter({ hasText: new RegExp(`^${beschriftung}$`) });
-
-    await expect(wahl("Alles \\(10 Stk\\.\\)"))
-      .toHaveClass(/ant-radio-wrapper-checked/);
-
-    /**
-     * ⚠️ DIE TREFFERFLAECHE MISST NUR EIN ECHTER BROWSER (CLAUDE.md, Fallen
-     * 13/16): jsdom rechnet keine Layoutboxen, `getBoundingClientRect()`
-     * liefert dort ueberall Nullen. Eine Radio-Zeile erbt ihre Hoehe zudem
-     * NICHT von `controlHeight` — `ARBEITSDICHTE` setzt mit `radioSize` nur
-     * die Marke. Die Verwaltung rendert in `FullShell` und damit auch auf dem
-     * Telefon; 44px ist dort die Arbeitsdichte (Falle 4, WCAG 2.5.5).
-     *
-     * ⚠️ `messeWennRuhig`, NICHT `boundingBox()` — und das ist gemessen, nicht
-     * vorsorglich. Der erste Lauf dieser Zusicherung las **35,2 px**, also
-     * exakt 44 × 0,8: `boundingBox()` liefert den TRANSFORMIERTEN Kasten, und
-     * 0,8 ist die Anfangsskalierung von antds Aufblend-Animation. Die
-     * Wiederholung las 39,9 — mittendrin. Das Symptom sieht aus wie „die
-     * CSS-Regel greift nicht" und schickt die Suche in die Spezifitaet, dabei
-     * ist der fertige Kasten 44 px hoch. Die Begruendung steht ausgeschrieben
-     * bei `messeWennRuhig` in `e2e/fixtures.ts`.
-     */
-    for (const beschriftung of [
-      "Alles \\(10 Stk\\.\\)",
-      "nur E2E Ortswahl Schrank A \\(4 Stk\\.\\)",
-      "nur E2E Ortswahl Schrank B \\(6 Stk\\.\\)",
-    ]) {
-      const kasten = await messeWennRuhig(wahl(beschriftung));
-      expect(kasten.height, beschriftung).toBeGreaterThanOrEqual(44);
-    }
-
-    await wahl("nur E2E Ortswahl Schrank B \\(6 Stk\\.\\)").click();
-
-    /*
-     * ⚠️ AUF DIE ANTWORT WARTEN, NICHT AUF EINE SPAETERE ZUSTANDSAENDERUNG
-     * (Falle 10, zweite Testregel). Eine abgelehnte Server Action (404, 405,
-     * abgebrochen) liefe sonst still ins Zeitbudget und meldete sich als
-     * „die Zeile hat sich nicht geaendert" — einem Symptom, das in die Irre
-     * fuehrt.
-     */
-    const [aktionsAntwort] = await Promise.all([
-      page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes(SEITE)),
-      bestaetigung.getByRole("button", { name: "Aussondern", exact: true }).click(),
-    ]);
-    expect(aktionsAntwort.status()).toBe(200);
-
-    /*
-     * DIE EIGENTLICHE ZUSICHERUNG DES TICKETS: Schrank B ist leer, Schrank A
-     * steht unveraendert. Vor DRK-339 hatte derselbe Knopf BEIDE ausgebucht.
-     */
-    await expect(zeile).not.toContainText("E2E Ortswahl Schrank B");
-    await expect(zeile).toContainText("E2E Ortswahl Schrank A: 4 Stk.");
-    // Ein einziger Liegeplatz — die Summe daneben faellt weg, sie saegte
-    // dieselbe Zahl ein zweites Mal hin.
-    await expect(zeile).not.toContainText("Rest");
+    await expect(meldung(page)).toContainText("6 Stk. E2E Ortswahl Schere ausgesondert");
+    await expect(schrank("B")).toHaveCount(0);
+    await expect(schrank("A")).toContainText("4 Stk.");
   });
 });

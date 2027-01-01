@@ -1,4 +1,6 @@
+import Database from "better-sqlite3";
 import { expect, test, type Page } from "@playwright/test";
+import { registerAuditFunctions } from "@/core/audit/context";
 import { devLogin } from "./fixtures";
 import {
   E2E_LAST_ANZAHL,
@@ -29,12 +31,27 @@ import {
 /** Der Scrollcontainer, den rc-virtual-list anlegt — und der die Rolle trägt. */
 const KOERPER = ".ant-table-tbody-virtual-holder";
 
-const TABELLENNAME = "Artikel und Bestand";
+const TABELLENNAME = "Inventur";
 
-async function artikelseite(page: Page): Promise<void> {
-  const antwort = await page.goto(lagerbuchUrl("/verwaltung/artikel"));
-  expect(antwort?.status(), "/verwaltung/artikel: HTTP").toBe(200);
-  await expect(page.getByTestId("lb-excel")).toBeVisible();
+/**
+ * IDA-538: die Artikelliste ist keine Tabelle mehr, die Inventur ist die lange Tabelle des Moduls.
+ * Sie liest nur aktive Artikel; die Lastartikel des Seeds sind inaktiv, damit sie sonst niemandem
+ * im Weg stehen, und gelten deshalb nur für diese Datei als aktiv.
+ */
+function lastartikelAktiv(aktiv: boolean): void {
+  const db = new Database("./.data/e2e/lagerbuch.db");
+  registerAuditFunctions(db);
+  try {
+    db.prepare("update artikel set aktiv = ? where id like 'e2e-last-%'").run(aktiv ? 1 : 0);
+  } finally {
+    db.close();
+  }
+}
+
+async function inventurseite(page: Page): Promise<void> {
+  const antwort = await page.goto(lagerbuchUrl("/verwaltung/inventur"));
+  expect(antwort?.status(), "/verwaltung/inventur: HTTP").toBe(200);
+  await expect(page.getByRole("button", { name: /^Inventur abschließen/ })).toBeVisible();
   await page.waitForLoadState("networkidle");
 
   // ⚠️ DIE VORBEDINGUNG, OHNE DIE ALLES DARUNTER NICHTS AUSSAGT: unterhalb von
@@ -83,17 +100,20 @@ async function warteAufRuhigenKoerper(page: Page): Promise<void> {
   }).toBe(true);
 }
 
-test.describe("Tabellen-Semantik der virtualisierten Artikeltabelle (DRK-336)", () => {
+test.describe("Tabellen-Semantik der virtualisierten Inventur (DRK-336)", () => {
+  test.beforeAll(() => lastartikelAktiv(true));
+  test.afterAll(() => lastartikelAktiv(false));
+
   test.beforeEach(async ({ page }) => {
     await devLogin(page, {
       host: LAGERBUCH_HOST,
       groups: LAGERBUCH_ADMIN_GRUPPE,
-      callbackPath: "/verwaltung/artikel",
+      callbackPath: "/verwaltung/inventur",
     });
   });
 
   test("Zeilen und Zellen tragen wieder ihre Rolle", async ({ page }) => {
-    await artikelseite(page);
+    await inventurseite(page);
 
     const koerper = page.locator(KOERPER);
     await expect(koerper).toHaveAttribute("role", "table");
@@ -107,8 +127,8 @@ test.describe("Tabellen-Semantik der virtualisierten Artikeltabelle (DRK-336)", 
     /*
      * ⚠️ ÜBER DIE ROLLE, NICHT ÜBER DIE BESCHRIFTUNG (DRK-451). Die Aussage ist
      * unverändert — „eine Vorleseanwendung trifft GENAU EINE so benannte
-     * Tabelle" —, aber der Greifer musste wechseln: seit die Artikelliste eine
-     * `Kartentabelle` ist, trägt auch die Kartenliste daneben denselben Namen.
+     * Tabelle" —, aber der Greifer musste wechseln: seit die Inventur
+     * beide Darstellungen trägt, trägt auch die Kartenliste daneben denselben Namen.
      * Das ist richtig so (ohne ihn hätte die schmale Darstellung gar keinen),
      * und es ist ungefährlich, weil immer nur eine der beiden im
      * Zugänglichkeitsbaum steht — die andere ist `display: none`.
@@ -167,8 +187,18 @@ test.describe("Tabellen-Semantik der virtualisierten Artikeltabelle (DRK-336)", 
     ).toBeGreaterThan(1);
   });
 
+  /*
+   * DRK-334: am Schreibtisch deckelt `TabellenVollhoehe` die Seite nicht (`overflow: hidden` steht
+   * nur in der Media Query fürs Telefon), hält die Bewegung aber im Körper der Tabelle.
+   */
+  test("am Schreibtisch bleibt die Seite offen, die Bewegung im Körper", async ({ page }) => {
+    await inventurseite(page);
+    await expect(page.locator("[data-rolle=tabellenrahmen]")).toHaveCSS("overflow-y", "visible");
+    await expect(page.locator(KOERPER)).toHaveCSS("overscroll-behavior-y", "contain");
+  });
+
   test("der Barrierefreiheitsbaum führt die Zeilen unter der Tabelle", async ({ page }) => {
-    await artikelseite(page);
+    await inventurseite(page);
 
     /**
      * ⚠️ EINE HALBE KETTE IST FÜR EINE VORLESEANWENDUNG NICHT BESSER ALS GAR

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { pille } from "./helpers/verwaltung";
 import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte, warteAufSpaltenaufteilung } from "./fixtures";
 import {
   E2E_FAHRZEUG_ID,
@@ -130,8 +131,7 @@ test.describe("Verwaltungscheck — eine Einheit in der Verwaltung zählen", () 
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("spinbutton", { name: "Menge" })).toHaveValue("1");
     // Die Vorgabe der Herkunft ist das Handlager, zuerst ablaufende (Spec 6.4).
-    await expect(dialog.locator(".ant-select").filter({ hasText: "Aus dem Handlager (zuerst ablaufende)" }))
-      .toBeVisible();
+    await expect(pille(dialog, "Woher", "Aus dem Handlager (zuerst ablaufende)")).toHaveAttribute("aria-pressed", "true");
     await dialog.getByRole("button", { name: "Übernehmen" }).click();
     await expect(dialog).toBeHidden();
     await expect(zeile.locator('[data-rolle="absicht-auffuellen"]')).toContainText("Auffüllen 1 aus dem Handlager");
@@ -164,11 +164,11 @@ test.describe("Verwaltungscheck — eine Einheit in der Verwaltung zählen", () 
     const liste = await page.goto(lagerbuchUrl(`/verwaltung/checks?fz=${E2E_FAHRZEUG_ID}`));
     expect(liste?.status(), "Check-Liste: HTTP").toBe(200);
     await warteAufGestreamteInhalte(page);
-    const listenZeile = page.locator(`[data-row-key="${checkId}"]`);
+    const listenZeile = page.locator(`[data-zeile="${checkId}"]`);
     await expect(listenZeile).toBeVisible();
-    await expect(listenZeile).toContainText("Verwaltung");
-    // Spec 6.12.4: Auffüllen AUS DEM HANDLAGER zählt in `nachfuellGebucht` — der Chip dafür bleibt.
-    await expect(listenZeile).toContainText("1 aus Handlager nachgefüllt");
+    await expect(listenZeile).toContainText("in der Verwaltung");
+    // Spec 6.12.4: Auffüllen AUS DEM HANDLAGER zählt in `nachfuellGebucht`.
+    await expect(listenZeile).toContainText("1 nachgefüllt");
   });
 
   test("bei 768px mit Seitenleiste liegt die Bedienzelle ganz im Bild", async ({ page }) => {
@@ -202,8 +202,11 @@ test.describe("Verwaltungscheck — eine Einheit in der Verwaltung zählen", () 
     await expect(karten).toBeVisible();
     await expect(page.locator(BREIT)).toBeHidden();
     // Ohne Spaltenköpfe gäbe es sonst keinen Fach-Filter (Schmalfilter ohne Kategorien).
-    await expect(page.locator('[data-rolle="schmalfilter"]')).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Fach filtern" })).toBeVisible();
+    await klickeWennRuhig(page.locator('[data-rolle="schmalfilter"]').getByRole("button", { name: "Filter" }));
+    const blatt = page.getByRole("dialog", { name: "Was wird gezählt?" });
+    await expect(blatt.getByRole("region", { name: "Fach" }).getByRole("checkbox").first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(blatt).toBeHidden();
 
     // Die Karte zählt in denselben Stand wie die Tabelle.
     const karte = karten.locator("article").filter({ hasText: ARTIKEL_NAME });

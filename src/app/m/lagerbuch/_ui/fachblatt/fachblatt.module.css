@@ -112,6 +112,8 @@ button.haupt:hover strong, a.zeile:hover strong { text-decoration: underline; te
 .gross { font-size: 22px; font-weight: 600; line-height: 44px; font-variant-numeric: tabular-nums; }
 .schalterZeile { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-block-size: 52px; border-block: 1px solid var(--lb-linie); }
 .fuss { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 16px; border-block-start: 1px solid var(--lb-linie); }
+/* Der Knopf zum Absenden bleibt im Bild, auch wenn viele Orte zur Wahl stehen. */
+.absenden { position: sticky; z-index: 1; inset-block-end: 0; padding-block: 12px; background: var(--lb-karte); }
 
 /* Meldung */
 .meldeplatz { position: fixed; z-index: 1200; inset-inline: 16px; inset-block-end: calc(24px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }

@@ -6,6 +6,7 @@ import {
   LAGERBUCH_HOST,
   lagerbuchUrl,
 } from "./helpers/lagerbuch";
+import { weitereAktion, zeileMit } from "./helpers/verwaltung";
 
 /**
  * DRK-313 — DIE AUFFUELLANSICHT DER GF, AM STUECK IM ECHTEN BROWSER.
@@ -84,7 +85,7 @@ test.describe("Lagerbuch Auffuellen — der Weg der GF (DRK-313)", () => {
     // Ohne Hydration traefe der Klick ein Element ohne Handler.
     await page.waitForLoadState("networkidle");
 
-    await klickeWennRuhig(page.getByRole("button", { name: "Neuer Artikel" }));
+    await weitereAktion(page, "Neuer Artikel");
     const artikelDialog = page.getByRole("dialog");
     await artikelDialog.getByLabel("Name").fill(artikelName);
     await artikelDialog.getByLabel("Fach").fill("E2E-F");
@@ -159,14 +160,9 @@ test.describe("Lagerbuch Auffuellen — der Weg der GF (DRK-313)", () => {
     const verwaltungSeite = await page.goto(lagerbuchUrl("/verwaltung/artikel"));
     expect(verwaltungSeite?.status(), "/verwaltung/artikel: HTTP").toBe(200);
     await page.waitForLoadState("networkidle");
-    // Ueber die Suche, NIE ueber Bildlauf — die Tabelle virtualisiert ab 150
-    // Zeilen (Falle 14), und ein frisch angelegter Artikel landet alphabetisch
-    // moeglicherweise ausserhalb des zuerst gerenderten Fensters.
     await page.getByRole("searchbox").fill(artikelName);
-    // ⚠️ ZEILENGREIFER IST `[data-row-key]` (Falle 14) — nie `tbody tr` und nie
-    // `getByRole("row")`: eine virtualisierte Tabelle rendert Zeilen als `div`.
     await expect(
-      page.locator("[data-row-key]").filter({ hasText: artikelName }),
+      zeileMit(page, artikelName),
       "der Artikel steht mit seinem neuen Bestand in der Verwaltung",
     ).toContainText(String(menge));
   });

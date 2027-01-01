@@ -14,7 +14,7 @@ import { JOURNAL_SCHRITT } from "./journalFilterLogik";
 
 export type JournalAnzeigeZeile = {
   id: string; tag: string; uhr: string; artikelName: string; ort: string;
-  vorgang: string; kommentar: string | null; menge: string; quelle: string;
+  vorgang: string; kommentar: string | null; menge: string; quelle: string; quelleId: string;
   gegenbuchbar: boolean; gegengebucht: boolean;
 };
 
@@ -38,7 +38,7 @@ export function anzeigeZeile(zeile: JournalZeileDTO): JournalAnzeigeZeile {
     tag: zeitFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }).format(wann),
     uhr: zeitFormat("de-DE", { hour: "2-digit", minute: "2-digit" }).format(wann),
     artikelName: zeile.artikelName, ort: zeile.ortName, vorgang: darstellung.typText, kommentar: zeile.kommentar,
-    menge: darstellung.mengeText, quelle: zeile.quelleName,
+    menge: darstellung.mengeText, quelle: zeile.quelleName, quelleId: zeile.quelleId,
     gegenbuchbar: zeile.gegenbuchbar, gegengebucht: zeile.gegengebucht,
   };
 }
@@ -233,7 +233,10 @@ export function JournalTable({
             return (
               <Zeile
                 key={z.id} id={z.id} name={z.artikelName} eng
-                neben={[z.ort, z.uhr, z.quelle, z.kommentar, erledigtJetzt && "rückgängig gemacht"].filter(Boolean).join(", ")}
+                neben={(
+                  // Die rohe Kennung (bei Zugangscodes der Code) bleibt im Tooltip nachlesbar.
+                  <span title={z.quelleId}>{[z.ort, z.uhr, z.quelle, z.kommentar, erledigtJetzt && "rückgängig gemacht"].filter(Boolean).join(", ")}</span>
+                )}
                 wert={z.menge} klein={z.vorgang}
               >
                 {z.gegenbuchbar && !erledigtJetzt ? (

@@ -155,7 +155,7 @@ test("„Springen zu“ findet Seiten mitten im Wort und mit ausgeschriebenem Um
   // Umlaut ausgeschrieben — die Schreibweise ohne Umlauttaste muss dasselbe
   // finden wie „prüfen", hier über die Stichworte der drei Seiten.
   await feld.fill("pruef");
-  await expect(seiten).toHaveText([/^Check durchführen/, /^BZ-Kontrolle/, /^Durchgeführte Checks/]);
+  await expect(seiten).toHaveText([/^Check durchführen/, /^Blutzucker/, /^Checks/]);
 
   // IDA-380: ein Wort, das nicht im Menü steht, findet die Seite dahinter.
   await feld.fill("Wareneingang");

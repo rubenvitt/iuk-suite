@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { zeilen, zeileMit } from "./helpers/verwaltung";
 import { devLogin, klickeWennRuhig, oeffneMenue, warteAufGestreamteInhalte, warteAufSpaltenaufteilung } from "./fixtures";
 import {
   LAGERBUCH_ADMIN_GRUPPE,
@@ -227,7 +228,7 @@ test.describe("lagerbuch — Journalsuche schreibt die literale URL (§12.1 Punk
       groups: LAGERBUCH_ADMIN_GRUPPE,
       callbackPath: "/verwaltung/journal",
     });
-    await page.getByRole("searchbox", { name: "Suche" }).fill("Verband");
+    await page.getByRole("searchbox").fill("Verband");
     // Debounced (300ms, JournalFilter.tsx:44-52) → die URL bekommt den q-Parameter.
     await expect(page).toHaveURL(/[?&]q=Verband/);
   });
@@ -434,35 +435,21 @@ test.describe("lagerbuch — Check-Detail benennt ein unlesbares Ergebnis (§11.
     // GENAU EINE Zeile trägt das Wort — der kaputte Datensatz. Die Zahl ist
     // bewusst nicht an die Gesamtzahl der Zeilen gekoppelt: läuft der
     // Helfer-Spec vorher, steht hier eine weitere (gültige) Check-Zeile.
-    await expect(page.getByRole("row").filter({ hasText: "unlesbar" })).toHaveCount(1);
+    await expect(zeileMit(page, "nicht lesbar")).toHaveCount(1);
 
     /*
      * DIE GEGENPROBE AUF DERSELBEN FLÄCHE — an einer BENANNTEN lesbaren Zeile,
-     * nicht am Wort „vollständig".
-     *
-     * ⚠️ Warum nicht „vollständig": die KAPUTTE Zeile trägt es mit. Bei
-     * zerstörtem `ergebnis` sind alle Zähler 0, `ergebnisChips` pusht deshalb
-     * keinen einzigen Chip und schiebt am Ende den Vollständig-Chip nach
-     * (`checks/page.tsx`). Dieselbe Zeile sagt also „unlesbar" in der
-     * Positionen-Spalte und grün „vollständig" in der Ergebnis-Spalte. Die
-     * frühere Fassung wäre damit auch dann grün gewesen, wenn
-     * `e2e-check-unlesbar` die EINZIGE Zeile der Tabelle wäre — genau das, was
-     * ihr eigener Kommentar ausschließen wollte. Sie war vakuös.
+     * nicht an irgendeiner.
      *
      * Der Link trägt `detailHref = /verwaltung/checks/<id>` und ist damit der
      * einzige Anker, der eine BESTIMMTE Zeile trifft: der Fahrzeugname taugt
      * nicht (alle drei Seed-Checks hängen an `e2e-fahrzeug`), die Zeitspalte
      * ebenso wenig.
-     *
-     * ⚠️ Der grüne Chip auf der kaputten Zeile ist ein VORBESTEHENDER Befund und
-     * wird hier bewusst nicht mitrepariert — Chip und offener Check gehören
-     * zusammen geplant (DRK-196, Runbook §14).
      */
-    const lesbar = page
-      .getByRole("row")
+    const lesbar = zeilen(page)
       .filter({ has: page.locator('a[href$="/verwaltung/checks/e2e-check-lesbar"]') });
     await expect(lesbar).toHaveCount(1);
-    await expect(lesbar).not.toContainText("unlesbar");
+    await expect(lesbar).not.toContainText("nicht lesbar");
   });
 });
 

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { devLogin, klickeWennRuhig, warteAufGestreamteInhalte } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
+import { waehlePille } from "./helpers/verwaltung";
 
 /**
  * RUECKLAUF VOM FAHRZEUG IN DAS HANDLAGER (DRK-366).
@@ -46,11 +47,7 @@ test.describe("Rücklauf vom Fahrzeug", () => {
     // Eine Charge an der Einheit — sie steht schon im Feld.
     await expect(dialog.getByText("E2E-RL", { exact: false })).toBeVisible();
     await dialog.getByLabel("Menge").fill("2");
-    await klickeWennRuhig(dialog.getByRole("combobox", { name: "Ziel", exact: true }));
-    await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")
-      .locator(".ant-select-item-option", { hasText: "Handlager ohne Schrank" })
-      .first()
-      .click();
+    await waehlePille(dialog, "Ziel", "Handlager ohne Schrank");
 
     // Auf die ANTWORT warten, nicht auf eine spaetere Zustandsaenderung (Falle 10).
     const [aktionsAntwort] = await Promise.all([

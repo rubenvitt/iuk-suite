@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { devLogin } from "./fixtures";
+import { devLogin, klickeWennRuhig } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
 
 /*
@@ -173,17 +173,12 @@ test.describe("Lagerbuch UX-Verbesserungen", () => {
     ).toHaveCount(6, { timeout: 10_000 });
   });
 
-  /*
-   * Die BZ-Uebersicht (verwaltung/(arbeit)/bz/page.tsx) rendert die
-   * Kennzahlleiste mit vier Kacheln. Zwei charakteristische Beschriftungen
-   * genuegen als Nachweis, dass die Portierung dieselbe Leiste tatsaechlich
-   * ausliefert statt nur im Unit-Test zu existieren. Keine Falle-Nummer:
-   * bz/page.tsx zitiert selbst keine der docs/design/README-Fallen, und
-   * keine passt hier eigenstaendig.
-   */
-  test("BZ-Uebersicht zeigt die Kennzahlleiste", async ({ page }) => {
-    await page.goto(lagerbuchUrl("/verwaltung/bz"));
-    await expect(page.getByText("Ø Akku-Lebensdauer")).toBeVisible();
-    await expect(page.getByText("Überfällig / nie geprüft")).toBeVisible();
+  /* Die E2E-Datenbank führt kein Blutzuckergerät; die Zeilen prüft `bz/page.test.tsx`. */
+  test("Die Blutzucker-Übersicht steht und bietet ein neues Gerät an", async ({ page }) => {
+    const antwort = await page.goto(lagerbuchUrl("/verwaltung/bz"));
+    expect(antwort?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1, name: "Blutzucker" })).toBeVisible();
+    await klickeWennRuhig(page.getByRole("button", { name: "Neues BZ-Gerät" }));
+    await expect(page.getByRole("dialog").getByRole("group", { name: "Standort" })).toBeVisible();
   });
 });

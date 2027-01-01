@@ -5,7 +5,7 @@ const notiz: Releasenotiz = {
   modul: "lagerbuch",
   slug: "verwaltung-nach-faechern",
   datum: "2027-01-01",
-  uhrzeit: "21:00",
+  uhrzeit: "21:45",
   titel: "Neue Verwaltung im Lagerbuch",
   inhalt: [
     absatz(
