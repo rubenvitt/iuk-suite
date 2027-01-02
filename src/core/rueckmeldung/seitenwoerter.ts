@@ -17,7 +17,7 @@ export const SEITENWOERTER: ReadonlySet<string> = new Set([
   "bar", "beamer", "bearbeiten", "bereiche", "bestand", "bestellung", "beta", "bibliothek", "blatt", "box",
   "buchungen", "bundlager", "bz", "check", "checklisten", "checks", "contact", "dokument", "druck",
   "ehrlich-gesagt", "ehrlich-gesagt-aushang", "einrichtung", "einsatzbuch", "einstellungen", "entnahmebox",
-  "entnehmen", "ereignisse", "ergebnis", "erstimport", "etiketten", "evenings", "events", "f", "fachplaene",
+  "entnehmen", "ereignisse", "ergebnis", "erstimport", "etiketten", "evenings", "events", "f", "fachetiketten", "fachplaene",
   "faelligkeiten", "fahrzeug", "fahrzeuge", "feedback", "files", "freigaben", "g", "gamma", "gemeinschaft",
   "geraete", "groups", "gruppen", "h", "halle", "hallenplan", "hallentafel", "helfer", "hilfe", "import",
   "inhalt", "inventur", "journal", "k", "kalender", "katalog", "kein-zugriff", "kioskdemo", "kisten",
