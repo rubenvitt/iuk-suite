@@ -2,6 +2,7 @@ import { gliederungsZeilen } from "../../_lib/plan/gliederung";
 import { KONTAKT_NAME, kontaktZeilen } from "../../_lib/plan/kontakte";
 import { kontaktLink } from "../../_lib/plan/kontaktlink";
 import { ART_NAME, type PlanInhalt, type Verbindung } from "../../_lib/plan/schema";
+import { querverbindungenVon } from "../../_lib/plan/verbindungen";
 
 /**
  * DER PLAN ALS LISTE, NUR LESEND (IDA-390) — die Startansicht der Token-Ansicht am Telefon. Das Diagramm, auf
@@ -26,16 +27,21 @@ export function Gliederungsliste({ inhalt }: { inhalt: PlanInhalt }) {
       {zeilen.map(({ stelle: s, ebene }) => {
         const verbindung = s.verbindungId === null ? undefined : verbindungen.get(s.verbindungId);
         const kanaele = s.kanaele.map((k) => verbindungen.get(k)).filter((v): v is Verbindung => v !== undefined);
+        const quer = querverbindungenVon(inhalt, s.id).flatMap(({ quer: q, gegen }) => {
+          const v = verbindungen.get(q.verbindungId);
+          return v ? [`${inhalt.stellen.find((x) => x.id === gegen)?.titel.trim() || "Ohne Titel"} über ${name(v)}`] : [];
+        });
         const kontakte = kontaktZeilen(s.kontakte, false);
         const einheiten = s.einheiten.map((e) => [e.typ.trim(), e.rufname.trim()].filter(Boolean).join(" ")).filter(Boolean);
         return (
           <li key={s.id} className="kp-tl-zeile" style={{ "--ebene": ebene } as React.CSSProperties} data-stelle={s.id}>
             <p className="kp-tl-titel">{s.titel.trim() || "Ohne Titel"}</p>
             {s.leiter?.trim() ? <p className="kp-tl-leiter">{s.leiter.trim()}</p> : null}
-            {verbindung || kanaele.length > 0 || kontakte.length > 0 ? (
+            {verbindung || kanaele.length > 0 || quer.length > 0 || kontakte.length > 0 ? (
               <dl className="kp-tl-angaben">
                 {verbindung ? <div><dt>Verbindung</dt><dd>{name(verbindung)}</dd></div> : null}
                 {kanaele.length > 0 ? <div><dt>Kanäle</dt><dd>{kanaele.map(name).join(", ")}</dd></div> : null}
+                {quer.map((q) => <div key={q}><dt>Verbunden mit</dt><dd>{q}</dd></div>)}
                 {kontakte.map((k, i) => {
                   const href = kontaktLink(k.art, k.wert);
                   return (

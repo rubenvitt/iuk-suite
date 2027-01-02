@@ -232,6 +232,33 @@ test("Flyin: Zeichen suchen, Verbindung eintippen, Einheiten als Liste — alles
   await expect(page.getByRole("list", { name: "Legende" })).toContainText("Digitalfunk TMO");
 });
 
+test("Weitere Verbindung quer durch den Plan: gestrichelt im Diagramm und im Druck, wieder entfernbar (IDA-556)", async ({ page }) => {
+  await devLogin(page, { host: HOST, groups: ADMIN, callbackPath: "/" });
+  const id = await neuerPlan(page, "e2e Querverbindung");
+  await ersteStelle(page, "Leitstelle");
+  for (const titel of ["EAL", "Trupp"]) {
+    await klickeWennRuhig(page.locator('[data-griff="unter"]'));
+    await speichertNach(page, () => flyinTitel(page).fill(titel));
+  }
+  const flyin = page.locator(".kp-flyin");
+  await flyin.getByLabel("Verbinden mit").click();
+  await page.getByTitle("Leitstelle", { exact: true }).click();
+  await klickeWennRuhig(flyin.getByRole("button", { name: "Verbindung neu anlegen" }));
+  await flyin.getByLabel("Bezeichnung der neuen Verbindung").fill("K_UE_2");
+  await speichertNach(page, () => page.keyboard.press("Enter"));
+  await expect(page.locator(".kp-betrachter [data-quer-ende]")).toHaveCount(1);
+  await expect(flyin.getByText("Leitstelle über K_UE_2 · Digitalfunk TMO")).toBeVisible();
+  await page.goto(url(`/p/${id}/druck/a4`));
+  await warteAufGestreamteInhalte(page);
+  await expect(page.locator("svg.kp-blatt [data-quer-ende]")).toHaveCount(1);
+
+  await oeffneEditor(page, () => page.goto(url(`/p/${id}`)));
+  await karten(page).filter({ hasText: "Trupp" }).click();
+  await page.keyboard.press("Enter");
+  await speichertNach(page, () => klickeWennRuhig(flyin.getByRole("button", { name: "Verbindung zu Leitstelle über K_UE_2 · Digitalfunk TMO entfernen" })));
+  await expect(page.locator(".kp-betrachter [data-quer-ende]")).toHaveCount(0);
+});
+
 test("Konflikt zwischen zwei Fenstern: Hinweis, „Neu laden“ zeigt die andere Fassung", async ({ page, context }) => {
   await devLogin(page, { host: HOST, groups: ADMIN, callbackPath: "/" });
   const id = await neuerPlan(page, "e2e Konflikt");

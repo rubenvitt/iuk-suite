@@ -26,8 +26,8 @@ interface Kasten { name: string; besitzer: string; x: number; y: number; b: numb
 const TOL = 0.01;
 const gleich = (a: number, b: number) => Math.abs(a - b) < TOL;
 
-/** Wem ein Netz gehört: der Stelle vor `>` (Gruppe), `<` (Seite) oder `#` (Kanäle) — keines davon ist ein ID-Zeichen. */
-export const besitzerVon = (netz: string) => netz.split(/[<>#]/)[0];
+/** Wem ein Netz gehört: der Stelle vor `>` (Gruppe), `<` (Seite) oder `#` (Kanäle), `~` (Querverbindung) — keines davon ist ein ID-Zeichen. */
+export const besitzerVon = (netz: string) => netz.split(/[<>#~]/)[0];
 
 function kaesten(z: Zeichnungsdaten): Kasten[] {
   return [
@@ -61,6 +61,12 @@ function beruehren(p: Strecke, q: Strecke): boolean {
   const [h, v] = waagerecht(p) ? [p, q] : [q, p];
   const [hx0, hx1] = bereich(h.x1, h.x2), [vy0, vy1] = bereich(v.y1, v.y2);
   return v.x1 >= hx0 - TOL && v.x1 <= hx1 + TOL && h.y1 >= vy0 - TOL && h.y1 <= vy1 + TOL;
+}
+
+/** Stößt ein Ende der einen Strecke auf die andere (T-Stoß, Ecke)? */
+function beruehrtEnde(p: Strecke, q: Strecke): boolean {
+  const auf = (x: number, y: number, l: Strecke) => beruehren({ ...l, x1: x, x2: x, y1: y, y2: y }, l);
+  return auf(p.x1, p.y1, q) || auf(p.x2, p.y2, q) || auf(q.x1, q.y1, p) || auf(q.x2, q.y2, p);
 }
 
 /** Zwei parallele Strecken, die sich (fast) überdecken und näher als `MINDEST.linie` liegen. */
@@ -139,6 +145,8 @@ export function pruefeZeichnung(z: Zeichnungsdaten): Befund[] {
   for (let i = 0; i < linien.length; i++) for (let j = i + 1; j < linien.length; j++) {
     const [p, q] = [linien[i], linien[j]];
     if (p.netz === q.netz) continue;
+    // Eine Querverbindung darf kreuzen, aber nur glatt: senkrecht und nicht im Endpunkt der anderen Linie.
+    if ((p.quer || q.quer) && waagerecht(p) !== waagerecht(q) && !beruehrtEnde(p, q)) continue;
     if (beruehren(p, q)) befunde.push({ art: "kreuzung", text: `${p.netz} kreuzt ${q.netz}` });
     else if (zuNah(p, q)) befunde.push({ art: "naehe", text: `${p.netz} läuft zu nah an ${q.netz}` });
   }
@@ -233,7 +241,7 @@ export function pruefeVerbindungen(z: Zeichnungsdaten, inhalt: PlanInhalt): Befu
     if (!imNetz(h.netz).some((l) => haengtAn(h, l))) melde(`Sechseck ${h.verbindungId} in ${h.netz} hängt an keiner Linie`);
   }
   // 3. Jedes Netz ist EIN Stück (Sechsecke verbinden, was an ihnen hängt) und beginnt an seiner Stelle.
-  for (const n of new Set(z.linien.map((l) => l.netz))) {
+  for (const n of new Set(z.linien.filter((l) => !l.quer).map((l) => l.netz))) {
     const linien = imNetz(n);
     const hexe = z.sechsecke.filter((h) => h.netz === n);
     const eltern = [...linien, ...hexe].map((_, i) => i);
@@ -247,6 +255,24 @@ export function pruefeVerbindungen(z: Zeichnungsdaten, inhalt: PlanInhalt): Befu
     if (!p) { melde(`Netz ${n} ohne Karte ${besitzerVon(n)}`); continue; }
     if (!linien.some((l) => anKante(p, n, l.x1, l.y1) || anKante(p, n, l.x2, l.y2))) melde(`Netz ${n} beginnt nicht an ${p.id}`);
   }
+  // 4. Jede Querverbindung steht im Bild: als zusammenhängende Linie vom Sechseck zur Gegenstelle oder als Zeile auf der Karte.
+  const normal = (id: string) => karte.get(id)?.art === "normal";
+  const verdeckt = new Map<string, number>();
+  for (const q of inhalt.querverbindungen ?? []) {
+    if (!normal(q.von) || !normal(q.nach)) {
+      for (const id of [q.von, q.nach]) if (normal(id)) verdeckt.set(id, (verdeckt.get(id) ?? 0) + 1);
+      continue;
+    }
+    const netz = `${q.von}~${q.nach}~${q.verbindungId}`;
+    const weg = imNetz(netz), ziel = karte.get(q.nach)!;
+    if (weg.length === 0) { melde(`Querverbindung ${netz} ist nicht gezeichnet`); continue; }
+    if (!z.sechsecke.some((h) => h.netz === `${q.von}#kanal` && h.verbindungId === q.verbindungId && gleich(h.x + h.breite, weg[0].x1) && gleich(h.y + h.hoehe / 2, weg[0].y1))) melde(`${netz} beginnt nicht an ihrem Sechseck`);
+    weg.slice(1).forEach((l, i) => { if (!gleich(l.x1, weg[i].x2) || !gleich(l.y1, weg[i].y2)) melde(`${netz} reißt ab`); });
+    const { x2, y2 } = weg[weg.length - 1];
+    const seite = (gleich(x2, ziel.x) || gleich(x2, ziel.x + ziel.breite)) && y2 > ziel.y && y2 < ziel.y + ziel.hoehe;
+    if (!seite && !(gleich(y2, ziel.y) && x2 > ziel.x && x2 < ziel.x + ziel.breite)) melde(`${netz} endet nicht an ${q.nach}`);
+  }
+  for (const k of z.karten) if ((k.querZeilen?.length ?? 0) !== (verdeckt.get(k.id) ?? 0)) melde(`${k.id} nennt nicht jede Querverbindung ohne sichtbare Gegenstelle`);
   return befunde;
 }
 
@@ -264,7 +290,7 @@ export function pruefeTexte(z: Zeichnungsdaten): Befund[] {
     if (t.y <= 0 || t.y > hoehe + TOL) befunde.push({ art: "text", text: `„${t.text}" steht senkrecht außerhalb von ${name}` });
   };
   for (const k of z.karten) {
-    for (const t of [...k.titel, ...(k.leiter ? [k.leiter] : []), ...(k.verweis ? [k.verweis] : []), ...k.kontakte.flatMap((x) => x.zeilen)]) {
+    for (const t of [...k.titel, ...(k.leiter ? [k.leiter] : []), ...(k.verweis ? [k.verweis] : []), ...k.kontakte.flatMap((x) => x.zeilen), ...(k.querZeilen ?? []).flatMap((x) => x.zeilen)]) {
       pruefe(`Karte ${k.id}`, k.breite, k.hoehe, t);
     }
   }

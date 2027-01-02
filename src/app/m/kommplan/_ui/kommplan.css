@@ -98,6 +98,8 @@
 .kp-abschnitt { border: 0; border-top: 1px solid var(--kp-rand); margin: 16px 0 0; padding: 12px 0 0; display: grid; gap: 8px; }
 .kp-abschnitt > legend { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--kp-gedaempft); padding: 0; }
 .kp-hilfe { margin: 0; font-size: 13px; color: var(--kp-gedaempft); }
+.kp-quer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.kp-quer > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .kp-zeile { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; align-items: center; }
 .kp-kontakt { display: grid; gap: 4px; }
 .kp-zeichen-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }

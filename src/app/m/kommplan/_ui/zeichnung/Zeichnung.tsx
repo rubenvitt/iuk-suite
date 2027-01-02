@@ -19,6 +19,7 @@ export function ZeichnungInhalt({ daten, zusatz, gleitend = false, linienSchlues
     vorkommen.set(paar, n + 1);
     return `${paar}:${n}`;
   });
+  const enden = daten.linien.filter((l) => l.quer === "ende");
   return (
     <g>
       {/* Linien haben keine stabile Identität (Netz + Index): im Editor werden sie nach dem Gleiten
@@ -26,11 +27,18 @@ export function ZeichnungInhalt({ daten, zusatz, gleitend = false, linienSchlues
       <g key={gleitend ? linienSchluessel : undefined} className={gleitend ? "kp-nachziehen" : undefined}
         fill="none" stroke={FARBE.tinte} strokeLinecap="square">
         {daten.linien.map((l, i) => (
-          <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} strokeWidth={l.duenn ? STRICH.duenn : STRICH.linie} data-netz={l.netz} />
+          <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} strokeWidth={l.duenn ? STRICH.duenn : STRICH.linie} data-netz={l.netz}
+            strokeDasharray={l.quer ? STRICH.quer : undefined} strokeLinecap={l.quer ? "butt" : undefined} />
         ))}
       </g>
       {daten.sechsecke.map((s, i) => <Sechseck key={sechseckSchluessel[i]} s={s} gleitend={gleitend} />)}
       {daten.karten.map((k) => <Karte key={k.id} k={k} zusatz={zusatz} gleitend={gleitend} />)}
+      {/* Über den Karten, sonst deckte die Karte den halben Punkt zu. Er sagt, wo eine Querverbindung ankommt — an Kreuzungen geht sie nur vorbei. */}
+      {enden.length > 0 ? (
+        <g key={gleitend ? `enden-${linienSchluessel}` : undefined} className={gleitend ? "kp-nachziehen" : undefined} fill={FARBE.tinte}>
+          {enden.map((l) => <circle key={l.netz} cx={l.x2} cy={l.y2} r={0.7} data-quer-ende={l.netz} />)}
+        </g>
+      ) : null}
       {daten.einheiten.map((e) => <Einheit key={e.id} e={e} gleitend={gleitend} />)}
       {daten.abzeichen.map((a) => <Abzeichen key={a.stelleId} a={a} gleitend={gleitend} />)}
     </g>

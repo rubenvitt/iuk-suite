@@ -1,19 +1,21 @@
 import { kontaktZeilen } from "../plan/kontakte";
-import type { Stelle, Verbindung } from "../plan/schema";
+import { ART_NAME, type Stelle, type Verbindung } from "../plan/schema";
 import { ABZEICHEN, EINHEIT, KANAL, KARTE, SCHRIFT, SECHSECK, STIEL, zeilenhoehe } from "./masse";
 import { sechseckMass, type SechseckMass } from "./sechseck";
 import { grundlinie, kuerze, textBreite, umbrechen } from "./text";
-import type { AbzeichenL, Darstellung, EinheitL, KarteL, KontaktZeileL, PlanVerweisL, TextZeile } from "./typen";
+import type { AbzeichenL, Darstellung, EinheitL, KarteL, KontaktZeileL, PlanVerweisL, QuerZeileL, TextZeile } from "./typen";
 
 export interface KartenEingabe {
   stelle: Stelle; leerzeilen: boolean; darstellung: Darstellung; versteckt: number; anzahlGruppen: number;
   /** Die Kanäle der Stelle, aufgelöst (unbekannte fallen beim Aufrufer weg). */
   kanaele: Verbindung[];
+  /** Querverbindungen ohne gezeichnete Gegenstelle: je eine Zeile auf der Karte. */
+  querVerdeckt?: { titel: string; verbindung: Verbindung }[];
 }
 export interface KartenMass {
   breite: number; hoehe: number; kopfHoehe: number; art: KarteL["art"];
   titel: TextZeile[]; titelVoll: string; gekuerzt: boolean; leiter: TextZeile | null;
-  kontakte: KontaktZeileL[]; verweis: TextZeile | null; planVerweis: PlanVerweisL | null;
+  kontakte: KontaktZeileL[]; verweis: TextZeile | null; planVerweis: PlanVerweisL | null; querZeilen: QuerZeileL[];
   einheiten: Omit<EinheitL, "stelleId">[];
   abzeichen: Omit<AbzeichenL, "stelleId"> | null;
   kanalSechsecke: { verbindung: Verbindung; mass: SechseckMass; x: number; y: number }[];
@@ -91,6 +93,15 @@ export function kartenMass(e: KartenEingabe): KartenMass {
       kontakte.push({ art: k.art, y: hoehe, hoehe: zh, zeilen });
       hoehe += zh;
     }
+  }
+  const querZeilen: QuerZeileL[] = [];
+  for (const q of art === "normal" ? e.querVerdeckt ?? [] : []) {
+    const innen = KARTE.breite - KARTE.rand - KARTE.innenRechts;
+    const texte = [`→ ${q.titel.trim() || "(ohne Titel)"}`, `über ${[q.verbindung.bezeichnung.trim(), ART_NAME[q.verbindung.art]].filter(Boolean).join(" · ")}`];
+    const zh = texte.length * lhK + KARTE.rand;
+    querZeilen.push({ y: hoehe, hoehe: zh, zeilen: texte.map((t, i) =>
+      zeile(kuerze(t, innen, SCHRIFT.kontakt, i === 0).text, KARTE.rand, grundlinie(hoehe + KARTE.rand / 2 + i * lhK, lhK, SCHRIFT.kontakt), SCHRIFT.kontakt, i === 0)) });
+    hoehe += zh;
   }
   let planVerweis: PlanVerweisL | null = null;
   if (art === "normal" && stelle.planVerweis) {
@@ -170,5 +181,5 @@ export function kartenMass(e: KartenEingabe): KartenMass {
   }
 
   return { breite: KARTE.breite, hoehe, kopfHoehe, art, titel, titelVoll, gekuerzt: umbruch.gekuerzt, leiter,
-    kontakte, verweis, planVerweis, einheiten, abzeichen, kanalSechsecke, kanalLinien, blockBreite, blockHoehe, gasse };
+    kontakte, verweis, planVerweis, querZeilen, einheiten, abzeichen, kanalSechsecke, kanalLinien, blockBreite, blockHoehe, gasse };
 }
