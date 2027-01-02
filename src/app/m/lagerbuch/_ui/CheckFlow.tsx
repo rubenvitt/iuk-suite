@@ -45,7 +45,7 @@ import { kastenAblauf, monatText, monatVon } from "../_lib/domain/kastenAblauf";
 import { istErsteHilfeKasten } from "../_lib/domain/fahrzeugpruefung";
 import { CheckSkizze } from "./CheckSkizze";
 import { KleinerUmriss, type LagekarteFach } from "./Lagekarte";
-import { UMRISS_LABEL, type Umriss } from "../_lib/domain/grundriss";
+import { type Umriss } from "../_lib/domain/grundriss";
 import { fachSchluessel } from "../_lib/domain/laufweg";
 import { jeOrt, kurzName, OHNE_FACH, voller } from "../_lib/domain/taschen";
 import s from "./helfer.module.css";
@@ -2166,10 +2166,8 @@ export function CheckFlow({
     const skizze = (ort: CheckOrt | null, rolle?: string) => {
       if (!grundriss) return null;
       const tasche = ort && ortTasche(ort);
-      const liste = tasche ? tasche.faecher.map(mitLabel) : grundriss.faecher.map((f) => {
-        const t = taschen.find((x) => x.name === f.name);
-        return t ? { ...f, notfalls: UMRISS_LABEL[t.umriss] } : mitLabel(f);
-      });
+      const liste = tasche ? tasche.faecher.map(mitLabel)
+        : grundriss.faecher.map((f) => (taschen.some((t) => t.name === f.name) ? f : mitLabel(f)));
       if (liste.length === 0) return null;
       const hier = tasche ? [] : orte.filter((o) => o.tasche !== null);
       const faecherHier = tasche ? ort.faecher : orte.find((o) => o.tasche === null)?.faecher ?? [];

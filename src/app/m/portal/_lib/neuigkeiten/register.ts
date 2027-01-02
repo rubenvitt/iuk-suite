@@ -253,6 +253,7 @@ import neuerNameBereitstand from "@/app/m/portal/_lib/neuigkeiten/notizen/portal
 import verwaltungNachFaechern from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2027-01-01-verwaltung-nach-faechern";
 import taschenImCheck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2027-01-01-taschen-im-check";
 import taschenAusFaechern from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2027-01-02-taschen-aus-faechern";
+import tragetasche from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2027-01-02-tragetasche";
 import auswahlTippen from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2027-01-01-auswahl-tippen";
 import hiorgIdAnGeraeten from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2027-01-01-hiorg-id-an-geraeten";
 import maengelfotosZwoelfMonate from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-12-30-maengelfotos-zwoelf-monate";
@@ -506,6 +507,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   neuerNameEinsatzbereit,
   neuerNameBereitstand,
   verwaltungNachFaechern,
+  tragetasche,
   taschenAusFaechern,
   taschenImCheck,
   auswahlTippen,

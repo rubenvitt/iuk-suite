@@ -9,7 +9,7 @@
  *
  * Kein "use client" (vgl. `grundriss.ts`).
  */
-import { type Kasten, type TaschenUmriss, type Umriss, FLAECHE } from "./grundriss";
+import { type Kasten, type TaschenUmriss, type Umriss, FLAECHE, TASCHEN_UMRISSE } from "./grundriss";
 import { fachSchluessel, seiteTragbar } from "./laufweg";
 
 /** `tasche`: der Name der Tasche, zu der das Fach gehört; bei der Tasche selbst ihr eigener. */
@@ -104,9 +104,24 @@ export const TASCHEN_FAECHER: Record<TaschenUmriss, { name: string; kasten: Kast
     { name: "Seitentasche links", kasten: { x: 3, y: 6, breite: 4, hoehe: 5 } },
     { name: "Seitentasche rechts", kasten: { x: 23, y: 6, breite: 4, hoehe: 5 } },
   ],
+  "rucksack-offen": [
+    { name: "Links oben", kasten: { x: 1, y: 4, breite: 4, hoehe: 3 } },
+    { name: "Links unten", kasten: { x: 1, y: 8, breite: 4, hoehe: 3 } },
+    { name: "Deckel oben", kasten: { x: 6, y: 2, breite: 9, hoehe: 5 } },
+    { name: "Deckel unten", kasten: { x: 6, y: 7, breite: 9, hoehe: 5 } },
+    { name: "Hauptfach oben", kasten: { x: 15, y: 2, breite: 9, hoehe: 5 } },
+    { name: "Hauptfach unten", kasten: { x: 15, y: 7, breite: 9, hoehe: 5 } },
+    { name: "Rechts", kasten: { x: 25, y: 4, breite: 4, hoehe: 7 } },
+  ],
   tasche: [
     { name: "Hauptfach", kasten: { x: 4, y: 5, breite: 15, hoehe: 6 } },
     { name: "Außentasche", kasten: { x: 20, y: 5, breite: 8, hoehe: 6 } },
+  ],
+  tragetasche: [
+    { name: "Deckel", kasten: { x: 5, y: 3, breite: 20, hoehe: 3 } },
+    { name: "Links", kasten: { x: 5, y: 6, breite: 7, hoehe: 6 } },
+    { name: "Mitte", kasten: { x: 12, y: 6, breite: 6, hoehe: 6 } },
+    { name: "Rechts", kasten: { x: 18, y: 6, breite: 7, hoehe: 6 } },
   ],
   koffer: [
     { name: "Deckel", kasten: { x: 4, y: 2, breite: 22, hoehe: 2 } },
@@ -118,13 +133,13 @@ export const TASCHEN_FAECHER: Record<TaschenUmriss, { name: string; kasten: Kast
 /** Passende Zeichnung zum Namen: „Notfallrucksack“ ist ein Rucksack, „Sauerstoffkoffer“ ein Koffer. */
 export function umrissAusName(name: string): TaschenUmriss {
   const n = name.toLocaleLowerCase("de");
-  return /koffer|kiste|box/.test(n) ? "koffer" : /rucksack/.test(n) ? "rucksack" : "tasche";
+  return /koffer|kiste|box/.test(n) ? "koffer" : /rucksack/.test(n) ? "rucksack" : /tragetasche/.test(n) ? "tragetasche" : "tasche";
 }
 
 /** „innen hinten“, „links vorn“: wo die Tasche im Fahrzeug steht; daneben gezeichnet hat sie keinen Ort. */
 export function standort(kasten: Kasten | null, umriss: Umriss): string | null {
   const f = umriss === "ohne" ? null : FLAECHE[umriss];
-  if (!kasten || !f || umriss === "rucksack" || umriss === "tasche" || umriss === "koffer") return null;
+  if (!kasten || !f || (TASCHEN_UMRISSE as readonly Umriss[]).includes(umriss)) return null;
   const x = ((kasten.x + kasten.breite / 2) * 10 - f.x) / f.breite;
   const y = ((kasten.y + kasten.hoehe / 2) * 10 - f.y) / f.hoehe;
   if (x < 0 || x > 1 || y < 0 || y > 1) return null;

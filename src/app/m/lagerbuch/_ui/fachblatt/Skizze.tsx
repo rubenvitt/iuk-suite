@@ -2,19 +2,22 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { GRUNDRISS, kastenKlemmen, type Kasten, type Umriss } from "../../_lib/domain/grundriss";
-import { kastenRechteck, LAGEKARTE_VIEWBOX, UmrissZeichnung } from "../Lagekarte";
+import { beschrifte } from "../../_lib/domain/skizze";
+import { kastenRechteck, KastenText, LAGEKARTE_VIEWBOX, UmrissZeichnung } from "../Lagekarte";
 import s from "./fachblatt.module.css";
 
 export type SkizzeFach = { name: string; kasten: Kasten | null; hinweis?: string | null;
   /** In einer Tasche der kurze Name. */
   anzeige?: string;
-  /** IDA-540: eine Tasche im Fahrzeug. Gestrichelt, mit ihrem Wort statt einer Nummer. */
-  zeichen?: string;
+  /** IDA-540: eine Tasche im Fahrzeug. Gestrichelt, mit ihrem Namen statt einer Nummer. */
+  istTasche?: boolean;
 };
 type Zug = { name: string; groesse: boolean; sx: number; sy: number; von: Kasten };
 
 const TASTEN: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const WARTE_MS = 600;
+/** In der Verwaltung ist die Zeichnung doppelt so groß wie im Check, da bleibt auch das lesbar. */
+const SCHRIFT_TASCHE = 5;
 
 /**
  * IDA-538 — DER GRUNDRISS ALS BEDIENFLÄCHE. Antippen wählt ein Fach (oder legt das Markierte
@@ -107,21 +110,23 @@ export function Skizze({ faecher, umriss, wahl = null, markiert, ziel = false, o
         if (!k) return null;
         const r = kastenRechteck(k);
         const an = markiert ? markiert.has(f.name) : f.name === wahl;
-        const zahl = f.zeichen ?? String(i + 1);
+        const zahl = String(i + 1);
         const schrift = Math.min(13, r.height - 1, (r.width - 1) / (zahl.length * 0.62));
         return (
           <g
-            key={f.name} className={s.kasten} data-an={an || undefined} data-tasche={f.zeichen ? true : undefined} data-rot={f.hinweis ? true : undefined}
+            key={f.name} className={s.kasten} data-an={an || undefined} data-tasche={f.istTasche || undefined} data-rot={f.hinweis ? true : undefined}
             {...(onWahl ? {
-              role: "button", tabIndex: 0, "aria-label": `${zahl}, ${f.anzeige ?? f.name}${f.hinweis ? `, ${f.hinweis}` : ""}`, "aria-pressed": an,
+              role: "button", tabIndex: 0, "aria-label": `${f.istTasche ? "" : `${zahl}, `}${f.anzeige ?? f.name}${f.hinweis ? `, ${f.hinweis}` : ""}`, "aria-pressed": an,
               onClick: () => { if (!onKasten) onWahl(f.name); },
               onKeyDown: (e: KeyboardEvent) => taste(e, f),
               onPointerDown: (e: PointerEvent) => greife(e, f, false),
             } : {})}
           >
-            <title>{f.zeichen ? f.name : `${zahl}. ${f.anzeige ?? f.name}`}</title>
+            <title>{f.istTasche ? f.name : `${zahl}. ${f.anzeige ?? f.name}`}</title>
             <rect {...r} rx={3} />
-            <text x={r.x + r.width / 2} y={r.y + r.height / 2 + schrift * 0.36} style={{ fontSize: schrift }} textAnchor="middle">{zahl}</text>
+            {f.istTasche ? <KastenText rechteck={r} {...beschrifte(f.name, [], k, SCHRIFT_TASCHE)} /> : (
+              <text x={r.x + r.width / 2} y={r.y + r.height / 2 + schrift * 0.36} style={{ fontSize: schrift }} textAnchor="middle">{zahl}</text>
+            )}
             {onKasten && an ? (
               <circle className={s.ecke} data-rolle="skizze-ecke" cx={r.x + r.width} cy={r.y + r.height} r={5} onPointerDown={(e) => greife(e, f, true)} />
             ) : null}

@@ -38,6 +38,10 @@ describe("Zeichnung", () => {
       expect(k.x + k.breite).toBeLessThanOrEqual(GRUNDRISS.spalten);
     }
   });
+  it("erkennt die Tragetasche am Namen", () => {
+    expect(umrissAusName("Tragetasche Schienen")).toBe("tragetasche");
+    expect(umrissAusName("Sauerstofftasche")).toBe("tasche");
+  });
   it("sagt, wo die Tasche im Fahrzeug steht", () => {
     expect(standort({ x: 4, y: 6, breite: 3, hoehe: 2 }, "lang")).toBe("innen hinten");
     expect(standort({ x: 24, y: 2, breite: 3, hoehe: 2 }, "lang")).toBe("links vorn");

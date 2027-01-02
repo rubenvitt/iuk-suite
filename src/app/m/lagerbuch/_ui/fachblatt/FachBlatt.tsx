@@ -101,7 +101,7 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
   // Der Grundriss behält gezogene Kästen, bis neue Daten da sind; er braucht dafür dieselbe Liste.
   const kaesten = useMemo(() => [
     ...daten.faecher.filter((f) => f.tasche === ort && !f.umriss).map((f) => ({ ...f, anzeige: kurzName(f.name, ort) ?? f.name })),
-    ...(ort === null ? daten.faecher.filter((f) => f.umriss).map((f) => ({ ...f, hinweis: f.ganz?.hinweis ?? null, zeichen: UMRISS_LABEL[f.umriss!] })) : []),
+    ...(ort === null ? daten.faecher.filter((f) => f.umriss).map((f) => ({ ...f, hinweis: f.ganz?.hinweis ?? null, istTasche: true })) : []),
   ], [daten, ort]);
   /** Beim Anordnen: die angefasste Tasche. Sie zu ziehen öffnet sie nicht. */
   const [gegriffen, setGegriffen] = useState<string | null>(null);
