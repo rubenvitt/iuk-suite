@@ -10,11 +10,11 @@
  *
  * Aus dem Modul fahrzeuge kommt nur, was `fahrzeuge/_lib/bereitstellung.ts` herausgibt. Kein `"use client"`.
  */
-import { eq } from "drizzle-orm";
-import { bereitgestellteFahrzeuge, kurzname, type BereitgestelltesFahrzeug } from "@/app/m/fahrzeuge/_lib/bereitstellung";
+import { and, count, eq, isNull } from "drizzle-orm";
+import { bereitgestellteFahrzeuge, einsatzbereitschaft, kurzname, type BereitgestelltesFahrzeug } from "@/app/m/fahrzeuge/_lib/bereitstellung";
 import { moduleUrl } from "@/core/shell/moduleUrl";
 import type { DB } from "../_db/client";
-import { lagerorte } from "../_db/schema";
+import { lagerorte, maengel } from "../_db/schema";
 import { darf } from "./helferBereich";
 import type { HelferZugang } from "./helferZugang";
 
@@ -74,3 +74,26 @@ export const technikQuelle = (z: HelferZugang): string => (z.herkunft === "token
 /** Der Pfad in die Fahrzeugverwaltung: zum technischen Check oder zu „Mangel melden“ am Fahrzeug. */
 export const technikPfad = (einheitId: string, ziel: "check" | "melden" = "check"): string =>
   `/helfer/fahrzeug/technik?${new URLSearchParams({ fz: einheitId, ...(ziel === "melden" ? { ziel } : {}) })}`;
+
+/** Was die Auswahl an der Einheit (`_ui/CheckArtWahl.tsx`) neben Kurz- und Voll-Check zeigt. */
+export type PruefWahl = {
+  technik: boolean;
+  /** Aus der Fahrzeugverwaltung; `null` ohne technischen Check oder wenn sie nicht lesbar ist. */
+  einsatz: ReturnType<typeof einsatzbereitschaft>;
+  /** Offene Mängel an Ausrüstung und Fahrzeug zusammen. */
+  offen: number;
+};
+
+export function pruefWahl(db: DB, zugang: HelferZugang, einheitId: string): PruefWahl {
+  const einheit = technikEinheit(db, einheitId);
+  const ausruestung = db.select({ n: count() }).from(maengel)
+    .where(and(eq(maengel.lagerortId, einheitId), isNull(maengel.erledigtAt))).get()?.n ?? 0;
+  if (!hatTechnikCheck(einheit) || !darfTechnikCheck(zugang, einheitId)) return { technik: false, einsatz: null, offen: ausruestung };
+  let einsatz: PruefWahl["einsatz"] = null;
+  try {
+    einsatz = einsatzbereitschaft(einheit.stammId);
+  } catch {
+    // Fahrzeugverwaltung nicht lesbar: kein Chip, die Auswahl bleibt.
+  }
+  return { technik: true, einsatz, offen: ausruestung + (einsatz?.offen ?? 0) };
+}

@@ -46,7 +46,7 @@ describe("lagerbuchFaelligkeiten — was das Lagerbuch an „Was steht an“ her
       ["Verband", "RTW 1", "ueberfaellig", "Verfall", "/verwaltung/verfall"],
       ["NaCl", "RTW 1", "bald", "Verfall", "/verwaltung/verfall"],
     ]);
-    expect(liste[0].zustand).toBe("abgelaufen");
+    expect(liste[0].zustand).toBe("abgelaufen 05/26");
   });
 
   it("Sauerstoff: nur aktive Flaschen an oder unter der Wechselgrenze; ohne Messung keine Frist", () => {

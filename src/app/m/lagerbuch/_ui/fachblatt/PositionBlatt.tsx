@@ -53,13 +53,13 @@ export function PositionBlatt({ daten, position: p, bestand, pflege, onSchliesse
         <div className={s.feldpaar}>
           {p.da === null ? null : (
             <div className={s.feld}>
-              <span>Da</span>
+              <span>{p.faecher > 1 ? "Insgesamt da" : "Da"}</span>
               <span className={`${s.gross} ${p.da < p.sollGesamt ? s.rot : ""}`}>{`${p.da} ${p.einheit}`.trim()}</span>
-              {p.faecher > 1 ? <small>{`Soll ${p.sollGesamt} in ${p.faecher} Fächern`}</small> : null}
+              {p.faecher > 1 ? <small>{`von ${p.sollGesamt}, verteilt auf ${p.faecher} Fächer`}</small> : null}
             </div>
           )}
           <div className={s.feld}>
-            <span>Soll</span>
+            <span>{p.faecher > 1 ? "Soll in diesem Fach" : "Soll"}</span>
             <Zaehler wert={p.soll} name={`Soll ${p.name}`} onWert={(soll) => void pflege.tue({ art: "soll", id: p.id, soll }, `${p.name}: Soll ${soll}`)} />
             {p.vorlage ? <small>{`${daten.vorlage?.name}: ${p.vorlage}`}</small> : null}
           </div>
@@ -74,6 +74,7 @@ export function PositionBlatt({ daten, position: p, bestand, pflege, onSchliesse
             <div className={s.feld}>
               <span>Verfall</span>
               <VerfallZelle artikelName={p.name} monat={verfallVon(eintrag)} gesperrt={laeuft} onWahl={monatSetzen} />
+              {p.faecher > 1 ? <small>{`gilt für alle ${p.faecher} Fächer`}</small> : null}
             </div>
           ) : null}
         </div>

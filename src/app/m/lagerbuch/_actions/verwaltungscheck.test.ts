@@ -215,8 +215,7 @@ describe("verwaltungscheckAbschluss — Zählung", () => {
       ],
       letzterCheckId: SENDUNG,
     });
-    expect(vorlage.abgedeckt).toBe(2);
-    expect(vorlage.gesamt).toBe(3);
+    expect(vorlage.auswahl.filter((z) => z.grund === "nie").map((z) => z.id)).toEqual(["sp-3"]);
   });
 
   it("schreibt den Verfall nur für gezählte Fächer", async () => {

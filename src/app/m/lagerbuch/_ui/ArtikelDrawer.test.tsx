@@ -374,7 +374,8 @@ describe("ArtikelDrawer: Stammdaten", () => {
       () => queryPortal("[aria-label='Mindestbestand']").getAttribute("aria-invalid") === "true",
       "markierter Mindestbestand",
     );
-    expect(queryPortal("[data-rolle='stammdaten-form'] .ant-form-item-explain-error").textContent).toBe(satz);
+    // antd zeigt den Satz einen Takt nach der Markierung.
+    await warteAuf(() => queryPortal("[data-rolle='stammdaten-form']").textContent!.includes(satz), "Satz am Feld");
   });
 
   it("zeigt den Feldsatz eines Zugangs am verschachtelten Feld (IDA-537)", async () => {

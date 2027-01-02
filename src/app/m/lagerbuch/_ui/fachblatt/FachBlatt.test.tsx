@@ -98,6 +98,13 @@ describe("Ein Fach", () => {
     expect(query("[role='status']").textContent).toContain("Rückgängig gemacht");
   });
 
+  it("nennt den Bestand über mehrere Fächer als Gesamtzahl, nicht neben dem Soll dieses Fachs (IDA-548)", async () => {
+    await mount(<FachBlatt daten={{ ...OHNE_LOSES, positionen: [{ ...DATEN.positionen[0]!, soll: 2, da: 8, sollGesamt: 8, faecher: 4 }] }} />);
+    const zeile = query("[data-rolle='position']");
+    expect(zeile.textContent).toContain("Insgesamt 8 von 8 da, verteilt auf 4 Fächer");
+    expect(zeile.textContent!.match(/8/g)).toHaveLength(2);
+  });
+
   it("zeigt, was fehlt, was die Vorlage will und was hier gestrichen ist", async () => {
     await mount(<FachBlatt daten={OHNE_LOSES} />);
     const inhalt = query("[data-rolle='fach-inhalt']");

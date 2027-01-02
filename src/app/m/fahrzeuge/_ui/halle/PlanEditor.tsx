@@ -10,7 +10,7 @@ import { hallenplanSpeichernAction } from "../../_actions/technik";
 import { cmAlsMeter } from "../../_lib/akte/anzeige";
 import {
   auswahlgruppen, grenzen, HOEHE_MAX, inZeichenfolge, istOeffnung, NAME_MAX, RASTER, stelleAb, TEIL_MAX, TEIL_MIN, TEIL_WORT, TEILE_MAX,
-  type Hallenplan, type HallenFahrzeug, type PlanTeil, type TeilArt,
+  type Hallenplan, type HallenFahrzeug, type PlanTeil, type Schrift, type TeilArt,
 } from "../../_lib/halle/regeln";
 import {
   aufWand, drehe, dreheTuer, dupliziere, fangeGriff, fangeOrt, fangePunkt, GRIFFE, hatWand, inhaltVon, mitte, neuesTeil, oeffnungsLaenge, START, zieheWand, zwischenEcken,
@@ -340,6 +340,16 @@ export function PlanEditor({ plan, fahrzeuge, schliessen }: { plan: Hallenplan; 
                     {aktiv.art === "platz" ? <MassFeld id="hp-hoehe" wort="Höhe" wert={aktiv.hoehe} min={TEIL_MIN} max={HOEHE_MAX} leer setze={(cm) => patch(aktiv.id, { hoehe: cm }, "hoehe")} /> : null}
                   </div>
                 )}
+                {aktiv.art === "platz" ? (
+                  <div className={s.feld}>
+                    <label htmlFor="hp-schrift">Schrift</label>
+                    <Select<Schrift | "auto">
+                      id="hp-schrift" value={aktiv.schrift ?? "auto"} popupMatchSelectWidth={false}
+                      onChange={(x) => patch(aktiv.id, { schrift: x === "auto" ? undefined : x }, "schrift")}
+                      options={[{ value: "auto", label: "Hochkant, wenn es eng ist" }, { value: "quer", label: "Immer quer" }, { value: "hoch", label: "Immer hochkant" }]}
+                    />
+                  </div>
+                ) : null}
                 <div className={s.knoepfe}>
                   <Button disabled={voll} icon={<Icons8Ikone name="copy" />} onClick={() => kopiere(aktiv)}>Duplizieren</Button>
                   {drehbar(aktiv) ? <Button onClick={() => wende(aktiv)}>Drehen</Button> : null}

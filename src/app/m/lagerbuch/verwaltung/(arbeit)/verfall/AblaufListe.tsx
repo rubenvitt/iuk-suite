@@ -26,7 +26,7 @@ export function AblaufZeilen({ zeilen, lagerId, tat: { laeuft, tue } }: { zeilen
 
   return zeilen.map((z) => (
     <Zeile
-      key={z.id} id={z.id} name={z.name} neben={neben(z)} offen={z.hinweis} wert={z.datum} rot={z.abgelaufen}
+      key={z.id} id={z.id} name={z.name} neben={neben(z)} offen={z.hinweis} wert={z.abgelaufen ? `abgelaufen ${z.datum}` : `läuft ${z.datum} ab`} rot={z.abgelaufen}
       klein={z.menge} href={z.href ?? `/verwaltung/artikel?artikel=${encodeURIComponent(z.artikelId)}`}
     >
       {z.raus ? <Button disabled={laeuft} aria-label={`${z.name}, ${neben(z)} aussondern`} onClick={() => eine(z)}>Aussondern</Button> : null}

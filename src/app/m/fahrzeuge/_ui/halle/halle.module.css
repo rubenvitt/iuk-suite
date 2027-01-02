@@ -58,20 +58,36 @@
 :global(:root[data-theme="dark"]) .platz[data-einsatz="eingeschraenkt"], :global(:root[data-theme="dark"]) .platz[data-einsatz="ungeklaert"] { --ton: #d9a032; }
 :global(:root[data-theme="dark"]) .platz[data-einsatz="nicht_einsatzbereit"] { --ton: #f08a8f; }
 
-.name { max-width: 100%; color: var(--iuk-gedaempft); font-size: 12px; overflow-wrap: anywhere; }
-.fahrzeug { max-width: 100%; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; color: inherit; }
+.name { max-inline-size: 100%; color: var(--iuk-gedaempft); font-size: 12px; overflow-wrap: anywhere; }
+.fahrzeug { max-inline-size: 100%; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; color: inherit; }
 a.fahrzeug:hover { text-decoration: underline; }
 /* Der Chip darf umbrechen; ohne `flex: none` staucht ihn die Spalte auf seine Mindesthöhe. */
-.teil > * { flex: none; }
+.teil > *, .schrift > * { flex: none; }
+/* `inline-size` folgt der Laufrichtung: quer ist es die Breite des Platzes, hochkant seine Höhe. */
+.schrift { writing-mode: var(--lauf, horizontal-tb); inline-size: 100%; max-block-size: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.schrift[data-schrift="hoch"] { --lauf: vertical-rl; }
 .flaeche .chip { white-space: normal; border-radius: 12px; line-height: 1.25; padding-block: 3px; }
 .hinweise { display: grid; gap: 2px; color: var(--hinweis); font-weight: 600; }
 .ganz { white-space: nowrap; }
-.punkte { max-width: 100%; }
+.punkte { max-inline-size: 100%; }
 .punkte a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 /* Ist der Platz klein, bleibt das Fahrzeug stehen und der Rest weicht; der Rand trägt die Farbe des Status weiter. */
 @container (max-width: 104px) { .flaeche .fahrzeug { font-size: 13px; } .flaeche .chip { font-size: 11px; padding-inline: 5px; } .flaeche .punkte { display: none; } }
 @container (max-width: 84px) { .flaeche .chip, .flaeche .hinweise { display: none; } .flaeche .fahrzeug { font-size: 11px; } .flaeche .name { font-size: 10px; } }
+/* Schmal und hoch: die Schrift kippt und darf dafür größer bleiben; „Quer“ am Stellplatz schaltet es ab. */
+@container (max-width: 104px) and (min-height: 120px) and (orientation: portrait) {
+  .schrift[data-schrift="auto"] { --lauf: vertical-rl; }
+  .flaeche .schrift:not([data-schrift="quer"]) .fahrzeug { font-size: 15px; }
+  .flaeche .schrift:not([data-schrift="quer"]) .name { font-size: 12px; }
+}
+@container (max-width: 48px) and (min-height: 120px) {
+  .flaeche .schrift:not([data-schrift="quer"]) .fahrzeug { font-size: 12px; }
+  .flaeche .schrift:not([data-schrift="quer"]) .name { font-size: 11px; }
+}
+@container (max-width: 32px) and (min-height: 120px) {
+  .flaeche .schrift:not([data-schrift="quer"]) .name:not(:last-child) { display: none; }
+}
 @container (max-height: 90px) { .flaeche .chip, .flaeche .punkte { display: none; } }
 
 /* Hallentafel: größer, für den Bildschirm in der Halle. */
@@ -86,6 +102,11 @@ a.fahrzeug:hover { text-decoration: underline; }
 .gross .fahrzeug { font-size: 22px; font-family: var(--font-display); }
 .gross .chip { font-size: 16px; }
 @container (max-width: 160px) { .gross .chip { font-size: 12px; padding-inline: 6px; } .gross .fahrzeug { font-size: 18px; } }
+@container (min-width: 49px) and (max-width: 130px) and (min-height: 160px) and (orientation: portrait) {
+  .schrift[data-schrift="auto"]:is(.gross *) { --lauf: vertical-rl; }
+  .gross.flaeche .schrift:not([data-schrift="quer"]) .fahrzeug { font-size: 20px; }
+  .gross .punkte { display: none; }
+}
 
 .ohnePlatz { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0 0; }
 .ohnePlatz ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }

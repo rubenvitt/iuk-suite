@@ -3,6 +3,10 @@ import { redirect } from "next/navigation";
 import { requireLagerbuchHost } from "./_lib/host";
 import { viewerOderNull, istLagerbuchAdmin, adminLandingPfad, verwaltungsZiel }
   from "./_lib/zugang";
+import { getDb } from "./_db/client";
+import { helferZugangOderNull } from "./_lib/helferZugang";
+import { startPfad } from "./_lib/helferBereich";
+import { tokenZielPfad } from "./_lib/tokenZiel";
 import { absenderAus } from "./_lib/absender";
 import { gateGesperrt } from "./_lib/gateSchranke";
 import { gateMerkmal } from "./_lib/gateSchrankeMerkmal";
@@ -33,13 +37,25 @@ export default async function GatePage({
 
   // PRAEDIKAT, KEIN RIEGEL (§3.2.1). `requireLagerbuchAdmin()` waere hier
   // falsch: es wuerfe jede Person OHNE Sitzung nach `/login` — also genau die
-  // Helferin, fuer die diese Seite gebaut ist. DREI GUELTIGE FAELLE, NICHT
+  // Helferin, fuer die diese Seite gebaut ist. VIER GUELTIGE FAELLE, NICHT
   // EINER:
   //   1. keine Sitzung        → Gate (der Regelfall)
   //   2. angemeldet + Gruppe  → Verwaltung
   //   3. angemeldet OHNE Gruppe → bleibt HIER stehen und sieht Zahlenfeld UND
   //      Verwaltungsknopf. Der hingenommene Preis aus §11.7.
+  //   4. gueltige Kaertchen-Sitzung → Helfer-Ast (IDA-547, darunter)
   if (istLagerbuchAdmin(await viewerOderNull())) redirect(adminLandingPfad(returnTo));
+
+  // IDA-547: die installierte App startet auf `/` (`start_url`). Nur der nackte Aufruf leitet weiter: mit `grund`
+  // ginge die Meldung verloren, und mit `returnTo` kommt, wer hier bewusst ein Kaertchen eingeben soll.
+  if (grund === undefined && returnTo === undefined) {
+    const zugang = await helferZugangOderNull(getDb());
+    if (zugang) {
+      redirect(zugang.fahrzeugBindung
+        ? tokenZielPfad("fahrzeug", zugang.fahrzeugBindung)
+        : startPfad(zugang.reichweite, null));
+    }
+  }
 
   // Die Sekundenzahl fuer `grund=zuviele` (§3.9) wird NICHT ueber die URL
   // getragen. Drei Gruende, und der dritte traegt allein:

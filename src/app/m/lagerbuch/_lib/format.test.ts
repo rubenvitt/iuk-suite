@@ -16,15 +16,15 @@ describe("fmtVerfall", () => {
 
 describe("chargeText — der Vertrag in allen VIER Zustaenden", () => {
   it("abgelaufen schlaegt jede Ampel", () => {
-    expect(chargeText({ ampel: "rot", abgelaufen: true }, "2020-01")).toBe("abgelaufen");
+    expect(chargeText({ ampel: "rot", abgelaufen: true }, "2020-01")).toBe("abgelaufen 01/20");
     // Auch wenn die Ampel (theoretisch) etwas anderes saegte: `abgelaufen` zuerst.
-    expect(chargeText({ ampel: "gruen", abgelaufen: true }, "2020-01")).toBe("abgelaufen");
+    expect(chargeText({ ampel: "gruen", abgelaufen: true }, "2020-01")).toBe("abgelaufen 01/20");
   });
   it("rot -> 'laeuft MM/JJ ab'", () => {
     expect(chargeText({ ampel: "rot", abgelaufen: false }, "2026-03")).toBe("läuft 03/26 ab");
   });
-  it("gelb -> 'faellig MM/JJ'", () => {
-    expect(chargeText({ ampel: "gelb", abgelaufen: false }, "2026-05")).toBe("fällig 05/26");
+  it("gelb -> 'laeuft MM/JJ ab'", () => {
+    expect(chargeText({ ampel: "gelb", abgelaufen: false }, "2026-05")).toBe("läuft 05/26 ab");
   });
   it("gruen -> 'bis MM/JJ'", () => {
     expect(chargeText({ ampel: "gruen", abgelaufen: false }, "2027-01")).toBe("bis 01/27");
