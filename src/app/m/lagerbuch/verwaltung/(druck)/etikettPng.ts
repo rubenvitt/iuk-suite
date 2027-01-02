@@ -93,7 +93,10 @@ async function qrBild(svg: string): Promise<{ bild: HTMLImageElement; felder: nu
 export async function etikettPng(e: Etikett): Promise<Blob> {
   const fliess = schrift("--font-body"), mono = schrift("--font-mono");
   // Eine Leinwand wartet nicht auf die Schrift, sie nimmt still eine andere.
-  await Promise.all([`700 40px ${fliess}`, `700 40px ${mono}`, `400 40px ${mono}`].map((f) => document.fonts.load(f)));
+  // Nur die erste Familie: die Ersatzschrift von `next/font` verweist auf Arial, und `load` scheitert, wo es die nicht gibt
+  // (Linux, Android). Scheitert auch die erste, zählt das Etikett mehr als die Schrift.
+  const [f, m] = [fliess, mono].map((s) => s.split(",")[0]!);
+  await Promise.allSettled([`700 40px ${f}`, `700 40px ${m}`, `400 40px ${m}`].map((s) => document.fonts.load(s)));
 
   const leinwand = document.createElement("canvas");
   leinwand.width = PNG_BREITE;

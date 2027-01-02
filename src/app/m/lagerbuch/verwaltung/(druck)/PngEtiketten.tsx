@@ -26,7 +26,10 @@ export function PngEtiketten({ etiketten, hinweis }: { etiketten: (Etikett & { i
         neu.set(e.id, { datei, url });
       }
       setBilder(neu);
-    })().catch(() => { if (!weg) setFehler(true); });
+    })().catch((grund: unknown) => {
+      console.error("[lagerbuch] Etiketten zeichnen:", grund);
+      if (!weg) setFehler(true);
+    });
     return () => { weg = true; urls.forEach((u) => URL.revokeObjectURL(u)); };
   }, [etiketten]);
 
