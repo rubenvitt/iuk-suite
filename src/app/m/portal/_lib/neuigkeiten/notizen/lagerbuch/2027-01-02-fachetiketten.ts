@@ -10,7 +10,7 @@ const notiz: Releasenotiz = {
   inhalt: [
     absatz(
       "Am Fahrzeug findest du unter „Weitere Aktionen“ den Punkt „Fachetiketten drucken“. " +
-        "Du bekommst je Fach ein Bild (PNG) für ein Etikett von 62 × 29 mm, auf dem nur der Name steht, und speicherst alle oder nur die ausgewählten.",
+        "Du bekommst je Fach ein Bild (PNG) für ein Etikett von 37 × 23,8 mm, auf dem nur der Name steht, und speicherst alle oder nur die ausgewählten.",
     ),
   ],
 };

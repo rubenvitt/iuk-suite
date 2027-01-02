@@ -2,7 +2,7 @@ import { expect, test, type Download } from "@playwright/test";
 import { devLogin, warteAufGestreamteInhalte } from "./fixtures";
 import { LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl } from "./helpers/lagerbuch";
 import sharp from "sharp";
-import { FACH_PNG_HOEHE, PNG_BREITE } from "@/app/m/lagerbuch/verwaltung/(druck)/etikettPng";
+import { PNG_HOEHE, PNG_BREITE } from "@/app/m/lagerbuch/verwaltung/(druck)/etikettPng";
 
 test("Fachetiketten: vom Fahrzeug zu einem Etikett je Fach, nur mit dem Namen", async ({ page }) => {
   await devLogin(page, { host: LAGERBUCH_HOST, groups: LAGERBUCH_ADMIN_GRUPPE, callbackPath: "/verwaltung" });
@@ -27,7 +27,7 @@ test("Fachetiketten: vom Fahrzeug zu einem Etikett je Fach, nur mit dem Namen", 
   await expect.poll(() => dateien.map((d) => d.suggestedFilename())).toEqual(namen.slice(1).map((n) => `Fach ${n}.png`));
   for (const datei of dateien) {
     const bild = sharp(await datei.path());
-    expect(await bild.metadata()).toMatchObject({ width: PNG_BREITE, height: FACH_PNG_HOEHE, density: 300 });
+    expect(await bild.metadata()).toMatchObject({ width: PNG_BREITE, height: PNG_HOEHE, density: 300 });
     // Der Rand ist weiß: kein Name läuft aus dem Etikett. Und irgendwo steht einer.
     const punkte = await bild.extractChannel(0).raw().toBuffer();
     const schwarz = [...punkte.keys()].filter((k) => punkte[k] === 0).map((k) => k % PNG_BREITE);
