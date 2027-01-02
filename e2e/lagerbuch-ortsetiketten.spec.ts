@@ -1,4 +1,7 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Download, type Page } from "@playwright/test";
+import jsQR from "jsqr";
+import sharp from "sharp";
+import { ORT_PNG_HOEHE, PNG_BREITE } from "@/app/m/lagerbuch/verwaltung/(druck)/etikettPng";
 import { devLogin, warteAufGestreamteInhalte } from "./fixtures";
 import { decodeQr } from "./helpers/decode-qr";
 import {
@@ -7,7 +10,7 @@ import {
   LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl,
 } from "./helpers/lagerbuch";
 import {
-  A4_BREITE_MM, A4_HOEHE_MM, ORT_JE_BLATT, ROLLE_BREITE_MM, ROLLE_HOEHE_MM, nameStufe,
+  A4_BREITE_MM, A4_HOEHE_MM, ORT_JE_BLATT, nameStufe,
 } from "@/app/m/lagerbuch/_lib/ortEtikettMasse";
 import { ENTNAHMEBOX_NAME, HANDLAGER_ID } from "@/app/m/lagerbuch/_lib/konstanten";
 
@@ -965,45 +968,27 @@ test.describe("Ortsetiketten (Bogen)", () => {
     }
   });
 
-  test("Etikettendrucker: je gewähltem Ort ein Etikett von 62 × 100 mm, ganz lesbar und scannbar", async ({ page }) => {
+  test("Etikettendrucker: je gewähltem Ort ein PNG in Druckgröße, schwarz auf weiß und scannbar", async ({ page }) => {
     await oeffneZumUmbauen(page);
     await page.getByText("Etikettendrucker", { exact: true }).click();
-    await expect(page.getByTestId("lb-ort-format")).toContainText("62 × 100 mm");
-    const karten = page.locator(".lb-ortkarte");
-    const n = await karten.count();
+    const etiketten = page.locator("[data-etikett]");
+    const n = await etiketten.count();
     expect(n).toBeGreaterThan(2);
-    // Erste und letzte Karte abwählen: beides darf kein leeres Etikett auswerfen.
-    await karten.first().locator("input").uncheck();
-    await karten.last().locator("input").uncheck();
-    const seiten = await seitenInMm(page);
-    expect(seiten).toEqual(Array.from({ length: n - 2 }, () => ({ breite: ROLLE_BREITE_MM, hoehe: ROLLE_HOEHE_MM })));
+    await expect(etiketten.locator("img")).toHaveCount(n);
+    await etiketten.first().locator("input").uncheck();
 
-    await page.emulateMedia({ media: "print" });
-    const karte = karten.nth(1);
-    const code = await karte.locator(".lb-ortkarteCode").textContent();
-    expect(await decodeQr(await karte.locator(".lb-ortkarteQr").innerHTML())).toBe(lagerbuchUrl(`/t/${code}`));
-    for (const k of await karten.all()) {
-      if (!(await k.isVisible())) continue;
-      expect(await k.evaluate((e) => {
-        const unten = (x: Element) => x.getBoundingClientRect().bottom;
-        return e.scrollHeight <= e.clientHeight
-          && unten(e.querySelector(".lb-ortkarteCode")!) <= unten(e.querySelector(".lb-ortkarteUrl")!) + 0.5;
-      })).toBe(true);
+    const dateien: Download[] = [];
+    page.on("download", (d) => dateien.push(d));
+    await page.getByRole("button", { name: `Als PNG speichern (${n - 1})` }).click();
+    await expect.poll(() => dateien.length).toBe(n - 1);
+    for (const datei of dateien) {
+      const bild = sharp(await datei.path());
+      expect(await bild.metadata()).toMatchObject({ format: "png", width: PNG_BREITE, height: ORT_PNG_HOEHE, density: 300 });
+      const { data } = await bild.raw().toBuffer({ resolveWithObject: true });
+      expect([...new Set(data)].sort((a, b) => a - b), "nur Schwarz und Weiß").toEqual([0, 255]);
     }
-
-    await page.emulateMedia({ media: "screen" });
-    await karten.first().locator("input").check();
-    await page.emulateMedia({ media: "print" });
-    const namen = [
-      "RTW 1", "Sanitätstasche 1", "Rucksack Betreuung 3", "Rucksack Betreuung Einsatzeinheit 3",
-      "Mannschaftstransportwagen der Bereitschaft Nord", "Mannschaftstransportwagen der Bereitschaft Nord, Reservefahrzeug zwei",
-    ];
-    for (const b of await page.evaluate(misstNamen, namen.map((name) => ({ name, klasse: nameStufe(name) })))) {
-      expect(b, b.name).toMatchObject({ gekappt: false, karteUeberlauf: false });
-    }
-    const zuLang = "Sehr langer Name ".repeat(40);
-    const [lang] = await page.evaluate(misstNamen, [{ name: zuLang, klasse: nameStufe(zuLang) }]);
-    expect(lang).toMatchObject({ gekappt: true, sichtbarGekuerzt: true, karteUeberlauf: false });
+    const { data, info } = await sharp(await dateien[0]!.path()).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect(jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data).toMatch(new RegExp(`^${lagerbuchUrl("/t/")}[0-9A-Z-]{34}$`));
   });
 
   /**

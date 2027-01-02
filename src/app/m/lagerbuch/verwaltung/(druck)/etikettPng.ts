@@ -1,0 +1,174 @@
+/**
+ * ETIKETTEN ALS PNG für den Brother QL-800 (62-mm-Rolle, 300 dpi). Gezeichnet wird auf einer Leinwand im Browser, weil
+ * dort die Hausschrift geladen ist. Das Bild ist genau die Fläche, die der Drucker bedrucken kann: 696 Punkte (58,9 mm)
+ * breit, den Rand lässt er selbst frei. Die Höhen sind die der vorgestanzten DK-11202 (62 × 100 mm) und DK-11209
+ * (62 × 29 mm); die Endlosrolle DK-22205 nimmt beide.
+ */
+export const PNG_BREITE = 696;
+export const ORT_PNG_HOEHE = 1109;
+export const FACH_PNG_HOEHE = 271;
+
+export type OrtEtikett = {
+  art: "ort"; name: string; meta: string; unterscheidung: string | null;
+  /** Startadresse zum Eintippen, ohne Code die volle Ortsadresse. */
+  adresse: string;
+  code: string | null;
+  /** Das `<svg>` aus dem Serializer von `qrcode`. */
+  qr: string;
+};
+export type FachEtikett = { art: "fach"; name: string };
+export type Etikett = OrtEtikett | FachEtikett;
+
+/** Was die Textrechnung von der Leinwand braucht: wie breit ist dieser Text in der gesetzten Schrift? */
+type Messen = (text: string) => number;
+
+/** Bricht an Leerzeichen um, ein zu langes Wort zusätzlich mittendrin. `gebrochen` sagt, ob das nötig war. */
+export function umbrechen(text: string, breite: number, messen: Messen): { zeilen: string[]; gebrochen: boolean } {
+  const zeilen: string[] = [];
+  let zeile = "", gebrochen = false;
+  for (const wort of text.trim().split(/\s+/)) {
+    const weiter = zeile ? `${zeile} ${wort}` : wort;
+    if (messen(weiter) <= breite) { zeile = weiter; continue; }
+    if (zeile) zeilen.push(zeile);
+    zeile = "";
+    for (const zeichen of wort) {
+      if (zeile && messen(zeile + zeichen) > breite) { zeilen.push(zeile); zeile = ""; gebrochen = true; }
+      zeile += zeichen;
+    }
+  }
+  return { zeilen: [...zeilen, zeile], gebrochen };
+}
+
+const ZEILE = 1.1;
+
+/**
+ * Der Name, so groß er ins Feld passt. Ein Wort bricht erst mittendrin, wenn es auch in kleiner Schrift nicht auf eine
+ * Zeile geht; in der kleinsten Schrift endet ein zu langer Name sichtbar auf „…“.
+ */
+export function einpassen(
+  text: string, feld: { breite: number; hoehe: number; max: number; min: number }, messenIn: (px: number) => Messen,
+): { px: number; zeilen: string[] } {
+  for (const brechen of [false, true]) {
+    for (let px = feld.max; px >= feld.min; px -= 2) {
+      const messen = messenIn(px);
+      const u = umbrechen(text, feld.breite, messen);
+      if (u.zeilen.length * px * ZEILE > feld.hoehe || (u.gebrochen && !brechen)) continue;
+      // Gleichmäßige Zeilen: so schmal, wie es ohne eine weitere Zeile geht.
+      let zeilen = u.zeilen;
+      for (let b = feld.breite - 8; zeilen.length > 1 && !u.gebrochen; b -= 8) {
+        const enger = umbrechen(text, b, messen);
+        if (enger.gebrochen || enger.zeilen.length > zeilen.length) break;
+        zeilen = enger.zeilen;
+      }
+      return { px, zeilen };
+    }
+  }
+  const messen = messenIn(feld.min);
+  const zeilen = umbrechen(text, feld.breite, messen).zeilen.slice(0, Math.floor(feld.hoehe / (feld.min * ZEILE)));
+  let letzte = zeilen.pop()!;
+  while (messen(`${letzte}…`) > feld.breite) letzte = letzte.slice(0, -1);
+  return { px: feld.min, zeilen: [...zeilen, `${letzte.trimEnd()}…`] };
+}
+
+/** `pHYs` mit 11811 Punkten je Meter (300 dpi) samt Prüfsumme: erst damit hat das Bild die Größe des Etiketts. */
+const PHYS = [0, 0, 0, 9, 112, 72, 89, 115, 0, 0, 46, 35, 0, 0, 46, 35, 1, 120, 165, 63, 118];
+/** Signatur (8) und der immer gleich lange Kopf `IHDR` (25). */
+const NACH_KOPF = 33;
+
+export const mit300dpi = (png: Uint8Array<ArrayBuffer>): Blob =>
+  new Blob([png.slice(0, NACH_KOPF), new Uint8Array(PHYS), png.slice(NACH_KOPF)], { type: "image/png" });
+
+const schrift = (variable: string) => getComputedStyle(document.documentElement).getPropertyValue(variable).trim() || "sans-serif";
+
+async function qrBild(svg: string): Promise<{ bild: HTMLImageElement; felder: number }> {
+  const felder = Number(/viewBox="0 0 (\d+)/.exec(svg)?.[1]);
+  const bild = new Image();
+  // Ohne Breite und Höhe zeichnet Firefox ein SVG gar nicht auf die Leinwand.
+  const mitMass = svg.replace("<svg", `<svg width="${felder * 10}" height="${felder * 10}"`);
+  bild.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(mitMass)}`;
+  await bild.decode();
+  return { bild, felder };
+}
+
+export async function etikettPng(e: Etikett): Promise<Blob> {
+  const fliess = schrift("--font-body"), mono = schrift("--font-mono");
+  // Eine Leinwand wartet nicht auf die Schrift, sie nimmt still eine andere.
+  // Nur die erste Familie: die Ersatzschrift von `next/font` verweist auf Arial, und `load` scheitert, wo es die nicht gibt
+  // (Linux, Android). Scheitert auch die erste, zählt das Etikett mehr als die Schrift.
+  const [f, m] = [fliess, mono].map((s) => s.split(",")[0]!);
+  await Promise.allSettled([`700 40px ${f}`, `700 40px ${m}`, `400 40px ${m}`].map((s) => document.fonts.load(s)));
+
+  const leinwand = document.createElement("canvas");
+  leinwand.width = PNG_BREITE;
+  leinwand.height = e.art === "ort" ? ORT_PNG_HOEHE : FACH_PNG_HOEHE;
+  const c = leinwand.getContext("2d", { willReadFrequently: true })!;
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, leinwand.width, leinwand.height);
+  c.fillStyle = "#000";
+  c.textBaseline = "middle";
+
+  const messenIn = (font: (px: number) => string) => (px: number): Messen => {
+    c.font = font(px);
+    return (text) => c.measureText(text).width;
+  };
+  /** Zeichnet den Text mittig ins Feld. */
+  const setze = (text: string, font: (px: number) => string, oben: number, hoehe: number, max: number, min: number) => {
+    const { px, zeilen } = einpassen(text, { breite: PNG_BREITE - 40, hoehe, max, min }, messenIn(font));
+    c.font = font(px);
+    c.textAlign = "center";
+    const start = oben + (hoehe - zeilen.length * px * ZEILE) / 2;
+    zeilen.forEach((z, i) => c.fillText(z, PNG_BREITE / 2, start + (i + 0.5) * px * ZEILE));
+  };
+  const fett = (px: number) => `700 ${px}px ${fliess}`;
+
+  if (e.art === "fach") {
+    setze(e.name, fett, 12, leinwand.height - 24, 200, 38);
+  } else {
+    setze(e.meta.toLocaleUpperCase("de"), (px) => `700 ${px}px ${mono}`, 0, 44, 34, 24);
+    const { bild, felder } = await qrBild(e.qr);
+    // Ganze Punkte je Feld, sonst werden die Kästchen ungleich breit.
+    const kante = Math.floor(540 / felder) * felder;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(bild, (PNG_BREITE - kante) / 2, 54 + (540 - kante) / 2, kante, kante);
+    setze(e.name, fett, 606, 276, 108, 38);
+    if (e.unterscheidung) setze(e.unterscheidung, (px) => `700 ${px}px ${mono}`, 890, 32, 28, 20);
+    setze(e.adresse, (px) => `400 ${px}px ${mono}`, 924, 52, 40, 20);
+    // Nach dem vierten Block umbrechen, sonst stünde je nach Breite nur der letzte allein.
+    if (e.code) setze(e.code.replace(/^((?:[^-]+-){4})(?=.)/, "$1 "), (px) => `700 ${px}px ${mono}`, 980, 129, 56, 30);
+  }
+
+  // Nur Schwarz und Weiß: aus Grau macht ein Thermodrucker Punkte.
+  const punkte = c.getImageData(0, 0, leinwand.width, leinwand.height);
+  for (let i = 0; i < punkte.data.length; i += 4) {
+    punkte.data[i] = punkte.data[i + 1] = punkte.data[i + 2] = punkte.data[i]! < 128 ? 0 : 255;
+  }
+  c.putImageData(punkte, 0, 0);
+
+  const roh = await new Promise<Blob | null>((fertig) => leinwand.toBlob(fertig, "image/png"));
+  if (!roh) throw new Error("Die Leinwand lieferte kein PNG.");
+  return mit300dpi(new Uint8Array(await roh.arrayBuffer()));
+}
+
+export const dateiname = (e: Etikett): string => `${e.art === "ort" ? "Ort" : "Fach"} ${e.name.replace(/[\\/:*?"<>|]+/g, "-")}.png`;
+
+/** Am Telefon über das Teilen-Menü (dort liegen „Bilder sichern“ und die Drucker-App), sonst als Downloads. */
+export async function gibAus(dateien: File[]): Promise<void> {
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: dateien })) {
+    try {
+      await navigator.share({ files: dateien });
+      return;
+    } catch (fehler) {
+      if ((fehler as Error).name === "AbortError") return;
+    }
+  }
+  for (const datei of dateien) {
+    const url = URL.createObjectURL(datei);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = datei.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    // Ohne Pause verschluckt Chrome Downloads, die im selben Takt kommen.
+    await new Promise((weiter) => setTimeout(weiter, 200));
+  }
+}
