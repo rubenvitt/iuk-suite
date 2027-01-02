@@ -1,5 +1,6 @@
 import { FLAECHE, GRUNDRISS, mitKasten, type Kasten, type Umriss } from "../_lib/domain/grundriss";
 import { fachSchluessel, laufwegFolge, type FachLage } from "../_lib/domain/laufweg";
+import { ZEILE, type Beschriftung } from "../_lib/domain/skizze";
 import s from "./lagekarte.module.css";
 
 /**
@@ -43,6 +44,14 @@ export function UmrissZeichnung({ umriss }: { umriss: Umriss }) {
           <circle className={s.aufbau} cx={279} cy={70} r={4} />
         </g>
       );
+    // Derselbe Kasten wie beim langen Fahrzeug, damit die Fächer beim Wechsel sitzen; vorn der Haken.
+    case "abrollbehaelter":
+      return (
+        <g aria-hidden="true">
+          <path className={s.kontur} d="M225,58 H235 V82 H225" />
+          <rect className={s.aufbau} x={25} y={15} width={200} height={110} rx={3} />
+        </g>
+      );
     // IDA-540: die Taschen von vorn, auf demselben Raster.
     case "rucksack":
       return (
@@ -53,12 +62,31 @@ export function UmrissZeichnung({ umriss }: { umriss: Umriss }) {
           <path className={s.aufbau} d="M72,38 Q72,14 96,14 H204 Q228,14 228,38 V106 Q228,118 216,118 H84 Q72,118 72,106 Z" />
         </g>
       );
+    // Aufgeklappt: links die Innenseite des Deckels, rechts das Hauptfach, außen die Seitentaschen.
+    case "rucksack-offen":
+      return (
+        <g aria-hidden="true">
+          <path className={s.kontur} d="M178,14 V9 Q178,4 184,4 H211 Q217,4 217,9 V14" />
+          <rect className={s.aufbau} x={5} y={34} width={50} height={82} rx={8} />
+          <rect className={s.aufbau} x={245} y={34} width={50} height={82} rx={8} />
+          <path className={s.aufbau} d="M150,14 H72 Q55,14 55,31 V107 Q55,124 72,124 H150 Z" />
+          <path className={s.aufbau} d="M150,14 H228 Q245,14 245,31 V107 Q245,124 228,124 H150 Z" />
+        </g>
+      );
     case "tasche":
       return (
         <g aria-hidden="true">
           <path className={s.kontur} d="M74,42 Q74,6 115,6 T156,42" />
           <rect className={s.aufbau} x={190} y={44} width={96} height={72} rx={10} />
           <rect className={s.aufbau} x={30} y={40} width={166} height={78} rx={12} />
+        </g>
+      );
+    // Ein Rechteck mit Trageband, keine Außentaschen (Intubationstasche).
+    case "tragetasche":
+      return (
+        <g aria-hidden="true">
+          <path className={s.kontur} d="M85,26 C105,-3 195,-3 215,26" />
+          <rect className={s.aufbau} x={40} y={26} width={220} height={98} rx={10} />
         </g>
       );
     case "koffer":
@@ -88,6 +116,18 @@ export function KleinerUmriss({ umriss, className }: { umriss: Umriss; className
 /** Die Kastenfläche in Einheiten der Zeichnung, mit einem Haar Abstand zum Nachbarn. */
 export function kastenRechteck(k: Kasten) {
   return { x: k.x * FELD + 1, y: k.y * FELD + 1, width: k.breite * FELD - 2, height: k.hoehe * FELD - 2 };
+}
+
+/** Die Beschriftung eines Kastens, mittig, auch umbrochen oder hochkant (`beschrifte`). */
+export function KastenText({ rechteck: r, zeilen, schrift, hochkant }: Beschriftung & { rechteck: ReturnType<typeof kastenRechteck> }) {
+  const [mx, my] = [r.x + r.width / 2, r.y + r.height / 2];
+  return (
+    <text style={{ fontSize: schrift }} textAnchor="middle" transform={hochkant ? `rotate(-90 ${mx} ${my})` : undefined}>
+      {zeilen.map((z, i) => (
+        <tspan key={i} x={mx} y={my + schrift * (0.36 + (i - (zeilen.length - 1) / 2) * ZEILE)}>{z}</tspan>
+      ))}
+    </text>
+  );
 }
 
 export function Lagekarte({

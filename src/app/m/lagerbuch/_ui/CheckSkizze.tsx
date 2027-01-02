@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from "react";
 import { skizzeFuer, type SkizzenFach } from "../_lib/domain/skizze";
 import type { Umriss } from "../_lib/domain/grundriss";
-import { kastenRechteck, UmrissZeichnung } from "./Lagekarte";
+import { kastenRechteck, KastenText, UmrissZeichnung } from "./Lagekarte";
 import s from "./lagekarte.module.css";
 
 /**
@@ -46,7 +46,7 @@ export function CheckSkizze({
     <div className={s.skizze} role="group" aria-label={titel} data-rolle={rolle}>
       <svg className={s.grundriss} viewBox={`${a.x} ${a.y} ${a.breite} ${a.hoehe}`}>
         <UmrissZeichnung umriss={umriss} />
-        {kaesten.map(({ name, anzeige, kasten, text, schrift, bedient }) => {
+        {kaesten.map(({ name, anzeige, kasten, zeilen, schrift, hochkant, bedient }) => {
           const r = kastenRechteck(kasten);
           return (
             <g
@@ -69,16 +69,7 @@ export function CheckSkizze({
               })}
             >
               <rect {...r} rx={3} />
-              {text !== null ? (
-                <text
-                  x={r.x + r.width / 2}
-                  y={r.y + r.height / 2 + schrift * 0.36}
-                  style={{ fontSize: schrift }}
-                  textAnchor="middle"
-                >
-                  {text}
-                </text>
-              ) : null}
+              <KastenText rechteck={r} zeilen={zeilen} schrift={schrift} hochkant={hochkant} />
             </g>
           );
         })}

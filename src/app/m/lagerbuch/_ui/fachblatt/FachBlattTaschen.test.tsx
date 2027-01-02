@@ -54,7 +54,7 @@ describe("Taschen auf dem Fachblatt", () => {
     await mount(<FachBlatt daten={DATEN} />);
     expect(ort("RTW 1").getAttribute("aria-pressed")).toBe("true");
     expect(zeilen()).toEqual(["Schrank", "Heck", R, "Fach"]);
-    expect(queryAll("[data-rolle='skizze'] g[role='button']").map((g) => g.getAttribute("aria-label")).sort()).toEqual(["1, Schrank", "2, Heck", `Rucksack, ${R}`]);
+    expect(queryAll("[data-rolle='skizze'] g[role='button']").map((g) => g.getAttribute("aria-label")).sort()).toEqual(["1, Schrank", "2, Heck", R]);
   });
 
   it("zeigt in der Tasche ihre Fächer mit kurzem Namen", async () => {

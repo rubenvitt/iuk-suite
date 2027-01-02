@@ -16,9 +16,9 @@ import type { Seite } from "./laufweg";
  */
 export const GRUNDRISS = { spalten: 30, zeilen: 16 } as const;
 
-export const FAHRZEUG_UMRISSE = ["lang", "kurz", "anhaenger"] as const;
+export const FAHRZEUG_UMRISSE = ["lang", "kurz", "anhaenger", "abrollbehaelter"] as const;
 /** IDA-540: die Zeichnungen einer Tasche, im Fahrzeug (`taschen.ts`) oder als eigene Einheit. */
-export const TASCHEN_UMRISSE = ["rucksack", "tasche", "koffer"] as const;
+export const TASCHEN_UMRISSE = ["rucksack", "rucksack-offen", "tasche", "tragetasche", "koffer"] as const;
 export type TaschenUmriss = (typeof TASCHEN_UMRISSE)[number];
 export const UMRISSE = [...FAHRZEUG_UMRISSE, ...TASCHEN_UMRISSE, "ohne"] as const;
 export type Umriss = (typeof UMRISSE)[number];
@@ -26,8 +26,11 @@ export const UMRISS_LABEL: Record<Umriss, string> = {
   lang: "Langes Fahrzeug",
   kurz: "Kurzes Fahrzeug",
   anhaenger: "Anhänger",
+  abrollbehaelter: "Abrollbehälter",
   rucksack: "Rucksack",
+  "rucksack-offen": "Rucksack offen",
   tasche: "Tasche",
+  tragetasche: "Tragetasche",
   koffer: "Koffer",
   ohne: "Ohne Umriss",
 };
@@ -41,8 +44,11 @@ export const FLAECHE: Record<Exclude<Umriss, "ohne">, { x: number; y: number; br
   lang: { x: 25, y: 15, breite: 265, hoehe: 110 },
   kurz: { x: 55, y: 25, breite: 229, hoehe: 90 },
   anhaenger: { x: 35, y: 25, breite: 248, hoehe: 90 },
+  abrollbehaelter: { x: 25, y: 15, breite: 210, hoehe: 110 },
   rucksack: { x: 24, y: 4, breite: 252, hoehe: 114 },
+  "rucksack-offen": { x: 5, y: 4, breite: 290, hoehe: 120 },
   tasche: { x: 30, y: 6, breite: 256, hoehe: 112 },
+  tragetasche: { x: 40, y: 4, breite: 220, hoehe: 120 },
   koffer: { x: 30, y: 4, breite: 240, hoehe: 114 },
 };
 
