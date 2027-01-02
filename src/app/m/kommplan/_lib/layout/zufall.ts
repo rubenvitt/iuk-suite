@@ -1,6 +1,6 @@
 import { baue, type EinheitEingabe, type StelleEingabe } from "../beispiele/bau";
 import { baueBaum } from "../plan/baum";
-import { KONTAKT_ARTEN, type KontaktArt, type PlanInhalt, type Verbindung } from "../plan/schema";
+import { KONTAKT_ARTEN, type KontaktArt, type PlanInhalt, type Querverbindung, type Verbindung } from "../plan/schema";
 
 /** Deterministischer Zufall für Eigenschaftstests und das Vorschau-Skript — nie in der Engine selbst. */
 export function mulberry32(seed: number): () => number {
@@ -149,4 +149,16 @@ export function alsGliederung(inhalt: PlanInhalt): string {
   };
   baum.wurzeln.forEach((w) => zeige(w.id, 0));
   return zeilen.join("\n");
+}
+
+/** `inhalt` mit bis zu `zahl` zufälligen Querverbindungen — eigener Zufallsstrom, damit `zufallsPlan(seed)` derselbe Plan bleibt. */
+export function mitQuer(inhalt: PlanInhalt, seed: number, zahl: number): PlanInhalt {
+  const r = mulberry32(seed + 5000);
+  const quer = new Map<string, Querverbindung>();
+  const eine = <T,>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)];
+  for (let i = 0; i < zahl; i++) {
+    const [von, nach] = [eine(inhalt.stellen).id, eine(inhalt.stellen).id];
+    if (von !== nach) quer.set([von, nach].sort().join("~"), { von, nach, verbindungId: eine(inhalt.verbindungen).id });
+  }
+  return { ...inhalt, querverbindungen: [...quer.values()] };
 }

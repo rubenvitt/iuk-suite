@@ -28,6 +28,11 @@ export const EINHEIT = { abstandOben: 2.5, hoehe: 4.2, takt: 5.5, breite: 40, ei
  * als fünfter Busstiel, die Kanäle als Abzweig eines Busses (Abnahme kommplan).
  */
 export const KANAL = { takt: 7.5, abseits: 3 } as const;
+/**
+ * Querverbindungen: `bahnen` = Abstände der möglichen Bahnen neben einem Kasten; `rand` = fester Rand um die ganze Zeichnung,
+ * sobald es eine gibt. Kein Weg verlässt ihn, also stehen die Maße ohne Wegsuche fest (`querwege.ts`).
+ */
+export const QUER = { bahnen: [1, 2.5], rand: 3 } as const;
 export const ABZEICHEN = { breite: 22, hoehe: 4.5, abstand: 1.5 } as const;
 export const SECHSECK = { hoehe: 6, spitze: 3, piktoBreite: 7, piktoHoehe: 4, innen: 1.5, minBreite: 26, maxBreite: 44, fase: 1.5 } as const;
 export const STIEL = {

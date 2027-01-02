@@ -20,6 +20,7 @@ import { PlanVerweisWahl } from "./PlanVerweisWahl";
 import type { PlanZiel } from "../../_lib/plan/verweis";
 import { StellenLage } from "./StellenLage";
 import { VerbindungWahl } from "./VerbindungWahl";
+import { WeitereVerbindungen } from "./WeitereVerbindungen";
 import { ZeichenWahl } from "./ZeichenWahl";
 import { NETZFEHLER } from "../../_lib/ergebnis";
 
@@ -103,6 +104,7 @@ export function StelleFormular(p: StelleFormularProps) {
 
       <StellenLage key={`lage:${s.id}`} inhalt={inhalt} stelle={s} aendere={aendere} />
       <VerbindungWahl key={`verbindung:${s.id}`} inhalt={inhalt} stelle={s} aendere={aendere} />
+      <WeitereVerbindungen key={`quer:${s.id}`} inhalt={inhalt} stelle={s} aendere={aendere} />
       <EinheitenListe key={`einheiten:${s.id}`} inhalt={inhalt} stelle={s} aendere={aendere} fokus={fokus} ladeSymbole={p.ladeSymbole} />
       {p.verweisZiele ? <PlanVerweisWahl key={`planverweis:${s.id}`} stelle={s} ziele={p.verweisZiele} aendere={aendere} /> : null}
 

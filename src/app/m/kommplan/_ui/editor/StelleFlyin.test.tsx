@@ -218,6 +218,30 @@ describe("Flyin einer Stelle, Teil 2", () => {
     expect(stand.verbindungen).toHaveLength(2);
     expect(stelle().verbindungId).toBe("v1");
   });
+  it("Weitere Verbindungen: Gegenstelle und Verbindung wählen, Doppeltes meldet sich, an beiden Enden entfernbar", async () => {
+    await mount(<Rahmen />);
+    await waehleOption(feldZu("Verbinden mit"), "Trupp · bei EA 2");
+    await clickElement(knopf("Verbindung neu anlegen")); // vertan: eine vorhandene zu wählen führt zurück
+    await waehleOption(feldZu("Über"), "R_UE_2 · Digitalfunk TMO");
+    await clickElement(knopf("Verbinden"));
+    expect(stand.querverbindungen).toEqual([{ von: "a", nach: "b1", verbindungId: "v1" }]);
+    await waehleOption(feldZu("Verbinden mit"), "Trupp · bei EA 2");
+    await waehleOption(feldZu("Über"), "R_UE_2 · Digitalfunk TMO");
+    await clickElement(knopf("Verbinden"));
+    expect(document.body.textContent).toContain("Diese beiden Stellen sind schon so verbunden.");
+    await rerender(<Rahmen stelleId="b1" />);
+    await clickElement(query('button[aria-label="Verbindung zu EA 1 über R_UE_2 · Digitalfunk TMO entfernen"]'));
+    expect(stand.querverbindungen).toEqual([]);
+  });
+  it("Weitere Verbindungen: eine neu eingetippte Verbindung wird angelegt und gleich benutzt", async () => {
+    await mount(<Rahmen stelleId="el" />);
+    await waehleOption(feldZu("Verbinden mit"), "Trupp · bei EA 2");
+    await clickElement(knopf("Verbindung neu anlegen"));
+    await fill('input[aria-label="Bezeichnung der neuen Verbindung"]', "Draht 1");
+    await clickElement(knopf("Anlegen und verbinden"));
+    const v = stand.verbindungen.find((x) => x.bezeichnung === "Draht 1")!;
+    expect(stand.querverbindungen).toEqual([{ von: "el", nach: "b1", verbindungId: v.id }]);
+  });
   it("neue Verbindung per Tastatur: Fokus im Feld, Enter legt an; die Art ist die zuletzt angelegte", async () => {
     await mount(<Rahmen />);
     await clickElement(knopf("Neue Verbindung"));
