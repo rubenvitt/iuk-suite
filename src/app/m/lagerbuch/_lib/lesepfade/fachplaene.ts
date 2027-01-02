@@ -256,6 +256,14 @@ export function fachAuswahlFuerEinheit(db: Leser, einheitId: string): { wert: st
   ];
 }
 
+/** IDA-555: die Fächer einer Einheit für den Etikettendruck; `null`, wenn es die Einheit nicht gibt. */
+export function fachEtiketten(db: Leser, einheitId: string): { id: string; name: string; faecher: string[] } | null {
+  const einheit = db.select({ id: lagerorte.id, name: lagerorte.name, typ: lagerorte.typ }).from(lagerorte)
+    .where(eq(lagerorte.id, einheitId)).get();
+  if (einheit?.typ !== "fahrzeug") return null;
+  return { id: einheit.id, name: einheit.name, faecher: fachAuswahlFuerEinheit(db, einheitId).map((f) => f.wert) };
+}
+
 /**
  * Für die Wahl an der Einheit: die gemeinsamen Pläne nach Namen. Mit `einheitId` steht ihr eigener
  * Plan (IDA-484) vorn, die eigenen Pläne anderer Einheiten nie.

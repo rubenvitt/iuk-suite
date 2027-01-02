@@ -486,9 +486,15 @@
 /* ── Druck (DRK-406) — Begründung an `SuiteRahmen`, Prop `druck` ────────── */
 
 @media print {
+  /* Auch die Grundfläche bleibt am Schirm: aus Hellgrau macht ein Etikettendrucker Punkte. */
   .druckRahmen {
     display: block !important;
     min-block-size: 0 !important;
+    background: none !important;
+  }
+
+  .druckRahmen .flaeche {
+    background: none !important;
   }
 
   .druckRahmen .kopf {
