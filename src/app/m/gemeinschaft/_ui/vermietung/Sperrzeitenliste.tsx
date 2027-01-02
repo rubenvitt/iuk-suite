@@ -87,6 +87,7 @@ export function Sperrzeitenliste({ anfragen, sperren, heute }: { anfragen: Anfra
       <Seitenkopf titel="Sperrzeiten"
         aktionen={<Button type="primary" icon={<Icons8Ikone name="plus" groesse={16} />} onClick={() => { setE(leer); setFeldFehler({}); setNeu(true); }}>Sperrzeit eintragen</Button>} />
       <Kartentabelle<SperrzeitDTO>
+        zeileOeffnet
         rowKey="id"
         aria-label="Sperrzeiten der Bar"
         dataSource={sperren}

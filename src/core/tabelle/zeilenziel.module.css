@@ -1,0 +1,2 @@
+.zeile { cursor: pointer; }
+.pfeil { display: inline-flex; vertical-align: middle; flex: none; color: var(--iuk-gedaempft); }

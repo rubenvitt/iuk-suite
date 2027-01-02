@@ -32,6 +32,7 @@ const SPALTEN: TableColumnsType<WahlListenZeile> = [
 export function WahlListe({ zeilen }: { zeilen: WahlListenZeile[] }) {
   return (
     <Kartentabelle<WahlListenZeile>
+      zeileOeffnet
       rowKey="id"
       aria-label="Wahlen"
       dataSource={zeilen}

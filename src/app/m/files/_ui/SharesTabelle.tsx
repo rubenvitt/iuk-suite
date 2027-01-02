@@ -350,6 +350,7 @@ export function SharesTabelle({
         * beides findet `kartenaufbau` selbst.
         */}
       <Kartentabelle<ShareZeile>
+        zeileOeffnet
         rowKey="id"
         aria-label="Freigaben"
         dataSource={zeilen}

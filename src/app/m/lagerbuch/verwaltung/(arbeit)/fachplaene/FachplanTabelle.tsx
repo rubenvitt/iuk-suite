@@ -38,6 +38,7 @@ const SPALTEN: TableProps<FachplanAnzeigeZeile>["columns"] = [
 export function FachplanTabelle({ zeilen }: { zeilen: FachplanAnzeigeZeile[] }) {
   return (
     <Kartentabelle<FachplanAnzeigeZeile>
+      zeileOeffnet
       rowKey="id"
       aria-label="Fachpläne"
       dataSource={zeilen}

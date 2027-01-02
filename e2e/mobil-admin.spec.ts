@@ -733,9 +733,9 @@ test.describe("1280x800 — man sieht es auf dem Desktop NICHT", () => {
       // Verhaltens-Gegenprobe: `fixed` verteilte gleichmaeszig, `auto` nicht.
       // Gemessen am 2026-07-28: /vergleich 394/129/187/269/142,
       // portal/admin 225/221/367/198/238 — beide Male ueber 50px zwischen
-      // breitester und schmalster Spalte.
+      // breitester und schmalster Spalte. Ohne die 40px schmale Pfeilspalte (`zeileOeffnet`), sie erfüllte das immer.
       const breiten = await page.evaluate(() =>
-        [...document.querySelectorAll(".ant-table thead th")].map((th) =>
+        [...document.querySelectorAll(".ant-table thead th:not([aria-hidden])")].map((th) =>
           Math.round(th.getBoundingClientRect().width),
         ),
       );

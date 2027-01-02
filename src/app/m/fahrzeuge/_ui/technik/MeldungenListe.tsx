@@ -28,7 +28,7 @@ const SPALTEN: Spalten = [
     title: "Kurzbeschreibung", key: "kurz",
     render: (_: unknown, m: MeldungZeile) => (
       <span className={s.zelle}>
-        <Link href={`/meldungen/${m.id}`} style={{ color: "inherit", fontWeight: 600 }}><Zellentext text={m.kurz} style={{ maxWidth: "32ch" }} /></Link>
+        <Link href={`/meldungen/${m.id}`} style={{ color: "inherit", fontWeight: 600 }}><Zellentext text={m.kurz} style={{ maxWidth: "28ch" }} /></Link>
         <span className={s.unter}>{m.punktTitel ?? "freier Eintrag"}</span>
       </span>
     ),
@@ -39,8 +39,8 @@ const SPALTEN: Spalten = [
 
 /**
  * Die Meldungsliste (IDA-490): Mängel an den Fahrzeugen, neueste zuerst. Filter in der Adresse, gefiltert
- * auf dem Server (`Filterleiste`); die Insel bekommt fertige Zeilen. Ein Klick auf die Kurzbeschreibung öffnet
- * die Meldung.
+ * auf dem Server (`Filterleiste`); die Insel bekommt fertige Zeilen. Ein Klick in die Zeile öffnet die Meldung
+ * (IDA-552).
  */
 export function MeldungenListe({ zeilen, fahrzeuge, werte, gefiltert }: {
   zeilen: MeldungZeile[];
@@ -61,6 +61,7 @@ export function MeldungenListe({ zeilen, fahrzeuge, werte, gefiltert }: {
         ]}
       />
       <Kartentabelle<MeldungZeile>
+        zeileOeffnet
         rowKey="id"
         aria-label="Meldungen"
         dataSource={zeilen}

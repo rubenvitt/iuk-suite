@@ -46,6 +46,7 @@ export function ChecksListe({ zeilen, fahrzeuge, werte, gefiltert }: {
         ]}
       />
       <Kartentabelle<CheckZeile>
+        zeileOeffnet
         rowKey="id"
         aria-label="Checks"
         dataSource={zeilen}

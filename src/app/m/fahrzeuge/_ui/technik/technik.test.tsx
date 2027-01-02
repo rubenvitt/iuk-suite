@@ -80,7 +80,7 @@ describe("MeldungenListe", () => {
     expect(query("h1").textContent).toBe("Meldungen");
     expect(query('[data-testid="seitenkopf-beschreibung"]').textContent).toBe("1 nicht erledigt");
     const tabelle = query("table");
-    expect(Array.from(tabelle.querySelectorAll("th")).map((th) => th.textContent)).toEqual(["Fahrzeug", "Gemeldet", "Kurzbeschreibung", "Status", "Zuständig"]);
+    expect(Array.from(tabelle.querySelectorAll("th")).map((th) => th.textContent)).toEqual(["Fahrzeug", "Gemeldet", "Kurzbeschreibung", "Status", "Zuständig", ""]);
     const reihen = Array.from(tabelle.querySelectorAll("[data-row-key]"));
     expect(reihen[0]!.textContent).toContain("28.12.2026, 10:15");
     expect(reihen[0]!.textContent).toContain("Technischer Check");

@@ -81,6 +81,9 @@ test("Technischer Check aus dem Lagerbuch: neuer Mangel sperrt das Fahrzeug, Ver
   await warteAufGestreamteInhalte(seite);
   const zeilen = seite.getByRole("table", { name: "Meldungen" }).locator("[data-row-key]").filter({ hasText: BESCHREIBUNG });
   await expect(zeilen).toHaveCount(1);
+  // IDA-552: die ganze Zeile öffnet die Meldung, nicht nur die Kurzbeschreibung.
+  await klickeWennRuhig(zeilen.getByRole("cell").first());
+  await seite.waitForURL((u) => /^\/meldungen\/.+/.test(u.pathname));
   await seite.goto(`${FAHRZEUGE}/fahrzeug/${E2E_TECHNIK_FAHRZEUG_ID}`);
   await warteAufGestreamteInhalte(seite);
   await expect(seite.getByText("nicht einsatzbereit").first()).toBeVisible();

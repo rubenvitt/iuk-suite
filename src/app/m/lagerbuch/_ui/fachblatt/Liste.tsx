@@ -57,12 +57,13 @@ export function Zeile({ id, name, neben, offen, offenRot, wert, klein, rot, klei
     );
   }
   return (
-    <div className={s.zeile} data-zeile={id}>
+    <div className={href || onOeffnen ? `${s.zeile} ${s.ganz}` : s.zeile} data-zeile={id}>
       {vor}
       {href ? <Link href={href} className={s.haupt}>{haupt}</Link>
         : onOeffnen ? <button type="button" className={s.haupt} onClick={onOeffnen}>{haupt}</button>
           : <span className={s.haupt}>{haupt}</span>}
       {rechts}
+      {href || onOeffnen ? <span className={s.weiter}><Ikone name="chevron-rechts" groesse={16} /></span> : null}
       {Children.toArray(children).length > 0 ? <span className={s.tat} data-eng={eng || undefined}>{children}</span> : null}
     </div>
   );

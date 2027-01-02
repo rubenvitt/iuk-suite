@@ -355,6 +355,7 @@ export function TeilnehmerTabelle({ zeilen }: { zeilen: TeilnehmerZeile[] }) {
         karte={karte}
       >
         <Datentabelle<TeilnehmerZeile>
+          zeileOeffnet
           rowKey={(zeile) => zeile.participant.id}
           dataSource={zeilen}
           locale={{ emptyText: leertext }}

@@ -54,6 +54,7 @@ import {
   type SortZustand,
 } from "./angezeigt";
 import { kartenaufbau, schluesselAus, type KartenSpalte, type Kartenwunsch } from "./kartenaufbau";
+import { oeffneZeile } from "./zeilenziel";
 import { Ruhezustand, type RuheSchluessel } from "../ruhe";
 
 export type KartentabelleProps<T> = Omit<DatentabelleProps<T>, "aria-label" | "locale"> & {
@@ -302,13 +303,14 @@ export function Kartentabelle<T extends object>({
   const karteBauen = useCallback((zeile: T, index: number): ReactNode => {
     if (typeof karte === "function") return karte(zeile, index);
     const eigen = schluessel(zeile, index);
-    const klick = rest.onRow?.(zeile, index)?.onClick;
+    const klick = rest.zeileOeffnet ? oeffneZeile : rest.onRow?.(zeile, index)?.onClick;
     return (
       <Spaltenkarte<T>
         aufbau={aufbau}
         zeile={zeile}
         index={index}
         name={kartenName(aufbau, zeile, index, eigen)}
+        pfeil={rest.zeileOeffnet}
         onKlick={klick as ((e: React.MouseEvent<HTMLElement>) => void) | undefined}
         auswahl={auswahl ? {
           gewaehlt: gewaehlte.has(String(eigen)),

@@ -46,6 +46,7 @@ const SPALTEN: TableColumnsType<UmfrageListenZeile> = [
 export function UmfrageListe({ zeilen }: { zeilen: UmfrageListenZeile[] }) {
   return (
     <Kartentabelle<UmfrageListenZeile>
+      zeileOeffnet
       rowKey="id"
       aria-label="Umfragen"
       dataSource={zeilen}
