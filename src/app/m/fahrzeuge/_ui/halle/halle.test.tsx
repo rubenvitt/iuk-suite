@@ -100,6 +100,11 @@ describe("Ansicht", () => {
     expect(query("[data-rolle='ohne-platz']").textContent).toContain("ELW 1außer Dienst");
     expect(exists("[data-rolle='passt-nicht']")).toBe(false);
   });
+
+  it("der Schriftlauf eines Stellplatzes steht am Inhalt, ohne Einstellung automatisch", async () => {
+    await mount(<Grundriss plan={{ ...PLAN, teile: [teil("p1", "platz", "Platz 1", { schrift: "hoch" }), teil("p2", "platz", "Platz 2"), teil("r", "raum", "Küche")] }} fahrzeuge={[]} ohne={[]} />);
+    expect(queryAll("[data-schrift]").map((x) => x.getAttribute("data-schrift"))).toEqual(["hoch", "auto"]);
+  });
 });
 
 describe("Zeichnen", () => {
