@@ -28,7 +28,7 @@ const SPALTEN: Spalten = [
     title: "Kurzbeschreibung", key: "kurz",
     render: (_: unknown, m: MeldungZeile) => (
       <span className={s.zelle}>
-        <Link href={`/meldungen/${m.id}`} style={{ color: "inherit", fontWeight: 600 }}><Zellentext text={m.kurz} style={{ maxWidth: "32ch" }} /></Link>
+        <Link href={`/meldungen/${m.id}`} style={{ color: "inherit", fontWeight: 600 }}><Zellentext text={m.kurz} style={{ maxWidth: "28ch" }} /></Link>
         <span className={s.unter}>{m.punktTitel ?? "freier Eintrag"}</span>
       </span>
     ),
