@@ -146,6 +146,7 @@ const SPALTEN: TableProps<VergleichZeile>["columns"] = [
 export function VergleichTabelle({ zeilen }: { zeilen: VergleichZeile[] }) {
   return (
     <Kartentabelle<VergleichZeile>
+      zeileOeffnet
       rowKey="groupId"
       aria-label="Gruppenvergleich"
       dataSource={zeilen}

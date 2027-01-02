@@ -29,6 +29,7 @@ import { angezeigteAnzahl, type AnzeigeSpalte } from "./angezeigt";
 import { RollenAnbieter, mitRollen, mitZeilenindex } from "./rollen";
 import { mitGrossenKreuzchen } from "./auswahl";
 import { AKTIONS_SCHLUESSEL } from "./aktionsspalte";
+import { PFEIL_BREITE, mitZeilenklick, pfeilspalte } from "./zeilenziel";
 
 export type DatentabelleProps<T> = Omit<TableProps<T>, "pagination" | "virtual" | "scroll"> & {
   /**
@@ -64,6 +65,11 @@ export type DatentabelleProps<T> = Omit<TableProps<T>, "pagination" | "virtual" 
    * Aufgabe das Abschneiden ist, wächst stattdessen mit ihrem längsten Wert.
    */
   scroll?: Scrollmass | false;
+  /**
+   * Ein Klick irgendwo in die Zeile öffnet ihren Eintrag, rechts steht ein Pfeil (`zeilenziel.tsx`). Voraussetzung:
+   * der erste Link oder Knopf jeder Zeile führt dorthin.
+   */
+  zeileOeffnet?: boolean;
   /**
    * Der Name der Tabelle für Hilfstechnik.
    *
@@ -138,6 +144,7 @@ export function Datentabelle<T extends object>({
   scroll,
   components,
   onRow,
+  zeileOeffnet = false,
   "aria-label": beschriftung,
   ...rest
 }: DatentabelleProps<T>) {
@@ -175,7 +182,9 @@ export function Datentabelle<T extends object>({
     return typeof aufklappen.columnWidth === "number" ? aufklappen.columnWidth : null;
   }, [rest.expandable]);
 
-  const zusatzBreite = aufklappBreite === null ? null : auswahlBreite + aufklappBreite;
+  const zusatzBreite = aufklappBreite === null
+    ? null
+    : auswahlBreite + aufklappBreite + (zeileOeffnet ? PFEIL_BREITE : 0);
 
   const zeilenAnzahl = rest.dataSource?.length ?? 0;
 
@@ -191,8 +200,11 @@ export function Datentabelle<T extends object>({
   );
 
   const spalten = useMemo(
-    () => mitFesterAktion(mitKicker(columns), masse.scroll !== undefined),
-    [columns, masse.scroll],
+    () => {
+      const fertig = mitFesterAktion(mitKicker(columns), masse.scroll !== undefined);
+      return zeileOeffnet && fertig ? [...fertig, pfeilspalte<T>(masse.scroll !== undefined)] : fertig;
+    },
+    [columns, masse.scroll, zeileOeffnet],
   );
 
   // Kein Wurf: eine Tabelle, die gewöhnlich scrollt, ist langsam — eine, die auf
@@ -214,8 +226,8 @@ export function Datentabelle<T extends object>({
     [components, masse.virtuellAktiv],
   );
   const zeilenProps = useMemo(
-    () => mitZeilenindex<T>(onRow, einbau.gesetzt),
-    [onRow, einbau.gesetzt],
+    () => mitZeilenindex<T>(zeileOeffnet ? mitZeilenklick<T>(onRow) : onRow, einbau.gesetzt),
+    [onRow, einbau.gesetzt, zeileOeffnet],
   );
   /**
    * ⚠️ `aria-rowcount` IST NICHT `dataSource.length`, UND DER UNTERSCHIED IST

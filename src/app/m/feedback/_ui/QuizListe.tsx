@@ -58,6 +58,7 @@ export function QuizListe({ groupId, zeilen }: { groupId: number; zeilen: QuizZe
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xl }}>
       <QuizAnlegen groupId={groupId} />
       <Kartentabelle<QuizZeile>
+        zeileOeffnet
         rowKey="id"
         aria-label="Quizze"
         dataSource={zeilen}

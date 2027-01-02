@@ -47,6 +47,7 @@ export function Anfragenliste({ anfragen, sperren, startId }: { anfragen: Anfrag
         { wert: "alle", label: "Alle", anzahl: anfragen.length },
       ]} />
       <Kartentabelle<AnfrageDTO>
+        zeileOeffnet
         rowKey="id"
         aria-label="Anfragen an die Bar"
         dataSource={liste}

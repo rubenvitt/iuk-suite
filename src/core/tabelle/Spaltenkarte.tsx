@@ -46,10 +46,9 @@ import type { Key, ReactNode } from "react";
 import { Checkbox } from "antd";
 import { SCHRIFT } from "../theme/schrift";
 import { traegtInhalt, zellenInhalt, type Kartenaufbau } from "./kartenaufbau";
+import { BEDIENBAR, Zeilenpfeil } from "./zeilenziel";
 import stil from "./spaltenkarte.module.css";
 
-/** Die bedienbaren Elemente, deren Klick NICHT die Karte meint. */
-const BEDIENBAR = "a, button, input, select, textarea, label, [role=\"button\"]";
 
 export type SpaltenkarteProps<T> = {
   aufbau: Kartenaufbau<T>;
@@ -60,6 +59,8 @@ export type SpaltenkarteProps<T> = {
   name: string;
   /** Gesetzt, wenn ein Tipp auf die Karte etwas auslöst. */
   onKlick?: (ereignis: React.MouseEvent<HTMLElement>) => void;
+  /** Ein Pfeil am Kopf der Karte: der Tipp führt zum Eintrag. */
+  pfeil?: boolean;
   /** Gesetzt, wenn die Tabelle daneben `rowSelection` trägt. */
   auswahl?: { gewaehlt: boolean; gesperrt?: boolean; onWechsel: (gewaehlt: boolean) => void };
 };
@@ -70,6 +71,7 @@ export function Spaltenkarte<T>({
   index,
   name,
   onKlick,
+  pfeil = false,
   auswahl,
 }: SpaltenkarteProps<T>) {
   const titel = aufbau.titel ? zellenInhalt(aufbau.titel.spalte, zeile, index) : null;
@@ -109,6 +111,7 @@ export function Spaltenkarte<T>({
             ))}
           </span>
         ) : null}
+        {pfeil ? <Zeilenpfeil /> : null}
       </div>
 
       {/* IDA-380 — was wachsen kann, steht unter dem Titel statt neben ihm

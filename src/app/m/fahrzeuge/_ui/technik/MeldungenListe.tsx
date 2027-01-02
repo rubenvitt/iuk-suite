@@ -39,8 +39,8 @@ const SPALTEN: Spalten = [
 
 /**
  * Die Meldungsliste (IDA-490): Mängel an den Fahrzeugen, neueste zuerst. Filter in der Adresse, gefiltert
- * auf dem Server (`Filterleiste`); die Insel bekommt fertige Zeilen. Ein Klick auf die Kurzbeschreibung öffnet
- * die Meldung.
+ * auf dem Server (`Filterleiste`); die Insel bekommt fertige Zeilen. Ein Klick in die Zeile öffnet die Meldung
+ * (IDA-552).
  */
 export function MeldungenListe({ zeilen, fahrzeuge, werte, gefiltert }: {
   zeilen: MeldungZeile[];
@@ -61,6 +61,7 @@ export function MeldungenListe({ zeilen, fahrzeuge, werte, gefiltert }: {
         ]}
       />
       <Kartentabelle<MeldungZeile>
+        zeileOeffnet
         rowKey="id"
         aria-label="Meldungen"
         dataSource={zeilen}

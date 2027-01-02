@@ -184,6 +184,7 @@ export function PlanTabelle({ zeilen, liste, vorlagen = [], heute }: { zeilen: L
         </p>
       ) : null}
       <Kartentabelle<Listenzeile>
+        zeileOeffnet
         aria-label={NAME[liste]} rowKey="id" dataSource={zeilen} columns={spalten}
         leer={{ nichts: LEER[liste], figur: "kommplan" }} karte={{ titel: "titel", kennzeichen: mitKennzeichen ? ["kennzeichen"] : [] }}
       />

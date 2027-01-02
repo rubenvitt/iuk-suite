@@ -18,6 +18,7 @@ export function PruefungenListe({ zeilen, gruppenWahl, gewaehlt }: {
     <>
       <Seitenkopf titel="Verlauf" aktionen={<GruppenFilter wahl={gruppenWahl} gewaehlt={gewaehlt} />} />
       <Kartentabelle<EintragDTO>
+        zeileOeffnet
         rowKey="id"
         aria-label="Verlauf"
         dataSource={zeilen}

@@ -211,7 +211,7 @@ function PositionZeile({ p, vorlage, ordnen, pflege, pfeile, erste, letzte, onOe
   return (
     <div className={s.zeile} data-rolle="position">
       <button type="button" className={s.haupt} onClick={onOeffnen}>
-        <strong>{p.name}</strong>
+        <strong>{p.name} <span className={s.weiter}><Ikone name="chevron-rechts" groesse={14} /></span></strong>
         {p.verfall && p.verfall.ton !== "ok" ? <span className={p.verfall.ton === "rot" ? s.rot : s.fest}>{p.verfall.text}</span> : null}
         {p.faecher > 1 && p.da !== null ? <span className={wenig ? s.rot : undefined}>{`Insgesamt ${p.da} von ${p.sollGesamt} da, verteilt auf ${p.faecher} Fächer`}</span> : null}
         {p.sollMax !== null ? <span>{`OK bis ${p.sollMax}`}</span> : null}

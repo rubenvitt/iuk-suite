@@ -130,6 +130,7 @@ export function FahrzeugVerwaltung({ liste, darfVerwalten, name, aufgaben = [] }
       <Aufgaben listen={aufgaben} />
 
       <Kartentabelle<FahrzeugDTO>
+        zeileOeffnet
         rowKey="id"
         aria-label="Fahrzeuge"
         dataSource={liste}

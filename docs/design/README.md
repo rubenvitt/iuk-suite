@@ -418,6 +418,9 @@ Die Werkzeuge stehen in `core/tabelle`, in dieser Reihenfolge:
   `Popconfirm` — ein Menüeintrag verschwindet beim Klick mitsamt seinem Anker.
 - **Die Aktionsspalte haftet rechts.** `Datentabelle` heftet jede Spalte mit dem Schlüssel `aktion`
   oder `aktionen` an (`fixed: "right"`); bei `scroll.x: "max-content"` bleibt das Layout dabei `auto`.
+- **Führt die Zeile zu einem Eintrag, bekommt die Tabelle `zeileOeffnet`** (IDA-552): ein Klick irgendwo in die
+  Zeile öffnet ihn, rechts steht ein Pfeil, am Telefon ebenso an der Karte. Ein Link nur auf dem Text einer Zelle
+  reicht nicht. Der erste Link oder Knopf der Zeile muss dorthin führen; er bleibt der Weg für die Tastatur.
 - **Status nach vorn**, direkt hinter die Spalte, die die Zeile benennt.
 - **Lange Kennungen gekürzt** (`Kurzkennung`: Anfang, „…", Kopierknopf), Freitext mit Lesebreite
   (`Zellentext`).
