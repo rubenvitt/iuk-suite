@@ -39,7 +39,7 @@ export default async function FachetikettenSeite({ searchParams }: { searchParam
       <h1>Fachetiketten {einheit.name}</h1>
       <PngEtiketten
         etiketten={einheit.faecher.map((name) => ({ art: "fach", id: name, name }))}
-        hinweis="Je Fach ein Bild für die 62-mm-Rolle (zum Beispiel Brother QL-800), auf dem Etikett 62 × 29 mm. Öffne die Bilder und drucke sie auf dem Etikettendrucker."
+        hinweis="Je Fach ein Bild im festen Format 37 × 23,8 mm. Öffne die Bilder und drucke sie in Originalgröße auf dem Etikettendrucker."
       />
     </>
   );

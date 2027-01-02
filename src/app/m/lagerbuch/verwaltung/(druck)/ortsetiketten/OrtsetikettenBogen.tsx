@@ -78,7 +78,7 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
 
   const [format, setFormat] = useState<"bogen" | "rolle">("bogen");
   const etiketten = useMemo(() => orte.map((o) => ({
-    art: "ort" as const, id: o.id, name: o.name, meta: o.meta, unterscheidung: o.unterscheidung,
+    art: "ort" as const, id: o.id, name: o.name, unterscheidung: o.unterscheidung,
     adresse: adresse(o), code: o.code, qr: o.qr,
   })), [orte]);
 
@@ -110,7 +110,7 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
         <div style={{ marginBottom: SPACE.sm }}>{wahl}</div>
         <PngEtiketten
           etiketten={etiketten}
-          hinweis="Je Ort ein Bild für die 62-mm-Rolle (zum Beispiel Brother QL-800), auf dem Etikett 62 × 100 mm. Öffne die Bilder und drucke sie auf dem Etikettendrucker."
+          hinweis="Je Ort ein Bild im festen Format 37 × 23,8 mm. Öffne die Bilder und drucke sie in Originalgröße auf dem Etikettendrucker."
         />
       </>
     );

@@ -1,15 +1,16 @@
 /**
- * ETIKETTEN ALS PNG für den Brother QL-800 (62-mm-Rolle, 300 dpi). Gezeichnet wird auf einer Leinwand im Browser, weil
- * dort die Hausschrift geladen ist. Das Bild ist genau die Fläche, die der Drucker bedrucken kann: 696 Punkte (58,9 mm)
- * breit, den Rand lässt er selbst frei. Die Höhen sind die der vorgestanzten DK-11202 (62 × 100 mm) und DK-11209
- * (62 × 29 mm); die Endlosrolle DK-22205 nimmt beide.
+ * ETIKETTEN ALS PNG für den Etikettendrucker. Gezeichnet wird auf einer Leinwand im Browser, weil dort die Hausschrift
+ * geladen ist. Der Drucker kennt nur ein Format: JEDES Etikett ist 37 × 23,8 mm groß (quer, 300 dpi), Ort wie Fach.
  */
-export const PNG_BREITE = 696;
-export const ORT_PNG_HOEHE = 1109;
-export const FACH_PNG_HOEHE = 271;
+export const PNG_BREITE = 437;
+export const PNG_HOEHE = 281;
+/** Ein Millimeter: so viel Versatz verzeiht das Etikett beim Druck. */
+const RAND = 12;
+/** Weiße Felder um den QR-Code, wie `qrcode` sie ohne Angabe schreibt. */
+const RUHE = 4;
 
 export type OrtEtikett = {
-  art: "ort"; name: string; meta: string; unterscheidung: string | null;
+  art: "ort"; name: string; unterscheidung: string | null;
   /** Startadresse zum Eintippen, ohne Code die volle Ortsadresse. */
   adresse: string;
   code: string | null;
@@ -19,6 +20,9 @@ export type OrtEtikett = {
 export type FachEtikett = { art: "fach"; name: string };
 export type Etikett = OrtEtikett | FachEtikett;
 
+/** Ein Gedankenstrich bleibt am Wort davor, sonst steht er allein in einer Zeile. */
+const strichAmWort = (name: string) => name.replace(/ ([–-]) /g, "\u00a0$1 ");
+
 /** Was die Textrechnung von der Leinwand braucht: wie breit ist dieser Text in der gesetzten Schrift? */
 type Messen = (text: string) => number;
 
@@ -26,7 +30,7 @@ type Messen = (text: string) => number;
 export function umbrechen(text: string, breite: number, messen: Messen): { zeilen: string[]; gebrochen: boolean } {
   const zeilen: string[] = [];
   let zeile = "", gebrochen = false;
-  for (const wort of text.trim().split(/\s+/)) {
+  for (const wort of text.trim().split(/[ \n\t]+/)) {
     const weiter = zeile ? `${zeile} ${wort}` : wort;
     if (messen(weiter) <= breite) { zeile = weiter; continue; }
     if (zeile) zeilen.push(zeile);
@@ -100,7 +104,7 @@ export async function etikettPng(e: Etikett): Promise<Blob> {
 
   const leinwand = document.createElement("canvas");
   leinwand.width = PNG_BREITE;
-  leinwand.height = e.art === "ort" ? ORT_PNG_HOEHE : FACH_PNG_HOEHE;
+  leinwand.height = PNG_HOEHE;
   const c = leinwand.getContext("2d", { willReadFrequently: true })!;
   c.fillStyle = "#fff";
   c.fillRect(0, 0, leinwand.width, leinwand.height);
@@ -112,29 +116,42 @@ export async function etikettPng(e: Etikett): Promise<Blob> {
     return (text) => c.measureText(text).width;
   };
   /** Zeichnet den Text mittig ins Feld. */
-  const setze = (text: string, font: (px: number) => string, oben: number, hoehe: number, max: number, min: number) => {
-    const { px, zeilen } = einpassen(text, { breite: PNG_BREITE - 40, hoehe, max, min }, messenIn(font));
+  const setze = (
+    text: string, font: (px: number) => string,
+    feld: { links: number; oben: number; breite: number; hoehe: number; max: number; min: number },
+  ) => {
+    const { px, zeilen } = einpassen(text, feld, messenIn(font));
     c.font = font(px);
     c.textAlign = "center";
-    const start = oben + (hoehe - zeilen.length * px * ZEILE) / 2;
-    zeilen.forEach((z, i) => c.fillText(z, PNG_BREITE / 2, start + (i + 0.5) * px * ZEILE));
+    const start = feld.oben + (feld.hoehe - zeilen.length * px * ZEILE) / 2;
+    zeilen.forEach((z, i) => c.fillText(z, feld.links + feld.breite / 2, start + (i + 0.5) * px * ZEILE));
   };
   const fett = (px: number) => `700 ${px}px ${fliess}`;
+  const innen = { links: RAND, oben: RAND, breite: PNG_BREITE - 2 * RAND, hoehe: PNG_HOEHE - 2 * RAND };
 
   if (e.art === "fach") {
-    setze(e.name, fett, 12, leinwand.height - 24, 200, 38);
+    setze(strichAmWort(e.name), fett, { ...innen, max: 130, min: 24 });
   } else {
-    setze(e.meta.toLocaleUpperCase("de"), (px) => `700 ${px}px ${mono}`, 0, 44, 34, 24);
+    // Oben der Name, darunter links der QR-Code, rechts Adresse und Code zum Abtippen.
+    setze([strichAmWort(e.name), e.unterscheidung].filter(Boolean).join(" · "), fett, { ...innen, hoehe: 68, max: 60, min: 18 });
     const { bild, felder } = await qrBild(e.qr);
     // Ganze Punkte je Feld, sonst werden die Kästchen ungleich breit.
-    const kante = Math.floor(540 / felder) * felder;
+    const punkt = Math.floor(190 / (felder - 2 * RUHE));
+    const kante = punkt * (felder - 2 * RUHE);
+    const oben = PNG_HOEHE - RAND - kante;
     c.imageSmoothingEnabled = false;
-    c.drawImage(bild, (PNG_BREITE - kante) / 2, 54 + (540 - kante) / 2, kante, kante);
-    setze(e.name, fett, 606, 276, 108, 38);
-    if (e.unterscheidung) setze(e.unterscheidung, (px) => `700 ${px}px ${mono}`, 890, 32, 28, 20);
-    setze(e.adresse, (px) => `400 ${px}px ${mono}`, 924, 52, 40, 20);
-    // Nach dem vierten Block umbrechen, sonst stünde je nach Breite nur der letzte allein.
-    if (e.code) setze(e.code.replace(/^((?:[^-]+-){4})(?=.)/, "$1 "), (px) => `700 ${px}px ${mono}`, 980, 129, 56, 30);
+    // Die Ruhezone des Bildes liegt im Rand des Etiketts, so bleibt die Fläche den Kästchen.
+    c.drawImage(bild, RAND - RUHE * punkt, oben - RUHE * punkt, punkt * felder, punkt * felder);
+    const links = RAND + kante + RUHE * punkt;
+    const rechts = { links, breite: PNG_BREITE - RAND - links };
+    const mager = (px: number) => `400 ${px}px ${mono}`;
+    if (e.code) {
+      // Umbruch nach dem ersten Punkt und nach jedem zweiten Block: nur so wird beides groß genug zum Abtippen.
+      setze(e.adresse.replace(".", ". "), mager, { ...rechts, oben, hoehe: 48, max: 24, min: 12 });
+      setze(e.code.replace(/((?:[^-]+-){2})(?=.)/g, "$1 "), (px) => `700 ${px}px ${mono}`, { ...rechts, oben: oben + 50, hoehe: kante - 50, max: 40, min: 16 });
+    } else {
+      setze(e.adresse, mager, { ...rechts, oben, hoehe: kante, max: 24, min: 12 });
+    }
   }
 
   // Nur Schwarz und Weiß: aus Grau macht ein Thermodrucker Punkte.

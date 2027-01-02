@@ -1,7 +1,7 @@
 import { test, expect, type Download, type Page } from "@playwright/test";
 import jsQR from "jsqr";
 import sharp from "sharp";
-import { ORT_PNG_HOEHE, PNG_BREITE } from "@/app/m/lagerbuch/verwaltung/(druck)/etikettPng";
+import { PNG_HOEHE, PNG_BREITE } from "@/app/m/lagerbuch/verwaltung/(druck)/etikettPng";
 import { devLogin, warteAufGestreamteInhalte } from "./fixtures";
 import { decodeQr } from "./helpers/decode-qr";
 import {
@@ -983,7 +983,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
     await expect.poll(() => dateien.length).toBe(n - 1);
     for (const datei of dateien) {
       const bild = sharp(await datei.path());
-      expect(await bild.metadata()).toMatchObject({ format: "png", width: PNG_BREITE, height: ORT_PNG_HOEHE, density: 300 });
+      expect(await bild.metadata()).toMatchObject({ format: "png", width: PNG_BREITE, height: PNG_HOEHE, density: 300 });
       const { data } = await bild.raw().toBuffer({ resolveWithObject: true });
       expect([...new Set(data)].sort((a, b) => a - b), "nur Schwarz und Weiß").toEqual([0, 255]);
     }

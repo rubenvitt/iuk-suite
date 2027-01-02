@@ -17,6 +17,10 @@ describe("etikettPng", () => {
     expect(einpassen("Sauerstofftasche", feld, messenIn)).toEqual({ px: 24, zeilen: ["Sauerstofftasche"] });
   });
 
+  it("bricht nicht an einem geschützten Leerzeichen", () => {
+    expect(umbrechen("aa\u00a0– bb", 5, (t) => t.length).zeilen).toEqual(["aa\u00a0–", "bb"]);
+  });
+
   it("lässt kein einzelnes Zeichen in der letzten Zeile stehen", () => {
     expect(einpassen("Schrank links A", feld, messenIn).zeilen).toEqual(["Schrank", "links A"]);
   });
