@@ -24,10 +24,13 @@ export function umgebungFuer(inhalt: PlanInhalt, ziel: Ziel, optionen: LayoutOpt
   const masse = (st: Stelle): KartenMass => {
     let m = cache.get(st.id);
     if (!m) {
+      const quer = sicht.quer(st.id);
       m = kartenMass({
         stelle: st, leerzeilen: inhalt.optionen.leerzeilen, darstellung: sicht.darstellung(st.id),
         versteckt: sicht.versteckt(st.id), anzahlGruppen: gruppenAnzahl(sicht.kinder(st.id)),
-        kanaele: st.kanaele.map((id) => sicht.verbindung(id)).filter((v): v is Verbindung => v !== null),
+        // Querverbindungen stehen hinter den Kanälen im selben Stapel; `zeichne` führt von dort die Linie.
+        kanaele: [...st.kanaele.map((id) => sicht.verbindung(id)).filter((v): v is Verbindung => v !== null), ...quer.linien.map((q) => q.verbindung)],
+        querVerdeckt: quer.verdeckt,
       });
       cache.set(st.id, m);
     }

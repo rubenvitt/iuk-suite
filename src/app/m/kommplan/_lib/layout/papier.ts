@@ -186,7 +186,7 @@ function zeichneBlatt(l: Lauf, nummer: number, auftrag: Auftrag | undefined, dar
   let bestes: Blatt | null = null;
   for (const budget of budgetsFuer(l.format)) {
     if (genuegt && bestes !== null && !bestes.unterMindestschrift) break;
-    const z = zeichne(l.inhalt, l.format, { blatt: auftrag, darstellung }, budget);
+    const z = zeichne(l.inhalt, l.format, { blatt: auftrag, darstellung, nurMasse: genuegt }, budget);
     l.rest -= Math.max(1, z.karten.length);
     if (l.aufwand) l.aufwand.karten += z.karten.length;
     const b = blattAus(nummer, l.format, z, auftrag, l.qr);

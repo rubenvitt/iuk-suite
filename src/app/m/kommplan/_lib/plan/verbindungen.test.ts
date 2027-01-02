@@ -22,7 +22,7 @@ const plan = () => baue({
 describe("Verbindungen des Plans", () => {
   it("zählt Nutzung als Weg zur Elternstelle und als Kanal getrennt", () => {
     expect(Object.fromEntries(verbindungsNutzung(plan()))).toEqual({
-      v1: { eltern: 2, kanal: 0 }, v2: { eltern: 0, kanal: 1 }, v3: { eltern: 0, kanal: 0 },
+      v1: { eltern: 2, kanal: 0, quer: 0 }, v2: { eltern: 0, kanal: 1, quer: 0 }, v3: { eltern: 0, kanal: 0, quer: 0 },
     });
   });
   it("Reserve ist nur, was weder Weg noch Kanal ist (Review Focus 4)", () => {
@@ -33,7 +33,7 @@ describe("Verbindungen des Plans", () => {
       verbindungen: [{ id: "v9", art: "tmo", bezeichnung: "K_UE_9" }],
       stellen: [{ id: "w", titel: "Wurzel", verbindung: "v9" }],
     });
-    expect(verbindungsNutzung(mitWurzelweg).get("v9")).toEqual({ eltern: 0, kanal: 0 });
+    expect(verbindungsNutzung(mitWurzelweg).get("v9")).toEqual({ eltern: 0, kanal: 0, quer: 0 });
     expect(istReserve(mitWurzelweg, "v9")).toBe(true);
     const ohne = loescheVerbindung(mitWurzelweg, "v9");
     expect(ohne.verbindungen).toEqual([]);

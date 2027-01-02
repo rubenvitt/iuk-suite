@@ -13,10 +13,13 @@ export interface KarteL {
   kontakte: KontaktZeileL[]; verweis: TextZeile | null; einklappbar: boolean; eingeklappt: boolean;
   /** Zeile „→ Plantitel“ unter den Kontakten (IDA-355); `y`/`hoehe` relativ zur Karte. */
   planVerweis: PlanVerweisL | null;
+  /** Querverbindungen, deren Gegenstelle gerade nicht gezeichnet ist (eingeklappt, anderes Blatt); fehlt ohne solche. */
+  querZeilen?: QuerZeileL[];
 }
+export interface QuerZeileL { y: number; hoehe: number; zeilen: TextZeile[] }
 export interface PlanVerweisL { planId: string; y: number; hoehe: number; zeile: TextZeile }
 export interface EinheitL { id: string; stelleId: string; x: number; y: number; breite: number; hoehe: number; zeilen: TextZeile[]; voll: string; zeichen: string | null }
-export interface Strecke { netz: string; x1: number; y1: number; x2: number; y2: number; duenn: boolean }
+export interface Strecke { netz: string; x1: number; y1: number; x2: number; y2: number; duenn: boolean; /** Teil einer Querverbindung (gestrichelt); `ende`: das Stück, das an der Gegenstelle ankommt. */ quer?: "weg" | "ende" }
 export type SechseckForm = "funk" | "leitung" | "mobil";
 export interface SechseckL {
   netz: string; verbindungId: string; art: VerbindungsArt; form: SechseckForm; x: number; y: number; breite: number; hoehe: number;
@@ -39,6 +42,8 @@ export interface LayoutOptionen {
   eingeklappt?: ReadonlySet<string>;
   darstellung?: ReadonlyMap<string, Darstellung>;
   blatt?: { wurzelId: string; ankerId: string | null };
+  /** Nur die Maße zählen: Querverbindungen nicht führen (`querwege.ts`) — die Proben der Aufteilung. */
+  nurMasse?: boolean;
 }
 
 export function leereElemente(): Elemente {

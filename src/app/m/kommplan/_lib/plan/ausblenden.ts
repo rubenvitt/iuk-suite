@@ -1,4 +1,5 @@
 import { baueBaum, nachkommen } from "./baum";
+import { ohneStellen } from "./operationen";
 import type { PlanInhalt } from "./schema";
 
 /** Mehr Kennungen nimmt die Druckauswahl nicht an (Länge der Adresse; so viele Stellen hat kein gültiger Plan). */
@@ -25,6 +26,6 @@ export function blendeAus(inhalt: PlanInhalt, ausgeblendet: readonly string[]): 
     weg.add(id);
     for (const n of nachkommen(baum, id)) weg.add(n.id);
   }
-  const bleibt = inhalt.stellen.filter((s) => !weg.has(s.id));
-  return bleibt.length === 0 ? inhalt : { ...inhalt, stellen: bleibt };
+  const bleibt = ohneStellen(inhalt, weg);
+  return bleibt.stellen.length === 0 ? inhalt : bleibt;
 }

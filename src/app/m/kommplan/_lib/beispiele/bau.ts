@@ -1,7 +1,7 @@
 import { KONTAKT_REIHENFOLGE } from "../plan/kontakte";
 import {
   planInhaltSchema, type Einheit, type Kontakt, type KontaktArt, type Lage, type PlanInhalt, type PlanOptionen,
-  type PlanVerweis, type Stelle, type Verbindung,
+  type PlanVerweis, type Querverbindung, type Stelle, type Verbindung,
 } from "../plan/schema";
 
 /**
@@ -25,7 +25,7 @@ function einheitAus(stelleId: string, e: EinheitEingabe, i: number): Einheit {
   return { id: `${stelleId}-e${i + 1}`, typ: e[0], rufname: e[1], zeichen: null };
 }
 
-export function baue(eingabe: { optionen?: Partial<PlanOptionen>; verbindungen?: Verbindung[]; stellen: StelleEingabe[] }): PlanInhalt {
+export function baue(eingabe: { optionen?: Partial<PlanOptionen>; verbindungen?: Verbindung[]; stellen: StelleEingabe[]; querverbindungen?: Querverbindung[] }): PlanInhalt {
   const zaehler = new Map<string, number>();
   const stellen: Stelle[] = eingabe.stellen.map((e) => {
     const eltern = e.eltern ?? null;
@@ -49,5 +49,6 @@ export function baue(eingabe: { optionen?: Partial<PlanOptionen>; verbindungen?:
     optionen: { leerzeilen: false, vermerkVsNfD: true, qrAufDruck: false, schwarzweiss: false, ...eingabe.optionen },
     stellen,
     verbindungen: eingabe.verbindungen ?? [],
+    ...(eingabe.querverbindungen ? { querverbindungen: eingabe.querverbindungen } : {}),
   });
 }

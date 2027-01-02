@@ -10,7 +10,7 @@ import { NETZFEHLER, ohneFeld, type FeldFehler, type SpeicherErgebnis } from "..
 import { qrZielSatz } from "../../_lib/freigabe/texte";
 import { setzeOptionen } from "../../_lib/plan/operationen";
 import { ART_NAME, LAENGE, VERBINDUNGS_ARTEN, type PlanInhalt, type VerbindungsArt } from "../../_lib/plan/schema";
-import { aendereVerbindung, legeVerbindungAn, loescheVerbindung, verbindungsNutzung } from "../../_lib/plan/verbindungen";
+import { aendereVerbindung, istReserve, legeVerbindungAn, loescheVerbindung, verbindungsNutzung, type Nutzung } from "../../_lib/plan/verbindungen";
 import { importiereBibVerbindungenAction } from "../../_actions/bibliothek";
 import type { Aendere } from "./aendere";
 import { useBibliothek } from "./bibliothekKontext";
@@ -167,10 +167,11 @@ function Angaben({ angaben, speichereAngaben, onEntwurf }: Pick<PlanFormularProp
   );
 }
 
-function nutzungText(n: { eltern: number; kanal: number }): string {
+function nutzungText(n: Nutzung): string {
   const teile = [
     n.eltern > 0 ? `Weg zu ${n.eltern} ${n.eltern === 1 ? "Stelle" : "Stellen"}` : null,
     n.kanal > 0 ? `Kanal an ${n.kanal} ${n.kanal === 1 ? "Stelle" : "Stellen"}` : null,
+    n.quer > 0 ? `${n.quer} weitere ${n.quer === 1 ? "Verbindung" : "Verbindungen"}` : null,
   ].filter(Boolean);
   return teile.join(" · ");
 }
@@ -200,8 +201,8 @@ function Verbindungen({ inhalt, aendere }: Pick<PlanFormularProps, "inhalt" | "a
       <legend>Verbindungen</legend>
       {inhalt.verbindungen.length === 0 ? <p className="kp-hilfe">Noch keine Verbindungen.</p> : null}
       {inhalt.verbindungen.map((v, i) => {
-        const n = nutzung.get(v.id) ?? { eltern: 0, kanal: 0 };
-        const reserve = n.eltern === 0 && n.kanal === 0;
+        const n = nutzung.get(v.id) ?? { eltern: 0, kanal: 0, quer: 0 };
+        const reserve = istReserve(inhalt, v.id);
         const wert = entwurf[v.id] ?? v.bezeichnung;
         return (
           <div key={v.id} className="kp-verbindung" data-verbindung-zeile={v.id}>

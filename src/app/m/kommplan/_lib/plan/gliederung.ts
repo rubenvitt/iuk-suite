@@ -2,6 +2,7 @@ import { anzeigereihenfolge } from "../layout/gruppen";
 import { baueBaum, nachkommen } from "./baum";
 import type { GliederungsEintrag } from "./einfuegen";
 import { gueltig, leereStelle, loescheStelle, naechsteReihenfolge, PlanFehler, stelleOder } from "./operationen";
+import { querverbindungenVon } from "./verbindungen";
 import { GRENZE, type Lage, type PlanInhalt, type Stelle } from "./schema";
 
 /**
@@ -164,7 +165,7 @@ export function loescheLeereZeile(inhalt: PlanInhalt, id: string): PlanInhalt {
 /** Nichts an der Zeile außer der Lage: kein Titel, kein Zeichen, keine Angaben, keine Nachkommen. */
 function istLeer(inhalt: PlanInhalt, s: Stelle): boolean {
   return s.titel.trim() === "" && s.leiter === null && s.zeichen === null && s.kontakte.length === 0
-    && s.einheiten.length === 0 && s.kanaele.length === 0 && nachkommen(baueBaum(inhalt), s.id).length === 0;
+    && s.einheiten.length === 0 && s.kanaele.length === 0 && querverbindungenVon(inhalt, s.id).length === 0 && nachkommen(baueBaum(inhalt), s.id).length === 0;
 }
 
 /**

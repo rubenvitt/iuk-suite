@@ -1,7 +1,8 @@
 import { ART_NAME, VERBINDUNGS_ARTEN, type PlanInhalt, type VerbindungsArt } from "../plan/schema";
 import { istLeer, maxX, minX } from "./kontur";
 import { reihenNachBreite } from "./gruppen";
-import { ABSTAND } from "./masse";
+import { ABSTAND, QUER } from "./masse";
+import { fuehreQuerwege } from "./querwege";
 import { Sammler } from "./sammler";
 import type { Sicht } from "./sicht";
 import { packe, setzeTeilbaum, umgebungFuer } from "./teilbaum";
@@ -14,6 +15,7 @@ export function legende(inhalt: PlanInhalt, sicht: Sicht): LegendenEintrag[] {
     const v = wurzeln.has(s.id) ? null : sicht.verbindung(s.verbindungId);
     if (v) gezeichnet.add(v.art);
     if (sicht.darstellung(s.id) !== "normal") continue; // Anker und Verweise zeigen keine Kanäle
+    for (const q of sicht.quer(s.id).linien) gezeichnet.add(q.verbindung.art);
     for (const k of s.kanaele) {
       const kanal = sicht.verbindung(k);
       if (kanal) gezeichnet.add(kanal.art);
@@ -22,7 +24,7 @@ export function legende(inhalt: PlanInhalt, sicht: Sicht): LegendenEintrag[] {
   // „Reserve" = weder Weg zur Elternstelle noch Kanal irgendeiner Stelle (Abweichung 12). Die
   // verbindungId einer Wurzel des Plans ist kein Weg — sie hat keine Elternstelle, gezeichnet wird
   // sie nie; ohne diese Ausnahme verschwände die Verbindung ganz aus der Legende.
-  const benutzt = new Set(inhalt.stellen.flatMap((s) => [s.eltern === null ? null : s.verbindungId, ...s.kanaele]).filter((x): x is string => x !== null));
+  const benutzt = new Set([...inhalt.stellen.flatMap((s) => [s.eltern === null ? null : s.verbindungId, ...s.kanaele]), ...(inhalt.querverbindungen ?? []).map((q) => q.verbindungId)].filter((x): x is string => x !== null));
   return [
     ...VERBINDUNGS_ARTEN.filter((a) => gezeichnet.has(a)).map((art) => ({ art, text: ART_NAME[art], reserve: false })),
     ...inhalt.verbindungen.filter((v) => !benutzt.has(v.id)).map((v) => ({ art: v.art, text: `Reserve ${v.bezeichnung}`, reserve: true })),
@@ -52,10 +54,18 @@ export function zeichne(inhalt: PlanInhalt, ziel: Ziel, optionen: LayoutOptionen
   if (istLeer(s.kontur)) return { ...s.elemente, breite: 0, hoehe: 0, legende: legende(inhalt, u.sicht) };
   const links = minX(s.kontur);
   const oben = Math.min(0, ...s.kontur.links.map((st) => st.y0));
-  return {
-    ...verschiebeElemente(s.elemente, -links, -oben),
-    breite: maxX(s.kontur) - links,
-    hoehe: s.unten - oben,
-    legende: legende(inhalt, u.sicht),
-  };
+  const quer = u.sicht.sichtbar.flatMap((st) => u.sicht.quer(st.id).linien.map((q, i) => ({ ...q, von: st.id, i })));
+  const rand = quer.length > 0 ? QUER.rand : 0;
+  const elemente = verschiebeElemente(s.elemente, rand - links, rand - oben);
+  const masse = { breite: maxX(s.kontur) - links + 2 * rand, hoehe: s.unten - oben + 2 * rand };
+  if (quer.length > 0 && !optionen.nurMasse) {
+    const karten = new Map(elemente.karten.map((k) => [k.id, k]));
+    fuehreQuerwege(elemente, masse, quer.map((q) => {
+      // Die Sechsecke der Querverbindungen sind die letzten im Kanalstapel, in derselben Folge (`teilbaum.ts`).
+      const stapel = elemente.sechsecke.filter((h) => h.netz === `${q.von}#kanal`);
+      const h = stapel[stapel.length - u.sicht.quer(q.von).linien.length + q.i];
+      return { netz: `${q.von}~${q.nach}~${q.verbindung.id}`, x: h.x + h.breite, y: h.y + h.hoehe / 2, ziel: karten.get(q.nach)! };
+    }));
+  }
+  return { ...elemente, ...masse, legende: legende(inhalt, u.sicht) };
 }

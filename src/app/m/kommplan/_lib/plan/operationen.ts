@@ -101,11 +101,18 @@ export function aendereStelle(inhalt: PlanInhalt, id: string, aenderung: Stellen
   return gueltig({ ...inhalt, stellen: inhalt.stellen.map((s) => (s.id === id ? { ...s, ...aenderung } : s)) });
 }
 
+/** Der Plan ohne diese Stellen und ohne jede Querverbindung, die an einer davon endet. */
+export function ohneStellen(inhalt: PlanInhalt, weg: ReadonlySet<string>): PlanInhalt {
+  const stellen = inhalt.stellen.filter((s) => !weg.has(s.id));
+  if (!inhalt.querverbindungen) return { ...inhalt, stellen };
+  return { ...inhalt, stellen, querverbindungen: inhalt.querverbindungen.filter((q) => !weg.has(q.von) && !weg.has(q.nach)) };
+}
+
 /** Entscheidung 8: der ganze Teilbaum samt Seitenstellen; Verbindungen bleiben (unbenutzt = Reserve). */
 export function loescheStelle(inhalt: PlanInhalt, id: string): { inhalt: PlanInhalt; entfernt: number } {
   stelleOder(inhalt, id);
   const weg = new Set([id, ...nachkommen(baueBaum(inhalt), id).map((s) => s.id)]);
-  return { inhalt: gueltig({ ...inhalt, stellen: inhalt.stellen.filter((s) => !weg.has(s.id)) }), entfernt: weg.size };
+  return { inhalt: gueltig(ohneStellen(inhalt, weg)), entfernt: weg.size };
 }
 
 export function setzeOptionen(inhalt: PlanInhalt, aenderung: Partial<PlanOptionen>): PlanInhalt {
