@@ -7,6 +7,7 @@
  * - Name, Ort, Fahrzeug, Fach und HiOrg-ID kommen bei jedem Abgleich aus dem Lagerbuch; mustert das Lagerbuch aus, mustert
  *   die Wartung mit aus. Zurück holt der Abgleich nie: wer eine Akte in der Wartung ausmustert, behält sie so.
  * - Wartungsplan, Gruppe und Verlauf gehören der Wartung und bleiben.
+ * - BZ-Geräte und Sauerstoffflaschen kommen genauso (IDA-559); ihre Kontrollen, Messungen und ihr Verfall bleiben im Lagerbuch.
  * - Das MTK-Datum, das ein Gerät mitbringt, wird seine erste Frist (`startfrist`), keine erfundene Prüfung. Danach
  *   führt die Wartung die Frist und spiegelt sie zurück (`mtkFuerLagerbuch` → `lagerbuch/_lib/bereitstellung.ts`).
  *
@@ -144,7 +145,7 @@ export function uebernehmbare(db: Pick<WartungDb, "select">, lagerbuch: readonly
   const verknuepft = new Set(ladeVerknuepfte(db).map((a) => a.lagerbuchId));
   return lagerbuch
     .filter((g) => g.aktiv && !verknuepft.has(g.id))
-    .map((g) => ({ id: g.id, medizin: g.typ === "medizin", mtkFaellig: g.mtkFaellig, ...stammfelder(g, fahrzeuge) }))
+    .map((g) => ({ id: g.id, herkunft: g.typ, mtkFaellig: g.mtkFaellig, ...stammfelder(g, fahrzeuge) }))
     .sort((a, b) => a.ort.localeCompare(b.ort, "de", { numeric: true }) || a.name.localeCompare(b.name, "de", { numeric: true }));
 }
 

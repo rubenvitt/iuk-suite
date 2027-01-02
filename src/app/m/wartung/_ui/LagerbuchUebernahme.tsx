@@ -17,7 +17,8 @@ import s from "./wartung.module.css";
 export interface UebernehmbaresGeraet {
   id: string;
   name: string;
-  medizin: boolean;
+  /** Aus welchem Bestand des Lagerbuchs (`typ` der Bereitstellung). */
+  herkunft: "medizin" | "objekt" | "bz" | "sauerstoff";
   /** Nur bei Medizingeräten: wird mit der Bestätigung die erste Frist der MTK. */
   mtkFaellig: string | null;
   ortArt: "lager" | "fahrzeug";
@@ -29,6 +30,8 @@ export interface UebernehmbaresGeraet {
 type Props = { geraete: UebernehmbaresGeraet[]; gruppen: { id: string; name: string }[]; arten: ArtAuswahl[]; gewaehlt: string | null };
 
 const NAMEN_MAX = 4;
+/** Der Wartungsplan je Herkunft; was hier steht, gehört zur Sanität. Bei Objekten ist beides offen. */
+const PLAN = { medizin: START.art.medizin, bz: START.art.bz, sauerstoff: START.art.sauerstoff, objekt: null };
 const OHNE_ANGABEN = { hersteller: "", typ: "", seriennr: "", hiorgId: "" };
 
 /** IDA-559: was im Lagerbuch angelegt ist und auf die Bestätigung der Wartung wartet, oben auf Übersicht und Geräteliste. */
@@ -67,11 +70,11 @@ function LagerbuchUebernahme({ geraete, gruppen, arten, gewaehlt, onSchliessen }
   const markiert = geraete.filter((g) => ids.includes(g.id));
   const einzeln = markiert.length === 1 ? markiert[0] : null;
   const angaben = (einzeln && alleAngaben[einzeln.id]) ?? OHNE_ANGABEN;
-  // Vorbelegt, solange niemand selbst gewählt hat: Medizingeräte gehören zur Sanität und haben eine MTK.
-  const medizin = markiert.length > 0 && markiert.every((g) => g.medizin);
-  const vorschlag = (l: readonly { id: string }[], id: string) => (medizin && l.some((x) => x.id === id) ? id : null);
-  const gruppeId = gruppeWahl ?? vorschlag(gruppen, START.gruppe.sanitaet) ?? gewaehlt ?? gruppen[0]?.id ?? "";
-  const artId = artWahl ?? vorschlag(arten, START.art.medizin);
+  // Vorbelegt, solange niemand selbst gewählt hat; der Plan nur, wenn er für alle markierten derselbe ist.
+  const plaene = new Set(markiert.map((g) => PLAN[g.herkunft]));
+  const vorschlag = (l: readonly { id: string }[], id: string | null) => l.find((x) => x.id === id)?.id ?? null;
+  const gruppeId = gruppeWahl ?? vorschlag(gruppen, plaene.size > 0 && !plaene.has(null) ? START.gruppe.sanitaet : null) ?? gewaehlt ?? gruppen[0]?.id ?? "";
+  const artId = artWahl ?? vorschlag(arten, plaene.size === 1 ? [...plaene][0] : null);
 
   const fehlt: Record<string, string | false> = { ids: markiert.length === 0 && "Markiere mindestens ein Gerät.", artId: !artId && "Wähl einen Wartungsplan." };
   const feld = (f: string) => {
@@ -136,7 +139,7 @@ function LagerbuchUebernahme({ geraete, gruppen, arten, gewaehlt, onSchliessen }
             {text(einzeln, "hersteller", "Hersteller")}
             {text(einzeln, "typ", "Typ")}
             {text(einzeln, "seriennr", "Seriennummer")}
-            {einzeln.hiorgId ? <Form.Item label="HiOrg-ID">{einzeln.hiorgId}</Form.Item> : text(einzeln, "hiorgId", "HiOrg-ID")}
+            {einzeln.hiorgId ? <Form.Item label="HiOrg-ID">{einzeln.hiorgId}</Form.Item> : einzeln.herkunft !== "sauerstoff" && text(einzeln, "hiorgId", "HiOrg-ID")}
           </>
         )}
       </Form>

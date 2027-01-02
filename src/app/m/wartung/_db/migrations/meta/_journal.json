@@ -85,6 +85,13 @@
       "when": 1798834244636,
       "tag": "0011_hiorg_id",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798899975937,
+      "tag": "0012_bz_sauerstoff",
+      "breakpoints": true
     }
   ]
 }

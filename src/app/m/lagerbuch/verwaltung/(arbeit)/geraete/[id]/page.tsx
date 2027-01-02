@@ -11,15 +11,8 @@ import { SeitenKopf } from "../../../../_ui/SeitenKopf";
 import { Dienst } from "../../../../_ui/Dienst";
 import { Abschnitt, Gruppe, Zeile } from "../../../../_ui/fachblatt/Liste";
 import { GeraetForm } from "./GeraetForm";
-import { moduleUrl } from "@/core/shell/moduleUrl";
-import { UNBESTAETIGT, wartungsstand, type Wartungsstand } from "../../../../_lib/wartungsgeraete";
+import { aktenAdresse, UNBESTAETIGT, wartungsstand, type Wartungsstand } from "../../../../_lib/wartungsgeraete";
 import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
-
-/** IDA-477: die Akte in der Gerätewartung, wenn es eine gibt; ohne Adresse der Wartung kein Verweis. */
-function aktenAdresse(akte: string | undefined): string | null {
-  const basis = moduleUrl("wartung");
-  return akte && basis ? `${basis.replace(/\/$/, "")}/geraete/${akte}` : null;
-}
 
 export const dynamic = "force-dynamic";
 
@@ -91,7 +84,7 @@ export default async function GeraetblattSeite({
 }) {
   await requireLagerbuchAdmin();
   const { id } = await params;
-  return geraetSeitenInhalt(getDb(), id, new Date(), wartungsstand());
+  return geraetSeitenInhalt(getDb(), id, new Date(), wartungsstand("geraete"));
 }
 
 export const metadata = { title: "Gerät" };

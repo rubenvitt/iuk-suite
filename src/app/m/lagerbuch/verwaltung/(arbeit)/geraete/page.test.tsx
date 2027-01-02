@@ -88,10 +88,10 @@ describe("Geräte-Seite", () => {
     geraetAnlegen({ id: "da", typ: "medizin" });
     geraetAnlegen({ id: "aus", typ: "objekt", aktiv: false });
     akten.mockReturnValue(new Map([["da", "akte-1"]]));
-    expect(Object.fromEntries(zeilen(wartungsstand(t.db)).map((z) => [z.id, z.hinweis]))).toEqual({ neu: "Wartung muss noch bestätigen", da: null, aus: null });
+    expect(Object.fromEntries(zeilen(wartungsstand("geraete", t.db)).map((z) => [z.id, z.hinweis]))).toEqual({ neu: "Wartung muss noch bestätigen", da: null, aus: null });
     akten.mockImplementation(() => { throw new Error("Wartung weg"); });
     const fehler = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(zeilen(wartungsstand(t.db)).map((z) => z.hinweis)).toEqual([null, null, null]);
+    expect(zeilen(wartungsstand("geraete", t.db)).map((z) => z.hinweis)).toEqual([null, null, null]);
     fehler.mockRestore();
   });
 

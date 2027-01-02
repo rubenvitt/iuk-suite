@@ -168,6 +168,11 @@ describe("Flaschenblatt als Server Component", () => {
     expect(kopf(o2FlascheInhalt(t.db, "flasche-ohne")).beschreibung).toBe("noch nicht gemessen");
   });
 
+  it("IDA-559: wartet auf die Bestätigung der Wartung", () => {
+    expect(kopf(o2FlascheInhalt(t.db, "flasche-ohne", { akten: new Map(), offen: new Set(["flasche-ohne"]) })).beschreibung)
+      .toBe("noch nicht gemessen, Wartung muss noch bestätigen");
+  });
+
   it("nennt eine stillgelegte Flasche zuerst so", () => {
     t.sqlite.prepare("update o2_flaschen set aktiv = 0 where id = 'flasche-1'").run();
     const { beschreibung, aktionen } = kopf(o2FlascheInhalt(t.db, "flasche-1"));

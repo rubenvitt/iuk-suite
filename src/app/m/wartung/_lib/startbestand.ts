@@ -19,6 +19,9 @@ export const START = {
     /** `0009_lagerbuch.sql` (IDA-477). */
     medizin: "5d1c0b7e-6f0a-4a43-9c1e-2b8f3a7d4e02",
     trinkwasserschlauch: "5d1c0b7e-6f0a-4a43-9c1e-2b8f3a7d4e05",
+    /** `0012_bz_sauerstoff.sql` (IDA-559). */
+    bz: "5d1c0b7e-6f0a-4a43-9c1e-2b8f3a7d4e20",
+    sauerstoff: "5d1c0b7e-6f0a-4a43-9c1e-2b8f3a7d4e21",
   },
   /**
    * Was jemand anderes macht (`0006_pruefarten.sql`, IDA-368). Was man selbst macht, wurde mit

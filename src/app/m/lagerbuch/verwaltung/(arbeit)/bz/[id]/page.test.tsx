@@ -233,6 +233,8 @@ describe("BZ-Geräteblatt als Server Component", () => {
   it("sagt im Kopf, was ansteht, und reicht nur primitive Editor-Daten weiter", () => {
     const seite = bzGeraetInhalt(t.db, "bz-1", NOW);
     expect(kopf(seite).beschreibung).toBe("nächste Kontrolle 06.09. 14:00, ein Akku hält 30 Tage");
+    // IDA-559
+    expect(kopf(bzGeraetInhalt(t.db, "bz-1", NOW, { akten: new Map(), offen: new Set(["bz-1"]) })).beschreibung).toMatch(/, Wartung muss noch bestätigen$/);
     expect(kopf(seite).zurueck).toEqual({ titel: "Blutzucker", href: "/verwaltung/bz" });
 
     const editor = elementeVomTyp(seite, ReferenzEditor)[0]!.props as { geraet: BzEditorWerte; lagerorte: unknown[]; faecher: unknown };

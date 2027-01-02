@@ -67,7 +67,8 @@ function vorher() {
   e.run("e-dguv", "ap1", "erledigt", START.pruefart.dguv, "Elektroprüfung", "2026-04-14", 90);
   e.run("e-box", "box", "pruefung", QUARTAL, "Quartalsprüfung", "2026-11-01", 80);
   roh.prepare("DELETE FROM audit_outbox").run();
-  migrate(db, { migrationsFolder: ORDNER });
+  // Spätere Migrationen legen wieder Pläne an und stünden damit im Protokoll.
+  migrate(db, { migrationsFolder: bisVor("0012_bz_sauerstoff") });
   return roh;
 }
 

@@ -3,7 +3,7 @@
  * ohne doppelte Pflege prüfen kann. Dieselbe Bauform wie `fahrzeuge/_lib/bereitstellung.ts` — ein anderes
  * Modul liest weder diese Datenbank noch ihr Schema, sondern nur, was hier herausgegeben wird.
  *
- * Herausgegeben werden ALLE Geräte, auch die deaktivierten: der Empfänger muss unterscheiden können, ob ein
+ * Herausgegeben werden ALLE Geräte, BZ-Geräte und Sauerstoffflaschen (IDA-559), auch die deaktivierten: der Empfänger muss unterscheiden können, ob ein
  * Gerät ausgemustert ist (bei sich ausmustern) oder es nie gab. Barcode, Anmerkung, Selbsttest und Pflichtgerät
  * bleiben hier — sie gehören zum Fahrzeug-Check, nicht zur Prüffrist.
  *
@@ -13,15 +13,24 @@
  */
 import { and, eq, ne, or, isNull } from "drizzle-orm";
 import { getDb, type DB } from "../_db/client";
-import { geraete, lagerorte, tokens } from "../_db/schema";
+import { bzGeraete, geraete, lagerorte, o2Flaschen, tokens } from "../_db/schema";
 import { reichweiteAus, type Reichweite } from "./helferBereich";
 import { istLagerSchrank } from "./lesepfade/orte";
 import { kartenEtikett } from "./zugangHerkunft";
 import { ENTNAHMEBOX_ID, istEchterKalendertag, TAG_REGEX } from "./konstanten";
 
+/**
+ * Die drei Bestände haben je eine eigene Tabelle, ihre IDs sind also nur dort eindeutig. Nach außen tragen BZ-Geräte
+ * und Flaschen deshalb einen Vorsatz; `:` kommt in keiner nanoid vor. Geräte behalten ihre nackte ID (Verknüpfungen von früher).
+ */
+export const VORSATZ = { geraete: "", bz: "bz:", sauerstoff: "o2:" } as const;
+export type Bestand = keyof typeof VORSATZ;
+
 export interface BereitgestelltesGeraet {
+  /** Mit `VORSATZ` des Bestands. */
   id: string;
-  typ: "medizin" | "objekt";
+  /** Die Herkunft: `medizin` und `objekt` aus `geraete`, sonst der eigene Bestand. */
+  typ: "medizin" | "objekt" | "bz" | "sauerstoff";
   name: string;
   /** Die Einheit, auf der es steht: das Fahrzeug, die Tasche oder das Lager (bei einem Schrank dessen Lager). */
   einheit: {
@@ -52,7 +61,12 @@ export function bereitgestellteGeraete(db: DB = getDb()): BereitgestelltesGeraet
     for (let tiefe = 0; o?.parentId && tiefe < 8; tiefe++) o = orte.get(o.parentId) ?? o;
     return o;
   };
-  return db.select().from(geraete).all().map((g) => {
+  const zeilen = [
+    ...db.select().from(geraete).all(),
+    ...db.select().from(bzGeraete).all().map((g) => ({ ...g, id: VORSATZ.bz + g.id, typ: "bz" as const, mtkFaellig: null })),
+    ...db.select().from(o2Flaschen).all().map((g) => ({ ...g, id: VORSATZ.sauerstoff + g.id, typ: "sauerstoff" as const, hiorgId: null, mtkFaellig: null })),
+  ];
+  return zeilen.map((g) => {
     const o = einheitVon(g.lagerortId);
     const typ = o?.typ === "fahrzeug" ? "fahrzeug" : "lager";
     return {
@@ -100,7 +114,11 @@ export function mtkAusWartung(geraetId: string, faellig: string, db: DB = getDb(
   return r.changes > 0;
 }
 
-/** Die HiOrg-ID, die die Wartung beim Bestätigen nachträgt (IDA-559). Eine schon eingetragene Nummer bleibt. */
-export function hiorgIdAusWartung(geraetId: string, hiorgId: string, db: DB = getDb()): void {
-  db.update(geraete).set({ hiorgId }).where(and(eq(geraete.id, geraetId), or(isNull(geraete.hiorgId), eq(geraete.hiorgId, "")))).run();
+/** Die HiOrg-ID, die die Wartung beim Bestätigen nachträgt (IDA-559). Eine schon eingetragene Nummer bleibt; Flaschen haben keine. */
+export function hiorgIdAusWartung(id: string, hiorgId: string, db: DB = getDb()): void {
+  if (id.startsWith(VORSATZ.sauerstoff)) throw new Error("Eine Sauerstoffflasche hat keine HiOrg-ID.");
+  const bz = id.startsWith(VORSATZ.bz);
+  const tabelle = bz ? bzGeraete : geraete;
+  db.update(tabelle).set({ hiorgId })
+    .where(and(eq(tabelle.id, bz ? id.slice(VORSATZ.bz.length) : id), or(isNull(tabelle.hiorgId), eq(tabelle.hiorgId, "")))).run();
 }

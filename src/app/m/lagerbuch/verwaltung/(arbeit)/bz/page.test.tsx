@@ -1,9 +1,11 @@
+import { eq } from "drizzle-orm";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { bzGeraete, bzKontrollen, lagerorte } from "../../../_db/schema";
 import { migrierteTestDb } from "../../../_db/testdb";
 import { SeitenKopf } from "../../../_ui/SeitenKopf";
 import { DingListe, type DingZeile } from "../geraete/DingListe";
+import type { Wartungsstand } from "../../../_lib/wartungsgeraete";
 import { bzSeitenInhalt } from "./page";
 
 function elementeVomTyp(wert: ReactNode, typ: unknown): ReactElement[] {
@@ -19,7 +21,7 @@ const NOW = new Date("2026-08-12T12:00:00Z");
 let t: ReturnType<typeof migrierteTestDb>;
 
 /** Was die Liste bekommt. */
-const zeilen = (): DingZeile[] => (elementeVomTyp(bzSeitenInhalt(t.db, NOW), DingListe)[0]!.props as { zeilen: DingZeile[] }).zeilen;
+const zeilen = (wartung?: Wartungsstand): DingZeile[] => (elementeVomTyp(bzSeitenInhalt(t.db, NOW, wartung), DingListe)[0]!.props as { zeilen: DingZeile[] }).zeilen;
 
 /** Ein Lagerort ist Pflicht — bzGeraete.lagerortId ist ein Fremdschlüssel. */
 function lagerortAnlegen(): void {
@@ -79,6 +81,17 @@ describe("Blutzucker-Seite", () => {
       id: "bz-neu", faellig: true, rot: true, rang: -99_999, termin: "noch nie geprüft", zuletzt: null,
       kontrolle: "/verwaltung/bz/bz-neu/kontrolle",
     })]);
+  });
+
+  it("IDA-559: nennt die fehlende Bestätigung neben dem Hinweis zum Gerät", () => {
+    t = migrierteTestDb("lagerbuch-bz-wartung-");
+    lagerortAnlegen();
+    bzGeraetAnlegen("bz-1");
+    bzGeraetAnlegen("bz-2");
+    t.db.update(bzGeraete).set({ beachtungHinweis: "Display flackert" }).where(eq(bzGeraete.id, "bz-1")).run();
+    const stand = { akten: new Map(), offen: new Set(["bz-1", "bz-2"]) };
+    expect(Object.fromEntries(zeilen(stand).map((z) => [z.id, z.hinweis]))).toEqual({ "bz-1": "Display flackert, Wartung muss noch bestätigen", "bz-2": "Wartung muss noch bestätigen" });
+    expect(zeilen().map((z) => z.hinweis)).toEqual(expect.arrayContaining(["Display flackert", null]));
   });
 
   it("reicht ein Gerät außer Dienst als solches durch", () => {

@@ -1,3 +1,4 @@
+import { Button } from "antd";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { getDb, type DB } from "../../../../_db/client";
@@ -6,6 +7,7 @@ import {
 } from "../../../../_lib/lesepfade/bz";
 import { verwaltungDetailPfad } from "../../../../_lib/verwaltungPfad";
 import { fmtTs } from "../../../../_lib/zeit";
+import { aktenAdresse, UNBESTAETIGT, wartungsstand, type Wartungsstand } from "../../../../_lib/wartungsgeraete";
 import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 import { Dienst } from "../../../../_ui/Dienst";
 import f from "../../../../_ui/fachblatt/fachblatt.module.css";
@@ -55,10 +57,11 @@ function editorWerte(
   };
 }
 
-export function bzGeraetInhalt(db: DB, id: string, jetzt: Date): ReactNode {
+export function bzGeraetInhalt(db: DB, id: string, jetzt: Date, wartung: Wartungsstand | null = null): ReactNode {
   const detail = bzGeraetDetail(db, id, jetzt);
   if (!detail) notFound();
   const { geraet, faelligkeit, akku, logbuch, beachtung } = detail;
+  const akte = aktenAdresse(wartung?.akten.get(id));
   return (
     <>
       <SeitenKopf
@@ -68,11 +71,13 @@ export function bzGeraetInhalt(db: DB, id: string, jetzt: Date): ReactNode {
           faelligkeit.nieGeprueft ? (faelligkeit.nieBestanden ? "noch nie bestanden" : "noch nie geprüft")
             : faelligkeit.faelligAm ? `nächste Kontrolle ${fmtTs(faelligkeit.faelligAm)}` : null,
           akku.tageDurchschnitt === null ? null : `ein Akku hält ${Math.round(akku.tageDurchschnitt)} Tage`,
+          wartung?.offen.has(id) ? UNBESTAETIGT : null,
         ].filter(Boolean).join(", ")}
         zurueck={{ titel: "Blutzucker", href: "/verwaltung/bz" }}
         aktionen={(
           <>
             <LinkKnopf primaer href={verwaltungDetailPfad("bz", geraet.id, "kontrolle")}>Kontrolle</LinkKnopf>
+            {akte ? <Button href={akte}>Zur Wartungsakte</Button> : null}
             <Dienst art="bzGeraet" id={geraet.id} name={geraet.name} aktiv={geraet.aktiv} />
           </>
         )}
@@ -97,7 +102,7 @@ export default async function BzGeraetPage({
 }) {
   await requireLagerbuchAdmin();
   const { id } = await params;
-  return bzGeraetInhalt(getDb(), id, new Date());
+  return bzGeraetInhalt(getDb(), id, new Date(), wartungsstand("bz"));
 }
 
 export const metadata = { title: "BZ-Gerät" };

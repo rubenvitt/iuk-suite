@@ -10,6 +10,10 @@ const { revalidiert, adminRiegel } = vi.hoisted(() => ({
   adminRiegel: vi.fn<() => Promise<unknown>>(),
 }));
 
+// IDA-559: der Abgleich selbst hat eigene Tests (`wartung/_lib/lagerbuch.test.ts`).
+const abgleich = vi.hoisted(() => vi.fn());
+vi.mock("@/app/m/wartung/_lib/lagerbuchLauf", () => ({ lagerbuchAbgleichen: () => abgleich() }));
+
 vi.mock("next/cache", () => ({
   revalidatePath: (pfad: string) => { revalidiert.push(pfad); },
 }));
@@ -43,6 +47,7 @@ const detailPfad = (id: string) => `${LISTENPFAD}/${id}`;
 let t: TestDb;
 
 beforeEach(() => {
+  abgleich.mockClear();
   vi.useFakeTimers();
   vi.setSystemTime(JETZT);
   revalidiert.length = 0;
@@ -112,6 +117,7 @@ describe("flascheSpeichern", () => {
     }, t.db);
 
     expect(erg).toMatchObject({ ok: true });
+    expect(abgleich).toHaveBeenCalledOnce();
     const { id } = wert<{ id: string }>(erg);
     expect(t.db.select().from(o2Flaschen).where(eq(o2Flaschen.id, id)).get())
       .toMatchObject({
@@ -278,6 +284,7 @@ describe("setFlascheAktiv", () => {
 
     expect(erg).toEqual({ ok: true });
     expect(flasche()?.aktiv).toBe(false);
+    expect(abgleich).toHaveBeenCalledOnce();
     expect(revalidiert).toEqual([LISTENPFAD, detailPfad(FLASCHE_ID)]);
   });
 

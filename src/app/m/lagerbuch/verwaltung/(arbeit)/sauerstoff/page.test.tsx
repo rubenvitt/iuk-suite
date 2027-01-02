@@ -1,9 +1,13 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { lagerorte, o2Flaschen, o2Messungen } from "../../../_db/schema";
 import { migrierteTestDb } from "../../../_db/testdb";
 import { DingListe, type DingZeile } from "../geraete/DingListe";
+import { wartungsstand, type Wartungsstand } from "../../../_lib/wartungsgeraete";
 import { sauerstoffSeitenInhalt } from "./page";
+
+const akten = vi.hoisted(() => vi.fn<() => Map<string, string>>());
+vi.mock("@/app/m/wartung/_lib/bereitstellung", () => ({ aktenZuLagerbuch: akten, wartungsgeraeteAufFahrzeug: () => [] }));
 
 // elementeVomTyp: wortgleich aus Task 4 Step 1 uebernommen (bz/page.test.tsx).
 function elementeVomTyp(wert: ReactNode, typ: unknown): ReactElement[] {
@@ -17,7 +21,7 @@ function elementeVomTyp(wert: ReactNode, typ: unknown): ReactElement[] {
 let t: ReturnType<typeof migrierteTestDb>;
 
 /** Was die Liste bekommt. */
-const zeilen = (): DingZeile[] => (elementeVomTyp(sauerstoffSeitenInhalt(t.db), DingListe)[0]!.props as { zeilen: DingZeile[] }).zeilen;
+const zeilen = (wartung?: Wartungsstand): DingZeile[] => (elementeVomTyp(sauerstoffSeitenInhalt(t.db, wartung), DingListe)[0]!.props as { zeilen: DingZeile[] }).zeilen;
 
 function lagerortAnlegen(): void {
   t.db.insert(lagerorte).values({
@@ -59,6 +63,18 @@ describe("Sauerstoff-Seite", () => {
     flascheAnlegen("f-1");
     messungAnlegen("m-1", "f-1", 20);   // 10 % von 200 bar
     expect(zeilen()[0]).toMatchObject({ faellig: true, druck: { bar: 20, prozent: 10, wechseln: true, abBar: 50 } });
+  });
+
+  it("IDA-559: sagt, welche Flasche die Wartung noch bestätigen muss; eine gleichnamige ID bei den Geräten zählt nicht", () => {
+    t = migrierteTestDb("lagerbuch-o2-wartung-");
+    lagerortAnlegen();
+    flascheAnlegen("f-1");
+    flascheAnlegen("f-2");
+    flascheAnlegen("f-aus", false);
+    akten.mockReturnValue(new Map([["f-1", "akte-geraet"], ["o2:f-2", "akte-2"]]));
+    const stand = wartungsstand("sauerstoff", t.db)!;
+    expect(stand).toEqual({ akten: new Map([["f-2", "akte-2"]]), offen: new Set(["f-1"]) });
+    expect(Object.fromEntries(zeilen(stand).map((z) => [z.id, z.hinweis]))).toEqual({ "f-1": "Wartung muss noch bestätigen", "f-2": null, "f-aus": null });
   });
 
   it("reicht eine Flasche außer Dienst als solche durch", () => {

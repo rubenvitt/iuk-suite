@@ -10,9 +10,9 @@ vi.mock("../_actions/verwaltung", () => ({ lagerbuchUebernehmenAction: aktion })
 import { START } from "../_lib/startbestand";
 import { LagerbuchWartende } from "./LagerbuchUebernahme";
 
-afterEach(unmount);
+afterEach(async () => { await unmount(); aktion.mockClear(); });
 
-const geraet = (id: string, medizin: boolean) => ({ id, name: id, medizin, mtkFaellig: medizin ? "2027-03-01" : null, ortArt: "lager" as const, ort: "Lager", fach: "", hiorgId: "" });
+const geraet = (id: string, herkunft: "medizin" | "objekt" | "bz" | "sauerstoff") => ({ id, name: id, herkunft, mtkFaellig: herkunft === "medizin" ? "2027-03-01" : null, ortArt: "lager" as const, ort: "Lager", fach: "", hiorgId: "" });
 const knopf = (text: string) => Array.from(document.querySelectorAll<HTMLElement>("button")).filter((b) => b.textContent === text).at(-1)!;
 const gewaehlt = () => Array.from(document.querySelectorAll('[role="radio"][aria-checked="true"]')).map((b) => b.textContent);
 const haken = (id: string) => document.querySelector<HTMLElement>(`input[type="checkbox"][value="${id}"]`)!;
@@ -21,7 +21,7 @@ it("belegt nur bei Medizingeräten Sanität und Medizingerät vor und verlangt s
   await mount(
     <App>
       <LagerbuchWartende
-        geraete={[geraet("Defi", true), geraet("Trage", false)]} gewaehlt={null}
+        geraete={[geraet("Defi", "medizin"), geraet("Trage", "objekt")]} gewaehlt={null}
         gruppen={[{ id: START.gruppe.technik, name: "Technik" }, { id: START.gruppe.sanitaet, name: "Sanität" }]}
         arten={[{ id: START.art.medizin, name: "Medizingeräte", einzahl: "Medizingerät", ikone: "heart-pulse" }]}
       />
@@ -57,4 +57,26 @@ it("belegt nur bei Medizingeräten Sanität und Medizingerät vor und verlangt s
   await clickElement(haken("Trage"));
   await clickElement(knopf("Bestätigen"));
   expect(aktion).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ids: ["Defi"], seriennr: "S-1", gruppeId: START.gruppe.sanitaet, artId: START.art.medizin }));
+});
+
+it("belegt je Bestand den eigenen Wartungsplan vor, gemischt nur die Gruppe; eine Flasche hat keine HiOrg-ID", async () => {
+  await mount(
+    <App>
+      <LagerbuchWartende
+        geraete={[geraet("Accu", "bz"), geraet("Flasche", "sauerstoff")]} gewaehlt={null}
+        gruppen={[{ id: START.gruppe.technik, name: "Technik" }, { id: START.gruppe.sanitaet, name: "Sanität" }]}
+        arten={[{ id: START.art.bz, name: "BZ-Geräte", einzahl: "BZ-Gerät", ikone: "water" }, { id: START.art.sauerstoff, name: "Sauerstoffflaschen", einzahl: "Sauerstoffflasche", ikone: "wind" }]}
+      />
+    </App>,
+  );
+  await clickElement(knopf("Bestätigen"));
+  await clickElement(haken("Accu"));
+  expect(gewaehlt()).toEqual(["Sanität", "BZ-Geräte"]);
+  expect(document.getElementById("gw-lb-hiorgId")).not.toBeNull();
+  await clickElement(haken("Flasche"));
+  expect(gewaehlt()).toEqual(["Sanität"]);
+  await clickElement(haken("Accu"));
+  expect(gewaehlt()).toEqual(["Sanität", "Sauerstoffflaschen"]);
+  expect(document.getElementById("gw-lb-seriennr")).not.toBeNull();
+  expect(document.getElementById("gw-lb-hiorgId")).toBeNull();
 });

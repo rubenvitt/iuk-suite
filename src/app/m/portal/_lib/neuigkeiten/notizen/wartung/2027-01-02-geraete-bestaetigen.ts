@@ -9,9 +9,9 @@ const notiz: Releasenotiz = {
   titel: "Geräte aus dem Lagerbuch bestätigen",
   inhalt: [
     absatz(
-      "Neue Geräte aus dem Lagerbuch warten jetzt oben in der Übersicht und unter Geräte, auch Medizingeräte. " +
-        "Über „Bestätigen“ wählst du Gruppe und Wartungsplan und trägst Hersteller, Typ und Seriennummer nach. " +
-        "Bis dahin erinnert das Lagerbuch weiter an MTK und Ablaufdatum.",
+      "Neue Geräte aus dem Lagerbuch warten jetzt oben in der Übersicht und unter Geräte, auch Medizingeräte, BZ-Geräte und Sauerstoffflaschen. " +
+        "Über „Bestätigen“ wählst du Gruppe und Wartungsplan und trägst die Seriennummer nach. " +
+        "An MTK, Ablauf, Kontrollen und Druck erinnert das Lagerbuch weiter.",
     ),
   ],
 };
