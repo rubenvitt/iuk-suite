@@ -25,10 +25,14 @@ const geraet = (id: string, ort: string, staende: FristStand[], zustand: Zustand
 }) as unknown as GeraetZeile;
 
 let GERAETE: GeraetZeile[] = [];
+let WARTEND: unknown[] = [];
+vi.mock("../_lib/lagerbuchLauf", () => ({ wartendeGeraete: () => WARTEND }));
+vi.mock("../_actions/verwaltung", () => ({ lagerbuchUebernehmenAction: vi.fn() }));
 
 vi.mock("../_lib/daten", async (orig) => ({
   ...(await orig<typeof import("../_lib/daten")>()),
   ladeGruppen: () => [],
+  ladeArten: () => [],
   ladeGeraete: () => GERAETE,
 }));
 
@@ -60,5 +64,13 @@ describe("Übersicht der Gerätewartung", () => {
   it("ist nichts dran, sagt es der Titel", async () => {
     GERAETE = [geraet("d", "Lager 1", [stand("wartung", "Wartung", "ok")], "ok")];
     expect(await html()).toContain("Alles gewartet");
+  });
+
+  it("IDA-559: was im Lagerbuch auf Bestätigung wartet, steht da, und dann ist nicht „alles gewartet“", async () => {
+    WARTEND = [{ id: "lb", name: "Spineboard", medizin: false, mtkFaellig: null, ortArt: "lager", ort: "Lager 1", fach: "", hiorgId: "" }];
+    const h = await html();
+    expect(h).toContain("1 Gerät aus dem Lagerbuch bestätigen");
+    expect(h).toContain("Spineboard");
+    expect(h).not.toContain("Alles gewartet");
   });
 });

@@ -37,7 +37,7 @@ import { entferneUnterlage, entferneUnterlagen, legeUnterlageAusDateiAb } from "
 import { eingangAusBytes, schliesseEingang } from "./eingang";
 import { MB, UNTERLAGE_MAX_BYTES } from "./unterlagenGrenzen";
 import { mitFahrzeugbezug } from "./fahrzeugbezug";
-import { bereitgestellteGeraete } from "@/app/m/lagerbuch/_lib/bereitstellung";
+import { bereitgestellteGeraete, hiorgIdAusWartung } from "@/app/m/lagerbuch/_lib/bereitstellung";
 import { uebernehmen } from "./lagerbuch";
 import { lagerbuchAbgleichen } from "./lagerbuchLauf";
 import type { Ergebnis } from "./typen";
@@ -201,11 +201,20 @@ export const geraetLoeschenVorgang = (z: Akteur, id: unknown) => ausfuehren(z, a
   await entferneUnterlagen(unterlagen);
 });
 
-/** Geräte aus dem Lagerbuch übernehmen (IDA-477, der „Haken“) — in eine Gruppe, die man verwaltet. */
+/**
+ * Geräte aus dem Lagerbuch bestätigen (IDA-477, IDA-559) — in eine Gruppe, die man verwaltet. Die HiOrg-ID führt das
+ * Lagerbuch: sie wird dort nachgetragen, und scheitert das, entsteht auch keine Akte. Der Abgleich holt sie herüber.
+ */
 export const lagerbuchUebernehmenVorgang = (z: Akteur, eingabe: unknown) => ausfuehren(z, ({ rechte }) => {
   const e = geprueft(lagerbuchUebernahme, eingabe);
   if (!verwaltetGruppe(rechte, e.gruppeId)) throw new Abgelehnt("Diese Gruppe verwaltest du nicht.", "gruppeId");
-  uebernehmen(getDb(), e.ids, { gruppeId: e.gruppeId, artId: e.artId }, bereitgestellteGeraete(), bereitgestellteFahrzeuge().fahrzeuge, Date.now());
+  const { ids, hiorgId, ...ziel } = e;
+  const akten = getDb().transaction(() => {
+    const neu = uebernehmen(getDb(), ids, ziel, bereitgestellteGeraete(), bereitgestellteFahrzeuge().fahrzeuge, Date.now());
+    if (hiorgId) hiorgIdAusWartung(ids[0], hiorgId);
+    return neu;
+  });
+  return { ok: true, ...(akten.length === 1 ? { id: akten[0] } : {}) };
 });
 
 export const erledigtEintragenVorgang = (z: Akteur, geraetId: unknown, eingabe: unknown) => ausfuehren(z, ({ viewer, rechte }) => {

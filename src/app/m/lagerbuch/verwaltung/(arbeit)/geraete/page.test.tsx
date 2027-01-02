@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { geraete, lagerorte } from "../../../_db/schema";
 import { migrierteTestDb } from "../../../_db/testdb";
+import { wartungsstand, type Wartungsstand } from "../../../_lib/wartungsgeraete";
 import { DingListe, type DingZeile } from "./DingListe";
 import { geraeteSeitenInhalt } from "./page";
 
@@ -15,11 +16,17 @@ function elementeVomTyp(wert: ReactNode, typ: unknown): ReactElement[] {
   return [...treffer, ...elementeVomTyp(kinder, typ)];
 }
 
+const akten = vi.hoisted(() => vi.fn<() => Map<string, string>>());
+vi.mock("@/app/m/wartung/_lib/bereitstellung", async (orig) => ({
+  ...(await orig<typeof import("@/app/m/wartung/_lib/bereitstellung")>()),
+  aktenZuLagerbuch: akten,
+}));
+
 const NOW = new Date("2026-08-12T12:00:00Z");
 let t: ReturnType<typeof migrierteTestDb>;
 
 /** Was die Liste bekommt. */
-const zeilen = (): DingZeile[] => (elementeVomTyp(geraeteSeitenInhalt(t.db, NOW), DingListe)[0]!.props as { zeilen: DingZeile[] }).zeilen;
+const zeilen = (wartung: Wartungsstand | null = null): DingZeile[] => (elementeVomTyp(geraeteSeitenInhalt(t.db, NOW, wartung), DingListe)[0]!.props as { zeilen: DingZeile[] }).zeilen;
 
 function lagerortAnlegen(): void {
   t.db.insert(lagerorte).values({
@@ -72,6 +79,20 @@ describe("Geräte-Seite", () => {
       "g-alt": [true, true, "MTK seit 10 Tagen überfällig"],
       "o-alt": [true, true, "seit einem Tag abgelaufen"],
     });
+  });
+
+  it("IDA-559: sagt, was die Wartung noch bestätigen muss; ist sie nicht erreichbar, sagt sie nichts", () => {
+    t = migrierteTestDb("lagerbuch-geraete-wartung-");
+    lagerortAnlegen();
+    geraetAnlegen({ id: "neu", typ: "objekt" });
+    geraetAnlegen({ id: "da", typ: "medizin" });
+    geraetAnlegen({ id: "aus", typ: "objekt", aktiv: false });
+    akten.mockReturnValue(new Map([["da", "akte-1"]]));
+    expect(Object.fromEntries(zeilen(wartungsstand(t.db)).map((z) => [z.id, z.hinweis]))).toEqual({ neu: "Wartung muss noch bestätigen", da: null, aus: null });
+    akten.mockImplementation(() => { throw new Error("Wartung weg"); });
+    const fehler = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(zeilen(wartungsstand(t.db)).map((z) => z.hinweis)).toEqual([null, null, null]);
+    fehler.mockRestore();
   });
 
   it("nennt den Ort und merkt ein fehlendes Fach nur auf einer Einheit an", () => {

@@ -384,6 +384,13 @@ describe("Geräteseite als RSC", () => {
       expect(dienst.props).toEqual({ art: "geraet", id: "geraet-rsc", name: "RSC Defi", aktiv: true });
       expect(istRekursivJsonSicher(form.props)).toBe(true);
       expect(dynamic).toBe("force-dynamic");
+
+      // IDA-559: wartet auf Bestätigung, oder verweist auf die Akte.
+      const beschreibung = (wartung: Parameters<typeof geraetSeitenInhalt>[3]) => (elementeVomTyp(
+        geraetSeitenInhalt(testDb.db, "geraet-rsc", new Date("2026-08-07"), wartung), SeitenKopf,
+      )[0].props as { beschreibung?: string }).beschreibung;
+      expect(beschreibung({ akten: new Map(), offen: new Set(["geraet-rsc"]) })).toBe("Wartung muss noch bestätigen");
+      expect(beschreibung({ akten: new Map([["geraet-rsc", "akte-1"]]), offen: new Set() })).toBeUndefined();
     } finally {
       testDb.schliessen();
     }

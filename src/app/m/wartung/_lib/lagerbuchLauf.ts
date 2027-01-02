@@ -12,7 +12,7 @@ import { bereitgestellteGeraete, mtkAusWartung } from "@/app/m/lagerbuch/_lib/be
 import { getDb } from "../_db/client";
 import { loescheAbgelaufeneFotos } from "./fotoFrist";
 import { tagInZone } from "./heute";
-import { abgleichen, mtkFuerLagerbuch, type Abgleichsergebnis } from "./lagerbuch";
+import { abgleichen, mtkFuerLagerbuch, uebernehmbare, type Abgleichsergebnis } from "./lagerbuch";
 
 const TAKT_MS = 10 * 60_000;
 const ERSTLAUF_MS = 60_000;
@@ -32,6 +32,16 @@ export function lagerbuchAbgleichen(jetzt = Date.now()): (Abgleichsergebnis & { 
   } catch (fehler) {
     console.error("[wartung] Abgleich mit dem Lagerbuch fehlgeschlagen:", fehler instanceof Error ? fehler.message : fehler);
     return null;
+  }
+}
+
+/** Was auf Bestätigung wartet (IDA-559); ist das Lagerbuch nicht lesbar, steht die Seite ohne da. */
+export function wartendeGeraete(): ReturnType<typeof uebernehmbare> {
+  try {
+    return uebernehmbare(getDb(), bereitgestellteGeraete(), bereitgestellteFahrzeuge().fahrzeuge);
+  } catch (fehler) {
+    console.error("[wartung] Geräte des Lagerbuchs nicht lesbar:", fehler instanceof Error ? fehler.message : fehler);
+    return [];
   }
 }
 

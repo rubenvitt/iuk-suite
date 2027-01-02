@@ -14,7 +14,7 @@ import { GeraetKachel, nachOrt } from "./bausteine";
 import type { ArtAuswahl } from "./auswahl";
 import { GeraetAnlegen } from "./GeraetAnlegen";
 import { GruppenFilter } from "./GruppenFilter";
-import { LagerbuchUebernahme, type UebernehmbaresGeraet } from "./LagerbuchUebernahme";
+import { LagerbuchWartende, type UebernehmbaresGeraet } from "./LagerbuchUebernahme";
 import p from "./pult.module.css";
 
 const LAGEN = ["alle", "ueberfaellig", "bald", "mangel", "defekt", "unterwegs"] as const;
@@ -52,10 +52,10 @@ export function GeraeteListe({ zeilen, arten, gruppen, orte, fahrzeuge, verwalte
   gewaehlt: string | null;
   /** Aus `?frist=` und `?zustand=` (IDA-381). */
   filter: GeraeteFilter;
-  /** IDA-477: Geräte des Lagerbuchs ohne Akte, die sich übernehmen lassen (nur für Verwaltende). */
+  /** Geräte des Lagerbuchs, die auf Bestätigung warten (IDA-559, nur für Verwaltende). */
   lagerbuch?: UebernehmbaresGeraet[];
 }) {
-  const [dialog, setDialog] = useState<"neu" | "lagerbuch" | null>(null);
+  const [neu, setNeu] = useState(false);
   const [suche, setSuche] = useState("");
   const [lage, setLage] = useState<Lage>(filter.frist ?? (filter.zustand === "ok" ? null : filter.zustand) ?? "alle");
   const worte = suche.toLowerCase().split(/\s+/).filter(Boolean);
@@ -70,13 +70,12 @@ export function GeraeteListe({ zeilen, arten, gruppen, orte, fahrzeuge, verwalte
         aktionen={(
           <>
             {zeilen.length > 0 && <Input className={p.suche} allowClear prefix={<Icons8Ikone name="search" groesse={16} />} placeholder="Gerät suchen" aria-label="Gerät suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />}
-            {lagerbuch.length > 0 && <Button icon={<Icons8Ikone name="download" groesse={16} />} onClick={() => setDialog("lagerbuch")}>Aus dem Lagerbuch</Button>}
-            {verwalter && gruppen.length > 0 && <Button type="primary" icon={<Icons8Ikone name="plus" groesse={16} />} onClick={() => setDialog("neu")}>Gerät anlegen</Button>}
+            {verwalter && gruppen.length > 0 && <Button type="primary" icon={<Icons8Ikone name="plus" groesse={16} />} onClick={() => setNeu(true)}>Gerät anlegen</Button>}
           </>
         )}
       />
-      {dialog === "lagerbuch" && <LagerbuchUebernahme geraete={lagerbuch} gruppen={gruppen} arten={arten} gewaehlt={gewaehlt} onSchliessen={() => setDialog(null)} />}
-      {dialog === "neu" && <GeraetAnlegen gruppen={gruppen} gewaehlt={gewaehlt} arten={arten} orte={orte} fahrzeuge={fahrzeuge} onSchliessen={() => setDialog(null)} />}
+      <LagerbuchWartende geraete={lagerbuch} gruppen={gruppen} arten={arten} gewaehlt={gewaehlt} />
+      {neu && <GeraetAnlegen gruppen={gruppen} gewaehlt={gewaehlt} arten={arten} orte={orte} fahrzeuge={fahrzeuge} onSchliessen={() => setNeu(false)} />}
       {(gruppenWahl.length > 1 || lagen.length > 1) && (
         <div>
           <GruppenFilter wahl={gruppenWahl} gewaehlt={gewaehlt} />

@@ -4,6 +4,7 @@ import type { BzGeraetZeile } from "../../../_lib/lesepfade/bz";
 import type { GeraetZeile } from "../../../_lib/lesepfade/geraete";
 import type { O2FlascheZeile } from "../../../_lib/lesepfade/o2";
 import type { StandortAngabe } from "../../../_lib/konstanten";
+import { UNBESTAETIGT } from "../../../_lib/wartungsgeraete";
 import { fmtTs } from "../../../_lib/zeit";
 import { verwaltungDetailPfad } from "../../../_lib/verwaltungPfad";
 import { faelligText } from "../bz/bzAnzeige";
@@ -21,12 +22,13 @@ function ort(standort: StandortAngabe, fach: string | null | undefined, aktiv: b
   };
 }
 
-export function geraetDinge(zeilen: GeraetZeile[]): DingZeile[] {
+/** `offen`: Geräte, die die Gerätewartung noch bestätigen muss (IDA-559). */
+export function geraetDinge(zeilen: GeraetZeile[], offen?: ReadonlySet<string>): DingZeile[] {
   return zeilen.map((z) => ({
     id: z.id, name: z.name, nummer: z.barcode, hiorgId: z.hiorgId, aktiv: z.aktiv, href: verwaltungDetailPfad("geraete", z.id),
     ...ort(z.lagerortStandort, z.fachLabel, z.aktiv),
     faellig: !z.faelligkeit.keinDatum && z.faelligkeit.ampel !== "gruen", rot: !z.faelligkeit.keinDatum && z.faelligkeit.ampel === "rot",
-    rang: z.faelligkeit.tageBisFaellig ?? 99_999, termin: z.chip?.text ?? null, hinweis: null,
+    rang: z.faelligkeit.tageBisFaellig ?? 99_999, termin: z.chip?.text ?? null, hinweis: offen?.has(z.id) ? UNBESTAETIGT : null,
   }));
 }
 
