@@ -1,5 +1,5 @@
 import { baueBaum, versteckteAnzahl } from "../plan/baum";
-import type { PlanInhalt, Stelle, Verbindung } from "../plan/schema";
+import type { PlanInhalt, Querverbindung, Stelle, Verbindung } from "../plan/schema";
 import type { Darstellung, LayoutOptionen } from "./typen";
 
 /**
@@ -17,7 +17,10 @@ export interface Sicht {
   einklappbar(id: string): boolean;
   verbindung(id: string | null): Verbindung | null;
   tiefe(id: string): number;
+  /** Querverbindungen einer normal gezeichneten Stelle: `linien` beginnen hier, `verdeckt` nennt die ohne sichtbare Gegenstelle. */
+  quer(id: string): { linien: QuerLinie[]; verdeckt: { titel: string; verbindung: Verbindung }[] };
 }
+export interface QuerLinie { nach: string; verbindung: Verbindung }
 
 const KEINE = { links: [] as Stelle[], rechts: [] as Stelle[] };
 
@@ -49,7 +52,25 @@ export function baueSicht(inhalt: PlanInhalt, optionen: LayoutOptionen = {}): Si
   };
   wurzeln.forEach((w) => besuche(w, 0));
 
+  // Stabil sortiert: gleiche Daten, gleiches Bild — auch nach Umsortieren im Dokument.
+  const schluessel = (q: Querverbindung) => `${q.von}~${q.nach}~${q.verbindungId}`;
+  const querAlle = [...(inhalt.querverbindungen ?? [])].sort((a, b) => (schluessel(a) < schluessel(b) ? -1 : 1));
+  const gezeichnet = new Set(querAlle.length === 0 ? [] : sichtbar.filter((s) => darstellung(s.id) === "normal").map((s) => s.id));
+  const quer: Sicht["quer"] = (id) => {
+    const aus: ReturnType<Sicht["quer"]> = { linien: [], verdeckt: [] };
+    if (!gezeichnet.has(id)) return aus;
+    for (const q of querAlle) {
+      const verbindung = verbindungen.get(q.verbindungId);
+      if (!verbindung || (q.von !== id && q.nach !== id)) continue;
+      const gegen = q.von === id ? q.nach : q.von;
+      if (!gezeichnet.has(gegen)) aus.verdeckt.push({ titel: baum.stelle(gegen)?.titel ?? "", verbindung });
+      else if (q.von === id) aus.linien.push({ nach: gegen, verbindung });
+    }
+    return aus;
+  };
+
   return {
+    quer,
     wurzeln, sichtbar, kinder, seiten, darstellung,
     versteckt: (id) => (zu(id) ? versteckteAnzahl(baum, id) : 0),
     eingeklappt: zu,

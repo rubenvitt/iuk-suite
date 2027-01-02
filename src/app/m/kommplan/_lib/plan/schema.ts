@@ -26,7 +26,7 @@ export const LAENGE = { titel: 200, leiter: 120, kontakt: 200, typ: 40, rufname:
  * abgelehnter Aufruf sähe im Editor aus wie ein Netzfehler. 800 000 Byte UTF-8 lassen Luft für die
  * Kodierung des Aufrufs. Kosten: ein `JSON.stringify` je Prüfung, neben dem vollen `safeParse`.
  */
-export const GRENZE = { stellen: 500, verbindungen: 200, kontakte: 30, einheiten: 60, kanaele: 12, ebenen: 15, bytes: 800_000 } as const;
+export const GRENZE = { stellen: 500, verbindungen: 200, kontakte: 30, einheiten: 60, kanaele: 12, querverbindungen: 50, ebenen: 15, bytes: 800_000 } as const;
 export const ZU_GROSS = "Der Plan ist zu groß zum Speichern. Teile ihn auf mehrere Pläne auf.";
 /**
  * `ebenen` (Abnahme kommplan, Befund „Token-Druck blockiert"): die Aufteilung aufs Papier zeichnet je Probe den
@@ -65,6 +65,11 @@ export const stelleSchema = z.object({
   planVerweis: planVerweisSchema.optional(),
 }).strict();
 export const verbindungSchema = z.object({ id, art: z.enum(VERBINDUNGS_ARTEN), bezeichnung: z.string().max(LAENGE.bezeichnung) }).strict();
+/**
+ * Zusätzliche Verbindung zwischen zwei beliebigen Stellen (IDA-556), neben der Gliederung. Ungerichtet gemeint; `von` ist
+ * die Stelle, an der das Sechseck steht.
+ */
+export const querverbindungSchema = z.object({ von: id, nach: id, verbindungId: id }).strict();
 export const optionenSchema = z.object({
   leerzeilen: z.boolean(), vermerkVsNfD: z.boolean(), qrAufDruck: z.boolean(), schwarzweiss: z.boolean(),
 }).strict();
@@ -72,6 +77,7 @@ export const optionenSchema = z.object({
 type Roh = {
   stellen: z.infer<typeof stelleSchema>[];
   verbindungen: z.infer<typeof verbindungSchema>[];
+  querverbindungen?: z.infer<typeof querverbindungSchema>[];
 };
 
 function pruefeInvarianten(p: Roh, ctx: z.RefinementCtx): void {
@@ -104,6 +110,16 @@ function pruefeInvarianten(p: Roh, ctx: z.RefinementCtx): void {
       kanaele.add(k);
     });
   });
+  const paare = new Set<string>();
+  p.querverbindungen?.forEach((q, i) => {
+    const path = ["querverbindungen", i];
+    for (const ende of [q.von, q.nach]) if (!stellen.has(ende)) melde(path, `Stelle ${ende} der weiteren Verbindung existiert nicht`);
+    if (!verbindungen.has(q.verbindungId)) melde(path, `Verbindung ${q.verbindungId} existiert nicht`);
+    if (q.von === q.nach) melde(path, "Eine Stelle lässt sich nicht mit sich selbst verbinden.");
+    const paar = [...[q.von, q.nach].sort(), q.verbindungId].join("~");
+    if (paare.has(paar)) melde(path, "Diese beiden Stellen sind schon so verbunden.");
+    paare.add(paar);
+  });
   let zuTief = false;
   for (const s of p.stellen) {
     const gesehen = new Set<string>([s.id]);
@@ -126,6 +142,8 @@ export const planInhaltSchema = z.object({
   optionen: optionenSchema,
   stellen: z.array(stelleSchema).max(GRENZE.stellen, `Ein Plan darf höchstens ${GRENZE.stellen} Stellen haben. Teile ihn auf mehrere Pläne auf.`),
   verbindungen: z.array(verbindungSchema).max(GRENZE.verbindungen, `Ein Plan darf höchstens ${GRENZE.verbindungen} Verbindungen haben.`),
+  /** Ohne Vorgabewert, aus demselben Grund wie `planVerweis`: Altpläne bleiben Byte für Byte gleich. */
+  querverbindungen: z.array(querverbindungSchema).max(GRENZE.querverbindungen, `Ein Plan darf höchstens ${GRENZE.querverbindungen} weitere Verbindungen haben.`).optional(),
 }).strict().superRefine(pruefeInvarianten).superRefine(pruefeGroesse);
 
 export type Kontakt = z.infer<typeof kontaktSchema>;
@@ -133,6 +151,7 @@ export type Einheit = z.infer<typeof einheitSchema>;
 export type PlanVerweis = z.infer<typeof planVerweisSchema>;
 export type Stelle = z.infer<typeof stelleSchema>;
 export type Verbindung = z.infer<typeof verbindungSchema>;
+export type Querverbindung = z.infer<typeof querverbindungSchema>;
 export type PlanOptionen = z.infer<typeof optionenSchema>;
 export type PlanInhalt = z.infer<typeof planInhaltSchema>;
 

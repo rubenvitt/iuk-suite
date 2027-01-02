@@ -1,5 +1,5 @@
 import { gueltig, PlanFehler } from "./operationen";
-import type { PlanInhalt, Verbindung, VerbindungsArt } from "./schema";
+import type { PlanInhalt, Querverbindung, Verbindung, VerbindungsArt } from "./schema";
 
 /**
  * Die Verbindungen EINES Plans (Spec §4.2, §6.4). „Reserve" ist in der Legende, was weder Weg zur
@@ -7,20 +7,21 @@ import type { PlanInhalt, Verbindung, VerbindungsArt } from "./schema";
  * Phase-1-Abweichung 12) ist — dieselbe Regel wie `legende()` in `_lib/layout/zeichne.ts`, die die
  * `verbindungId` einer Wurzel ausdrücklich nicht als Weg zählt.
  */
-export interface Nutzung { eltern: number; kanal: number }
+export interface Nutzung { eltern: number; kanal: number; quer: number }
 
 export function verbindungsNutzung(inhalt: PlanInhalt): Map<string, Nutzung> {
-  const n = new Map(inhalt.verbindungen.map((v) => [v.id, { eltern: 0, kanal: 0 }]));
+  const n = new Map(inhalt.verbindungen.map((v) => [v.id, { eltern: 0, kanal: 0, quer: 0 }]));
   for (const s of inhalt.stellen) {
     if (s.eltern !== null && s.verbindungId !== null) n.get(s.verbindungId)!.eltern += 1;
     for (const k of s.kanaele) n.get(k)!.kanal += 1;
   }
+  for (const q of inhalt.querverbindungen ?? []) n.get(q.verbindungId)!.quer += 1;
   return n;
 }
 
 export function istReserve(inhalt: PlanInhalt, id: string): boolean {
   const n = verbindungsNutzung(inhalt).get(id);
-  return n !== undefined && n.eltern === 0 && n.kanal === 0;
+  return n !== undefined && n.eltern === 0 && n.kanal === 0 && n.quer === 0;
 }
 
 function verbindungOder(inhalt: PlanInhalt, id: string): Verbindung {
@@ -59,4 +60,19 @@ export function loescheVerbindung(inhalt: PlanInhalt, id: string): PlanInhalt {
 export function findeVerbindung(inhalt: PlanInhalt, bez: string, art: VerbindungsArt): Verbindung | undefined {
   const b = bez.trim().toLocaleLowerCase("de");
   return inhalt.verbindungen.find((v) => v.art === art && v.bezeichnung.trim().toLocaleLowerCase("de") === b);
+}
+
+/** Die Querverbindungen einer Stelle, aus ihrer Sicht: `gegen` ist das andere Ende, gleich von welcher Seite angelegt. */
+export function querverbindungenVon(inhalt: PlanInhalt, stelleId: string): { quer: Querverbindung; gegen: string }[] {
+  return (inhalt.querverbindungen ?? []).flatMap((quer) =>
+    quer.von === stelleId ? [{ quer, gegen: quer.nach }] : quer.nach === stelleId ? [{ quer, gegen: quer.von }] : []);
+}
+
+export function verbindeQuer(inhalt: PlanInhalt, quer: Querverbindung): PlanInhalt {
+  return gueltig({ ...inhalt, querverbindungen: [...(inhalt.querverbindungen ?? []), quer] });
+}
+
+export function trenneQuer(inhalt: PlanInhalt, quer: Querverbindung): PlanInhalt {
+  return gueltig({ ...inhalt, querverbindungen: (inhalt.querverbindungen ?? []).filter((q) =>
+    !(q.von === quer.von && q.nach === quer.nach && q.verbindungId === quer.verbindungId)) });
 }
