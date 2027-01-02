@@ -1,4 +1,4 @@
-import { FLAECHE, GRUNDRISS, mitKasten, type Kasten, type Umriss } from "../_lib/domain/grundriss";
+import { flaecheVon, GRUNDRISS, istEigen, mitKasten, teileVon, teilRechteck, type Kasten, type Umriss } from "../_lib/domain/grundriss";
 import { fachSchluessel, laufwegFolge, type FachLage } from "../_lib/domain/laufweg";
 import { ZEILE, type Beschriftung } from "../_lib/domain/skizze";
 import s from "./lagekarte.module.css";
@@ -19,6 +19,13 @@ export const LAGEKARTE_VIEWBOX = `0 0 ${GRUNDRISS.spalten * FELD} ${GRUNDRISS.ze
 
 /** Die Zeichnung unter den Fächern; der Editor legt sein Raster darüber. */
 export function UmrissZeichnung({ umriss }: { umriss: Umriss }) {
+  if (istEigen(umriss)) {
+    return (
+      <g aria-hidden="true">
+        {teileVon(umriss).map(teilRechteck).map((r, i) => <rect key={i} className={s.aufbau} x={r.x} y={r.y} width={r.breite} height={r.hoehe} rx={6} />)}
+      </g>
+    );
+  }
   switch (umriss) {
     case "lang":
       return (
@@ -104,8 +111,8 @@ export function UmrissZeichnung({ umriss }: { umriss: Umriss }) {
 
 /** IDA-540: nur der Umriss, klein, neben dem Namen eines Orts. Ohne Zeichnung bleibt der Platz leer. */
 export function KleinerUmriss({ umriss, className }: { umriss: Umriss; className?: string }) {
-  if (umriss === "ohne") return <span className={className} />;
-  const f = FLAECHE[umriss];
+  const f = flaecheVon(umriss);
+  if (!f) return <span className={className} />;
   return (
     <svg className={className} viewBox={`${f.x - 3} ${f.y - 3} ${f.breite + 6} ${f.hoehe + 6}`} aria-hidden="true">
       <UmrissZeichnung umriss={umriss} />

@@ -17,12 +17,16 @@ import type { Seite } from "./laufweg";
 export const GRUNDRISS = { spalten: 30, zeilen: 16 } as const;
 
 export const FAHRZEUG_UMRISSE = ["lang", "kurz", "anhaenger", "abrollbehaelter"] as const;
+export type FahrzeugUmriss = (typeof FAHRZEUG_UMRISSE)[number];
 /** IDA-540: die Zeichnungen einer Tasche, im Fahrzeug (`taschen.ts`) oder als eigene Einheit. */
 export const TASCHEN_UMRISSE = ["rucksack", "rucksack-offen", "tasche", "tragetasche", "koffer"] as const;
 export type TaschenUmriss = (typeof TASCHEN_UMRISSE)[number];
 export const UMRISSE = [...FAHRZEUG_UMRISSE, ...TASCHEN_UMRISSE, "ohne"] as const;
-export type Umriss = (typeof UMRISSE)[number];
-export const UMRISS_LABEL: Record<Umriss, string> = {
+export type FesterUmriss = (typeof UMRISSE)[number];
+/** IDA-545: selbst gezeichnet, aus Rechtecken: `eigen:x,y,breite,hoehe;…` in Rasterfeldern. */
+export type EigenerUmriss = `eigen:${string}`;
+export type Umriss = FesterUmriss | EigenerUmriss;
+export const UMRISS_LABEL: Record<FesterUmriss, string> = {
   lang: "Langes Fahrzeug",
   kurz: "Kurzes Fahrzeug",
   anhaenger: "Anhänger",
@@ -35,12 +39,8 @@ export const UMRISS_LABEL: Record<Umriss, string> = {
   ohne: "Ohne Umriss",
 };
 
-export function istUmriss(wert: unknown): wert is Umriss {
-  return typeof wert === "string" && (UMRISSE as readonly string[]).includes(wert);
-}
-
 /** Die Fläche jeder Zeichnung in Einheiten (`UmrissZeichnung`, `_ui/Lagekarte.tsx`). */
-export const FLAECHE: Record<Exclude<Umriss, "ohne">, { x: number; y: number; breite: number; hoehe: number }> = {
+export const FLAECHE: Record<Exclude<FesterUmriss, "ohne">, { x: number; y: number; breite: number; hoehe: number }> = {
   lang: { x: 25, y: 15, breite: 265, hoehe: 110 },
   kurz: { x: 55, y: 25, breite: 229, hoehe: 90 },
   anhaenger: { x: 35, y: 25, breite: 248, hoehe: 90 },
@@ -72,6 +72,67 @@ export function kastenKlemmen(k: Kasten): Kasten {
 export function kastenAusSpalten(f: { x: number | null; y: number | null; breite: number | null; hoehe: number | null }): Kasten | null {
   if (f.x === null || f.y === null || f.breite === null || f.hoehe === null) return null;
   return kastenKlemmen({ x: f.x, y: f.y, breite: f.breite, hoehe: f.hoehe });
+}
+
+export const HOECHSTENS_TEILE = 12;
+export const istEigen = (u: Umriss): u is EigenerUmriss => u.startsWith("eigen:");
+export const eigenerUmriss = (teile: readonly Kasten[]): EigenerUmriss =>
+  `eigen:${teile.map(kastenKlemmen).map((k) => [k.x, k.y, k.breite, k.hoehe].join(",")).join(";")}`;
+
+/** Die Rechtecke eines eigenen Umrisses; aus einem unlesbaren wird eine leere Liste. */
+export function teileVon(umriss: EigenerUmriss): Kasten[] {
+  const teile = umriss.slice("eigen:".length).split(";").map((t) => t.split(",").map(Number));
+  if (teile.length > HOECHSTENS_TEILE || teile.some((t) => t.length !== 4 || !t.every(Number.isInteger))) return [];
+  return teile.map(([x, y, breite, hoehe]) => kastenKlemmen({ x: x!, y: y!, breite: breite!, hoehe: hoehe! }));
+}
+
+/** Nur die eine Schreibweise, die `eigenerUmriss` erzeugt. */
+export const istGueltigerEigener = (wert: unknown): wert is EigenerUmriss => {
+  if (typeof wert !== "string" || !wert.startsWith("eigen:")) return false;
+  const teile = teileVon(wert as EigenerUmriss);
+  return teile.length > 0 && eigenerUmriss(teile) === wert;
+};
+
+export const umrissLabel = (u: Umriss): string => (istEigen(u) ? "Eigener Umriss" : UMRISS_LABEL[u]);
+/** Der Buchstabe einer Tasche in der Fachliste. */
+export const taschenBuchstabe = (u: Umriss): string => (istEigen(u) ? "T" : UMRISS_LABEL[u].slice(0, 1));
+
+/** Ein Teil in Einheiten: ein halbes Feld größer als sein Kasten, damit Fächer darin Luft haben. */
+export function teilRechteck(k: Kasten): { x: number; y: number; breite: number; hoehe: number } {
+  const [x, y] = [Math.max(1, k.x * 10 - 5), Math.max(1, k.y * 10 - 5)];
+  return {
+    x, y,
+    breite: Math.min(GRUNDRISS.spalten * 10 - 1, (k.x + k.breite) * 10 + 5) - x,
+    hoehe: Math.min(GRUNDRISS.zeilen * 10 - 1, (k.y + k.hoehe) * 10 + 5) - y,
+  };
+}
+
+/** Die Fläche der Zeichnung, `null` ohne Zeichnung. */
+export function flaecheVon(umriss: Umriss): { x: number; y: number; breite: number; hoehe: number } | null {
+  if (!istEigen(umriss)) return umriss === "ohne" ? null : FLAECHE[umriss];
+  const teile = teileVon(umriss).map(teilRechteck);
+  if (teile.length === 0) return null;
+  const [x, y] = [Math.min(...teile.map((t) => t.x)), Math.min(...teile.map((t) => t.y))];
+  return { x, y, breite: Math.max(...teile.map((t) => t.x + t.breite)) - x, hoehe: Math.max(...teile.map((t) => t.y + t.hoehe)) - y };
+}
+
+const kasten = (x: number, y: number, breite: number, hoehe: number): Kasten => ({ x, y, breite, hoehe });
+/** Womit das Zeichnen anfängt: der bisherige Umriss, aus Rechtecken nachgebaut. */
+const NACHGEBAUT: Record<FesterUmriss, Kasten[]> = {
+  lang: [kasten(3, 2, 19, 10), kasten(23, 4, 6, 6)],
+  kurz: [kasten(6, 3, 15, 8), kasten(22, 4, 6, 6)],
+  anhaenger: [kasten(4, 3, 18, 8), kasten(23, 6, 5, 2)],
+  abrollbehaelter: [kasten(3, 2, 19, 10)],
+  rucksack: [kasten(8, 2, 14, 9), kasten(3, 6, 4, 5), kasten(23, 6, 4, 5)],
+  "rucksack-offen": [kasten(6, 2, 8, 10), kasten(15, 2, 9, 10), kasten(1, 4, 4, 7), kasten(25, 4, 4, 7)],
+  tasche: [kasten(4, 5, 15, 6), kasten(20, 5, 8, 6)],
+  tragetasche: [kasten(5, 3, 20, 9)],
+  koffer: [kasten(4, 2, 22, 10)],
+  ohne: [kasten(3, 2, 19, 10)],
+};
+export function teileZumZeichnen(umriss: Umriss): Kasten[] {
+  const teile = istEigen(umriss) ? teileVon(umriss) : NACHGEBAUT[umriss];
+  return teile.length > 0 ? teile : NACHGEBAUT.ohne;
 }
 
 type Platz = { name: string; seite: Seite; reihenfolge: number };

@@ -30,6 +30,7 @@
 @keyframes ziel { to { stroke-dashoffset: -7; } }
 .skizze[data-ordnen] { touch-action: none; user-select: none; }
 .skizze[data-ordnen] .kasten { cursor: grab; }
+.schatten { fill: none; stroke: var(--lb-stahl); stroke-dasharray: 2 3; pointer-events: none; }
 .raster line { stroke: var(--lb-linie); stroke-width: 0.5; }
 .ecke { fill: var(--lb-karte); stroke: var(--lb-tinte); stroke-width: 1.6; cursor: nwse-resize; }
 

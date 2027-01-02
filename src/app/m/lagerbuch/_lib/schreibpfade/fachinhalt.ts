@@ -16,7 +16,7 @@ import {
   sollPositionen, templatePositionen,
 } from "../../_db/schema";
 import { eigenerPlanName, planAusFaechern, planKopie, type FachEntwurf } from "../domain/eigenerPlan";
-import { freierPlatz, kastenKlemmen, mitKasten, type Kasten, type TaschenUmriss, type Umriss } from "../domain/grundriss";
+import { freierPlatz, kastenKlemmen, mitKasten, type EigenerUmriss, type Kasten, type TaschenUmriss, type Umriss } from "../domain/grundriss";
 import { fachSchluessel, type Seite } from "../domain/laufweg";
 import { amFahrzeug, kurzName, naechsterName, nameInTasche } from "../domain/taschen";
 import { sollMaxNorm } from "../domain/sollBereich";
@@ -215,7 +215,7 @@ export function tascheWeg(tx: Tx, ziel: Ziel, name: string): void {
   tascheAufloesen(tx, planId, fach);
 }
 
-export function tascheZeichnen(tx: Tx, ziel: Ziel, name: string, umriss: TaschenUmriss): void {
+export function tascheZeichnen(tx: Tx, ziel: Ziel, name: string, umriss: TaschenUmriss | EigenerUmriss): void {
   tascheUmriss(tx, fachImPlan(tx, ziel, name).fach, umriss);
 }
 

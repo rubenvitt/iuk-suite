@@ -9,7 +9,7 @@
  *
  * Kein "use client" (vgl. `grundriss.ts`).
  */
-import { type Kasten, type TaschenUmriss, type Umriss, FLAECHE, TASCHEN_UMRISSE } from "./grundriss";
+import { type Kasten, type TaschenUmriss, type Umriss, flaecheVon, TASCHEN_UMRISSE } from "./grundriss";
 import { fachSchluessel, seiteTragbar } from "./laufweg";
 
 /** `tasche`: der Name der Tasche, zu der das Fach gehört; bei der Tasche selbst ihr eigener. */
@@ -138,7 +138,7 @@ export function umrissAusName(name: string): TaschenUmriss {
 
 /** „innen hinten“, „links vorn“: wo die Tasche im Fahrzeug steht; daneben gezeichnet hat sie keinen Ort. */
 export function standort(kasten: Kasten | null, umriss: Umriss): string | null {
-  const f = umriss === "ohne" ? null : FLAECHE[umriss];
+  const f = flaecheVon(umriss);
   if (!kasten || !f || (TASCHEN_UMRISSE as readonly Umriss[]).includes(umriss)) return null;
   const x = ((kasten.x + kasten.breite / 2) * 10 - f.x) / f.breite;
   const y = ((kasten.y + kasten.hoehe / 2) * 10 - f.y) / f.hoehe;

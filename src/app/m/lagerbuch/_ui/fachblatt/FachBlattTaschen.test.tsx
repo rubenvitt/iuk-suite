@@ -138,3 +138,36 @@ describe("Fächer verschieben (IDA-542)", () => {
     expect(() => knopf("Fächer verschieben")).toThrow();
   });
 });
+
+describe("Eigener Umriss (IDA-545)", () => {
+  const teile = () => queryAll("[data-rolle='skizze'] g[role='button']");
+  const pfeil = (e: Element, key: string) => act(async () => { e.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
+
+  it("speichert erst mit Übernehmen, mit allen Zügen in einem Wert", async () => {
+    await mount(<FachBlatt daten={DATEN} />);
+    await clickElement(knopf("Anordnen"));
+    await clickElement(knopf("Eigener Umriss"));
+    expect(teile()).toHaveLength(2);
+    await pfeil(teile().find((g) => g.getAttribute("aria-label") === "1, Teil 1")!, "ArrowLeft");
+    await pfeil(teile().find((g) => g.getAttribute("aria-label") === "2, Teil 2")!, "ArrowUp");
+    expect(taten()).toEqual([]);
+    await clickElement(knopf("Übernehmen"));
+    await warte();
+    expect(taten()).toEqual([{ art: "umriss", umriss: "eigen:2,2,19,10;23,3,6,6" }]);
+    expect(queryAll("[data-rolle='umriss-zeichnen']")).toHaveLength(0);
+  });
+
+  it("zeichnet in der Tasche deren Umriss, und das letzte Teil bleibt", async () => {
+    await mount(<FachBlatt daten={DATEN} />);
+    await clickElement(ort(R));
+    await clickElement(knopf("Anordnen"));
+    await clickElement(knopf("Eigener Umriss"));
+    await clickElement(knopf("Teil 1 löschen"));
+    await clickElement(knopf("Teil 1 löschen"));
+    expect(teile()).toHaveLength(1);
+    expect((knopf("Teil 1 löschen") as HTMLButtonElement).disabled).toBe(true);
+    await clickElement(knopf("Übernehmen"));
+    await warte();
+    expect(taten()).toEqual([{ art: "tasche-umriss", fach: R, umriss: "eigen:23,6,4,5" }]);
+  });
+});

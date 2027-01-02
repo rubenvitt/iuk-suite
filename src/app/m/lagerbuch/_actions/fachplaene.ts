@@ -24,6 +24,7 @@ import { zodFehler, type ActionErgebnis } from "../_lib/actionErgebnis";
 import { fachSchluessel, SEITEN } from "../_lib/domain/laufweg";
 import { eigenerPlanName, VORSCHLAG_ARTEN } from "../_lib/domain/eigenerPlan";
 import { kastenKlemmen, UMRISSE } from "../_lib/domain/grundriss";
+import { EigenerUmrissSchema } from "../_lib/fachpflege";
 import { FachFehler } from "../_lib/schreibpfade/fachFehler";
 import { faecherEintragen, fachNeuNennen } from "../_lib/schreibpfade/taschen";
 import { einheitenAufPlaenen, eigenerPlanVorschlaegeFuerEinheit, faecherVonPlan } from "../_lib/lesepfade/fachplaene";
@@ -212,7 +213,7 @@ export async function faecherOrdnen(eingabe: unknown, db: DB = getDb()): Promise
 
 const GrundrissSchema = z.object({
   fachplanId: z.string().min(1),
-  umriss: z.enum(UMRISSE),
+  umriss: z.union([z.enum(UMRISSE), EigenerUmrissSchema]),
   kaesten: z.array(z.object({
     id: z.string().min(1),
     x: z.number().int(),
