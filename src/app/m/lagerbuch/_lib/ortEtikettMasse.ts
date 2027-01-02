@@ -34,11 +34,12 @@ export { mm };
  *
  * ⚠️ UND SIE MUSS UEBERHAUPT DASTEHEN. Ohne `size` nimmt Chromium das
  * Vorgabeformat (Letter, 215,9 x 279,4 mm) — das Raster unten rechnet dann auf
- * einem Blatt, das es nicht gibt, und die vierte Kartenreihe faellt auf die
+ * einem Blatt, das es nicht gibt, und die zweite Kartenreihe faellt auf die
  * naechste Seite.
  */
-export const A4_BREITE_MM = 210;
-export const A4_HOEHE_MM = 297;
+/** Das Blatt liegt QUER: nur so passen acht hochkante Karten darauf. */
+export const A4_BREITE_MM = 297;
+export const A4_HOEHE_MM = 210;
 
 /**
  * DER NAME DER BENANNTEN SEITE. Sie MUSS benannt sein: `(druck)/druck.css` ist
@@ -46,11 +47,11 @@ export const A4_HOEHE_MM = 297;
  * Karten), und ein unbenanntes `@page { size: ... }` gaelte fuer alle drei.
  * Die unbenannte Regel daneben (`@page { margin: 8mm }`) bleibt davon
  * unberuehrt — gemessen: mit beiden Regeln im selben Stylesheet kommen die
- * Kartenseiten mit 210 x 297 mm und dem Rand von hier heraus.
+ * Kartenseiten mit 297 x 210 mm und dem Rand von hier heraus.
  *
  * ⚠️ DER NAME IST NICHT MEHR `a7`, UND DAS IST ABSICHT. Bis DRK-388 war eine
  * Karte ein A7-BLATT; heute ist sie eine von acht Karten auf einem A4-Blatt.
- * Ein Seitenname `a7` an einer 210 x 297 mm grossen Seite waere eine Falle fuer
+ * Ein Seitenname `a7` an einer 297 x 210 mm grossen Seite waere eine Falle fuer
  * den naechsten Leser.
  */
 export const ORT_SEITENNAME = "ortbogen";
@@ -66,33 +67,19 @@ export const ORT_SEITENNAME = "ortbogen";
  */
 export const ORT_SEITENRAND_MM = 4;
 
-/** Das Raster auf dem Blatt: zwei Spalten, vier Zeilen, acht Karten. */
-export const ORT_SPALTEN = 2;
-export const ORT_ZEILEN = 4;
+/** Das Raster auf dem Blatt: vier Spalten, zwei Zeilen, acht Karten. */
+export const ORT_SPALTEN = 4;
+export const ORT_ZEILEN = 2;
 export const ORT_JE_BLATT = ORT_SPALTEN * ORT_ZEILEN;
 
 /**
- * DIE KARTE LIEGT QUER, UND SIE IST EINE SPUR KLEINER ALS A7.
+ * DIE KARTE STEHT HOCHKANT, 72 x 100 mm, und sieht damit aus wie das Etikett der Rolle unten.
  *
- * Der bedruckbare Bereich ist 202 x 289 mm; geteilt durch das Raster ergibt das
- * 101 x 72,25 mm je Zelle. Die Karte nimmt davon 100 x 72 mm — das Spiel von
- * gut einem Millimeter je Richtung ist kein Schoenheitsmass, sondern der Grund,
- * warum die vierte Zeile nicht auf die naechste Seite faellt: Chromium rechnet
- * Millimeter in Pixel um, und eine Kachelung, die auf den Zehntelmillimeter
- * aufgeht, geht irgendwann NICHT auf. Gemessen mit echtem Chromium ueber
- * `page.pdf({ preferCSSPageSize: true })`: 8 Karten → 1 Seite, 9 → 2, 16 → 2,
- * 17 → 3, 24 → 3, 25 → 4.
- *
- * ⚠️ QUER UND NICHT HOCHKANT — das ist der Auftrag des Tickets. Eine hochkante
- * Karte (64 x 95 mm, der Stand bis DRK-388) laesst sich auf A4 nur viermal
- * unterbringen; erst die Querlage bringt acht auf das Blatt.
- *
- * ⚠️ 100 x 72 IST KEIN A7 (74 x 105 mm), UND DAS IST HINNEHMBAR: die Karte wird
- * ausgeschnitten und laminiert, und in eine A7-Laminiertasche muss sie ohnehin
- * kleiner hinein als das Nennmass, sonst schliesst die Naht nicht.
+ * Der bedruckbare Bereich des quer liegenden Blatts ist 289 x 202 mm, je Zelle also 72,25 x 101 mm. Das Spiel ist
+ * Absicht: eine Kachelung, die auf den Zehntelmillimeter aufgeht, geht in Chromiums Pixelrechnung irgendwann nicht auf.
  */
-export const ORT_KARTE_BREITE_MM = 100;
-export const ORT_KARTE_HOEHE_MM = 72;
+export const ORT_KARTE_BREITE_MM = 72;
+export const ORT_KARTE_HOEHE_MM = 100;
 
 /**
  * DER QR — 39 mm, fast das Doppelte des Regaletiketts (20 mm): die Karte am Fahrzeug wird im Vorbeigehen gescannt.
@@ -101,11 +88,11 @@ export const ORT_KARTE_HOEHE_MM = 72;
 export const ORT_QR_MM = 39;
 
 /**
- * DER FUSS: eine Zeile mit der Adresse, darunter der Code in zwei Zeilen. Die Höhe ist FEST, damit weder ein langer
+ * DER FUSS: eine Zeile mit der Adresse, darunter der Code in zwei Zeilen (vier und drei Gruppen). Die Höhe ist FEST, damit weder ein langer
  * Host noch ein Unterscheider dem Namen Höhe nimmt; daran hängt die Stufentabelle unten.
  */
-export const ORT_FUSS_MM = 17;
-export const ORT_CODE_PT = 15;
+export const ORT_FUSS_MM = 18.5;
+export const ORT_CODE_PT = 13;
 
 /**
  * DIE ZEILEN DER BEIZEILE — die zweite feste Groesse, an der die Stufentabelle
@@ -193,11 +180,6 @@ export const ROLLE_HOEHE_MM = 100;
 export const ROLLE_RAND_MM = 3;
 export const ROLLE_KARTE_BREITE_MM = 56;
 export const ROLLE_KARTE_HOEHE_MM = 93;
-export const ROLLE_FUSS_MM = 18.5;
-export const ROLLE_CODE_PT = 13;
-
-/** So viel der Zeichen aus `NAME_STUFEN` trägt das Namensfeld der Rolle: breiter, aber nur gut halb so hoch. */
-export const ROLLE_NAMENSPLATZ = 0.65;
 
 export type NameStufe = {
   /** Die Modifikatorklasse in `druck.css`. */
@@ -222,14 +204,15 @@ export type NameStufe = {
 };
 
 /**
- * ⚠️ SEIT IDA-554 IST DAS NAMENSFELD 50 × 39 mm (mehr Fuß, kleinerer QR). `zeilen` ist neu gerechnet, `bisZeichen` im
- * selben Verhältnis gekürzt; die Messreihe oben beschreibt das alte Feld. `bisWort` blieb, das Feld ist nur breiter.
+ * ⚠️ DIE KARTE STEHT WIEDER HOCHKANT, der Name unter dem QR. Maßgeblich ist das kleinere Feld beider Formate: 56 mm
+ * breit (Rolle) und 24 mm hoch (A4). Die Messreihe oben beschreibt das alte Feld der Querkarte; `bisZeichen` und
+ * `bisWort` sind daraus nach Zeilen und Breite umgerechnet, und `e2e/lagerbuch-ortsetiketten.spec.ts` misst nach.
  */
 export const NAME_STUFEN: readonly NameStufe[] = [
-  { klasse: "lb-ortkarteNameXl", pt: 20, bisZeichen: 28, bisWort: 10, zeilen: 4 },
-  { klasse: "lb-ortkarteNameL", pt: 16, bisZeichen: 52, bisWort: 13, zeilen: 6 },
-  { klasse: "lb-ortkarteNameM", pt: 13, bisZeichen: 67, bisWort: 16, zeilen: 7 },
-  { klasse: "lb-ortkarteNameS", pt: 11, bisZeichen: 94, bisWort: 19, zeilen: 8 },
+  { klasse: "lb-ortkarteNameXl", pt: 20, bisZeichen: 18, bisWort: 13, zeilen: 3 },
+  { klasse: "lb-ortkarteNameL", pt: 16, bisZeichen: 33, bisWort: 16, zeilen: 3 },
+  { klasse: "lb-ortkarteNameM", pt: 13, bisZeichen: 43, bisWort: 19, zeilen: 4 },
+  { klasse: "lb-ortkarteNameS", pt: 11, bisZeichen: 61, bisWort: 23, zeilen: 5 },
   /**
    * ⚠️ DIE LETZTE STUFE IST NICHT „unendlich viel passt", sondern „hier hoert
    * das Verkleinern auf". Darueber greift die Klammer und der Name endet
@@ -241,7 +224,7 @@ export const NAME_STUFEN: readonly NameStufe[] = [
    * Armeslaenge nicht mehr zu lesen, und ein unlesbarer Name ist kein besserer
    * als ein gekuerzter.
    */
-  { klasse: "lb-ortkarteNameXs", pt: 9, bisZeichen: null, bisWort: 23, zeilen: 10 },
+  { klasse: "lb-ortkarteNameXs", pt: 9, bisZeichen: null, bisWort: 28, zeilen: 6 },
 ];
 
 /**
@@ -267,13 +250,13 @@ export const NAME_STUFEN: readonly NameStufe[] = [
  * waere falsch herum bezahlt: ein Mittenbruch ist haesslich, eine zu kleine
  * Schrift auf einem laminierten Kaertchen ist unbenutzbar.
  */
-export function nameStufe(name: string, platz = 1): string {
+export function nameStufe(name: string): string {
   const zeichen = [...name].length;
   const laengstesWort = Math.max(
     0,
     ...name.split(/\s+/).filter(Boolean).map((w) => [...w].length),
   );
-  const passtInDieHoehe = (s: NameStufe) => s.bisZeichen === null || zeichen <= s.bisZeichen * platz;
+  const passtInDieHoehe = (s: NameStufe) => s.bisZeichen === null || zeichen <= s.bisZeichen;
 
   const beides = NAME_STUFEN.find((s) => passtInDieHoehe(s) && laengstesWort <= s.bisWort);
   if (beides) return beides.klasse;

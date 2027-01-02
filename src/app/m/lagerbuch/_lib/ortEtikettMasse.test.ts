@@ -24,7 +24,7 @@ describe("das Raster auf dem Blatt", () => {
    * Karte DARF kleiner sein als ihre Zelle (das Spiel faengt Chromiums
    * Pixelrechnung ab), sie darf nur nicht groesser sein.
    */
-  it("bringt zwei Spalten und vier Zeilen auf den bedruckbaren Bereich", () => {
+  it("bringt vier Spalten und zwei Zeilen auf den bedruckbaren Bereich", () => {
     expect(ORT_SPALTEN * ORT_KARTE_BREITE_MM).toBeLessThanOrEqual(bedruckbarB);
     expect(ORT_ZEILEN * ORT_KARTE_HOEHE_MM).toBeLessThanOrEqual(bedruckbarH);
     expect(ORT_JE_BLATT).toBe(8);
@@ -36,23 +36,20 @@ describe("das Raster auf dem Blatt", () => {
    * auf das Blatt, und „acht je Blatt" waere still gelogen. Eine weitere Spalte
    * bzw. Zeile MUSS ueber den Rand laufen.
    */
-  it("laesst keine dritte Spalte und keine fuenfte Zeile zu", () => {
+  it("laesst keine fuenfte Spalte und keine dritte Zeile zu", () => {
     expect((ORT_SPALTEN + 1) * ORT_KARTE_BREITE_MM).toBeGreaterThan(bedruckbarB);
     expect((ORT_ZEILEN + 1) * ORT_KARTE_HOEHE_MM).toBeGreaterThan(bedruckbarH);
   });
 
-  /**
-   * ⚠️ QUER, NICHT HOCHKANT — das ist der Auftrag hinter DRK-388. Hochkant
-   * passen vier Karten auf das Blatt, nicht acht; ein vertauschtes Zahlenpaar
-   * faende sonst kein Tor.
-   */
-  it("legt die Karte quer", () => {
-    expect(ORT_KARTE_BREITE_MM).toBeGreaterThan(ORT_KARTE_HOEHE_MM);
+  /** IDA-554: hochkant wie das Etikett der Rolle. Acht passen nur, weil das Blatt quer liegt. */
+  it("stellt die Karte hochkant auf ein quer liegendes Blatt", () => {
+    expect(ORT_KARTE_HOEHE_MM).toBeGreaterThan(ORT_KARTE_BREITE_MM);
+    expect(A4_BREITE_MM).toBeGreaterThan(A4_HOEHE_MM);
   });
 
   it("schreibt Millimeter ohne nachlaufende Null", () => {
-    expect(mm(A4_BREITE_MM)).toBe("210mm");
-    expect(mm(ORT_KARTE_HOEHE_MM)).toBe("72mm");
+    expect(mm(A4_BREITE_MM)).toBe("297mm");
+    expect(mm(ORT_KARTE_HOEHE_MM)).toBe("100mm");
   });
 });
 
@@ -104,42 +101,40 @@ describe("nameStufe", () => {
   /**
    * ⚠️ DER FALL, DER DIE ZWEITE SPALTE UEBERHAUPT ERZWUNGEN HAT.
    * „Sanitätstasche 1" hat nur 16 Zeichen und faellt damit in die groesste
-   * Stufe — aber „Sanitätstasche" allein ist in der Namensspalte (43mm) bei
+   * Stufe — aber „Sanitätstasche" allein ist im Namensfeld (56mm) bei
    * 20pt zu breit und brach als „Sanitätstasch / e 1" um. Nichts war
    * abgeschnitten, und trotzdem war es falsch.
    */
   it("geht wegen eines breiten WORTES eine Stufe herunter, nicht wegen der Laenge", () => {
     expect([..."Sanitätstasche 1"].length).toBeLessThanOrEqual(NAME_STUFEN[0]!.bisZeichen!);
-    // Zwei Stufen herunter, nicht eine: die Namensspalte der Querkarte ist
-    // 43mm breit statt 56mm, und „Sanitätstasche" ist 14 Zeichen lang.
-    expect(nameStufe("Sanitätstasche 1")).toBe(klasse(2));
+    expect(nameStufe("Sanitätstasche 1")).toBe(klasse(1));
   });
 
   it("steigt mit der Laenge Stufe fuer Stufe ab", () => {
     expect(nameStufe("RTW 1")).toBe(klasse(0));
-    expect(nameStufe("Betreuungsbus 1")).toBe(klasse(1));
+    expect(nameStufe("Sanitätsrucksack 1")).toBe(klasse(1));
     expect(nameStufe("Rucksack Betreuung Einsatzeinheit 3")).toBe(klasse(2));
     expect(nameStufe(
-      "Rucksack Betreuung EE 3 Reserve Nord Sued Ost West Zwei Drei Vier Fuenf Sechs",
+      "Rucksack Betreuung EE 3 Reserve Nord Sued Ost West",
     )).toBe(klasse(3));
   });
 
   /**
    * ⚠️ DIE HOEHE GEWINNT GEGEN DEN WORTWUNSCH.
-   * „Mannschaftstransportwagen" hat 25 Zeichen und passt auf KEINER Stufe auf
-   * eine Zeile. Schluege der Wortwunsch durch, staende ein Name mit 57 Zeichen
+   * „Mannschaftstransportwagenanhänger" hat 33 Zeichen und passt auf KEINER Stufe auf
+   * eine Zeile. Schluege der Wortwunsch durch, staende ein Name mit 40 Zeichen
    * in 9pt da, obwohl 13pt ihn vollstaendig truegen — der Preis waere falsch
    * herum bezahlt: ein Mittenbruch ist haesslich, eine zu kleine Schrift auf
    * einem laminierten Kaertchen ist unbenutzbar.
    */
   it("nimmt bei einem unteilbar langen Wort trotzdem den Grad, den die Hoehe erlaubt", () => {
-    const name = "Mannschaftstransportwagen der Bereitschaft Nord 2";
+    const name = "Mannschaftstransportwagenanhänger Nord 2";
     expect(Math.max(...name.split(" ").map((w) => w.length)))
       .toBeGreaterThan(NAME_STUFEN[NAME_STUFEN.length - 1]!.bisWort);
-    // 49 Zeichen — die Hoehe erlaubt Stufe 1 (16pt, bis 52 Zeichen), obwohl
+    // 40 Zeichen — die Hoehe erlaubt Stufe 2 (13pt, bis 43 Zeichen), obwohl
     // das laengste Wort auf KEINER Stufe auf eine Zeile passt.
-    expect([...name].length).toBeLessThanOrEqual(NAME_STUFEN[1]!.bisZeichen!);
-    expect(nameStufe(name)).toBe(klasse(1));
+    expect([...name].length).toBeLessThanOrEqual(NAME_STUFEN[2]!.bisZeichen!);
+    expect(nameStufe(name)).toBe(klasse(2));
   });
 
   it("faellt fuer einen sehr langen Namen auf die kleinste Stufe", () => {
@@ -153,18 +148,18 @@ describe("nameStufe", () => {
    * `.length` die Grenze reisst und dessen Codepunktzahl sie haelt.
    */
   it("zaehlt Codepunkte", () => {
-    const name = "𝐀".repeat(NAME_STUFEN[0]!.bisZeichen!);   // je 2 UTF-16-Einheiten
+    const wort = "𝐀".repeat(8);   // je 2 UTF-16-Einheiten
+    const name = `${wort} ${"𝐀".repeat(NAME_STUFEN[0]!.bisZeichen! - 9)}`;
     expect(name.length).toBeGreaterThan(NAME_STUFEN[0]!.bisZeichen!);
     expect([...name].length).toBe(NAME_STUFEN[0]!.bisZeichen);
     /*
      * ⚠️ DER NAME PASST GENAU IN DIE GROESSTE STUFE — nach Codepunkten. Wer
      * `name.length` zaehlte, saehe die doppelte Zahl und ginge eine Stufe
      * herunter: die Karte saehe richtig aus und truege still eine zu kleine
-     * Schrift. (Die Wortbedingung greift hier fuer keine Stufe, das Wort hat
-     * keine Trennstelle — es entscheidet also allein die Laenge.)
+     * Schrift.
      */
     expect(nameStufe(name)).toBe(klasse(0));
-    expect(nameStufe("𝐀".repeat(NAME_STUFEN[0]!.bisZeichen! + 1))).toBe(klasse(1));
+    expect(nameStufe(`${name}𝐀`)).toBe(klasse(1));
   });
 
   it("kommt mit einem leeren Namen zurecht", () => {
