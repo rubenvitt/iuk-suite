@@ -7,7 +7,7 @@ import {
   LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl,
 } from "./helpers/lagerbuch";
 import {
-  A4_BREITE_MM, A4_HOEHE_MM, ORT_JE_BLATT, nameStufe,
+  A4_BREITE_MM, A4_HOEHE_MM, ORT_JE_BLATT, ROLLE_BREITE_MM, ROLLE_HOEHE_MM, ROLLE_NAMENSPLATZ, nameStufe,
 } from "@/app/m/lagerbuch/_lib/ortEtikettMasse";
 import { ENTNAHMEBOX_NAME, HANDLAGER_ID } from "@/app/m/lagerbuch/_lib/konstanten";
 
@@ -212,22 +212,12 @@ test.describe("Ortsetiketten (Bogen)", () => {
     expect(ziel).toMatch(new RegExp(`^${lagerbuchUrl("/t/")}[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){6}$`));
     /*
      * Der Fuss nennt denselben Zugang — abtippbar, fuer ein Telefon ohne Kamera.
-     *
-     * ⚠️ `toContainText` UND NICHT `toHaveText`, und das ist kein Geschmack:
-     * `.lb-ortkarteUrl` traegt seit DRK-406 ZWEI Dinge — den verschachtelten
-     * `Code NNN-NNN`-Span und danach die Adresse. Playwrights `toHaveText` mit
-     * einer Zeichenkette verlangt Gleichheit des GESAMTEN normalisierten
-     * Textes; die Zusicherung faellt damit an jeder korrekt gerenderten Karte.
-     * Vor diesem Ticket ging sie durch, weil der Fuss nur die Adresse trug.
-     *
-     * ⚠️ DIE SCHAERFE HOLT DIE ZEILE DARUNTER ZURUECK: `toContainText` allein
-     * bliebe auch dann gruen, wenn daneben noch die alte Ortsadresse stuende.
      */
-    await expect(karte.locator(".lb-ortkarteUrl")).toContainText(ziel);
+    await expect(karte.locator(".lb-ortkarteKennzeile")).toContainText(new URL(ziel).host);
     await expect(karte.locator(".lb-ortkarteUrl"))
       .not.toContainText(`/o/${E2E_FAHRZEUG_ID}`);
     await expect(karte.locator(".lb-ortkarteCode"))
-      .toHaveText(`Code ${ziel.slice(ziel.lastIndexOf("/") + 1)}`);
+      .toHaveText(`${ziel.slice(ziel.lastIndexOf("/") + 1)}`);
 
     // Dann der Abruf. Als Praedikat und NICHT als Regex: ein `?` im Muster ist
     // der klassische stille Fehlgriff — unescaped macht es das vorige Zeichen
@@ -320,7 +310,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
     const ziel = await decodeQr(await karte.locator(".lb-ortkarteQr").innerHTML());
     // DRK-442: die lange Form, 28 Zeichen Crockford-Base32 in Vierergruppen.
     expect(ziel).toMatch(new RegExp(`^${lagerbuchUrl("/t/")}[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){6}$`));
-    await expect(karte.locator(".lb-ortkarteUrl")).toContainText(ziel);
+    await expect(karte.locator(".lb-ortkarteKennzeile")).toContainText(new URL(ziel).host);
     await expect(karte.locator(".lb-ortkarteUrl")).not.toContainText(`/o/${HANDLAGER_ID}`);
 
     /*
@@ -783,7 +773,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
       const karte = document.querySelector(".lb-ortkarte")!;
       const huelle = karte.querySelector(".lb-ortkarteName") as HTMLElement;
       const meta = karte.querySelector(".lb-ortkarteMeta") as HTMLElement;
-      const fuss = karte.querySelector(".lb-ortkarteUrl") as HTMLElement;
+      const fuss = karte.querySelector(".lb-ortkarteKennzeile") as HTMLElement;
       const kasten = karte.getBoundingClientRect();
       return faelle.map(({ was, beizeile, adresse }) => {
         meta.textContent = beizeile;
@@ -877,27 +867,11 @@ test.describe("Ortsetiketten (Bogen)", () => {
        * wirklich traegt.
        */
       // DRK-442: die Adresse einer Karte MIT langem Code — die laengste reale.
-      fuss.textContent =
-        "https://lagerbuch.drk-bereitschaft-musterstadt-nord.example.org/t/"
-        + "7K3M-Q9XD-2RTP-4W8N-HV6B-C1ZF-J50E";
-      /*
-       * ⚠️ MIT DEM CODE DANEBEN — seit DRK-406, und ohne ihn misst der Test
-       * eine Karte, die es nicht mehr gibt. Bis dahin trug nur die
-       * Handlager-Karte einen Code, dieser Fuss hier also nie; jetzt hat JEDE
-       * Karte einen, und der Kollisionsfall bringt beides mit. Die Kennzeile
-       * ist die Stelle, an der sie sich EINE Zeile teilen — genau das ist der
-       * Platz, den dieser Test nachmisst.
-       */
-      const kennzeile = document.createElement("span");
-      kennzeile.className = "lb-ortkarteKennzeile";
-      const marke = document.createElement("span");
-      marke.className = "lb-ortkarteUnterscheidung";
+      fuss.innerHTML = '<span class="lb-ortkarteKennzeile"><span class="lb-ortkarteUnterscheidung"></span>'
+        + '<span class="lb-ortkarteAdresseLang">lagerbuch.drk-bereitschaft-musterstadt-nord.example.org</span></span>'
+        + '<span class="lb-ortkarteCode">7K3M-Q9XD-2RTP-4W8N-HV6B-C1ZF-J50E</span>';
+      const marke = fuss.querySelector(".lb-ortkarteUnterscheidung") as HTMLElement;
       marke.textContent = id;
-      const code = document.createElement("span");
-      code.className = "lb-ortkarteCode";
-      code.textContent = "Code 7K3M-Q9XD-2RTP-4W8N-HV6B-C1ZF-J50E";
-      kennzeile.append(marke, document.createTextNode(" · "), code);
-      fuss.prepend(kennzeile);
 
       const m = marke.getBoundingClientRect();
       const f = fuss.getBoundingClientRect();
@@ -906,14 +880,8 @@ test.describe("Ortsetiketten (Bogen)", () => {
         seitlichGekuerzt: marke.scrollWidth > marke.clientWidth + 0.5,
         ausDemFussGefallen: m.bottom > f.bottom + 0.5 || m.top < f.top - 0.5,
         karteUeberlauf: karte.scrollHeight > karte.clientHeight,
-        /*
-         * ⚠️ UND DIE ADRESSE MUSS GANZ DABLEIBEN. Der Unterscheider allein
-         * bewiese zu wenig: stuenden er und der Code in ZWEI Zeilen, bliebe der
-         * Adresse nur eine — und bei diesem Host faellt ihr Ende weg, also
-         * genau das, was jemand abtippt, wenn die Kamera streikt.
-         */
-        kennzeilen: fuss.querySelectorAll(".lb-ortkarteKennzeile").length,
-        adresseGekuerzt: fuss.scrollHeight > fuss.clientHeight + 0.5,
+        // Kästen statt `scrollHeight`: die zählt Oberlängen mit, die über die Zeile ragen.
+        adresseGekuerzt: fuss.lastElementChild!.getBoundingClientRect().bottom > f.bottom + 0.5,
       };
     }, "V1StGXR8_Z5jdHi6B-myT");
 
@@ -921,8 +889,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
     expect(befund.seitlichGekuerzt, "der Unterscheider wird seitlich gekuerzt").toBe(false);
     expect(befund.ausDemFussGefallen, "der Unterscheider liegt ausserhalb des Fusses").toBe(false);
     expect(befund.karteUeberlauf).toBe(false);
-    expect(befund.kennzeilen, "Unterscheider und Code teilen sich EINE Zeile").toBe(1);
-    expect(befund.adresseGekuerzt, "das Ende der Adresse faellt weg").toBe(false);
+    expect(befund.adresseGekuerzt, "Adresse oder Code fallen weg").toBe(false);
   });
 
   /**
@@ -988,6 +955,47 @@ test.describe("Ortsetiketten (Bogen)", () => {
         expect(s.hoehe).toBe(A4_HOEHE_MM);
       }
     }
+  });
+
+  test("Etikettendrucker: je gewähltem Ort ein Etikett von 62 × 100 mm, ganz lesbar und scannbar", async ({ page }) => {
+    await oeffneZumUmbauen(page);
+    await page.getByText("Etikettendrucker", { exact: true }).click();
+    await expect(page.getByTestId("lb-ort-format")).toContainText("62 × 100 mm");
+    const karten = page.locator(".lb-ortkarte");
+    const n = await karten.count();
+    expect(n).toBeGreaterThan(2);
+    // Erste und letzte Karte abwählen: beides darf kein leeres Etikett auswerfen.
+    await karten.first().locator("input").uncheck();
+    await karten.last().locator("input").uncheck();
+    const seiten = await seitenInMm(page);
+    expect(seiten).toEqual(Array.from({ length: n - 2 }, () => ({ breite: ROLLE_BREITE_MM, hoehe: ROLLE_HOEHE_MM })));
+
+    await page.emulateMedia({ media: "print" });
+    const karte = karten.nth(1);
+    const code = await karte.locator(".lb-ortkarteCode").textContent();
+    expect(await decodeQr(await karte.locator(".lb-ortkarteQr").innerHTML())).toBe(lagerbuchUrl(`/t/${code}`));
+    for (const k of await karten.all()) {
+      if (!(await k.isVisible())) continue;
+      expect(await k.evaluate((e) => {
+        const unten = (x: Element) => x.getBoundingClientRect().bottom;
+        return e.scrollHeight <= e.clientHeight
+          && unten(e.querySelector(".lb-ortkarteCode")!) <= unten(e.querySelector(".lb-ortkarteUrl")!) + 0.5;
+      })).toBe(true);
+    }
+
+    await page.emulateMedia({ media: "screen" });
+    await karten.first().locator("input").check();
+    await page.emulateMedia({ media: "print" });
+    const namen = [
+      "RTW 1", "Sanitätstasche 1", "Rucksack Betreuung 3", "Rucksack Betreuung Einsatzeinheit 3",
+      "Mannschaftstransportwagen der Bereitschaft Nord", "Mannschaftstransportwagen der Bereitschaft Nord, Reservefahrzeug zwei",
+    ];
+    for (const b of await page.evaluate(misstNamen, namen.map((name) => ({ name, klasse: nameStufe(name, ROLLE_NAMENSPLATZ) })))) {
+      expect(b, b.name).toMatchObject({ gekappt: false, karteUeberlauf: false });
+    }
+    const zuLang = "Sehr langer Name ".repeat(40);
+    const [lang] = await page.evaluate(misstNamen, [{ name: zuLang, klasse: nameStufe(zuLang, ROLLE_NAMENSPLATZ) }]);
+    expect(lang).toMatchObject({ gekappt: true, sichtbarGekuerzt: true, karteUeberlauf: false });
   });
 
   /**
