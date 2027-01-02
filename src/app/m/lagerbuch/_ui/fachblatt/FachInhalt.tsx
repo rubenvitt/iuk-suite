@@ -19,7 +19,7 @@ import { Zaehler } from "./Zaehler";
 import s from "./fachblatt.module.css";
 
 /** Der Inhalt eines Fachs: Name, Plomben, Material mit Soll, Geräte und das Feld zum Hinzufügen. */
-export function FachInhalt({ daten, fach, nr, ziele, ordnen, neu, pflege, auch, onPosition, onFach, onName }: {
+export function FachInhalt({ daten, fach, nr, ziele, ordnen, neu, pflege, auch, onPosition, onFach, onName, onUmhaengen }: {
   daten: FachBlattDaten; fach: BlattFach; /** 0: die Tasche selbst. */ nr: number; ordnen: boolean;
   /** Wohin der Inhalt verschoben werden kann. */
   ziele: readonly { name: string; nr: number | null; text: string }[];
@@ -31,6 +31,8 @@ export function FachInhalt({ daten, fach, nr, ziele, ordnen, neu, pflege, auch, 
   onPosition: (id: string) => void; onFach: (name: string | null) => void;
   /** Das Fach heißt jetzt anders. */
   onName: (name: string) => void;
+  /** Dieses Fach mit anderen in eine Tasche oder zurück ans Fahrzeug (IDA-542). */
+  onUmhaengen: () => void;
 }) {
   const [raeumen, setRaeumen] = useState<Set<string> | null>(null);
   const [plombeNeu, setPlombeNeu] = useState(false);
@@ -84,12 +86,14 @@ export function FachInhalt({ daten, fach, nr, ziele, ordnen, neu, pflege, auch, 
               ...(kannTasche ? [{ key: "tasche", icon: <Icons8Ikone name="layout" groesse={16} />, label: "Als Tasche einrichten" }] : []),
               ...(istTasche ? [{ key: "aufloesen", icon: <Icons8Ikone name="layout" groesse={16} />, label: "Tasche auflösen" }] : []),
               ...(!istTasche && teile.length > 0 && (faecherNamen.length > 1 || dinge.length + plomben.length > 0) ? [{ key: "raeumen", icon: <Ikone name="auf-ab" groesse={16} />, label: "Inhalt verschieben" }] : []),
+              ...(!istTasche && !daten.istTasche ? [{ key: "umhaengen", icon: <Ikone name="auf-ab" groesse={16} />, label: "Fach verschieben" }] : []),
               { key: "weg", icon: <Ikone name="papierkorb" groesse={16} />, label: istTasche ? "Tasche löschen" : "Fach löschen" },
             ],
             onClick: ({ key }) => {
               if (key === "plombe") setPlombeNeu(true);
               if (key === "tasche") setUmrissFrage(true);
               if (key === "aufloesen") void pflege.tue({ art: "tasche-weg", fach: fach.name }, `${fach.name} aufgelöst${auch}`);
+              if (key === "umhaengen") onUmhaengen();
               if (key === "raeumen") setRaeumen(new Set());
               if (key === "weg") void pflege.tue({ art: "fach-weg", fach: fach.name }, `${titelText} gelöscht${auch}`).then((w) => { if (w) onFach(null); });
             },
@@ -140,6 +144,7 @@ export function FachInhalt({ daten, fach, nr, ziele, ordnen, neu, pflege, auch, 
               onClick={() => void pflege.tue({ art: "tasche-neu", fach: fach.name, umriss: u }, (w) => `${w.fach} ist jetzt eine Tasche${auch}`).then((w) => { if (w?.fach) { setUmrissFrage(false); if (teile.length > 0) setRaeumen(new Set()); onFach(w.fach); } })}
             >{UMRISS_LABEL[u]}</button>
           ))}
+          <button type="button" className={p.pille} onClick={onUmhaengen}>Aus mehreren Fächern</button>
         </div>
       ) : null}
       {plomben.length > 0 ? (

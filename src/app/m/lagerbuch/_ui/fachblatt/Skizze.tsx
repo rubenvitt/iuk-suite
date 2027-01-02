@@ -21,8 +21,10 @@ const WARTE_MS = 600;
  * hinein). Mit `onKasten` lassen sich die Kästen ziehen, unten rechts größer machen und mit den
  * Pfeiltasten verschieben (mit Umschalt: Größe). Ohne `onWahl` ist er nur ein Bild.
  */
-export function Skizze({ faecher, umriss, wahl = null, ziel = false, onWahl, onKasten, titel = "Grundriss" }: {
+export function Skizze({ faecher, umriss, wahl = null, markiert, ziel = false, onWahl, onKasten, titel = "Grundriss" }: {
   faecher: readonly SkizzeFach[]; umriss: Umriss; wahl?: string | null;
+  /** Mehrere auf einmal hervorgehoben, statt `wahl`. */
+  markiert?: ReadonlySet<string>;
   /** Ein Antippen legt das Markierte ab. */
   ziel?: boolean;
   onWahl?: (name: string) => void;
@@ -104,7 +106,7 @@ export function Skizze({ faecher, umriss, wahl = null, ziel = false, onWahl, onK
       {liste.sort((a, b) => Number(a.f.name === wahl) - Number(b.f.name === wahl)).map(({ f, i, k }) => {
         if (!k) return null;
         const r = kastenRechteck(k);
-        const an = f.name === wahl;
+        const an = markiert ? markiert.has(f.name) : f.name === wahl;
         const zahl = f.zeichen ?? String(i + 1);
         const schrift = Math.min(13, r.height - 1, (r.width - 1) / (zahl.length * 0.62));
         return (

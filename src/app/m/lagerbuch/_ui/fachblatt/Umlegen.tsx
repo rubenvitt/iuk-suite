@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Button } from "antd";
 import { Ikone } from "../ikonen";
 import type { DingArt } from "../../_lib/schreibpfade/fachinhalt";
@@ -9,11 +10,15 @@ export type Teil = { art: DingArt; id: string; name: string; neben: string | nul
 export const teilKennung = (t: { art: string; id: string }) => `${t.art}:${t.id}`;
 
 /** Mehrere auf einmal: markieren, Fach antippen, fertig. Für „Ohne Fach" und fürs Umräumen eines Fachs. */
-export function Umlegen({ teile, wahl, onWahl, ziele, onZiel }: {
-  teile: readonly Teil[]; wahl: ReadonlySet<string>; onWahl: (w: Set<string>) => void;
+export function Umlegen({ teile, wahl, onWahl, ziele, onZiel, frage, dazu }: {
+  teile: readonly (Omit<Teil, "art"> & { art: string })[]; wahl: ReadonlySet<string>; onWahl: (w: Set<string>) => void;
   /** `text`: wie das Fach hier heißt („Deckelfach“), sonst sein Name. */
   ziele: readonly { name: string | null; nr: number | null; text?: string }[];
   onZiel: (fach: string | null) => void;
+  /** Die Überschrift über den Zielen, wenn sie keine Fächer sind. */
+  frage?: string;
+  /** Ein weiteres Ziel hinter den übrigen. */
+  dazu?: ReactNode;
 }) {
   const alle = wahl.size === teile.length;
   return (
@@ -39,13 +44,14 @@ export function Umlegen({ teile, wahl, onWahl, ziele, onZiel }: {
         })}
       </div>
       <div className={s.wohin}>
-        <h3>{wahl.size > 1 ? `${wahl.size} in welches Fach?` : "In welches Fach?"}</h3>
+        <h3>{frage ?? (wahl.size > 1 ? `${wahl.size} in welches Fach?` : "In welches Fach?")}</h3>
         <div className={s.wahl}>
           {ziele.map((z) => (
             <button key={z.name ?? ""} type="button" disabled={wahl.size === 0} onClick={() => onZiel(z.name)}>
               {z.nr === null ? null : <span className={s.nr}>{z.nr}</span>}<span>{z.text ?? z.name ?? "Ohne Fach"}</span>
             </button>
           ))}
+          {dazu}
         </div>
       </div>
     </>

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
-import { artikel, fachplaene, faecher, geraete, lagerorte, plomben, sollPositionen } from "../_db/schema";
+import { artikel, fachplaene, faecher, fahrzeugTemplates, geraete, lagerorte, plomben, sollPositionen, templatePositionen } from "../_db/schema";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("../_lib/zugang", () => ({ requireLagerbuchAdmin: async () => ({ sub: "u", groups: ["lagerbuch"], name: "A. Verwaltung", email: null }) }));
@@ -153,5 +153,82 @@ describe("Tasche pflegen", () => {
     expect(namen()).toEqual(["Fach 1", "Fach 2"]);
     t.db.update(lagerorte).set({ fachplanId: null }).run();
     expect(await fachplanLoeschen({ id: "p" }, t.db)).toMatchObject({ ok: true });
+  });
+});
+
+describe("Fächer zu einer Tasche machen und verschieben (IDA-542)", () => {
+  const kurz = (tasche: string | null) => faecherVonPlan(t.db, "p").filter((f) => f.tasche === tasche && !f.umriss).map((f) => f.name);
+
+  it("macht aus gewählten Fächern eine Tasche, samt Inhalt auf jeder Einheit, hinter dem Fahrzeug", async () => {
+    const vorher = abdruck();
+    const w = await geht({ art: "tasche-aus", faecher: ["Notfallrucksack", "Fach 1"], name: "Rucksack", umriss: "rucksack" });
+    expect(w.fach).toBe("Rucksack");
+    expect(namen()).toEqual(["Fach 2", "Rucksack – Fach 1", "Rucksack – Notfallrucksack", "Rucksack"]);
+    for (const id of ["r1", "r2"]) {
+      expect(t.db.select().from(sollPositionen).where(eq(sollPositionen.id, `${id}-1`)).get()!.fachLabel).toBe("Rucksack – Fach 1");
+      expect(t.db.select().from(sollPositionen).where(eq(sollPositionen.id, `${id}-2`)).get()!.fachLabel).toBe("Rucksack – Notfallrucksack");
+    }
+    expect(t.db.select().from(geraete).get()!.fachLabel).toBe("Rucksack – Notfallrucksack");
+    expect(t.db.select().from(plomben).get()!.fachLabel).toBe("Rucksack – Notfallrucksack");
+    const kaesten = grundrissFuerEinheit(t.db, "r2")!.taschen[0]!.faecher.map((f) => JSON.stringify(f.kasten));
+    expect(new Set(kaesten).size).toBe(2);
+    await fachpflegeRueckgaengig(w.zurueck, t.db);
+    expect(abdruck()).toBe(vorher);
+  });
+  it("lässt den Taschennamen vor den Fächern weg, mit und ohne Strich", async () => {
+    await geht({ art: "fach-name", fach: "Fach 1", name: "Rucksack Deckel" });
+    await geht({ art: "fach-name", fach: "Fach 2", name: "Rucksack - Front" });
+    await geht({ art: "tasche-aus", faecher: ["Rucksack Deckel", "Rucksack - Front"], name: "Rucksack", umriss: "rucksack" });
+    expect(kurz("Rucksack")).toEqual(["Rucksack – Deckel", "Rucksack – Front"]);
+  });
+  it("nimmt ein gewähltes Fach mit dem Namen der Tasche als Tasche; ein fremder Name ist vergeben", async () => {
+    const vorher = abdruck();
+    expect(await gehtNicht({ art: "tasche-aus", faecher: ["Fach 1"], name: "Notfallrucksack", umriss: "rucksack" })).toMatch(/gibt es schon/);
+    expect(abdruck()).toBe(vorher);
+    await geht({ art: "tasche-aus", faecher: ["Fach 1", "Notfallrucksack"], name: "notfallrucksack", umriss: "rucksack" });
+    expect(namen()).toEqual(["Fach 2", "Notfallrucksack – Fach 1", "Notfallrucksack"]);
+    expect(t.db.select().from(plomben).get()!.fachLabel).toBe("Notfallrucksack");
+  });
+  it("schiebt ein Fach hinein und mit altem Namen wieder heraus", async () => {
+    await geht({ art: "tasche-aus", faecher: ["Notfallrucksack"], name: "Rucksack", umriss: "rucksack" });
+    expect((await geht({ art: "fach-umhaengen", faecher: ["Fach 1"], tasche: "Rucksack" })).fach).toBe("Rucksack – Fach 1");
+    expect(kurz(null)).toEqual(["Fach 2"]);
+    expect((await geht({ art: "fach-umhaengen", faecher: ["Rucksack – Fach 1"], tasche: null })).fach).toBe("Fach 1");
+    expect(kurz(null)).toEqual(["Fach 2", "Fach 1"]);
+    expect(t.db.select().from(sollPositionen).where(eq(sollPositionen.id, "r2-1")).get()!.fachLabel).toBe("Fach 1");
+  });
+  it("schiebt von Tasche zu Tasche und behält bei gleichem Namen den alten dazu", async () => {
+    await geht({ art: "tasche-neu", fach: "Notfallrucksack", umriss: "rucksack" });
+    await geht({ art: "tasche-neu", fach: "Fach 1", umriss: "koffer" });
+    expect((await geht({ art: "fach-umhaengen", faecher: [RUCKSACK[0]!], tasche: "Fach 1" })).fach).toBe("Fach 1 – Deckelfach");
+    expect((await geht({ art: "fach-umhaengen", faecher: [RUCKSACK[1]!], tasche: "Fach 1" })).fach).toBe("Fach 1 – Notfallrucksack – Hauptfach");
+  });
+  it("lässt das Fahrzeug vorn, auch wenn es zwischendurch kein Fach mehr hatte", async () => {
+    await geht({ art: "tasche-aus", faecher: ["Fach 1", "Fach 2", "Notfallrucksack"], name: "Koffer", umriss: "koffer" });
+    expect(kurz(null)).toEqual([]);
+    await geht({ art: "fach-umhaengen", faecher: ["Koffer – Fach 1", "Koffer – Fach 2"], tasche: null });
+    expect(namen()).toEqual(["Fach 1", "Fach 2", "Koffer – Notfallrucksack", "Koffer"]);
+  });
+  it("verschiebt keine Tasche und nichts, was es nicht gibt", async () => {
+    await geht({ art: "tasche-neu", fach: "Notfallrucksack", umriss: "rucksack" });
+    expect(await gehtNicht({ art: "fach-umhaengen", faecher: ["Notfallrucksack"], tasche: null })).toMatch(/Tasche/);
+    expect(await gehtNicht({ art: "fach-umhaengen", faecher: ["Fach 1", "Weg"], tasche: "Notfallrucksack" })).toMatch(/nicht mehr/);
+    expect(await gehtNicht({ art: "fach-umhaengen", faecher: ["Fach 1"], tasche: "Fach 2" })).toMatch(/nicht mehr/);
+  });
+  it("geht in einer Vorlage genauso", async () => {
+    t.db.insert(fahrzeugTemplates).values({ id: "v", name: "RTW", createdAt: JETZT, fachplanId: "p" }).run();
+    t.db.insert(templatePositionen).values({ id: "tp", templateId: "v", fachLabel: "Fach 1", artikelId: "a1", soll: 2, sort: 1 }).run();
+    const erg = await fachpflege({ ziel: { art: "vorlage", id: "v" }, tat: { art: "tasche-aus", faecher: ["Fach 1"], name: "Koffer", umriss: "koffer" } }, t.db);
+    expect(erg.ok).toBe(true);
+    expect(t.db.select().from(templatePositionen).get()!.fachLabel).toBe("Koffer – Fach 1");
+  });
+  it("behält die geordnete Folge der Fächer, hinein und wieder heraus", async () => {
+    await geht({ art: "fach-folge", faecher: ["Fach 2", "Fach 1", "Notfallrucksack"] });
+    await geht({ art: "tasche-aus", faecher: ["Fach 1", "Fach 2"], name: "Koffer", umriss: "koffer" });
+    expect(kurz("Koffer")).toEqual(["Koffer – Fach 2", "Koffer – Fach 1"]);
+    await geht({ art: "fach-umhaengen", faecher: ["Koffer – Fach 1", "Koffer – Fach 2"], tasche: null });
+    expect(kurz(null)).toEqual(["Notfallrucksack", "Fach 2", "Fach 1"]);
+    await geht({ art: "fach-umhaengen", faecher: ["Fach 1", "Fach 2"], tasche: "Koffer" });
+    expect(kurz("Koffer")).toEqual(["Koffer – Fach 2", "Koffer – Fach 1"]);
   });
 });

@@ -25,6 +25,8 @@ export const TatSchema = z.discriminatedUnion("art", [
   z.object({ art: z.literal("tasche-neu"), fach: FachName, umriss: z.enum(TASCHEN_UMRISSE) }),
   z.object({ art: z.literal("tasche-umriss"), fach: FachName, umriss: z.enum(TASCHEN_UMRISSE) }),
   z.object({ art: z.literal("tasche-weg"), fach: FachName }),
+  z.object({ art: z.literal("tasche-aus"), faecher: z.array(FachName).min(1).max(200), name: FachName, umriss: z.enum(TASCHEN_UMRISSE) }),
+  z.object({ art: z.literal("fach-umhaengen"), faecher: z.array(FachName).min(1).max(200), tasche: FachName.nullable() }),
   z.object({ art: z.literal("nur-hier") }),
   z.object({
     art: z.literal("soll"), id: Id, soll: Menge.optional(), sollMax: Menge.nullable().optional(), immerZaehlen: z.boolean().optional(),

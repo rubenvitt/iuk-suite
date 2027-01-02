@@ -5,9 +5,9 @@
 import { eq } from "drizzle-orm";
 import { faecher, newId } from "../../_db/schema";
 import type { FachEntwurf } from "../domain/eigenerPlan";
-import type { TaschenUmriss, Umriss } from "../domain/grundriss";
+import { freierPlatz, mitKasten, type TaschenUmriss, type Umriss } from "../domain/grundriss";
 import { fachSchluessel, seiteTragbar } from "../domain/laufweg";
-import { amFahrzeug, kurzName, nameInTasche, namensKopf, TASCHEN_FAECHER } from "../domain/taschen";
+import { amFahrzeug, kurzName, nameInTasche, namensKopf, ohneKopf, TASCHEN_FAECHER } from "../domain/taschen";
 import { faecherVonPlan, type FachZeile } from "../lesepfade/fachplaene";
 import type { Tx } from "./abbuchung";
 import { FachFehler } from "./fachFehler";
@@ -102,6 +102,61 @@ export function tascheEinrichten(tx: Tx, planId: string, fach: FachZeile, umriss
   }
   schritteFesthalten(tx, planId);
   return name;
+}
+
+/**
+ * IDA-542 — hängt Fächer in eine Tasche oder mit `null` zurück ans Fahrzeug, samt Inhalt und jeweils
+ * ans Ende. Der Name verliert dabei die alte Tasche; ist der kurze vergeben, bleibt der bisherige.
+ * Der alte Kasten gilt nie weiter, er lag auf einem anderen Umriss.
+ */
+export function faecherUmhaengen(tx: Tx, planId: string, gewaehlt: readonly FachZeile[], tascheId: string | null): void {
+  for (const { id } of gewaehlt) {
+    // `faecherVonPlan` zählt die Schritte neu; erst festgeschrieben ist „einer mehr“ wirklich der letzte.
+    schritteFesthalten(tx, planId);
+    const plan = faecherVonPlan(tx, planId);
+    const fach = plan.find((f) => f.id === id)!;
+    if (fach.umriss) throw new FachFehler("Eine Tasche lässt sich nicht verschieben.");
+    const tasche = plan.find((f) => f.id === tascheId) ?? null;
+    if (fach.tasche === (tasche?.name ?? null)) continue;
+
+    const dort = plan.filter((f) => (tasche ? f.tasche === tasche.name && !f.umriss : amFahrzeug(f)));
+    const kasten = tasche || dort.some((f) => f.kasten)
+      ? freierPlatz(mitKasten(dort).map((f) => f.kasten), tasche ? TASCHEN_FAECHER[tasche.umriss as TaschenUmriss]?.map((v) => v.kasten) : [])
+      : null;
+    // Ist am Fahrzeug nichts mehr, kommt das erste Fach nach vorn: sonst stünden alle Taschen davor.
+    const schritt = !tasche && !plan.some((f) => !f.tasche) ? 0 : Math.max(0, ...plan.map((f) => f.schritt)) + 1;
+    tx.update(faecher).set({
+      tascheId, schritt, x: kasten?.x ?? null, y: kasten?.y ?? null, breite: kasten?.breite ?? null, hoehe: kasten?.hoehe ?? null,
+    }).where(eq(faecher.id, id)).run();
+
+    const bisher = kurzName(fach.name, fach.tasche) ?? fach.name;
+    const kopf = namensKopf(bisher);
+    const kurz = !tasche ? bisher : ohneKopf(kopf && seiteTragbar(kopf) ? ohneKopf(bisher, kopf) : bisher, tasche.name);
+    const voll = (n: string) => (tasche ? nameInTasche(tasche.name, n) : n);
+    const frei = (n: string) => !plan.some((f) => f.id !== id && gleich(f.name, voll(n)));
+    const name = [kurz, bisher, fach.name].find(frei) ?? kurz;
+    fachNeuNennen(tx, planId, faecherVonPlan(tx, planId).find((f) => f.id === id)!, name);
+  }
+  schritteFesthalten(tx, planId);
+}
+
+/**
+ * IDA-542 — macht aus den gewählten Fächern eine Tasche hinter allem, was schon da ist. Heißt eines
+ * von ihnen wie sie, wird es selbst zur Tasche und behält, was an ihm hängt (etwa ihre Plombe).
+ */
+export function tascheAusFaechern(tx: Tx, planId: string, gewaehlt: readonly FachZeile[], name: string, umriss: TaschenUmriss): string {
+  const plan = faecherVonPlan(tx, planId);
+  const da = plan.find((f) => gleich(f.name, name));
+  if (da && (da.tasche || !gewaehlt.some((f) => f.id === da.id))) throw new FachFehler(`„${da.name}“ gibt es schon.`);
+  const schritt = Math.max(0, ...plan.map((f) => f.schritt)) + 1;
+  const id = da?.id ?? newId();
+  if (da) tx.update(faecher).set({ umriss, schritt }).where(eq(faecher.id, id)).run();
+  else {
+    const reihenfolge = Math.max(0, ...plan.filter((f) => amFahrzeug(f) && f.seite === "tragbar").map((f) => f.reihenfolge)) + 1;
+    tx.insert(faecher).values({ id, fachplanId: planId, name, seite: "tragbar", reihenfolge, schritt, umriss }).run();
+  }
+  faecherUmhaengen(tx, planId, gewaehlt.filter((f) => f.id !== id), id);
+  return da?.name ?? name;
 }
 
 /** Löst eine Tasche auf: ihre Fächer liegen wieder am Fahrzeug, mit Namen und Inhalt wie bisher. */
