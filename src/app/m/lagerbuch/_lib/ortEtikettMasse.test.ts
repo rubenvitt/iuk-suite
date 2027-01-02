@@ -120,7 +120,7 @@ describe("nameStufe", () => {
     expect(nameStufe("Betreuungsbus 1")).toBe(klasse(1));
     expect(nameStufe("Rucksack Betreuung Einsatzeinheit 3")).toBe(klasse(2));
     expect(nameStufe(
-      "Rucksack Betreuung EE 3 Reserve Nord Sued Ost West Zwei Drei Vier Fuenf Sechs Sieben Acht",
+      "Rucksack Betreuung EE 3 Reserve Nord Sued Ost West Zwei Drei Vier Fuenf Sechs",
     )).toBe(klasse(3));
   });
 
@@ -133,10 +133,10 @@ describe("nameStufe", () => {
    * einem laminierten Kaertchen ist unbenutzbar.
    */
   it("nimmt bei einem unteilbar langen Wort trotzdem den Grad, den die Hoehe erlaubt", () => {
-    const name = "Mannschaftstransportwagen der Bereitschaft Nord Reserve 2";
+    const name = "Mannschaftstransportwagen der Bereitschaft Nord 2";
     expect(Math.max(...name.split(" ").map((w) => w.length)))
       .toBeGreaterThan(NAME_STUFEN[NAME_STUFEN.length - 1]!.bisWort);
-    // 57 Zeichen — die Hoehe erlaubt Stufe 1 (16pt, bis 61 Zeichen), obwohl
+    // 49 Zeichen — die Hoehe erlaubt Stufe 1 (16pt, bis 52 Zeichen), obwohl
     // das laengste Wort auf KEINER Stufe auf eine Zeile passt.
     expect([...name].length).toBeLessThanOrEqual(NAME_STUFEN[1]!.bisZeichen!);
     expect(nameStufe(name)).toBe(klasse(1));

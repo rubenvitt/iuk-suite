@@ -71,6 +71,11 @@
   size: 210mm 297mm;
   margin: 4mm;
 }
+/* Das Etikett der 62-mm-Rolle. Maße: `_lib/ortEtikettMasse.ts`. */
+@page ortrolle {
+  size: 62mm 100mm;
+  margin: 3mm;
+}
 
 /* ══════════════════════════════════════════════════════════════════════════
  * DIE FLÄCHE UNTER DEM MENÜ IST FEST HELL (IDA-380, `FestHell.tsx`).
@@ -407,21 +412,18 @@
  *
  * ⚠️ `flex: none` SITZT AUF DEM UMSCHLAG, NICHT AUF DEM SVG. Flexbox wirkt auf
  * die FLEX-ITEMS, und das ist hier `.lb-ortkarteQr`. Steht es am SVG, kann der
- * Umschlag weiter schrumpfen: ein langer Ortsname draengt den QR unter 46mm —
+ * Umschlag weiter schrumpfen: ein langer Ortsname draengt den QR unter 39mm —
  * und der grosse QR ist der ganze Zweck dieses Formats.
  *
- * ⚠️ 46mm IST AUF DER QUERKARTE KNAPPER ALS AUF DER HOCHKANTEN: zwischen
- * Beizeile und Fuss bleiben 48,5mm. Wer eine der beiden um eine Zeile wachsen
- * laesst, nimmt sie dem QR — und `flex: none` haelt dann zwar den Umschlag,
- * aber das SVG steht mit fester Kante darin und ragt heraus. */
+ * ⚠️ 39mm: zwischen Beizeile und Fuss bleibt gerade so viel Hoehe. */
 .lb-ortkarteQr {
   flex: none;
 }
 
 .lb-ortkarteQr > svg {
   display: block;
-  width: 46mm;
-  height: 46mm;
+  width: 39mm;
+  height: 39mm;
 }
 
 /* DER NAME IST DIE GROESSTE SCHRIFT DER KARTE. Er steht rechts neben dem QR und
@@ -488,7 +490,7 @@
 }
 
 .lb-ortkarteNameXl .lb-ortkarteNameText {
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 4;
 }
 
 .lb-ortkarteNameL {
@@ -496,7 +498,7 @@
 }
 
 .lb-ortkarteNameL .lb-ortkarteNameText {
-  -webkit-line-clamp: 7;
+  -webkit-line-clamp: 6;
 }
 
 .lb-ortkarteNameM {
@@ -504,7 +506,7 @@
 }
 
 .lb-ortkarteNameM .lb-ortkarteNameText {
-  -webkit-line-clamp: 9;
+  -webkit-line-clamp: 7;
 }
 
 .lb-ortkarteNameS {
@@ -512,7 +514,7 @@
 }
 
 .lb-ortkarteNameS .lb-ortkarteNameText {
-  -webkit-line-clamp: 10;
+  -webkit-line-clamp: 8;
 }
 
 .lb-ortkarteNameXs {
@@ -520,106 +522,53 @@
 }
 
 .lb-ortkarteNameXs .lb-ortkarteNameText {
-  -webkit-line-clamp: 12;
+  -webkit-line-clamp: 10;
 }
 
-/* DIE ADRESSE — klein, aber vollstaendig. Sie ist die einzige Angabe auf der
- * Karte, die auch dann eindeutig ist, wenn zwei Taschen gleich heissen
- * (`lagerorte.name` traegt fuer Einheiten keinen Eindeutigkeitsschluessel).
- * `anywhere` bricht auch innerhalb der Id, die keine Trennstellen hat.
+/* DER FUSS: oben die Adresse zum Eintippen, darunter gross der Code (IDA-554). Der QR traegt beides; der Fuss ist der
+ * Weg fuer ein Telefon, dessen Kamera streikt.
  *
- * ⚠️ IHRE HOEHE IST FEST, UND DAS IST DER GANZE PUNKT DIESER REGEL — sie
- * repariert einen Befund, den die Stufen daneben NICHT abfangen konnten
- * (Codex P2 zu PR #177, zweite Runde).
- *
- * Die Laenge dieser Zeile haengt an `SUITE_HOST_LAGERBUCH`, also an der
- * Konfiguration. Waechst sie um eine Zeile, schrumpft der Namenskasten
- * darueber — die Zeilenklammer des Namens bleibt aber bei ihrer festen Zahl,
- * und dann schneidet `overflow: hidden` den geklammerten Kasten VOR seiner
- * letzten Zeile und VOR den Auslassungspunkten ab. Der stille Schnitt waere
- * also zurueck, und zwar abhaengig von einer Umgebungsvariablen.
- *
- * Gemessen an echtem Chromium auf der hochkanten Karte: mit
- * `http://lagerbuch.iuk-ue.de` war der Fuss 20px hoch und der Namensplatz 99px;
- * mit einem 45 Zeichen langen Host 30px bzw. 89px — und die kleinste Stufe
- * klammerte 88px. Ein Pixel Reserve ist keine Auslegung, es ist ein Zufall.
- * Auf der Querkarte ist der Fuss breiter (92mm statt 56mm) und traegt in
- * denselben drei Zeilen rund 190 statt 130 Zeichen; die feste Hoehe bleibt
- * trotzdem tragend, denn sie haelt den Namensplatz konstant.
- *
- * ⚠️ DESHALB `height` UND NICHT `min-height`: reserviert wird die Hoehe auch
- * dann, wenn der Host kurz ist. Eine gelegentlich leere Zeile ist der Preis
- * dafuer, dass die Messreihe der Stufen ueberhaupt gilt — sonst haengt sie an
- * einer Variablen, die niemand beim Bearbeiten dieser Datei im Blick hat.
- *
- * ⚠️ UND WENN DIE ADRESSE NICHT IN DREI ZEILEN PASST, ENDET SIE SICHTBAR AUF
- * „…" — dieselbe Wahl wie beim Namen. Wird es knapp, verliert die ADRESSE ihr
- * Ende und nicht der Name: den Namen liest ein Mensch, die Adresse liest im
- * Regelfall die Kamera. */
-/* DER UNTERSCHEIDER — die Id, wenn zwei Einheiten sonst gleich aussaehen.
- *
- * ⚠️ ER LIEGT IM FUSS UND NICHT IN DER BEIZEILE, und das ist die Korrektur
- * eines eigenen Fehlgriffs (Codex, sechste Runde): angehaengt an die Beizeile
- * landete er in dem einen Feld, dessen Regel ihn verbirgt — eine Zeile,
- * `text-overflow: ellipsis`. Gemessen reichte sie fuer „Tasche · <id>"
- * (30 Zeichen, 212 von 212px) gerade noch, fuer „nicht zugeordnet · <id>"
- * (40 Zeichen, 282px) nicht mehr.
- *
- * ⚠️ ER KOSTET KEINE HOEHE. Der Fuss hat ohnehin drei feste Zeilen; eine
- * uebliche Adresse braucht zwei. Der Unterscheider nimmt die dritte — und weil
- * er VORN steht, kuerzt die Klammer bei einem sehr langen Host das Ende der
- * ADRESSE und nie ihn.
- *
- * ⚠️ FETT UND EIGENE ZEILE, nicht groesser: der Fuss ist auf 6pt vermessen, und
- * ein groesserer Grad hier verschoebe die Zeilenrechnung der Klammer. Verglichen
- * werden zwei Karten nebeneinander — dafuer traegt der Fettdruck. */
-/* ⚠️ ZWEI SELEKTOREN, EINE REGEL — und sie teilen sich die Messung, nicht nur
- * das Aussehen (DRK-395). `.lb-ortkarteCode` traegt den Zugangs-Code auf der
- * Handlager-Karte und steht an derselben Stelle im Fuss: eine eigene Regel
- * daneben liefe der 6pt-Zeilenrechnung der Klammer beim ersten Umbau davon, und
- * zwar still — der Fuss klammerte dann eine Zeile frueher, und was verschwaende,
- * waere das Ende der ADRESSE.
- *
- * ⚠️ HIER STAND „BEIDE KOENNEN NICHT AUF DERSELBEN KARTE STEHEN", UND SEIT
- * DRK-406 IST DAS FALSCH. Die Begruendung stimmte, solange der Code nur auf der
- * Handlager-Karte stand: der Unterscheider entsteht nur fuer eine EINHEIT
- * (`kollidiert()` prueft `typ === "fahrzeug"`), die beiden konnten sich also
- * nie begegnen. Seit dem Ticket traegt JEDE Karte einen Code — zwei
- * gleichnamige Einheiten haben damit BEIDE. Gefunden in der Durchsicht; ein
- * Kommentar, der eine tote Invariante behauptet, ist teurer als keiner.
- *
- * ⚠️ SIE TEILEN SICH DESHALB EINE ZEILE, statt zwei zu belegen. Gemessen
- * (echter Chromium, Druckmedium, Fussbreite 346px, 6pt Mono): 72 Zeichen je
- * Zeile; Unterscheider (21) + Trenner (3) + „Code NNN-NNN" (12) sind 36. Die
- * Adresse behaelt damit ihre zwei Zeilen — genau das Budget von vor dem Ticket.
- *
- * ⚠️ UND DESHALB NICHT EINE VIERTE FUSSZEILE, so naheliegend das waere:
- * `ORT_FUSS_ZEILEN` schreibt aus, dass eine vierte dem NAMEN Hoehe naehme, und
- * das ist keine Vermutung — nachgemessen, acht Karten, vorher/nachher:
- *
- *     Kartenhoehe 272px → 272px · QR 174px → 174px · Namenskasten 181px → 171px
- *
- * Nichts lief ueber, die Seitenzahl blieb — nur haette die Zeilenklammer des
- * NAMENS danach frueher geschnitten, abhaengig von der Laenge des Namens. Ein
- * stiller Schnitt gegen einen anderen getauscht. */
-.lb-ortkarteKennzeile {
-  display: block;
-  font-weight: 700;
-  color: #000000;
-}
-
+ * ⚠️ FESTE HOEHE: an ihr haengt die Stufentabelle des Namens (`ORT_FUSS_MM`). Der UNTERSCHEIDER (die Id, wenn zwei
+ * Einheiten gleich heissen) steht vorn in der Adresszeile und schrumpft nicht. Eine lange Adresse wird klein und darf
+ * zweizeilig stehen (`lb-ortkarteAdresseLang`), der Code behaelt seinen Platz. */
 .lb-ortkarteUrl {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 17mm;
   overflow: hidden;
-  /* 3 Zeilen bei `line-height: 1.25` — `em` ist hier die eigene Schriftgroesse. */
-  height: 3.75em;
-  font: 400 6pt var(--font-mono);
-  line-height: 1.25;
-  color: #4a545d;
   overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  color: #000000;
   flex: none;
+}
+
+.lb-ortkarteKennzeile {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 2mm;
+  font-size: 9pt;
+  line-height: 1.25;
+}
+
+.lb-ortkarteUnterscheidung {
+  flex: none;
+  font-size: 6pt;
+  font-weight: 700;
+}
+
+.lb-ortkarteAdresseLang {
+  font-size: 6pt;
+}
+
+.lb-ortkarteCode {
+  flex: none;
+  align-self: center;
+  max-width: 21ch;   /* vier Gruppen in der ersten Zeile, drei in der zweiten */
+  font-size: 15pt;
+  font-weight: 700;
+  line-height: 1.05;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -655,6 +604,21 @@
  * unten verbietet dem Browser jede Notrechnung.
  * ══════════════════════════════════════════════════════════════════════════ */
 
+
+/* ORTSETIKETT FÜR DIE 62-mm-ROLLE: dieselbe Karte hochkant, QR oben, Name darunter. Ein Thermodrucker kennt kein Grau,
+ * deshalb ist alles schwarz. Die Zeilenklammern gehören zum niedrigeren Namensfeld. */
+.lb-ortrolle { page: ortrolle; grid-template-columns: repeat(auto-fill, 56mm); }
+.lb-ortrolle .lb-ortkarte { width: 56mm; height: 93mm; padding: 0; }
+.lb-ortrolle .lb-ortkarteHauptteil { flex-direction: column; gap: 2mm; }
+.lb-ortrolle .lb-ortkarteMeta { color: #000000; }
+.lb-ortrolle .lb-ortkarteUrl { height: 18.5mm; }
+.lb-ortrolle .lb-ortkarteKennzeile { flex-direction: column; align-items: center; gap: 0; }
+.lb-ortrolle .lb-ortkarteCode { font-size: 13pt; }
+.lb-ortrolle .lb-ortkarteNameXl .lb-ortkarteNameText { -webkit-line-clamp: 3; }
+.lb-ortrolle .lb-ortkarteNameL .lb-ortkarteNameText { -webkit-line-clamp: 3; }
+.lb-ortrolle .lb-ortkarteNameM .lb-ortkarteNameText { -webkit-line-clamp: 4; }
+.lb-ortrolle .lb-ortkarteNameS .lb-ortkarteNameText { -webkit-line-clamp: 5; }
+.lb-ortrolle .lb-ortkarteNameXs .lb-ortkarteNameText { -webkit-line-clamp: 6; }
 .lb-cl-bogen {
   background: #ffffff;
   color: #000000;
@@ -1120,4 +1084,8 @@
   .lb-ortkarteAbgewaehlt {
     display: none;
   }
+
+  .lb-ortrolle { grid-template-columns: 56mm; }
+  /* Der weiße Schatten deckt den Millimeter unter der Karte: dort schiene die graue Seitenfläche durch. */
+  .lb-ortrolle .lb-ortkarte { border: none; box-shadow: 0 2mm 0 #fff; }
 }

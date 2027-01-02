@@ -26,9 +26,6 @@ import { Alert, Button, Flex } from "antd";
 import { SPACE } from "@/core/theme/tokens";
 import { ersetzeAlteOrtCodesAmOrt } from "../../../_actions/ortCodes";
 import { Ikone } from "../../../_ui/ikonen";
-import {
-  ORT_JE_BLATT, ORT_KARTE_BREITE_MM, ORT_KARTE_HOEHE_MM,
-} from "../../../_lib/ortEtikettMasse";
 import { HELFER_ANLEITUNG_DATEINAME, HELFER_ANLEITUNG_PFAD } from "../../../_lib/helferAnleitung";
 
 export function OrtsetikettenChrome({
@@ -144,16 +141,6 @@ export function OrtsetikettenChrome({
               data-testid="lb-ort-alt-ergebnis"
             />
           )}
-          {/*
-            DIE FORMATANSAGE STEHT AM BILDSCHIRM, nicht nur im Stylesheet. Der
-            Druckdialog uebernimmt Groesse UND Rand aus dem Dokument; wer den
-            Rand im Dialog groesser stellt, bekommt vier Karten je Blatt statt
-            acht — und sieht erst am Papier, dass er selbst der Grund war.
-          */}
-          <p data-testid="lb-ort-format" style={{ margin: 0 }}>
-            {ORT_JE_BLATT} Karten je A4-Blatt, je {ORT_KARTE_BREITE_MM} ×{" "}
-            {ORT_KARTE_HOEHE_MM} mm
-          </p>
         </div>
         {/*
           IDA-278: die Helfer-Anleitung steht HIER, weil sie auf genau diese
