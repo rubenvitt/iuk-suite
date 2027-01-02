@@ -95,39 +95,17 @@ export const ORT_KARTE_BREITE_MM = 100;
 export const ORT_KARTE_HOEHE_MM = 72;
 
 /**
- * DER QR — 46 mm, und das ist der eigentliche Zweck des Formats.
- *
- * Das Regaletikett traegt 20 mm auf 48,5 x 25,4 mm; das reicht fuer einen
- * Griff ins Regal, aus 20 cm Abstand. Eine Karte am Fahrzeug wird im Vorbeigehen
- * gescannt, mit einer Hand, oft in schlechtem Licht — mehr als das Doppelte an
- * Kantenlaenge ist genau der Unterschied, um den es im Ticket geht
- * („gut nutzbarer QR-Code").
- *
- * ⚠️ DIE ZAHL HAT DEN FORMATWECHSEL UEBERLEBT, UND ZWAR KNAPP. Auf der
- * Querkarte bleiben zwischen Beizeile und Fuss 48,5 mm Hoehe — der QR passt mit
- * gut zwei Millimetern Luft. Wer die Beizeile oder den Fuss um eine Zeile
- * wachsen laesst, nimmt sie ihm; dann schrumpft der QR still, denn `flex: none`
- * haelt nur den Umschlag, nicht das Blatt.
+ * DER QR — 39 mm, fast das Doppelte des Regaletiketts (20 mm): die Karte am Fahrzeug wird im Vorbeigehen gescannt.
+ * Bis IDA-554 waren es 46 mm; der Rest ging an den Code im Fuß, der in 6pt niemandem beim Abtippen half.
  */
-export const ORT_QR_MM = 46;
+export const ORT_QR_MM = 39;
 
 /**
- * DIE ZEILEN, DIE DIE FUSSZEILE FEST BELEGT — und der Grund, warum die
- * Stufentabelle unten ueberhaupt gilt.
- *
- * ⚠️ FEST RESERVIERT, NICHT „so viele, wie gebraucht werden". Die Laenge der
- * Adresse haengt an `SUITE_HOST_LAGERBUCH`, also an der Konfiguration; waechst
- * sie um eine Zeile, schrumpfte der Namenskasten und jede gemessene Zahl unten
- * waere daneben.
- *
- * ⚠️ DREI ZEILEN TRAGEN AUF DER QUERKARTE MEHR ALS AUF DER HOCHKANTEN: der Fuss
- * laeuft ueber die volle Kartenbreite (92 mm statt 56 mm), gemessen rund 190
- * Zeichen statt 130. Das ist der eine Posten, den der Formatwechsel verschenkt
- * hat und den niemand vermisst — die Zeilenzahl bleibt trotzdem bei drei, weil
- * eine vierte dem Namen Hoehe naehme, die er auf 72 mm Karte dringender
- * braucht.
+ * DER FUSS: eine Zeile mit der Adresse, darunter der Code in zwei Zeilen. Die Höhe ist FEST, damit weder ein langer
+ * Host noch ein Unterscheider dem Namen Höhe nimmt; daran hängt die Stufentabelle unten.
  */
-export const ORT_FUSS_ZEILEN = 3;
+export const ORT_FUSS_MM = 17;
+export const ORT_CODE_PT = 15;
 
 /**
  * DIE ZEILEN DER BEIZEILE — die zweite feste Groesse, an der die Stufentabelle
@@ -203,6 +181,24 @@ export const ORT_META_ZEILEN = 1;
  * Die Klammer faengt, was auch bei konstantem Platz nicht passt; die festen
  * Hoehen halten den Platz konstant. Es braucht beides.
  */
+/**
+ * DAS ETIKETT FÜR DEN ETIKETTENDRUCKER (Brother QL-800, 62-mm-Rolle): je Ort ein Etikett, 62 × 100 mm hochkant. Das
+ * Maß passt auf die Endlosrolle DK-22205 und auf die vorgestanzten DK-11202. Der Drucker lässt längs 3 mm und quer
+ * 1,5 mm frei. Die Karte ist 1 mm niedriger als der Rest der Seite: so beginnt jede von selbst auf einer neuen, ohne
+ * erzwungenen Umbruch, der am Ende ein leeres Etikett auswerfen könnte.
+ */
+export const ROLLE_SEITENNAME = "ortrolle";
+export const ROLLE_BREITE_MM = 62;
+export const ROLLE_HOEHE_MM = 100;
+export const ROLLE_RAND_MM = 3;
+export const ROLLE_KARTE_BREITE_MM = 56;
+export const ROLLE_KARTE_HOEHE_MM = 93;
+export const ROLLE_FUSS_MM = 18.5;
+export const ROLLE_CODE_PT = 13;
+
+/** So viel der Zeichen aus `NAME_STUFEN` trägt das Namensfeld der Rolle: breiter, aber nur gut halb so hoch. */
+export const ROLLE_NAMENSPLATZ = 0.65;
+
 export type NameStufe = {
   /** Die Modifikatorklasse in `druck.css`. */
   klasse: string;
@@ -225,11 +221,15 @@ export type NameStufe = {
   zeilen: number;
 };
 
+/**
+ * ⚠️ SEIT IDA-554 IST DAS NAMENSFELD 50 × 39 mm (mehr Fuß, kleinerer QR). `zeilen` ist neu gerechnet, `bisZeichen` im
+ * selben Verhältnis gekürzt; die Messreihe oben beschreibt das alte Feld. `bisWort` blieb, das Feld ist nur breiter.
+ */
 export const NAME_STUFEN: readonly NameStufe[] = [
-  { klasse: "lb-ortkarteNameXl", pt: 20, bisZeichen: 36, bisWort: 10, zeilen: 5 },
-  { klasse: "lb-ortkarteNameL", pt: 16, bisZeichen: 61, bisWort: 13, zeilen: 7 },
-  { klasse: "lb-ortkarteNameM", pt: 13, bisZeichen: 87, bisWort: 16, zeilen: 9 },
-  { klasse: "lb-ortkarteNameS", pt: 11, bisZeichen: 118, bisWort: 19, zeilen: 10 },
+  { klasse: "lb-ortkarteNameXl", pt: 20, bisZeichen: 28, bisWort: 10, zeilen: 4 },
+  { klasse: "lb-ortkarteNameL", pt: 16, bisZeichen: 52, bisWort: 13, zeilen: 6 },
+  { klasse: "lb-ortkarteNameM", pt: 13, bisZeichen: 67, bisWort: 16, zeilen: 7 },
+  { klasse: "lb-ortkarteNameS", pt: 11, bisZeichen: 94, bisWort: 19, zeilen: 8 },
   /**
    * ⚠️ DIE LETZTE STUFE IST NICHT „unendlich viel passt", sondern „hier hoert
    * das Verkleinern auf". Darueber greift die Klammer und der Name endet
@@ -241,7 +241,7 @@ export const NAME_STUFEN: readonly NameStufe[] = [
    * Armeslaenge nicht mehr zu lesen, und ein unlesbarer Name ist kein besserer
    * als ein gekuerzter.
    */
-  { klasse: "lb-ortkarteNameXs", pt: 9, bisZeichen: null, bisWort: 23, zeilen: 12 },
+  { klasse: "lb-ortkarteNameXs", pt: 9, bisZeichen: null, bisWort: 23, zeilen: 10 },
 ];
 
 /**
@@ -267,13 +267,13 @@ export const NAME_STUFEN: readonly NameStufe[] = [
  * waere falsch herum bezahlt: ein Mittenbruch ist haesslich, eine zu kleine
  * Schrift auf einem laminierten Kaertchen ist unbenutzbar.
  */
-export function nameStufe(name: string): string {
+export function nameStufe(name: string, platz = 1): string {
   const zeichen = [...name].length;
   const laengstesWort = Math.max(
     0,
     ...name.split(/\s+/).filter(Boolean).map((w) => [...w].length),
   );
-  const passtInDieHoehe = (s: NameStufe) => s.bisZeichen === null || zeichen <= s.bisZeichen;
+  const passtInDieHoehe = (s: NameStufe) => s.bisZeichen === null || zeichen <= s.bisZeichen * platz;
 
   const beides = NAME_STUFEN.find((s) => passtInDieHoehe(s) && laengstesWort <= s.bisWort);
   if (beides) return beides.klasse;
