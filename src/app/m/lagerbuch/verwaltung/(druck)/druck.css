@@ -76,6 +76,11 @@
   size: 62mm 100mm;
   margin: 3mm;
 }
+/* Das Fachetikett. Maße: `_lib/fachEtikettMasse.ts`. */
+@page fachetikett {
+  size: 62mm 29mm;
+  margin: 3mm;
+}
 
 /* ══════════════════════════════════════════════════════════════════════════
  * DIE FLÄCHE UNTER DEM MENÜ IST FEST HELL (IDA-380, `FestHell.tsx`).
@@ -619,6 +624,37 @@
 .lb-ortrolle .lb-ortkarteNameM .lb-ortkarteNameText { -webkit-line-clamp: 4; }
 .lb-ortrolle .lb-ortkarteNameS .lb-ortkarteNameText { -webkit-line-clamp: 5; }
 .lb-ortrolle .lb-ortkarteNameXs .lb-ortkarteNameText { -webkit-line-clamp: 6; }
+
+/* DAS FACHETIKETT (IDA-555): nur der Name. Die Schriftgröße misst `FachetikettenBogen.tsx`; ein Wort bricht erst, wenn
+ * es auch in der kleinsten Schrift nicht passt. */
+.lb-fachbogen { page: fachetikett; display: grid; grid-template-columns: repeat(auto-fill, 56mm); gap: 4mm; }
+.lb-fachkarte {
+  position: relative;
+  box-sizing: border-box;
+  width: 56mm;
+  height: 22mm;
+  background: #ffffff;
+  color: #000000;
+  outline: 1px dashed #c9ced4;
+  cursor: pointer;
+}
+.lb-fachkarteAbgewaehlt { opacity: 0.35; }
+.lb-fachWahl { position: absolute; top: 0; left: 0; margin: 0; }
+.lb-fachFeld { display: flex; align-items: center; width: 100%; height: 100%; overflow: hidden; }
+.lb-fachName {
+  width: 100%;
+  font: 700 9pt var(--font-body);
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+}
+.lb-fachNameGekuerzt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 .lb-cl-bogen {
   background: #ffffff;
   color: #000000;
@@ -1086,6 +1122,9 @@
   }
 
   .lb-ortrolle { grid-template-columns: 56mm; }
-  /* Der weiße Schatten deckt den Millimeter unter der Karte: dort schiene die graue Seitenfläche durch. */
-  .lb-ortrolle .lb-ortkarte { border: none; box-shadow: 0 2mm 0 #fff; }
+  .lb-ortrolle .lb-ortkarte { border: none; }
+
+  .lb-fachbogen { grid-template-columns: 56mm; gap: 0; }
+  .lb-fachkarte { outline: none; break-inside: avoid; }
+  .lb-fachkarteAbgewaehlt { display: none; }
 }

@@ -29,6 +29,7 @@ describe("WeitereAktionen", () => {
       ["Neue Sauerstoffflasche", null],
       ["Zählzettel abtippen", "/verwaltung/zaehlung?einheit=rtw%201"],
       ["Checkliste drucken", expect.stringContaining("rtw")],
+      ["Fachetiketten drucken", "/verwaltung/fachetiketten?fz=rtw%201"],
       ["Buchungen", "/verwaltung/journal?ort=rtw%201"],
     ]);
   });
