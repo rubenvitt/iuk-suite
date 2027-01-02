@@ -1,51 +1,29 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import { mount, query, unmount } from "@/app/m/qr/_lib/test-dom";
-import { CheckArtWahl } from "./CheckArtWahl";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { exists, mount, query, unmount } from "@/app/m/qr/_lib/test-dom";
 
-/**
- * IDA-447 — die Zeile unter „Kurzcheck“ nennt die Geräte mit ihrer Zahl: sie sagt, dass der Kurzcheck
- * auch dort nur einen Teil nimmt. Die übrigen Sätze (Plomben, Positionen) stehen seit IDA-222 da.
- */
-const FZ = { id: "fz-1", name: "RTW 1", kennung: null, einheitenart: "fahrzeug" as const };
+vi.mock("@/app/m/fahrzeuge/_lib/bereitstellung", () => ({}));
+
+import { CheckArtWahl } from "./CheckArtWahl";
 
 afterEach(async () => { await unmount(); });
 
-const zeige = (p: {
-  positionen?: number; gesamt?: number; geraete?: number; geraeteGesamt?: number; sauerstoff?: boolean;
-}) => mount(
-  <CheckArtWahl
-    fahrzeug={FZ}
-    gescannt={undefined}
-    kurz={{ positionen: p.positionen ?? 0, plomben: 0, abgedeckt: 0, gesamt: p.gesamt ?? 0, geraete: p.geraete }}
-    plombenGesamt={0}
-    geraeteGesamt={p.geraeteGesamt}
-    sauerstoff={p.sauerstoff}
-    letzterCheckText={null}
-  />,
-);
-const kurzText = () => query("[data-rolle='check-art-kurz'] p").textContent;
-const vollText = () => query("[data-rolle='check-art-voll'] p").textContent;
-
-describe("CheckArtWahl — Geräte im Kurzcheck (IDA-447)", () => {
-  it("nennt „N von M Geräten“, wenn der Kurzcheck nicht alle nimmt", async () => {
-    await zeige({ positionen: 3, gesamt: 20, geraete: 5, geraeteGesamt: 9, sauerstoff: true });
-    expect(kurzText()).toBe("3 Positionen zählen · 5 von 9 Geräten prüfen · Sauerstoff");
-  });
-
-  it("nennt „alle N Geräte“, wenn er alle nimmt — und Sauerstoff nur, wenn es welchen gibt", async () => {
-    await zeige({ positionen: 3, gesamt: 20, geraete: 4, geraeteGesamt: 4, sauerstoff: false });
-    expect(kurzText()).toBe("3 Positionen zählen · alle 4 Geräte prüfen");
-  });
-
-  it("eine Einheit nur mit Geräten: der Vollcheck nennt alle Geräte statt null Positionen", async () => {
-    await zeige({ geraete: 5, geraeteGesamt: 6, sauerstoff: false });
-    expect(kurzText()).toBe("5 von 6 Geräten prüfen");
-    expect(vollText()).toBe("Alle 6 Geräte prüfen");
-  });
-
-  it("ohne Gerätezahl (Aufruf von vorher) bleibt der alte Satz", async () => {
-    await zeige({ positionen: 2, gesamt: 10 });
-    expect(kurzText()).toBe("2 Positionen zählen · Geräte und Sauerstoff");
+/** Mit technischem Check prüft `helfer/fahrzeug/page.test.tsx` dieselbe Komponente. */
+describe("CheckArtWahl ohne technischen Check (IDA-551)", () => {
+  it("zeigt dieselbe Kachel, ohne Technik; „Mangel melden“ geht an die Ausrüstung", async () => {
+    await mount(
+      <CheckArtWahl
+        fahrzeug={{ id: "t-1", name: "Rucksack", kennung: null }} gescannt="x" letzterCheckText="01.01.2027, 10:00"
+        wahl={{ technik: false, einsatz: null, offen: 2 }}
+      />,
+    );
+    const href = (rolle: string) => query(`[data-rolle='${rolle}']`).getAttribute("href");
+    expect(href("wahl-kurz")).toBe("/helfer/check?fz=t-1&gescannt=x&art=kurz");
+    expect(query("[data-rolle='letzter-check']").textContent).toBe("Zuletzt 01.01.2027, 10:00");
+    expect(href("wahl-voll")).toBe("/helfer/check?fz=t-1&gescannt=x&art=voll");
+    expect(href("wahl-mangel")).toBe("/helfer/mangel?ort=t-1");
+    expect(query("[data-rolle='wahl-mangel']").textContent).toContain("2 offen");
+    expect(exists("[data-rolle='wahl-technik']")).toBe(false);
+    expect(exists("[data-rolle='einsatz']")).toBe(false);
   });
 });

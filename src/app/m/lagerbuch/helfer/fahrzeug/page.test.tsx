@@ -58,7 +58,7 @@ afterEach(async () => { await unmount(); t.schliessen(); });
 describe("/helfer/fahrzeug — Fahrzeug prüfen", () => {
   it("zeigt Fahrzeug und Einsatzbereitschaft, den Kurz-Check als Kachel und die ruhigen Zeilen", async () => {
     await mount(await FahrzeugAuswahl(sp({ fz: "rtw", gescannt: "rtw" })));
-    expect(query("[data-rolle='auswahl-einheit']").textContent).toContain("RTW 1");
+    expect(query("[data-rolle='check-einheit']").textContent).toContain("RTW 1");
     expect(query("[data-rolle='einsatz']").textContent).toBe("nicht einsatzbereit");
     const kurz = query("[data-rolle='wahl-kurz']");
     expect(kurz.getAttribute("href")).toBe("/helfer/check?fz=rtw&gescannt=rtw&art=kurz");

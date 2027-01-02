@@ -331,7 +331,7 @@
     "kind": "excluded",
     "reason": "IDA-490: no unit chosen — the Lagerbuch check shows the vehicle choice; navigation, not an authorization decision."
   },
-  "src/app/m/lagerbuch/helfer/fahrzeug/page.tsx#redirect:!hatTechnikCheck(einheit) || !darfTechnikCheck(zugang, gewaehlt.id):1": {
+  "src/app/m/lagerbuch/helfer/fahrzeug/page.tsx#redirect:!wahl.technik:1": {
     "kind": "excluded",
     "reason": "IDA-490: without a linked vehicle (or a card bound elsewhere) there is only one way, the Lagerbuch check; the handoff route records the denial if it is called anyway."
   },

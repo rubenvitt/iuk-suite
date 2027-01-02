@@ -70,7 +70,7 @@ describe("kurzcheckVorlage", () => {
    * IDA-457: EINE PLOMBE DECKT NICHTS AB. Sie steht in einem Fach, aber was daneben liegt, ist nicht
    * verplombt — die Stichprobe sieht Plomben deshalb gar nicht mehr.
    */
-  it("zieht auch aus einem Fach, dessen Plombe steht, und zaehlt es nicht als abgedeckt", () => {
+  it("zieht auch aus einem Fach, dessen Plombe steht", () => {
     t.db.insert(plomben).values({
       id: "pl", lagerortId: "fz", bezeichnung: "Medizinkoffer", fachLabel: "Koffer",
       nummer: "1", gesetztAt: vor(2), createdAt: jetzt,
@@ -81,9 +81,6 @@ describe("kurzcheckVorlage", () => {
     expect(v.auswahl.map((x) => x.id)).toEqual(expect.arrayContaining(["p-b", "p-c", "p-d"]));
     expect(v.auswahl.find((x) => x.id === "p-d")?.grund).toBe("nie");
     expect(v.auswahl.find((x) => x.id === "p-c")?.grund).toBe("nie");
-    // Abgedeckt ist nur, was wirklich gezaehlt wurde (p-a).
-    expect(v.abgedeckt).toBe(1);
-    expect(v.gesamt).toBe(4);
     expect("versiegelt" in v).toBe(false);
   });
 
@@ -149,11 +146,10 @@ describe("kurzcheckVorlage mit BZ-Geräten (IDA-433)", () => {
       }),
     }).run();
 
-  it("zieht ein nie geprüftes BZ-Gerät aus der Garantie und zählt es mit", () => {
+  it("zieht ein nie geprüftes BZ-Gerät aus der Garantie", () => {
     const v = kurzcheckVorlage(t.db, {
       fahrzeugId: "fz", soll, bz, letzterCheckId: null, now: jetzt,
     });
-    expect(v.gesamt).toBe(4);
     expect(v.auswahl.filter((x) => x.id.startsWith("bz:")).map((x) => [x.id, x.grund]).sort())
       .toEqual([["bz:g1", "nie"], ["bz:g2", "nie"]]);
   });
@@ -161,11 +157,6 @@ describe("kurzcheckVorlage mit BZ-Geräten (IDA-433)", () => {
   it("merkt sich die letzte Prüfung je BZ-Gerät aus dem Check-Nachweis", () => {
     checkMitBz("c1", vor(3), ["g1"]);
     expect(letzteZaehlungJePosition(t.db, "fz").get("bz:g1")).toEqual(vor(3));
-    const v = kurzcheckVorlage(t.db, {
-      fahrzeugId: "fz", soll, bz, letzterCheckId: "c1", now: jetzt,
-    });
-    // g1 ist frisch geprüft und zählt als abgedeckt; g2 nie.
-    expect(v.abgedeckt).toBe(1);
   });
 
   it("zieht ein BZ-Gerät auch aus einem Fach, dessen Plombe steht (IDA-457)", () => {
@@ -204,7 +195,6 @@ describe("kurzcheckVorlage — Geräte (IDA-447)", () => {
     // „neu“ war nie dran, c–f seit 30 Tagen; a und b sind gerade geprüft und warten.
     expect(wechsel[0]).toEqual({ id: "neu", grund: "nie", tage: null });
     expect(wechsel.some((g) => g.id === "a" || g.id === "b")).toBe(false);
-    expect(v.geraeteGesamt).toBe(8);
   });
 
   it("zieht Geräte auch aus einem Fach, dessen Plombe steht (IDA-457)", () => {
@@ -217,7 +207,6 @@ describe("kurzcheckVorlage — Geräte (IDA-447)", () => {
       geraete: [geraet("aed", true, "Rucksack"), geraet("lampe", false, "Rucksack"), geraet("c3", true, "Heck")],
     });
     expect(v.geraete.map((g) => g.id).sort()).toEqual(["aed", "c3", "lampe"]);
-    expect(v.geraeteGesamt).toBe(3);
   });
 
   it("zählt nur Prüfungen an DIESER Einheit", () => {

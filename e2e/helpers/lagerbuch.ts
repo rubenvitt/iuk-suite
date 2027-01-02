@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 /**
  * DIE EINE QUELLE fuer Host, Admin-Gruppe, Port und die drei Token-Codes
  * (Festlegung H9, Spec §12.6 Punkt 2).
@@ -133,13 +133,17 @@ export function lagerbuchUrl(pfad: string): string {
 }
 
 /**
- * IDA-222 — nach der Wahl der Einheit fragt der Check „Kurzcheck oder
- * Vollcheck?". Specs, die den bisherigen Ablauf (alles zaehlen) pruefen, waehlen
- * hier den Vollcheck. Ein Link, also eine Navigation: erst die neue Adresse
- * abwarten, sonst greift der naechste Schritt noch auf der Wahl.
+ * IDA-222 — nach der Wahl der Einheit steht die Auswahl Kurz- oder Voll-Check; der Voll-Check liegt unter „Mehr“
+ * (IDA-551). Specs, die alles zählen, wählen ihn hier. „Mehr“ ist eine Client-Insel: ein Klick vor der Hydration
+ * verpufft, deshalb wird wiederholt, bis es offen ist.
  */
 export async function vollcheckWaehlen(page: Page): Promise<void> {
-  await page.locator("[data-rolle='check-art-voll']").click();
+  const mehr = page.locator("[data-rolle='wahl-mehr']");
+  await expect(async () => {
+    if (await mehr.getAttribute("aria-expanded") !== "true") await mehr.click();
+    await expect(mehr).toHaveAttribute("aria-expanded", "true", { timeout: 500 });
+  }).toPass();
+  await page.locator("[data-rolle='wahl-voll']").click();
   await page.waitForURL((u) => u.pathname.endsWith("/helfer/check") && u.searchParams.get("art") === "voll");
 }
 
