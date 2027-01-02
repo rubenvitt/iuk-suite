@@ -1,4 +1,4 @@
-import { FLAECHE, GRUNDRISS, mitKasten, type Kasten, type Umriss } from "./grundriss";
+import { flaecheVon, GRUNDRISS, mitKasten, type Kasten, type Umriss } from "./grundriss";
 import type { FachLage } from "./laufweg";
 
 /**
@@ -91,7 +91,7 @@ const beruehrt = (k: Kasten, f: { x: number; y: number; breite: number; hoehe: n
 
 /** `dran`: die Fächer dieses Checks; was im Kurzcheck nicht gezogen ist, bleibt als leiser Kasten stehen. */
 export function skizzeFuer(faecher: readonly SkizzenFach[], umriss: Umriss, dran: ReadonlySet<string>): Skizze {
-  const fahrzeug = umriss === "ohne" ? null : FLAECHE[umriss];
+  const fahrzeug = flaecheVon(umriss);
   const mitTexten = mitKasten(faecher).map((f) => {
     const anzeige = f.anzeige ?? f.name;
     const texte = [...fachTexte(anzeige), ...(f.anzeige ? [f.anzeige.split(/\s+/).at(-1)!] : [])];

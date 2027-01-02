@@ -5,6 +5,7 @@ import {
   type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core";
 import { nanoid } from "nanoid";
+import type { FahrzeugUmriss, Umriss } from "../_lib/domain/grundriss";
 
 /**
  * Das Zielschema von `lagerbuch` — 16 Tabellen, 1:1 aus
@@ -165,7 +166,7 @@ export const fachplaene = sqliteTable(
      */
     einheitId: text("einheit_id").references((): AnySQLiteColumn => lagerorte.id),
     /** IDA-484 — die Zeichnung unter den Fächern der Lagekarte (`_lib/domain/grundriss.ts`). */
-    umriss: text("umriss", { enum: ["lang", "kurz", "anhaenger", "abrollbehaelter", "rucksack", "rucksack-offen", "tasche", "tragetasche", "koffer", "ohne"] }).notNull().default("lang"),
+    umriss: text("umriss").$type<Umriss>().notNull().default("lang"),
   },
   (t) => [
     uniqueIndex("idx_fachplaene_name").on(sql`lower(trim(${t.name}))`),
@@ -213,7 +214,7 @@ export const faecher = sqliteTable(
      * Fächern auf sie (`_lib/domain/taschen.ts`). Beides `null`: ein gewöhnliches Fach am Fahrzeug.
      * Der Kasten eines Fachs mit `tasche_id` liegt auf dem Raster der Tasche, nicht des Fahrzeugs.
      */
-    umriss: text("umriss", { enum: ["rucksack", "rucksack-offen", "tasche", "tragetasche", "koffer", "ohne"] }),
+    umriss: text("umriss").$type<Exclude<Umriss, FahrzeugUmriss>>(),
     tascheId: text("tasche_id").references((): AnySQLiteColumn => faecher.id),
   },
   (t) => [uniqueIndex("idx_faecher_name_je_plan").on(t.fachplanId, sql`lower(trim(${t.name}))`)],

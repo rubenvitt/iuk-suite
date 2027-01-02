@@ -13,7 +13,7 @@ import { fachBlatt } from "../_lib/lesepfade/fachblatt";
 import { faecherVonPlan, grundrissFuerEinheit, lagenFuerEinheit } from "../_lib/lesepfade/fachplaene";
 import { checklisteFuerFahrzeug } from "../_lib/lesepfade/checkliste";
 import { fachpflege, fachpflegeRueckgaengig } from "./faecher";
-import { fachLoeschen, fachplanLoeschen, fachSpeichern } from "./fachplaene";
+import { fachLoeschen, fachplanLoeschen, fachSpeichern, grundrissSpeichern } from "./fachplaene";
 
 const JETZT = new Date("2027-01-01T10:00:00Z");
 const R1: Ziel = { art: "einheit", id: "r1" };
@@ -230,5 +230,32 @@ describe("Fächer zu einer Tasche machen und verschieben (IDA-542)", () => {
     expect(kurz(null)).toEqual(["Notfallrucksack", "Fach 2", "Fach 1"]);
     await geht({ art: "fach-umhaengen", faecher: ["Fach 1", "Fach 2"], tasche: "Koffer" });
     expect(kurz("Koffer")).toEqual(["Koffer – Fach 2", "Koffer – Fach 1"]);
+  });
+});
+
+describe("Eigener Umriss (IDA-545)", () => {
+  const U = "eigen:3,2,19,10;23,4,6,6" as const;
+  it("gilt für Fahrzeug und Tasche, geht in den eigenen Plan mit und lässt sich zurücknehmen", async () => {
+    await geht({ art: "tasche-neu", fach: "Notfallrucksack", umriss: "rucksack" });
+    const vorher = abdruck();
+    const w = await geht({ art: "umriss", umriss: U });
+    await fachpflegeRueckgaengig(w.zurueck!, t.db);
+    expect(abdruck()).toBe(vorher);
+
+    await geht({ art: "umriss", umriss: U });
+    await geht({ art: "tasche-umriss", fach: "Notfallrucksack", umriss: "eigen:5,3,20,9" });
+    await geht({ art: "nur-hier" });
+    for (const id of ["r1", "r2"]) {
+      const g = grundrissFuerEinheit(t.db, id)!;
+      expect(g.umriss).toBe(U);
+      expect(g.taschen).toMatchObject([{ umriss: "eigen:5,3,20,9" }]);
+    }
+  });
+
+  it("weist Unlesbares ab, und die Lagekarte des Plans behält ihn", async () => {
+    expect(await fachpflege({ ziel: R1, tat: { art: "umriss", umriss: "eigen:kaputt" } }, t.db)).toMatchObject({ ok: false });
+    expect(await fachpflege({ ziel: R1, tat: { art: "tasche-umriss", fach: "Notfallrucksack", umriss: "lang" } }, t.db)).toMatchObject({ ok: false });
+    expect(await grundrissSpeichern({ fachplanId: "p", umriss: U, kaesten: [] }, t.db)).toMatchObject({ ok: true });
+    expect(fachBlatt(t.db, R1, JETZT)!.umriss).toBe(U);
   });
 });

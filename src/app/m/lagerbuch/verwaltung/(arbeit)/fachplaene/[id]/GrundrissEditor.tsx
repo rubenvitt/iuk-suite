@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { SPACE } from "@/core/theme/tokens";
 import { faecherOrdnen, grundrissSpeichern } from "../../../../_actions/fachplaene";
 import {
-  GRUNDRISS, kastenKlemmen, mitKasten, rundgang, UMRISS_LABEL, UMRISSE, type Kasten, type Umriss,
+  GRUNDRISS, istEigen, kastenKlemmen, mitKasten, rundgang, umrissLabel, UMRISSE, type Kasten, type Umriss,
 } from "../../../../_lib/domain/grundriss";
 import type { Seite } from "../../../../_lib/domain/laufweg";
 import { Ikone } from "../../../../_ui/ikonen";
@@ -121,7 +121,7 @@ export function GrundrissEditor({
         <Segmented<Umriss>
           value={umriss}
           onChange={(u) => { setUmriss(u); setGeaendert(true); }}
-          options={UMRISSE.map((u) => ({ value: u, label: UMRISS_LABEL[u] }))}
+          options={[...UMRISSE, ...(istEigen(start) ? [start] : [])].map((u) => ({ value: u, label: umrissLabel(u) }))}
           aria-label="Umriss"
         />
         {faecher.length > 1 ? (

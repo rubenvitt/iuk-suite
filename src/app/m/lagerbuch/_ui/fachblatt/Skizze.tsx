@@ -24,12 +24,16 @@ const SCHRIFT_TASCHE = 5;
  * hinein). Mit `onKasten` lassen sich die Kästen ziehen, unten rechts größer machen und mit den
  * Pfeiltasten verschieben (mit Umschalt: Größe). Ohne `onWahl` ist er nur ein Bild.
  */
-export function Skizze({ faecher, umriss, wahl = null, markiert, ziel = false, onWahl, onKasten, titel = "Grundriss" }: {
+export function Skizze({ faecher, umriss, wahl = null, markiert, ziel = false, schatten, sofort = false, onWahl, onKasten, titel = "Grundriss" }: {
   faecher: readonly SkizzeFach[]; umriss: Umriss; wahl?: string | null;
   /** Mehrere auf einmal hervorgehoben, statt `wahl`. */
   markiert?: ReadonlySet<string>;
   /** Ein Antippen legt das Markierte ab. */
   ziel?: boolean;
+  /** Liegt nur zum Vergleich darüber: die Fächer, während der Umriss gezeichnet wird. */
+  schatten?: readonly Kasten[];
+  /** Auch die Pfeiltasten melden sofort; sonst sammelt `WARTE_MS`, weil jede Meldung speichert. */
+  sofort?: boolean;
   onWahl?: (name: string) => void;
   onKasten?: (name: string, kasten: Kasten) => void;
   titel?: string;
@@ -86,6 +90,7 @@ export function Skizze({ faecher, umriss, wahl = null, markiert, ziel = false, o
     if (!d || !k || !onKasten) return;
     e.preventDefault();
     const neu = geaendert(k, d, e.shiftKey);
+    if (sofort) { onKasten(f.name, neu); return; }
     setEigen((alt) => new Map(alt).set(f.name, neu));
     if (uhr.current) clearTimeout(uhr.current);
     uhr.current = setTimeout(() => onKasten(f.name, neu), WARTE_MS);
@@ -133,6 +138,7 @@ export function Skizze({ faecher, umriss, wahl = null, markiert, ziel = false, o
           </g>
         );
       })}
+      {schatten?.map((k, i) => <rect key={i} className={s.schatten} {...kastenRechteck(k)} rx={3} aria-hidden="true" />)}
     </svg>
   );
 }

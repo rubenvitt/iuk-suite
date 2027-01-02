@@ -5,7 +5,7 @@
 import { eq } from "drizzle-orm";
 import { faecher, newId } from "../../_db/schema";
 import type { FachEntwurf } from "../domain/eigenerPlan";
-import { freierPlatz, mitKasten, type TaschenUmriss, type Umriss } from "../domain/grundriss";
+import { freierPlatz, mitKasten, type EigenerUmriss, type FahrzeugUmriss, type TaschenUmriss, type Umriss } from "../domain/grundriss";
 import { fachSchluessel, seiteTragbar } from "../domain/laufweg";
 import { amFahrzeug, kurzName, nameInTasche, namensKopf, ohneKopf, TASCHEN_FAECHER } from "../domain/taschen";
 import { faecherVonPlan, type FachZeile } from "../lesepfade/fachplaene";
@@ -23,7 +23,7 @@ export function faecherEintragen(tx: Tx, fachplanId: string, entwurf: readonly F
     const id = newId();
     if (umriss) taschen.set(f.name, id);
     tx.insert(faecher).values({
-      id, fachplanId, ...f, ...(kasten ?? {}), umriss: (umriss as TaschenUmriss | null | undefined) ?? null,
+      id, fachplanId, ...f, ...(kasten ?? {}), umriss: (umriss as Exclude<Umriss, FahrzeugUmriss> | null | undefined) ?? null,
       tascheId: umriss ? null : tasche ? taschen.get(tasche) ?? null : null,
     }).run();
   }
@@ -167,7 +167,7 @@ export function tascheAufloesen(tx: Tx, planId: string, tasche: FachZeile): void
   schritteFesthalten(tx, planId);
 }
 
-export function tascheUmriss(tx: Tx, tasche: FachZeile, umriss: Umriss): void {
+export function tascheUmriss(tx: Tx, tasche: FachZeile, umriss: TaschenUmriss | EigenerUmriss): void {
   if (!tasche.umriss) throw new FachFehler("Das ist keine Tasche.");
-  tx.update(faecher).set({ umriss: umriss as TaschenUmriss }).where(eq(faecher.id, tasche.id)).run();
+  tx.update(faecher).set({ umriss }).where(eq(faecher.id, tasche.id)).run();
 }

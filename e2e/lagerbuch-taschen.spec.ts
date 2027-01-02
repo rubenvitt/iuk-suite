@@ -144,3 +144,53 @@ for (const breite of [1280, 390]) {
     }
   });
 }
+
+for (const breite of [1280, 390]) {
+  test(`Verwaltung ${breite}px: ein eigener Umriss aus Rechtecken steht danach auch im Check (IDA-545)`, async ({ page }) => {
+    await devLogin(page, { host: LAGERBUCH_HOST, groups: LAGERBUCH_ADMIN_GRUPPE, callbackPath: "/verwaltung" });
+    await page.setViewportSize({ width: breite, height: 900 });
+    const oeffne = async () => {
+      await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge/e2e-taschen-fahrzeug"));
+      await warteAufGestreamteInhalte(page);
+      await warteAufSpaltenaufteilung(page);
+      await page.locator("[data-rolle='fachblatt']").getByRole("button", { name: "Anordnen" }).click();
+    };
+    const meldung = page.locator("[data-rolle='fach-meldung']");
+    const umriss = page.getByRole("group", { name: "Umriss", exact: true });
+    const zeichnen = page.getByRole("region", { name: "Umriss zeichnen" });
+    const teile = zeichnen.locator("g[role='button']");
+
+    await oeffne();
+    await umriss.getByRole("button", { name: "Abrollbehälter" }).click();
+    await expect(umriss.getByRole("button", { name: "Abrollbehälter" })).toHaveAttribute("aria-pressed", "true");
+    await umriss.getByRole("button", { name: "Eigener Umriss" }).click();
+    await expect(teile).toHaveCount(1);
+    await zeichnen.getByRole("button", { name: "Teil", exact: true }).click();
+    await expect(teile).toHaveCount(2);
+
+    // Das neue Teil ist gewählt: an der Ecke größer ziehen, mitten über den Fächern.
+    const ecke = zeichnen.locator("[data-rolle='skizze-ecke']");
+    const vorher = (await teile.last().locator("rect").boundingBox())!;
+    const e = (await ecke.boundingBox())!;
+    await page.mouse.move(e.x + e.width / 2, e.y + e.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(e.x + e.width / 2 + i * 4, e.y + e.height / 2);
+    await page.mouse.up();
+    await expect.poll(async () => (await teile.last().locator("rect").boundingBox())!.width).toBeGreaterThan(vorher.width + 10);
+    expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: test.info().outputPath("zeichnen.png") });
+    await zeichnen.getByRole("button", { name: "Übernehmen" }).click();
+    await expect(meldung).toContainText("Eigener Umriss");
+    await expect(zeichnen).toHaveCount(0);
+
+    await check(page);
+    const bild = page.locator("[data-rolle='lagekarte']:visible svg, [data-rolle='orte'] svg").first();
+    await expect(bild.locator("> g[aria-hidden='true']").first().locator("> rect")).toHaveCount(2);
+    await page.screenshot({ path: test.info().outputPath("check.png") });
+
+    await oeffne();
+    await expect(umriss.getByRole("button", { name: "Eigener Umriss" })).toHaveAttribute("aria-pressed", "true");
+    await umriss.getByRole("button", { name: "Langes Fahrzeug" }).click();
+    await expect(meldung).toContainText("Langes Fahrzeug");
+  });
+}

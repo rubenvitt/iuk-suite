@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button, Dropdown } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
-import { TASCHEN_UMRISSE, UMRISS_LABEL } from "../../_lib/domain/grundriss";
+import { taschenBuchstabe, TASCHEN_UMRISSE, UMRISS_LABEL } from "../../_lib/domain/grundriss";
 import { fachSchluessel, seiteTragbar } from "../../_lib/domain/laufweg";
 import { kurzName } from "../../_lib/domain/taschen";
 import type { BlattFach, BlattPosition, FachBlattDaten } from "../../_lib/lesepfade/fachblatt";
@@ -70,7 +70,7 @@ export function FachInhalt({ daten, fach, nr, ziele, ordnen, neu, pflege, auch, 
 
   const titel = (
     <header>
-      <span className={s.nr} data-tasche={istTasche || undefined}>{istTasche ? UMRISS_LABEL[fach.umriss!].slice(0, 1) : nr}</span>
+      <span className={s.nr} data-tasche={istTasche || undefined}>{istTasche ? taschenBuchstabe(fach.umriss!) : nr}</span>
       <input
         key={fach.name} className={s.titelFeld} aria-label={istTasche ? "Name der Tasche" : "Name des Fachs"} defaultValue={titelText} maxLength={80} autoComplete="off"
         autoFocus={neu} onFocus={(e) => { if (neu) e.target.select(); }}
