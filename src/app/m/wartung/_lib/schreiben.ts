@@ -16,6 +16,7 @@ import { hatVerlauf, ladeGeraet, ladePruefplan } from "./daten";
 import type { Anlass } from "./fristen";
 import { geltende, type Takt } from "./pruefplan";
 import { freieAdresse } from "./kurz";
+import { START } from "./startbestand";
 import { VORLAGEN } from "./vorlagen";
 import { umfang, wartungAmGeraet } from "./wartungsplan";
 import {
@@ -312,6 +313,17 @@ export function geraetAnlegen(db: WartungDb, e: GeraetNeuEingabe, k: Pick<Kontex
   });
 }
 
+/**
+ * Das Lagerbuch sperrt sein MTK-Feld, solange es eine Akte gibt: kennt der neue Plan die MTK nicht, gilt sie am Gerät
+ * weiter, im Abstand des alten Plans (IDA-559). Was am Gerät schon eingestellt ist, auch eine Abwahl, bleibt.
+ */
+function behalteMtk(tx: WartungSchreiber, geraetId: string, alterPlan: string, neuerPlan: string): void {
+  const mtk = (artId: string) => tx.select().from(artPruefart).where(and(eq(artPruefart.artId, artId), eq(artPruefart.pruefartId, START.pruefart.mtk))).get();
+  const bisher = mtk(alterPlan);
+  if (!bisher || mtk(neuerPlan)) return;
+  tx.insert(geraetPruefart).values({ geraetId, pruefartId: bisher.pruefartId, an: true, monate: bisher.monate, stunden: bisher.stunden }).onConflictDoNothing().run();
+}
+
 export function geraetAendern(db: WartungDb, id: string, e: GeraetEingabe, k: Pick<Kontext, "jetzt" | "heute">): void {
   if (!db.select({ id: art.id }).from(art).where(eq(art.id, e.artId)).get()) throw new Abgelehnt("Diesen Wartungsplan gibt es nicht mehr.", "artId");
   db.transaction((tx) => {
@@ -329,6 +341,7 @@ export function geraetAendern(db: WartungDb, id: string, e: GeraetEingabe, k: Pi
     tx.update(geraet).set({ ...mitFach(e), ...stamm, ...(andererPlan ? { planSeit: k.heute } : {}), aktualisiertAm: k.jetzt }).where(eq(geraet.id, id)).run();
     if (andererPlan) {
       tx.update(checkpunkt).set({ artId: e.artId }).where(eq(checkpunkt.geraetId, id)).run();
+      if (alt.lagerbuchId) behalteMtk(tx, id, alt.artId, e.artId);
       pruefeKisten(tx, { geraetId: id }, k.heute);
     }
   });

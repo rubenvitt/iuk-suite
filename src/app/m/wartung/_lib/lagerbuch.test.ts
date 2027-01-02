@@ -5,7 +5,7 @@ import { bereitgestellteGeraete, type BereitgestelltesGeraet } from "@/app/m/lag
 import { lagerbuchFaelligkeiten } from "@/app/m/lagerbuch/_lib/faelligkeiten";
 import { migrierteTestDb, type TestDb as LagerbuchDb } from "@/app/m/lagerbuch/_db/testdb";
 import { bzGeraete, geraete as lbGeraete, lagerorte, o2Flaschen, o2Messungen } from "@/app/m/lagerbuch/_db/schema";
-import { geraet, startfrist } from "../_db/schema";
+import { artPruefart, geraet, geraetPruefart, startfrist } from "../_db/schema";
 import { ladeGeraet } from "./daten";
 import { fristStand } from "./fristen";
 import { abgleichen, mtkFuerLagerbuch, planeAbgleich, uebernehmbare, uebernehmen, type Uebernahmeziel } from "./lagerbuch";
@@ -115,6 +115,41 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
     const db = testDb();
     bestaetige(db, lb({ id: "c3" }), { gruppeId: START.gruppe.technik, artId: START.art.heizung });
     expect(mtkFuerLagerbuch(db, HEUTE)).toEqual([{ lagerbuchId: "c3", faellig: "2027-03-01" }]);
+  });
+
+  describe("Wechsel auf einen Plan ohne MTK (IDA-559)", () => {
+    const wechsle = (db: ReturnType<typeof testDb>, artId: string) => {
+      const a = akte(db, "c3");
+      geraetAendern(db, a.id, { ...a, kurz: undefined, artId }, { jetzt: 9, heute: HEUTE });
+    };
+    const frist = (db: ReturnType<typeof testDb>) => mtkFuerLagerbuch(db, HEUTE).map((m) => m.faellig);
+
+    it("die erste Frist bleibt, auch über Hin und Zurück", () => {
+      const db = testDb();
+      bestaetige(db, lb({ id: "c3" }));
+      wechsle(db, START.art.heizung);
+      expect(frist(db)).toEqual(["2027-03-01"]);
+      wechsle(db, START.art.medizin);
+      wechsle(db, START.art.akku);
+      expect(frist(db)).toEqual(["2027-03-01"]);
+    });
+
+    it("nach einer Erledigung bleibt der Abstand des alten Plans", () => {
+      const db = testDb();
+      db.update(artPruefart).set({ monate: 12 }).where(eq(artPruefart.artId, START.art.medizin)).run();
+      bestaetige(db, lb({ id: "c3" }));
+      erledigtEintragen(db, akte(db, "c3").id, { pruefartId: START.pruefart.mtk, am: "2026-12-10", stunden: null, wer: "Fachfirma", notiz: "" }, { jetzt: 5, heute: HEUTE, wer: "Gerätewart" });
+      wechsle(db, START.art.heizung);
+      expect(frist(db)).toEqual(["2027-12-10"]);
+    });
+
+    it("eine bewusst abgewählte MTK kommt nicht zurück", () => {
+      const db = testDb();
+      bestaetige(db, lb({ id: "c3" }));
+      db.insert(geraetPruefart).values({ geraetId: akte(db, "c3").id, pruefartId: START.pruefart.mtk, an: false }).run();
+      wechsle(db, START.art.heizung);
+      expect(frist(db)).toEqual([]);
+    });
   });
 
   it("IDA-559: wer verliert, legt keine zweite Akte an", () => {
