@@ -73,7 +73,7 @@ export const ORT_ZEILEN = 2;
 export const ORT_JE_BLATT = ORT_SPALTEN * ORT_ZEILEN;
 
 /**
- * DIE KARTE STEHT HOCHKANT, 72 x 100 mm, und sieht damit aus wie das Etikett der Rolle unten.
+ * DIE KARTE STEHT HOCHKANT, 72 x 100 mm, und sieht damit aus wie das PNG für den Etikettendrucker (`verwaltung/(druck)/etikettPng.ts`).
  *
  * Der bedruckbare Bereich des quer liegenden Blatts ist 289 x 202 mm, je Zelle also 72,25 x 101 mm. Das Spiel ist
  * Absicht: eine Kachelung, die auf den Zehntelmillimeter aufgeht, geht in Chromiums Pixelrechnung irgendwann nicht auf.
@@ -168,19 +168,6 @@ export const ORT_META_ZEILEN = 1;
  * Die Klammer faengt, was auch bei konstantem Platz nicht passt; die festen
  * Hoehen halten den Platz konstant. Es braucht beides.
  */
-/**
- * DAS ETIKETT FÜR DEN ETIKETTENDRUCKER (Brother QL-800, 62-mm-Rolle): je Ort ein Etikett, 62 × 100 mm hochkant. Das
- * Maß passt auf die Endlosrolle DK-22205 und auf die vorgestanzten DK-11202. Der Drucker lässt längs 3 mm und quer
- * 1,5 mm frei. Die Karte ist 1 mm niedriger als der Rest der Seite: so beginnt jede von selbst auf einer neuen, ohne
- * erzwungenen Umbruch, der am Ende ein leeres Etikett auswerfen könnte.
- */
-export const ROLLE_SEITENNAME = "ortrolle";
-export const ROLLE_BREITE_MM = 62;
-export const ROLLE_HOEHE_MM = 100;
-export const ROLLE_RAND_MM = 3;
-export const ROLLE_KARTE_BREITE_MM = 56;
-export const ROLLE_KARTE_HOEHE_MM = 93;
-
 export type NameStufe = {
   /** Die Modifikatorklasse in `druck.css`. */
   klasse: string;
@@ -204,8 +191,7 @@ export type NameStufe = {
 };
 
 /**
- * ⚠️ DIE KARTE STEHT WIEDER HOCHKANT, der Name unter dem QR. Maßgeblich ist das kleinere Feld beider Formate: 56 mm
- * breit (Rolle) und 24 mm hoch (A4). Die Messreihe oben beschreibt das alte Feld der Querkarte; `bisZeichen` und
+ * ⚠️ DIE KARTE STEHT WIEDER HOCHKANT, der Name unter dem QR. Gerechnet ist mit einem Feld von 56 × 24 mm. Die Messreihe oben beschreibt das alte Feld der Querkarte; `bisZeichen` und
  * `bisWort` sind daraus nach Zeilen und Breite umgerechnet, und `e2e/lagerbuch-ortsetiketten.spec.ts` misst nach.
  */
 export const NAME_STUFEN: readonly NameStufe[] = [

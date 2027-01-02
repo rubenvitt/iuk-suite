@@ -4,7 +4,6 @@ import { join } from "node:path";
 import {
   A4_BREITE_MM, A4_HOEHE_MM, ORT_SEITENNAME, ORT_SEITENRAND_MM, ORT_SPALTEN,
   ORT_KARTE_BREITE_MM, ORT_KARTE_HOEHE_MM, ORT_QR_MM, ORT_FUSS_MM, ORT_CODE_PT,
-  ROLLE_BREITE_MM, ROLLE_HOEHE_MM, ROLLE_KARTE_BREITE_MM, ROLLE_KARTE_HOEHE_MM, ROLLE_RAND_MM, ROLLE_SEITENNAME,
   ORT_META_ZEILEN, NAME_STUFEN, mm,
 } from "@/app/m/lagerbuch/_lib/ortEtikettMasse";
 
@@ -99,15 +98,6 @@ describe("die Blattseite des Bogens (DRK-312/DRK-388)", () => {
    * Der Gegentest ist, dass die UNBENANNTE Regel weiterhin gar keine Groesse
    * traegt.
    */
-  it("Etikettendrucker: Seite, Rand, und Karte zeichengleich mit der Tabelle", () => {
-    const rein = ohneKommentare(css());
-    const seite = new RegExp(`@page\\s+${ROLLE_SEITENNAME}\\s*\\{([^}]*)\\}`).exec(rein)![1];
-    expect(seite).toContain(`size: ${ROLLE_BREITE_MM}mm ${ROLLE_HOEHE_MM}mm`);
-    expect(seite).toContain(`margin: ${ROLLE_RAND_MM}mm`);
-    expect(rein).toContain(`.lb-ortrolle { page: ${ROLLE_SEITENNAME};`);
-    expect(rein).toContain(`.lb-ortrolle .lb-ortkarte { width: ${ROLLE_KARTE_BREITE_MM}mm; height: ${ROLLE_KARTE_HOEHE_MM}mm;`);
-  });
-
   it("laesst die unbenannte @page-Regel ohne Groesse", () => {
     const unbenannt = /@page\s*\{([^}]*)\}/.exec(ohneKommentare(css()));
     expect(unbenannt, "keine unbenannte @page-Regel").not.toBeNull();

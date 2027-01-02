@@ -1,10 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, Segmented } from "antd";
 import { SPACE } from "@/core/theme/tokens";
 import {
-  ORT_JE_BLATT, ORT_KARTE_BREITE_MM, ORT_KARTE_HOEHE_MM, ROLLE_BREITE_MM, ROLLE_HOEHE_MM, nameStufe,
+  ORT_JE_BLATT, ORT_KARTE_BREITE_MM, ORT_KARTE_HOEHE_MM, nameStufe,
 } from "../../../_lib/ortEtikettMasse";
+
+import { PngEtiketten } from "../PngEtiketten";
 
 /**
  * DIE AUSWAHL-INSEL DER ORTSKARTEN (DRK-312).
@@ -75,7 +77,10 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
   const [gewaehlt, setGewaehlt] = useState<Set<string>>(new Set(keys));
 
   const [format, setFormat] = useState<"bogen" | "rolle">("bogen");
-  const rolle = format === "rolle";
+  const etiketten = useMemo(() => orte.map((o) => ({
+    art: "ort" as const, id: o.id, name: o.name, meta: o.meta, unterscheidung: o.unterscheidung,
+    adresse: adresse(o), code: o.code, qr: o.qr,
+  })), [orte]);
 
   function umschalten(k: string) {
     setGewaehlt((s) => {
@@ -90,18 +95,34 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
     return <p className="lb-nichtDrucken">Kein Handlager und keine aktive Einheit.</p>;
   }
 
+  const wahl = (
+    <Segmented
+      aria-label="Druckformat"
+      value={format}
+      onChange={setFormat}
+      options={[{ value: "bogen", label: "A4-Blatt" }, { value: "rolle", label: "Etikettendrucker" }]}
+    />
+  );
+
+  if (format === "rolle") {
+    return (
+      <>
+        <div style={{ marginBottom: SPACE.sm }}>{wahl}</div>
+        <PngEtiketten
+          etiketten={etiketten}
+          hinweis="Je Ort ein Bild für die 62-mm-Rolle (zum Beispiel Brother QL-800), auf dem Etikett 62 × 100 mm. Öffne die Bilder und drucke sie auf dem Etikettendrucker."
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <div
         className="lb-nichtDrucken"
         style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginBottom: SPACE.sm }}
       >
-        <Segmented
-          aria-label="Druckformat"
-          value={format}
-          onChange={setFormat}
-          options={[{ value: "bogen", label: "A4-Blatt" }, { value: "rolle", label: "Etikettendrucker" }]}
-        />
+        {wahl}
         <Button data-testid="lb-ort-alle" onClick={() => setGewaehlt(new Set(keys))}>
           Alle
         </Button>
@@ -117,9 +138,7 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
 
       {/* Der Druckdialog übernimmt Größe und Rand aus dem Dokument. Wer sie dort ändert, soll das Soll hier lesen. */}
       <p className="lb-nichtDrucken" data-testid="lb-ort-format" style={{ marginTop: 0 }}>
-        {rolle
-          ? `Ein Etikett je Ort, ${ROLLE_BREITE_MM} × ${ROLLE_HOEHE_MM} mm, für die 62-mm-Rolle (zum Beispiel Brother QL-800). Wähle im Druckdialog den Etikettendrucker, Papier ${ROLLE_BREITE_MM} × ${ROLLE_HOEHE_MM} mm und 100 %.`
-          : `${ORT_JE_BLATT} Karten je A4-Blatt im Querformat, je ${ORT_KARTE_BREITE_MM} × ${ORT_KARTE_HOEHE_MM} mm`}
+        {ORT_JE_BLATT} Karten je A4-Blatt im Querformat, je {ORT_KARTE_BREITE_MM} × {ORT_KARTE_HOEHE_MM} mm
       </p>
 
       {/* ⚠️ `lb-ortbogen` TRAEGT `page: ortbogen`. Alles Gedruckte dieser Seite liegt
@@ -127,7 +146,7 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
           vorher weg. Das ist die Bedingung dafuer, dass Chromium die
           Seitengroesse ueberhaupt annimmt (gemessen: gemischte Groessen in
           einem Dokument ergeben Letter fuer alles). */}
-      <div className={rolle ? "lb-ortbogen lb-ortrolle" : "lb-ortbogen"}>
+      <div className="lb-ortbogen">
         {orte.map((o) => (
           <label
             className={`lb-ortkarte${gewaehlt.has(o.id) ? "" : " lb-ortkarteAbgewaehlt"}`}

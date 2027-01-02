@@ -340,6 +340,7 @@ const SEITEN: Record<string, "bestand" | "kein-bestand"> = {
   "/verwaltung/fachplaene/[id]": "kein-bestand",
   "/verwaltung/checklisten": "kein-bestand",       // druckt das SOLL, nicht den Bestand
   "/verwaltung/etiketten": "kein-bestand",
+  "/verwaltung/fachetiketten": "kein-bestand",     // nur die Fachnamen
   "/verwaltung/ortsetiketten": "kein-bestand",
 };
 

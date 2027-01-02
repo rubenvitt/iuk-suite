@@ -10,7 +10,7 @@ const notiz: Releasenotiz = {
   inhalt: [
     absatz(
       "Unter „Ortsetiketten“ wählst du jetzt zwischen „A4-Blatt“ und „Etikettendrucker“. " +
-        "Der Etikettendrucker bekommt je Ort ein Etikett von 62 × 100 mm, passend für die 62-mm-Rolle im Brother QL-800. " +
+        "Für den Etikettendrucker speicherst du je Ort ein Bild (PNG) für ein Etikett von 62 × 100 mm, passend für die 62-mm-Rolle im Brother QL-800. " +
         "Der Code zum Abtippen steht auf beiden jetzt groß unter der Adresse.",
     ),
   ],

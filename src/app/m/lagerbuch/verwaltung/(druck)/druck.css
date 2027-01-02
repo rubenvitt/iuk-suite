@@ -71,11 +71,6 @@
   size: 297mm 210mm;
   margin: 4mm;
 }
-/* Das Etikett der 62-mm-Rolle. Maße: `_lib/ortEtikettMasse.ts`. */
-@page ortrolle {
-  size: 62mm 100mm;
-  margin: 3mm;
-}
 
 /* ══════════════════════════════════════════════════════════════════════════
  * DIE FLÄCHE UNTER DEM MENÜ IST FEST HELL (IDA-380, `FestHell.tsx`).
@@ -375,7 +370,7 @@
   text-align: left;
 }
 
-/* DER HAUPTTEIL: QR OBEN, NAME DARUNTER, auf A4 wie auf der Rolle.
+/* DER HAUPTTEIL: QR OBEN, NAME DARUNTER, in beiden Formaten.
  *
  * ⚠️ `min-height: 0` GEHOERT ZU `flex: 1`, aus demselben Grund wie `min-width`
  * an der Beizeile: ohne es schrumpft dieser Kasten nicht unter die Hoehe seines
@@ -409,8 +404,8 @@
   height: 39mm;
 }
 
-/* DER NAME IST DIE GROESSTE SCHRIFT DER KARTE: wer vor dem Fahrzeug steht, liest zuerst ihn. Das Feld ist auf A4 wie
- * auf der Rolle gut 24mm hoch; die Stufen unten gehoeren dazu. */
+/* DER NAME IST DIE GROESSTE SCHRIFT DER KARTE: wer vor dem Fahrzeug steht, liest zuerst ihn. Das Feld ist gut
+ * 24mm hoch; die Stufen unten gehoeren dazu. */
 .lb-ortkarteName {
   /* `flex` und NICHT `block`: der Name soll den Platz neben dem QR fuellen UND
    * darin mittig stehen — bei einem einzeiligen Namen wie „RTW 1" klebte er
@@ -583,12 +578,6 @@
  * unten verbietet dem Browser jede Notrechnung.
  * ══════════════════════════════════════════════════════════════════════════ */
 
-
-/* ORTSETIKETT FÜR DIE 62-mm-ROLLE: dieselbe Karte, schmaler und ohne Polster (der Rand liegt an der Seite). Ein
- * Thermodrucker kennt kein Grau, deshalb ist auch die Beizeile schwarz. */
-.lb-ortrolle { page: ortrolle; grid-template-columns: repeat(auto-fill, 56mm); }
-.lb-ortrolle .lb-ortkarte { width: 56mm; height: 93mm; padding: 0; }
-.lb-ortrolle .lb-ortkarteMeta { color: #000000; }
 
 .lb-cl-bogen {
   background: #ffffff;
@@ -1056,7 +1045,4 @@
     display: none;
   }
 
-  .lb-ortrolle { grid-template-columns: 56mm; }
-  /* Der weiße Schatten deckt den Millimeter unter der Karte: dort schiene die graue Seitenfläche durch. */
-  .lb-ortrolle .lb-ortkarte { border: none; box-shadow: 0 2mm 0 #fff; }
 }
