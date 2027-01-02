@@ -260,7 +260,7 @@ describe("artikelDetailHelfer", () => {
     // abgenommen); der Brief-Text nannte an dieser Stelle "rot", was mit den
     // hier gepinnten Schwellen und Daten rechnerisch nicht zutrifft.
     expect(d.chargen[0].ampel).toBe("gelb");
-    expect(d.chargen[0].text).toBe("fällig 07/26");
+    expect(d.chargen[0].text).toBe("läuft 07/26 ab");
     expect(d.bestand).toBe(12);
   });
   it("liefert null fuer eine unbekannte ID", () => {

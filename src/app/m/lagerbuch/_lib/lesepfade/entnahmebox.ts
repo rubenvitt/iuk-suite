@@ -53,7 +53,7 @@ import { verfallFuerLagerort } from "./verfall";
  * Verwaltungsseite daneben. Dieselbe Festlegung wie im Check (§7.9.3).
  *
  * ⚠️ `text` KOMMT AUS `chargeText` UND WIRD NICHT NEU FORMULIERT. Vier Zustaende
- * („abgelaufen", „läuft MM/JJ ab", „fällig MM/JJ", „bis MM/JJ"), und sie sind
+ * („abgelaufen MM/JJ", „läuft MM/JJ ab", „bis MM/JJ", „ohne Verfall"), und sie sind
  * Vertrag, nicht Dekoration (`_lib/format.ts`): dieselben Worte stehen an der
  * Charge im Artikeldetail und im Entnahmeschirm. Zwei Schreibweisen fuer
  * denselben Zustand lassen den Leser einen dritten vermuten.

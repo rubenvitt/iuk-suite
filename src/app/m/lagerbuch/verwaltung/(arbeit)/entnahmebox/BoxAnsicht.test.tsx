@@ -74,16 +74,16 @@ describe("Was in der Box liegt", () => {
   });
 
   it("schreibt „abgelaufen“ als Wort hin, statt es nur zu färben", async () => {
-    await mount(ansicht({ inhalt: [{ ...POSTEN[0]!, chargen: [{ ...CHARGE, verfall: "2026-01", ampel: "rot", text: "abgelaufen" }] }] }));
-    expect(query("[data-zeile='art-1']").textContent).toContain("abgelaufen");
+    await mount(ansicht({ inhalt: [{ ...POSTEN[0]!, chargen: [{ ...CHARGE, verfall: "2026-01", ampel: "rot", text: "abgelaufen 01/26" }] }] }));
+    expect(query("[data-zeile='art-1']").textContent).toContain("abgelaufen 01/26");
   });
 
   it("zeigt die gemeldete Angabe auch bei einer Charge ohne Verfall (DRK-377)", async () => {
     await mount(ansicht({ inhalt: [{
       ...POSTEN[0]!, chargen: [{ ...CHARGE, chargenNr: "Korrektur", verfall: "2099-12", text: "ohne Verfall" }],
-      gemeldet: { verfall: "2026-05", ampel: "rot", abgelaufen: true, text: "abgelaufen" },
+      gemeldet: { verfall: "2026-05", ampel: "rot", abgelaufen: true, text: "abgelaufen 05/26" },
     }] }));
-    expect(query("[data-zeile='art-1']").textContent).toContain("abgelaufen");
+    expect(query("[data-zeile='art-1']").textContent).toContain("abgelaufen 05/26");
   });
 
   it("lässt eine unbekannte Herkunft weg, statt eine rohe Id zu zeigen", async () => {

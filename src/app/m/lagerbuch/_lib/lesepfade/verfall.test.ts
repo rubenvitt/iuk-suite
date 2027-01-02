@@ -147,7 +147,7 @@ describe("verfallListe — Handlager-Rest, gruen ausgeblendet", () => {
 
   it("traegt den Chip-Text und die Artikelangaben", () => {
     const e = verfallListe(t.db, NOW)[0];
-    expect(e.text).toBe("abgelaufen");
+    expect(e.text).toBe("abgelaufen 01/20");
     expect(e.artikelName).toBe("Verband");
     expect(e.einheit).toBe("Stk.");
     expect(e.fach).toBe("A1");

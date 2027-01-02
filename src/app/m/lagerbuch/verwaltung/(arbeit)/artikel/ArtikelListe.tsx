@@ -118,7 +118,7 @@ export function ArtikelListe({ zeilen, fahrzeuge, ausgeblendeteKategorien = [], 
   const zeile = (z: ArtikelAnzeigeZeile) => (
     <Zeile
       key={z.id} id={z.id} name={z.name} neben={falte(z.fach) === falte(z.kategorie ?? "") ? null : z.fach}
-      offen={!wahl && z.chargeKritisch ? z.naechsteAblaufText : null} offenRot={z.naechsteAblaufText === "abgelaufen"}
+      offen={!wahl && z.chargeKritisch ? z.naechsteAblaufText : null} offenRot={z.naechsteAblaufText?.startsWith("abgelaufen")}
       wert={`${z.bestand} ${z.einheit}`.trim()} rot={z.aktiv && z.unterMindest}
       klein={z.mindestbestand > 0 ? `mindestens ${z.mindestbestand}` : undefined}
       {...(wahl ? { an: wahl.has(z.id), onAn: () => umschalten(z.id) } : { onOeffnen: () => setOffen(z.id) })}

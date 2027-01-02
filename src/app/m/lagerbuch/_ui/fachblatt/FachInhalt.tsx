@@ -213,11 +213,12 @@ function PositionZeile({ p, vorlage, ordnen, pflege, pfeile, erste, letzte, onOe
       <button type="button" className={s.haupt} onClick={onOeffnen}>
         <strong>{p.name}</strong>
         {p.verfall && p.verfall.ton !== "ok" ? <span className={p.verfall.ton === "rot" ? s.rot : s.fest}>{p.verfall.text}</span> : null}
-        {p.faecher > 1 && p.da !== null ? <span>{`${p.da} von ${p.sollGesamt} in ${p.faecher} Fächern`}</span> : null}
+        {p.faecher > 1 && p.da !== null ? <span className={wenig ? s.rot : undefined}>{`Insgesamt ${p.da} von ${p.sollGesamt} da, verteilt auf ${p.faecher} Fächer`}</span> : null}
         {p.sollMax !== null ? <span>{`OK bis ${p.sollMax}`}</span> : null}
         {p.vorlage ? <span>{`${vorlage}: ${p.vorlage}`}</span> : null}
       </button>
-      {p.da === null ? null : <span className={s.da} data-rot={wenig || undefined}>{p.da}</span>}
+      {/* Der Bestand gilt für die ganze Einheit: neben dem Soll EINES Fachs stünde er falsch. */}
+      {p.da === null ? null : <span className={s.da} data-rot={wenig || undefined}>{p.faecher > 1 ? null : p.da}</span>}
       {ordnen ? (pfeile ? (
         <span className={s.pfeile}>
           <button type="button" className={s.rund} aria-label={`${p.name} höher`} disabled={erste} onClick={() => pfeile(-1)}><Ikone name="nach-oben" groesse={18} /></button>

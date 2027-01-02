@@ -40,7 +40,7 @@ export function fmtVerfallLang(v: string): string {
 }
 
 /**
- * DER CHIP-TEXT IST VERTRAG, NICHT DEKORATION (§5.6.1). Vier Zustaende, und
+ * DER CHIP-TEXT IST VERTRAG, NICHT DEKORATION (§5.6.1). Immer Wort UND Datum (IDA-548), und
  * `abgelaufen` schlaegt jede Ampel — eine abgelaufene Charge ist immer rot, eine
  * rote nicht immer abgelaufen.
  */
@@ -48,9 +48,8 @@ export function chargeText(
   status: { ampel: Ampel; abgelaufen: boolean },
   verfall: string,
 ): string {
-  if (status.abgelaufen) return "abgelaufen";
-  if (status.ampel === "rot") return `läuft ${fmtVerfall(verfall)} ab`;
-  if (status.ampel === "gelb") return `fällig ${fmtVerfall(verfall)}`;
+  if (status.abgelaufen) return `abgelaufen ${fmtVerfall(verfall)}`;
+  if (status.ampel !== "gruen") return `läuft ${fmtVerfall(verfall)} ab`;
   return istOhneVerfall(verfall) ? OHNE_VERFALL_TEXT : `bis ${fmtVerfall(verfall)}`;
 }
 

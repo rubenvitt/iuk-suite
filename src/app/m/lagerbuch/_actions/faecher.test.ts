@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import {
-  artikel, fachplaene, faecher, fahrzeugTemplates, geraete, lagerorte, o2Flaschen, plomben, sollPositionen, templatePositionen,
+  artikel, fachplaene, fachVerfall, faecher, fahrzeugTemplates, geraete, lagerorte, lagerortVerfall, o2Flaschen, plomben, sollPositionen, templatePositionen,
 } from "../_db/schema";
 
 const { adminRiegel, abgleich } = vi.hoisted(() => ({ adminRiegel: vi.fn<() => Promise<unknown>>(), abgleich: vi.fn() }));
@@ -224,5 +224,30 @@ describe("Einheiten zur Vorlage nehmen", () => {
   it("geht nur an einer Vorlage und nur mit Einheiten, die es gibt", async () => {
     await gehtNicht(R1, { art: "verbinden", einheiten: ["r2"] });
     await gehtNicht(V, { art: "verbinden", einheiten: ["fehlt"] });
+  });
+});
+
+describe("Verfall im Blatt (IDA-548)", () => {
+  const wer = { erfasstAt: JETZT, quelleTyp: "oidc" as const, quelleId: "u-admin" };
+  const zeile = (id: string) => fachBlatt(t.db, R1, JETZT)!.positionen.find((p) => p.id === id)!.verfall;
+  beforeEach(() => {
+    t.db.insert(sollPositionen).values({ id: "r1-x", fahrzeugId: "r1", fachLabel: "Rucksack", artikelId: "a1", soll: 4, sort: 9 }).run();
+    t.db.insert(lagerortVerfall).values({ id: "lv", lagerortId: "r1", artikelId: "a1", verfall: "2026-03", ...wer }).run();
+  });
+
+  it("warnt nur an dem Fach, in dem das abgelaufene Stück liegt", () => {
+    t.db.insert(fachVerfall).values([
+      { id: "f1", sollPositionId: "r1-t1", verfall: "2026-03", ...wer },
+      { id: "f2", sollPositionId: "r1-x", verfall: "2030-01", ...wer },
+    ]).run();
+    expect(zeile("r1-t1")).toEqual({ monat: "2026-03", text: "abgelaufen 03/26", ton: "rot" });
+    expect(zeile("r1-x")).toMatchObject({ monat: "2030-01", ton: "ok" });
+    const hinweis = (n: string) => fachBlatt(t.db, R1, JETZT)!.faecher.find((f) => f.name === n)!.hinweis ?? "";
+    expect(hinweis("Schrank")).toContain("1 abgelaufen");
+    expect(hinweis("Rucksack")).not.toContain("abgelaufen");
+  });
+
+  it("sagt dazu, wenn das Fach nicht erfasst ist, und verschweigt die Warnung nirgends", () => {
+    for (const id of ["r1-t1", "r1-x"]) expect(zeile(id)).toMatchObject({ text: "abgelaufen 03/26, Fach nicht erfasst", ton: "rot" });
   });
 });

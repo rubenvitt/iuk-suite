@@ -242,7 +242,7 @@ describe("getDetail", () => {
       { id: "c-rot", chargenNr: "ROT", verfall: "2026-06", rest: 2,
         restGesamt: 2, orte: nurHandlager(2), ampel: "rot", text: "läuft 06/26 ab" },
       { id: "c-gelb", chargenNr: "GELB", verfall: "2026-07", rest: 3,
-        restGesamt: 3, orte: nurHandlager(3), ampel: "gelb", text: "fällig 07/26" },
+        restGesamt: 3, orte: nurHandlager(3), ampel: "gelb", text: "läuft 07/26 ab" },
       { id: "c-gruen", chargenNr: "GRUEN", verfall: "2027-03", rest: 7,
         restGesamt: 7, orte: nurHandlager(7), ampel: "gruen", text: "bis 03/27" },
     ]);

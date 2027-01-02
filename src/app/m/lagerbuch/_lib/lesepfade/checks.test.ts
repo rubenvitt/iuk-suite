@@ -519,7 +519,7 @@ describe("checkDetail — Verfall-Ampel gegen HEUTE, nicht gegen den Check-Zeitp
     const v = d.verfall[0];
     expect(v.abgelaufen).toBe(true);
     expect(v.ampel).toBe("rot");
-    expect(v.text).toBe("abgelaufen");
+    expect(v.text).toBe("abgelaufen 07/26");
     // `verfallAuffaellig` zaehlt Zeilen mit Ampel != gruen — der abgelaufene
     // Eintrag ist die einzige Verfallszeile im Fixture.
     expect(d.summe.verfallAuffaellig).toBe(1);
