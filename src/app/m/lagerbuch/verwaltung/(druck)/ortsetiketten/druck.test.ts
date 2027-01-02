@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   A4_BREITE_MM, A4_HOEHE_MM, ORT_SEITENNAME, ORT_SEITENRAND_MM, ORT_SPALTEN,
-  ORT_KARTE_BREITE_MM, ORT_KARTE_HOEHE_MM, ORT_QR_MM, ORT_FUSS_ZEILEN,
+  ORT_KARTE_BREITE_MM, ORT_KARTE_HOEHE_MM, ORT_QR_MM, ORT_FUSS_MM, ORT_CODE_PT,
+  ROLLE_BREITE_MM, ROLLE_HOEHE_MM, ROLLE_KARTE_BREITE_MM, ROLLE_KARTE_HOEHE_MM, ROLLE_FUSS_MM, ROLLE_CODE_PT, ROLLE_RAND_MM, ROLLE_SEITENNAME,
   ORT_META_ZEILEN, NAME_STUFEN, mm,
 } from "@/app/m/lagerbuch/_lib/ortEtikettMasse";
 
@@ -98,6 +99,17 @@ describe("die Blattseite des Bogens (DRK-312/DRK-388)", () => {
    * Der Gegentest ist, dass die UNBENANNTE Regel weiterhin gar keine Groesse
    * traegt.
    */
+  it("Etikettendrucker: Seite, Rand, Karte und Fuß zeichengleich mit der Tabelle", () => {
+    const rein = ohneKommentare(css());
+    const seite = new RegExp(`@page\\s+${ROLLE_SEITENNAME}\\s*\\{([^}]*)\\}`).exec(rein)![1];
+    expect(seite).toContain(`size: ${ROLLE_BREITE_MM}mm ${ROLLE_HOEHE_MM}mm`);
+    expect(seite).toContain(`margin: ${ROLLE_RAND_MM}mm`);
+    expect(rein).toContain(`.lb-ortrolle { page: ${ROLLE_SEITENNAME};`);
+    expect(rein).toContain(`.lb-ortrolle .lb-ortkarte { width: ${ROLLE_KARTE_BREITE_MM}mm; height: ${ROLLE_KARTE_HOEHE_MM}mm;`);
+    expect(rein).toContain(`.lb-ortrolle .lb-ortkarteUrl { height: ${ROLLE_FUSS_MM}mm; }`);
+    expect(rein).toContain(`.lb-ortrolle .lb-ortkarteCode { font-size: ${ROLLE_CODE_PT}pt; }`);
+  });
+
   it("laesst die unbenannte @page-Regel ohne Groesse", () => {
     const unbenannt = /@page\s*\{([^}]*)\}/.exec(ohneKommentare(css()));
     expect(unbenannt, "keine unbenannte @page-Regel").not.toBeNull();
@@ -206,7 +218,7 @@ describe("die Millimeter stehen zeichengleich in beiden Welten", () => {
   /**
    * `flex: none` GEHOERT AN DEN UMSCHLAG, NICHT AN DAS SVG. Flexbox wirkt auf
    * die FLEX-ITEMS — das ist `.lb-ortkarteQr`, nicht sein Kind. Steht es am
-   * SVG, draengt ein langer Ortsname den QR unter 46 mm.
+   * SVG, draengt ein langer Ortsname den QR unter 39 mm.
    */
   it("haelt den QR-Umschlag am Schrumpfen", () => {
     const umschlag = /\.lb-ortkarteQr\s*\{([^}]*)\}/.exec(bildschirmblock());
@@ -303,15 +315,12 @@ describe("die Millimeter stehen zeichengleich in beiden Welten", () => {
    * Eine gelegentlich leere Zeile ist der Preis dafuer, dass die Messreihe
    * ueberhaupt gilt.
    */
-  it("reserviert der Adresse eine feste Hoehe und klammert sie", () => {
+  it("reserviert dem Fuss eine feste Hoehe und setzt den Code gross", () => {
     const regel = /\.lb-ortkarteUrl\s*\{([^}]*)\}/.exec(bildschirmblock());
     expect(regel, "keine Regel auf .lb-ortkarteUrl").not.toBeNull();
-    // 3 Zeilen bei `line-height: 1.25` — `em` ist die eigene Schriftgroesse.
-    expect(regel![1]).toContain(`height: ${ORT_FUSS_ZEILEN * 1.25}em`);
-    expect(regel![1]).not.toMatch(/min-height/);
-    expect(regel![1]).toContain(`-webkit-line-clamp: ${ORT_FUSS_ZEILEN}`);
-    expect(regel![1]).toMatch(/display:\s*-webkit-box/);
+    expect(regel![1]).toContain(` height: ${ORT_FUSS_MM}mm`);
     expect(regel![1]).toMatch(/overflow:\s*hidden/);
+    expect(/\.lb-ortkarteCode\s*\{([^}]*)\}/.exec(bildschirmblock())![1]).toContain(`font-size: ${ORT_CODE_PT}pt`);
   });
 
   /**

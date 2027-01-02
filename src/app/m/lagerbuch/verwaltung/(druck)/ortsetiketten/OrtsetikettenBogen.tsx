@@ -1,8 +1,10 @@
 "use client";
 import { useState } from "react";
-import { Button } from "antd";
+import { Button, Segmented } from "antd";
 import { SPACE } from "@/core/theme/tokens";
-import { nameStufe } from "../../../_lib/ortEtikettMasse";
+import {
+  ORT_JE_BLATT, ORT_KARTE_BREITE_MM, ORT_KARTE_HOEHE_MM, ROLLE_BREITE_MM, ROLLE_HOEHE_MM, ROLLE_NAMENSPLATZ, nameStufe,
+} from "../../../_lib/ortEtikettMasse";
 
 /**
  * DIE AUSWAHL-INSEL DER ORTSKARTEN (DRK-312, Querformat seit DRK-388).
@@ -65,9 +67,15 @@ type Ort = {
   code: string | null;
 };
 
+/** Was jemand ohne Kamera eintippt: mit Code reicht die Startadresse, dort steht das Feld für den Code. */
+const adresse = (o: Ort) => (o.code ? new URL(o.url).host : o.url);
+
 export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
   const keys = orte.map((o) => o.id);
   const [gewaehlt, setGewaehlt] = useState<Set<string>>(new Set(keys));
+
+  const [format, setFormat] = useState<"bogen" | "rolle">("bogen");
+  const rolle = format === "rolle";
 
   function umschalten(k: string) {
     setGewaehlt((s) => {
@@ -86,8 +94,14 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
     <>
       <div
         className="lb-nichtDrucken"
-        style={{ display: "flex", gap: SPACE.sm, marginBottom: SPACE.md }}
+        style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginBottom: SPACE.sm }}
       >
+        <Segmented
+          aria-label="Druckformat"
+          value={format}
+          onChange={setFormat}
+          options={[{ value: "bogen", label: "A4-Blatt" }, { value: "rolle", label: "Etikettendrucker" }]}
+        />
         <Button data-testid="lb-ort-alle" onClick={() => setGewaehlt(new Set(keys))}>
           Alle
         </Button>
@@ -101,12 +115,19 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
         </Button>
       </div>
 
+      {/* Der Druckdialog übernimmt Größe und Rand aus dem Dokument. Wer sie dort ändert, soll das Soll hier lesen. */}
+      <p className="lb-nichtDrucken" data-testid="lb-ort-format" style={{ marginTop: 0 }}>
+        {rolle
+          ? `Ein Etikett je Ort, ${ROLLE_BREITE_MM} × ${ROLLE_HOEHE_MM} mm, für die 62-mm-Rolle (zum Beispiel Brother QL-800). Wähle im Druckdialog den Etikettendrucker, Papier ${ROLLE_BREITE_MM} × ${ROLLE_HOEHE_MM} mm und 100 %.`
+          : `${ORT_JE_BLATT} Karten je A4-Blatt, je ${ORT_KARTE_BREITE_MM} × ${ORT_KARTE_HOEHE_MM} mm`}
+      </p>
+
       {/* ⚠️ `lb-ortbogen` TRAEGT `page: ortbogen`. Alles Gedruckte dieser Seite liegt
           darin — das Chrome und die Bedienleiste fallen ueber `lb-nichtDrucken`
           vorher weg. Das ist die Bedingung dafuer, dass Chromium die
           Seitengroesse ueberhaupt annimmt (gemessen: gemischte Groessen in
           einem Dokument ergeben Letter fuer alles). */}
-      <div className="lb-ortbogen">
+      <div className={rolle ? "lb-ortbogen lb-ortrolle" : "lb-ortbogen"}>
         {orte.map((o) => (
           <label
             className={`lb-ortkarte${gewaehlt.has(o.id) ? "" : " lb-ortkarteAbgewaehlt"}`}
@@ -156,45 +177,17 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
                 sich nicht mit der Zentrierung. Die Klasse kommt aus der
                 gemessenen Stufentabelle (`_lib/ortEtikettMasse.ts`).
               */}
-              <span className={`lb-ortkarteName ${nameStufe(o.name)}`}>
+              <span className={`lb-ortkarteName ${nameStufe(o.name, rolle ? ROLLE_NAMENSPLATZ : 1)}`}>
                 <span className="lb-ortkarteNameText">{o.name}</span>
               </span>
             </span>
             <span className="lb-ortkarteUrl">
-              {/*
-                ⚠️ DER UNTERSCHEIDER STEHT VORN IM FUSS, und beides ist
-                tragend. „Im Fuss", weil dort als einzigem Feld Platz
-                RESERVIERT ist (drei Zeilen, feste Hoehe) — die Beizeile ist
-                eine Zeile mit `text-overflow`, dort waere er das Erste, was
-                verschwindet, und die Reparatur saehe nur aus, als wirkte sie.
-                „Vorn", weil der Fuss nach drei Zeilen klammert: was bei einem
-                sehr langen Host gekuerzt wird, ist dann das Ende der ADRESSE
-                und nie die Id.
-              */}
-              {/*
-                ⚠️ EINE ZEILE FUER BEIDE, und das ist seit DRK-406 noetig
-                (Durchsicht): bis dahin trug nur die Handlager-Karte einen Code
-                und nur eine EINHEIT einen Unterscheider — sie konnten sich
-                nicht begegnen. Jetzt hat jede Karte einen Code, zwei
-                gleichnamige Einheiten also beides. Zwei Zeilen liessen der
-                Adresse nur noch eine, und bei einem langen Host fiele ihr ENDE
-                weg — das, was jemand abtippt, wenn die Kamera streikt.
-
-                ⚠️ DER CODE STEHT IM KLARTEXT AUF DER KARTE — die volle
-                Begruendung steht im Kopf dieser Datei. Kurz: der QR daneben
-                traegt ihn ohnehin, und die Zeile ist das, was ein Telefon mit
-                streikender Kamera braucht.
-              */}
-              {(o.unterscheidung || o.code) && (
-                <span className="lb-ortkarteKennzeile">
-                  {o.unterscheidung && (
-                    <span className="lb-ortkarteUnterscheidung">{o.unterscheidung}</span>
-                  )}
-                  {o.unterscheidung && o.code ? " · " : null}
-                  {o.code && <span className="lb-ortkarteCode">Code {o.code}</span>}
-                </span>
-              )}
-              {o.url}
+              {/* Adresse eintippen, darunter groß der Code. Ohne Code trägt die Karte ihre volle Ortsadresse. */}
+              <span className="lb-ortkarteKennzeile">
+                {o.unterscheidung && <span className="lb-ortkarteUnterscheidung">{o.unterscheidung}</span>}
+                <span className={adresse(o).length > 28 ? "lb-ortkarteAdresseLang" : undefined}>{adresse(o)}</span>
+              </span>
+              {o.code && <span className="lb-ortkarteCode">{o.code}</span>}
             </span>
           </label>
         ))}

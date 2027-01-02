@@ -255,6 +255,7 @@ import taschenImCheck from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/20
 import taschenAusFaechern from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2027-01-02-taschen-aus-faechern";
 import eigenerUmriss from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2027-01-02-eigener-umriss";
 import schriftHochkant from "@/app/m/portal/_lib/neuigkeiten/notizen/fahrzeuge/2027-01-02-schrift-hochkant";
+import ortsetikettenDrucker from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2027-01-02-ortsetiketten-drucker";
 import tragetasche from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2027-01-02-tragetasche";
 import auswahlTippen from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2027-01-01-auswahl-tippen";
 import hiorgIdAnGeraeten from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2027-01-01-hiorg-id-an-geraeten";
@@ -511,6 +512,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   verwaltungNachFaechern,
   eigenerUmriss,
   schriftHochkant,
+  ortsetikettenDrucker,
   tragetasche,
   taschenAusFaechern,
   taschenImCheck,
