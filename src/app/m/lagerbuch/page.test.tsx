@@ -101,6 +101,8 @@ vi.mock("./_lib/zugang", () => ({
   adminLandingPfad: vi.fn(),
   verwaltungsZiel: vi.fn(),
 }));
+vi.mock("./_db/client", () => ({ getDb: () => ({}) }));
+vi.mock("./_lib/helferZugang", () => ({ helferZugangOderNull: vi.fn() }));
 vi.mock("./_lib/gateSchranke", () => ({
   gateGesperrt: vi.fn(),
   gateFehlversuchBuchen: vi.fn(() => { throw new Error("Die Gate-SEITE darf NICHT buchen"); }),
@@ -133,6 +135,9 @@ vi.mock("./_ui/Gate", () => ({
 import {
   viewerOderNull, istLagerbuchAdmin, adminLandingPfad, verwaltungsZiel,
 } from "./_lib/zugang";
+import { helferZugangOderNull, type TokenZugang } from "./_lib/helferZugang";
+import { reichweiteAus } from "./_lib/helferBereich";
+import { ENTNAHMEBOX_ID } from "./_lib/konstanten";
 import { gateGesperrt, gateFehlversuchBuchen } from "./_lib/gateSchranke";
 import { gateMerkmal } from "./_lib/gateSchrankeMerkmal";
 import GatePage from "./page";
@@ -144,6 +149,7 @@ beforeEach(() => {
   eingehend = {};
   vi.mocked(gateMerkmal).mockResolvedValue(null);
   vi.mocked(viewerOderNull).mockResolvedValue(null);
+  vi.mocked(helferZugangOderNull).mockResolvedValue(null);
   vi.mocked(istLagerbuchAdmin).mockReturnValue(false);
   vi.mocked(adminLandingPfad).mockImplementation((r) => (r ? `ADMIN:${r}` : "ADMIN:/verwaltung"));
   vi.mocked(verwaltungsZiel).mockImplementation((h) => `http://${h.get("host")}/verwaltung`);
@@ -207,6 +213,30 @@ describe("Gate-Seite — die bindende Reihenfolge (§7.2.4)", () => {
     const rahmen = query("div");
     expect(rahmen.className).toMatch(/rahmen/);
     expect(rahmen.contains(query("[data-rolle='gate']"))).toBe(true);
+  });
+});
+
+describe("Gate-Seite — Start der installierten App mit laufender Kaertchen-Sitzung (IDA-547)", () => {
+  const zugang = (ortId: string | null, fahrzeugBindung: string | null = null): TokenZugang => ({
+    herkunft: "token", tokenId: "t1", code: "482-137", label: "Karte", laeuftAb: new Date(),
+    fahrzeugBindung, reichweite: reichweiteAus(ortId),
+  });
+
+  it.each([
+    ["ohne Bindung", zugang(null), "/helfer"],
+    ["an ein Fahrzeug gebunden", zugang("rtw", "rtw"), "/helfer/fahrzeug?fz=rtw"],
+    ["Entnahmebox", zugang(ENTNAHMEBOX_ID), "/helfer/box"],
+  ])("leitet weiter: %s", async (_name, z, ziel) => {
+    vi.mocked(helferZugangOderNull).mockResolvedValue(z);
+    await expect(rendere()).rejects.toThrow("NEXT_REDIRECT");
+    expect(umleitungen).toEqual([ziel]);
+  });
+
+  it.each<Record<string, string>>([{ grund: "code" }, { returnTo: "/a/art-9" }])("bleibt beim Codefeld mit %o", async (sp) => {
+    vi.mocked(helferZugangOderNull).mockResolvedValue(zugang(null));
+    await rendere(sp);
+    expect(umleitungen).toEqual([]);
+    expect(query("[data-rolle='gate']")).toBeTruthy();
   });
 });
 
