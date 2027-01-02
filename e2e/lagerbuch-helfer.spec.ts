@@ -272,6 +272,21 @@ test.describe("Der Weg am Stueck", () => {
     await ctx.close();
   });
 
+  test("die App öffnet nach dem Schließen ohne neue Codeeingabe (IDA-547)", async ({ page, context }) => {
+    await page.goto(lagerbuchUrl(`/t/${E2E_TOKEN_HELFER}`));
+    await page.waitForURL(/\/helfer$/);
+    await page.close();
+
+    const neu = await context.newPage();
+    await neu.goto(lagerbuchUrl("/"));
+    await neu.waitForURL(/\/helfer$/);
+
+    // Ein gesperrter Code führt zur Codeeingabe, ohne Umleitungsschleife.
+    sperre(leseToken(E2E_TOKEN_HELFER).id, false);
+    await neu.goto(lagerbuchUrl("/"));
+    await expect(neu.getByRole("textbox", { name: "Zugangscode" })).toBeVisible();
+  });
+
   /**
    * DRK-300 — DIE ENTNAHME AUF EIN FAHRZEUG.
    *
@@ -1180,9 +1195,9 @@ test.describe("IDA-222 — Kurzcheck oder Vollcheck", () => {
     await page.getByRole("link", { name: /^E2E RTW/ }).click();
     await page.waitForURL(/\/helfer\/check\?fz=/);
 
-    const kurz = page.locator("[data-rolle='check-art-kurz']");
-    await expect(kurz).toContainText("Kurzcheck");
-    await expect(page.locator("[data-rolle='check-art-voll']")).toContainText("Vollcheck");
+    const kurz = page.locator("[data-rolle='wahl-kurz']");
+    await expect(kurz).toContainText("Kurz-Check");
+    await expect(page.locator("[data-rolle='wahl-voll']")).toHaveText("Voll-Check");
 
     await kurz.click();
     await page.waitForURL((u) => u.searchParams.get("art") === "kurz");

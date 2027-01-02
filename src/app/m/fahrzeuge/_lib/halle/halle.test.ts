@@ -66,6 +66,11 @@ describe("planEingabe", () => {
   it("Höhe und Fahrzeug bleiben nur am Stellplatz", () => {
     expect(planEingabe.parse(eingabe([platz({ art: "raum", fahrzeugId: "a" })])).teile[0]).toMatchObject({ hoehe: null, fahrzeugId: null });
   });
+  it("der Schriftlauf bleibt am Stellplatz und fällt an allem anderen weg", () => {
+    expect(planEingabe.parse(eingabe([platz({ schrift: "hoch" })])).teile[0].schrift).toBe("hoch");
+    expect(planEingabe.parse(eingabe([platz({ art: "raum", schrift: "hoch" })])).teile[0]).not.toHaveProperty("schrift");
+    expect(gueltig([{ ...platz(), schrift: "schief" }])).toBe(false);
+  });
 });
 
 describe("Speichern und Laden", () => {

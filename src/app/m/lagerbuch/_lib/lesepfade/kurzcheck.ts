@@ -10,7 +10,7 @@ import { and, desc, eq, isNotNull, max } from "drizzle-orm";
 import { buchungen, checks } from "../../_db/schema";
 import { parseCheckErgebnis } from "../checkErgebnis";
 import {
-  STICHPROBE_GARANTIE_TAGE, waehleGeraete, waehleStichprobe,
+  waehleGeraete, waehleStichprobe,
   type GeraeteTreffer, type StichprobenGrund,
 } from "../domain/stichprobe";
 import { heuteIso } from "../zeit";
@@ -105,15 +105,10 @@ export type KurzcheckGeraet = { id: string; fachLabel: string | null; immerPruef
 export type KurzcheckVorlage = {
   /** Die heute gezogenen Positionen mit ihrem Grund. */
   auswahl: { id: string; grund: StichprobenGrund; tage: number | null }[];
-  /** Positionen, die innerhalb der Garantiefrist gezaehlt sind. */
-  abgedeckt: number;
-  gesamt: number;
   /**
    * IDA-447: die Geräte des heutigen Kurzchecks — Pflichtgeräte und vier im Wechsel.
    */
   geraete: GeraeteTreffer[];
-  /** IDA-447: alle aktiven Geräte der Einheit, auch die heute nicht gezogenen. */
-  geraeteGesamt: number;
 };
 
 export function kurzcheckVorlage(
@@ -179,12 +174,6 @@ export function kurzcheckVorlage(
     }
   }
 
-  const grenze = now.getTime() - STICHPROBE_GARANTIE_TAGE * TAG_MS;
-  const abgedeckt = alle.filter((p) => {
-    const am = gezaehlt.get(p.id);
-    return am !== undefined && am.getTime() >= grenze;
-  }).length;
-
   /*
    * IDA-447 — DIE GERÄTE, mit demselben Seed wie die Bestückung (ein Neuladen zieht dieselben).
    */
@@ -197,10 +186,7 @@ export function kurzcheckVorlage(
     };
   }), { seed: `${args.fahrzeugId}|${heuteIso(now)}|${args.letzterCheckId ?? ""}` });
 
-  return {
-    auswahl, abgedeckt, gesamt: alle.length,
-    geraete, geraeteGesamt: (args.geraete ?? []).length,
-  };
+  return { auswahl, geraete };
 }
 
 /** Die Id des letzten abgeschlossenen Checks — Teil des Stichproben-Seeds. */

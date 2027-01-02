@@ -110,12 +110,12 @@ export function BoxAnsicht({ nimmtAuf, einheiten, gewaehltId, quellPosten, inhal
       {inhalt.length > 0 ? (
         <Gruppe titel="In der Box">
           {inhalt.map((p) => {
-            const alt = p.gemeldet?.abgelaufen || p.chargen.some((c) => c.ampel === "rot" && c.text === "abgelaufen");
+            const alt = p.gemeldet?.abgelaufen ? p.gemeldet.text : p.chargen.find((c) => c.text.startsWith("abgelaufen"))?.text;
             return (
               <Zeile
                 key={p.artikelId} id={p.artikelId} name={p.artikelName}
                 neben={p.chargen.map((c) => `${c.rest} ${c.chargenNr}, ${fmtVerfall(c.verfall)}`).join("; ") || null}
-                wert={`${p.menge} ${p.einheit}`} klein={alt ? "abgelaufen" : p.gemeldet?.text} kleinRot={alt}
+                wert={`${p.menge} ${p.einheit}`} klein={alt ?? p.gemeldet?.text} kleinRot={alt !== undefined}
               />
             );
           })}

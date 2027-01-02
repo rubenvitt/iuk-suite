@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import type { ReactNode } from "react";
 import type { TestDb } from "../../_db/testdb";
+import { eq } from "drizzle-orm";
 import { migrierteTestDb } from "../../_db/testdb";
 import { checks, lagerorte, plomben, tokens } from "../../_db/schema";
 import { verfallSchwellen } from "../../_lib/domain/verfall";
@@ -232,21 +233,15 @@ vi.mock("../../_ui/ScanHinweis", () => ({
     />
   ),
 }));
+/* IDA-551: die Fahrzeugverwaltung kennt nur ein Fahrzeug; eine Einheit ohne `stammId` hat keinen technischen Check. */
+vi.mock("@/core/shell/moduleUrl", () => ({ moduleUrl: () => "https://fahrzeuge.example.org" }));
+vi.mock("@/app/m/fahrzeuge/_lib/bereitstellung", () => ({
+  kurzname: () => "", bereitgestellteFahrzeuge: () => ({ fahrzeuge: [] }), einsatzbereitschaft: () => null,
+}));
 /* IDA-222: die Wahl Kurz/Voll — eine Server Component, gemockt wie die Wahl der Einheit. */
 vi.mock("../../_ui/CheckArtWahl", () => ({
-  CheckArtWahl: (p: {
-    fahrzeug: { id: string }; gescannt: string | undefined;
-    kurz: Record<string, number>; plombenGesamt: number; geraeteGesamt?: number; sauerstoff?: boolean;
-  }) => (
-    <div
-      data-rolle="art-wahl"
-      data-geraete-gesamt={String(p.geraeteGesamt)}
-      data-sauerstoff={String(p.sauerstoff)}
-      data-fz={p.fahrzeug.id}
-      data-gescannt={String(p.gescannt)}
-      data-kurz={JSON.stringify(p.kurz)}
-      data-plomben-gesamt={String(p.plombenGesamt)}
-    />
+  CheckArtWahl: (p: { fahrzeug: { id: string }; gescannt: string | undefined; wahl: { technik: boolean } }) => (
+    <div data-rolle="art-wahl" data-fz={p.fahrzeug.id} data-gescannt={String(p.gescannt)} data-technik={String(p.wahl.technik)} />
   ),
 }));
 vi.mock("../../_ui/FahrzeugWahl", () => ({
@@ -1357,9 +1352,7 @@ describe("/helfer/check — Kurzcheck oder Vollcheck (IDA-222)", () => {
     expect(exists("[data-rolle='flow']")).toBe(false);
     const wahl = query("[data-rolle='art-wahl']");
     expect(wahl.getAttribute("data-fz")).toBe("fz-1");
-    expect(JSON.parse(wahl.getAttribute("data-kurz")!)).toEqual({
-      positionen: 2, plomben: 0, abgedeckt: 0, gesamt: 2, geraete: 0,
-    });
+    expect(wahl.getAttribute("data-technik")).toBe("false");
   });
 
   it("fragt NICHT, wenn es nichts zu zaehlen gibt — dann ist es ein Vollcheck", async () => {
@@ -1368,6 +1361,13 @@ describe("/helfer/check — Kurzcheck oder Vollcheck (IDA-222)", () => {
     await mount(await CheckSeite(sp()));
     expect(exists("[data-rolle='art-wahl']")).toBe(false);
     expect(query("[data-rolle='flow']").getAttribute("data-art")).toBe("voll");
+  });
+
+  it("mit technischem Check steht die Auswahl immer da, wie nach dem Kartenscan (IDA-551)", async () => {
+    t.db.update(lagerorte).set({ stammId: "stamm-1" }).where(eq(lagerorte.id, "fz-1")).run();
+    fahrzeuge.mockReturnValue([FZ("fz-1")]);
+    await mount(await CheckSeite(sp()));
+    expect(query("[data-rolle='art-wahl']").getAttribute("data-technik")).toBe("true");
   });
 
   it("ein unbekanntes `?art=` faellt auf die Frage zurueck", async () => {
@@ -1404,10 +1404,7 @@ describe("/helfer/check — Kurzcheck oder Vollcheck (IDA-222)", () => {
     fahrzeuge.mockReturnValue([FZ("fz-1")]);
     geraeteFuer.mockReturnValue(SECHS());
     await mount(await CheckSeite(sp()));
-    const wahl = query("[data-rolle='art-wahl']");
-    expect(JSON.parse(wahl.getAttribute("data-kurz")!)).toMatchObject({ positionen: 0, geraete: 5 });
-    expect(wahl.getAttribute("data-geraete-gesamt")).toBe("6");
-    expect(wahl.getAttribute("data-sauerstoff")).toBe("false");
+    expect(exists("[data-rolle='art-wahl']")).toBe(true);
   });
 
   it("der Kurzcheck bekommt das Pflichtgerät und vier im Wechsel, je mit Grund (IDA-447)", async () => {
@@ -1481,15 +1478,6 @@ describe("/helfer/check — der Erste-Hilfe-Kasten eines Fahrzeugs (IDA-461, IDA
     expect(gruende[ids.indexOf("g-eh")]).toBeNull();
     expect(gruende.filter((g) => g !== null)).toHaveLength(5);
     expect(flow.getAttribute("data-geraete-uebrig")).toBe("1");
-  });
-
-  it("die Wahl zählt den Kasten nicht zu den Geräten im Wechsel", async () => {
-    einheit("fahrzeug");
-    geraeteFuer.mockReturnValue(MIT_KASTEN());
-    await mount(await CheckSeite(sp()));
-    const wahl = query("[data-rolle='art-wahl']");
-    expect(JSON.parse(wahl.getAttribute("data-kurz")!)).toMatchObject({ geraete: 5 });
-    expect(wahl.getAttribute("data-geraete-gesamt")).toBe("6");
   });
 
   it.each(["tasche", null] as const)("in einer Einheit der Art %s ist der Kasten ein Gerät wie jedes andere", async (art) => {

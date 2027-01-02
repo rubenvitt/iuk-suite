@@ -70,7 +70,7 @@ export function TeilInhalt({ t, f, teile, verlinkt = false, hinweise = false, mi
   if (t.art === "tor") return t.name ? <span className={s.torName} data-hoch={t.laenge > t.breite ? "ja" : undefined}>{t.name}</span> : null;
   if ( t.art === "fenster" || t.art === "saeule") return null;
   const warnungen = hinweise ? platzHinweise(t, f) : [];
-  return (
+  const inhalt = (
     <>
       {t.name ? <span className={s.name}>{t.name}</span> : null}
       {f ? (
@@ -83,6 +83,7 @@ export function TeilInhalt({ t, f, teile, verlinkt = false, hinweise = false, mi
       ) : t.art === "platz" ? <span className={s.name}>frei</span> : null}
     </>
   );
+  return t.art === "platz" ? <span className={s.schrift} data-schrift={t.schrift ?? "auto"}>{inhalt}</span> : inhalt;
 }
 
 /** Der Plan auf der Hallentafel; `ohne` sind die Fahrzeuge, die in keiner Halle des Standorts stehen. */

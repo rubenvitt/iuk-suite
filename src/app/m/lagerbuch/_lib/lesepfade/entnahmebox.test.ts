@@ -157,7 +157,7 @@ describe("boxInhalt", () => {
     expect(c.ampel).toBe("rot");
     // Der Chiptext ist Vertrag, nicht Dekoration (`_lib/format.ts`): dieselben
     // vier Worte stehen an der Charge im Artikeldetail und im Entnahmeschirm.
-    expect(c.text).toBe("abgelaufen");
+    expect(c.text).toBe("abgelaufen 01/20");
   });
 
   it("zaehlt NUR die Box — was am Fahrzeug liegt, gehoert nicht hinein", () => {
@@ -202,7 +202,7 @@ describe("postenAmOrt — der gemeldete Verfall (DRK-377)", () => {
     expect(posten.chargen.map((c) => c.ampel), "die Charge behauptet Entwarnung")
       .toEqual(["gruen"]);
     expect(posten.gemeldet, "die Meldung widerspricht ihr")
-      .toMatchObject({ abgelaufen: true, text: "abgelaufen" });
+      .toMatchObject({ abgelaufen: true, text: "abgelaufen 05/26" });
   });
 
   it("meldet `null`, wo nichts gemeldet ist — nicht eine gruene Ampel", () => {

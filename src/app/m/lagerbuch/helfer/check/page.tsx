@@ -21,6 +21,7 @@ import { geraeteGrundText, grundText } from "../../_lib/domain/stichprobe";
 import { fmtDatumZeit } from "../../_lib/zeit";
 import { verfallSchwellen } from "../../_lib/domain/verfall";
 import { einWert } from "../../_lib/suchparameter";
+import { pruefWahl } from "../../_lib/technikUebergang";
 import { getDb } from "../../_db/client";
 import { HelferRahmen } from "../../_ui/HelferRahmen";
 import { FahrzeugWahl } from "../../_ui/FahrzeugWahl";
@@ -475,28 +476,18 @@ export default async function CheckSeite({
     : geraeteAlle;
   const art: "kurz" | "voll" | null = artWahl === "kurz" || artWahl === "voll"
     ? artWahl
-    : vorlage && !nurGeraeteOhneAuswahl ? null : "voll";
-
-  if (art === null && vorlage) {
+    : null;
+  // IDA-551: dieselbe Auswahl wie nach dem Kartenscan. Gibt es weder eine Stichprobe noch einen technischen Check,
+  // wäre sie eine Frage ohne Folgen: dann direkt der Vollcheck.
+  const wahl = art === null ? pruefWahl(db, zugang, gewaehlt.id) : null;
+  if (wahl && (wahl.technik || (vorlage && !nurGeraeteOhneAuswahl))) {
     return (
       <HelferRahmen aktiv="check" titel="Check" reichweite={zugang.reichweite} sitzungsetikett={etikett} laeuftAb={zugang.laeuftAb} ueberbestand>
         {uebergangen && <ScanHinweis gescannt={uebergangen} gezeigt={gewaehlt} />}
         <CheckArtWahl
-          fahrzeug={{
-            id: gewaehlt.id, name: gewaehlt.name, kennung: gewaehlt.kennung,
-            einheitenart: gewaehlt.einheitenart,
-          }}
+          fahrzeug={gewaehlt}
           gescannt={vomEtikettenweg ? gescannt : undefined}
-          kurz={{
-            positionen: vorlage.auswahl.length,
-            plomben: plombenListe.length,
-            abgedeckt: vorlage.abgedeckt,
-            gesamt: vorlage.gesamt,
-            geraete: vorlage.geraete.length,
-          }}
-          geraeteGesamt={vorlage.geraeteGesamt}
-          sauerstoff={flaschen.length > 0}
-          plombenGesamt={plombenListe.length}
+          wahl={wahl}
           letzterCheckText={letzterCheckText}
         />
       </HelferRahmen>

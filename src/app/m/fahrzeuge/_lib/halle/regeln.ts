@@ -16,6 +16,9 @@ export const TEIL_WORT: Record<TeilArt, string> = {
   halle: "Halle", raum: "Raum", saeule: "Säule", einrichtung: "Einrichtung", platz: "Stellplatz", fenster: "Fenster", tor: "Tor", tuer: "Tür",
 };
 
+export const SCHRIFTEN = ["quer", "hoch"] as const;
+export type Schrift = (typeof SCHRIFTEN)[number];
+
 export interface PlanTeil {
   id: string;
   art: TeilArt;
@@ -30,6 +33,8 @@ export interface PlanTeil {
   fahrzeugId: string | null;
   /** Nur an der Tür, 0 bis 3: Anschlag und Aufschlag gegenüber dem Üblichen (`tuerStellung` in `zeichnen.ts`). */
   drehung?: number;
+  /** Nur am Stellplatz: wie die Schrift läuft. Fehlt es, kippt sie von selbst, sobald der Platz schmal ist (`halle.module.css`). */
+  schrift?: Schrift;
 }
 
 export interface Flaeche {
@@ -171,6 +176,7 @@ const teilEingabe = z.object({
   hoehe: cm(TEIL_MIN, HOEHE_MAX).nullable(),
   fahrzeugId: z.string().min(1).max(64).nullable(),
   drehung: z.number().int().min(0).max(3).optional(),
+  schrift: z.enum(SCHRIFTEN).optional(),
 });
 
 const teileEingabe = z.array(teilEingabe).max(TEILE_MAX, `Ein Grundriss hat höchstens ${TEILE_MAX} Teile.`).superRefine((teile, ctx) => {
@@ -179,9 +185,9 @@ const teileEingabe = z.array(teilEingabe).max(TEILE_MAX, `Ein Grundriss hat höc
   if (doppelt(teile.flatMap((t) => t.fahrzeugId ?? []))) ctx.addIssue({ code: "custom", message: "Ein Fahrzeug steht auf zwei Stellplätzen." });
   const f = schneideZu(teile);
   if (Math.max(f.breite, f.laenge) > FLAECHE_MAX) ctx.addIssue({ code: "custom", message: "Der Grundriss ist zu groß. Rück die Teile näher zusammen." });
-  // Höhe und Fahrzeug gibt es nur am Stellplatz, die Drehung nur an der Tür.
-}).transform((teile) => teile.map(({ drehung, ...t }): PlanTeil =>
-  (t.art === "platz" ? t : { ...t, hoehe: null, fahrzeugId: null, ...(t.art === "tuer" && drehung ? { drehung } : {}) })));
+  // Höhe, Fahrzeug und Schriftlauf gibt es nur am Stellplatz, die Drehung nur an der Tür.
+}).transform((teile) => teile.map(({ drehung, schrift, ...t }): PlanTeil =>
+  (t.art === "platz" ? { ...t, ...(schrift ? { schrift } : {}) } : { ...t, hoehe: null, fahrzeugId: null, ...(t.art === "tuer" && drehung ? { drehung } : {}) })));
 
 /** Die Spalte `teile`; `null` = von Hand geändert und unlesbar. */
 export const leseTeile = (roh: unknown): PlanTeil[] | null => teileEingabe.safeParse(roh).data ?? null;

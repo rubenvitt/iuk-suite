@@ -4,6 +4,7 @@ import {
   E2E_FAHRZEUG_ANDERES_NAME,
   E2E_FAHRZEUG_ID,
   E2E_FAHRZEUG_NAME,
+  E2E_TECHNIK_EINHEIT_ID,
   E2E_TOKEN_FAHRZEUG,
   LAGERBUCH_ADMIN_GRUPPE,
   LAGERBUCH_HOST,
@@ -190,6 +191,13 @@ test.describe("DRK-305 — angemeldet prüfen, ohne Code", () => {
     // Vorausgewählt — aber NICHT gebunden: der Weg zu einem anderen Fahrzeug
     // bleibt offen. Das ist der Unterschied zum gescannten Kärtchen (DRK-302).
     await expect(page.getByText(alsText(E2E_FAHRZEUG_NAME))).toBeVisible();
+  });
+
+  test("angemeldet steht dieselbe Auswahl wie nach dem Kartenscan (IDA-551)", async ({ page }) => {
+    await page.goto(lagerbuchUrl(`/helfer/check?fz=${E2E_TECHNIK_EINHEIT_ID}`));
+    await expect(page.locator("[data-rolle='wahl-kurz']")).toContainText("Kurz-Check");
+    await expect(page.locator("[data-rolle='wahl-technik']")).toBeVisible();
+    await expect(page.locator("[data-rolle='wahl-mangel']")).toBeVisible();
   });
 
   test("die Entnahme ohne Code trägt bis zur Buchung — Schrank → Fahrzeug", async ({ page }) => {

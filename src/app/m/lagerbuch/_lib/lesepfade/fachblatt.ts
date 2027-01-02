@@ -12,7 +12,7 @@ import { mitKasten, type Kasten, type Umriss } from "../domain/grundriss";
 import { fachSchluessel, laufwegFolge, type Seite } from "../domain/laufweg";
 import { sollMaxNorm, sollText } from "../domain/sollBereich";
 import type { Ziel } from "../fachpflege";
-import type { AmpelTon } from "../format";
+import { chargeText, type AmpelTon } from "../format";
 import { istEntnahmebox } from "../konstanten";
 import { wieVorlage } from "../schreibpfade/fachinhalt";
 import { verwaltungDetailPfad } from "../verwaltungPfad";
@@ -24,7 +24,8 @@ import { amFahrzeug } from "../domain/taschen";
 import { geraeteUebersicht } from "./geraete";
 import { o2FlaschenUebersicht } from "./o2";
 import { plombenFuerLagerort } from "./plomben";
-import { verfallFuerLagerort } from "./verfall";
+import { fachVerfallFuerLagerort, verfallFuerLagerort } from "./verfall";
+import { verfallSchwellen, verfallStatus } from "../domain/verfall";
 import { planDerVorlage } from "./vorlagenPlan";
 
 export type BlattFach = {
@@ -180,6 +181,22 @@ export function fachBlatt(
     : tps.map((t) => ({ ...t, templatePositionId: null as string | null }));
   const bestand = einheit ? (g?.bestand ?? bestandJeArtikelUndLagerort(db)).get(einheit.id) : undefined;
   const verfall: ReturnType<typeof verfallFuerLagerort> = einheit ? verfallFuerLagerort(db, einheit.id, jetzt) : new Map();
+  const jeFach = einheit ? fachVerfallFuerLagerort(db, einheit.id) : new Map<string, string>();
+  const schwellen = verfallSchwellen();
+  /** IDA-548: gewarnt wird an dem Fach mit dem Datum. Ist es keinem Fach zugeordnet, sagt die Zeile das. */
+  const verfallIn = (p: { id: string; artikelId: string }): BlattPosition["verfall"] => {
+    const ort = verfall.get(p.artikelId);
+    if (!ort) return null;
+    const faecher = aktiv.filter((x) => x.artikelId === p.artikelId);
+    if (faecher.length === 1) return { monat: ort.verfall, text: ort.text, ton: verfallTon(ort) };
+    if (!faecher.some((x) => jeFach.get(x.id) === ort.verfall)) {
+      return { monat: ort.verfall, text: `${ort.text}, Fach nicht erfasst`, ton: verfallTon(ort) };
+    }
+    const monat = jeFach.get(p.id);
+    if (!monat) return null;
+    const status = verfallStatus(monat, schwellen, jetzt);
+    return { monat, text: chargeText(status, monat), ton: verfallTon(status) };
+  };
   const gesamt = new Map<string, { soll: number; n: number }>();
   for (const p of aktiv) {
     const g = gesamt.get(p.artikelId) ?? { soll: 0, n: 0 };
@@ -195,7 +212,6 @@ export function fachBlatt(
 
   const positionen: BlattPosition[] = aktiv.map((p) => {
     const tp = p.templatePositionId ? tpJe.get(p.templatePositionId) : undefined;
-    const vf = verfall.get(p.artikelId);
     const sollMax = sollMaxNorm(p.soll, p.sollMax);
     const anders = tp && !wieVorlage(p, tp);
     return {
@@ -203,7 +219,7 @@ export function fachBlatt(
       einheit: arts.get(p.artikelId)?.einheit ?? "", soll: p.soll, sollMax, immerZaehlen: p.immerZaehlen,
       da: einheit ? bestand?.get(p.artikelId) ?? 0 : null,
       sollGesamt: gesamt.get(p.artikelId)!.soll, faecher: gesamt.get(p.artikelId)!.n,
-      verfall: vf ? { monat: vf.verfall, text: vf.text, ton: verfallTon(vf) } : null,
+      verfall: verfallIn(p),
       vorlage: !anders ? null
         : k(p.fachLabel) !== k(tp.fachLabel) ? `in ${tp.fachLabel}`
           : sollText(p.soll, sollMax) !== sollText(tp.soll, tp.sollMax) ? sollText(tp.soll, tp.sollMax)
