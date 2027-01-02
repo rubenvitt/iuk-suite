@@ -29,6 +29,10 @@ const {
   protokoll: [] as { action: string; objectType: string; objectRef?: string }[],
 }));
 
+// IDA-559: der Abgleich selbst hat eigene Tests (`wartung/_lib/lagerbuch.test.ts`).
+const abgleich = vi.hoisted(() => vi.fn());
+vi.mock("@/app/m/wartung/_lib/lagerbuchLauf", () => ({ lagerbuchAbgleichen: () => abgleich() }));
+
 vi.mock("next/cache", () => ({
   revalidatePath: (pfad: string) => { revalidiert.push(pfad); },
 }));
@@ -94,6 +98,7 @@ const REF_SNAPSHOT = "{\"streifenLot\":\"LOT-A\",\"level1Label\":\"L1\",\"level1
 let t: TestDb;
 
 beforeEach(() => {
+  abgleich.mockClear();
   revalidiert.length = 0;
   protokoll.length = 0;
   bewertungOverride.current = null;
@@ -219,6 +224,7 @@ describe("geraetSpeichern", () => {
       level2Max: "350",
     }, t.db);
     const id = wertVon<{ id: string }>(erg).id;
+    expect(abgleich).toHaveBeenCalledOnce();
 
     expect(t.db.select().from(bzGeraete).where(eq(bzGeraete.id, id)).get())
       .toMatchObject({
@@ -440,9 +446,11 @@ describe("setGeraetAktiv", () => {
     const vorher = t.db.select().from(bzGeraete).where(eq(bzGeraete.id, id)).get()!;
     revalidiert.length = 0;
 
+    abgleich.mockClear();
     const erg = await setGeraetAktiv({ id, aktiv: false }, t.db);
 
     expect(erg).toEqual({ ok: true });
+    expect(abgleich).toHaveBeenCalledOnce();
     expect(t.db.select().from(bzGeraete).where(eq(bzGeraete.id, id)).get())
       .toEqual({ ...vorher, aktiv: false });
     expect(revalidiert).toEqual(erwartetePfade(id));

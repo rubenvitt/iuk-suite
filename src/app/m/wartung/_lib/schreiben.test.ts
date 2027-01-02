@@ -71,10 +71,13 @@ describe("Startbestand", () => {
       ["Materialkisten", 1, []],
       ["Medizingeräte", 0, [START.pruefart.mtk]],
       ["Trinkwasserschläuche", 4, []],
+      // IDA-559: ohne Schritte und Takte, denn Kontrollen und Messungen führt das Lagerbuch.
+      ["BZ-Geräte", 0, []],
+      ["Sauerstoffflaschen", 0, []],
     ]);
     expect(arten[0].stundenPflicht).toBe(true);
     expect(new Set(arten[0].schritte.map((s) => s.monate))).toEqual(new Set([3]));
-    expect(new Set(arten.at(-1)!.schritte.map((s) => s.monate))).toEqual(new Set([6]));
+    expect(new Set(arten.find((a) => a.id === START.art.trinkwasserschlauch)!.schritte.map((s) => s.monate))).toEqual(new Set([6]));
   });
 
   it("im Katalog steht nur, was jemand anderes macht (IDA-520)", () => {

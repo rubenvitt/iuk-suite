@@ -26,6 +26,7 @@ import {
 import { bzGeraetByBarcode } from "../_lib/lesepfade/bz";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
+import { lagerbuchAbgleichen } from "@/app/m/wartung/_lib/lagerbuchLauf";
 import { pruefFehler, pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
 const LISTENPFAD = "/m/lagerbuch/verwaltung/bz";
@@ -320,6 +321,7 @@ export async function geraetSpeichern(
       return festerFehler("Das BZ-Gerät konnte nicht gespeichert werden. Versuch es bitte noch einmal.");
     }
 
+    lagerbuchAbgleichen(); // IDA-559: die Gerätewartung zieht Name, Ort, Fach und Ausmustern sofort nach; wirft nie.
     revalidate(id);
     return { ok: true, wert: { id } };
   });
@@ -348,6 +350,7 @@ export async function setGeraetAktiv(
       return festerFehler("Der Status des BZ-Geräts konnte nicht geändert werden. Versuch es bitte noch einmal.");
     }
 
+    lagerbuchAbgleichen();
     revalidate(geparst.data.id);
     return { ok: true };
   });

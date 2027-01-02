@@ -15,6 +15,7 @@ import {
 import { istEntnahmebox, MONAT_REGEX } from "../_lib/konstanten";
 import { requireLagerbuchAdmin } from "../_lib/zugang";
 import { verwaltungDetailPfadIntern } from "../_lib/verwaltungPfad";
+import { lagerbuchAbgleichen } from "@/app/m/wartung/_lib/lagerbuchLauf";
 import { pruefFehler, pruefSatz, SEITE_VERALTET } from "@/core/formular/fehler";
 
 const LISTENPFAD = "/m/lagerbuch/verwaltung/sauerstoff";
@@ -153,6 +154,7 @@ export async function flascheSpeichern(
       }).run();
     }
 
+    lagerbuchAbgleichen(); // IDA-559: die Gerätewartung zieht Name, Ort, Fach und Ausmustern sofort nach; wirft nie.
     revalidatePath(LISTENPFAD);
     return { ok: true, wert: { id } };
   });
@@ -181,6 +183,7 @@ export async function setFlascheAktiv(
       .set({ aktiv: v.aktiv })
       .where(eq(o2Flaschen.id, v.id))
       .run();
+    lagerbuchAbgleichen();
     revalidatePath(LISTENPFAD);
     revalidatePath(verwaltungDetailPfadIntern("sauerstoff", v.id));
     return { ok: true };
@@ -232,6 +235,7 @@ export async function flascheUmsetzen(
       : fachLabel ? fachLabel : lagerortId === flasche.lagerortId ? flasche.fachLabel : null;
     db.update(o2Flaschen).set({ lagerortId, fachLabel: neuesFach }).where(eq(o2Flaschen.id, flascheId)).run();
 
+    lagerbuchAbgleichen();
     revalidatePath(LISTENPFAD);
     revalidatePath(verwaltungDetailPfadIntern("sauerstoff", flascheId));
     // Die Flasche steht im Fahrzeugblatt ihres alten und ihres neuen Orts.

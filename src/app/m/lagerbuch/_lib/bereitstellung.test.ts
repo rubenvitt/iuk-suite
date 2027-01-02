@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { migrierteTestDb, type TestDb } from "../_db/testdb";
-import { geraete, lagerorte, tokens } from "../_db/schema";
+import { bzGeraete, geraete, lagerorte, o2Flaschen, tokens } from "../_db/schema";
 import { reichweiteAus } from "./helferBereich";
 import { ENTNAHMEBOX_ID } from "./konstanten";
 import { bereitgestellteGeraete, hiorgIdAusWartung, kartenKopf, mtkAusWartung } from "./bereitstellung";
@@ -58,6 +58,31 @@ describe("bereitgestellteGeraete", () => {
     expect(nach("alt-geraet")?.aktiv).toBe(false);
     expect(nach("aus")?.aktiv).toBe(false);
     expect(nach("box")?.aktiv).toBe(false);
+  });
+});
+
+describe("BZ-Geräte und Sauerstoffflaschen (IDA-559)", () => {
+  // Dieselbe ID in allen drei Tabellen: nach außen bleiben es drei Dinge, und zurück trifft es nur das gemeinte.
+  beforeEach(() => {
+    t.db.insert(bzGeraete).values({ id: "c3", name: "Accu-Chek", lagerortId: "rtw", fachLabel: "5", createdAt: ANGELEGT }).run();
+    t.db.insert(o2Flaschen).values({ id: "c3", name: "O2 2 l", lagerortId: "schrank", fachLabel: "x", verfall: "2027-03", createdAt: ANGELEGT }).run();
+  });
+
+  it("kommen mit Herkunft und eigenem Vorsatz heraus", () => {
+    const einheit = { name: "RTW 1", typ: "fahrzeug", fahrzeugId: "fz-1" };
+    expect(nach("c3")).toMatchObject({ typ: "medizin", name: "C3" });
+    expect(nach("bz:c3")).toEqual({ id: "bz:c3", typ: "bz", name: "Accu-Chek", einheit, fachLabel: "5", hiorgId: null, aktiv: true, mtkFaellig: null });
+    expect(nach("o2:c3")).toEqual({
+      id: "o2:c3", typ: "sauerstoff", name: "O2 2 l", einheit: { name: "Hauptlager", typ: "lager", fahrzeugId: null },
+      fachLabel: null, hiorgId: null, aktiv: true, mtkFaellig: null,
+    });
+  });
+
+  it("die MTK geht nur an Geräte, die HiOrg-ID auch ans BZ-Gerät, an eine Flasche keine", () => {
+    expect([mtkAusWartung("bz:c3", "2028-12-10", t.db), mtkAusWartung("o2:c3", "2028-12-10", t.db)]).toEqual([false, false]);
+    hiorgIdAusWartung("bz:c3", "123K9", t.db);
+    expect(() => hiorgIdAusWartung("o2:c3", "123K9", t.db)).toThrow();
+    expect([nach("bz:c3")?.hiorgId, nach("c3")?.hiorgId, nach("c3")?.mtkFaellig]).toEqual(["123K9", "123K12345", "2027-05-31"]);
   });
 });
 

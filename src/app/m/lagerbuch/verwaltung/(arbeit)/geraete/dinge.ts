@@ -32,7 +32,7 @@ export function geraetDinge(zeilen: GeraetZeile[], offen?: ReadonlySet<string>):
   }));
 }
 
-export function o2Dinge(zeilen: O2FlascheZeile[]): DingZeile[] {
+export function o2Dinge(zeilen: O2FlascheZeile[], offen?: ReadonlySet<string>): DingZeile[] {
   return zeilen.map((z) => {
     const wechseln = z.status?.wechseln === true;
     const abgelaufen = z.verfallStatus?.abgelaufen === true;
@@ -42,19 +42,20 @@ export function o2Dinge(zeilen: O2FlascheZeile[]): DingZeile[] {
       href: verwaltungDetailPfad("sauerstoff", z.id), ...ort(z.lagerortStandort, z.fachLabel, z.aktiv),
       faellig: wechseln || abgelaufen || bald, rot: abgelaufen, rang: z.status?.prozent ?? -1,
       termin: z.verfall === null || z.verfallStatus === null ? "ohne Verfall" : z.verfallStatus.ampel === "gruen" ? `bis ${fmtVerfall(z.verfall)}` : o2VerfallText(z.verfallStatus, z.verfall),
-      hinweis: null,
+      hinweis: offen?.has(z.id) ? UNBESTAETIGT : null,
       druck: { bar: z.letzterDruck, prozent: z.status?.prozent ?? 0, wechseln, abBar: z.status?.wechselAbBar ?? null },
     };
   });
 }
 
-export function bzDinge(zeilen: BzGeraetZeile[]): DingZeile[] {
+export function bzDinge(zeilen: BzGeraetZeile[], offen?: ReadonlySet<string>): DingZeile[] {
   return zeilen.map((z) => ({
     id: z.id, name: z.name, nummer: z.barcode, hiorgId: z.hiorgId, aktiv: z.aktiv, href: verwaltungDetailPfad("bz", z.id),
     ...ort(z.lagerortStandort, z.fachLabel, z.aktiv),
     faellig: z.faelligkeit.ampel !== "gruen", rot: z.faelligkeit.ampel === "rot",
     rang: z.faelligkeit.tageBisFaellig ?? -99_999, termin: faelligText(z.faelligkeit),
     zuletzt: z.letzteKontrolle === null ? null : `zuletzt ${fmtTs(z.letzteKontrolle)} ${z.letztesBestanden ? "bestanden" : "nicht bestanden"}`,
-    hinweis: z.beachtung.hinweis ?? z.letzteBemerkung, kontrolle: verwaltungDetailPfad("bz", z.id, "kontrolle"),
+    hinweis: [z.beachtung.hinweis ?? z.letzteBemerkung, offen?.has(z.id) ? UNBESTAETIGT : null].filter(Boolean).join(", ") || null,
+    kontrolle: verwaltungDetailPfad("bz", z.id, "kontrolle"),
   }));
 }

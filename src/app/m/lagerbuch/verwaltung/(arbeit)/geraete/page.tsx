@@ -25,7 +25,7 @@ export function geraeteSeitenInhalt(db: Leser, jetzt: Date = new Date(), wartung
 
 export default async function GeraeteSeite() {
   await requireLagerbuchAdmin();
-  return geraeteSeitenInhalt(getDb(), new Date(), wartungsstand());
+  return geraeteSeitenInhalt(getDb(), new Date(), wartungsstand("geraete"));
 }
 
 export const metadata = { title: "Geräte" };

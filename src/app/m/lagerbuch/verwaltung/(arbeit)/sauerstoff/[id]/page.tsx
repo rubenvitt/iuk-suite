@@ -1,9 +1,11 @@
+import { Button } from "antd";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { getDb, type DB } from "../../../../_db/client";
 import { o2VerfallText } from "../../../../_lib/format";
 import { lagerorteFuerFlaschen, o2FlascheDetail } from "../../../../_lib/lesepfade/o2";
 import { fmtTs } from "../../../../_lib/zeit";
+import { aktenAdresse, UNBESTAETIGT, wartungsstand, type Wartungsstand } from "../../../../_lib/wartungsgeraete";
 import { requireLagerbuchAdmin } from "../../../../_lib/zugang";
 import { Dienst } from "../../../../_ui/Dienst";
 import { Abschnitt } from "../../../../_ui/fachblatt/Liste";
@@ -15,15 +17,17 @@ import { ReferenzFelder } from "./ReferenzFelder";
 
 export const dynamic = "force-dynamic";
 
-export function o2FlascheInhalt(db: DB, id: string): ReactNode {
+export function o2FlascheInhalt(db: DB, id: string, wartung: Wartungsstand | null = null): ReactNode {
   const detail = o2FlascheDetail(db, id);
   if (!detail) notFound();
   const { flasche, status, verfallStatus, verlauf } = detail;
+  const akte = aktenAdresse(wartung?.akten.get(id));
   const tun = [
     flasche.aktiv ? null : "außer Dienst",
     verlauf[0] ? `${verlauf[0].druckBar} bar${status ? `, ${status.prozent} % voll` : ""}` : "noch nicht gemessen",
     status?.wechseln ? "wechseln" : null,
     verfallStatus && verfallStatus.ampel !== "gruen" && flasche.verfall ? o2VerfallText(verfallStatus, flasche.verfall) : null,
+    wartung?.offen.has(id) ? UNBESTAETIGT : null,
   ].filter(Boolean).join(", ");
 
   return (
@@ -32,7 +36,10 @@ export function o2FlascheInhalt(db: DB, id: string): ReactNode {
         titel={flasche.name}
         beschreibung={tun}
         zurueck={{ titel: "Sauerstoff", href: "/verwaltung/sauerstoff" }}
-        aktionen={<Dienst art="o2Flasche" id={flasche.id} name={flasche.name} aktiv={flasche.aktiv} />}
+        aktionen={<>
+          {akte ? <Button href={akte}>Zur Wartungsakte</Button> : null}
+          <Dienst art="o2Flasche" id={flasche.id} name={flasche.name} aktiv={flasche.aktiv} />
+        </>}
       />
       <div className={f.paar}>
         <div>
@@ -63,7 +70,7 @@ export function o2FlascheInhalt(db: DB, id: string): ReactNode {
 export default async function SauerstoffFlaschePage({ params }: { params: Promise<{ id: string }> }) {
   await requireLagerbuchAdmin();
   const { id } = await params;
-  return o2FlascheInhalt(getDb(), id);
+  return o2FlascheInhalt(getDb(), id, wartungsstand("sauerstoff"));
 }
 
 export const metadata = { title: "Sauerstoffflasche" };

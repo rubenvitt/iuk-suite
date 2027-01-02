@@ -4,7 +4,7 @@ import type { BereitgestelltesFahrzeug } from "@/app/m/fahrzeuge/_lib/bereitstel
 import { bereitgestellteGeraete, type BereitgestelltesGeraet } from "@/app/m/lagerbuch/_lib/bereitstellung";
 import { lagerbuchFaelligkeiten } from "@/app/m/lagerbuch/_lib/faelligkeiten";
 import { migrierteTestDb, type TestDb as LagerbuchDb } from "@/app/m/lagerbuch/_db/testdb";
-import { geraete as lbGeraete, lagerorte } from "@/app/m/lagerbuch/_db/schema";
+import { bzGeraete, geraete as lbGeraete, lagerorte, o2Flaschen, o2Messungen } from "@/app/m/lagerbuch/_db/schema";
 import { geraet, startfrist } from "../_db/schema";
 import { ladeGeraet } from "./daten";
 import { fristStand } from "./fristen";
@@ -37,7 +37,7 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
     const quelle = [lb({ id: "c3" }), lb({ id: "spine", typ: "objekt", name: "Spineboard", mtkFaellig: null })];
     expect(abgleichen(db, quelle, [RTW], 1)).toEqual({ geaendert: 0, ausgemustert: 0 });
     expect(db.select().from(geraet).all()).toEqual([]);
-    expect(uebernehmbare(db, quelle, [RTW]).map((g) => [g.id, g.medizin, g.mtkFaellig])).toEqual([["c3", true, "2027-03-01"], ["spine", false, null]]);
+    expect(uebernehmbare(db, quelle, [RTW]).map((g) => [g.id, g.herkunft, g.mtkFaellig])).toEqual([["c3", "medizin", "2027-03-01"], ["spine", "objekt", null]]);
     bestaetige(db, quelle[0]);
     const a = akte(db, "c3");
     expect(a).toMatchObject({ gruppeId: START.gruppe.sanitaet, artId: START.art.medizin, name: "corpuls C3", ortArt: "fahrzeug", ort: "RTW 83-1", fahrzeugId: RTW.id, fach: "Heck – Geräte" });
@@ -167,6 +167,32 @@ describe("Bis zur Bestätigung verschwindet keine Frist (IDA-559)", () => {
     uebernehmen(db, ["defi", "loescher"], SANITAET, bereitgestellteGeraete(t.db), [], 2);
     expect(ladeGeraet(db, akte(db, "defi").id, HEUTE)!.staende.find((f) => f.vorlage.id === START.pruefart.mtk)).toMatchObject({ faelligAm: "2026-12-01", stufe: "ueberfaellig" });
     expect(warnt()).toEqual(beide);
+  });
+
+  it("BZ-Geräte und Flaschen laufen im Abgleich mit, ihre Warnungen bleiben im Lagerbuch", () => {
+    t = migrierteTestDb("wartung-bestaetigung-bz-");
+    t.db.insert(lagerorte).values({ id: "rtw", name: "RTW 1", typ: "fahrzeug", aktiv: true, einheitenart: "fahrzeug" }).run();
+    const basis = { lagerortId: "rtw", fachLabel: "G1", createdAt: JETZT };
+    t.db.insert(bzGeraete).values({ ...basis, id: "x", name: "Accu-Chek" }).run();
+    t.db.insert(o2Flaschen).values({ ...basis, id: "x", name: "O2 2 l", verfall: "2026-11" }).run();
+    t.db.insert(o2Messungen).values({ id: "m", flascheId: "x", ts: JETZT, druckBar: 10, quelleTyp: "oidc", quelleId: "sub" }).run();
+    const warnt = () => lagerbuchFaelligkeiten(JETZT, t.db).map((f) => f.titel);
+    const vorher = warnt();
+    expect(vorher).toEqual(expect.arrayContaining([expect.stringContaining("Accu-Chek"), expect.stringContaining("O2 2 l")]));
+
+    const db = testDb();
+    expect(uebernehmbare(db, bereitgestellteGeraete(t.db), []).map((g) => g.herkunft).sort()).toEqual(["bz", "sauerstoff"]);
+    uebernehmen(db, ["bz:x"], { ...SANITAET, artId: START.art.bz }, bereitgestellteGeraete(t.db), [], 1);
+    uebernehmen(db, ["o2:x"], { ...SANITAET, artId: START.art.sauerstoff }, bereitgestellteGeraete(t.db), [], 1);
+    expect(db.select().from(startfrist).all()).toEqual([]);
+    expect(ladeGeraet(db, akte(db, "o2:x").id, HEUTE)!.staende).toEqual([]);
+    expect(warnt()).toEqual(vorher);
+
+    t.db.update(bzGeraete).set({ name: "Accu-Chek Guide", fachLabel: "G2" }).run();
+    t.db.update(o2Flaschen).set({ aktiv: false }).run();
+    abgleichen(db, bereitgestellteGeraete(t.db), [], 2);
+    expect(akte(db, "bz:x")).toMatchObject({ name: "Accu-Chek Guide", fach: "G2", aktiv: true });
+    expect(akte(db, "o2:x")).toMatchObject({ name: "O2 2 l", aktiv: false });
   });
 });
 
