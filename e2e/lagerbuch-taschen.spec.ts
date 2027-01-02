@@ -90,3 +90,57 @@ test("Verwaltung: aus einem Fach wird eine Tasche, Ziehen öffnet sie nicht", as
   await expect(meldung).toContainText("gelöscht");
   await expect(orte.getByRole("button", { name })).toHaveCount(0);
 });
+
+for (const breite of [1280, 390]) {
+  test(`Verwaltung ${breite}px: aus gewählten Fächern wird eine Tasche, und eines kommt zurück (IDA-542)`, async ({ page }) => {
+    await devLogin(page, { host: LAGERBUCH_HOST, groups: LAGERBUCH_ADMIN_GRUPPE, callbackPath: "/verwaltung" });
+    await page.setViewportSize({ width: breite, height: 900 });
+    await page.goto(lagerbuchUrl("/verwaltung/fahrzeuge/e2e-taschen-fahrzeug"));
+    await warteAufGestreamteInhalte(page);
+    await warteAufSpaltenaufteilung(page);
+    const blatt = page.locator("[data-rolle='fachblatt']");
+    const meldung = page.locator("[data-rolle='fach-meldung']");
+    const auswahl = page.getByRole("region", { name: "Fächer verschieben" });
+    const nr = Date.now() % 100000;
+    const tasche = `Koffer ${nr}`;
+
+    for (const fach of [`${tasche} Deckel`, `${tasche} Boden`]) {
+      await blatt.getByRole("button", { name: "Fach", exact: true }).click();
+      const feld = page.getByLabel("Name des Fachs");
+      await expect(feld).toBeFocused();
+      await feld.fill(fach);
+      await feld.press("Enter");
+      await expect(meldung).toContainText(`Heißt jetzt ${fach}`);
+    }
+    await blatt.getByRole("button", { name: "Fächer verschieben" }).click();
+    for (const fach of ["Deckel", "Boden"]) await auswahl.getByRole("checkbox", { name: `${tasche} ${fach}` }).click();
+    await auswahl.getByRole("button", { name: "Neue Tasche" }).click();
+    await expect(auswahl.getByLabel("Name der Tasche")).toHaveValue(tasche);
+    await expect(auswahl.getByRole("button", { name: "Koffer", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(await ueberlauf(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: test.info().outputPath("auswahl.png"), fullPage: true });
+    await auswahl.getByRole("button", { name: "Tasche anlegen" }).click();
+    await expect(meldung).toContainText(`${tasche} ist jetzt eine Tasche`);
+    await expect(blatt.getByRole("group", { name: "Ort" }).getByRole("button", { name: tasche })).toHaveAttribute("aria-pressed", "true");
+    const liste = blatt.getByRole("list", { name: "Fächer" });
+    await expect(liste.getByRole("button", { name: /Boden/ })).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("tasche.png"), fullPage: true });
+
+    await liste.getByRole("button", { name: /Boden/ }).click();
+    await page.getByLabel("Aktionen für Boden").click();
+    await page.getByRole("menuitem", { name: "Fach verschieben" }).click();
+    await auswahl.getByRole("button", { name: "E2E Taschen-RTW" }).click();
+    await expect(meldung).toContainText("Boden aus der Tasche genommen");
+    await expect(page.getByLabel("Name des Fachs")).toHaveValue("Boden");
+
+    for (const [name, punkt] of [["Boden", "Fach löschen"], [tasche, "Tasche löschen"]] as const) {
+      if (punkt === "Tasche löschen") {
+        await blatt.getByRole("group", { name: "Ort" }).getByRole("button", { name: tasche }).click();
+        await liste.getByRole("button", { name: tasche }).click();
+      }
+      await page.getByLabel(`Aktionen für ${name}`).click();
+      await page.getByRole("menuitem", { name: punkt }).click();
+      await expect(meldung).toContainText(`${name} gelöscht`);
+    }
+  });
+}

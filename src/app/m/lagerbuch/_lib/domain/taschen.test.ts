@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FLAECHE, GRUNDRISS, TASCHEN_UMRISSE } from "./grundriss";
 import { skizzeFuer } from "./skizze";
-import { kurzName, nachOrten, nameInTasche, standort, TASCHEN_FAECHER, umrissAusName, voller } from "./taschen";
+import { kurzName, nachOrten, nameInTasche, ohneKopf, standort, TASCHEN_FAECHER, taschenName, umrissAusName, voller } from "./taschen";
 
 describe("Namen", () => {
   it("speichert lang und zeigt kurz", () => {
@@ -42,5 +42,20 @@ describe("Zeichnung", () => {
     expect(standort({ x: 4, y: 6, breite: 3, hoehe: 2 }, "lang")).toBe("innen hinten");
     expect(standort({ x: 24, y: 2, breite: 3, hoehe: 2 }, "lang")).toBe("links vorn");
     expect(standort({ x: 1, y: 13, breite: 5, hoehe: 2 }, "lang")).toBeNull();
+  });
+});
+
+describe("Aus Fächern eine Tasche (IDA-542)", () => {
+  it("nimmt den Namen der Tasche vorn weg, aber nie den ganzen und nie ein halbes Wort", () => {
+    for (const n of ["Rucksack – Deckel", "rucksack - Deckel", "Rucksack Deckel"]) expect(ohneKopf(n, "Rucksack")).toBe("Deckel");
+    expect(ohneKopf("Rucksack", "Rucksack")).toBe("Rucksack");
+    expect(ohneKopf("Rucksackfach", "Rucksack")).toBe("Rucksackfach");
+  });
+  it("schlägt den gemeinsamen Anfang vor, wenn er nach einer Tasche klingt", () => {
+    expect(taschenName(["Roter Rucksack Deckel", "Roter Rucksack Front"])).toBe("Roter Rucksack");
+    expect(taschenName(["Rucksack – Deckel", "Rucksack - Front"])).toBe("Rucksack");
+    expect(taschenName(["Rucksack – Deckel"])).toBe("Rucksack");
+    expect(taschenName(["Fach 1", "Fach 2"])).toBeNull();
+    expect(taschenName([])).toBeNull();
   });
 });

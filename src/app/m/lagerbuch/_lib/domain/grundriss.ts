@@ -135,6 +135,23 @@ export function mitKasten<T extends Platz & { kasten?: Kasten | null }>(faecher:
   return faecher.map((f) => ({ ...f, kasten: f.kasten ?? vorgabe.get(f.name)! }));
 }
 
+const ueberlappt = (a: Kasten, b: Kasten): boolean =>
+  a.x < b.x + b.breite && a.x + a.breite > b.x && a.y < b.y + b.hoehe && a.y + a.hoehe > b.y;
+
+/** Der erste freie Platz für ein weiteres Fach: erst die `wunsch`-Plätze, dann Reihe für Reihe auf dem Umriss. */
+export function freierPlatz(belegt: readonly Kasten[], wunsch: readonly Kasten[] = []): Kasten {
+  const frei = (k: Kasten) => !belegt.some((b) => ueberlappt(k, b));
+  const gewuenscht = wunsch.find(frei);
+  if (gewuenscht) return gewuenscht;
+  const [breite, hoehe] = [4, 3];
+  for (const [x0, x1, y0, y1] of [[3, 22, 2, 12], [0, GRUNDRISS.spalten, 0, GRUNDRISS.zeilen]] as const) {
+    for (let y = y0; y + hoehe <= y1; y++) for (let x = x0; x + breite <= x1; x++) {
+      if (frei({ x, y, breite, hoehe })) return { x, y, breite, hoehe };
+    }
+  }
+  return { x: 11, y: 6, breite, hoehe };
+}
+
 /**
  * „Als Rundgang ordnen“: die Fächer so, wie man ums Fahrzeug geht — oben (links) von vorn nach
  * hinten, das Heck, der Innenraum, unten (rechts) von hinten nach vorn, dann vorn. Was weit weg von

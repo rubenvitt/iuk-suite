@@ -2,7 +2,7 @@
 
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clickElement, exists, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
+import { clickElement, exists, fill, mount, query, queryAll, unmount } from "@/app/m/qr/_lib/test-dom";
 import type { BlattFach, FachBlattDaten } from "../../_lib/lesepfade/fachblatt";
 import { FachBlatt } from "./FachBlatt";
 
@@ -100,5 +100,41 @@ describe("Taschen auf dem Fachblatt", () => {
   it("zeigt ohne Tasche keine Orte", async () => {
     await mount(<FachBlatt daten={{ ...DATEN, positionen: [], faecher: DATEN.faecher.filter((f) => f.tasche === null) }} />);
     expect(exists("[data-rolle='orte']")).toBe(false);
+  });
+});
+
+describe("Fächer verschieben (IDA-542)", () => {
+  const blatt = () => query("[data-rolle='faecher-verschieben']");
+  const markiere = (name: string) => clickElement(queryAll("[data-rolle='faecher-verschieben'] [role='checkbox']").find((b) => b.querySelector("strong")?.textContent === name)!);
+
+  it("macht aus markierten Fächern eine Tasche und öffnet sie", async () => {
+    mocks.fachpflege.mockResolvedValue({ ok: true, wert: { zurueck: "k1", fuerAlle: [], fach: "Koffer" } });
+    await mount(<FachBlatt daten={DATEN} />);
+    await clickElement(knopf("Fächer verschieben"));
+    await markiere("Schrank");
+    await clickElement(query("[data-rolle='skizze'] [aria-label='2, Heck']"));
+    await clickElement(knopf("Neue Tasche", blatt()));
+    await fill("[data-rolle='faecher-verschieben'] input", "Koffer");
+    expect(knopf("Koffer", blatt()).getAttribute("aria-pressed")).toBe("true");
+    await clickElement(knopf("Tasche anlegen", blatt()));
+    await warte();
+    expect(taten()).toEqual([{ art: "tasche-aus", faecher: ["Schrank", "Heck"], name: "Koffer", umriss: "koffer" }]);
+    expect(new URLSearchParams(window.location.search).get("fach")).toBe("Koffer");
+  });
+
+  it("nimmt ein Fach aus der Tasche und bietet nur Orte an, an denen es nicht schon liegt", async () => {
+    await mount(<FachBlatt daten={DATEN} />);
+    await clickElement(knopf("Fächer verschieben"));
+    await markiere("Deckelfach");
+    expect(queryAll("[data-rolle='faecher-verschieben'] h3 + div button").map((b) => b.textContent)).toEqual(["RTW 1", "Neue Tasche"]);
+    await clickElement(knopf("RTW 1", blatt()));
+    await warte();
+    expect(taten()).toEqual([{ art: "fach-umhaengen", faecher: [`${R} – Deckelfach`], tasche: null }]);
+    expect(exists("[data-rolle='faecher-verschieben']")).toBe(false);
+  });
+
+  it("fehlt an einer Tasche, die selbst die Einheit ist", async () => {
+    await mount(<FachBlatt daten={{ ...DATEN, istTasche: true, positionen: [], faecher: DATEN.faecher.filter((f) => f.tasche === null) }} />);
+    expect(() => knopf("Fächer verschieben")).toThrow();
   });
 });

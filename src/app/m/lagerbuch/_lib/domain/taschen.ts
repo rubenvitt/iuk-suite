@@ -10,7 +10,7 @@
  * Kein "use client" (vgl. `grundriss.ts`).
  */
 import { type Kasten, type TaschenUmriss, type Umriss, FLAECHE } from "./grundriss";
-import { fachSchluessel } from "./laufweg";
+import { fachSchluessel, seiteTragbar } from "./laufweg";
 
 /** `tasche`: der Name der Tasche, zu der das Fach gehört; bei der Tasche selbst ihr eigener. */
 export type ImPlan = { name: string; tasche?: string | null; umriss?: Umriss | null };
@@ -44,6 +44,23 @@ export function voller(name: string, tasche: string | null | undefined): string 
 export function namensKopf(name: string): string | null {
   const m = /^(.+?)\s+[–—-]\s+\S/.exec(name.trim());
   return m ? m[1]! : null;
+}
+
+/** Der Name ohne seine Tasche davor: „Deckel“ aus „Rucksack – Deckel“, „Rucksack - Deckel“ und „Rucksack Deckel“. */
+export function ohneKopf(name: string, kopf: string): string {
+  const n = name.trim();
+  if (!fachSchluessel(n).startsWith(fachSchluessel(kopf))) return n;
+  return /^(?:\s+[–—-])?\s+(\S.*)$/.exec(n.slice(kopf.trim().length))?.[1] ?? n;
+}
+
+/** Wie die Tasche aus diesen Fächern heißen könnte: ihr gemeinsamer Anfang, wenn er nach einer Tasche klingt. */
+export function taschenName(namen: readonly string[]): string | null {
+  const worte = namen.map((n) => n.trim().split(/\s+/));
+  const erste = worte[0] ?? [];
+  let i = 0;
+  while (i < erste.length && worte.every((w) => w[i] !== undefined && fachSchluessel(w[i]!) === fachSchluessel(erste[i]!))) i++;
+  const kopf = namen.length === 1 ? namensKopf(namen[0]!) : erste.slice(0, i).join(" ").replace(/[\s–—-]+$/, "");
+  return kopf && seiteTragbar(kopf) ? kopf : null;
 }
 
 export type Ort<T> = { tasche: string | null; faecher: T[] };

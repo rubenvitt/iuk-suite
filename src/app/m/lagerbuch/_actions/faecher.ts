@@ -38,6 +38,8 @@ function tue(tx: Tx, ziel: Ziel, tat: Tat): Folge {
     case "tasche-neu": return { betroffen: [], fach: inhalt.tascheAnlegen(tx, ziel, tat.fach, tat.umriss) };
     case "tasche-umriss": inhalt.tascheZeichnen(tx, ziel, tat.fach, tat.umriss); return { betroffen: [] };
     case "tasche-weg": inhalt.tascheWeg(tx, ziel, tat.fach); return { betroffen: [] };
+    case "tasche-aus": return { betroffen: [], fach: inhalt.tascheZusammenstellen(tx, ziel, tat.faecher, tat.name, tat.umriss) };
+    case "fach-umhaengen": return { betroffen: [], fach: inhalt.faecherVerschieben(tx, ziel, tat.faecher, tat.tasche) };
     case "fach-weg": inhalt.fachLoeschen(tx, ziel, tat.fach); return { betroffen: [] };
     case "fach-folge": inhalt.faecherOrdnen(tx, ziel, tat.faecher); return { betroffen: [] };
     case "rundgang": {

@@ -12,6 +12,7 @@ import { verschiebe } from "../../_lib/reihenfolge";
 import { useAdressParameter } from "../../verwaltung/(arbeit)/fahrzeuge/[id]/useAdressParameter";
 import { Ikone } from "../ikonen";
 import p from "../pillen.module.css";
+import { FaecherVerschieben } from "./FaecherVerschieben";
 import { FachInhalt } from "./FachInhalt";
 import { Meldeleiste } from "./Meldeleiste";
 import { PositionBlatt, type BlattBestand } from "./PositionBlatt";
@@ -67,6 +68,8 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
   const [status] = useAdressParameter("status", "ersetzen");
   const [fachRoh, setzeFach] = useAdressParameter("fach", "ersetzen");
   const [ordnen, setOrdnen] = useState(false);
+  /** IDA-542: die markierten Fächer, solange ganze Fächer umgehängt werden. */
+  const [umhaengen, setUmhaengen] = useState<ReadonlySet<string> | null>(null);
   const [neu, setNeu] = useState<string | null>(null);
   const [position, setPosition] = useState<string | null>(null);
 
@@ -78,11 +81,11 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
   const gewaehlt = ohneFach.filter((t) => wahl.has(teilKennung(t)));
 
   const index = fachRoh === null ? -1 : daten.faecher.findIndex((f) => fachSchluessel(f.name) === fachSchluessel(fachRoh));
-  const zeigOhne = ohneFach.length > 0 && !ordnen && (fachRoh === OHNE || (fachRoh === null && daten.faecher.length === 0) || (fachRoh === null && ohneFach.length > 0));
+  const zeigOhne = ohneFach.length > 0 && !ordnen && !umhaengen && (fachRoh === OHNE || (fachRoh === null && daten.faecher.length === 0) || (fachRoh === null && ohneFach.length > 0));
   const fachIndex = zeigOhne || fachRoh === FAHRZEUG ? -1 : Math.max(0, index);
   const fach = fachIndex >= 0 ? daten.faecher[fachIndex] ?? null : null;
   const auch = daten.auchAuf.length > 0 ? `, auch auf ${aufzaehlung(daten.auchAuf)}` : "";
-  const zeigListe = liste !== null && !ordnen && (reiter === "liste" || reiter === "bestand" || (reiter === null && status !== null));
+  const zeigListe = liste !== null && !ordnen && !umhaengen && (reiter === "liste" || reiter === "bestand" || (reiter === null && status !== null));
   const offen = position === null ? null : daten.positionen.find((x) => x.id === position) ?? null;
 
   /*
@@ -152,6 +155,14 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
     </li>
   ));
 
+  const giltAuch = daten.auchAuf.length > 0 ? (
+    <div className={s.gilt} data-rolle="gilt-auch">
+      <span>{`Gilt auch für ${aufzaehlung(daten.auchAuf)}`}</span>
+      {istV ? null : <Button onClick={() => void pflege.tue({ art: "nur-hier" }, `${daten.name} hat jetzt eigene Fächer`)}>{`Nur ${daten.name} ändern`}</Button>}
+    </div>
+  ) : null;
+  const starteUmhaengen = (namen: string[]) => { pflege.schliesse(); setUmhaengen(new Set(namen)); };
+
   return (
     <div data-rolle="fachblatt" aria-busy={pflege.laeuft || undefined}>
       {ordnen ? (
@@ -169,14 +180,9 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
               <Button type="primary" onClick={() => setOrdnen(false)}>Fertig</Button>
             </div>
           </div>
-          {daten.auchAuf.length > 0 ? (
-            <div className={s.gilt} data-rolle="gilt-auch">
-              <span>{`Gilt auch für ${aufzaehlung(daten.auchAuf)}`}</span>
-              {istV ? null : <Button onClick={() => void pflege.tue({ art: "nur-hier" }, `${daten.name} hat jetzt eigene Fächer`)}>{`Nur ${daten.name} ändern`}</Button>}
-            </div>
-          ) : null}
+          {giltAuch}
         </>
-      ) : (
+      ) : umhaengen ? giltAuch : (
         <div className={s.ansicht}>
           {liste === null ? <span /> : (
             <div className={p.pillen} role="group" aria-label="Ansicht">
@@ -185,7 +191,12 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
             </div>
           )}
           {zeigListe || daten.faecher.length === 0 ? null : (
-            <Button icon={<Icons8Ikone name="layout" groesse={18} />} onClick={() => { pflege.schliesse(); setOrdnen(true); }}>Anordnen</Button>
+            <div className={s.taten}>
+              {daten.istTasche || daten.faecher.every((f) => f.umriss) ? null : (
+                <Button icon={<Ikone name="auf-ab" groesse={16} />} onClick={() => starteUmhaengen([])}>Fächer verschieben</Button>
+              )}
+              <Button icon={<Icons8Ikone name="layout" groesse={18} />} onClick={() => { pflege.schliesse(); setOrdnen(true); }}>Anordnen</Button>
+            </div>
           )}
         </div>
       )}
@@ -205,18 +216,24 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
             {daten.faecher.length > 0 ? (
               <Skizze
                 faecher={kaesten}
-                umriss={tasche?.umriss ?? daten.umriss} wahl={(ordnen && ort === null ? gegriffen : null) ?? fach?.name ?? null} titel={ort ?? "Grundriss"} ziel={zeigOhne && gewaehlt.length > 0}
+                umriss={tasche?.umriss ?? daten.umriss} wahl={(ordnen && ort === null ? gegriffen : null) ?? fach?.name ?? null} markiert={umhaengen ?? undefined} titel={ort ?? "Grundriss"} ziel={zeigOhne && gewaehlt.length > 0}
                 onWahl={(name) => {
                   const istTasche = taschen.some((f) => f.name === name);
                   setGegriffen(ordnen && istTasche ? name : null);
                   if (ordnen && istTasche) return;
+                  if (umhaengen && !istTasche) {
+                    const w = new Set(umhaengen);
+                    if (!w.delete(name)) w.add(name);
+                    setUmhaengen(w);
+                    return;
+                  }
                   if (zeigOhne && gewaehlt.length > 0) lege(name);
                   else waehle(name);
                 }}
                 onKasten={ordnen ? (name, kasten) => void pflege.tue({ art: "kasten", fach: name, kasten }, `${kurzName(name, ort) ?? name} verschoben${auch}`) : undefined}
               />
             ) : null}
-            <ol className={s.faecher} data-ordnen={ordnen || undefined} aria-label="Fächer">
+            {umhaengen ? null : <ol className={s.faecher} data-ordnen={ordnen || undefined} aria-label="Fächer">
               {ohneFach.length > 0 && !ordnen && ort === null ? (
                 <li>
                   <button type="button" className={`${s.fachKnopf} ${s.ohne}`} aria-current={zeigOhne || undefined} onClick={() => waehle(OHNE)}>
@@ -255,10 +272,15 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
               <li>
                 <button type="button" className={s.fachKnopf} onClick={anlegen}><span className={s.plus}><Ikone name="plus" groesse={18} /></span><span>Fach</span></button>
               </li>
-            </ol>
+            </ol>}
           </div>
           <div className={s.rechts}>
-            {zeigOhne ? (
+            {umhaengen ? (
+              <FaecherVerschieben
+                daten={daten} wahl={umhaengen} onWahl={setUmhaengen} pflege={pflege} auch={auch}
+                onFertig={(name) => { setUmhaengen(null); if (name) waehle(name); }}
+              />
+            ) : zeigOhne ? (
               <section className={s.inhalt} data-rolle="ohne-fach" aria-label="Ohne Fach">
                 <header><h2>Ohne Fach</h2></header>
                 <Umlegen teile={ohneFach} wahl={wahl} onWahl={setWahl} ziele={ziele} onZiel={lege} />
@@ -267,6 +289,7 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
               <FachInhalt
                 key={fach.name} daten={daten} fach={fach} nr={imOrt.indexOf(fach) + 1} ziele={ziele.filter((z) => z.name !== fach.name)} ordnen={ordnen} neu={neu === fach.name} pflege={pflege} auch={auch}
                 onPosition={(id) => { pflege.schliesse(); setPosition(id); }} onFach={(name) => { setNeu(null); setzeFach(name); }}
+                onUmhaengen={() => starteUmhaengen([fach.name])}
                 onName={(zu) => { setNeu(null); setUmbenannt({ von: fach.name, zu }); setzeFach(zu); }}
               />
             ) : (
@@ -275,7 +298,7 @@ export function FachBlatt({ daten: geladen, bestand = null, liste = null, verbun
           </div>
         </div>
       )}
-      {verbunden && !ordnen ? <VerbundeneEinheiten daten={verbunden} pflege={pflege} /> : null}
+      {verbunden && !ordnen && !umhaengen ? <VerbundeneEinheiten daten={verbunden} pflege={pflege} /> : null}
       {offen ? (
         <PositionBlatt key={offen.id} daten={daten} position={offen} bestand={bestand} pflege={pflege} onSchliessen={() => setPosition(null)} onFach={setzeFach} />
       ) : null}

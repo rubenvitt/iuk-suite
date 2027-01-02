@@ -16,7 +16,7 @@ import {
   sollPositionen, templatePositionen,
 } from "../../_db/schema";
 import { eigenerPlanName, planAusFaechern, planKopie, type FachEntwurf } from "../domain/eigenerPlan";
-import { GRUNDRISS, kastenKlemmen, mitKasten, type Kasten, type TaschenUmriss, type Umriss } from "../domain/grundriss";
+import { freierPlatz, kastenKlemmen, mitKasten, type Kasten, type TaschenUmriss, type Umriss } from "../domain/grundriss";
 import { fachSchluessel, type Seite } from "../domain/laufweg";
 import { amFahrzeug, kurzName, naechsterName, nameInTasche } from "../domain/taschen";
 import { sollMaxNorm } from "../domain/sollBereich";
@@ -27,7 +27,7 @@ import { planDerVorlage } from "../lesepfade/vorlagenPlan";
 import { naechsteSortierung, REIHENFOLGE_VERALTET, vollstaendigeReihenfolge } from "../reihenfolge";
 import type { Tx } from "./abbuchung";
 import { FachFehler } from "./fachFehler";
-import { faecherEintragen, fachNeuNennen, schritteFesthalten, tascheAufloesen, tascheEinrichten, tascheUmriss } from "./taschen";
+import { faecherEintragen, faecherUmhaengen, fachNeuNennen, schritteFesthalten, tascheAufloesen, tascheAusFaechern, tascheEinrichten, tascheUmriss } from "./taschen";
 import { bereinigeVerfallOhneAktivesSoll } from "./lagerortVerfall";
 import { entferneSollPosition } from "./sollPosition";
 import { syncFahrzeugTemplate } from "./templateSync";
@@ -132,18 +132,7 @@ function fuegeFachEin(tx: Tx, planId: string, name: string): string {
   const tasche = plan.find((f) => f.umriss && ![null, name].includes(kurzName(name, f.name)));
   const da = plan.filter((f) => (tasche ? f.tasche === tasche.name && !f.umriss : amFahrzeug(f)));
   const seite: Seite = tasche ? "tragbar" : "innen";
-  let kasten: Kasten | null = null;
-  if (tasche || da.some((f) => f.kasten)) {
-    const belegt = mitKasten(da).map((f) => f.kasten);
-    const [breite, hoehe] = [4, 3];
-    const frei = (x: number, y: number) => !belegt.some((k) => x < k.x + k.breite && x + breite > k.x && y < k.y + k.hoehe && y + hoehe > k.y);
-    suche: for (const [x0, x1, y0, y1] of [[3, 22, 2, 12], [0, GRUNDRISS.spalten, 0, GRUNDRISS.zeilen]] as const) {
-      for (let y = y0; y + hoehe <= y1; y++) for (let x = x0; x + breite <= x1; x++) {
-        if (frei(x, y)) { kasten = { x, y, breite, hoehe }; break suche; }
-      }
-    }
-    kasten ??= { x: 11, y: 6, breite, hoehe };
-  }
+  const kasten = tasche || da.some((f) => f.kasten) ? freierPlatz(mitKasten(da).map((f) => f.kasten)) : null;
   const id = newId();
   tx.insert(faecher).values({
     id, fachplanId: planId, name, seite,
@@ -195,6 +184,30 @@ export function fachUmbenennen(tx: Tx, ziel: Ziel, alt: string, neu: string): st
 export function tascheAnlegen(tx: Tx, ziel: Ziel, name: string, umriss: TaschenUmriss): string {
   const { planId, fach } = fachImPlan(tx, ziel, name);
   return tascheEinrichten(tx, planId, fach, umriss);
+}
+
+/** Die genannten Fächer in der Folge des Plans; fehlt eines, ist die Seite veraltet. */
+function faecherImPlan(tx: Tx, ziel: Ziel, namen: readonly string[]) {
+  const planId = planSichern(tx, ziel);
+  const gesucht = new Set(namen.map(fachSchluessel));
+  const gewaehlt = faecherVonPlan(tx, planId).filter((f) => gesucht.has(fachSchluessel(f.name)));
+  if (gewaehlt.length !== gesucht.size) throw new FachFehler("Ein Fach gibt es nicht mehr. Lade die Seite neu.");
+  return { planId, gewaehlt };
+}
+
+/** IDA-542: macht aus den gewählten Fächern eine Tasche; sie behalten ihren Inhalt. */
+export function tascheZusammenstellen(tx: Tx, ziel: Ziel, namen: readonly string[], name: string, umriss: TaschenUmriss): string {
+  const { planId, gewaehlt } = faecherImPlan(tx, ziel, namen);
+  return tascheAusFaechern(tx, planId, gewaehlt, name, umriss);
+}
+
+/** IDA-542: schiebt Fächer in eine Tasche oder mit `null` zurück ans Fahrzeug; der neue Name des ersten kommt zurück. */
+export function faecherVerschieben(tx: Tx, ziel: Ziel, namen: readonly string[], tasche: string | null): string {
+  const { planId, gewaehlt } = faecherImPlan(tx, ziel, namen);
+  const t = tasche === null ? null : faecherVonPlan(tx, planId).find((f) => f.umriss && gleichesFach(f.name, tasche));
+  if (t === undefined) throw new FachFehler("Diese Tasche gibt es nicht mehr. Lade die Seite neu.");
+  faecherUmhaengen(tx, planId, gewaehlt, t?.id ?? null);
+  return faecherVonPlan(tx, planId).find((f) => f.id === gewaehlt[0]!.id)!.name;
 }
 
 export function tascheWeg(tx: Tx, ziel: Ziel, name: string): void {
