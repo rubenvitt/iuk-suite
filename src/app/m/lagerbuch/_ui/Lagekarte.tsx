@@ -69,15 +69,14 @@ export function UmrissZeichnung({ umriss }: { umriss: Umriss }) {
           <path className={s.aufbau} d="M72,38 Q72,14 96,14 H204 Q228,14 228,38 V106 Q228,118 216,118 H84 Q72,118 72,106 Z" />
         </g>
       );
-    // Aufgeklappt: links die Innenseite des Deckels, rechts das Hauptfach, außen die Seitentaschen.
+    // Nach oben aufgeklappt: oben die Innenseite des Deckels, unten das Hauptfach mit den Seitentaschen.
     case "rucksack-offen":
       return (
         <g aria-hidden="true">
-          <path className={s.kontur} d="M178,14 V9 Q178,4 184,4 H211 Q217,4 217,9 V14" />
-          <rect className={s.aufbau} x={5} y={34} width={50} height={82} rx={8} />
-          <rect className={s.aufbau} x={245} y={34} width={50} height={82} rx={8} />
-          <path className={s.aufbau} d="M150,14 H72 Q55,14 55,31 V107 Q55,124 72,124 H150 Z" />
-          <path className={s.aufbau} d="M150,14 H228 Q245,14 245,31 V107 Q245,124 228,124 H150 Z" />
+          <rect className={s.aufbau} x={15} y={78} width={50} height={66} rx={8} />
+          <rect className={s.aufbau} x={235} y={78} width={50} height={66} rx={8} />
+          <path className={s.aufbau} d="M65,75 V20 Q65,4 81,4 H219 Q235,4 235,20 V75 Z" />
+          <path className={s.aufbau} d="M65,75 V134 Q65,146 77,146 H223 Q235,146 235,134 V75 Z" />
         </g>
       );
     case "tasche":
