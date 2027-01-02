@@ -11,7 +11,8 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { fachplaene, faecher, geraete, lagerorte, o2Flaschen, plomben, bzGeraete, sollPositionen } from "../../_db/schema";
 import { fachSchluessel, laufwegFolge, lageText, type FachLage, type Lagen, type Seite } from "../domain/laufweg";
-import { kastenAusSpalten, type Kasten, type Umriss } from "../domain/grundriss";
+import { kastenAusSpalten, mitKasten, type Kasten, type Umriss } from "../domain/grundriss";
+import { amFahrzeug, kurzName, nachOrten, standort } from "../domain/taschen";
 import { eigenerPlanVorschlaege, type EigenerPlanVorschlag } from "../domain/eigenerPlan";
 import type { Leser } from "./bestand";
 
@@ -21,6 +22,10 @@ export type FachZeile = {
   schritt: number;
   /** IDA-484: der gezogene Kasten auf der Lagekarte, `null` = Vorgabe aus der Seite. */
   kasten: Kasten | null;
+  /** IDA-540: gesetzt an einer Tasche; ihre Fächer stehen auf diesem Umriss. */
+  umriss: Umriss | null;
+  /** IDA-540: die Tasche, zu der das Fach gehört (bei ihr selbst ihr eigener Name), sonst `null`. */
+  tasche: string | null;
 };
 
 export type FachplanUebersichtZeile = {
@@ -49,17 +54,28 @@ export function fachplanListe(db: Leser): FachplanUebersichtZeile[] {
     .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
 }
 
-/** Die Fächer eines Plans in Laufweg-Folge. */
+/**
+ * Die Fächer eines Plans in Laufweg-Folge, Ort für Ort (IDA-540, `nachOrten`). Mit Taschen ist
+ * `schritt` die Stelle in dieser Folge: so sortiert jeder, der die Lagen liest, dieselben Abschnitte.
+ */
 export function faecherVonPlan(db: Leser, fachplanId: string): FachZeile[] {
-  const zeilen = db.select().from(faecher).where(eq(faecher.fachplanId, fachplanId))
-    .orderBy(asc(faecher.reihenfolge)).all();
+  return geordnet(db.select().from(faecher).where(eq(faecher.fachplanId, fachplanId))
+    .orderBy(asc(faecher.reihenfolge)).all());
+}
+
+function geordnet(zeilen: (typeof faecher.$inferSelect)[]): FachZeile[] {
+  const namen = new Map(zeilen.map((f) => [f.id, f.name]));
   const lagen: Lagen = new Map(zeilen.map((f) => [fachSchluessel(f.name), f]));
-  return zeilen
-    .map((f) => ({
-      id: f.id, name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: f.schritt, lage: lageText(f),
-      kasten: kastenAusSpalten(f),
-    }))
-    .sort((a, b) => laufwegFolge(lagen)(a.name, b.name));
+  const sortiert = nachOrten(zeilen
+    .map((f) => {
+      const tasche = f.umriss ? f.name : f.tascheId ? namen.get(f.tascheId) ?? null : null;
+      return {
+        id: f.id, name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: f.schritt,
+        lage: lageText({ ...f, tasche }), kasten: kastenAusSpalten(f), umriss: f.umriss, tasche,
+      };
+    })
+    .sort((a, b) => laufwegFolge(lagen)(a.name, b.name)));
+  return sortiert.some((f) => f.tasche) ? sortiert.map((f, i) => ({ ...f, schritt: i + 1 })) : sortiert;
 }
 
 export type FachplanDetail = {
@@ -93,8 +109,9 @@ export function lagenFuerEinheit(db: Leser, einheitId: string): Map<string, Fach
   const einheit = db.select({ fachplanId: lagerorte.fachplanId }).from(lagerorte)
     .where(eq(lagerorte.id, einheitId)).get();
   if (!einheit?.fachplanId) return new Map();
-  return new Map(db.select().from(faecher).where(eq(faecher.fachplanId, einheit.fachplanId)).all()
-    .map((f) => [fachSchluessel(f.name), { seite: f.seite, reihenfolge: f.reihenfolge, schritt: f.schritt }]));
+  return new Map(faecherVonPlan(db, einheit.fachplanId).map((f) => [fachSchluessel(f.name), {
+    seite: f.seite, reihenfolge: f.reihenfolge, schritt: f.schritt, ...(f.tasche ? { tasche: f.tasche } : {}),
+  }]));
 }
 
 /** Die Lagen als Liste für eine Client-Insel — `lagenAlsListe` in `domain/laufweg.ts`. */
@@ -169,18 +186,31 @@ export function umrissVon(db: Leser, fachplanId: string | null): Umriss {
  * IDA-484: die Lagekarte einer Einheit für den Check — Umriss und Fächer ihres Plans mit Kasten.
  * `null` ohne Plan.
  */
+type CheckFach = { name: string; seite: Seite; reihenfolge: number; schritt: number; kasten: Kasten | null; anzeige?: string };
+/** IDA-540: eine Tasche im Check. `ort` sagt, wo sie im Fahrzeug steht („innen hinten“). */
+export type CheckTasche = { name: string; umriss: Umriss; ort: string | null; faecher: CheckFach[] };
+
 export function grundrissFuerEinheit(db: Leser, einheitId: string): {
-  umriss: Umriss;
-  faecher: { name: string; seite: Seite; reihenfolge: number; schritt: number; kasten: Kasten | null }[];
+  umriss: Umriss; faecher: CheckFach[]; taschen: CheckTasche[];
 } | null {
   const einheit = db.select({ fachplanId: lagerorte.fachplanId }).from(lagerorte)
     .where(eq(lagerorte.id, einheitId)).get();
   if (!einheit?.fachplanId) return null;
+  const umriss = umrissVon(db, einheit.fachplanId);
+  const plan = faecherVonPlan(db, einheit.fachplanId);
+  const schlank = (f: FachZeile): CheckFach => ({
+    name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: f.schritt, kasten: f.kasten,
+  });
+  const aussen = plan.filter(amFahrzeug);
+  const kaesten = new Map(mitKasten(aussen).map((f) => [f.id, f.kasten]));
   return {
-    umriss: umrissVon(db, einheit.fachplanId),
-    faecher: faecherVonPlan(db, einheit.fachplanId).map((f) => ({
-      name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: f.schritt, kasten: f.kasten,
-    })),
+    umriss,
+    faecher: aussen.map(schlank),
+    taschen: plan.flatMap((t) => (!t.umriss ? [] : [{
+      name: t.name, umriss: t.umriss, ort: standort(kaesten.get(t.id) ?? null, umriss),
+      faecher: plan.filter((f) => f.tasche === t.name && !f.umriss)
+        .map((f) => ({ ...schlank(f), anzeige: kurzName(f.name, t.name) ?? f.name })),
+    }])),
   };
 }
 
@@ -276,12 +306,8 @@ export function fachplanVorschlag<P extends { name: string }>(plaene: readonly P
 export function fachLabelsJeEinheit(db: Leser): Map<string, string[]> {
   const einheiten = db.select({ id: lagerorte.id, fachplanId: lagerorte.fachplanId }).from(lagerorte)
     .where(eq(lagerorte.typ, "fahrzeug")).all();
-  const jePlan = new Map<string, { name: string; seite: Seite; reihenfolge: number; schritt: number }[]>();
-  for (const f of db.select().from(faecher).all()) {
-    const liste = jePlan.get(f.fachplanId) ?? [];
-    liste.push(f);
-    jePlan.set(f.fachplanId, liste);
-  }
+  const roh = Map.groupBy(db.select().from(faecher).all(), (f) => f.fachplanId);
+  const jePlan = new Map([...roh].map(([id, zeilen]) => [id, geordnet(zeilen)]));
   const sollJeEinheit = new Map<string, string[]>();
   for (const z of db.select({ id: sollPositionen.fahrzeugId, l: sollPositionen.fachLabel, entfernt: sollPositionen.entfernt })
     .from(sollPositionen).all()) {

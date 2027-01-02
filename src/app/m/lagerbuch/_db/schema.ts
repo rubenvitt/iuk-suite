@@ -165,7 +165,7 @@ export const fachplaene = sqliteTable(
      */
     einheitId: text("einheit_id").references((): AnySQLiteColumn => lagerorte.id),
     /** IDA-484 — die Zeichnung unter den Fächern der Lagekarte (`_lib/domain/grundriss.ts`). */
-    umriss: text("umriss", { enum: ["lang", "kurz", "anhaenger", "ohne"] }).notNull().default("lang"),
+    umriss: text("umriss", { enum: ["lang", "kurz", "anhaenger", "rucksack", "tasche", "koffer", "ohne"] }).notNull().default("lang"),
   },
   (t) => [
     uniqueIndex("idx_fachplaene_name").on(sql`lower(trim(${t.name}))`),
@@ -208,6 +208,13 @@ export const faecher = sqliteTable(
     y: integer("y"),
     breite: integer("breite"),
     hoehe: integer("hoehe"),
+    /**
+     * IDA-540 — EINE TASCHE IM FAHRZEUG IST EIN FACH MIT EIGENEM UMRISS; `tasche_id` zeigt von ihren
+     * Fächern auf sie (`_lib/domain/taschen.ts`). Beides `null`: ein gewöhnliches Fach am Fahrzeug.
+     * Der Kasten eines Fachs mit `tasche_id` liegt auf dem Raster der Tasche, nicht des Fahrzeugs.
+     */
+    umriss: text("umriss", { enum: ["rucksack", "tasche", "koffer", "ohne"] }),
+    tascheId: text("tasche_id").references((): AnySQLiteColumn => faecher.id),
   },
   (t) => [uniqueIndex("idx_faecher_name_je_plan").on(t.fachplanId, sql`lower(trim(${t.name}))`)],
 );

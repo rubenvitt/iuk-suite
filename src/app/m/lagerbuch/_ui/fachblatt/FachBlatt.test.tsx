@@ -22,10 +22,10 @@ vi.mock("next/navigation", () => ({
 
 const kasten = (x: number) => ({ x, y: 0, breite: 4, hoehe: 4 });
 const DATEN: FachBlattDaten = {
-  ziel: { art: "einheit", id: "r1" }, name: "RTW 1", vorlage: { id: "v", name: "RTW" }, vorlageGeteilt: true, auchAuf: ["RTW 2"], umriss: "lang",
+  ziel: { art: "einheit", id: "r1" }, name: "RTW 1", vorlage: { id: "v", name: "RTW" }, vorlageGeteilt: true, auchAuf: ["RTW 2"], umriss: "lang", istTasche: false,
   faecher: [
-    { name: "Schrank", kasten: kasten(0), hinweis: "1 fehlt", anzahl: 2 },
-    { name: "Rucksack", kasten: kasten(5), hinweis: null, anzahl: 0 },
+    { name: "Schrank", tasche: null, umriss: null, kasten: kasten(0), hinweis: "1 fehlt", anzahl: 2 },
+    { name: "Rucksack", tasche: null, umriss: null, kasten: kasten(5), hinweis: null, anzahl: 0 },
   ],
   positionen: [
     { id: "p1", fach: "Schrank", artikelId: "a1", name: "Mullbinde", einheit: "Stk.", soll: 4, sollMax: null, immerZaehlen: false, da: 2, sollGesamt: 4, faecher: 1, verfall: null, vorlage: "6" },

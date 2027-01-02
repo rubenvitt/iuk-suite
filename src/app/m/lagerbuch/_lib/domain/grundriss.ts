@@ -16,18 +16,35 @@ import type { Seite } from "./laufweg";
  */
 export const GRUNDRISS = { spalten: 30, zeilen: 16 } as const;
 
-export const UMRISSE = ["lang", "kurz", "anhaenger", "ohne"] as const;
+export const FAHRZEUG_UMRISSE = ["lang", "kurz", "anhaenger"] as const;
+/** IDA-540: die Zeichnungen einer Tasche, im Fahrzeug (`taschen.ts`) oder als eigene Einheit. */
+export const TASCHEN_UMRISSE = ["rucksack", "tasche", "koffer"] as const;
+export type TaschenUmriss = (typeof TASCHEN_UMRISSE)[number];
+export const UMRISSE = [...FAHRZEUG_UMRISSE, ...TASCHEN_UMRISSE, "ohne"] as const;
 export type Umriss = (typeof UMRISSE)[number];
 export const UMRISS_LABEL: Record<Umriss, string> = {
   lang: "Langes Fahrzeug",
   kurz: "Kurzes Fahrzeug",
   anhaenger: "Anhänger",
+  rucksack: "Rucksack",
+  tasche: "Tasche",
+  koffer: "Koffer",
   ohne: "Ohne Umriss",
 };
 
 export function istUmriss(wert: unknown): wert is Umriss {
   return typeof wert === "string" && (UMRISSE as readonly string[]).includes(wert);
 }
+
+/** Die Fläche jeder Zeichnung in Einheiten (`UmrissZeichnung`, `_ui/Lagekarte.tsx`). */
+export const FLAECHE: Record<Exclude<Umriss, "ohne">, { x: number; y: number; breite: number; hoehe: number }> = {
+  lang: { x: 25, y: 15, breite: 265, hoehe: 110 },
+  kurz: { x: 55, y: 25, breite: 229, hoehe: 90 },
+  anhaenger: { x: 35, y: 25, breite: 248, hoehe: 90 },
+  rucksack: { x: 24, y: 4, breite: 252, hoehe: 114 },
+  tasche: { x: 30, y: 6, breite: 256, hoehe: 112 },
+  koffer: { x: 30, y: 4, breite: 240, hoehe: 114 },
+};
 
 /** Ein Kasten in Rasterfeldern: links oben `x`/`y`, Größe `breite`/`hoehe` (mindestens 1). */
 export type Kasten = { x: number; y: number; breite: number; hoehe: number };

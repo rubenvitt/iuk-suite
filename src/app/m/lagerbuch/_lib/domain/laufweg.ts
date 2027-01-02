@@ -32,7 +32,14 @@ export const SEITE_LABEL: Record<Seite, string> = {
  * Was ein Fach an Lage trägt. `schritt` ist die Stelle im Laufweg (IDA-476); fehlt er, zählt er
  * als 0, und der alte Rundgang entscheidet.
  */
-export type FachLage = { seite: Seite; reihenfolge: number; schritt?: number };
+export type FachLage = {
+  seite: Seite; reihenfolge: number; schritt?: number;
+  /** IDA-540: die Tasche, zu der das Fach gehört (`taschen.ts`); ihre Fächer haben keine Lage am Fahrzeug. */
+  tasche?: string | null;
+};
+
+/** Klingt der Name nach etwas, das man heraustragen kann? */
+export const seiteTragbar = (name: string): boolean => /rucksack|koffer|tasche|trage\b|tragbar/.test(name.toLocaleLowerCase("de"));
 
 export function istSeite(wert: unknown): wert is Seite {
   return typeof wert === "string" && (SEITEN as readonly string[]).includes(wert);
@@ -50,6 +57,7 @@ export function fachSchluessel(label: string): string {
 
 /** „links, 3. Fach" · „tragbar, 1. Fach" — die Lage in einer Zeile. */
 export function lageText(lage: FachLage): string {
+  if (lage.tasche) return "in der Tasche";
   return `${SEITE_LABEL[lage.seite].toLocaleLowerCase("de")}, ${lage.reihenfolge}. Fach`;
 }
 

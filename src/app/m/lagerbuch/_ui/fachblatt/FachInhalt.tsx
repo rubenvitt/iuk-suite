@@ -4,11 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button, Dropdown } from "antd";
 import { Icons8Ikone } from "@/core/ikonen/Icons8Ikone";
-import { fachSchluessel } from "../../_lib/domain/laufweg";
+import { TASCHEN_UMRISSE, UMRISS_LABEL } from "../../_lib/domain/grundriss";
+import { fachSchluessel, seiteTragbar } from "../../_lib/domain/laufweg";
+import { kurzName } from "../../_lib/domain/taschen";
 import type { BlattFach, BlattPosition, FachBlattDaten } from "../../_lib/lesepfade/fachblatt";
 import { verschiebe } from "../../_lib/reihenfolge";
 import { PlombeAktionen, PlombeDialog } from "../../verwaltung/(arbeit)/fahrzeuge/[id]/Plomben";
 import { Ikone } from "../ikonen";
+import p from "../pillen.module.css";
 import { DazuFeld } from "./DazuFeld";
 import { teilKennung, Umlegen, type Teil } from "./Umlegen";
 import type { Fachpflege } from "./useFachpflege";
@@ -16,8 +19,10 @@ import { Zaehler } from "./Zaehler";
 import s from "./fachblatt.module.css";
 
 /** Der Inhalt eines Fachs: Name, Plomben, Material mit Soll, Geräte und das Feld zum Hinzufügen. */
-export function FachInhalt({ daten, fach, nr, ordnen, neu, pflege, auch, onPosition, onFach, onName }: {
-  daten: FachBlattDaten; fach: BlattFach; nr: number; ordnen: boolean;
+export function FachInhalt({ daten, fach, nr, ziele, ordnen, neu, pflege, auch, onPosition, onFach, onName }: {
+  daten: FachBlattDaten; fach: BlattFach; /** 0: die Tasche selbst. */ nr: number; ordnen: boolean;
+  /** Wohin der Inhalt verschoben werden kann. */
+  ziele: readonly { name: string; nr: number | null; text: string }[];
   /** Gerade angelegt: der Name ist gleich zum Tippen bereit. */
   neu: boolean;
   pflege: Fachpflege;
@@ -29,6 +34,11 @@ export function FachInhalt({ daten, fach, nr, ordnen, neu, pflege, auch, onPosit
 }) {
   const [raeumen, setRaeumen] = useState<Set<string> | null>(null);
   const [plombeNeu, setPlombeNeu] = useState(false);
+  const [umrissFrage, setUmrissFrage] = useState(false);
+  /** IDA-540: die Tasche selbst; was hier liegt, hat in ihr noch kein Fach. */
+  const istTasche = fach.umriss !== null;
+  const titelText = kurzName(fach.name, fach.tasche) ?? fach.name;
+  const kannTasche = fach.tasche === null && !daten.istTasche;
   const istV = daten.ziel.art === "vorlage";
   const hier = (f: string | null) => f !== null && fachSchluessel(f) === fachSchluessel(fach.name);
   const positionen = daten.positionen.filter((p) => hier(p.fach));
@@ -46,23 +56,23 @@ export function FachInhalt({ daten, fach, nr, ordnen, neu, pflege, auch, onPosit
 
   function umbenennen(feld: HTMLInputElement) {
     const name = feld.value.trim();
-    if (!name || name === fach.name) {
-      feld.value = fach.name;
+    if (!name || name === titelText) {
+      feld.value = titelText;
       return;
     }
     void pflege.tue({ art: "fach-name", fach: fach.name, name }, `Heißt jetzt ${name}${auch}`).then((w) => {
-      if (w) onName(name);
-      else feld.value = fach.name;
+      if (w) onName(w.fach ?? name);
+      else feld.value = titelText;
     });
   }
 
   const titel = (
     <header>
-      <span className={s.nr}>{nr}</span>
+      <span className={s.nr} data-tasche={istTasche || undefined}>{istTasche ? UMRISS_LABEL[fach.umriss!].slice(0, 1) : nr}</span>
       <input
-        key={fach.name} className={s.titelFeld} aria-label="Name des Fachs" defaultValue={fach.name} maxLength={80} autoComplete="off"
+        key={fach.name} className={s.titelFeld} aria-label={istTasche ? "Name der Tasche" : "Name des Fachs"} defaultValue={titelText} maxLength={80} autoComplete="off"
         autoFocus={neu} onFocus={(e) => { if (neu) e.target.select(); }}
-        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = fach.name; e.currentTarget.blur(); } }}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = titelText; e.currentTarget.blur(); } }}
         onBlur={(e) => umbenennen(e.currentTarget)}
       />
       {raeumen ? <Button onClick={() => setRaeumen(null)}>Fertig</Button> : (
@@ -71,17 +81,21 @@ export function FachInhalt({ daten, fach, nr, ordnen, neu, pflege, auch, onPosit
           menu={{
             items: [
               ...(istV ? [] : [{ key: "plombe", icon: <Icons8Ikone name="lock" groesse={16} />, label: "Plombe anlegen" }]),
-              ...(teile.length > 0 && (faecherNamen.length > 1 || dinge.length + plomben.length > 0) ? [{ key: "raeumen", icon: <Ikone name="auf-ab" groesse={16} />, label: "Inhalt verschieben" }] : []),
-              { key: "weg", icon: <Ikone name="papierkorb" groesse={16} />, label: "Fach löschen" },
+              ...(kannTasche ? [{ key: "tasche", icon: <Icons8Ikone name="layout" groesse={16} />, label: "Als Tasche einrichten" }] : []),
+              ...(istTasche ? [{ key: "aufloesen", icon: <Icons8Ikone name="layout" groesse={16} />, label: "Tasche auflösen" }] : []),
+              ...(!istTasche && teile.length > 0 && (faecherNamen.length > 1 || dinge.length + plomben.length > 0) ? [{ key: "raeumen", icon: <Ikone name="auf-ab" groesse={16} />, label: "Inhalt verschieben" }] : []),
+              { key: "weg", icon: <Ikone name="papierkorb" groesse={16} />, label: istTasche ? "Tasche löschen" : "Fach löschen" },
             ],
             onClick: ({ key }) => {
               if (key === "plombe") setPlombeNeu(true);
+              if (key === "tasche") setUmrissFrage(true);
+              if (key === "aufloesen") void pflege.tue({ art: "tasche-weg", fach: fach.name }, `${fach.name} aufgelöst${auch}`);
               if (key === "raeumen") setRaeumen(new Set());
-              if (key === "weg") void pflege.tue({ art: "fach-weg", fach: fach.name }, `${fach.name} gelöscht${auch}`).then((w) => { if (w) onFach(null); });
+              if (key === "weg") void pflege.tue({ art: "fach-weg", fach: fach.name }, `${titelText} gelöscht${auch}`).then((w) => { if (w) onFach(null); });
             },
           }}
         >
-          <button type="button" className={s.rund} aria-label={`Aktionen für ${fach.name}`}><Icons8Ikone name="more" groesse={18} /></button>
+          <button type="button" className={s.rund} aria-label={`Aktionen für ${titelText}`}><Icons8Ikone name="more" groesse={18} /></button>
         </Dropdown>
       )}
     </header>
@@ -95,13 +109,13 @@ export function FachInhalt({ daten, fach, nr, ordnen, neu, pflege, auch, onPosit
         <Umlegen
           teile={teile} wahl={raeumen} onWahl={setRaeumen}
           ziele={[
-            ...daten.faecher.flatMap((f, i) => (hier(f.name) ? [] : [{ name: f.name, nr: i + 1 }])),
+            ...ziele,
             ...(nurDinge && dinge.length + plomben.length > 0 ? [{ name: null, nr: null }] : []),
           ]}
           onZiel={(ziel) => {
             const gewaehlt = teile.filter((t) => raeumen.has(teilKennung(t)));
             const was = gewaehlt.length === 1 ? gewaehlt[0]!.name : `${gewaehlt.length} Teile`;
-            void pflege.tue({ art: "legen", fach: ziel, dinge: gewaehlt.map(({ art, id }) => ({ art, id })) }, ziel ? `${was} in ${ziel}` : `${was} ohne Fach`)
+            void pflege.tue({ art: "legen", fach: ziel, dinge: gewaehlt.map(({ art, id }) => ({ art, id })) }, ziel ? `${was} in ${ziele.find((z) => z.name === ziel)?.text ?? ziel}` : `${was} ohne Fach`)
               .then((w) => { if (w) setRaeumen(gewaehlt.length === teile.length ? null : new Set()); });
           }}
         />
@@ -110,8 +124,24 @@ export function FachInhalt({ daten, fach, nr, ordnen, neu, pflege, auch, onPosit
   }
 
   return (
-    <section className={s.inhalt} data-rolle="fach-inhalt" aria-label={fach.name}>
+    <section className={s.inhalt} data-rolle="fach-inhalt" aria-label={titelText}>
       {titel}
+      {kannTasche && !umrissFrage && !ordnen && seiteTragbar(fach.name) ? (
+        <div><Button icon={<Icons8Ikone name="layout" groesse={18} />} onClick={() => setUmrissFrage(true)}>Als Tasche einrichten</Button></div>
+      ) : null}
+      {istTasche && !ordnen && positionen.length + dinge.length > 0 && ziele.length > 0 ? (
+        <div><Button icon={<Ikone name="auf-ab" groesse={16} />} onClick={() => setRaeumen(new Set())}>Auf Fächer verteilen</Button></div>
+      ) : null}
+      {umrissFrage ? (
+        <div className={p.pillen} role="group" aria-label="Umriss der Tasche">
+          {TASCHEN_UMRISSE.map((u) => (
+            <button
+              key={u} type="button" className={p.pille}
+              onClick={() => void pflege.tue({ art: "tasche-neu", fach: fach.name, umriss: u }, (w) => `${w.fach} ist jetzt eine Tasche${auch}`).then((w) => { if (w?.fach) { setUmrissFrage(false); if (teile.length > 0) setRaeumen(new Set()); onFach(w.fach); } })}
+            >{UMRISS_LABEL[u]}</button>
+          ))}
+        </div>
+      ) : null}
       {plomben.length > 0 ? (
         <div className={s.liste}>
           {plomben.map((p) => (

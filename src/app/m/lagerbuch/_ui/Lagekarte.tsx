@@ -1,4 +1,4 @@
-import { GRUNDRISS, mitKasten, type Kasten, type Umriss } from "../_lib/domain/grundriss";
+import { FLAECHE, GRUNDRISS, mitKasten, type Kasten, type Umriss } from "../_lib/domain/grundriss";
 import { fachSchluessel, laufwegFolge, type FachLage } from "../_lib/domain/laufweg";
 import s from "./lagekarte.module.css";
 
@@ -43,9 +43,46 @@ export function UmrissZeichnung({ umriss }: { umriss: Umriss }) {
           <circle className={s.aufbau} cx={279} cy={70} r={4} />
         </g>
       );
+    // IDA-540: die Taschen von vorn, auf demselben Raster.
+    case "rucksack":
+      return (
+        <g aria-hidden="true">
+          <path className={s.kontur} d="M132,14 V9 Q132,4 138,4 H162 Q168,4 168,9 V14" />
+          <rect className={s.aufbau} x={24} y={54} width={52} height={62} rx={10} />
+          <rect className={s.aufbau} x={224} y={54} width={52} height={62} rx={10} />
+          <path className={s.aufbau} d="M72,38 Q72,14 96,14 H204 Q228,14 228,38 V106 Q228,118 216,118 H84 Q72,118 72,106 Z" />
+        </g>
+      );
+    case "tasche":
+      return (
+        <g aria-hidden="true">
+          <path className={s.kontur} d="M74,42 Q74,6 115,6 T156,42" />
+          <rect className={s.aufbau} x={190} y={44} width={96} height={72} rx={10} />
+          <rect className={s.aufbau} x={30} y={40} width={166} height={78} rx={12} />
+        </g>
+      );
+    case "koffer":
+      return (
+        <g aria-hidden="true">
+          <path className={s.kontur} d="M122,16 V9 Q122,4 127,4 H173 Q178,4 178,9 V16" />
+          <rect className={s.aufbau} x={30} y={16} width={240} height={102} rx={6} />
+          <line className={s.kontur} x1={30} y1={45} x2={270} y2={45} />
+        </g>
+      );
     case "ohne":
       return null;
   }
+}
+
+/** IDA-540: nur der Umriss, klein, neben dem Namen eines Orts. Ohne Zeichnung bleibt der Platz leer. */
+export function KleinerUmriss({ umriss, className }: { umriss: Umriss; className?: string }) {
+  if (umriss === "ohne") return <span className={className} />;
+  const f = FLAECHE[umriss];
+  return (
+    <svg className={className} viewBox={`${f.x - 3} ${f.y - 3} ${f.breite + 6} ${f.hoehe + 6}`} aria-hidden="true">
+      <UmrissZeichnung umriss={umriss} />
+    </svg>
+  );
 }
 
 /** Die Kastenfläche in Einheiten der Zeichnung, mit einem Haar Abstand zum Nachbarn. */

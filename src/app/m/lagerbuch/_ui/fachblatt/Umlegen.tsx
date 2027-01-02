@@ -11,7 +11,8 @@ export const teilKennung = (t: { art: string; id: string }) => `${t.art}:${t.id}
 /** Mehrere auf einmal: markieren, Fach antippen, fertig. Für „Ohne Fach" und fürs Umräumen eines Fachs. */
 export function Umlegen({ teile, wahl, onWahl, ziele, onZiel }: {
   teile: readonly Teil[]; wahl: ReadonlySet<string>; onWahl: (w: Set<string>) => void;
-  ziele: readonly { name: string | null; nr: number | null }[];
+  /** `text`: wie das Fach hier heißt („Deckelfach“), sonst sein Name. */
+  ziele: readonly { name: string | null; nr: number | null; text?: string }[];
   onZiel: (fach: string | null) => void;
 }) {
   const alle = wahl.size === teile.length;
@@ -42,7 +43,7 @@ export function Umlegen({ teile, wahl, onWahl, ziele, onZiel }: {
         <div className={s.wahl}>
           {ziele.map((z) => (
             <button key={z.name ?? ""} type="button" disabled={wahl.size === 0} onClick={() => onZiel(z.name)}>
-              {z.nr === null ? null : <span className={s.nr}>{z.nr}</span>}<span>{z.name ?? "Ohne Fach"}</span>
+              {z.nr === null ? null : <span className={s.nr}>{z.nr}</span>}<span>{z.text ?? z.name ?? "Ohne Fach"}</span>
             </button>
           ))}
         </div>

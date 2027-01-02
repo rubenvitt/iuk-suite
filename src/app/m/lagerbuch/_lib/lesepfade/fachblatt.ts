@@ -20,6 +20,7 @@ import { fmtDatumZeit } from "../zeit";
 import { bestandJeArtikelUndLagerort, type Leser } from "./bestand";
 import { bzGeraeteUebersicht } from "./bz";
 import { faecherVonPlan, umrissVon } from "./fachplaene";
+import { amFahrzeug } from "../domain/taschen";
 import { geraeteUebersicht } from "./geraete";
 import { o2FlaschenUebersicht } from "./o2";
 import { plombenFuerLagerort } from "./plomben";
@@ -28,10 +29,16 @@ import { planDerVorlage } from "./vorlagenPlan";
 
 export type BlattFach = {
   name: string;
+  /** IDA-540: die Tasche, zu der das Fach gehört (bei ihr selbst ihr Name); `umriss` nur an der Tasche. */
+  tasche: string | null;
+  umriss: Umriss | null;
+  /** Liegt das Fach in einer Tasche, ist das sein Platz auf deren Umriss. */
   kasten: Kasten | null;
   /** Was hier zu tun ist („2 fehlen, 1 abgelaufen"), sonst `null`. */
   hinweis: string | null;
   anzahl: number;
+  /** Nur an der Tasche: dasselbe über alle ihre Fächer. */
+  ganz?: { anzahl: number; hinweis: string | null };
 };
 export type BlattPosition = {
   id: string; fach: string; artikelId: string; name: string; einheit: string;
@@ -65,6 +72,8 @@ export type FachBlattDaten = {
   /** Wer dieselben Fächer hat: eine Änderung an ihnen gilt auch dort. */
   auchAuf: string[];
   umriss: Umriss;
+  /** Ist die Einheit selbst eine Tasche? Dann bekommt sie deren Umrisse zur Wahl. */
+  istTasche: boolean;
   faecher: BlattFach[];
   positionen: BlattPosition[];
   gestrichen: BlattGestrichen[];
@@ -218,30 +227,41 @@ export function fachBlatt(
   ].filter((f): f is string => f !== null && f.trim() !== "");
   const lagen = new Map(plan.map((f) => [k(f.name), f]));
   const nurInhalt = [...new Map(weitere.filter((f) => !namen.has(k(f))).map((f) => [k(f), f])).values()].sort(laufwegFolge(lagen));
-  const kaesten = new Map(mitKasten([
-    ...plan,
+  const kaesten = new Map([...plan.filter((f) => !amFahrzeug(f)), ...mitKasten([
+    ...plan.filter(amFahrzeug),
     ...nurInhalt.map((name, i) => ({ name, seite: "innen" as Seite, reihenfolge: 900 + i, schritt: 9000 + i, kasten: null })),
-  ]).map((f) => [k(f.name), f.kasten]));
+  ])].map((f) => [k(f.name), f.kasten]));
 
-  const faecher = [...plan.map((f) => f.name), ...nurInhalt].map((name): BlattFach => {
-    const im = positionen.filter((p) => k(p.fach) === k(name));
-    const gDinge = dinge.filter((d) => d.fach !== null && k(d.fach) === k(name));
+  const inhaltVon = (namen: readonly string[]) => {
+    const hier = new Set(namen.map(k));
+    const im = positionen.filter((p) => hier.has(k(p.fach)));
+    const gDinge = dinge.filter((d) => d.fach !== null && hier.has(k(d.fach)));
     const fehlt = im.filter((p) => p.da !== null && p.da < p.sollGesamt).length;
     const ab = im.filter((p) => p.verfall?.ton === "rot").length;
     const ger = gDinge.filter((d) => d.hinweis?.rot).length;
     return {
-      name, kasten: kaesten.get(k(name)) ?? null, anzahl: im.length + gDinge.length,
+      anzahl: im.length + gDinge.length,
       hinweis: [
         fehlt ? mal(fehlt, "fehlt", "fehlen") : "", ab ? `${ab} abgelaufen` : "", ger ? mal(ger, "Gerät fällig", "Geräte fällig") : "",
       ].filter(Boolean).join(", ") || null,
     };
+  };
+  const faecher = [...plan.map((f) => f.name), ...nurInhalt].map((name): BlattFach => {
+    const f = lagen.get(k(name));
+    return {
+      name, tasche: f?.tasche ?? null, umriss: f?.umriss ?? null, kasten: kaesten.get(k(name)) ?? null, ...inhaltVon([name]),
+      ...(f?.umriss ? { ganz: inhaltVon(plan.filter((x) => x.tasche === f.name).map((x) => x.name)) } : {}),
+    };
   });
 
+  const arten = einheit ? [einheit.einheitenart]
+    : db.select({ art: lagerorte.einheitenart }).from(lagerorte).where(eq(lagerorte.templateId, v!.id)).all().map((e) => e.art);
   const ausVorlage = new Set(einheit ? aktiv.filter((p) => p.templatePositionId).map((p) => k(p.fachLabel)) : []);
   return {
     ziel, name: einheit?.name ?? v!.name, vorlage: v ? { id: v.id, name: v.name } : null,
     vorlageGeteilt: v !== undefined && db.select({ id: lagerorte.id }).from(lagerorte).where(eq(lagerorte.templateId, v.id)).all().some((e) => e.id !== ziel.id),
     auchAuf, umriss: planId ? umrissVon(db, planId) : einheit?.einheitenart === "tasche" ? "ohne" : "lang",
+    istTasche: arten.length > 0 && arten.every((a) => a === "tasche"),
     faecher, positionen, gestrichen,
     sortierbar: faecher.map((f) => f.name).filter((f) => !ausVorlage.has(k(f))),
     dinge: dinge.map(({ lagerortId: _l, ort: _o, ...d }) => d),

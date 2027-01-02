@@ -528,7 +528,7 @@ export default async function CheckSeite({
     ...flaschen.flatMap((f) => (f.fachLabel ? [f.fachLabel] : [])),
   ], lagen).map((fach) => {
     const lage = lageVon(lagen, fach);
-    return { fach, lage: lage ? lageText(lage) : null };
+    return { fach, lage: lage && !lage.tasche ? lageText(lage) : null };
   });
 
   // IDA-484: die Lagekarte des Plans über dem Zählschritt.

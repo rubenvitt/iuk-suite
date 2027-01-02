@@ -27,6 +27,7 @@ import {
 } from "./konstanten";
 import { normalisiereSchrankName } from "./schrankName";
 import { AUSSONDERN_PRAEFIX, ENTNAHMEBOX_PRAEFIX } from "./vorgang";
+import { nameInTasche, TASCHEN_FAECHER } from "./domain/taschen";
 import { verfallSchwellen, verfallStatus } from "./domain/verfall";
 import { heuteIso } from "./zeit";
 import { fefoAbbuchungImBereich, type Quelle } from "./schreibpfade/abbuchung";
@@ -394,6 +395,19 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
     { id: "fa-ktw-3", fachplanId: FP_KTW, name: "Fach 3 – Sonstiges", seite: "rechts" as const, reihenfolge: 1 },
   ].filter((f) => !fachDa.has(f.id));
   for (const f of faecherListe) db.insert(faecher).values(f).run();
+  // IDA-540: der Notfallrucksack ist eine Tasche mit eigenem Umriss; er steht im RTW innen hinten.
+  const rucksack = TASCHEN_FAECHER.rucksack
+    .map((f, i) => ({
+      id: `fa-rtw-ruck-${i + 1}`, fachplanId: FP_RTW, name: nameInTasche("Notfallrucksack", f.name), seite: "tragbar" as const,
+      reihenfolge: i + 2, schritt: i, tascheId: "fa-rtw-ruck", ...f.kasten,
+    }))
+    .filter((f) => !fachDa.has(f.id));
+  if (rucksack.length === TASCHEN_FAECHER.rucksack.length) {
+    db.update(faecher).set({ umriss: "rucksack", x: 6, y: 5, breite: 6, hoehe: 4 }).where(eq(faecher.id, "fa-rtw-ruck")).run();
+    db.update(faecher).set({ x: 12, y: 5, breite: 4, hoehe: 4 }).where(eq(faecher.id, "fa-rtw-5")).run();
+    db.update(faecher).set({ x: 16, y: 5, breite: 6, hoehe: 4 }).where(eq(faecher.id, "fa-rtw-o2")).run();
+    for (const f of rucksack) db.insert(faecher).values(f).run();
+  }
 
   const ortDa = vorhandeneIds(db.select({ id: lagerorte.id }).from(lagerorte).all());
   // Nur Kinder: `idx_lagerorte_name_je_parent` deckt ausschliesslich Orte mit
@@ -472,6 +486,8 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
     { id: "tp-rtw-08", templateId: TPL_RTW, fachLabel: "Fach 3 – Hygiene", sort: 20, artikelId: A.desinfektion, soll: 2 },
     { id: "tp-rtw-09", templateId: TPL_RTW, fachLabel: "Fach 4 – Sauerstoff", sort: 10, artikelId: A.o2maske, soll: 4, immerZaehlen: true },
     { id: "tp-rtw-10", templateId: TPL_RTW, fachLabel: "Fach 5 – Diagnostik", sort: 10, artikelId: A.bzstreifen, soll: 1 },
+    { id: "tp-rtw-11", templateId: TPL_RTW, fachLabel: "Notfallrucksack – Deckelfach", sort: 10, artikelId: A.pflaster, soll: 1 },
+    { id: "tp-rtw-12", templateId: TPL_RTW, fachLabel: "Notfallrucksack – Vorderfach", sort: 10, artikelId: A.rettungsdecke, soll: 2 },
     { id: "tp-ktw-01", templateId: TPL_KTW, fachLabel: "Fach 1 – Verbandmaterial", sort: 10, artikelId: A.kompresse, soll: 6 },
     { id: "tp-ktw-02", templateId: TPL_KTW, fachLabel: "Fach 1 – Verbandmaterial", sort: 20, artikelId: A.mullbinde, soll: 10 },
     { id: "tp-ktw-03", templateId: TPL_KTW, fachLabel: "Fach 1 – Verbandmaterial", sort: 30, artikelId: A.dreiecktuch, soll: 4 },
@@ -1078,7 +1094,7 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
    *        gruen und GRAU (kein Datum gepflegt → `keinDatum`, kein Fehlalarm). */
   const gerDa = vorhandeneIds(db.select({ id: geraete.id }).from(geraete).all());
   const geraeteListe = [
-    { id: "ger-defi-rtw1", typ: "medizin" as const, barcode: "4012345678901", name: "AED LIFEPAK CR2", lagerortId: RTW, fachLabel: "Notfallrucksack", anmerkung: null, mtkFaellig: tagIso(jetzt, 18), beschreibung: null, ablaufdatum: null, immerPruefen: true },
+    { id: "ger-defi-rtw1", typ: "medizin" as const, barcode: "4012345678901", name: "AED LIFEPAK CR2", lagerortId: RTW, fachLabel: "Notfallrucksack – Hauptfach", anmerkung: null, mtkFaellig: tagIso(jetzt, 18), beschreibung: null, ablaufdatum: null, immerPruefen: true },
     { id: "ger-absaug-rtw1", typ: "medizin" as const, barcode: "4012345678918", name: "Absaugpumpe ACCUVAC Rescue", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: "Saugleistung beim letzten Check auffällig", mtkFaellig: tagIso(jetzt, -12), beschreibung: null, ablaufdatum: null },
     { id: "ger-beatmung-ktw1", typ: "medizin" as const, barcode: "4012345678925", name: "Beatmungsbeutel-Set Erwachsene", lagerortId: KTW, fachLabel: "Fach 3 – Sonstiges", anmerkung: null, mtkFaellig: tagIso(jetzt, 210), beschreibung: null, ablaufdatum: null },
     { id: "ger-funk-mtw1", typ: "objekt" as const, barcode: "4012345678932", name: "Handfunkgerät", lagerortId: MTW, anmerkung: null, mtkFaellig: null, beschreibung: "Digitalfunk, Akku im Ladeschacht", ablaufdatum: null },
@@ -1091,7 +1107,7 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
     { id: "ger-lampe1-rtw1", typ: "objekt" as const, barcode: "4012345678956", name: "Handlampe 1", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: "Akkulampe, Ladeschale links", ablaufdatum: null },
     { id: "ger-lampe2-rtw1", typ: "objekt" as const, barcode: "4012345678963", name: "Handlampe 2", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: "Akkulampe, Ladeschale rechts", ablaufdatum: null },
     { id: "ger-spineboard-rtw1", typ: "objekt" as const, barcode: "4012345678970", name: "Spineboard", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: "Mit Kopffixierung und Gurtspinne", ablaufdatum: null },
-    { id: "ger-funk-rtw1", typ: "objekt" as const, barcode: "4012345678987", name: "Handfunkgerät", lagerortId: RTW, fachLabel: "Notfallrucksack", anmerkung: null, mtkFaellig: null, beschreibung: "Digitalfunk", ablaufdatum: null },
+    { id: "ger-funk-rtw1", typ: "objekt" as const, barcode: "4012345678987", name: "Handfunkgerät", lagerortId: RTW, fachLabel: "Notfallrucksack – Seitentasche links", anmerkung: null, mtkFaellig: null, beschreibung: "Digitalfunk", ablaufdatum: null },
     { id: "ger-tragestuhl-rtw1", typ: "objekt" as const, barcode: "4012345678994", name: "Tragestuhl", lagerortId: RTW, fachLabel: "Heck – Geräte", anmerkung: null, mtkFaellig: null, beschreibung: null, ablaufdatum: null },
     // IDA-461: der Kasten steht im Schritt „Geräte"; sein Datum läuft in gut einem Jahr ab.
     { id: "ger-verbandkasten-rtw1", typ: "objekt" as const, barcode: null, name: "KFZ-Verbandkasten", lagerortId: RTW, fachLabel: null, anmerkung: null, mtkFaellig: null, beschreibung: "DIN 13164, im Fahrerhaus", ablaufdatum: tagIso(jetzt, 400) },
@@ -1230,7 +1246,7 @@ export async function seedLokalLagerbuch(db: DB): Promise<string[]> {
   const flaschenListe = [
     {
       id: "o2-rtw1-a", name: "O₂ 2 l (RTW 1, Tragetasche)", lagerortId: RTW, groesseLiter: 2,
-      fachLabel: "Notfallrucksack", verfall: monat(jetzt, -2),
+      fachLabel: "Notfallrucksack – Hauptfach", verfall: monat(jetzt, -2),
     },
     {
       id: "o2-rtw1-b", name: "O₂ 10 l (RTW 1, Halterung)", lagerortId: RTW, groesseLiter: 10,

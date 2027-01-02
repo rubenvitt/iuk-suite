@@ -288,6 +288,13 @@
       "when": 1798833600000,
       "tag": "0040_hiorg_id",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1798837200000,
+      "tag": "0041_taschen",
+      "breakpoints": true
     }
   ]
 }

@@ -66,6 +66,11 @@
   fill: var(--lb-stahl);
 }
 
+/* IDA-540: eine Tasche im Fahrzeug ist gestrichelt; ihre Fächer stehen in ihrer eigenen Zeichnung. */
+.fach[data-tasche] rect {
+  stroke-dasharray: 4 3;
+}
+
 .fach[role="button"] {
   cursor: pointer;
 }

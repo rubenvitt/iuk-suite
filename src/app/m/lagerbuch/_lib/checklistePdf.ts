@@ -456,8 +456,9 @@ function zeichneFach(lage: Lage, fach: ChecklisteFach): void {
   platz(lage, lage.dichte.fachOben + 20 * MM);
   lage.y -= lage.dichte.fachOben + 9.5;   // Abstand plus Schrifthoehe, s. o.
   const zahl = `(${fach.positionen.length} ${fach.positionen.length === 1 ? "Position" : "Positionen"})`;
-  zeichne(lage.seite, fach.label, { x: RAND.links, y: lage.y, size: 9.5, font: lage.fett });
-  const nach = RAND.links + lage.fett.widthOfTextAtSize(winAnsi(fach.label), 9.5) + 1.5 * MM;
+  const name = fach.kurz ?? fach.label;
+  zeichne(lage.seite, name, { x: RAND.links, y: lage.y, size: 9.5, font: lage.fett });
+  const nach = RAND.links + lage.fett.widthOfTextAtSize(winAnsi(name), 9.5) + 1.5 * MM;
   zeichne(lage.seite, zahl, { x: nach, y: lage.y, size: 8, font: lage.normal, farbe: NOTIZ });
   lage.y -= 3 * MM;
 }
@@ -697,8 +698,11 @@ function zeichneTabelle(lage: Lage, spalten: Spalte[], zeilen: Zelle[][]): void 
 const HAKEN = { mm: 8, aus: "mitte", haken: true } as const;
 
 function bestueckung(lage: Lage, blind: boolean): void {
-  zeichneAbschnitt(lage, "Bestückung");
+  let ort: string | null | undefined;
   for (const fach of lage.blatt.faecher) {
+    // IDA-540: jede Tasche ist ein eigener Abschnitt, wie im Check.
+    if (ort !== (fach.tasche ?? null)) zeichneAbschnitt(lage, fach.tasche ?? "Bestückung");
+    ort = fach.tasche ?? null;
     zeichneFach(lage, fach);
     zeichneTabelle(
       lage,

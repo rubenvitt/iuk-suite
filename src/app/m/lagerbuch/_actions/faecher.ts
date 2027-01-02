@@ -33,14 +33,22 @@ type Folge = { betroffen: string[]; fach?: string; umgesetzt?: boolean };
 function tue(tx: Tx, ziel: Ziel, tat: Tat): Folge {
   const nur = (art: Ziel["art"]) => { if (ziel.art !== art) throw new FachFehler("Das geht hier nicht."); };
   switch (tat.art) {
-    case "fach-neu": return { betroffen: [], fach: inhalt.fachAnlegen(tx, ziel).name };
-    case "fach-name": inhalt.fachUmbenennen(tx, ziel, tat.fach, tat.name); return { betroffen: [], fach: tat.name };
+    case "fach-neu": return { betroffen: [], fach: inhalt.fachAnlegen(tx, ziel, undefined, tat.tasche).name };
+    case "fach-name": return { betroffen: [], fach: inhalt.fachUmbenennen(tx, ziel, tat.fach, tat.name) };
+    case "tasche-neu": return { betroffen: [], fach: inhalt.tascheAnlegen(tx, ziel, tat.fach, tat.umriss) };
+    case "tasche-umriss": inhalt.tascheZeichnen(tx, ziel, tat.fach, tat.umriss); return { betroffen: [] };
+    case "tasche-weg": inhalt.tascheWeg(tx, ziel, tat.fach); return { betroffen: [] };
     case "fach-weg": inhalt.fachLoeschen(tx, ziel, tat.fach); return { betroffen: [] };
     case "fach-folge": inhalt.faecherOrdnen(tx, ziel, tat.faecher); return { betroffen: [] };
     case "rundgang": {
       const planId = inhalt.planSichern(tx, ziel);
-      const folge = rundgang(mitKasten(faecherVonPlan(tx, planId)));
-      inhalt.faecherOrdnen(tx, ziel, folge.map((f) => f.name));
+      // IDA-540: ums Fahrzeug geht es nur mit dessen Fächern; die Taschen behalten ihre Stelle davor oder danach.
+      const plan = faecherVonPlan(tx, planId);
+      const folge = rundgang(mitKasten(plan.filter((f) => !f.tasche)));
+      const erstes = plan.findIndex((f) => !f.tasche);
+      inhalt.faecherOrdnen(tx, ziel, [
+        ...plan.filter((f, i) => f.tasche && i < erstes), ...folge, ...plan.filter((f, i) => f.tasche && i > erstes),
+      ].map((f) => f.name));
       return { betroffen: [] };
     }
     case "kasten": inhalt.kastenSetzen(tx, ziel, tat.fach, tat.kasten); return { betroffen: [] };

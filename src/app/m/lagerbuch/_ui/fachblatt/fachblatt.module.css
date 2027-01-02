@@ -18,6 +18,7 @@
 .kasten rect { fill: var(--lb-karte); stroke: var(--lb-tinte); stroke-width: 1.2; }
 .kasten text { font-weight: 600; fill: var(--lb-tinte); pointer-events: none; }
 .kasten[role="button"] { cursor: pointer; }
+.kasten[data-tasche] rect { stroke-dasharray: 5 3; }
 .kasten[role="button"]:hover rect { stroke-width: 2.2; }
 .kasten[data-rot] rect { fill: var(--lb-ampel-rot-flaeche); stroke: var(--lb-ampel-rot-text); }
 .kasten[data-rot] text { fill: var(--lb-ampel-rot-text); }
@@ -32,6 +33,7 @@
 .raster line { stroke: var(--lb-linie); stroke-width: 0.5; }
 .ecke { fill: var(--lb-karte); stroke: var(--lb-tinte); stroke-width: 1.6; cursor: nwse-resize; }
 
+.orte { margin-block-end: 20px; }
 /* Fächer */
 .faecher { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .faecher li { display: flex; }
@@ -40,6 +42,7 @@
 .fachKnopf[aria-current] { font-weight: 600; }
 .fachKnopf > span:nth-child(2) { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .fachKnopf small { font-weight: 400; text-align: end; }
+.nr[data-tasche] { border-style: dashed; }
 .fachKnopf .plus { inline-size: 28px; display: grid; place-items: center; color: var(--lb-stahl); }
 .blatt small, .blattInhalt small { font-size: 14px; color: var(--lb-stahl); }
 .blatt small.rot, .rot { color: var(--lb-ampel-rot-text); font-weight: 600; }
@@ -93,7 +96,7 @@ button.haupt:hover strong, a.zeile:hover strong { text-decoration: underline; te
 .vorschlag button > span { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 
 .alle { justify-self: end; margin-block-start: -4px; }
-.inhalt > header:first-child + .alle { margin-block-start: -52px; }
+.inhalt > header:first-child:not(:has(button)) + .alle { margin-block-start: -52px; }
 .hak { flex: none; inline-size: 26px; block-size: 26px; display: grid; place-items: center; border: 1.5px solid var(--lb-stahl); border-radius: 6px; }
 [aria-checked="true"] > .hak { border-color: var(--lb-tinte); background: var(--lb-tinte); color: var(--lb-karte); }
 .wohin { margin-block-start: 4px; padding-block-start: 16px; border-block-start: 1px solid var(--lb-linie); }

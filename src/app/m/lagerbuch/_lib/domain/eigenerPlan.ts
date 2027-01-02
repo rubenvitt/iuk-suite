@@ -12,10 +12,13 @@
  * was in der Vorschau stand, ist eine Anzeige, keine Eingabe.
  */
 import type { Kasten, Umriss } from "./grundriss";
-import { fachSchluessel, laufwegFolge, type Lagen, type Seite } from "./laufweg";
+import { fachSchluessel, laufwegFolge, seiteTragbar, type Lagen, type Seite } from "./laufweg";
 
 /** `kasten`: der gezogene Platz auf der Lagekarte; fehlt er, gilt die Vorgabe aus der Seite. */
-export type FachEntwurf = { name: string; seite: Seite; reihenfolge: number; schritt: number; kasten?: Kasten | null };
+export type FachEntwurf = { name: string; seite: Seite; reihenfolge: number; schritt: number; kasten?: Kasten | null;
+  /** IDA-540: eine Tasche trägt ihren Umriss, ihre Fächer nennen sie (`taschen.ts`). */
+  umriss?: Umriss | null; tasche?: string | null;
+};
 
 export const VORSCHLAG_ARTEN = ["kopie", "faecher", "leer"] as const;
 export type VorschlagArt = (typeof VORSCHLAG_ARTEN)[number];
@@ -32,7 +35,7 @@ export function seiteAusName(name: string): Seite {
   if (/\blinks\b/.test(n)) return "links";
   if (/\brechts\b/.test(n)) return "rechts";
   if (/\bheck/.test(n)) return "heck";
-  if (/rucksack|koffer|tasche|trage\b|tragbar/.test(n)) return "tragbar";
+  if (seiteTragbar(n)) return "tragbar";
   return "innen";
 }
 
@@ -41,7 +44,9 @@ export function planKopie(faecher: readonly FachEntwurf[]): FachEntwurf[] {
   const lagen: Lagen = new Map(faecher.map((f) => [fachSchluessel(f.name), f]));
   return [...faecher]
     .sort((a, b) => laufwegFolge(lagen)(a.name, b.name))
-    .map((f, i) => ({ name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: i + 1, kasten: f.kasten ?? null }));
+    .map((f, i) => ({ name: f.name, seite: f.seite, reihenfolge: f.reihenfolge, schritt: i + 1, kasten: f.kasten ?? null,
+      ...(f.tasche ? { tasche: f.tasche, umriss: f.umriss ?? null } : {}),
+    }));
 }
 
 /**
