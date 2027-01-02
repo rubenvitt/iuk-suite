@@ -2,8 +2,8 @@
  * GERÄTE AUS DEM LAGERBUCH (IDA-477). Das Lagerbuch führt, was wo auf dem Fahrzeug liegt; die Gerätewartung
  * führt, wann es geprüft werden muss. Eine Akte mit `lagerbuch_id` ist dieselbe Sache in beiden Modulen:
  *
- * - Medizingeräte des Lagerbuchs kommen von selbst (Gruppe Sanität, Art Medizingerät mit MTK), andere Geräte, wenn
- *   jemand sie in der Wartung übernimmt (`uebernehmen`).
+ * - Ein Gerät des Lagerbuchs bekommt seine Akte erst, wenn jemand es in der Wartung bestätigt (`uebernehmen`, IDA-559).
+ *   „Unbestätigt“ ist kein Feld: es heißt im Dienst und ohne Akte. Bis dahin warnt das Lagerbuch aus seinen Daten.
  * - Name, Ort, Fahrzeug, Fach und HiOrg-ID kommen bei jedem Abgleich aus dem Lagerbuch; mustert das Lagerbuch aus, mustert
  *   die Wartung mit aus. Zurück holt der Abgleich nie: wer eine Akte in der Wartung ausmustert, behält sie so.
  * - Wartungsplan, Gruppe und Verlauf gehören der Wartung und bleiben.
@@ -18,7 +18,7 @@ import type { BereitgestelltesFahrzeug } from "@/app/m/fahrzeuge/_lib/bereitstel
 import { kurzname } from "@/app/m/fahrzeuge/_lib/bereitstellung";
 import type { BereitgestelltesGeraet } from "@/app/m/lagerbuch/_lib/bereitstellung";
 import type { WartungDb } from "../_db/client";
-import { art, geraet, gruppe, startfrist } from "../_db/schema";
+import { art, artPruefart, geraet, geraetPruefart, gruppe, pruefart, startfrist } from "../_db/schema";
 import { ladeGeraete } from "./daten";
 import { geltende } from "./pruefplan";
 import { Abgelehnt, neueAdresse, neueId } from "./schreiben";
@@ -57,8 +57,6 @@ interface Akte extends Stammfelder {
 }
 
 export interface Abgleichsplan {
-  /** Neue Medizingeräte. */
-  anlegen: BereitgestelltesGeraet[];
   aendern: { id: string; felder: Stammfelder }[];
   ausmustern: string[];
 }
@@ -71,13 +69,10 @@ export function planeAbgleich(
 ): Abgleichsplan {
   const jeLagerbuch = new Map(bestand.map((a) => [a.lagerbuchId, a]));
   const quelle = new Map(lagerbuch.map((g) => [g.id, g]));
-  const plan: Abgleichsplan = { anlegen: [], aendern: [], ausmustern: [] };
+  const plan: Abgleichsplan = { aendern: [], ausmustern: [] };
   for (const g of lagerbuch) {
     const akte = jeLagerbuch.get(g.id);
-    if (!akte) {
-      if (g.typ === "medizin" && g.aktiv) plan.anlegen.push(g);
-      continue;
-    }
+    if (!akte) continue; // wartet auf Bestätigung
     if (!g.aktiv) {
       if (akte.aktiv) plan.ausmustern.push(akte.id);
       continue;
@@ -99,7 +94,6 @@ function ladeVerknuepfte(db: Pick<WartungDb, "select">): Akte[] {
 }
 
 export interface Abgleichsergebnis {
-  angelegt: number;
   geaendert: number;
   ausgemustert: number;
 }
@@ -107,24 +101,28 @@ export interface Abgleichsergebnis {
 function anlegen(
   tx: Parameters<Parameters<WartungDb["transaction"]>[0]>[0],
   g: BereitgestelltesGeraet,
-  ziel: { gruppeId: string; artId: string },
+  ziel: Uebernahmeziel,
   fahrzeuge: readonly BereitgestelltesFahrzeug[],
   jetzt: number,
 ): string {
   const id = neueId();
   const stamm = stammfelder(g, fahrzeuge);
   tx.insert(geraet).values({
-    id, gruppeId: ziel.gruppeId, artId: ziel.artId, lagerbuchId: g.id, ...stamm, kurz: neueAdresse(tx, stamm.name),
+    id, ...ziel, lagerbuchId: g.id, ...stamm, kurz: neueAdresse(tx, stamm.name),
     aktiv: true, angelegtAm: jetzt, aktualisiertAm: jetzt,
   }).run();
-  if (g.mtkFaellig) tx.insert(startfrist).values({ geraetId: id, pruefartId: START.pruefart.mtk, faelligAm: g.mtkFaellig }).onConflictDoNothing().run();
+  const mtk = START.pruefart.mtk;
+  if (g.typ === "medizin" && tx.select({ id: pruefart.id }).from(pruefart).where(eq(pruefart.id, mtk)).get()) {
+    // Mit der Akte sperrt das Lagerbuch sein MTK-Feld: die MTK gilt deshalb auch bei einem Plan, der sie nicht kennt.
+    if (!tx.select({ id: artPruefart.pruefartId }).from(artPruefart).where(and(eq(artPruefart.artId, ziel.artId), eq(artPruefart.pruefartId, mtk))).get()) {
+      tx.insert(geraetPruefart).values({ geraetId: id, pruefartId: mtk, an: true }).run();
+    }
+    if (g.mtkFaellig) tx.insert(startfrist).values({ geraetId: id, pruefartId: mtk, faelligAm: g.mtkFaellig }).run();
+  }
   return id;
 }
 
-/**
- * Der Abgleich. Fehlt Gruppe Sanität oder Art Medizingerät (gelöscht), kommen keine neuen Medizingeräte dazu —
- * der Rest läuft weiter.
- */
+/** Der Abgleich der bestätigten Geräte; neue Akten legt er nicht an. */
 export function abgleichen(
   db: WartungDb,
   lagerbuch: readonly BereitgestelltesGeraet[],
@@ -133,33 +131,37 @@ export function abgleichen(
 ): Abgleichsergebnis {
   return db.transaction((tx) => {
     const plan = planeAbgleich(ladeVerknuepfte(tx), lagerbuch, fahrzeuge);
-    const ziel = { gruppeId: START.gruppe.sanitaet, artId: START.art.medizin };
-    const zielDa = !!tx.select({ id: gruppe.id }).from(gruppe).where(eq(gruppe.id, ziel.gruppeId)).get()
-      && !!tx.select({ id: art.id }).from(art).where(eq(art.id, ziel.artId)).get();
-    let angelegt = 0;
-    if (zielDa) for (const g of plan.anlegen) { anlegen(tx, g, ziel, fahrzeuge, jetzt); angelegt++; }
     for (const a of plan.aendern) tx.update(geraet).set({ ...a.felder, aktualisiertAm: jetzt }).where(eq(geraet.id, a.id)).run();
     if (plan.ausmustern.length) {
       tx.update(geraet).set({ aktiv: false, aktualisiertAm: jetzt }).where(inArray(geraet.id, plan.ausmustern)).run();
     }
-    return { angelegt, geaendert: plan.aendern.length, ausgemustert: plan.ausmustern.length };
+    return { geaendert: plan.aendern.length, ausgemustert: plan.ausmustern.length };
   });
 }
 
-/** Lagerbuch-Geräte, die noch keine Akte haben und sich übernehmen lassen (alles außer Medizingeräten). */
+/** Lagerbuch-Geräte im Dienst ohne Akte: sie warten auf die Bestätigung der Wartung. */
 export function uebernehmbare(db: Pick<WartungDb, "select">, lagerbuch: readonly BereitgestelltesGeraet[], fahrzeuge: readonly BereitgestelltesFahrzeug[]) {
   const verknuepft = new Set(ladeVerknuepfte(db).map((a) => a.lagerbuchId));
   return lagerbuch
-    .filter((g) => g.aktiv && g.typ !== "medizin" && !verknuepft.has(g.id))
-    .map((g) => ({ id: g.id, ...stammfelder(g, fahrzeuge) }))
+    .filter((g) => g.aktiv && !verknuepft.has(g.id))
+    .map((g) => ({ id: g.id, medizin: g.typ === "medizin", mtkFaellig: g.mtkFaellig, ...stammfelder(g, fahrzeuge) }))
     .sort((a, b) => a.ort.localeCompare(b.ort, "de", { numeric: true }) || a.name.localeCompare(b.name, "de", { numeric: true }));
 }
 
-/** Ausgewählte Lagerbuch-Geräte als Akten der Gruppe und Art anlegen (der „Haken“). Liefert die neuen IDs. */
+/** Gruppe und Wartungsplan, dazu, was die Wartung an einem einzelnen Gerät nachträgt. */
+export interface Uebernahmeziel {
+  gruppeId: string;
+  artId: string;
+  hersteller?: string;
+  typ?: string;
+  seriennr?: string;
+}
+
+/** Ausgewählte Lagerbuch-Geräte bestätigen: je Gerät eine Akte der Gruppe und Art. Liefert die neuen IDs. */
 export function uebernehmen(
   db: WartungDb,
   ids: readonly string[],
-  ziel: { gruppeId: string; artId: string },
+  ziel: Uebernahmeziel,
   lagerbuch: readonly BereitgestelltesGeraet[],
   fahrzeuge: readonly BereitgestelltesFahrzeug[],
   jetzt: number,
@@ -169,8 +171,8 @@ export function uebernehmen(
   return db.transaction((tx) => {
     const frei = new Map(uebernehmbare(tx, lagerbuch, fahrzeuge).map((g) => [g.id, g]));
     const quelle = new Map(lagerbuch.map((g) => [g.id, g]));
-    return ids.map((id) => {
-      if (!frei.has(id)) throw new Abgelehnt("Ein Gerät ist schon übernommen oder nicht mehr im Lagerbuch. Bitte die Seite neu laden.");
+    return [...new Set(ids)].map((id) => {
+      if (!frei.has(id)) throw new Abgelehnt("Ein Gerät ist schon bestätigt oder nicht mehr im Lagerbuch. Bitte die Seite neu laden.");
       return anlegen(tx, quelle.get(id)!, ziel, fahrzeuge, jetzt);
     });
   });

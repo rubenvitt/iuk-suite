@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { geraet, gruppe, art } from "../_db/schema";
-import { wartungsgeraeteAufFahrzeug, wartungsakteZuLagerbuch } from "./bereitstellung";
+import { aktenZuLagerbuch, wartungsgeraeteAufFahrzeug, wartungsakteZuLagerbuch } from "./bereitstellung";
 import { testDb } from "./testDb";
 
 function seed() {
@@ -22,4 +22,5 @@ describe("wartungsgeraeteAufFahrzeug", () => {
     expect(wartungsgeraeteAufFahrzeug("fz", seed())).toEqual([{ id: "1", name: "Kochplatte", fach: "G2" }]);
   });
   it("lässt die Lagerbuch-Akte unberührt", () => expect(wartungsakteZuLagerbuch("lb", seed())).toBe("2"));
+  it("nennt alle Akten aus dem Lagerbuch (IDA-559)", () => expect(aktenZuLagerbuch(seed())).toEqual(new Map([["lb", "2"]])));
 });

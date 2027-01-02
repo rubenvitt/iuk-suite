@@ -39,7 +39,7 @@ export async function geraetAnlegenAction(eingabe: unknown): Promise<Ergebnis> {
   return schreibe("verwalter", (z) => geraetAnlegenVorgang(z, eingabe));
 }
 
-/** Geräte aus dem Lagerbuch übernehmen (IDA-477). */
+/** Geräte aus dem Lagerbuch bestätigen (IDA-477, IDA-559). */
 export async function lagerbuchUebernehmenAction(eingabe: unknown): Promise<Ergebnis> {
   return schreibe("verwalter", (z) => lagerbuchUebernehmenVorgang(z, eingabe));
 }

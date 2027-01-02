@@ -85,12 +85,16 @@ export const geraetNeuEingabe = geraetEingabe.extend({
 }).refine((g) => (g.artId === null) !== (g.vorlage === null), { message: "Wähl einen Wartungsplan oder eine Vorlage.", path: ["artId"] });
 export type GeraetNeuEingabe = z.infer<typeof geraetNeuEingabe>;
 
-/** Geräte aus dem Lagerbuch übernehmen (IDA-477). Die IDs sind die des Lagerbuchs. */
+/** Geräte aus dem Lagerbuch bestätigen (IDA-477, IDA-559). Die IDs sind die des Lagerbuchs; Angaben nur zu einem einzelnen Gerät. */
 export const lagerbuchUebernahme = z.object({
   ids: z.array(z.string().min(1).max(100)).min(1, "Bitte mindestens ein Gerät wählen.").max(200, "Bitte höchstens 200 Geräte auf einmal wählen."),
   gruppeId: gewaehlt(GRUPPE),
   artId: gewaehlt(PLAN),
-});
+  hersteller: geraetEingabe.shape.hersteller.optional(),
+  typ: geraetEingabe.shape.typ.optional(),
+  seriennr: geraetEingabe.shape.seriennr.optional(),
+  hiorgId: frei("Die HiOrg-ID", KURZ_MAX).optional(),
+}).refine((e) => e.ids.length === 1 || !(e.hersteller || e.typ || e.seriennr || e.hiorgId), { message: "Hersteller, Typ und Nummern gehen nur bei einem einzelnen Gerät.", path: ["ids"] });
 
 export const erledigtEingabe = z.object({
   pruefartId: idSchema,

@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import type { BereitgestelltesFahrzeug } from "@/app/m/fahrzeuge/_lib/bereitstellung";
-import type { BereitgestelltesGeraet } from "@/app/m/lagerbuch/_lib/bereitstellung";
+import { bereitgestellteGeraete, type BereitgestelltesGeraet } from "@/app/m/lagerbuch/_lib/bereitstellung";
+import { lagerbuchFaelligkeiten } from "@/app/m/lagerbuch/_lib/faelligkeiten";
+import { migrierteTestDb, type TestDb as LagerbuchDb } from "@/app/m/lagerbuch/_db/testdb";
+import { geraete as lbGeraete, lagerorte } from "@/app/m/lagerbuch/_db/schema";
 import { geraet, startfrist } from "../_db/schema";
 import { ladeGeraet } from "./daten";
 import { fristStand } from "./fristen";
-import { abgleichen, mtkFuerLagerbuch, planeAbgleich, uebernehmbare, uebernehmen } from "./lagerbuch";
+import { abgleichen, mtkFuerLagerbuch, planeAbgleich, uebernehmbare, uebernehmen, type Uebernahmeziel } from "./lagerbuch";
 import { Abgelehnt, erledigtEintragen, geraetAendern, geraetAktiv, geraetLoeschen } from "./schreiben";
 import { START } from "./startbestand";
 import { testDb } from "./testDb";
@@ -23,13 +26,19 @@ function lb(teil: Partial<BereitgestelltesGeraet> & { id: string }): Bereitgeste
   };
 }
 
+const SANITAET = { gruppeId: START.gruppe.sanitaet, artId: START.art.medizin };
+const bestaetige = (db: ReturnType<typeof testDb>, g: BereitgestelltesGeraet, ziel: Uebernahmeziel = SANITAET) => uebernehmen(db, [g.id], ziel, [g], [RTW], 1)[0];
+
 const akte = (db: ReturnType<typeof testDb>, lagerbuchId: string) => db.select().from(geraet).where(eq(geraet.lagerbuchId, lagerbuchId)).get()!;
 
 describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
-  it("legt Medizingeräte von selbst an, mit Fahrzeug, Fach und der MTK als erster Frist", () => {
+  it("IDA-559: der Abgleich legt nichts an; bestätigt kommt das Medizingerät mit Fahrzeug, Fach und der MTK als erster Frist", () => {
     const db = testDb();
-    const r = abgleichen(db, [lb({ id: "c3" }), lb({ id: "spine", typ: "objekt", name: "Spineboard", mtkFaellig: null })], [RTW], 1);
-    expect(r).toEqual({ angelegt: 1, geaendert: 0, ausgemustert: 0 });
+    const quelle = [lb({ id: "c3" }), lb({ id: "spine", typ: "objekt", name: "Spineboard", mtkFaellig: null })];
+    expect(abgleichen(db, quelle, [RTW], 1)).toEqual({ geaendert: 0, ausgemustert: 0 });
+    expect(db.select().from(geraet).all()).toEqual([]);
+    expect(uebernehmbare(db, quelle, [RTW]).map((g) => [g.id, g.medizin, g.mtkFaellig])).toEqual([["c3", true, "2027-03-01"], ["spine", false, null]]);
+    bestaetige(db, quelle[0]);
     const a = akte(db, "c3");
     expect(a).toMatchObject({ gruppeId: START.gruppe.sanitaet, artId: START.art.medizin, name: "corpuls C3", ortArt: "fahrzeug", ort: "RTW 83-1", fahrzeugId: RTW.id, fach: "Heck – Geräte" });
     const g = ladeGeraet(db, a.id, HEUTE)!;
@@ -41,8 +50,8 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
 
   it("ein zweiter Abgleich ändert nichts; Umbenennen, Umsetzen und Ausmustern ziehen nach, Zurückholen nie", () => {
     const db = testDb();
-    abgleichen(db, [lb({ id: "c3" })], [RTW], 1);
-    expect(abgleichen(db, [lb({ id: "c3" })], [RTW], 2)).toEqual({ angelegt: 0, geaendert: 0, ausgemustert: 0 });
+    bestaetige(db, lb({ id: "c3" }));
+    expect(abgleichen(db, [lb({ id: "c3" })], [RTW], 2)).toEqual({ geaendert: 0, ausgemustert: 0 });
     abgleichen(db, [lb({ id: "c3", name: "corpuls C3 neu", einheit: { name: "Lager", typ: "lager", fahrzeugId: null }, fachLabel: null })], [RTW], 3);
     expect(akte(db, "c3")).toMatchObject({ name: "corpuls C3 neu", ortArt: "lager", ort: "Lager", fahrzeugId: null, fach: "" });
     expect(abgleichen(db, [lb({ id: "c3", aktiv: false })], [RTW], 4).ausgemustert).toBe(1);
@@ -54,7 +63,7 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
 
   it("IDA-541: die HiOrg-ID kommt aus dem Lagerbuch, zieht nach und bleibt beim Ändern in der Wartung", () => {
     const db = testDb();
-    abgleichen(db, [lb({ id: "c3" })], [RTW], 1);
+    bestaetige(db, lb({ id: "c3" }));
     expect(akte(db, "c3").hiorgId).toBe("");
     abgleichen(db, [lb({ id: "c3", hiorgId: "123K12345" })], [RTW], 2);
     const a = akte(db, "c3");
@@ -65,7 +74,7 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
 
   it("im Lagerbuch gelöscht: die Akte bleibt ausgemustert stehen und lässt sich nicht löschen", () => {
     const db = testDb();
-    abgleichen(db, [lb({ id: "c3" })], [RTW], 1);
+    bestaetige(db, lb({ id: "c3" }));
     expect(planeAbgleich([{ ...akte(db, "c3"), lagerbuchId: "c3" }], [], [RTW]).ausmustern).toHaveLength(1);
     abgleichen(db, [], [RTW], 2);
     const a = akte(db, "c3");
@@ -75,7 +84,7 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
 
   it("Name, Ort und Fach bleiben beim Ändern in der Wartung, Art und Hinweise nicht", () => {
     const db = testDb();
-    abgleichen(db, [lb({ id: "c3" })], [RTW], 1);
+    bestaetige(db, lb({ id: "c3" }));
     const a = akte(db, "c3");
     geraetAendern(db, a.id, {
       gruppeId: a.gruppeId, artId: a.artId, name: "anders", hersteller: "corpuls", typ: "C3", seriennr: "", hiorgId: "", ortArt: "lager", ort: "Halle",
@@ -86,7 +95,7 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
 
   it("die MTK geht zurück ins Lagerbuch: erst die erste Frist, nach dem Eintragen die neue", () => {
     const db = testDb();
-    abgleichen(db, [lb({ id: "c3" })], [RTW], 1);
+    bestaetige(db, lb({ id: "c3" }));
     expect(mtkFuerLagerbuch(db, HEUTE)).toEqual([{ lagerbuchId: "c3", faellig: "2027-03-01" }]);
     const a = akte(db, "c3");
     erledigtEintragen(db, a.id, { pruefartId: START.pruefart.mtk, am: "2026-12-10", stunden: null, wer: "Fachfirma", notiz: "" }, { jetzt: 5, heute: HEUTE, wer: "Gerätewart" });
@@ -97,23 +106,67 @@ describe("Geräte aus dem Lagerbuch (IDA-477)", () => {
 
   it("ohne MTK-Datum im Lagerbuch ist die MTK noch nie erledigt", () => {
     const db = testDb();
-    abgleichen(db, [lb({ id: "aed", name: "AED", mtkFaellig: null })], [RTW], 1);
+    bestaetige(db, lb({ id: "aed", name: "AED", mtkFaellig: null }));
     expect(db.select().from(startfrist).all()).toEqual([]);
     expect(mtkFuerLagerbuch(db, HEUTE)).toEqual([]);
   });
 
-  it("andere Geräte per Haken übernehmen, jedes nur einmal", () => {
+  it("IDA-559: auch mit einem Plan ohne MTK bleibt die Frist, denn das Lagerbuch sperrt sein Feld", () => {
+    const db = testDb();
+    bestaetige(db, lb({ id: "c3" }), { gruppeId: START.gruppe.technik, artId: START.art.heizung });
+    expect(mtkFuerLagerbuch(db, HEUTE)).toEqual([{ lagerbuchId: "c3", faellig: "2027-03-01" }]);
+  });
+
+  it("IDA-559: wer verliert, legt keine zweite Akte an", () => {
+    const db = testDb();
+    const g = lb({ id: "c3" });
+    bestaetige(db, g);
+    expect(() => bestaetige(db, g)).toThrow(Abgelehnt);
+    // Zwei Prozesse, die beide „keine Akte“ gelesen haben: der Index hält.
+    expect(() => db.insert(geraet).values({ ...akte(db, "c3"), id: "zweite", kurz: null }).run()).toThrow(/UNIQUE/);
+    expect(db.select().from(geraet).all()).toHaveLength(1);
+  });
+
+  it("andere Geräte bestätigen, jedes nur einmal", () => {
     const db = testDb();
     const quelle = [
       lb({ id: "c3" }),
       lb({ id: "kochplatte", typ: "objekt", name: "Kochplatte", mtkFaellig: null, einheit: { name: "Betreuungslager", typ: "lager", fahrzeugId: null }, fachLabel: null }),
       lb({ id: "alt", typ: "objekt", name: "Alt", aktiv: false, mtkFaellig: null }),
     ];
-    expect(uebernehmbare(db, quelle, [RTW]).map((g) => g.id)).toEqual(["kochplatte"]);
+    expect(uebernehmbare(db, quelle, [RTW]).map((g) => g.id)).toEqual(["kochplatte", "c3"]);
     const [id] = uebernehmen(db, ["kochplatte"], { gruppeId: START.gruppe.technik, artId: START.art.heizung }, quelle, [RTW], 1);
     expect(ladeGeraet(db, id, HEUTE)).toMatchObject({ name: "Kochplatte", ortArt: "lager", ort: "Betreuungslager", ausLagerbuch: true, gruppeId: START.gruppe.technik });
-    expect(uebernehmbare(db, quelle, [RTW])).toEqual([]);
+    expect(uebernehmbare(db, quelle, [RTW]).map((g) => g.id)).toEqual(["c3"]);
     expect(() => uebernehmen(db, ["kochplatte"], { gruppeId: START.gruppe.technik, artId: START.art.heizung }, quelle, [RTW], 2)).toThrow(Abgelehnt);
+  });
+});
+
+describe("Bis zur Bestätigung verschwindet keine Frist (IDA-559)", () => {
+  const JETZT = new Date("2026-12-14T10:00:00Z");
+  let t: LagerbuchDb;
+  afterEach(() => t.schliessen());
+
+  it("das Lagerbuch warnt aus MTK und Ablaufdatum, solange die Akte fehlt; danach steht dieselbe Frist auch in der Wartung", () => {
+    t = migrierteTestDb("wartung-bestaetigung-");
+    t.db.insert(lagerorte).values({ id: "rtw", name: "RTW 1", typ: "fahrzeug", aktiv: true, einheitenart: "fahrzeug" }).run();
+    const basis = { lagerortId: "rtw", fachLabel: "G1", createdAt: JETZT };
+    t.db.insert(lbGeraete).values([
+      { ...basis, id: "defi", typ: "medizin", name: "Defi", mtkFaellig: "2026-12-01" },
+      { ...basis, id: "loescher", typ: "objekt", name: "Feuerlöscher", ablaufdatum: "2026-12-02" },
+    ]).run();
+    const warnt = () => lagerbuchFaelligkeiten(JETZT, t.db).map((f) => [f.titel, f.dringlichkeit]);
+    const beide = [["Defi", "ueberfaellig"], ["Feuerlöscher", "ueberfaellig"]];
+
+    const db = testDb();
+    abgleichen(db, bereitgestellteGeraete(t.db), [], 1);
+    expect(db.select().from(geraet).all()).toEqual([]);
+    expect(mtkFuerLagerbuch(db, HEUTE)).toEqual([]);
+    expect(warnt()).toEqual(beide);
+
+    uebernehmen(db, ["defi", "loescher"], SANITAET, bereitgestellteGeraete(t.db), [], 2);
+    expect(ladeGeraet(db, akte(db, "defi").id, HEUTE)!.staende.find((f) => f.vorlage.id === START.pruefart.mtk)).toMatchObject({ faelligAm: "2026-12-01", stufe: "ueberfaellig" });
+    expect(warnt()).toEqual(beide);
   });
 });
 

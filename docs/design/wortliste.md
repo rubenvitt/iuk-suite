@@ -62,6 +62,16 @@ Verfall und MHD sind fachlich verschieden und bleiben getrennt; „Kritische Art
 | **außer Dienst** | vorübergehend aus dem Bestand genommen (Gegenstück: **im Dienst**, nicht „aktiv"); bei Fahrzeugen unabhängig von der Einsatzbereitschaft |
 | **ausgemustert** | endgültig weg, bleibt als Nachweis |
 
+## Geräte aus dem Lagerbuch
+
+Ein Gerät, das im Lagerbuch angelegt ist, bekommt erst mit der Bestätigung durch die Gerätewartung eine Akte.
+
+| Wo | Wort |
+|---|---|
+| Aktion in der Gerätewartung | **Bestätigen** (nicht „übernehmen", nicht „freigeben") |
+| Hinweis im Lagerbuch, solange die Akte fehlt | **Wartung muss noch bestätigen** |
+| Was danach in der Gerätewartung steht | **Akte**, aus dem Lagerbuch heraus **Wartungsakte** („Zur Wartungsakte") |
+
 ## Ausleihen
 
 | Wo | Wort |

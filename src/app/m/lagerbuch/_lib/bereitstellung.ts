@@ -7,8 +7,8 @@
  * Gerät ausgemustert ist (bei sich ausmustern) oder es nie gab. Barcode, Anmerkung, Selbsttest und Pflichtgerät
  * bleiben hier — sie gehören zum Fahrzeug-Check, nicht zur Prüffrist.
  *
- * Der einzige Weg, auf dem ein anderes Modul hier SCHREIBT, ist die MTK-Frist aus der Gerätewartung
- * (`mtkAusWartung`). Wer hier ein Feld ergänzt, prüft zuerst, ob ein Empfänger es braucht;
+ * Ein anderes Modul SCHREIBT hier nur zweierlei, beides aus der Gerätewartung: die MTK-Frist (`mtkAusWartung`)
+ * und eine fehlende HiOrg-ID beim Bestätigen (`hiorgIdAusWartung`). Wer hier ein Feld ergänzt, prüft zuerst, ob ein Empfänger es braucht;
  * `bereitstellung.test.ts` hält die Feldliste fest.
  */
 import { and, eq, ne, or, isNull } from "drizzle-orm";
@@ -98,4 +98,9 @@ export function mtkAusWartung(geraetId: string, faellig: string, db: DB = getDb(
     .where(and(eq(geraete.id, geraetId), eq(geraete.typ, "medizin"), or(isNull(geraete.mtkFaellig), ne(geraete.mtkFaellig, faellig))))
     .run();
   return r.changes > 0;
+}
+
+/** Die HiOrg-ID, die die Wartung beim Bestätigen nachträgt (IDA-559). Eine schon eingetragene Nummer bleibt. */
+export function hiorgIdAusWartung(geraetId: string, hiorgId: string, db: DB = getDb()): void {
+  db.update(geraete).set({ hiorgId }).where(and(eq(geraete.id, geraetId), or(isNull(geraete.hiorgId), eq(geraete.hiorgId, "")))).run();
 }

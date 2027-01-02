@@ -4,7 +4,7 @@ import { migrierteTestDb, type TestDb } from "../_db/testdb";
 import { geraete, lagerorte, tokens } from "../_db/schema";
 import { reichweiteAus } from "./helferBereich";
 import { ENTNAHMEBOX_ID } from "./konstanten";
-import { bereitgestellteGeraete, kartenKopf, mtkAusWartung } from "./bereitstellung";
+import { bereitgestellteGeraete, hiorgIdAusWartung, kartenKopf, mtkAusWartung } from "./bereitstellung";
 import { kartenEtikett } from "./zugangHerkunft";
 
 let t: TestDb;
@@ -72,6 +72,14 @@ describe("mtkAusWartung", () => {
 
   it("weist ein falsches Datum ab", () => {
     expect(() => mtkAusWartung("c3", "2028-02-30", t.db)).toThrow();
+  });
+});
+
+describe("hiorgIdAusWartung (IDA-559)", () => {
+  it("trägt eine fehlende Nummer nach, eine vorhandene bleibt", () => {
+    hiorgIdAusWartung("aed", "123K9", t.db);
+    hiorgIdAusWartung("c3", "123K9", t.db);
+    expect([nach("aed")?.hiorgId, nach("c3")?.hiorgId]).toEqual(["123K9", "123K12345"]);
   });
 });
 

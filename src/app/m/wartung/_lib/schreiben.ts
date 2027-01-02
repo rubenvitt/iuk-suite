@@ -352,7 +352,7 @@ export function geraetLoeschen(db: WartungDb, id: string): { unterlagen: { id: s
     const g = tx.select({ aktiv: geraet.aktiv, lagerbuchId: geraet.lagerbuchId }).from(geraet).where(eq(geraet.id, id)).get();
     if (!g) throw new Abgelehnt("Dieses Gerät gibt es nicht mehr.");
     if (g.aktiv) throw new Abgelehnt("Nur ausgemusterte Akten lassen sich endgültig löschen.");
-    // Gelöscht käme ein Medizingerät beim nächsten Abgleich wieder (IDA-477).
+    // Gelöscht stünde das Gerät wieder unbestätigt da (IDA-559).
     if (g.lagerbuchId) throw new Abgelehnt("Diese Akte kommt aus dem Lagerbuch und bleibt ausgemustert.");
     if (hatVerlauf(tx, id)) throw new Abgelehnt("Diese Akte hat einen Verlauf. Bitte ausgemustert lassen.");
     const unterlagen = tx.select({ id: unterlage.id, typ: unterlage.typ }).from(unterlage).where(eq(unterlage.geraetId, id)).all();

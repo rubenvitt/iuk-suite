@@ -262,6 +262,7 @@ import ortsetikettenDrucker from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerb
 import tragetasche from "@/app/m/portal/_lib/neuigkeiten/notizen/lagerbuch/2027-01-02-tragetasche";
 import auswahlTippen from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2027-01-01-auswahl-tippen";
 import hiorgIdAnGeraeten from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2027-01-01-hiorg-id-an-geraeten";
+import wartungGeraeteBestaetigen from "@/app/m/portal/_lib/neuigkeiten/notizen/wartung/2027-01-02-geraete-bestaetigen";
 import maengelfotosZwoelfMonate from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-12-30-maengelfotos-zwoelf-monate";
 import tabellenSortierenFiltern from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-09-14-tabellen-sortieren-filtern";
 import vonAllenGeraetenAbmelden from "@/app/m/portal/_lib/neuigkeiten/notizen/portal/2026-08-14-von-allen-geraeten-abmelden";
@@ -356,6 +357,7 @@ const NOTIZEN: readonly Releasenotiz[] = [
   wartungGrosseUnterlagen,
   wartungGeraeteAusDemLagerbuch,
   wartungPlaene,
+  wartungGeraeteBestaetigen,
   wikiStart,
   wikiGruppen,
   wikiDatei,
