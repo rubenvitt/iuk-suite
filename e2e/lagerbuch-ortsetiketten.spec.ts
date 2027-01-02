@@ -7,7 +7,7 @@ import {
   LAGERBUCH_ADMIN_GRUPPE, LAGERBUCH_HOST, lagerbuchUrl,
 } from "./helpers/lagerbuch";
 import {
-  A4_BREITE_MM, A4_HOEHE_MM, ORT_JE_BLATT, ROLLE_BREITE_MM, ROLLE_HOEHE_MM, ROLLE_NAMENSPLATZ, nameStufe,
+  A4_BREITE_MM, A4_HOEHE_MM, ORT_JE_BLATT, ROLLE_BREITE_MM, ROLLE_HOEHE_MM, nameStufe,
 } from "@/app/m/lagerbuch/_lib/ortEtikettMasse";
 import { ENTNAHMEBOX_NAME, HANDLAGER_ID } from "@/app/m/lagerbuch/_lib/konstanten";
 
@@ -830,6 +830,14 @@ test.describe("Ortsetiketten (Bogen)", () => {
       })
       .map((k) => k.querySelector(".lb-ortkarteName")?.textContent ?? ""));
     expect(gekuerzt).toEqual([]);
+
+    // Der Code steht in zwei Zeilen und bleibt im Fuß.
+    const codes = await page.$$eval(".lb-ortkarteCode", (alle) => alle.map((c) => {
+      const k = c.getBoundingClientRect(), f = c.parentElement!.getBoundingClientRect();
+      return k.left >= f.left && k.right <= f.right && k.bottom <= f.bottom + 0.5 && k.height < 2.5 * parseFloat(getComputedStyle(c).fontSize);
+    }));
+    expect(codes.length).toBeGreaterThan(0);
+    expect(codes).not.toContain(false);
   });
 
   /**
@@ -990,11 +998,11 @@ test.describe("Ortsetiketten (Bogen)", () => {
       "RTW 1", "Sanitätstasche 1", "Rucksack Betreuung 3", "Rucksack Betreuung Einsatzeinheit 3",
       "Mannschaftstransportwagen der Bereitschaft Nord", "Mannschaftstransportwagen der Bereitschaft Nord, Reservefahrzeug zwei",
     ];
-    for (const b of await page.evaluate(misstNamen, namen.map((name) => ({ name, klasse: nameStufe(name, ROLLE_NAMENSPLATZ) })))) {
+    for (const b of await page.evaluate(misstNamen, namen.map((name) => ({ name, klasse: nameStufe(name) })))) {
       expect(b, b.name).toMatchObject({ gekappt: false, karteUeberlauf: false });
     }
     const zuLang = "Sehr langer Name ".repeat(40);
-    const [lang] = await page.evaluate(misstNamen, [{ name: zuLang, klasse: nameStufe(zuLang, ROLLE_NAMENSPLATZ) }]);
+    const [lang] = await page.evaluate(misstNamen, [{ name: zuLang, klasse: nameStufe(zuLang) }]);
     expect(lang).toMatchObject({ gekappt: true, sichtbarGekuerzt: true, karteUeberlauf: false });
   });
 
@@ -1007,7 +1015,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
    * (`auto-fill` gegen einen zu grossen Rand) faellt hier auf, und zwar bevor
    * jemand acht halbleere Blaetter aus dem Drucker holt.
    */
-  test("legt die Karten in zwei Spalten zu vier Zeilen", async ({ page }) => {
+  test("legt die Karten in vier Spalten zu zwei Zeilen", async ({ page }) => {
     await oeffneZumUmbauen(page);
     await page.emulateMedia({ media: "print" });
 
@@ -1017,7 +1025,7 @@ test.describe("Ortsetiketten (Bogen)", () => {
       // Der Bogen bekommt genau die Breite, die er auf dem Papier hat
       // (A4 minus zweimal Seitenrand) — am Bildschirm ist er breiter, und
       // `auto-fill` legte dort mehr Spalten nebeneinander.
-      bogen.style.width = "202mm";
+      bogen.style.width = "289mm";
       while (bogen.querySelectorAll(".lb-ortkarte").length < jeBlatt) {
         bogen.appendChild(vorlage.cloneNode(true));
       }
@@ -1032,10 +1040,10 @@ test.describe("Ortsetiketten (Bogen)", () => {
       };
     }, ORT_JE_BLATT);
 
-    expect(raster.spalten, "zwei Spalten").toBe(2);
-    expect(raster.zeilen, "vier Zeilen").toBe(4);
-    // 289mm bedruckbare Hoehe bei 4mm Rand — in Pixeln: 289 / 25.4 * 96.
-    expect(raster.hoeheGesamt).toBeLessThanOrEqual(Math.round((289 / 25.4) * 96));
+    expect(raster.spalten, "vier Spalten").toBe(4);
+    expect(raster.zeilen, "zwei Zeilen").toBe(2);
+    // 202mm bedruckbare Hoehe bei 4mm Rand — in Pixeln: 202 / 25.4 * 96.
+    expect(raster.hoeheGesamt).toBeLessThanOrEqual(Math.round((202 / 25.4) * 96));
   });
 
   /**

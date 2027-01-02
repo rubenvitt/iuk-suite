@@ -3,11 +3,11 @@ import { useState } from "react";
 import { Button, Segmented } from "antd";
 import { SPACE } from "@/core/theme/tokens";
 import {
-  ORT_JE_BLATT, ORT_KARTE_BREITE_MM, ORT_KARTE_HOEHE_MM, ROLLE_BREITE_MM, ROLLE_HOEHE_MM, ROLLE_NAMENSPLATZ, nameStufe,
+  ORT_JE_BLATT, ORT_KARTE_BREITE_MM, ORT_KARTE_HOEHE_MM, ROLLE_BREITE_MM, ROLLE_HOEHE_MM, nameStufe,
 } from "../../../_lib/ortEtikettMasse";
 
 /**
- * DIE AUSWAHL-INSEL DER ORTSKARTEN (DRK-312, Querformat seit DRK-388).
+ * DIE AUSWAHL-INSEL DER ORTSKARTEN (DRK-312).
  *
  * Bauform und Interaktion sind bewusst DIESELBEN wie am Etikettenbogen
  * (`etiketten/EtikettenBogen.tsx`): Alle / Keine / Drucken mit Zaehler, zu
@@ -119,7 +119,7 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
       <p className="lb-nichtDrucken" data-testid="lb-ort-format" style={{ marginTop: 0 }}>
         {rolle
           ? `Ein Etikett je Ort, ${ROLLE_BREITE_MM} × ${ROLLE_HOEHE_MM} mm, für die 62-mm-Rolle (zum Beispiel Brother QL-800). Wähle im Druckdialog den Etikettendrucker, Papier ${ROLLE_BREITE_MM} × ${ROLLE_HOEHE_MM} mm und 100 %.`
-          : `${ORT_JE_BLATT} Karten je A4-Blatt, je ${ORT_KARTE_BREITE_MM} × ${ORT_KARTE_HOEHE_MM} mm`}
+          : `${ORT_JE_BLATT} Karten je A4-Blatt im Querformat, je ${ORT_KARTE_BREITE_MM} × ${ORT_KARTE_HOEHE_MM} mm`}
       </p>
 
       {/* ⚠️ `lb-ortbogen` TRAEGT `page: ortbogen`. Alles Gedruckte dieser Seite liegt
@@ -151,12 +151,6 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
               />
               <span className="lb-ortkarteMeta">{o.meta}</span>
             </span>
-            {/*
-              ⚠️ QR UND NAME NEBENEINANDER — das ist der Formatwechsel (DRK-388).
-              Untereinander braucht dieselbe Karte rund 95mm Hoehe, und vier
-              davon sind ein A4-Blatt; nebeneinander kommt sie mit 72mm aus, und
-              acht passen auf das Blatt.
-            */}
             <span className="lb-ortkarteHauptteil">
               {/*
                 ⚠️ EIN FELD, EINE ENTSCHEIDUNG — DRK-406. QR und Fusszeile lesen
@@ -177,7 +171,7 @@ export function OrtsetikettenBogen({ orte }: { orte: Ort[] }) {
                 sich nicht mit der Zentrierung. Die Klasse kommt aus der
                 gemessenen Stufentabelle (`_lib/ortEtikettMasse.ts`).
               */}
-              <span className={`lb-ortkarteName ${nameStufe(o.name, rolle ? ROLLE_NAMENSPLATZ : 1)}`}>
+              <span className={`lb-ortkarteName ${nameStufe(o.name)}`}>
                 <span className="lb-ortkarteNameText">{o.name}</span>
               </span>
             </span>

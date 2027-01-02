@@ -44,7 +44,7 @@
 }
 
 /* DIE BENANNTE SEITE DES ORTSKARTEN-BOGENS (DRK-312/DRK-388,
- * `_lib/ortEtikettMasse.ts`). ACHT QUERKARTEN AUF EINEM A4-BLATT.
+ * `_lib/ortEtikettMasse.ts`). ACHT HOCHKANTE KARTEN AUF EINEM QUER LIEGENDEN A4-BLATT.
  *
  * ⚠️ DIE GROESSE MUSS DASTEHEN, UND SIE STEHT ALS ZAHLENPAAR DA. Ohne `size`
  * nimmt Chromium das Vorgabeformat des Druckers (Letter, 215,9 x 279,4 mm) —
@@ -68,7 +68,7 @@
  * ergaben Letter fuer beide). Deshalb traegt `.lb-ortbogen` die Seite, und das
  * Chrome faellt ueber `lb-nichtDrucken` vorher weg. */
 @page ortbogen {
-  size: 210mm 297mm;
+  size: 297mm 210mm;
   margin: 4mm;
 }
 /* Das Etikett der 62-mm-Rolle. Maße: `_lib/ortEtikettMasse.ts`. */
@@ -259,37 +259,26 @@
    * und der Abstand zwischen zwei Karten laese sich nicht mehr als der
    * eingestellte `gap` lesen.
    *
-   * ⚠️ AM BILDSCHIRM `auto-fill`, AUF PAPIER FEST ZWEI (im `@media print`-Block
+   * ⚠️ AM BILDSCHIRM `auto-fill`, AUF PAPIER FEST VIER (im `@media print`-Block
    * unten). Das ist kein Versehen und auch keine Doppelung: am Bildschirm soll
-   * der Bogen mit dem Fenster umbrechen, auf Papier MUSS er zweispaltig sein.
+   * der Bogen mit dem Fenster umbrechen, auf Papier MUSS er vierspaltig sein.
    * `auto-fill` rechnet gegen die verfuegbare Breite — wer im Druckdialog einen
-   * groesseren Rand einstellt, bekaeme damit STILL einspaltig vier Karten je
-   * Blatt statt acht. */
-  grid-template-columns: repeat(auto-fill, 100mm);
+   * groesseren Rand einstellt, bekaeme damit STILL drei Spalten und sechs Karten
+   * je Blatt statt acht. */
+  grid-template-columns: repeat(auto-fill, 72mm);
   gap: 4mm;
   background: #ffffff;
   color: #000000;
 }
 
-/* ACHT KARTEN AUF EIN A4-BLATT — 2 x 4 auf 202 x 289 mm bedruckbarer Flaeche.
+/* ACHT KARTEN AUF EIN A4-BLATT: 4 x 2 auf 289 x 202 mm bedruckbarer Flaeche, das Blatt liegt quer.
  *
- * ⚠️ DIE KARTE LIEGT QUER, UND DARAN HAENGT DIE ZAHL ACHT. Hochkant (der Stand
- * bis DRK-388) passten vier auf das Blatt; erst 100 x 72 mm bringt zwei Spalten
- * und vier Zeilen unter. Die Zelle traegt rechnerisch 101 x 72,25 mm — das
- * Spiel von gut einem Millimeter je Richtung ist der Grund, warum die vierte
- * Zeile nicht auf die naechste Seite faellt: eine Kachelung, die auf den
- * Zehntelmillimeter aufgeht, geht in der Pixelrechnung irgendwann NICHT auf.
- * Gemessen (echter Chromium, `page.pdf`): 8 Karten → 1 Seite, 9 → 2, 16 → 2,
- * 17 → 3, 24 → 3, 25 → 4.
- *
- * ⚠️ `box-sizing: border-box` IST PFLICHT UND KEINE GEWOHNHEIT: Rahmen und
- * Polster kaemen sonst OBEN DRAUF, die Karte waere 108 x 80 mm — zwei davon
- * passten nicht mehr nebeneinander, und aus acht Karten je Blatt wuerden vier.
- * Am Bildschirm faellt das nicht auf. */
+ * ⚠️ `box-sizing: border-box` IST PFLICHT: Rahmen und Polster kaemen sonst OBEN DRAUF, und aus acht Karten je Blatt
+ * wuerden weniger. Am Bildschirm faellt das nicht auf. */
 .lb-ortkarte {
   box-sizing: border-box;
-  width: 100mm;
-  height: 72mm;
+  width: 72mm;
+  height: 100mm;
   padding: 4mm;
   display: flex;
   flex-direction: column;
@@ -386,12 +375,7 @@
   text-align: left;
 }
 
-/* DER HAUPTTEIL DER QUERKARTE: QR LINKS, NAME RECHTS.
- *
- * ⚠️ DIESE ZEILE IST DER FORMATWECHSEL (DRK-388). Hochkant standen QR und Name
- * UNTEREINANDER; das kostete zusammen mit Beizeile und Fuss rund 95mm Hoehe,
- * und vier solcher Karten sind ein A4-Blatt. Nebeneinander kommt dieselbe
- * Karte mit 72mm aus — und acht davon passen auf das Blatt.
+/* DER HAUPTTEIL: QR OBEN, NAME DARUNTER, auf A4 wie auf der Rolle.
  *
  * ⚠️ `min-height: 0` GEHOERT ZU `flex: 1`, aus demselben Grund wie `min-width`
  * an der Beizeile: ohne es schrumpft dieser Kasten nicht unter die Hoehe seines
@@ -400,8 +384,9 @@
  * einzige immer eindeutige Angabe der Karte. */
 .lb-ortkarteHauptteil {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 3mm;
+  gap: 2mm;
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -413,9 +398,7 @@
  * ⚠️ `flex: none` SITZT AUF DEM UMSCHLAG, NICHT AUF DEM SVG. Flexbox wirkt auf
  * die FLEX-ITEMS, und das ist hier `.lb-ortkarteQr`. Steht es am SVG, kann der
  * Umschlag weiter schrumpfen: ein langer Ortsname draengt den QR unter 39mm —
- * und der grosse QR ist der ganze Zweck dieses Formats.
- *
- * ⚠️ 39mm: zwischen Beizeile und Fuss bleibt gerade so viel Hoehe. */
+ * und der grosse QR ist der ganze Zweck dieses Formats. */
 .lb-ortkarteQr {
   flex: none;
 }
@@ -426,12 +409,8 @@
   height: 39mm;
 }
 
-/* DER NAME IST DIE GROESSTE SCHRIFT DER KARTE. Er steht rechts neben dem QR und
- * hat dort 43mm Breite und 48mm Hoehe — mehr Zeilen als auf der hochkanten
- * Karte, aber schmalere. Was nicht passt, bricht, statt abgeschnitten zu werden:
- * „Sanitätstasche 1" abgeschnitten zu „Sanitätsta" waere auf einem laminierten
- * Kaertchen ein dauerhafter Fehler. `overflow-wrap: anywhere` faengt auch den
- * Namen ohne Leerzeichen. */
+/* DER NAME IST DIE GROESSTE SCHRIFT DER KARTE: wer vor dem Fahrzeug steht, liest zuerst ihn. Das Feld ist auf A4 wie
+ * auf der Rolle gut 24mm hoch; die Stufen unten gehoeren dazu. */
 .lb-ortkarteName {
   /* `flex` und NICHT `block`: der Name soll den Platz neben dem QR fuellen UND
    * darin mittig stehen — bei einem einzeiligen Namen wie „RTW 1" klebte er
@@ -480,6 +459,7 @@
  * Praefix steht hier aus demselben Grund wie `-webkit-print-color-adjust`
  * weiter unten. Die Zeilenzahl je Stufe ist die gemessene. */
 .lb-ortkarteNameText {
+  text-wrap: balance;   /* kein einzelner Buchstabe in der letzten Zeile */
   display: -webkit-box;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -490,7 +470,7 @@
 }
 
 .lb-ortkarteNameXl .lb-ortkarteNameText {
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 3;
 }
 
 .lb-ortkarteNameL {
@@ -498,7 +478,7 @@
 }
 
 .lb-ortkarteNameL .lb-ortkarteNameText {
-  -webkit-line-clamp: 6;
+  -webkit-line-clamp: 3;
 }
 
 .lb-ortkarteNameM {
@@ -506,7 +486,7 @@
 }
 
 .lb-ortkarteNameM .lb-ortkarteNameText {
-  -webkit-line-clamp: 7;
+  -webkit-line-clamp: 4;
 }
 
 .lb-ortkarteNameS {
@@ -514,7 +494,7 @@
 }
 
 .lb-ortkarteNameS .lb-ortkarteNameText {
-  -webkit-line-clamp: 8;
+  -webkit-line-clamp: 5;
 }
 
 .lb-ortkarteNameXs {
@@ -522,20 +502,20 @@
 }
 
 .lb-ortkarteNameXs .lb-ortkarteNameText {
-  -webkit-line-clamp: 10;
+  -webkit-line-clamp: 6;
 }
 
 /* DER FUSS: oben die Adresse zum Eintippen, darunter gross der Code (IDA-554). Der QR traegt beides; der Fuss ist der
  * Weg fuer ein Telefon, dessen Kamera streikt.
  *
  * ⚠️ FESTE HOEHE: an ihr haengt die Stufentabelle des Namens (`ORT_FUSS_MM`). Der UNTERSCHEIDER (die Id, wenn zwei
- * Einheiten gleich heissen) steht vorn in der Adresszeile und schrumpft nicht. Eine lange Adresse wird klein und darf
+ * Einheiten gleich heissen) steht ueber der Adresse und schrumpft nicht. Eine lange Adresse wird klein und darf
  * zweizeilig stehen (`lb-ortkarteAdresseLang`), der Code behaelt seinen Platz. */
 .lb-ortkarteUrl {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 17mm;
+  height: 18.5mm;
   overflow: hidden;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
@@ -545,9 +525,8 @@
 
 .lb-ortkarteKennzeile {
   display: flex;
-  justify-content: center;
-  align-items: baseline;
-  gap: 2mm;
+  flex-direction: column;
+  align-items: center;
   font-size: 9pt;
   line-height: 1.25;
 }
@@ -566,7 +545,7 @@
   flex: none;
   align-self: center;
   max-width: 21ch;   /* vier Gruppen in der ersten Zeile, drei in der zweiten */
-  font-size: 15pt;
+  font-size: 13pt;
   font-weight: 700;
   line-height: 1.05;
 }
@@ -605,20 +584,12 @@
  * ══════════════════════════════════════════════════════════════════════════ */
 
 
-/* ORTSETIKETT FÜR DIE 62-mm-ROLLE: dieselbe Karte hochkant, QR oben, Name darunter. Ein Thermodrucker kennt kein Grau,
- * deshalb ist alles schwarz. Die Zeilenklammern gehören zum niedrigeren Namensfeld. */
+/* ORTSETIKETT FÜR DIE 62-mm-ROLLE: dieselbe Karte, schmaler und ohne Polster (der Rand liegt an der Seite). Ein
+ * Thermodrucker kennt kein Grau, deshalb ist auch die Beizeile schwarz. */
 .lb-ortrolle { page: ortrolle; grid-template-columns: repeat(auto-fill, 56mm); }
 .lb-ortrolle .lb-ortkarte { width: 56mm; height: 93mm; padding: 0; }
-.lb-ortrolle .lb-ortkarteHauptteil { flex-direction: column; gap: 2mm; }
 .lb-ortrolle .lb-ortkarteMeta { color: #000000; }
-.lb-ortrolle .lb-ortkarteUrl { height: 18.5mm; }
-.lb-ortrolle .lb-ortkarteKennzeile { flex-direction: column; align-items: center; gap: 0; }
-.lb-ortrolle .lb-ortkarteCode { font-size: 13pt; }
-.lb-ortrolle .lb-ortkarteNameXl .lb-ortkarteNameText { -webkit-line-clamp: 3; }
-.lb-ortrolle .lb-ortkarteNameL .lb-ortkarteNameText { -webkit-line-clamp: 3; }
-.lb-ortrolle .lb-ortkarteNameM .lb-ortkarteNameText { -webkit-line-clamp: 4; }
-.lb-ortrolle .lb-ortkarteNameS .lb-ortkarteNameText { -webkit-line-clamp: 5; }
-.lb-ortrolle .lb-ortkarteNameXs .lb-ortkarteNameText { -webkit-line-clamp: 6; }
+
 .lb-cl-bogen {
   background: #ffffff;
   color: #000000;
@@ -1054,7 +1025,7 @@
    * faellt als Abfall an. Gemessen (echter Chromium, `page.pdf`): 8 Karten → 1
    * Seite, 9 → 2, 16 → 2, 17 → 3, 24 → 3, 25 → 4. */
   .lb-ortbogen {
-    grid-template-columns: repeat(2, 100mm);
+    grid-template-columns: repeat(4, 72mm);
     gap: 0;
     background: transparent;
   }
